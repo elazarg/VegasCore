@@ -55,7 +55,7 @@ variable {Parameter : Type} (parameter : State L setup.context → Parameter)
   (excludedPayoff : Player → ℝ)
 
 open Classical in
-private theorem intended_onePacket_sequentialEquilibrium_preserved_of_bounded_utility
+private theorem exists_onePacket_locallyOptimal_assessment
     (wellFormed : setup.WellFormed)
     (priors : SequentialPriorCondition setup timeouts leaks bounds horizon scheduler)
     {delay bound : setup.informationGraph.EventId → Nat}
@@ -75,14 +75,14 @@ private theorem intended_onePacket_sequentialEquilibrium_preserved_of_bounded_ut
     (capacity : ∀ who, bindingEventCount setup.informationGraph who < bounds.candidateCount) :
     ∃ native : (N).BehavioralAssessment,
       OnePacketAssessmentFidelity setup timeouts leaks bounds horizon scheduler intended native ∧
-      native.IsSequentialEquilibriumFor
-        ((Menu).decisionInformationAntichain Initial horizon scheduler)
-        (fun who site => native.truncatedContinuationContext site
+      native.IsSequentiallyConsistent ((Menu).decisionInformationAntichain Initial horizon
+        scheduler) ∧
+      (∀ who (site : (N).InformationSite who) (choice : (N).Choice who site.1),
+        let context := native.truncatedContinuationContext site
           (fun final => exclusionBase setup timeouts parameter utility excludedPayoff leaks
-            final.state who) (2 * horizon + 1)) ∧
-      (∀ final ∈ ((N).runBehavioral native.strategy (2 * horizon + 1)).support,
-        ∀ control, final.state = some control →
-          control.execution.application.config.defaulted = ∅) ∧
+            final.state who) (2 * horizon + 1)
+        context.value ((native.strategy who).withLaw site.1 (PMF.pure choice)) ≤
+          context.value (native.strategy who)) ∧
       ((N).runBehavioral native.strategy (2 * horizon + 1)).map
         (readoutExclusion setup timeouts leaks bounds Initial horizon scheduler parameter utility
           excludedPayoff) =
@@ -186,58 +186,26 @@ private theorem intended_onePacket_sequentialEquilibrium_preserved_of_bounded_ut
   let sourceObserve := intendedReadoutExclusion setup parameter utility excludedPayoff
   let targetObserve := readoutExclusion setup timeouts leaks bounds Initial horizon scheduler
     parameter utility excludedPayoff
-  let distributionError := fun n => ((min (Fintype.card Player) 1 * horizon : ℕ) : ℝ) *
-    (1 - slotRetention (scale n))
-  have lawVanishes : Tendsto distributionError atTop (nhds 0) := by
-    simpa [distributionError] using
-      ((tendsto_const_nhds (x := (1 : ℝ))).sub (tendsto_slotRetention vanishes)).const_mul
-        (((min (Fintype.card Player) 1 * horizon : ℕ) : ℝ))
-  have initialized : ∀ n outcome,
-      |((((N).runBehavioral (sequence n).strategy (2 * horizon + 1)).map targetObserve)
-          outcome).toReal -
-        (((setup.intendedModel.runBehavioral (sourceSequence n).strategy
-          (instructionCount setup.program + 1)).map sourceObserve) outcome).toReal| ≤
-            distributionError n :=
-      by
-    intro n outcome
-    exact (OnePacketComparison.assembled_initialized_readout_exclusion_withinTV setup timeouts
-      leaks bounds horizon scheduler wellFormed covers capacity sourceSequence scale positive
-      le_one weights sequence assembledNative n
-      (fun control trace _ => opportunity control
-        ((Menu).toRawTrace Initial horizon scheduler trace))
-      (fun control trace _ => inclusion control
-        ((Menu).toRawTrace Initial horizon scheduler trace)) timely
-      (fun control trace _ ended => completes control
-        ((Menu).toRawTrace Initial horizon scheduler trace) ended)
-      parameter utility excludedPayoff).apply outcome
-  obtain ⟨nativeSE, nativeDistribution⟩ :=
-    sequentialEquilibrium_of_copied_comparisons_limit_of_distributionError sourceObserve
-      targetObserve
-      (instructionCount setup.program + 1) (2 * horizon + 1)
-      ((Menu).bounded Initial horizon scheduler) ((Menu).decisionRecall Initial horizon scheduler)
-      (payoffComponent setup) intended sourceSequence sourceConverges sourceRational sequence
-      (fun _ site => ¬ FreeAgent setup timeouts leaks bounds Initial horizon scheduler
-        ((N).agentAt site)) error errorVanishes
-      (fun n who site notFree choice => by
-        have compared := comparisons n who site notFree choice
-        unfold intendedSiteGain payoffComponent at compared
-        simpa only [localGain, assessmentComparisonWith, expect_map, targetObserve, sourceObserve,
-          readoutExclusion, payoffComponent, Function.comp_def] using compared)
-      distributionError lawVanishes initialized limit index increasing converges consistent
-      (fun who site free law => by
-        rw [← limit.continuationContext_eq_truncated_of_bounded
-          ((Menu).bounded Initial horizon scheduler).wellFoundedHistories
-          ((Menu).bounded Initial horizon scheduler)]
-        exact freeOptimal who site (not_not.mp free) law)
-  have readoutLaw := congrArg (fun law => law.map Prod.fst) nativeDistribution
-  simp only [PMF.map_comp, targetObserve, sourceObserve, readoutExclusion,
-    intendedReadoutExclusion, Function.comp_def] at readoutLaw
-  refine ⟨limit, fidelity, nativeSE, ?_, nativeDistribution⟩
-  intro final supported control current
-  exact onePacket_defaulted_eq_empty_of_readout_distribution setup timeouts leaks bounds Initial
-    horizon
-    scheduler wellFormed intended.strategy limit.strategy (2 * horizon + 1) readoutLaw final
-      supported control current
+  have nativeDistribution := OnePacketComparison.assembled_limit_readout_exclusion setup
+    timeouts leaks bounds horizon scheduler wellFormed covers capacity sourceConverges.strategy
+    vanishes assembledNative increasing converges.strategy opportunity inclusion timely completes
+    parameter utility excludedPayoff
+  refine ⟨limit, fidelity, consistent, ?_, nativeDistribution⟩
+  intro who site choice
+  by_cases free : FreeAgent setup timeouts leaks bounds Initial horizon scheduler ((N).agentAt site)
+  · dsimp only
+    rw [← limit.continuationContext_eq_truncated_of_bounded
+      ((Menu).bounded Initial horizon scheduler).wellFoundedHistories
+      ((Menu).bounded Initial horizon scheduler)]
+    exact freeOptimal who site free (PMF.pure choice)
+  exact pureChoice_optimal_of_gain_comparison_limit
+    (instructionCount setup.program + 1) (2 * horizon + 1)
+    (payoffComponent setup ∘ sourceObserve) (payoffComponent setup ∘ targetObserve) who
+    sourceConverges (sourceRational who) increasing converges errorVanishes site choice (fun n => by
+      have compared := comparisons n who site free choice
+      unfold intendedSiteGain payoffComponent at compared
+      simp only [localGain, assessmentComparisonWith, expect_map, Function.comp_def] at compared
+      exact compared)
 
 private theorem exists_bounded_utility_extension
     {History Outcome Agent : Type*} [Finite History]
@@ -269,9 +237,9 @@ private theorem exists_bounded_utility_extension
     exact ite_eq_left ⟨history, observed⟩
 
 open Classical in
-/-- Every intended sequential equilibrium has an actual native one-packet
-implementation with the same joint configuration and base payoff law. -/
-theorem intended_onePacket_sequentialEquilibrium_preserved
+/-- The common one-packet assessment is faithful, consistent, locally optimal
+against pure alternatives, and preserves the initialized joint law. -/
+theorem intended_onePacket_locallyOptimal_assessment
     (wellFormed : setup.WellFormed)
     (priors : SequentialPriorCondition setup timeouts leaks bounds horizon scheduler)
     {delay bound : setup.informationGraph.EventId → Nat}
@@ -288,14 +256,14 @@ theorem intended_onePacket_sequentialEquilibrium_preserved
     (capacity : ∀ who, bindingEventCount setup.informationGraph who < bounds.candidateCount) :
     ∃ native : (N).BehavioralAssessment,
       OnePacketAssessmentFidelity setup timeouts leaks bounds horizon scheduler intended native ∧
-      native.IsSequentialEquilibriumFor
-        ((Menu).decisionInformationAntichain Initial horizon scheduler)
-        (fun who site => native.truncatedContinuationContext site
+      native.IsSequentiallyConsistent ((Menu).decisionInformationAntichain Initial horizon
+        scheduler) ∧
+      (∀ who (site : (N).InformationSite who) (choice : (N).Choice who site.1),
+        let context := native.truncatedContinuationContext site
           (fun final => exclusionBase setup timeouts parameter utility excludedPayoff leaks
-            final.state who) (2 * horizon + 1)) ∧
-      (∀ final ∈ ((N).runBehavioral native.strategy (2 * horizon + 1)).support,
-        ∀ control, final.state = some control →
-          control.execution.application.config.defaulted = ∅) ∧
+            final.state who) (2 * horizon + 1)
+        context.value ((native.strategy who).withLaw site.1 (PMF.pure choice)) ≤
+          context.value (native.strategy who)) ∧
       ((N).runBehavioral native.strategy (2 * horizon + 1)).map
         (readoutExclusion setup timeouts leaks bounds Initial horizon scheduler parameter utility
           excludedPayoff) =
@@ -341,8 +309,8 @@ theorem intended_onePacket_sequentialEquilibrium_preserved
     intro history terminal observed who
     rw [sourceAgrees history terminal observed]
     exact below history terminal observed who
-  obtain ⟨native, fidelity, rational, clear, law⟩ :=
-    intended_onePacket_sequentialEquilibrium_preserved_of_bounded_utility parameter extension
+  obtain ⟨native, fidelity, consistent, pureOptimal, law⟩ :=
+    exists_onePacket_locallyOptimal_assessment parameter extension
       excludedPayoff wellFormed priors opportunity inclusion completes timely
       (fun who => -bound who) bound
       (fun outcome who => (abs_le.mp (bounded outcome who)).1)
@@ -384,20 +352,66 @@ theorem intended_onePacket_sequentialEquilibrium_preserved
     funext history
     exact congrArg (fun payoff => (setup.protocolReadout history.state, payoff))
       (readoutPayoff (sourceAgrees history))
-  refine ⟨native, fidelity, ?_, clear, ?_⟩
-  · have same :
-        (fun who (history : (E).History) => exclusionBase setup timeouts parameter extension
-          excludedPayoff leaks history.state who) =
-        (fun who (history : (E).History) => exclusionBase setup timeouts parameter utility
-          excludedPayoff leaks history.state who) := by
-      funext who history
+  refine ⟨native, fidelity, consistent, ?_, ?_⟩
+  · intro who site choice
+    have same : (fun history : (E).History => exclusionBase setup timeouts parameter extension
+        excludedPayoff leaks history.state who) =
+      (fun history : (E).History => exclusionBase setup timeouts parameter utility
+        excludedPayoff leaks history.state who) := by
+      funext history
       exact congrFun (nativePayoff history) who
-    change native.IsSequentialEquilibriumFor _
-      (fun who site => native.truncatedContinuationContext site
-        ((fun player (history : (E).History) => exclusionBase setup timeouts parameter extension
-          excludedPayoff leaks history.state player) who) (2 * horizon + 1)) at rational
-    rw [same] at rational
-    exact rational
+    have optimal := pureOptimal who site choice
+    dsimp only at optimal ⊢
+    rwa [same] at optimal
   · rwa [nativeObservation, sourceObservation] at law
+
+open Classical in
+/-- Every intended sequential equilibrium has an actual native one-packet
+implementation with the same joint configuration and base payoff law. -/
+theorem intended_onePacket_sequentialEquilibrium_preserved
+    (wellFormed : setup.WellFormed)
+    (priors : SequentialPriorCondition setup timeouts leaks bounds horizon scheduler)
+    {delay bound : setup.informationGraph.EventId → Nat}
+    (opportunity : Opportunity timeouts leaks Initial horizon scheduler delay)
+    (inclusion : ProtectedInclusion timeouts leaks Initial horizon scheduler bound)
+    (completes : CompletesPlay timeouts leaks Initial horizon scheduler)
+    (timely : (AsyncTimely timeouts) delay bound)
+    (below : ∀ (final : setup.intendedProtocol.History) terminal,
+      setup.protocolReadout final.state = some terminal →
+        ∀ who, excludedPayoff who ≤ utility (setup.parameterOutcome parameter terminal) who)
+    (intended : setup.intendedModel.BehavioralAssessment)
+    (equilibrium : setup.IntendedSequentialEquilibrium parameter utility intended)
+    (covers : bounds.CoversOutputValues) (coversInputs : bounds.CoversInputValues)
+    (capacity : ∀ who, bindingEventCount setup.informationGraph who < bounds.candidateCount) :
+    ∃ native : (N).BehavioralAssessment,
+      OnePacketAssessmentFidelity setup timeouts leaks bounds horizon scheduler intended native ∧
+      native.IsSequentialEquilibriumFor
+        ((Menu).decisionInformationAntichain Initial horizon scheduler)
+        (fun who site => native.truncatedContinuationContext site
+          (fun final => exclusionBase setup timeouts parameter utility excludedPayoff leaks
+            final.state who) (2 * horizon + 1)) ∧
+      (∀ final ∈ ((N).runBehavioral native.strategy (2 * horizon + 1)).support,
+        ∀ control, final.state = some control →
+          control.execution.application.config.defaulted = ∅) ∧
+      ((N).runBehavioral native.strategy (2 * horizon + 1)).map
+        (readoutExclusion setup timeouts leaks bounds Initial horizon scheduler parameter utility
+          excludedPayoff) =
+        (setup.intendedModel.runBehavioral intended.strategy
+          (instructionCount setup.program + 1)).map
+          (intendedReadoutExclusion setup parameter utility excludedPayoff) := by
+  classical
+  obtain ⟨native, fidelity, consistent, pureOptimal, law⟩ :=
+    intended_onePacket_locallyOptimal_assessment parameter utility excludedPayoff
+      wellFormed priors opportunity inclusion completes timely below intended equilibrium covers
+      coversInputs capacity
+  refine ⟨native, fidelity, native.isSequentialEquilibriumFor_of_pureChoices (N)
+    ((Menu).decisionRecall Initial horizon scheduler) ((Menu).bounded Initial horizon scheduler)
+    (fun who final => exclusionBase setup timeouts parameter utility excludedPayoff leaks
+      final.state who) consistent pureOptimal, ?_, law⟩
+  have readoutLaw := congrArg (fun law => law.map Prod.fst) law
+  simp only [PMF.map_comp, readoutExclusion, intendedReadoutExclusion, Function.comp_def]
+    at readoutLaw
+  exact onePacket_defaulted_eq_empty_of_readout_distribution setup timeouts leaks bounds Initial
+    horizon scheduler wellFormed intended.strategy native.strategy (2 * horizon + 1) readoutLaw
 
 end Vegas

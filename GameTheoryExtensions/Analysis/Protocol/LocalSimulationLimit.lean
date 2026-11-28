@@ -8,6 +8,9 @@ public import GameTheoryExtensions.Protocol.ContinuationHorizon
 public import GameTheoryExtensions.Analysis.Protocol.UniformPolicyLimit
 public import GameTheory.Analysis.Protocol.Incentives
 public import GameTheoryExtensions.Analysis.Protocol.ConsistencyCompletion
+public import GameTheoryExtensions.Analysis.Protocol.GainComparison
+public import GameTheoryExtensions.Analysis.Protocol.ReadoutLimit
+public import GameTheoryExtensions.Analysis.Protocol.SequentialFromNash
 
 @[expose] public section
 
@@ -39,51 +42,93 @@ variable {Player : Type} [Finite Player] [DecidableEq Player]
   [Finite E.History] [Finite T.History]
   [∀ who, DecidableEq (N.InfoState who)]
 
-omit [DecidableEq Player] [∀ who, DecidableEq (N.InfoState who)] in
-/-- If two converging behavioral sequences produce asymptotically equal
-observed probabilities, their limiting observed laws agree. -/
-theorem runBehavioral_map_eq_of_distributionError
-    {Outcome : Type*} (sourceObserve : E.History → Outcome) (targetObserve : T.History → Outcome)
-    (sourceFuel targetFuel : ℕ)
-    {sourceSequence : ℕ → ∀ who, M.BehavioralPolicy who}
-    {targetSequence : ℕ → ∀ who, N.BehavioralPolicy who}
-    {source : ∀ who, M.BehavioralPolicy who} {target : ∀ who, N.BehavioralPolicy who}
-    (sourceConverges : ∀ who (site : M.InformationSite who),
-      PMFConvergesPointwise (fun n => sourceSequence n who site.1) (source who site.1))
-    (targetConverges : ∀ who (site : N.InformationSite who),
-      PMFConvergesPointwise (fun n => targetSequence n who site.1) (target who site.1))
-    {distributionError : ℕ → ℝ} (distributionErrorVanishes : Tendsto distributionError atTop
-      (nhds 0))
-    (initialized : ∀ n outcome,
-      |(((N.runBehavioral (targetSequence n) targetFuel).map targetObserve) outcome).toReal -
-        (((M.runBehavioral (sourceSequence n) sourceFuel).map sourceObserve) outcome).toReal| ≤
-          distributionError n) :
-    (N.runBehavioral target targetFuel).map targetObserve =
-      (M.runBehavioral source sourceFuel).map sourceObserve := by
+/-- A vanishing comparison error certifies one pure choice at a limiting
+assessment. Only this site and choice need comparison hypotheses. The
+source lottery may vary along the sequence because the source rationality
+bound is uniform over its whole continuation policies. -/
+theorem pureChoice_optimal_of_gain_comparison_limit
+    (sourceFuel targetFuel : Nat) (sourcePayoff : E.History → Player → ℝ)
+    (targetPayoff : T.History → Player → ℝ) (who : Player)
+    {source : M.BehavioralAssessment} {sourceSequence : ℕ → M.BehavioralAssessment}
+    (sourceConverges : BehavioralAssessmentConvergesPointwise sourceSequence source)
+    (sourceRational : ∀ site : M.InformationSite who, source.IsSequentiallyRationalAt site
+      (source.truncatedContinuationContext site (sourcePayoff · who) sourceFuel))
+    {targetSequence : ℕ → N.BehavioralAssessment} {target : N.BehavioralAssessment}
+    {index : ℕ → ℕ} (increasing : StrictMono index)
+    (targetConverges : BehavioralAssessmentConvergesPointwise
+      (fun n => targetSequence (index n)) target)
+    {comparisonError : ℕ → ℝ} (errorVanishes : Tendsto comparisonError atTop (nhds 0))
+    (site : N.InformationSite who) (choice : N.Choice who site.1)
+    (localComparison : ∀ n,
+      let context := (targetSequence n).truncatedContinuationContext site
+        (targetPayoff · who) targetFuel
+      GainComparison
+        (context.value (((targetSequence n).strategy who).withLaw site.1 (PMF.pure choice)) -
+          context.value ((targetSequence n).strategy who))
+        (fun (deviation : M.AssessmentDeviation who) =>
+          let context := (sourceSequence n).truncatedContinuationContext deviation.1
+            (sourcePayoff · who) sourceFuel
+          context.value deviation.2 - context.value ((sourceSequence n).strategy who))
+        (comparisonError n)) :
+    (target.truncatedContinuationContext site (targetPayoff · who) targetFuel).value
+          ((target.strategy who).withLaw site.1 (PMF.pure choice)) ≤
+      (target.truncatedContinuationContext site (targetPayoff · who) targetFuel).value
+          (target.strategy who) := by
   classical
-  apply pmf_ext_toReal
-  intro outcome
-  let indicator (observed : Outcome) : ℝ := if outcome = observed then 1 else 0
-  have sourceLimit := M.runBehavioralFrom_expect_tendsto (.of_finite_history)
-    sourceSequence source sourceConverges (fun history => indicator (sourceObserve history))
-    sourceFuel E.initHistory
-  have targetLimit := N.runBehavioralFrom_expect_tendsto (.of_finite_history)
-    targetSequence target targetConverges (fun history => indicator (targetObserve history))
-    targetFuel T.initHistory
-  let sourceMass n := expect (M.runBehavioral (sourceSequence n) sourceFuel)
-    (fun history => indicator (sourceObserve history))
-  let targetMass n := expect (N.runBehavioral (targetSequence n) targetFuel)
-    (fun history => indicator (targetObserve history))
-  have differenceVanishes : Tendsto (fun n => targetMass n - sourceMass n) atTop (nhds 0) := by
-    apply squeeze_zero_norm _ distributionErrorVanishes
-    intro n
-    have bound := initialized n outcome
-    rw [toReal_map_apply, toReal_map_apply] at bound
-    simpa only [Real.norm_eq_abs] using bound
-  have limits := sub_eq_zero.mp
-    (tendsto_nhds_unique (targetLimit.sub sourceLimit) differenceVanishes)
-  rw [toReal_map_apply, toReal_map_apply]
-  exact limits
+  have targetTransitions : T.FiniteTransitions := .of_finite_history
+  let law : PMF (N.Choice who site.1) := PMF.pure choice
+  obtain ⟨error, nonnegative, vanishes, bound⟩ :=
+    sourceConverges.exists_uniform_policy_gain_bound who (sourcePayoff · who) sourceFuel
+      sourceRational
+  obtain ⟨largest, largestBound⟩ :=
+    (Set.finite_range fun history : E.History => |sourcePayoff history who|).bddAbove
+  have bounded (history : E.History) : |sourcePayoff history who| ≤ largest :=
+    largestBound ⟨history, rfl⟩
+  have largestNonnegative : 0 ≤ largest := (abs_nonneg _).trans (bounded E.initHistory)
+  have sourceGainBounded (n : ℕ) (deviation : M.AssessmentDeviation who) :
+      let context := (sourceSequence n).truncatedContinuationContext deviation.1
+        (sourcePayoff · who) sourceFuel
+      |context.value deviation.2 - context.value ((sourceSequence n).strategy who)| ≤
+        2 * largest := by
+    let first := M.assessmentLawWith (M.truncatedRunner sourceFuel) (sourceSequence n)
+      deviation.1 deviation.2
+    let second := M.assessmentLawWith (M.truncatedRunner sourceFuel) (sourceSequence n)
+      deviation.1 ((sourceSequence n).strategy who)
+    change |expect first (sourcePayoff · who) - expect second (sourcePayoff · who)| ≤ 2 * largest
+    have firstBound := expect_abs_le_of_bounded (μ := first) largestNonnegative bounded
+    have secondBound := expect_abs_le_of_bounded (μ := second) largestNonnegative bounded
+    exact (abs_sub _ _).trans (by linarith)
+  have targetBound (n : ℕ) :
+      let context := (targetSequence n).truncatedContinuationContext site
+        (targetPayoff · who) targetFuel
+      context.value (((targetSequence n).strategy who).withLaw site.1 law) -
+        context.value ((targetSequence n).strategy who) ≤ error n + comparisonError n := by
+    rcases localComparison n with harmless | ⟨mixture, comparison⟩
+    · exact harmless.trans (le_add_of_nonneg_left (nonnegative n))
+    · apply comparison.trans
+      have estimate := expect_le_const mixture _
+        (payoffIntegrable_of_bounded mixture _ (C := 2 * largest) (sourceGainBounded n))
+        (error n) fun deviation _ => bound n deviation.1 deviation.2
+      linarith
+  have alternate := targetConverges.context_value targetTransitions
+    site (targetPayoff · who)
+    targetFuel (fun n => ((targetSequence (index n)).strategy who).withLaw site.1 law)
+    ((target.strategy who).withLaw site.1 law) (by
+      intro decision
+      by_cases same : decision = site
+      · subst decision
+        simpa only [BehavioralPolicy.withLaw_self] using pmfConvergesPointwise_const law
+      · have different : decision.1 ≠ site.1 := fun equal => same (Subtype.ext equal)
+        simpa only [BehavioralPolicy.withLaw_of_ne _ _ _ different] using
+          targetConverges.strategy who decision)
+  have prescribed := targetConverges.context_value targetTransitions
+    site (targetPayoff · who)
+      targetFuel (fun n => (targetSequence (index n)).strategy who) (target.strategy who)
+        (targetConverges.strategy who)
+  exact sub_nonpos.mp (le_of_tendsto_of_tendsto (alternate.sub prescribed)
+    (by simpa only [zero_add, Function.comp_def] using
+      (vanishes.add errorVanishes).comp increasing.tendsto_atTop)
+    (Eventually.of_forall fun n => targetBound (index n)))
 
 /-- Sequential rationality at a common consistent assessment limit, from local
 comparisons at copied information sites and optimality of the limit at the
@@ -157,7 +202,6 @@ theorem sequentialEquilibrium_of_copied_comparisons_limit_of_distributionError
       (N.runBehavioral target.strategy targetFuel).map targetObserve =
         (M.runBehavioral source.strategy sourceFuel).map sourceObserve := by
   classical
-  have targetTransitions : T.FiniteTransitions := .of_finite_history
   have pureOptimal (who : Player) (site : N.InformationSite who)
       (choice : N.Choice who site.1) :
       (target.truncatedContinuationContext site
@@ -166,116 +210,17 @@ theorem sequentialEquilibrium_of_copied_comparisons_limit_of_distributionError
         (target.truncatedContinuationContext site
           (fun history => utility (targetObserve history) who) targetFuel).value
             (target.strategy who) := by
-    let law : PMF (N.Choice who site.1) := PMF.pure choice
     by_cases kept : copied who site
-    swap
-    · exact freeOptimal who site kept law
-    obtain ⟨error, nonnegative, vanishes, bound⟩ :=
-      sourceConverges.exists_uniform_policy_gain_bound
-        who (fun history => utility (sourceObserve history) who) sourceFuel (sourceRational who)
-    obtain ⟨largest, largestBound⟩ :=
-      (Set.finite_range fun history : E.History => |utility (sourceObserve history) who|).bddAbove
-    have bounded (history : E.History) : |utility (sourceObserve history) who| ≤ largest :=
-      largestBound ⟨history, rfl⟩
-    have largestNonnegative : 0 ≤ largest := (abs_nonneg _).trans (bounded E.initHistory)
-    have sourceGainBounded (n : ℕ) (deviation : M.AssessmentDeviation who) :
-        |expect ((M.assessmentComparisonWith (M.truncatedRunner sourceFuel) sourceObserve
-            (sourceSequence n)
-          who deviation).alternative) (utility · who) -
-          expect ((M.assessmentComparisonWith (M.truncatedRunner sourceFuel) sourceObserve
-              (sourceSequence n)
-            who deviation).prescribed) (utility · who)| ≤ 2 * largest := by
-      simp only [assessmentComparisonWith, expect_map, Function.comp_def]
-      have first := expect_abs_le_of_bounded
-        (μ := M.assessmentLawWith (M.truncatedRunner sourceFuel) (sourceSequence n) deviation.1
-            deviation.2)
-        largestNonnegative bounded
-      have second := expect_abs_le_of_bounded
-        (μ := M.assessmentLawWith (M.truncatedRunner sourceFuel) (sourceSequence n) deviation.1
-          ((sourceSequence n).strategy who))
-        largestNonnegative bounded
-      exact (abs_sub _ _).trans (by linarith)
-    have sourceBound (n : ℕ) (deviation : M.AssessmentDeviation who) :
-        expect ((M.assessmentComparisonWith (M.truncatedRunner sourceFuel) sourceObserve
-            (sourceSequence n)
-          who deviation).alternative) (utility · who) -
-          expect ((M.assessmentComparisonWith (M.truncatedRunner sourceFuel) sourceObserve
-              (sourceSequence n)
-            who deviation).prescribed) (utility · who) ≤ error n := by
-      simp only [assessmentComparisonWith, expect_map]
-      exact bound n deviation.1 deviation.2
-    have targetBound (n : ℕ) :
-        ((targetSequence n).truncatedContinuationContext site
-            (fun history => utility (targetObserve history) who) targetFuel).value
-              (((targetSequence n).strategy who).withLaw site.1 law) -
-          ((targetSequence n).truncatedContinuationContext site
-            (fun history => utility (targetObserve history) who) targetFuel).value
-              ((targetSequence n).strategy who) ≤ error n + comparisonError n := by
-      have comparison :
-          expect ((N.assessmentComparisonWith (N.truncatedRunner targetFuel) targetObserve
-              (targetSequence n) who
-              (site, ((targetSequence n).strategy who).withLaw site.1 law)).alternative)
-                (utility · who) -
-            expect ((N.assessmentComparisonWith (N.truncatedRunner targetFuel) targetObserve
-                (targetSequence n) who
-              (site, ((targetSequence n).strategy who).withLaw site.1 law)).prescribed)
-                (utility · who) ≤ error n + comparisonError n := by
-        rcases localComparisons n who site kept choice with harmless | ⟨mixture, comparison⟩
-        · exact harmless.trans (le_add_of_nonneg_left (nonnegative n))
-        · dsimp only at comparison ⊢
-          apply comparison.trans
-          have estimate := expect_le_const mixture _
-            (payoffIntegrable_of_bounded mixture _ (C := 2 * largest)
-              fun deviation => sourceGainBounded n deviation)
-            (error n) fun deviation _ => sourceBound n deviation
-          linarith
-      simp only [assessmentComparisonWith, expect_map] at comparison
-      exact comparison
-    have alternate := targetConverges.context_value targetTransitions
-      site (fun history => utility (targetObserve history) who)
-      targetFuel (fun n => ((targetSequence (index n)).strategy who).withLaw site.1 law)
-      ((target.strategy who).withLaw site.1 law) (by
-        intro decision
-        by_cases same : decision = site
-        · subst decision
-          simpa only [BehavioralPolicy.withLaw_self] using pmfConvergesPointwise_const law
-        · have different : decision.1 ≠ site.1 := fun equal => same (Subtype.ext equal)
-          simpa only [BehavioralPolicy.withLaw_of_ne _ _ _ different] using
-            targetConverges.strategy who decision)
-    have prescribed := targetConverges.context_value targetTransitions
-      site (fun history => utility (targetObserve history) who)
-        targetFuel (fun n => (targetSequence (index n)).strategy who) (target.strategy who)
-          (targetConverges.strategy who)
-    exact sub_nonpos.mp (le_of_tendsto_of_tendsto (alternate.sub prescribed)
-      (by simpa only [zero_add, Function.comp_def] using
-        (vanishes.add errorVanishes).comp increasing.tendsto_atTop)
-      (Eventually.of_forall fun n => targetBound (index n)))
-  have localOptimal (who : Player) (site : N.InformationSite who)
-      (law : PMF (N.Choice who site.1)) :
-      (target.truncatedContinuationContext site
-          (fun history => utility (targetObserve history) who) targetFuel).value
-            ((target.strategy who).withLaw site.1 law) ≤
-        (target.truncatedContinuationContext site
-          (fun history => utility (targetObserve history) who) targetFuel).value
-            (target.strategy who) := by
-    let certificate := targetBounded.wellFoundedHistories
-    rw [← target.continuationContext_eq_truncated_of_bounded certificate targetBounded]
-    rw [BehavioralAssessment.continuationContext_withLaw_eq_expect
-      targetRecall.actsOnceWhereItMatters]
-    apply expect_le_const law _ (payoffIntegrable_of_finite _ _)
-    intro choice _
-    have optimal := pureOptimal who site choice
-    rw [← target.continuationContext_eq_truncated_of_bounded certificate targetBounded] at optimal
-    simpa only [BehavioralPolicy.commit, BehavioralPolicy.withLaw] using optimal
-  have certificate := targetBounded.wellFoundedHistories
-  have terminal : target.IsSequentialEquilibrium targetRecall.decisionInformationAntichain
-      certificate (fun who history => utility (targetObserve history) who) := by
-    refine (target.isSequentialEquilibrium_iff_locallyOptimal N targetRecall certificate _).mpr
-      ⟨consistent, fun who site law => ?_⟩
-    rw [target.continuationContext_eq_truncated_of_bounded certificate targetBounded]
-    exact localOptimal who site law
-  refine ⟨(target.isSequentialEquilibrium_iff_truncated_of_bounded N _ certificate targetBounded
-    _).mp terminal, ?_⟩
+    · refine pureChoice_optimal_of_gain_comparison_limit sourceFuel targetFuel
+        (utility ∘ sourceObserve) (utility ∘ targetObserve) who sourceConverges
+        (sourceRational who) increasing targetConverges errorVanishes site choice ?_
+      intro n
+      have compared := localComparisons n who site kept choice
+      simp only [assessmentComparisonWith, expect_map, Function.comp_def] at compared
+      exact compared
+    · exact freeOptimal who site kept (PMF.pure choice)
+  refine ⟨target.isSequentialEquilibriumFor_of_pureChoices N targetRecall targetBounded
+    (fun who history => utility (targetObserve history) who) consistent pureOptimal, ?_⟩
   exact runBehavioral_map_eq_of_distributionError sourceObserve targetObserve sourceFuel targetFuel
     (fun who site => (sourceConverges.strategy who site).subseq increasing)
     targetConverges.strategy (distributionErrorVanishes.comp increasing.tendsto_atTop)

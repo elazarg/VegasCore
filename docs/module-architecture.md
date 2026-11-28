@@ -26,7 +26,10 @@ boundaries. For a fixed utility, [gain coverage](../GameTheoryExtensions/Analysi
 transfers Nash across different game forms. [Continuation comparisons](../GameTheoryExtensions/Analysis/Protocol/CoupledContinuations.lean)
 can establish the deviation bound after the two policies are fixed.
 The [stochastic readout adapter](../GameTheoryExtensions/Analysis/IncentiveReadout.lean)
-transports these comparisons through terminal settlement kernels. The
+transports these comparisons through terminal settlement kernels.
+[Readout convergence](../GameTheoryExtensions/Analysis/Protocol/ReadoutLimit.lean)
+and [pure-choice optimality at a limit](../GameTheoryExtensions/Analysis/Protocol/LocalSimulationLimit.lean)
+are independent inputs to certification of a compiled assessment. The
 [research notes](sequential-se-open-problems.md#interfaces-between-compilation-passes)
 spell out the separate semantic, incentive and consistency obligations.
 

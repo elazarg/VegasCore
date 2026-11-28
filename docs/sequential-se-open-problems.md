@@ -223,20 +223,17 @@ at a zero-mass information site must have nonpositive gain. This can replace
 the reached-site portion of a local-comparison proof if Nash is available
 for the same strategy and payoff.
 
-The [fixed-exit adapter](../Vegas/Game/FixedExitSequentialFromNash.lean)
-provides a way to establish that Nash premise. Use a reference Nash profile
-in the same response menu and match the candidate's honest expected payoffs.
-Under each unilateral replacement of the reference, check agreement of the
-active opponents with the candidate before the deviator's own exit is
-determined. Only prefixes supported by the unilateral reference runs enter
-the test. Public exclusion fixes base utility immediately, and irrevocable
-decoded source debt fixes it under complete play. The stopped runs therefore
-give the same deviating expected payoffs even if the two strategies use
-different actions after that stop. The adapter uses this equality to
-discharge the one-sided Nash comparison. For a different backend, own exit
-can supply the target upper bound even when the source stops elsewhere.
-The source lower bound then concerns the actual continuations under the
-chosen unilateral source replacement.
+The [fixed-exit checkpoint comparison](../Vegas/Game/FixedExitSequentialFromNash.lean)
+gives a unilateral payoff bound by matching the active laws on supported
+reference prefixes until own exit or another chosen checkpoint. Public
+exclusion fixes base utility immediately, and irrevocable decoded source debt
+fixes it under complete play. A supported checkpoint at which the deviator
+can still play needs a separate inequality between the actual continuation
+values. This permits a proof to stop, for example, at a foreign public
+default without assuming that the deviator's value is fixed there. The
+same-menu SE adapter uses the special case with own exit as its only stop.
+For different runtimes the stopped-law coupling permits different histories
+and separate upper and lower bounds.
 
 The [fixed-exit Nash reference](../Vegas/Game/FixedExitNash.lean) applies the
 first-turn Nash correspondence to the source exclusion utility. Completion
@@ -257,11 +254,22 @@ the candidate's semantic law and can be applied before proving its
 incentives. The remaining root obligation is a comparison under unilateral
 play up to the deviator's exit, including histories with zero honest reach.
 Assessment fidelity identifies the candidate strategy at genuine projected
-first decisions. The existing late-decision comparisons
-remain useful for the zero-mass part. Zero mass and lateness are different
-properties: a genuine first decision can also have zero mass. A shorter
-proof still needs to handle those decisions, for example by transporting
-the corresponding source continuation incentives.
+first decisions. At a decoded intended point with no pending event, the
+[one-packet menu forces silence](../Vegas/Game/OnePacketMainActivationRegularity.lean)
+for every policy and therefore for both profiles. The initialized unilateral
+proof still needs a supported-prefix invariant and agreement at genuine
+foreign first decisions, or a continuation value bound where agreement stops.
+
+The [one-packet assessment theorem](../Vegas/Game/OnePacketEquilibriumPreservation.lean)
+supplies fidelity, consistency, a pure-choice bound at each site, and exact
+readout for the same assessment. The capstone uses one-shot reduction to
+assemble these facts into SE. A root-Nash proof can consume the same
+pure-choice bound just at zero-mass sites, including genuine first decisions.
+The [site limit lemma](../GameTheoryExtensions/Analysis/Protocol/LocalSimulationLimit.lean)
+requires comparison estimates only for the chosen site and alternative.
+It accepts different history types and payoff functions on the two sides.
+The [initialized readout proof](../Vegas/Game/OnePacketComparisonRetention.lean)
+depends on strategy convergence and the ledger service law.
 
 ## First priority: an explicit audit backend
 

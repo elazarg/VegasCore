@@ -73,8 +73,55 @@ theorem expect_fixedExit_of_ownExitDetermined
       completes certificate profile who history debt).2
 
 variable [Finite (menu.protocol (initialDistribution setup) horizon scheduler).History]
-  [∀ who, DecidableEq ((menu.information (initialDistribution setup) horizon scheduler).InfoState
-    who)]
+
+local notation "ownExit" => OwnExitDetermined (timeouts := timeouts) (leaks := leaks) source
+local notation "bounded" => menu.bounded Initial horizon scheduler
+
+/-- Compare two fixed-exit continuations by matching the active laws before
+own exit or a chosen checkpoint. Own exit closes automatically. Every other
+supported checkpoint needs an inequality for the actual continuation profiles. -/
+theorem fixedExit_expect_le_of_agreement_until
+    (completes : CompletesPlay timeouts leaks Initial horizon scheduler)
+    (who : Player) (candidate reference : Profile (model).behavioralSignature)
+    (checkpoint : (protocol).History → Prop)
+    (agree : ∀ elapsed history,
+      history ∈ ((model).runBehavioral reference elapsed).support →
+      ¬ ownExit who history.state → ¬ checkpoint history → ¬ (protocol).terminal history.state →
+      ∀ other, (protocol).active history.state other →
+        reference other ((model).infoOf other history.trace) =
+          candidate other ((model).infoOf other history.trace))
+    (compare : ∀ history ∈ ((model).runBehavioralUntil (bounded).wellFoundedHistories reference
+        (fun history => ownExit who history.state ∨ checkpoint history)
+        (protocol).initHistory).support,
+      checkpoint history → ¬ ownExit who history.state →
+        expect ((model).runBehavioralTerminalFrom (bounded).wellFoundedHistories candidate history)
+            (payoff · who) ≤
+          expect ((model).runBehavioralTerminalFrom (bounded).wellFoundedHistories
+            reference history) (payoff · who)) :
+    expect ((model).runBehavioral candidate fuel) (payoff · who) ≤
+      expect ((model).runBehavioral reference fuel) (payoff · who) := by
+  let certificate := (bounded).wellFoundedHistories
+  let stopped := fun history : (protocol).History => ownExit who history.state ∨ checkpoint history
+  have same : (model).runBehavioralUntil certificate reference stopped (protocol).initHistory =
+      (model).runBehavioralUntil certificate candidate stopped (protocol).initHistory := by
+    apply (model).runBehavioralUntil_congr_on_active_support
+    intro elapsed history visited running nonterminal
+    exact agree elapsed history visited (fun exited => running (.inl exited))
+      (fun reached => running (.inr reached)) nonterminal
+  rw [← (model).runBehavioralTerminalFrom_initHistory certificate _ bounded,
+    ← (model).runBehavioralTerminalFrom_initHistory certificate _ bounded]
+  apply (model).expect_runBehavioralTerminalFrom_le_of_stopped_law certificate candidate
+    reference stopped (payoff · who) _ same.symm
+  intro history visited halt
+  by_cases exited : ownExit who history.state
+  · rw [expect_fixedExit_of_ownExitDetermined source menu horizon scheduler parameter utility exit
+        completes certificate who candidate history exited,
+      expect_fixedExit_of_ownExitDetermined source menu horizon scheduler parameter utility exit
+        completes certificate who reference history exited]
+  · exact compare history visited (halt.resolve_left exited) exited
+
+variable [∀ who, DecidableEq
+  ((menu.information (initialDistribution setup) horizon scheduler).InfoState who)]
 
 /-- A candidate fixed-exit assessment is a sequential equilibrium if its
 root incentives can be checked against a reference Nash profile before the
@@ -108,16 +155,6 @@ theorem fixedExit_sequentialEquilibrium_of_reference
     assessment.IsSequentialEquilibriumFor
       (menu.decisionRecall Initial horizon scheduler).decisionInformationAntichain
       (fun who site => assessment.truncatedContinuationContext site (payoff · who) fuel) := by
-  let bounded := menu.bounded Initial horizon scheduler
-  let certificate := bounded.wellFoundedHistories
-  let stopped := fun who (history : (protocol).History) =>
-    OwnExitDetermined (timeouts := timeouts) (leaks := leaks) source who history.state
-  have settled (who : Player) (profile : Profile (model).behavioralSignature)
-      (history : (protocol).History) (determined : stopped who history) :
-      expect ((model).runBehavioralTerminalFrom certificate profile history) (payoff · who) =
-      exit who :=
-    expect_fixedExit_of_ownExitDetermined source menu horizon scheduler parameter utility exit
-      completes certificate who profile history determined
   refine assessment.isSequentialEquilibriumFor_of_nash_comparisons model
     (menu.decisionRecall Initial horizon scheduler) bounded payoff
     (referenceGame := (model).toBehavioralGameForm fuel) reference payoff referenceNash
@@ -127,34 +164,15 @@ theorem fixedExit_sequentialEquilibrium_of_reference
   let original := Profile.update (sig := (model).behavioralSignature) reference who replacement
   let deviating := Profile.update (sig := (model).behavioralSignature)
     assessment.strategy who replacement
-  have same : (model).runBehavioralUntil certificate original (stopped who)
-      (protocol).initHistory =
-    (model).runBehavioralUntil certificate deviating (stopped who) (protocol).initHistory := by
-    apply (model).runBehavioralUntil_congr_on_support
-    intro elapsed history visited running nonterminal
-    have joint := (model).behavioralJoint_congr history.trace nonterminal
-      (first := original) (second := deviating) (by
-        intro other
-        by_cases same : other = who
-        · subst other
-          simp only [original, deviating, Profile.update_same]
-        · simp only [original, deviating, Profile.update_of_ne _ _ same]
-          by_cases active : (protocol).active history.state other
-          · exact agree who replacement elapsed history visited running nonterminal
-              other same active
-          · let _ := (model).subsingleton_choice_of_not_active history.trace active
-            let decision := supportPoint (reference other ((model).infoOf other history.trace))
-            exact (eq_pure_of_subsingleton _ decision).trans
-              (eq_pure_of_subsingleton _ decision).symm)
-    rw [(model).runBehavioralFrom_succ_of_not_terminal _ 0 nonterminal,
-      (model).runBehavioralFrom_succ_of_not_terminal _ 0 nonterminal, joint]
-    rfl
-  change expect ((model).runBehavioral deviating fuel) (payoff · who) ≤
-    expect ((model).runBehavioral original fuel) (payoff · who)
-  rw [← (model).runBehavioralTerminalFrom_initHistory certificate _ bounded,
-    ← (model).runBehavioralTerminalFrom_initHistory certificate _ bounded]
-  exact ((model).expect_runBehavioralTerminalFrom_eq_of_stopped_law certificate original
-    deviating (stopped who) (payoff · who) _ same (fun history halt =>
-      (settled who original history halt).trans (settled who deviating history halt).symm)).ge
+  apply fixedExit_expect_le_of_agreement_until source menu horizon scheduler parameter utility exit
+    completes who deviating original (fun _ => False)
+  · intro elapsed history visited running _ nonterminal other active
+    by_cases same : other = who
+    · subst other
+      simp only [original, deviating, Profile.update_same]
+    · simp only [original, deviating, Profile.update_of_ne _ _ same]
+      exact agree who replacement elapsed history visited running nonterminal other same active
+  · intro _ _ impossible
+    exact impossible.elim
 
 end Vegas

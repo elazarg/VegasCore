@@ -29,6 +29,50 @@ variable {Player : Type} [DecidableEq Player] {E : ExecutionProtocol Player}
   [E.FiniteMovers] (M : InformationModel E)
   [∀ who, DecidableEq (M.InfoState who)]
 
+/-- Pure optimality at one site gives optimality against every local law. -/
+theorem BehavioralAssessment.continuation_value_le_of_pureChoices [Finite E.History]
+    (assessment : M.BehavioralAssessment) (decisionRecall : M.DecisionRecall)
+    (certificate : E.WellFoundedHistories) {who : Player}
+    (site : M.InformationSite who) (payoff : E.History → ℝ)
+    (pureOptimal : ∀ choice : M.Choice who site.1,
+      (assessment.continuationContext certificate site payoff).value
+          ((assessment.strategy who).withLaw site.1 (PMF.pure choice)) ≤
+        (assessment.continuationContext certificate site payoff).value (assessment.strategy who))
+    (law : PMF (M.Choice who site.1)) :
+    (assessment.continuationContext certificate site payoff).value
+        ((assessment.strategy who).withLaw site.1 law) ≤
+      (assessment.continuationContext certificate site payoff).value (assessment.strategy who) := by
+  rw [BehavioralAssessment.continuationContext_withLaw_eq_expect
+    decisionRecall.actsOnceWhereItMatters]
+  apply expect_le_const law _ (payoffIntegrable_of_finite _ _)
+  intro choice _
+  simpa only [BehavioralPolicy.commit, BehavioralPolicy.withLaw] using pureOptimal choice
+
+/-- Consistency and optimality of pure one-shot choices give sequential
+equilibrium in the same bounded protocol. -/
+theorem BehavioralAssessment.isSequentialEquilibriumFor_of_pureChoices [Finite E.History]
+    (assessment : M.BehavioralAssessment) (decisionRecall : M.DecisionRecall)
+    {fuel : Nat} (bounded : E.BoundedHorizon fuel) (payoff : Player → E.History → ℝ)
+    (consistent : assessment.IsSequentiallyConsistent
+      decisionRecall.decisionInformationAntichain)
+    (pureOptimal : ∀ who (site : M.InformationSite who) (choice : M.Choice who site.1),
+      (assessment.truncatedContinuationContext site (payoff who) fuel).value
+          ((assessment.strategy who).withLaw site.1 (PMF.pure choice)) ≤
+        (assessment.truncatedContinuationContext site (payoff who) fuel).value
+          (assessment.strategy who)) :
+    assessment.IsSequentialEquilibriumFor decisionRecall.decisionInformationAntichain
+      (fun who site => assessment.truncatedContinuationContext site (payoff who) fuel) := by
+  let certificate := bounded.wellFoundedHistories
+  apply (assessment.isSequentialEquilibrium_iff_truncated_of_bounded M _ certificate bounded
+    payoff).mp
+  apply (assessment.isSequentialEquilibrium_iff_locallyOptimal M decisionRecall certificate
+    payoff).mpr
+  refine ⟨consistent, fun who site law => ?_⟩
+  apply assessment.continuation_value_le_of_pureChoices M decisionRecall certificate site
+    (payoff who) _ law
+  rw [assessment.continuationContext_eq_truncated_of_bounded certificate bounded]
+  exact pureOptimal who site
+
 /-- In a bounded protocol with decision recall, SE is root Nash for the same
 strategy, consistency, and one-shot optimality at every site of zero mass. -/
 theorem BehavioralAssessment.isSequentialEquilibriumFor_iff_nash_and_unreached [Finite E.History]
@@ -90,13 +134,10 @@ theorem BehavioralAssessment.isSequentialEquilibriumFor_iff_nash_and_unreached [
     refine ⟨consistent, ?_⟩
     intro who site law
     by_cases zero : M.informationMass assessment.strategy who site = 0
-    · rw [BehavioralAssessment.continuationContext_withLaw_eq_expect
-        decisionRecall.actsOnceWhereItMatters]
-      apply expect_le_const law _ (payoffIntegrable_of_finite _ _)
-      intro choice _
-      have optimal := unreached who site zero choice
-      rw [← localContext] at optimal
-      simpa only [BehavioralPolicy.commit, BehavioralPolicy.withLaw] using optimal
+    · apply assessment.continuation_value_le_of_pureChoices M decisionRecall certificate site
+        (payoff · who) _ law
+      rw [localContext]
+      exact unreached who site zero
     have positive := pos_iff_ne_zero.2 zero
     have bayes := BehavioralAssessment.IsSequentiallyConsistent.isBayesConsistent
       decisionRecall.decisionInformationAntichain consistent

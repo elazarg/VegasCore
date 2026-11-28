@@ -7,6 +7,7 @@ public import Vegas.Game.OnePacketHonestTerminalApproximation
 public import Vegas.Game.OnePacketSequentialPreservation
 public import Vegas.Game.OnePacketSlotDistribution
 public import Vegas.Game.SourceDebtObservation
+public import GameTheoryExtensions.Analysis.Protocol.ReadoutLimit
 
 @[expose] public section
 
@@ -18,6 +19,7 @@ namespace Vegas.OnePacketComparison
 
 open SourceProgram GameTheory GameTheory.Protocol GameTheory.Protocol.ExecutionProtocol
   GameTheory.Protocol.InformationModel GameTheory.Math.Probability Interaction EventGraphRuntime
+  Filter
 
 variable {Player : Type} [DecidableEq Player] [Fintype Player]
   {L : IExpr} [IExpr.ResultTypes L] (setup : Setup (Player := Player) (L := L))
@@ -316,6 +318,72 @@ theorem assembled_initialized_readout_exclusion_withinTV
     horizon scheduler parameter utility excludedPayoff (sequence n) (sequence n).strategy honestLaw
     (slotRetention_nonneg (positive n).le (le_one n))
     (slotRetention_le_one (positive n).le (le_one n)) (targetSequence n).strategy dominates
+
+/-- The common assembled limit preserves the initialized readout and fixed-exit
+payoff law. Only behavioral convergence and the service conditions enter. -/
+theorem assembled_limit_readout_exclusion
+    [(application setup timeouts leaks).FiniteNature (initialDistribution setup) scheduler]
+    [Finite setup.intendedProtocol.History]
+    [∀ who, DecidableEq ((N).InfoState who)]
+    (wellFormed : setup.WellFormed) (covers : bounds.CoversOutputValues)
+    (capacity : ∀ who, bindingEventCount setup.informationGraph who < bounds.candidateCount)
+    {sourceSequence : ℕ → setup.intendedModel.BehavioralAssessment}
+    {source : setup.intendedModel.BehavioralAssessment}
+    (sourceConverges : ∀ who (site : setup.intendedModel.InformationSite who),
+      PMFConvergesPointwise (fun n => (sourceSequence n).strategy who site.1)
+        (source.strategy who site.1))
+    {scale : ℕ → ℝ} {positive : ∀ n, 0 < scale n} {le_one : ∀ n, scale n ≤ 1}
+    (vanishes : Tendsto scale atTop (nhds 0))
+    {slots : Nat}
+    {weights : ℕ → ∀ p, PMF (OnePacketPart setup timeouts leaks bounds (initialDistribution setup)
+      horizon scheduler slots p)}
+    {sequence : ℕ → (N).BehavioralAssessment}
+    (assembled : OnePacketAssembled setup timeouts leaks bounds horizon scheduler sourceSequence
+      scale positive le_one weights sequence)
+    {target : (N).BehavioralAssessment} {index : ℕ → ℕ} (increasing : StrictMono index)
+    (targetConverges : ∀ who (site : (N).InformationSite who),
+      PMFConvergesPointwise (fun n => (sequence (index n)).strategy who site.1)
+        (target.strategy who site.1))
+    {delay bound : setup.informationGraph.EventId → Nat}
+    (opportunity : Opportunity timeouts leaks (initialDistribution setup) horizon scheduler delay)
+    (inclusion : ProtectedInclusion timeouts leaks (initialDistribution setup) horizon
+      scheduler bound)
+    (timely : AsyncTimely timeouts delay bound)
+    (completes : CompletesPlay timeouts leaks (initialDistribution setup) horizon scheduler)
+    {Parameter : Type} (parameter : State L setup.context → Parameter)
+    (utility : Parameter × PublicOutcome setup.program → Player → ℝ)
+    (excludedPayoff : Player → ℝ) :
+    ((N).runBehavioral target.strategy (2 * horizon + 1)).map
+      (readoutExclusion setup timeouts leaks bounds (initialDistribution setup) horizon scheduler
+        parameter utility excludedPayoff) =
+      (setup.intendedModel.runBehavioral source.strategy (instructionCount setup.program + 1)).map
+        (intendedReadoutExclusion setup parameter utility excludedPayoff) := by
+  classical
+  let menu := bounds.onePacketMenu timeouts leaks
+  let _ : Fintype (NP).History := menu.historyFintype (initialDistribution setup) horizon scheduler
+  let distributionError := fun n => ((min (Fintype.card Player) 1 * horizon : ℕ) : ℝ) *
+    (1 - slotRetention (scale n))
+  have lawVanishes : Tendsto distributionError atTop (nhds 0) := by
+    simpa [distributionError] using
+      ((tendsto_const_nhds (x := (1 : ℝ))).sub (tendsto_slotRetention vanishes)).const_mul
+        (((min (Fintype.card Player) 1 * horizon : ℕ) : ℝ))
+  refine runBehavioral_map_eq_of_distributionError
+    (intendedReadoutExclusion setup parameter utility excludedPayoff)
+    (readoutExclusion setup timeouts leaks bounds (initialDistribution setup) horizon scheduler
+      parameter utility excludedPayoff) (instructionCount setup.program + 1) (2 * horizon + 1)
+    (fun who site => (sourceConverges who site).subseq increasing)
+    targetConverges (lawVanishes.comp increasing.tendsto_atTop) ?_
+  intro n outcome
+  exact (assembled_initialized_readout_exclusion_withinTV setup timeouts leaks bounds horizon
+    scheduler wellFormed covers capacity sourceSequence scale positive le_one weights sequence
+    assembled (index n)
+    (fun control trace _ => opportunity control
+      (menu.toRawTrace (initialDistribution setup) horizon scheduler trace))
+    (fun control trace _ => inclusion control
+      (menu.toRawTrace (initialDistribution setup) horizon scheduler trace)) timely
+    (fun control trace _ ended => completes control
+      (menu.toRawTrace (initialDistribution setup) horizon scheduler trace) ended)
+    parameter utility excludedPayoff).apply outcome
 
 
 end Vegas.OnePacketComparison

@@ -181,8 +181,9 @@ theorem nonlate_of_mainActivationTraceAfter
   rw [(pendingEvent_spec (timeouts := timeouts) pending).2.2.2] at recorded
   cases recorded
 
-private theorem main_of_no_pending
-    (source : setup.intendedModel.BehavioralAssessment)
+/-- At a decoded intended point with no pending event, the one-packet menu
+forces silence. This holds for every legal policy at the input. -/
+theorem onePacket_response_eq_silence_of_no_pending
     {horizon : Nat} {scheduler : (application setup timeouts leaks).Scheduler}
     {remaining : Nat} {owner : Player} {execution : (application setup timeouts leaks).Execution}
     (trace : (onePacketProtocol setup timeouts leaks bounds horizon scheduler).Trace
@@ -195,13 +196,7 @@ private theorem main_of_no_pending
     (response : (application setup timeouts leaks).Action)
     (offered : response ∈ bounds.onePacketActions timeouts leaks owner
       (execution.logs owner) (execution.observe (application setup timeouts leaks) owner)) :
-    responseChoice setup timeouts leaks bounds (initialDistribution setup) horizon scheduler owner
-      (some (execution.logs owner, execution.observe (application setup timeouts leaks) owner))
-        response ∈
-      (honestChoice setup timeouts leaks bounds (initialDistribution setup) horizon scheduler
-        source owner
-        (some (execution.logs owner,
-          execution.observe (application setup timeouts leaks) owner))).support := by
+    response = ⟨none⟩ := by
   have rawTrace := (bounds.onePacketMenu timeouts leaks).toRawTrace (initialDistribution setup)
     horizon scheduler trace
   obtain ⟨rank, ⟨residual⟩⟩ := protocol_sourceResidual (timeouts := timeouts) (failureProfile
@@ -241,28 +236,64 @@ private theorem main_of_no_pending
           submitted offered
       · exact ProtocolState.Intended.not_owesFailure owner setup.program _ intended
           (owed _ residual.decode)
-  have responseEq : response = ⟨none⟩ := by
-    cases response
-    cases silent
-    rfl
-  have mainLaw : honestChoice setup timeouts leaks bounds (initialDistribution setup) horizon
-    scheduler
-    source owner
-      (some (execution.logs owner, execution.observe (application setup timeouts leaks) owner)) =
-      PMF.pure (silenceChoice setup timeouts leaks bounds (initialDistribution setup) horizon
-        scheduler owner
-        (some (execution.logs owner, execution.observe (application setup timeouts leaks)
-          owner))) := by
-    cases turn : execution.application.publicView.ownTurn? owner with
-    | none =>
-        exact honestChoice_silence_of_noTurn (timeouts := timeouts) source owner (execution.logs
-          owner)
-          (execution.observe (application setup timeouts leaks) owner) turn
-    | some event =>
-        exact honestChoice_silence_of_recorded (timeouts := timeouts) source trace owner event turn
-          (records event turn)
-  rw [mainLaw, responseEq]
-  exact (PMF.mem_support_pure_iff _ _).mpr rfl
+  cases response
+  cases silent
+  rfl
+
+/-- Every legal response law is identical at an idle input of an intended point. -/
+theorem onePacket_choice_subsingleton_of_no_pending
+    {horizon : Nat} {scheduler : (application setup timeouts leaks).Scheduler}
+    {remaining : Nat} {owner : Player} {execution : (application setup timeouts leaks).Execution}
+    (trace : (onePacketProtocol setup timeouts leaks bounds horizon scheduler).Trace
+      (some ⟨remaining, some owner, execution⟩))
+    (point : ProtocolState setup.program)
+    (decoded : decodedPoint setup execution.application.config = some point)
+    (intended : ProtocolState.Intended setup.program point)
+    (noPending : pendingEvent setup timeouts leaks owner (some (execution.logs owner,
+      execution.observe (application setup timeouts leaks) owner)) = none) :
+    Subsingleton ((onePacketModel setup timeouts leaks bounds (initialDistribution setup) horizon
+      scheduler).Choice owner (some (execution.logs owner,
+        execution.observe (application setup timeouts leaks) owner))) := by
+  constructor
+  intro first second
+  apply Subtype.ext
+  obtain ⟨left, leftOffered, leftValue⟩ := first.2
+  obtain ⟨right, rightOffered, rightValue⟩ := second.2
+  rw [leftValue, rightValue,
+    onePacket_response_eq_silence_of_no_pending trace point decoded intended noPending left
+      leftOffered,
+    onePacket_response_eq_silence_of_no_pending trace point decoded intended noPending right
+      rightOffered]
+
+private theorem main_of_no_pending
+    (source : setup.intendedModel.BehavioralAssessment)
+    {horizon : Nat} {scheduler : (application setup timeouts leaks).Scheduler}
+    {remaining : Nat} {owner : Player} {execution : (application setup timeouts leaks).Execution}
+    (trace : (onePacketProtocol setup timeouts leaks bounds horizon scheduler).Trace
+      (some ⟨remaining, some owner, execution⟩))
+    (point : ProtocolState setup.program)
+    (decoded : decodedPoint setup execution.application.config = some point)
+    (intended : ProtocolState.Intended setup.program point)
+    (noPending : pendingEvent setup timeouts leaks owner (some (execution.logs owner,
+      execution.observe (application setup timeouts leaks) owner)) = none)
+    (response : (application setup timeouts leaks).Action) :
+    responseChoice setup timeouts leaks bounds (initialDistribution setup) horizon scheduler owner
+      (some (execution.logs owner, execution.observe (application setup timeouts leaks) owner))
+        response ∈
+      (honestChoice setup timeouts leaks bounds (initialDistribution setup) horizon scheduler
+        source owner
+        (some (execution.logs owner,
+          execution.observe (application setup timeouts leaks) owner))).support := by
+  let _ := onePacket_choice_subsingleton_of_no_pending trace point decoded intended noPending
+  let choice := responseChoice setup timeouts leaks bounds (initialDistribution setup) horizon
+    scheduler owner (some (execution.logs owner,
+      execution.observe (application setup timeouts leaks) owner)) response
+  let law := honestChoice setup timeouts leaks bounds
+    (initialDistribution setup) horizon scheduler source owner
+    (some (execution.logs owner, execution.observe (application setup timeouts leaks) owner))
+  change choice ∈ law.support
+  obtain ⟨selected, supported⟩ := law.support_nonempty
+  exact Subsingleton.elim selected choice ▸ supported
 
 /-- Before the rare marker, a foreign first callback is main by the marker
 condition, while every other callback has the main silent response. -/
@@ -338,10 +369,9 @@ theorem response_main_of_mainActivationTraceAfter
       rw [selected] at localLegal
       exact (localLegal rfl).elim
   | some response =>
-      rw [selected] at localLegal
       simpa only [selected, Option.getD_some] using
         main_of_no_pending (timeouts := timeouts) source trace point decoded intended noPending
-          response localLegal.2
+          response
 
 /-- Before a non-main first callback, an unmarked foreign response preserves
 the full source-factor regularity predicate. -/
