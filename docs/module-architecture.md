@@ -99,6 +99,12 @@ four owned events, under arbitrary dependencies, input laws and pending
 observations. It uses deadlines six, reaction bounds three and inclusion bounds
 two. [OddsEvensService](../Vegas/Examples/OddsEvensService.lean) specializes this
 shared service to the source-ordered game and its empty pending observations.
+[PeriodicServiceDelivery](../Vegas/Pending/PeriodicServiceDelivery.lean)
+implements the calendar using a builder queue delivered at the clock advance.
+The builder processes the delivered queue in order during the next block.
+Client wake-ups depend only on the calendar. The proof transfers the periodic
+service contract along arbitrary raw histories. The bounded auction uses this
+delivery-based scheduler.
 [CompilerCorrectness](../Vegas/Game/CompilerCorrectness.lean)
 realizes the law with bounded-menu clients under the supplied value-coverage
 and capacity interfaces. For the normalized profile, its bounded-menu run

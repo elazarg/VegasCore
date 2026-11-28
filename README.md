@@ -48,8 +48,11 @@ complete configuration/payoff law against arbitrary native policies.
 The [bounded private-values auction](Vegas/Examples/BoundedPrivateValueAuctionSequential.lean)
 has a truthful intended sequential equilibrium for every prior. Its
 [concrete ledger compilation](Vegas/Examples/BoundedAuctionService.lean) uses
-independent uniform values, full pending observation and a funded finite raw
-interface, preserving the full law and expected utility 8/7 per bidder. A
+independent uniform values, full pending observation for players and a funded
+finite raw interface, preserving the full law and expected utility 8/7 per bidder.
+Its [periodic builder](Vegas/Pending/PeriodicServiceDelivery.lean) processes the
+packets delivered at each block cutoff. The calendar schedules client wake-ups
+separately from inclusion. A
 [fixed public builder](Vegas/Examples/BoundedAuctionRoster.lean) gives each ready
 event a single submission opportunity and realizes truthful play for every joint
 valuation prior.

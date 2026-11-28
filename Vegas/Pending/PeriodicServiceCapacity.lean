@@ -53,7 +53,7 @@ private theorem pending_head_no_actor (view : (app).EnvironmentView) :
 theorem command_no_actor_outside (cursor : Nat) (view : (app).EnvironmentView)
     (outside : ¬ (packetBudget ≤ cursor % width ∧ cursor % width < packetBudget + 2)) :
     (selectedCommand cursor view).actor? app = none := by
-  dsimp only [command]
+  dsimp only [command, calendarCommand]
   split_ifs
   all_goals try exact pending_head_no_actor view
   all_goals try rfl

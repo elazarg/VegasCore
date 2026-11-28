@@ -23,7 +23,8 @@ private abbrev cmd := PeriodicService.command graph roster leaks
 
 private theorem command_not_sample (n : Nat) (view : app.EnvironmentView) (i : graph.EventId) :
     cmd n view ≠ .application (.executeSample i) := by
-  unfold cmd PeriodicService.command ReactiveApplication.pendingHeadCommand
+  unfold cmd PeriodicService.command PeriodicService.calendarCommand
+    ReactiveApplication.pendingHeadCommand
   dsimp only
   cases view.network.pending.head? <;>
     simp only <;> split_ifs <;> rintro ⟨⟩

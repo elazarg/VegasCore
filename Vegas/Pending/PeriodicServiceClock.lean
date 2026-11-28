@@ -38,7 +38,7 @@ theorem command_ticks (cursor : Nat) (view : (app).EnvironmentView) :
     (reactiveTicks deadlines) leaks (selectedCommand cursor view) =
       if cursor % width = width - 1 then 1 else 0 := by
   have bounded : cursor % width < width := Nat.mod_lt _ (by decide)
-  dsimp only [command, width, packetBudget, cycles] at *
+  dsimp only [command, calendarCommand, width, packetBudget, cycles] at *
   split_ifs
   all_goals try rw [pending_head_ticks]
   all_goals simp_all only [reactiveTicks]

@@ -4,7 +4,7 @@ module
 
 public import Vegas.Examples.BoundedPrivateAuctionConditions
 public import Vegas.Examples.BoundedPrivateValueAuctionSequential
-public import Vegas.Pending.PeriodicServiceCompletion
+public import Vegas.Pending.PeriodicServiceDelivery
 public import Vegas.Pending.CountReportSelection
 public import Interaction.MessageNetworkObservation
 public import Vegas.Game.ClientFunding
@@ -37,7 +37,7 @@ def initialDistribution : PMF app.State := Vegas.initialDistribution game
 
 abbrev horizon := PeriodicService.horizon
 
-def scheduler : app.Scheduler := PeriodicService.scheduler graph roster leaks
+def scheduler : app.Scheduler := PeriodicService.delayedScheduler graph roster leaks
 
 instance : leaks.FiniteSupport := inferInstanceAs
   MessageNetwork.ObservationRule.allPending.FiniteSupport
@@ -46,14 +46,15 @@ instance : app.FiniteNature initialDistribution scheduler where
   toFiniteEnvironment := inferInstance
   initial_finite := serviceInitialDistribution_support_finite game game.informationDependencies
   scheduler_finite _ _ := by
-    rw [scheduler, PeriodicService.scheduler, PMF.support_pure]
+    rw [scheduler, PeriodicService.delayedScheduler, PMF.support_pure]
     exact Set.finite_singleton _
 
 /-- The actual builder meets its contract on all raw histories. -/
 theorem contract :
     AsyncContract timeouts leaks initialDistribution horizon scheduler (fun _ => 3)
       (fun _ => 2) := by
-  have supplied := PeriodicService.contract (graph := graph) (roster := roster) (leaks := leaks)
+  have supplied := PeriodicService.delayedContract (graph := graph) (roster := roster)
+    (leaks := leaks)
     (inputLaw := game.initialDistribution.map game.eventInputs)
     (by decide) (by intro event; fin_cases event <;> rfl)
   simpa only [timeouts, initialDistribution, PeriodicService.initial, scheduler,

@@ -48,6 +48,7 @@ public import Vegas.Pending.PeriodicServiceCapacity
 public import Vegas.Pending.PeriodicServiceOpportunity
 public import Vegas.Pending.PeriodicServiceReceipts
 public import Vegas.Pending.PeriodicServiceCompletion
+public import Vegas.Pending.PeriodicServiceDelivery
 
 public import Vegas.Pending.AcceptedEventOwnership
 public import Vegas.Pending.CanonicalKeyDistribution

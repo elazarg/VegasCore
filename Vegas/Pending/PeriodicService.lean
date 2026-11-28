@@ -35,15 +35,13 @@ def initial (graph : EventGraph Player L)
     (inputLaw : PMF graph.Inputs) : PMF ((reactiveApplication (timeouts graph)) leaks).State :=
   inputLaw.map State.initial
 
-def command (graph : EventGraph Player L) (roster : Bool ≃ Player)
-    (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
-    (cursor : Nat) (view : ((reactiveApplication (timeouts graph)) leaks).EnvironmentView) :
+/-- The client wake-ups, expiry checks and clock advances depend only on the calendar. -/
+def calendarCommand (graph : EventGraph Player L) (roster : Bool ≃ Player)
+    (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph)) (cursor : Nat) :
     ((reactiveApplication (timeouts graph)) leaks).Command :=
-  let app := (reactiveApplication (timeouts graph)) leaks
   let cycle := cursor / width
   let slot := cursor % width
-  if slot < packetBudget then (app).pendingHeadCommand view
-  else if slot = packetBudget then
+  if slot = packetBudget then
     if cycle % 2 = 1 then .activate (roster false) else .wait
   else if slot = packetBudget + 1 then
     if cycle % 2 = 1 then .activate (roster true) else .wait
@@ -52,6 +50,14 @@ def command (graph : EventGraph Player L) (roster : Bool ≃ Player)
       .application (.expire ⟨slot - (packetBudget + 2), event⟩)
     else .wait
   else .application .advanceClock
+
+def command (graph : EventGraph Player L) (roster : Bool ≃ Player)
+    (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
+    (cursor : Nat) (view : ((reactiveApplication (timeouts graph)) leaks).EnvironmentView) :
+    ((reactiveApplication (timeouts graph)) leaks).Command :=
+  if cursor % width < packetBudget then
+    ((reactiveApplication (timeouts graph)) leaks).pendingHeadCommand view
+  else calendarCommand graph roster leaks cursor
 
 def scheduler (graph : EventGraph Player L) (roster : Bool ≃ Player)
     (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph)) :
@@ -87,12 +93,12 @@ theorem processing_command (cycle slot : Nat) (view : (app).EnvironmentView)
 theorem first_activation (cycle : Nat) (view : (app).EnvironmentView) (odd : cycle % 2 = 1) :
     selectedCommand (cycle * width + packetBudget) view = .activate (roster false) := by
   have facts := cursor_arithmetic cycle packetBudget (by decide)
-  simp [command, facts.1, facts.2, odd]
+  simp [command, calendarCommand, facts.1, facts.2, odd]
 
 theorem second_activation (cycle : Nat) (view : (app).EnvironmentView) (odd : cycle % 2 = 1) :
     selectedCommand (cycle * width + (packetBudget + 1)) view = .activate (roster true) := by
   have facts := cursor_arithmetic cycle (packetBudget + 1) (by decide)
-  simp [command, facts.1, facts.2, odd]
+  simp [command, calendarCommand, facts.1, facts.2, odd]
 
 theorem expire_command (cycle : Nat) (event : graph.EventId)
     (eventBound : event.val < 4) (view : (app).EnvironmentView) :
@@ -104,7 +110,7 @@ theorem expire_command (cycle : Nat) (event : graph.EventId)
   have above : ¬ packetBudget + 2 + event.val < packetBudget := by omega
   have notEven : packetBudget + 2 + event.val ≠ packetBudget := by omega
   have notOdd : packetBudget + 2 + event.val ≠ packetBudget + 1 := by omega
-  simp only [command, facts.2, above, notEven, notOdd, ↓reduceIte]
+  simp only [command, calendarCommand, facts.2, above, notEven, notOdd, ↓reduceIte]
   have subtract : packetBudget + 2 + event.val - (packetBudget + 2) = event.val := by omega
   have within : packetBudget + 2 + event.val < packetBudget + 2 + 4 := by omega
   simp only [within, ↓reduceIte, subtract, event.isLt, ↓reduceDIte]
@@ -112,7 +118,7 @@ theorem expire_command (cycle : Nat) (event : graph.EventId)
 theorem tick_command (cycle : Nat) (view : (app).EnvironmentView) :
     selectedCommand (cycle * width + (width - 1)) view = .application .advanceClock := by
   have facts := cursor_arithmetic cycle (width - 1) (by decide)
-  unfold command
+  unfold command calendarCommand
   rw [facts.2]
   norm_num [packetBudget, width, cycles]
 
