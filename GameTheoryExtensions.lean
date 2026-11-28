@@ -3,6 +3,7 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import GameTheoryExtensions.Analysis.Enforcement
+public import GameTheoryExtensions.Analysis.IncentiveReadout
 public import GameTheoryExtensions.Analysis.ObservableEnforcement
 public import GameTheoryExtensions.Analysis.Protocol.AffineKeyedPools
 public import GameTheoryExtensions.Analysis.Protocol.Bayes
@@ -26,6 +27,7 @@ public import GameTheoryExtensions.Analysis.Protocol.ProportionalBeliefTransport
 public import GameTheoryExtensions.Analysis.Protocol.ReachBounds
 public import GameTheoryExtensions.Analysis.Protocol.RetainedDeviation
 public import GameTheoryExtensions.Analysis.Protocol.SequentialFromNash
+public import GameTheoryExtensions.Analysis.Protocol.SequentialIncentiveTransfer
 public import GameTheoryExtensions.Analysis.Protocol.SingleMoverReach
 public import GameTheoryExtensions.Analysis.Protocol.SourceGainTransport
 public import GameTheoryExtensions.Analysis.Protocol.StoppedCharge

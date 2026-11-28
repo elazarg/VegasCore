@@ -20,6 +20,13 @@ results and paper-facing results use the same strict proof policy.
 | Tools | Lean-native paper validation; theorem libraries cannot import this layer. |
 | Tests and examples | Retained semantic regressions and concrete consumers. |
 
+The [cross-protocol SE interface](../GameTheoryExtensions/Analysis/Protocol/SequentialIncentiveTransfer.lean)
+uses the GameTheory comparison-family implication across runtime
+boundaries. The [stochastic readout adapter](../GameTheoryExtensions/Analysis/IncentiveReadout.lean)
+transports these comparisons through terminal settlement kernels. The
+[research notes](sequential-se-open-problems.md#interfaces-between-compilation-passes)
+spell out the separate semantic, incentive and consistency obligations.
+
 The [concrete expression instance](../Vegas/Expr/Simple.lean) supports signed 32-bit
 frontend arithmetic, ordering and conversion of bounded integer values. The
 [frontend integration tests](https://github.com/elazarg/vegas/blob/d546328/src/test/kotlin/vegas/backend/vegascore/SourceProgramTest.kt)

@@ -135,6 +135,55 @@ unconditional change in outcome probability alone cannot bound the
 gain conditional on a rare signal. These comparisons apply across builder,
 propagation and audit models.
 
+### Interfaces between compilation passes
+
+A semantic compiler proof for an executable backend can preserve the
+initialized distribution of a specified result, such as typed outputs,
+public defaults and transfers. A strategic pass also needs to account for
+the behavior an actor can substitute for its compiled client. State the
+semantic equality for the same compiled profile whose incentives are being
+certified. A proof about a different profile leaves an additional
+comparison to discharge.
+
+The [root and unreached comparison family](../GameTheoryExtensions/Analysis/Protocol/SequentialIncentiveTransfer.lean)
+generates exactly the same incentive cone as the full conditional family
+under decision recall and Bayes beliefs at reached sites. Its inputs are
+separate source and target protocols, terminal runners, assessments and
+readout functions. They share player identities and a finite readout type.
+Histories, menus, clocks and the lengths of executions can differ. Each
+protocol's legal play must be well founded; the comparison theorem has no
+uniform horizon requirement. The SE transfer theorem uses finite
+information fibers to derive the needed Bayes beliefs from consistency.
+
+Each target comparison can use any source comparison of that player.
+For example, a target decision added by the implementation may be settled
+by a source root incentive. In a finite-history target, the
+[one-shot reduction](../GameTheoryExtensions/Analysis/Protocol/SequentialFromNash.lean)
+allows pure alternatives at its unreached sites. Exact law matching,
+mixtures of source comparisons and cone membership are ways to discharge
+these obligations. Target belief consistency needs its own proof about
+one assessment, using a common perturbation sequence for all sites.
+
+Passes compose by implication between their comparison families. A pass
+can change its proof method from law matching to a cone argument and
+reuse the same interface at the boundary. Initialized readout equality
+composes separately. A shared [stochastic terminal readout](../GameTheoryExtensions/Analysis/IncentiveReadout.lean)
+also composes with incentive implication by pulling utilities back through
+conditional expectation. If every original utility can be obtained this
+way, transfer through the readout can be reversed. This applies to
+terminal randomization such as a final settlement draw. Information
+observed before a player acts changes the alternatives available to that
+player and needs a deviation proof.
+
+The [checked example](../GameTheoryExtensionsTests/SequentialIncentiveTransfer.lean)
+uses Nash in a one-move normal-form source to certify SE in a two-stage
+implementation with an unreached decision. Their prescribed Boolean
+readouts agree. A companion regression holds every root law fixed while
+changing the unreached response, which breaks SE for one source-equilibrium
+utility. To certify a backend translation, establish the incentive and
+semantic obligations across the scope of source programs and assessments
+that the translation accepts.
+
 ### A Nash route for the fixed-exit proof
 
 For finite bounded protocols with decision recall, the
