@@ -203,6 +203,10 @@ def check(root: Path) -> list[str]:
                     f"{module}: unclassified Vegas top-level layer {top_layer}"
                 )
         for dependency in dependencies:
+            if under(dependency, "VegasExperiments") and not under(module, "VegasExperiments"):
+                failures.append(f"{module}: core or audit imports an experiment: {dependency}")
+            if under(module, "VegasExperiments") and under(dependency, "Paper"):
+                failures.append(f"{module}: experiment imports the paper audit: {dependency}")
             if under(dependency, "Tools") and not under(module, "Tools"):
                 failures.append(f"{module}: theorem libraries must not import audit tooling: {dependency}")
             for layer, allowed in VEGAS_LAYERS.items():

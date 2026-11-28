@@ -3,7 +3,7 @@ version = "0.1.0"
 buildDir = ".lake/build-stable"
 keywords = ["math"]
 requiresModuleSystem = true
-defaultTargets = ["GameTheoryExtensions", "GameTheoryExtensionsTests", "Interaction", "InteractionTests", "Vegas", "VegasTests", "Paper", "Tools"]
+defaultTargets = ["GameTheoryExtensions", "GameTheoryExtensionsTests", "Interaction", "InteractionTests", "Vegas", "VegasTests", "VegasExperiments", "Paper", "Tools"]
 
 [leanOptions]
 pp.unicode.fun = true
@@ -54,3 +54,6 @@ name = "InteractionTests"
 
 [[lean_lib]]
 name = "Tools"
+
+[[lean_lib]]
+name = "VegasExperiments"

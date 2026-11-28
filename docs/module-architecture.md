@@ -124,6 +124,9 @@ activation branch. [Ledger delivery](../Vegas/Pending/TimedDelivery.lean)
 relates these local views to readiness credentials and sender count reports.
 The [Odds–Evens instance](../Vegas/Examples/OddsEvensTimedDelivery.lean) checks
 the opening barrier on arbitrary legal raw prefixes.
+The full [timed backends experiment](timed-runtime-experiment.md) is built
+by the separate `VegasExperiments` library. The import checker enforces
+the boundary between this library and the main Vegas and paper libraries.
 [CompilerCorrectness](../Vegas/Game/CompilerCorrectness.lean)
 realizes the law with bounded-menu clients under the supplied value-coverage
 and capacity interfaces. For the normalized profile, its bounded-menu run

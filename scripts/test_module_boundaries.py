@@ -34,6 +34,20 @@ class ModuleBoundaryTests(unittest.TestCase):
                 extra_config='[[lean_lib]]\nname = "Tools"\n')
             self.assertTrue(any("must not import audit tooling" in e for e in CHECKER.check(root)))
 
+    def test_paper_and_core_cannot_import_experiments(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = self.fixture(directory, {
+                "Vegas": "import VegasExperiments",
+                "Paper": "import VegasExperiments",
+                "VegasExperiments": "import Vegas.Game",
+                "Vegas.Game": "",
+            }, '[[lean_lib]]\nname = "VegasExperiments"\n')
+            errors = CHECKER.check(root)
+            for module in ("Vegas", "Paper"):
+                self.assertIn(
+                    f"{module}: core or audit imports an experiment: VegasExperiments", errors
+                )
+
     def test_comments_do_not_create_imports(self):
         self.assertEqual(CHECKER.imports(
             "/- import Bogus\n/- nested -/ -/\nimport Vegas.Foundation -- comment\n"
