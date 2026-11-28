@@ -16,6 +16,7 @@ public import GameTheoryExtensions.Analysis.Protocol.KeyedPools
 public import GameTheoryExtensions.Analysis.Protocol.LastDecision
 public import GameTheoryExtensions.Analysis.Protocol.LocalSimulationLimit
 public import GameTheoryExtensions.Analysis.Protocol.LocalizedEnforcement
+public import GameTheoryExtensions.Analysis.Protocol.NashFromStoppedPlay
 public import GameTheoryExtensions.Analysis.Protocol.OneShotDeviation
 public import GameTheoryExtensions.Analysis.Protocol.OwnPlayReach
 public import GameTheoryExtensions.Analysis.Protocol.PassageRestrictionExtension
@@ -24,6 +25,7 @@ public import GameTheoryExtensions.Analysis.Protocol.ProjectedBeliefTransport
 public import GameTheoryExtensions.Analysis.Protocol.ProportionalBeliefTransport
 public import GameTheoryExtensions.Analysis.Protocol.ReachBounds
 public import GameTheoryExtensions.Analysis.Protocol.RetainedDeviation
+public import GameTheoryExtensions.Analysis.Protocol.SequentialFromNash
 public import GameTheoryExtensions.Analysis.Protocol.SingleMoverReach
 public import GameTheoryExtensions.Analysis.Protocol.SourceGainTransport
 public import GameTheoryExtensions.Analysis.Protocol.StoppedCharge

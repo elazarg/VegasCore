@@ -135,6 +135,42 @@ unconditional change in outcome probability alone cannot bound the
 gain conditional on a rare signal. These comparisons apply across builder,
 propagation and audit models.
 
+### A Nash route for the fixed-exit proof
+
+For finite bounded protocols with decision recall, the
+[Nash characterization](../GameTheoryExtensions/Analysis/Protocol/SequentialFromNash.lean)
+states an equivalence for a given assessment. Its strategy must be Nash,
+its beliefs must be sequentially consistent, and each pure one-shot choice
+at a zero-mass information site must have nonpositive gain. This can replace
+the reached-site portion of a local-comparison proof if Nash is available
+for the same strategy and payoff.
+
+The [fixed-exit adapter](../Vegas/Game/FixedExitSequentialFromNash.lean)
+provides a way to establish that Nash premise. Use a reference Nash profile
+in the same response menu and match the candidate's honest expected payoffs.
+Under each unilateral replacement of the reference, check agreement of the
+active opponents with the candidate before the deviator's own exit is
+determined. Only prefixes supported by the unilateral reference runs enter
+the test. Public exclusion fixes base utility immediately, and irrevocable
+decoded source debt fixes it under complete play. The stopped runs therefore
+give the same deviating expected payoffs even if the two strategies use
+different actions after that stop.
+
+The [fixed-exit Nash reference](../Vegas/Game/FixedExitNash.lean) applies the
+first-turn Nash correspondence to the source exclusion utility. Completion
+identifies that utility with the native fixed-exit payoff on every supported
+terminal history. It gives a raw reference under the asynchronous Nash
+specification and an extending source profile. The one-packet proof still
+needs a reference in its own menu under its own bounds. Assessment fidelity
+identifies the candidate strategy at genuine projected first decisions.
+Using it here requires identifying the active opponents' relevant decisions
+under arbitrary unilateral play up to the deviator's exit, including
+histories with zero honest reach. The existing late-decision comparisons
+remain useful for the zero-mass part. Zero mass and lateness are different
+properties: a genuine first decision can also have zero mass. A shorter
+proof still needs to handle those decisions, for example by transporting
+the corresponding source continuation incentives.
+
 ## First priority: an explicit audit backend
 
 This is a deployment/refinement obligation, rather than a defect in the

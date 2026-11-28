@@ -321,6 +321,8 @@ public import Vegas.Game.OnePacketCompletionPotential
 public import Vegas.Game.OnePacketDisclosureComparison
 public import Vegas.Game.OnePacketEventPhaseDistribution
 public import Vegas.Game.NativeExitContinuation
+public import Vegas.Game.FixedExitNash
+public import Vegas.Game.FixedExitSequentialFromNash
 public import Vegas.Game.OnePacketFirstActivationValue
 public import Vegas.Game.OnePacketIntendedCommitmentComparison
 public import Vegas.Game.OnePacketStoppedValueComparison
