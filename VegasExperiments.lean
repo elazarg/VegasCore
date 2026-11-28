@@ -9,6 +9,10 @@ public import VegasExperiments.TimedEquilibrium
 public import VegasExperiments.BlockPendingAge
 public import VegasExperiments.OddsEvensBlockService
 public import VegasExperiments.OddsEvensTimed
+public import VegasExperiments.LocalCountSettlement
+public import VegasExperiments.AuditedTimedCompilation
+public import VegasExperiments.OddsEvensLocalSettlement
+public import VegasExperiments.ArrivalIncentives
 
 /-! # Experimental backends
 

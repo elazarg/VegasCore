@@ -4,7 +4,7 @@ module
 
 public import Vegas.Pending.PeriodicServiceDelivery
 public import Interaction.ReactiveMessageIdentity
-public import Interaction.TimedDelivery
+public import VegasExperiments.TimedRuntime
 public import Interaction.ReactiveInputOrder
 
 @[expose] public section
@@ -323,53 +323,57 @@ private theorem pending_authentic (control : (nativeApp).Control)
   exact invariant.history startLaw horizon (fun _ _ _ entry => (List.not_mem_nil entry).elim)
     trace
 
-/-- All packets that can still be pending at a callback have its current
-emission clock. The delivered set there is precisely the pending packets
-with zero delay for the recipient. The archive itself still grows over time. -/
+/-- Pending packets at a callback are from the current block. The timed
+sample is therefore determined by which records arrive in their emission
+block, even when later arrival times depend on the emission clock. -/
 theorem deliveredPendingIds_at_callback
-    (delay : Player → Message Player (nativeApp).Payload → Nat)
+    (recordDelay : Player → (nativeApp).TrafficRecord → Nat)
+    (packetDelay : Player → Message Player (nativeApp).Payload → Nat)
+    (sameBlock : ∀ who record, recordDelay who record = 0 ↔
+      packetDelay who record.envelope = 0)
     (control : (nativeApp).Control) (trace : (delayedProtocol).Trace (some control))
     (who : Player)
     (chosen : (.activate who : (nativeApp).Command) ∈
       (delayed control.execution.environmentRecall
         (control.execution.observeEnvironment (nativeApp))).support) :
-    control.execution.deliveredPendingIds (nativeApp) PublicView.clock delay who =
-      ((control.execution.network.pending.filter fun packet => delay who packet == 0).map
+    (TimedRuntime.Delivery.mk PublicView.clock recordDelay).sample (nativeApp)
+      control.execution who =
+      ((control.execution.network.pending.filter fun packet => packetDelay who packet == 0).map
         Message.id).toFinset := by
-  ext id
-  simp only [Execution.deliveredPendingIds, Finset.mem_inter,
-    List.mem_toFinset, List.mem_map, List.mem_filter, beq_iff_eq]
+  ext identifier
+  simp only [TimedRuntime.Delivery.sample, TimedRuntime.Delivery.arrived, Finset.mem_inter,
+    List.mem_toFinset, List.mem_map, List.mem_filter, beq_iff_eq, decide_eq_true_eq,
+    Function.comp_apply]
   constructor
-  · rintro ⟨⟨delivered, arrived, identifier⟩, ⟨pending, present, same⟩⟩
-    have authentic := (nativeApp).deliveredArchive_subset_inputs PublicView.clock delay who
-      startLaw horizon delayed control trace arrived
+  · rintro ⟨⟨record, ⟨sent, arrived⟩, identified⟩, ⟨pending, present, same⟩⟩
+    have inputs := (nativeApp).stateTraffic_inputs startLaw horizon delayed trace
+    change ((nativeApp).executionTraffic control.execution).map TrafficRecord.envelope =
+      control.execution.network.inputs at inputs
+    have authentic : record.envelope ∈ control.execution.network.inputs :=
+      inputs ▸ List.mem_map_of_mem sent
     have unique := (nativeApp).uniqueIds_history delayed startLaw horizon control trace
-    have equal := (unique.pending pending present).inputs delivered authentic
-      (identifier.trans same.symm)
-    subst delivered
-    obtain ⟨record, sent, named, when⟩ :=
-      ((nativeApp).mem_deliveredPackets PublicView.clock delay who _ _ pending).mp arrived
+    have equal := (unique.pending pending present).inputs record.envelope authentic
+      (identified.trans same.symm)
     have age := pending_emission_clock_at_callback control trace who chosen record sent
-      (named.symm ▸ present)
-    change record.observation.clock + delay who record.envelope ≤
-      control.execution.application.clock at when
-    rw [named] at when
-    exact ⟨pending, ⟨present, by omega⟩, same⟩
-  · rintro ⟨pending, ⟨present, immediately⟩, identifier⟩
-    refine ⟨⟨pending, ?_, identifier⟩, ⟨pending, present, identifier⟩⟩
+      (equal.symm ▸ present)
+    change record.observation.clock + recordDelay who record ≤
+      control.execution.application.clock at arrived
+    have immediately := (sameBlock who record).mp (by omega)
+    exact ⟨pending, ⟨present, equal ▸ immediately⟩, same⟩
+  · rintro ⟨pending, ⟨present, immediately⟩, identifierEq⟩
     have inputs := (nativeApp).stateTraffic_inputs startLaw horizon delayed trace
     change ((nativeApp).executionTraffic control.execution).map TrafficRecord.envelope =
       control.execution.network.inputs at inputs
     have authentic := pending_authentic control trace present
     rw [← inputs] at authentic
     obtain ⟨record, sent, named⟩ := List.mem_map.mp authentic
-    apply ((nativeApp).mem_deliveredPackets PublicView.clock delay who _ _ pending).mpr
-    refine ⟨record, sent, named, ?_⟩
     have age := pending_emission_clock_at_callback control trace who chosen record sent
       (named.symm ▸ present)
-    change record.observation.clock + delay who record.envelope ≤
+    have immediate := (sameBlock who record).mpr (named.symm ▸ immediately)
+    refine ⟨⟨record, ⟨sent, ?_⟩, (congrArg Message.id named).trans identifierEq⟩,
+      ⟨pending, present, identifierEq⟩⟩
+    change record.observation.clock + recordDelay who record ≤
       control.execution.application.clock
-    rw [named]
     omega
 
 end VegasExperiments.BlockPendingAge

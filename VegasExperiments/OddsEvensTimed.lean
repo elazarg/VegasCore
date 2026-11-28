@@ -37,8 +37,14 @@ instance (delay : PlayerDelay) : (referenceSamples delay).FiniteSupport where
 abbrev app (delay : PlayerDelay) := OddsEvensBlockService.app (referenceSamples delay)
 abbrev scheduler (delay : PlayerDelay) := OddsEvensBlockService.scheduler (referenceSamples delay)
 
+/-- Real transit times can vary by emission clock and envelope. The block
+calendar reads only whether an arrival is within its emission block. -/
+def routedDelivery (delay : PlayerDelay)
+    (route : OddsEvens.Player → (app delay).TrafficRecord → Nat) :
+    TimedRuntime.Delivery (app delay) := ⟨PublicView.clock, route⟩
+
 def delivery (delay : PlayerDelay) : TimedRuntime.Delivery (app delay) :=
-  ⟨PublicView.clock, delay⟩
+  routedDelivery delay (fun who record => delay who record.envelope)
 
 abbrev protocol (delay : PlayerDelay) :=
   TimedRuntime.protocol (app delay) (delivery delay) initial horizon (scheduler delay)
@@ -51,14 +57,17 @@ abbrev game (delay : PlayerDelay) :=
 
 /-- The clocked player observation and the predicted sample induce equal
 transition laws on every legal reference prefix, under arbitrary responses. -/
-theorem step_agreement (delay : PlayerDelay) {state : (app delay).ProtocolState}
+theorem routed_step_agreement (delay : PlayerDelay)
+    (route : OddsEvens.Player → (app delay).TrafficRecord → Nat)
+    (sameBlock : ∀ who record, route who record = 0 ↔ delay who record.envelope = 0)
+    {state : (app delay).ProtocolState}
     (trace : ((app delay).protocol initial horizon (scheduler delay)).Trace state)
     (joint : OddsEvens.Player → Option (app delay).Action) :
     (app delay).transition initial horizon (scheduler delay) state joint =
-      TimedRuntime.transition (app delay) (delivery delay) initial horizon (scheduler delay)
-        state joint := by
-  apply TimedRuntime.transition_eq_of_activation_agreement (app delay) (delivery delay)
-    initial horizon (scheduler delay) _ trace joint
+      TimedRuntime.transition (app delay) (routedDelivery delay route)
+        initial horizon (scheduler delay) state joint := by
+  apply TimedRuntime.transition_eq_of_activation_agreement (app delay)
+    (routedDelivery delay route) initial horizon (scheduler delay) _ trace joint
   intro control prior who chosen
   have initialEq : initial = PeriodicService.initial OddsEvens.compiled (referenceSamples delay)
       (OddsEvens.setup.initialDistribution.map OddsEvens.setup.eventInputs) :=
@@ -66,12 +75,21 @@ theorem step_agreement (delay : PlayerDelay) {state : (app delay).ProtocolState}
       OddsEvens.setup
   rw [initialEq] at prior
   have delivered := BlockPendingAge.deliveredPendingIds_at_callback
-    (roster := Equiv.refl Bool) delay control prior who chosen
+    (roster := Equiv.refl Bool) route delay sameBlock control prior who chosen
   change PMF.pure
       ((control.execution.network.pending.filter fun packet => delay who packet == 0).map
         Message.id).toFinset =
-    PMF.pure (control.execution.deliveredPendingIds (app delay) PublicView.clock delay who)
+    PMF.pure ((routedDelivery delay route).sample (app delay) control.execution who)
   exact congrArg PMF.pure delivered.symm
+
+/-- The fixed recipient/envelope delays are one choice of route. -/
+theorem step_agreement (delay : PlayerDelay) {state : (app delay).ProtocolState}
+    (trace : ((app delay).protocol initial horizon (scheduler delay)).Trace state)
+    (joint : OddsEvens.Player → Option (app delay).Action) :
+    (app delay).transition initial horizon (scheduler delay) state joint =
+      TimedRuntime.transition (app delay) (delivery delay) initial horizon (scheduler delay)
+        state joint :=
+  routed_step_agreement delay _ (fun _ _ => Iff.rfl) trace joint
 
 private def referenceTrace (delay : PlayerDelay) {state}
     (trace : (protocol delay).Trace state) :

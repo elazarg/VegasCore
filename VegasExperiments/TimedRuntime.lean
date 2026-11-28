@@ -17,19 +17,32 @@ open Interaction GameTheory.Protocol GameTheory.Math.Probability ReactiveApplica
 
 variable {Player : Type} [DecidableEq Player] (app : ReactiveApplication Player)
 
-/-- The timestamp is taken at emission. Delivery delays may depend on both
-the recipient and the authenticated envelope. -/
+/-- A channel chooses a delay when the authenticated envelope is emitted.
+The choice can depend on its recipient, payload, and emission observation. -/
 structure Delivery where
   clock : app.PublicObservation → Nat
-  delay : Player → Message Player app.Payload → Nat
+  delay : Player → app.TrafficRecord → Nat
 
 variable (delivery : Delivery app)
   (initial : PMF app.State) (horizon : Nat) (scheduler : app.Scheduler)
 
+/-- The transport retains the authentic emission records that have arrived
+by this callback. Their envelope identities are unchanged. -/
+def Delivery.arrived (execution : app.Execution) (who : Player) : List app.TrafficRecord :=
+  (app.executionTraffic execution).filter fun record =>
+    delivery.clock record.observation + delivery.delay who record ≤
+      delivery.clock (app.observePublic execution.application)
+
+/-- Player pending observations are arrivals that remain pending. -/
+def Delivery.sample (execution : app.Execution) (who : Player) : Finset (MessageId Player) :=
+  ((delivery.arrived app execution who).map (Message.id ∘ TrafficRecord.envelope)).toFinset ∩
+    (execution.network.pending.map Message.id).toFinset
+
 /-- Player activation uses arrivals by the callback clock. The other commands
 use the contract's usual submission, inclusion and application mechanics. -/
 def environmentStep (execution : app.Execution) : app.Command → PMF app.Execution
-  | .activate who => PMF.pure (execution.timedActivation app delivery.clock delivery.delay who)
+  | .activate who =>
+      PMF.pure (execution.sampledActivation app who (delivery.sample app execution who))
   | .wait => execution.environmentStep app .wait
   | .include id => execution.environmentStep app (.include id)
   | .application command => execution.environmentStep app (.application command)

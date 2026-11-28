@@ -33,7 +33,7 @@ theorem transition_eq_of_activation_agreement
         (scheduler control.execution.environmentRecall
           (control.execution.observeEnvironment app)).support →
       app.observePending who control.execution.network.pending =
-        PMF.pure (control.execution.deliveredPendingIds app delivery.clock delivery.delay who))
+        PMF.pure (delivery.sample app control.execution who))
     {state} (trace : (raw).Trace state) (joint : Player → Option app.Action) :
     (kernel) state joint = (timedKernel) state joint := by
   cases state with
@@ -54,7 +54,6 @@ theorem transition_eq_of_activation_agreement
               | activate who =>
                   rw [environmentStep, Execution.activation_samples,
                     agrees _ trace who chosen, PMF.pure_map]
-                  rfl
 
 variable (agrees : ∀ {state : app.ProtocolState},
     (app.protocol initial horizon scheduler).Trace state →

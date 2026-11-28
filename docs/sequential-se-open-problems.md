@@ -144,12 +144,16 @@ for every delivery delay and every legal raw prefix. Successful opening also
 strictly improves the opener's cash payoff over failure, even when the other
 owner responds differently. These facts concern valid openings and terminal
 publication payoffs. The separate
-[timed runtime experiment](timed-runtime-experiment.md) now proves NE and
-SE for the block calendar that drains older pending packets before each
-callback. The clock-dependent kernel has the same laws as its reference
-on all legal histories for that calendar. A service that can expose older
-pending packets to a decision still needs a comparison of the resulting
-observations, legal deviations, and off-path beliefs.
+[timed runtime experiment](timed-runtime-experiment.md) proves NE, SE and
+exact initialized joint readout and payoff preservation for the block
+calendar that drains older pending packets before each callback. Its
+watcher constructs authentic reports from delivered packets, and the
+settlement builder includes them from a delivered queue under a reserved
+capacity bound. A separate arrival-timing example shows how packet
+presence can make an intended fair law impossible in Nash equilibrium.
+A service that can expose older pending packets to a decision needs a
+comparison of the resulting observations, legal deviations, and off-path
+beliefs.
 
 ### Interfaces between compilation passes
 
