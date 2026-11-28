@@ -453,6 +453,31 @@ theorem ExtendsProfile.update_extendProfile {source : (i : ι) → M.BehavioralP
       target who original
     simpa only [Function.update_self] using extended
 
+/-- A Nash profile restricts with the same error when it already plays the
+smaller profile's laws at every retained decision. Every smaller deviation
+then embeds as a unilateral deviation with the same outcome law. -/
+theorem isεNash_of_extension (source : (i : ι) → M.BehavioralPolicy i)
+    (target : (i : ι) → N.BehavioralPolicy i)
+    (agrees : restriction.ExtendsProfile source target)
+    (utility : T.History → ι → ℝ) (fuel : Nat) (ε : ℝ)
+    (equilibrium : IsεNash (N.toBehavioralGameForm fuel) utility ε target) :
+    IsεNash (M.toBehavioralGameForm fuel) (fun history => utility (restriction.history history))
+      ε source := by
+  rw [isεNash_iff] at equilibrium ⊢
+  intro who replacement
+  have dev := agrees.update_extendProfile who replacement
+  have compared := equilibrium who
+    (restriction.extendProfile (Function.update source who replacement) target who)
+  change UtilityHasExpectation _ _ (N.runBehavioral target fuel) ∧
+    UtilityHasExpectation _ _ (N.runBehavioral _ fuel) ∧ _ at compared
+  change UtilityHasExpectation _ _ (M.runBehavioral source fuel) ∧
+    UtilityHasExpectation _ _ (M.runBehavioral _ fuel) ∧ _
+  simp only [Profile.update] at compared ⊢
+  rw [← restriction.initialized_law source target agrees fuel,
+    ← restriction.initialized_law _ _ dev fuel] at compared
+  simpa only [UtilityHasExpectation, hasExpectation_map_iff, extendedExpectedUtility_map,
+    Function.comp_def] using compared
+
 end GameTheory.Protocol.InformationModel.ActionRestriction
 
 namespace GameTheory.Protocol.InformationModel

@@ -43,13 +43,13 @@ variable {setup : Setup (Player := Player) (L := L)} {deps : setup.dataflowGraph
   {leaks : MessageNetwork.ObservationRule Player (WitnessedPacket (serviceGraph setup deps))}
   (bounds : MessageBounds (serviceGraph setup deps))
 
-/-- Every source action, including omission and opaque binding admission, has a
-bounded canonical response when the counted prepared slot is available. -/
-theorem sourceServiceCanonicalDecision_canonical_of_slots
+/-- Encoding a canonical decision uses the local counted slot and its bound.
+The slot may be justified by a global budget or by an invariant of a smaller
+response menu. -/
+theorem sourceServiceCanonicalDecision_canonical_of_counted_slot
     (bounds : MessageBounds (serviceGraph setup deps)) (covered : bounds.CoversBindingValues)
     (initialCovered : ∀ state ∈ (serviceInitialDistribution setup deps).support,
       bounds.CandidateValues state)
-    (capacity : (serviceGraph setup deps).order.eventCount ≤ bounds.candidateCount)
     (who : Player)
     {horizon remaining : Nat}
     {scheduler : (serviceApplication setup deps duration leaks).Scheduler}
@@ -57,10 +57,11 @@ theorem sourceServiceCanonicalDecision_canonical_of_slots
     (trace : ((bounds.rawMenu (serviceTimeouts setup deps duration) leaks).protocol
       (serviceInitialDistribution setup deps) horizon scheduler).Trace
       (some ⟨remaining, some who, execution⟩))
-    (atTurn : OwnSubmissionsAtTurn (serviceTimeouts setup deps duration) leaks execution who)
-    (valid : CanonicalSlotsUsed (serviceTimeouts setup deps duration) leaks execution who)
+    (counted : execution.application.publicView.bindingCount who < bounds.candidateCount)
+    (selected : canonicalFreshSlot who
+      (execution.observe (serviceApplication setup deps duration leaks) who).application =
+        some (execution.application.publicView.bindingCount who))
     (event : (serviceGraph setup deps).EventId)
-    (ownerSolitary : (serviceGraph setup deps).OwnerSolitary event)
     (turn : execution.application.publicView.ownTurn? who = some event)
     (timely : execution.application.publicView.WithinDeadline
       (serviceTimeouts setup deps duration) event)
@@ -75,8 +76,6 @@ theorem sourceServiceCanonicalDecision_canonical_of_slots
   classical
   have rawTrace := (bounds.rawMenu (serviceTimeouts setup deps duration) leaks).toRawTrace
     (serviceInitialDistribution setup deps) horizon scheduler trace
-  obtain ⟨counted, fresh, selected⟩ := canonicalSlot_resources_of_used bounds capacity rawTrace who
-    atTurn valid event ownerSolitary turn unsent
   have facts := legalFacts setup leaks horizon scheduler _ rawTrace
   have values := bounds.candidateValues_raw_history (serviceTimeouts setup deps duration) leaks
     (serviceInitialDistribution setup deps) horizon scheduler initialCovered trace
@@ -153,6 +152,42 @@ theorem sourceServiceCanonicalDecision_canonical_of_slots
       exact sourceService_resolutionPacket_allowed bounds execution facts.binding values handles.1
         actor event payload binding checks outputEq _
 
+
+/-- Every source action, including omission and opaque binding admission, has a
+bounded canonical response when the counted prepared slot is available. -/
+theorem sourceServiceCanonicalDecision_canonical_of_slots
+    (bounds : MessageBounds (serviceGraph setup deps)) (covered : bounds.CoversBindingValues)
+    (initialCovered : ∀ state ∈ (serviceInitialDistribution setup deps).support,
+      bounds.CandidateValues state)
+    (capacity : (serviceGraph setup deps).order.eventCount ≤ bounds.candidateCount)
+    (who : Player)
+    {horizon remaining : Nat}
+    {scheduler : (serviceApplication setup deps duration leaks).Scheduler}
+    (execution : (serviceApplication setup deps duration leaks).Execution)
+    (trace : ((bounds.rawMenu (serviceTimeouts setup deps duration) leaks).protocol
+      (serviceInitialDistribution setup deps) horizon scheduler).Trace
+      (some ⟨remaining, some who, execution⟩))
+    (atTurn : OwnSubmissionsAtTurn (serviceTimeouts setup deps duration) leaks execution who)
+    (valid : CanonicalSlotsUsed (serviceTimeouts setup deps duration) leaks execution who)
+    (event : (serviceGraph setup deps).EventId)
+    (ownerSolitary : (serviceGraph setup deps).OwnerSolitary event)
+    (turn : execution.application.publicView.ownTurn? who = some event)
+    (timely : execution.application.publicView.WithinDeadline
+      (serviceTimeouts setup deps duration) event)
+    (unsent : (eventRecorded (serviceTimeouts setup deps duration)) leaks
+      (execution.logs who) event = false)
+    (choice : (serviceGraph setup deps).Action event) :
+    (canonicalServiceDecision (serviceTimeouts setup deps duration)) leaks who (execution.logs who)
+      (execution.observe (serviceApplication setup deps duration leaks) who) event choice ∈
+      bounds.canonicalActions (serviceTimeouts setup deps duration) leaks who
+        (execution.logs who)
+        (execution.observe (serviceApplication setup deps duration leaks) who) := by
+  have rawTrace := (bounds.rawMenu (serviceTimeouts setup deps duration) leaks).toRawTrace
+    (serviceInitialDistribution setup deps) horizon scheduler trace
+  obtain ⟨counted, _, selected⟩ := canonicalSlot_resources_of_used bounds capacity rawTrace who
+    atTurn valid event ownerSolitary turn unsent
+  exact sourceServiceCanonicalDecision_canonical_of_counted_slot bounds covered initialCovered who
+    execution trace counted selected event turn timely unsent choice
 
 /-- Turn-counted clients of unrestricted source profiles use bounded canonical
 responses wherever their own previous responses follow the client. -/

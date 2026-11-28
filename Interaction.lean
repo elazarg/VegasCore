@@ -54,6 +54,7 @@ public import Interaction.ReactiveMenuInvariant
 public import Interaction.ReactiveMenuPolicy
 public import Interaction.ReactiveMenuRationality
 public import Interaction.ReactiveMenuRestriction
+public import Interaction.ReactiveMenuNash
 public import Interaction.ReactiveMessageIdentity
 public import Interaction.ReactiveMessageReadout
 public import Interaction.ReactiveMixtureRounds

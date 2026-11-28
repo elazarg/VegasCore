@@ -5,7 +5,13 @@ module
 public import Vegas.Game.AsyncServiceRawNash
 public import Vegas.Game.IntendedNash
 public import Vegas.Game.OnePacketExclusionPayoff
+public import Vegas.Game.OnePacketCanonicalPermits
+public import Vegas.Game.OnePacketOwnerBase
+public import Vegas.Game.OnePacketReplayInputs
+public import Vegas.Game.OnePacketRetention
+public import GameTheoryExtensions.Analysis.Protocol.SequentialFromNash
 public import GameTheoryExtensions.Analysis.UtilityComparison
+public import Interaction.ReactiveMenuNash
 
 @[expose] public section
 
@@ -98,3 +104,220 @@ theorem intended_firstTurn_fixedExit_isεNash
     (fun _ _ => hasExpectation_of_payoffIntegrable (payoffIntegrable_of_finite _ _))
 
 end Vegas.AsyncServiceSpec
+
+namespace Vegas
+
+open SourceProgram GameTheory GameTheory.Protocol GameTheory.Math.Probability
+  Interaction EventGraphRuntime
+
+/-- The very strategy carried by the intended assessment is Nash from the
+root for the intended terminal payoff. -/
+theorem SourceProgram.Setup.IntendedSequentialEquilibrium.isNash
+    {Player : Type} [DecidableEq Player] [Finite Player]
+    {L : IExpr} [IExpr.ResultTypes L] {setup : Setup (Player := Player) (L := L)}
+    [Finite setup.intendedProtocol.History] {Parameter : Type}
+    {parameter : State L setup.context → Parameter}
+    {utility : Parameter × PublicOutcome setup.program → Player → ℝ}
+    {intended : setup.intendedModel.BehavioralAssessment}
+    (equilibrium : setup.IntendedSequentialEquilibrium parameter utility intended) :
+    IsNash (setup.intendedModel.toBehavioralGameForm (instructionCount setup.program + 1))
+      (euPreference (fun final who => (setup.protocolReadout final.state).elim 0
+        (fun state => utility (setup.parameterOutcome parameter state) who)))
+      intended.strategy := by
+  classical
+  let payoff := fun (final : setup.intendedProtocol.History) (who : Player) =>
+    (setup.protocolReadout final.state).elim 0
+      (fun state => utility (setup.parameterOutcome parameter state) who)
+  have truncated := (intended.isSequentialEquilibrium_iff_truncated_of_bounded setup.intendedModel
+    setup.intended_decision_antichain setup.intended_bounded.wellFoundedHistories
+    setup.intended_bounded (fun who final => payoff final who)).mp equilibrium
+  exact ((intended.isSequentialEquilibriumFor_iff_nash_and_unreached setup.intendedModel
+    setup.intendedModel_decisionRecall setup.intended_bounded payoff).mp truncated).2.1
+
+variable {Player : Type} [DecidableEq Player] [Fintype Player]
+  {L : IExpr} [IExpr.ResultTypes L] {setup : Setup (Player := Player) (L := L)}
+  {timeouts : EventTimeouts setup.informationGraph}
+  {leaks : MessageNetwork.ObservationRule Player (WitnessedPacket setup.informationGraph)}
+  {bounds : MessageBounds setup.informationGraph} {horizon : Nat}
+  {scheduler : (application setup timeouts leaks).Scheduler}
+
+local notation "Initial" => initialDistribution setup
+local notation "OnePacket" => bounds.onePacketMenu timeouts leaks
+
+/-- A covered turn-counted client submits only canonical packets at turns
+for which it has no recorded submission. These packets pass the one-packet
+filter on every legal one-packet history. The local budget is per owner. -/
+theorem onePacketMenu_admits_client
+    (covered : bounds.CoversBindingValues)
+    (initialCovered : ∀ state ∈ (Initial).support, bounds.CandidateValues state)
+    (capacity : ∀ who, bindingEventCount setup.informationGraph who < bounds.candidateCount)
+    {bound : setup.informationGraph.EventId → Nat} {turns : Nat}
+    (timing : TurnTiming setup turns setup.informationDependencies)
+    (profile : BehavioralProfile setup.program) (who : Player) :
+    (OnePacket).Admissible Initial horizon scheduler who
+      (serviceClientPolicy setup setup.informationDependencies timeouts.duration leaks bound
+        turns timing profile who) := by
+  intro control trace active response supported
+  let app := application setup timeouts leaks
+  let policy := serviceTurnPolicy setup setup.informationDependencies
+    timeouts.duration leaks bound turns timing profile who
+  have rawTrace := (bounds.onePacketMenu_in_raw timeouts leaks).trace
+    Initial horizon scheduler trace
+  by_cases consistent : policy.Consistent (control.execution.logs who)
+  · change response ∈ ((policy.recover (app.silentPolicy))
+      (control.execution.logs who) (control.execution.observe app who)).support at supported
+    rw [ReactiveApplication.Policy.recover_eq _ _ _ _ consistent] at supported
+    cases sent : response.transmission with
+    | none =>
+        cases response
+        cases sent
+        exact bounds.silence_onePacket timeouts leaks who _ _
+    | some material =>
+        obtain ⟨event, choice, turn, unsent, fits, rfl⟩ :=
+          sourceServiceTurnPolicy_submission (show response ∈ (policy _ _).support from supported)
+            sent
+        have serial :=
+          (toInformationGraph_barrierOrdered setup.program).revealRelaxedOrdered.actorSerial
+        obtain ⟨atTurn, slots⟩ := sourceServiceTurnPolicy_consistent_slots bounds serial
+          bound turns timing profile rawTrace who consistent
+        have actorTrace : ((bounds.rawMenu timeouts leaks).protocol Initial horizon scheduler).Trace
+            (some ⟨control.remaining, some who, control.execution⟩) := by
+          simpa only [← active] using rawTrace
+        have physical := (bounds.rawMenu timeouts leaks).toRawTrace Initial horizon scheduler
+          rawTrace
+        have fresh := canonicalSlot_fresh_of_used physical who atTurn slots event (serial event)
+          turn unsent
+        have selected :=
+          canonicalFreshSlot_canonical who (control.execution.application.playerView who) fresh
+        have counted := (bindingCount_le_bindingEventCount control.execution.application
+          who).trans_lt (capacity who)
+        exact canonical_mem_onePacket_of_pending bounds trace who event turn unsent choice
+          (sourceServiceCanonicalDecision_canonical_of_counted_slot bounds covered initialCovered
+            who control.execution actorTrace counted selected event turn fits.withinDeadline
+            unsent choice)
+  · change response ∈ ((policy.recover (app.silentPolicy))
+      (control.execution.logs who) (control.execution.observe app who)).support at supported
+    rw [ReactiveApplication.Policy.recover_eq_recovery _ _ _ _ consistent] at supported
+    have silent : response = ⟨none⟩ := (PMF.mem_support_pure_iff _ _).mp supported
+    rw [silent]
+    exact bounds.silence_onePacket timeouts leaks who _ _
+
+/-- Widening the prepared-slot catalogue includes every old raw response and
+leaves the physical application and its observations unchanged. -/
+private theorem rawMenu_capacity_mono {larger : MessageBounds setup.informationGraph}
+    (values : bounds.values = larger.values) (capacity : bounds.candidateCount ≤
+      larger.candidateCount) :
+    (bounds.rawMenu timeouts leaks).IncludedIn (larger.rawMenu timeouts leaks) := by
+  have handle (h : Handle setup.informationGraph) :
+      bounds.AllowsHandle h → larger.AllowsHandle h := by
+    rcases h with ⟨owner, slot⟩
+    cases slot with
+    | initial => exact id
+    | prepared => exact fun allowed => lt_of_lt_of_le allowed capacity
+  have value {raw : Raw L} (allowed : raw ∈ bounds.values) : raw ∈ larger.values :=
+    values ▸ allowed
+  intro who past view response member
+  rw [MessageBounds.rawMenu, ReactiveApplication.ResponseMenu.fromSubmissions_mem] at member ⊢
+  rcases response with ⟨_ | submission⟩
+  · trivial
+  let known : List (Message Player (WitnessedPacket setup.informationGraph)) :=
+    ReactiveApplication.ResponseMenu.knownPackets past view
+  change submission ∈ bounds.submissions known at member
+  change submission ∈ larger.submissions known
+  rcases submission with ⟨⟨packet, opening⟩, request⟩
+  rw [MessageBounds.submissions_mem] at member ⊢
+  rcases member with ⟨⟨allowedPacket, allowedOpening⟩, allowedRequest⟩
+  refine ⟨⟨?_, ?_⟩, ?_⟩
+  · cases packet with
+    | commitment => exact handle _ allowedPacket
+    | opening => exact ⟨handle _ allowedPacket.1, value allowedPacket.2⟩
+    | malformed => exact value allowedPacket
+  · cases opening with
+    | none => trivial
+    | some => exact value allowedOpening
+  · cases request with
+    | none => trivial
+    | owned => exact ⟨handle _ allowedRequest.1, value allowedRequest.2⟩
+    | forward => exact allowedRequest
+
+variable [nature : (application setup timeouts leaks).FiniteNature
+    (initialDistribution setup) scheduler]
+  {Parameter : Type} (parameter : State L setup.context → Parameter)
+  (utility : Parameter × PublicOutcome setup.program → Player → ℝ) (exit : Player → ℝ)
+
+include nature in
+/-- The first-turn clients are a fixed-exit Nash reference in the original
+one-packet menu. The wider catalogue is used only to invoke raw Nash
+preservation. Every deviation in the original menu embeds into that game. -/
+theorem intended_firstTurn_onePacket_fixedExit_isεNash
+    (wellFormed : setup.WellFormed)
+    (covers : bounds.CoversOutputValues) (coversInputs : bounds.CoversInputValues)
+    (capacity : ∀ who, bindingEventCount setup.informationGraph who < bounds.candidateCount)
+    {delay bound : setup.informationGraph.EventId → Nat}
+    (opportunity : Opportunity timeouts leaks Initial horizon scheduler delay)
+    (inclusion : ProtectedInclusion timeouts leaks Initial horizon scheduler bound)
+    (completes : CompletesPlay timeouts leaks Initial horizon scheduler)
+    (timely : AsyncTimely timeouts delay bound)
+    (below : ∀ (final : setup.intendedProtocol.History) terminal,
+      setup.protocolReadout final.state = some terminal →
+        ∀ who, exit who ≤ utility (setup.parameterOutcome parameter terminal) who)
+    (intended : Profile setup.intendedModel.behavioralSignature) (turns : Nat) (ε : ℝ)
+    (equilibrium : IsεNash (setup.intendedModel.toBehavioralGameForm
+      (instructionCount setup.program + 1))
+      (fun final who => (setup.protocolReadout final.state).elim 0
+        (fun state => utility (setup.parameterOutcome parameter state) who)) ε intended) :
+    let admission := CommitmentInterface.values setup.program
+    let source := setup.intendedSourceProfile admission intended
+    let players := serviceClientPolicy setup setup.informationDependencies timeouts.duration
+      leaks bound turns (firstTurnTiming setup turns setup.informationDependencies)
+      (normalizeDisclosureProfile setup.program (setup.decodeBehavioralProfile admission source))
+    IsεNash ((OnePacket).gameForm Initial horizon scheduler)
+      (fun final who => exclusionBase setup timeouts parameter utility exit leaks final.state who)
+      ε (fun who => (OnePacket).restrictPolicy Initial horizon scheduler who (players who)) := by
+  intro admission source players
+  have imageFinite := nature.initial_finite
+  change ((setup.initialDistribution.map fun draw => EventGraphRuntime.State.initial
+    (graph := setup.informationGraph) (setup.eventInputs draw)).support).Finite at imageFinite
+  rw [PMF.support_map] at imageFinite
+  have finiteInitial : setup.FiniteInitialSupport := ⟨imageFinite.of_finite_image (by
+    intro first _ second _ same
+    exact eventInputs_injective (congrArg
+      (fun state : EventGraphRuntime.State setup.informationGraph => state.config.inputs) same))⟩
+  have bindingValues : bounds.CoversBindingValues := by
+    intro event
+    have allValues := covers event
+    cases layout : setup.informationGraph.outputLayout event <;>
+      first | trivial | simpa only [layout] using allValues
+  have initialCovered := candidateValues_initial (setup := setup) coversInputs
+  let larger : MessageBounds setup.informationGraph :=
+    ⟨max bounds.candidateCount setup.informationGraph.order.eventCount, bounds.values⟩
+  let service : AsyncServiceSpec Player L :=
+    { setup := setup
+      duration := timeouts.duration
+      leaks := leaks
+      bounds := larger
+      values := bindingValues
+      initialValues := initialCovered
+      capacity := le_max_right _ _
+      horizon := horizon
+      scheduler := scheduler
+      delay := delay
+      bound := bound
+      contract := ⟨opportunity, inclusion, completes⟩
+      timely := timely
+      initialFinite := finiteInitial
+      leaksFinite := ⟨nature.toFiniteEnvironment.observePending_finite⟩
+      schedulerFinite := nature.scheduler_finite }
+  have nested : (OnePacket).IncludedIn service.rawMenu := by
+    intro who past view response member
+    exact rawMenu_capacity_mono (bounds := bounds) (larger := larger) rfl
+      (le_max_left _ _) who past view
+      (bounds.onePacketMenu_in_raw timeouts leaks who past view member)
+  exact nested.isεNash_restrictPolicy Initial horizon scheduler players
+    (onePacketMenu_admits_client bindingValues initialCovered capacity _ _)
+    (exclusionBase setup timeouts parameter utility exit leaks) ε
+    (service.intended_firstTurn_fixedExit_isεNash parameter utility exit wellFormed
+      below intended source (setup.intendedSourceProfile_extends admission intended)
+      turns ε equilibrium)
+
+end Vegas

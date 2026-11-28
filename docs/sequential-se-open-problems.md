@@ -159,13 +159,20 @@ different actions after that stop.
 The [fixed-exit Nash reference](../Vegas/Game/FixedExitNash.lean) applies the
 first-turn Nash correspondence to the source exclusion utility. Completion
 identifies that utility with the native fixed-exit payoff on every supported
-terminal history. It gives a raw reference under the asynchronous Nash
-specification and an extending source profile. The one-packet proof still
-needs a reference in its own menu under its own bounds. Assessment fidelity
-identifies the candidate strategy at genuine projected first decisions.
-Using it here requires identifying the active opponents' relevant decisions
-under arbitrary unilateral play up to the deviator's exit, including
-histories with zero honest reach. The existing late-decision comparisons
+terminal history. The one-packet reference uses the original scheduler,
+response menu and per-owner candidate budget. The proof invokes raw Nash
+preservation in a larger catalogue, then embeds every one-packet deviation
+into that game. The [menu transfer](../Interaction/ReactiveMenuNash.lean)
+requires the prescribed physical policy to be admitted at every legal
+decision of the smaller menu. Here the canonical packet and counted slot
+provide that condition, including at decisions reached after a deviation.
+The root transfer applies to every prior covered by finite branching.
+
+To use the reference for the assessment, match their prescribed expected
+payoffs and establish agreement of the active opponents under unilateral
+play up to the deviator's exit, including histories with zero honest reach.
+Assessment fidelity identifies the candidate strategy at genuine projected
+first decisions. The existing late-decision comparisons
 remain useful for the zero-mass part. Zero mass and lateness are different
 properties: a genuine first decision can also have zero mass. A shorter
 proof still needs to handle those decisions, for example by transporting
