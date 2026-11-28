@@ -228,6 +228,63 @@ local notation "menu" => bounds.onePacketMenu timeouts leaks
 local notation "model" => onePacketModel setup timeouts leaks bounds (initialDistribution setup)
   horizon scheduler
 
+private theorem firstTurnOnePacketProfile_eq_honestChoice_at_first
+    (intended : setup.intendedModel.BehavioralAssessment)
+    (covered : bounds.CoversBindingValues) (coversInputs : bounds.CoversInputValues)
+    (capacity : ∀ player, bindingEventCount setup.informationGraph player < bounds.candidateCount)
+    (bound : setup.informationGraph.EventId → Nat) (turns : Nat)
+    {who : Player}
+    {remaining : Nat} (current : (application setup timeouts leaks).Execution)
+    (trace : ((menu).protocol initial horizon scheduler).Trace
+      (some ⟨remaining, some who, current⟩))
+    (event : setup.informationGraph.EventId) (rank : Nat)
+    (ordered : current.application.config.cut.IsPrefix rank)
+    (point : ProtocolState setup.program)
+    (decoded : sourceServicePrefix? setup rank current.application.config = some point)
+    (intendedPoint : ProtocolState.Intended setup.program point)
+    (first : FirstActivation setup timeouts leaks who
+      (some (current.logs who, current.observe (application setup timeouts leaks) who)))
+    (pending : pendingEvent setup timeouts leaks who
+      (some (current.logs who, current.observe (application setup timeouts leaks) who)) =
+      some event)
+    (fits : current.application.publicView.InclusionFitsDeadline timeouts bound event) :
+    let admission := CommitmentInterface.values setup.program
+    let source := normalizeDisclosureProfile setup.program (setup.decodeBehavioralProfile admission
+      (setup.intendedSourceProfile admission intended.strategy))
+    let timing := firstTurnTiming setup turns
+    (serviceTurnPolicy setup setup.informationDependencies timeouts.duration leaks bound turns
+      timing source who).Consistent (current.logs who) →
+    firstTurnOnePacketProfile (bounds := bounds) (horizon := horizon) (scheduler := scheduler)
+      bound turns intended.strategy who
+        (some (current.logs who, current.observe (application setup timeouts leaks) who)) =
+      honestChoice setup timeouts leaks bounds initial horizon scheduler intended who
+        (some (current.logs who, current.observe (application setup timeouts leaks) who)) := by
+  intro admission source timing consistent
+  let past := current.logs who
+  let view := current.observe (application setup timeouts leaks) who
+  let client := serviceClientPolicy setup setup.informationDependencies timeouts.duration leaks
+    bound turns timing source who
+  have response := firstTurn_client_eq_honestResponse intended bound turns current who event rank
+    ordered point decoded intendedPoint first pending fits
+    consistent
+  have allowed := onePacketMenu_admits_client (bounds := bounds) (bound := bound) covered
+    (candidateValues_initial (setup := setup) coversInputs) capacity timing source who
+      ⟨remaining, some who, current⟩ trace rfl
+  change (menu).restrictPolicy initial horizon scheduler who client (some (past, view)) =
+    honestChoice setup timeouts leaks bounds initial horizon scheduler intended who
+      (some (past, view))
+  apply pmf_map_injective Subtype.val_injective
+  rw [(menu).restrictPolicy_map_val initial horizon scheduler who client past view allowed]
+  change (client past view).map some = _
+  rw [show client past view = honestResponse setup timeouts leaks intended who past view from
+    response]
+  simp only [honestChoice, PMF.map_comp]
+  apply map_congr_on_support
+  intro action supported
+  have offered := allowed action (response.symm ▸ supported)
+  change action ∈ bounds.onePacketActions timeouts leaks who past view at offered
+  simp only [Function.comp_def, responseChoice, dite_eq_left offered]
+
 /-- The first-turn Nash reference and a faithful one-packet assessment
 agree at a genuine first decision of an intended prefix whenever the
 reference player's own recall is consistent. -/
@@ -263,31 +320,10 @@ theorem firstTurnOnePacketProfile_eq_at_realization
     firstTurnOnePacketProfile (bounds := bounds) (horizon := horizon) (scheduler := scheduler)
       bound turns intended.strategy who site.1 = native.strategy who site.1 := by
   intro admission source timing consistent
-  let past := current.logs who
-  let view := current.observe (application setup timeouts leaks) who
-  let client := serviceClientPolicy setup setup.informationDependencies timeouts.duration leaks
-    bound turns timing source who
-  have response := firstTurn_client_eq_honestResponse intended bound turns current who event rank
-    ordered point decoded intendedPoint (input ▸ realization.first) (input ▸ pending) fits
-    consistent
-  have allowed := onePacketMenu_admits_client (bounds := bounds) (bound := bound) covered
-    (candidateValues_initial (setup := setup) coversInputs) capacity timing source who
-      ⟨remaining, some who, current⟩ trace rfl
   rw [fidelity.strategy sourceSite site realization, input]
-  change (menu).restrictPolicy initial horizon scheduler who client (some (past, view)) =
-    honestChoice setup timeouts leaks bounds initial horizon scheduler intended who
-      (some (past, view))
-  apply pmf_map_injective Subtype.val_injective
-  rw [(menu).restrictPolicy_map_val initial horizon scheduler who client past view allowed]
-  change (client past view).map some = _
-  rw [show client past view = honestResponse setup timeouts leaks intended who past view from
-    response]
-  simp only [honestChoice, PMF.map_comp]
-  apply map_congr_on_support
-  intro action supported
-  have offered := allowed action (response.symm ▸ supported)
-  change action ∈ bounds.onePacketActions timeouts leaks who past view at offered
-  simp only [Function.comp_def, responseChoice, dite_eq_left offered]
+  exact firstTurnOnePacketProfile_eq_honestChoice_at_first intended covered coversInputs capacity
+    bound turns current trace event rank ordered point decoded intendedPoint
+    (input ▸ realization.first) (input ▸ pending) fits consistent
 
 /-- At every supported prefix under one unilateral replacement, the other
 players' recalls still follow their first-turn policies. -/
@@ -329,6 +365,66 @@ theorem firstTurnOnePacket_recall_consistent_of_unilateral_prefix
     (fun _ _ => ReactiveApplication.Policy.Consistent.nil) fuel history supported
   rwa [current] at valid
 
+/-- At a nonlate foreign callback on an intended unilateral prefix, the
+first-turn reference uses the canonical one-packet law. This conclusion
+does not require a native assessment or any rationality premise. -/
+theorem firstTurnOnePacket_eq_honestChoice_at_intended_unilateral_callback
+    (intended : setup.intendedModel.BehavioralAssessment)
+    (covered : bounds.CoversBindingValues) (coversInputs : bounds.CoversInputValues)
+    (capacity : ∀ player, bindingEventCount setup.informationGraph player < bounds.candidateCount)
+    {delay bound : setup.informationGraph.EventId → Nat}
+    (opportunity : Opportunity timeouts leaks initial horizon scheduler delay)
+    (timely : AsyncTimely timeouts delay bound) (turns : Nat)
+    (deviator : Player) (replacement : (model).BehavioralPolicy deviator)
+    (fuel : Nat) (history : ((menu).protocol initial horizon scheduler).History)
+    (supported : history ∈ ((model).runBehavioral
+      (Profile.update (sig := (model).behavioralSignature)
+        (firstTurnOnePacketProfile (bounds := bounds) bound turns intended.strategy)
+        deviator replacement) fuel).support)
+    (who : Player) (foreign : who ≠ deviator)
+    {remaining : Nat} {current : (application setup timeouts leaks).Execution}
+    (state : history.state = some ⟨remaining, some who, current⟩)
+    (rank : Nat) (ordered : current.application.config.cut.IsPrefix rank)
+    (point : ProtocolState setup.program)
+    (decoded : sourceServicePrefix? setup rank current.application.config = some point)
+    (intendedPoint : ProtocolState.Intended setup.program point)
+    (nonlate : ¬ LateDelivery setup timeouts leaks who ((model).infoOf who history.trace)) :
+    firstTurnOnePacketProfile (bounds := bounds) (horizon := horizon) (scheduler := scheduler)
+      bound turns intended.strategy who ((model).infoOf who history.trace) =
+      honestChoice setup timeouts leaks bounds initial horizon scheduler intended who
+        ((model).infoOf who history.trace) := by
+  let app := application setup timeouts leaks
+  let control : app.Control := ⟨remaining, some who, current⟩
+  let info := some (current.logs who, current.observe app who)
+  have trace : ((menu).protocol initial horizon scheduler).Trace (some control) :=
+    state ▸ history.trace
+  have observed : (model).infoOf who history.trace = info := by
+    rw [onePacket_infoOf, state]
+    simp [ReactiveApplication.observe, info, app]
+  have decodedHere := (decodedPoint_eq_of_isPrefix ordered).trans decoded
+  by_cases pending : pendingEvent setup timeouts leaks who info = none
+  · let _ := onePacket_choice_subsingleton_of_no_pending trace point decodedHere intendedPoint
+      pending
+    rw [observed]
+    let choice := silenceChoice setup timeouts leaks bounds initial horizon scheduler who info
+    exact (eq_pure_of_subsingleton _ choice).trans (eq_pure_of_subsingleton _ choice).symm
+  have ⟨event, hasPending⟩ := Option.ne_none_iff_exists'.mp pending
+  have noLate : ¬ LateDelivery setup timeouts leaks who info := observed ▸ nonlate
+  have first := (firstActivation_or_lateDelivery hasPending).resolve_right noLate
+  have atTurn := (pendingEvent_spec hasPending).1
+  have never : ∀ entry ∈ current.logs who, ¬ ActivatedAt setup timeouts leaks who event entry :=
+    (turnIndex_first (first.turnIndex_eq_zero hasPending)).2
+  have clear := defaulted_eq_empty_of_decodedIntended decodedHere intendedPoint
+  have fits := firstActivation_inclusionFits_of_counted_opportunity setup timeouts leaks bounds
+    horizon scheduler delay bound
+    (fun state trace _ => opportunity state ((menu).toRawTrace initial horizon scheduler trace))
+    timely trace rfl clear event atTurn never
+  rw [observed]
+  exact firstTurnOnePacketProfile_eq_honestChoice_at_first intended covered coversInputs capacity
+    bound turns current trace event rank ordered point decoded intendedPoint first hasPending fits
+    (firstTurnOnePacket_recall_consistent_of_unilateral_prefix intended covered coversInputs
+      capacity bound turns deviator replacement fuel history supported control state who foreign)
+
 /-- On a reference deviation prefix that still decodes to intended play, a
 foreign callback agrees with the faithful assessment whenever it is idle
 or its first pending turn. Timeliness follows from the service conditions. -/
@@ -368,6 +464,9 @@ theorem firstTurnOnePacket_agrees_at_intended_unilateral_callback
   have observed : (model).infoOf who history.trace = info := by
     rw [onePacket_infoOf, state]
     simp [ReactiveApplication.observe, info, app]
+  have canonical := firstTurnOnePacket_eq_honestChoice_at_intended_unilateral_callback
+    intended covered coversInputs capacity opportunity timely turns deviator replacement fuel
+    history supported who foreign state rank ordered point decoded intendedPoint nonlate
   have decodedHere := (decodedPoint_eq_of_isPrefix ordered).trans decoded
   by_cases pending : pendingEvent setup timeouts leaks who info = none
   · let _ := onePacket_choice_subsingleton_of_no_pending trace point decodedHere intendedPoint
@@ -379,13 +478,6 @@ theorem firstTurnOnePacket_agrees_at_intended_unilateral_callback
   have noLate : ¬ LateDelivery setup timeouts leaks who info := observed ▸ nonlate
   have first := (firstActivation_or_lateDelivery hasPending).resolve_right noLate
   have atTurn := (pendingEvent_spec hasPending).1
-  have never : ∀ entry ∈ current.logs who, ¬ ActivatedAt setup timeouts leaks who event entry :=
-    (turnIndex_first (first.turnIndex_eq_zero hasPending)).2
-  have clear := defaulted_eq_empty_of_decodedIntended decodedHere intendedPoint
-  have fits := firstActivation_inclusionFits_of_counted_opportunity setup timeouts leaks bounds
-    horizon scheduler delay bound
-    (fun state trace _ => opportunity state ((menu).toRawTrace initial horizon scheduler trace))
-    timely trace rfl clear event atTurn never
   have forced : ForcedState setup timeouts leaks who history.state := by
     rw [state]
     exact (forcedState_iff_decodedPoint (timeouts := timeouts) control).mpr
@@ -413,11 +505,7 @@ theorem firstTurnOnePacket_agrees_at_intended_unilateral_callback
     · rw [siteAt]
       exact forcedAgent_of_history history forced
     · exact input.symm ▸ first
-  rw [← siteAt]
-  exact firstTurnOnePacketProfile_eq_at_realization fidelity covered coversInputs capacity bound
-    turns sourceSite site realized current trace input event rank ordered point decoded
-    intendedPoint (input.symm ▸ hasPending) fits
-    (firstTurnOnePacket_recall_consistent_of_unilateral_prefix intended covered coversInputs
-      capacity bound turns deviator replacement fuel history supported control state who foreign)
+  rw [← siteAt] at canonical ⊢
+  exact canonical.trans (fidelity.strategy sourceSite site realized).symm
 
 end Vegas

@@ -9,6 +9,7 @@ public import Vegas.Game.OnePacketComparisonRetention
 public import Vegas.Game.OnePacketOwingOptimality
 public import Vegas.Game.OnePacketExclusionPayoff
 public import Vegas.Game.OnePacketFidelityAssembly
+public import Vegas.Game.FirstTurnReferenceExit
 public import GameTheoryExtensions.Analysis.Protocol.LocalSimulationLimit
 public import GameTheoryExtensions.Analysis.Protocol.GainComparison
 
@@ -404,10 +405,28 @@ theorem intended_onePacket_sequentialEquilibrium_preserved
     intended_onePacket_locallyOptimal_assessment parameter utility excludedPayoff
       wellFormed priors opportunity inclusion completes timely below intended equilibrium covers
       coversInputs capacity
-  refine ⟨native, fidelity, native.isSequentialEquilibriumFor_of_pureChoices (N)
-    ((Menu).decisionRecall Initial horizon scheduler) ((Menu).bounded Initial horizon scheduler)
-    (fun who final => exclusionBase setup timeouts parameter utility excludedPayoff leaks
-      final.state who) consistent pureOptimal, ?_, law⟩
+  let reference := firstTurnOnePacketProfile (bounds := bounds) (horizon := horizon)
+    (scheduler := scheduler) bound horizon intended.strategy
+  let payoff := fun (final : (E).History) who =>
+    exclusionBase setup timeouts parameter utility excludedPayoff leaks final.state who
+  have sourceNash := equilibrium.isNash
+  rw [isNash_iff_isεNash_zero] at sourceNash
+  have referenceNash : IsNash ((N).toBehavioralGameForm (2 * horizon + 1))
+      (euPreference payoff) reference := by
+    rw [isNash_iff_isεNash_zero]
+    exact intended_firstTurn_onePacket_fixedExit_isεNash parameter utility excludedPayoff
+      wellFormed covers coversInputs capacity opportunity inclusion completes timely below
+      intended.strategy horizon 0 sourceNash
+  have prescribed := firstTurnOnePacket_payoff_eq_of_readout parameter utility
+    excludedPayoff covers coversInputs capacity ⟨opportunity, inclusion, completes⟩ timely
+    intended.strategy horizon native.strategy law
+  have sequential := fixedExit_sequentialEquilibrium_of_reference (failureProfile setup.program)
+    (Menu) horizon scheduler parameter utility excludedPayoff completes reference native
+    referenceNash prescribed
+    (firstTurnOnePacket_agrees_before_ownExit wellFormed fidelity covers coversInputs capacity
+      opportunity inclusion timely horizon)
+    consistent (fun who site _ choice => pureOptimal who site choice)
+  refine ⟨native, fidelity, sequential, ?_, law⟩
   have readoutLaw := congrArg (fun law => law.map Prod.fst) law
   simp only [PMF.map_comp, readoutExclusion, intendedReadoutExclusion, Function.comp_def]
     at readoutLaw

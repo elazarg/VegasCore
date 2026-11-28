@@ -277,6 +277,12 @@ belief and continuation limits. Projected-site adapters derive cleanliness and
 own-debt freedom from the intended source view. Decision coverage supplies a
 genuine native site for every intended site; exact replay coverage realizes
 every legal history in that source fiber at every corresponding native site.
+The [one-packet equilibrium proof](../Vegas/Game/OnePacketEquilibriumPreservation.lean)
+uses the same faithful assessment for its initialized law, root comparisons
+and off-path incentives. The [fixed-exit adapter](../Vegas/Game/FixedExitSequentialFromNash.lean)
+consumes the Nash comparison up to own exit. The
+[reference exit proof](../Vegas/Game/FirstTurnReferenceExit.lean) discharges
+that comparison's active-law agreement under the ledger service guarantees.
 The [raw assessment transport](../Vegas/Game/OnePacketAssessmentExtension.lean)
 keeps corresponding local laws and complete normalized history laws through
 the audit and private response aliases. The

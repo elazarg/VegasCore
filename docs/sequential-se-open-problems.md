@@ -258,28 +258,30 @@ decision of the smaller menu. Here the canonical packet and counted slot
 provide that condition, including at decisions reached after a deviation.
 The root transfer applies to every prior covered by finite branching.
 
-The first-turn reference realizes the intended fixed-exit payoff law.
-The candidate's initialized readout-and-payoff equality therefore also
-gives prescribed expected-payoff agreement with the reference. This uses
-the candidate's semantic law and can be applied before proving its
-incentives. The remaining root obligation is a comparison under unilateral
-play up to the deviator's exit, including histories with zero honest reach.
-Assessment fidelity identifies the candidate strategy at genuine projected
-first decisions. At a decoded intended point with no pending event, the
-[one-packet menu forces silence](../Vegas/Game/OnePacketMainActivationRegularity.lean)
-for every policy and therefore for both profiles. The
-[first-turn response comparison](../Vegas/Game/FirstTurnReferenceResponse.lean)
-checks agreement at a timely genuine first decision of a decoded intended
-prefix. The other players' own recalls stay consistent with the reference at
-every supported unilateral prefix. The remaining trace argument must
-establish that these idle or genuine first decisions exhaust the active
-opponents before exit, or bound continuation payoffs at any other stop.
+The first-turn reference and the candidate have the same prescribed expected
+payoff by their initialized readout laws. The
+[unilateral prefix proof](../Vegas/Game/FirstTurnReferenceRegularity.lean)
+checks agreement on deviation histories, including histories with zero
+prescribed reach. Before default or focal debt, an actual earlier timely
+first response records a submission for a still-ready foreign event. A
+repeat callback therefore has no pending submission for that event. This
+argument allows repeated activation directly, independently of the prior
+condition used for belief consistency. Assessment fidelity identifies the
+candidate strategy at genuine first decisions, and the menu forces silence
+at the remaining callbacks.
+
+The [exit proof](../Vegas/Game/FirstTurnReferenceExit.lean) rules out foreign
+default before own exit using the opportunity and protected inclusion
+guarantees. Such a default would give an earlier first response outside the
+canonical support on the same history. Together these facts discharge the
+root comparison in the original one-packet game.
 
 The [one-packet assessment theorem](../Vegas/Game/OnePacketEquilibriumPreservation.lean)
-supplies fidelity, consistency, a pure-choice bound at each site, and exact
-readout for the same assessment. The capstone uses one-shot reduction to
-assemble these facts into SE. A root-Nash proof can consume the same
-pure-choice bound just at zero-mass sites, including genuine first decisions.
+supplies fidelity, consistency, pure-choice bounds, and exact readout for the
+same assessment. The capstone takes its root incentives from the first-turn
+Nash reference and consumes the conditional pure-choice bound only at
+zero-mass sites. The witness construction currently still proves that bound
+at every site.
 The [site limit lemma](../GameTheoryExtensions/Analysis/Protocol/LocalSimulationLimit.lean)
 requires comparison estimates only for the chosen site and alternative.
 It accepts different history types and payoff functions on the two sides.
