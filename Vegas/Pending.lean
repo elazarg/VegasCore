@@ -210,6 +210,7 @@ public import Vegas.Pending.ServicePlan
 public import Vegas.Pending.SilentAction
 public import Vegas.Pending.SilentContinuation
 public import Vegas.Pending.ThinnedCountCollection
+public import Vegas.Pending.TimedDelivery
 public import Vegas.Pending.TurnClient
 public import Vegas.Pending.TurnClientActionDistribution
 public import Vegas.Pending.TurnClientRecovery

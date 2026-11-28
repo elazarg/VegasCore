@@ -135,6 +135,17 @@ unconditional change in outcome probability alone cannot bound the
 gain conditional on a rare signal. These comparisons apply across builder,
 propagation and audit models.
 
+The [timed delivery component](../Interaction/TimedDelivery.lean) exposes
+envelopes to a recipient using the actual emission clock and a supplied
+per-packet delay. Its activation branch learns only delivered pending
+envelopes. In [Odds–Evens](../Vegas/Examples/OddsEvensTimedDelivery.lean),
+token-valid openings cannot enter that view before Odd's binding completes,
+for every delivery delay and every legal raw prefix. Successful opening also
+strictly improves the opener's cash payoff over failure, even when the other
+owner responds differently. These facts concern valid openings and terminal
+publication payoffs. A full transport proof still has to compare other
+delivered information, legal deviations, and off-path beliefs.
+
 ### Interfaces between compilation passes
 
 A semantic compiler proof for an executable backend can preserve the
@@ -256,9 +267,13 @@ play up to the deviator's exit, including histories with zero honest reach.
 Assessment fidelity identifies the candidate strategy at genuine projected
 first decisions. At a decoded intended point with no pending event, the
 [one-packet menu forces silence](../Vegas/Game/OnePacketMainActivationRegularity.lean)
-for every policy and therefore for both profiles. The initialized unilateral
-proof still needs a supported-prefix invariant and agreement at genuine
-foreign first decisions, or a continuation value bound where agreement stops.
+for every policy and therefore for both profiles. The
+[first-turn response comparison](../Vegas/Game/FirstTurnReferenceResponse.lean)
+checks agreement at a timely genuine first decision of a decoded intended
+prefix. The other players' own recalls stay consistent with the reference at
+every supported unilateral prefix. The remaining trace argument must
+establish that these idle or genuine first decisions exhaust the active
+opponents before exit, or bound continuation payoffs at any other stop.
 
 The [one-packet assessment theorem](../Vegas/Game/OnePacketEquilibriumPreservation.lean)
 supplies fidelity, consistency, a pure-choice bound at each site, and exact
@@ -308,6 +323,12 @@ an authentic subarchive agrees exactly when the archive contains an earlier
 matching commitment. Treating an incomplete archive as complete can therefore
 both miss violations and accuse a lawful sender. A forbidden submission can
 also leave the passive view of blocks and leaked traffic empty.
+
+The [timed archive result](../Vegas/Pending/TimedDelivery.lean) derives the
+sender completeness premise from arrival by the inspection clock. It tells
+the watcher when it can produce a report using only its delivered archive.
+Settlement coverage still needs a bound on archive arrival and report
+inclusion within the challenge window.
 
 Early player moves and early audit reports can use the same bounded-inclusion
 service. The [player contract](../Vegas/Pending/ReactiveAsyncContract.lean)

@@ -118,6 +118,12 @@ The builder processes the delivered queue in order during the next block.
 Client wake-ups depend only on the calendar. The proof transfers the periodic
 service contract along arbitrary raw histories. The bounded auction uses this
 delivery-based scheduler.
+[Timed delivery](../Interaction/TimedDelivery.lean) projects an authenticated
+recipient archive from the emission trace and supplies a clock-dependent
+activation branch. [Ledger delivery](../Vegas/Pending/TimedDelivery.lean)
+relates these local views to readiness credentials and sender count reports.
+The [Odds–Evens instance](../Vegas/Examples/OddsEvensTimedDelivery.lean) checks
+the opening barrier on arbitrary legal raw prefixes.
 [CompilerCorrectness](../Vegas/Game/CompilerCorrectness.lean)
 realizes the law with bounded-menu clients under the supplied value-coverage
 and capacity interfaces. For the normalized profile, its bounded-menu run

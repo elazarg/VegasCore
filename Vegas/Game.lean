@@ -323,6 +323,7 @@ public import Vegas.Game.OnePacketEventPhaseDistribution
 public import Vegas.Game.NativeExitContinuation
 public import Vegas.Game.FixedExitNash
 public import Vegas.Game.FixedExitSequentialFromNash
+public import Vegas.Game.FirstTurnReferenceResponse
 public import Vegas.Game.OnePacketFirstActivationValue
 public import Vegas.Game.OnePacketIntendedCommitmentComparison
 public import Vegas.Game.OnePacketStoppedValueComparison
