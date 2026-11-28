@@ -142,6 +142,44 @@ private theorem observation_eq_reference (history : (timed).History) :
     id_eq, localAudit_eq_reference window delivery agrees history]
   rfl
 
+include agrees in
+/-- Every profile has the reference's joint readout and cash law on the
+local settlement, including profiles resulting from unilateral deviations. -/
+theorem settled_law_eq_reference
+    (profile : Profile ((menu).information initial horizon scheduler).behavioralSignature) :
+    ((model).runBehavioral profile fuel).bind (fun history =>
+      observation spec window history.state) =
+      (((menu).information initial horizon scheduler).runBehavioral profile fuel).bind
+        (fun history => (certainSpec spec).observation history.state) := by
+  simp only [observation_eq_reference spec window delivery agrees]
+  calc
+    _ = (((model).runBehavioral profile fuel).map History.state).bind
+          (certainSpec spec).observation := (PMF.bind_map _ _ _).symm
+    _ = _ := by
+      rw [TimedRuntime.run_state_eq_of_step_agreement (nativeApp) delivery initial horizon
+        scheduler (menu) agrees, PMF.bind_map]
+      rfl
+
+include agrees in
+/-- Root Nash comparisons agree under actual local settlement, at every
+error tolerance. This transport applies to reference Nash certificates
+independently of any sequential assessment. -/
+theorem isεNash_iff_reference (epsilon : ℝ)
+    (profile : Profile ((menu).information initial horizon scheduler).behavioralSignature) :
+    IsεNash ((model).toBehavioralGameForm fuel)
+        (fun history who => payoff spec window who history.state) epsilon profile ↔
+      IsεNash (((menu).information initial horizon scheduler).toBehavioralGameForm fuel)
+        (fun history who => (certainSpec spec).payoff who history.state) epsilon profile := by
+  have same :
+      (fun (history : (timed).History) who => payoff spec window who history.state) =
+        (fun history who => (certainSpec spec).payoff who history.state) :=
+    funext fun history => funext fun who =>
+      payoff_eq_reference spec window delivery agrees history who
+  rw [same]
+  exact TimedRuntime.isεNash_iff_of_step_agreement (nativeApp) delivery initial horizon
+    scheduler (menu) agrees (fun state who => (certainSpec spec).payoff who state) fuel
+    epsilon profile
+
 /-- The timed local settlement implements every intended SE for which a
 reference compiler specification and a callback comparison are available.
 The same output profile is Nash and retains the full typed and cash law. -/

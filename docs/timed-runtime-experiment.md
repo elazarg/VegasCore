@@ -66,7 +66,10 @@ compiler. It accepts any compiler specification and timed delivery whose
 next-step laws agree on every legal reference history. It produces a
 single target profile that is Nash and part of a sequential equilibrium,
 with the exact joint law of the initialized typed readout and settled
-payoffs.
+payoffs. The certain-collection reference and local runtimes also agree
+on the joint settlement law for every strategy profile. This preserves
+and reflects Nash at every error tolerance independently of a
+sequential assessment.
 
 [Odds–Evens with local settlement](../VegasExperiments/OddsEvensLocalSettlement.lean)
 instantiates this for every intended SE assessment and every transit-time

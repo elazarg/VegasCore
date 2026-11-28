@@ -6,6 +6,7 @@ public import VegasExperiments.TimedInformation
 public import VegasExperiments.TimedStepAgreement
 public import Interaction.ReactiveFiniteAssessment
 public import GameTheory.Analysis.Protocol.RestrictionExtension
+public import GameTheory.Core.Approximate
 public import GameTheoryExtensions.Protocol.ContinuationHorizon
 
 @[expose] public section
@@ -60,6 +61,60 @@ theorem decisionRecall_of_step_agreement : (timedModel).DecisionRecall :=
 theorem finiteHistory_of_step_agreement : Finite (timed).History :=
   finiteHistory app delivery initial horizon scheduler menu
     (support_of_agreement app delivery initial horizon scheduler menu agrees)
+
+omit [app.FiniteNature initial scheduler] in
+/-- The timed runtime preserves the terminal state law of every profile,
+including the profile obtained by any unilateral replacement. -/
+theorem run_state_eq_of_step_agreement
+    (profile : Profile (baseModel).behavioralSignature) (steps : Nat) :
+    ((timedModel).runBehavioral profile steps).map History.state =
+      ((baseModel).runBehavioral profile steps).map History.state := by
+  classical
+  let restriction := exactRestriction app delivery initial horizon scheduler agrees menu
+  have extension : restriction.ExtendsProfile profile profile := by
+    intro who site
+    change profile who site.1 = (profile who site.1).map id
+    rw [PMF.map_id]
+  rw [← restriction.initialized_law profile profile extension steps, PMF.map_comp]
+  rfl
+
+omit [app.FiniteNature initial scheduler] in
+/-- If the states carry the common utility, step agreement preserves and
+reflects root equilibrium at every Nash error. -/
+theorem isεNash_iff_of_step_agreement (payoff : app.ProtocolState → Player → ℝ)
+    (steps : Nat) (epsilon : ℝ) (profile : Profile (baseModel).behavioralSignature) :
+    IsεNash ((timedModel).toBehavioralGameForm steps)
+        (fun history => payoff history.state) epsilon profile ↔
+      IsεNash ((baseModel).toBehavioralGameForm steps)
+        (fun history => payoff history.state) epsilon profile := by
+  classical
+  have law := run_state_eq_of_step_agreement app delivery initial horizon scheduler menu agrees
+  have expectation (p : Profile (baseModel).behavioralSignature) (who : Player) :
+      UtilityHasExpectation (fun (history : (timed).History) => payoff history.state) who
+        ((timedModel).runBehavioral p steps) ↔
+      UtilityHasExpectation (fun (history : (base).History) => payoff history.state) who
+        ((baseModel).runBehavioral p steps) := by
+    simpa only [UtilityHasExpectation, hasExpectation_map_iff, Function.comp_def] using
+      Iff.of_eq (congrArg (fun μ => HasExpectation μ (payoff · who)) (law p steps))
+  have value (p : Profile (baseModel).behavioralSignature) (who : Player) :
+      extendedExpectedUtility (fun (history : (timed).History) => payoff history.state) who
+        ((timedModel).runBehavioral p steps) =
+      extendedExpectedUtility (fun (history : (base).History) => payoff history.state) who
+        ((baseModel).runBehavioral p steps) := by
+    simpa only [extendedExpectedUtility_map] using
+      congrArg (extendedExpectedUtility payoff who) (law p steps)
+  rw [isεNash_iff, isεNash_iff]
+  constructor
+  · intro eq who alternative
+    obtain ⟨prescribed, deviating, gain⟩ := eq who alternative
+    refine ⟨(expectation _ who).mp prescribed, (expectation _ who).mp deviating, ?_⟩
+    simp only [value] at gain
+    exact gain
+  · intro eq who alternative
+    obtain ⟨prescribed, deviating, gain⟩ := eq who alternative
+    refine ⟨(expectation _ who).mpr prescribed, (expectation _ who).mpr deviating, ?_⟩
+    simp only [value]
+    exact gain
 
 /-- A supplied reference SE transports to the timed game with the exact
 terminal state law. The structural restriction adds no actions; the
