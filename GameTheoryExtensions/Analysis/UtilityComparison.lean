@@ -26,6 +26,26 @@ universe uι us uo
 variable {ι : Type uι} [DecidableEq ι] {form : GameForm.{uι, us, uo} ι}
 variable {upper lower : form.sig.Outcome → ι → ℝ} {ε : ℝ} {profile : Profile form.sig}
 
+/-- Finite outcome games can certify approximate Nash using real expected
+gains. The strategy type need not be finite. -/
+theorem isεNash_iff_expect_le_of_finite [Finite form.sig.Outcome]
+    (utility : form.sig.Outcome → ι → ℝ) :
+    IsεNash form utility ε profile ↔
+      ∀ who replacement,
+        expect (form.play (Profile.update profile who replacement)) (utility · who) ≤
+          expect (form.play profile) (utility · who) + ε := by
+  rw [isεNash_iff]
+  refine forall_congr' fun who => forall_congr' fun replacement => ?_
+  have honest : UtilityIntegrable utility who (form.play profile) :=
+    payoffIntegrable_of_finite _ _
+  have deviating : UtilityIntegrable utility who
+      (form.play (Profile.update profile who replacement)) :=
+    payoffIntegrable_of_finite _ _
+  rw [extendedExpectedUtility_eq deviating, extendedExpectedUtility_eq honest,
+    ← EReal.coe_add, EReal.coe_le_coe_iff]
+  exact ⟨fun compared => compared.2.2, fun compared =>
+    ⟨honest.hasExpectation, deviating.hasExpectation, compared⟩⟩
+
 /-- Lowering deviation payoffs while fixing honest payoffs preserves the same
 approximate Nash equilibrium. All comparisons are local to the relevant supports. -/
 theorem IsεNash.of_utility_le_on_support

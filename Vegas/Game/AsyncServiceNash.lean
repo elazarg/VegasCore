@@ -589,39 +589,17 @@ theorem isεBestResponse_clientProfile_of_firstTurn_bounds_readout {Parameter : 
         service.horizon :=
     sourceServiceClientPolicy_deviation_roundsFrom service.scheduler service.bound turns timing
       clients who alternative service.horizon
-  have admissible : ∀ player, menu.Admissible (serviceInitialDistribution service.setup
-    service.setup.informationDependencies)
-    service.horizon
-      service.scheduler player (players player) := by
-    intro player
-    by_cases same : player = who
-    · subst same
-      intro control _ _ action member
-      simp only [players, Function.update_self] at member
-      exact menu.decode_embedPolicy_covered (serviceInitialDistribution service.setup
-        service.setup.informationDependencies)
-        service.horizon
-        service.scheduler player replacement _ _ action member
-    · simp only [players, Function.update_of_ne same]
-      exact covered source player
-  have restricted : (fun player => menu.restrictPolicy (serviceInitialDistribution service.setup
-    service.setup.informationDependencies)
-      service.horizon service.scheduler player (players player)) =
-      Profile.update (service.clientProfile admission menu timing source) who replacement := by
-    funext player
-    by_cases same : player = who
-    · subst same
-      simp only [players, Function.update_self, Profile.update]
-      exact menu.restrict_decode_embedPolicy (serviceInitialDistribution service.setup
-        service.setup.informationDependencies)
-        service.horizon
-        service.scheduler player replacement
-    · simp only [players, Function.update_of_ne same, Profile.update]
-      rfl
-  have deviationLaw := menu.run_restrict_eq_roundsFrom
-    (serviceInitialDistribution service.setup service.setup.informationDependencies) service.horizon
-    service.scheduler players admissible
-  rw [restricted] at deviationLaw
+  have deviationLaw :
+      ((model.runBehavioral (Profile.update (service.clientProfile admission menu timing source)
+        who replacement) (2 * service.horizon + 1)).map History.state) =
+      (app.roundsFrom (serviceInitialDistribution service.setup
+        service.setup.informationDependencies) service.scheduler players service.horizon).map
+          app.finished :=
+    menu.run_restrict_update_eq_roundsFrom
+      (serviceInitialDistribution service.setup service.setup.informationDependencies)
+      service.horizon service.scheduler
+      (serviceClientPolicy service.setup service.setup.informationDependencies service.duration
+        service.leaks service.bound turns timing clients) (covered source) who replacement
   rw [completed] at deviationLaw
   -- The turn-counted and first-turn deviations are close.
   have coupled := deviatedTurnProfile_roundsFrom_bind_within

@@ -228,9 +228,12 @@ public default record at every instruction boundary under the original opponents
 even when they prescribe guard-invalid reveals. Exact private action recall is
 also preserved when those opponents prescribe only effective disclosures.
 Both claims use the deployed first-turn clients. The terminal typed-state and
-public-default law applies to arbitrary player types. Exact first-turn Nash correspondence and its
-program-payment specialization apply to arbitrary real-valued utilities on the
-finite games. The deferred-client estimate uses an actual-history settlement
+public-default law applies to arbitrary player types. The
+[exact first-turn Nash correspondence](../Vegas/Game/AsyncServiceRawNash.lean)
+uses equality of prescribed expected payoffs, exact compilation of source
+deviations, and a source payoff bound for every raw deviation. Arbitrary
+real-valued utilities are integrable on these finite games. The deferred-client
+estimate uses an actual-history settlement
 range (`AsyncServiceSpec.SettlementRange`) to price the deviation in total variation. The concrete monetary
 runtime retains the joint typed-state/default-history/cash law. Native
 sequential preservation and the uniform semantic client compiler use

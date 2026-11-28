@@ -184,6 +184,16 @@ utility. To certify a backend translation, establish the incentive and
 semantic obligations across the scope of source programs and assessments
 that the translation accepts.
 
+The [exact first-turn Nash proof](../Vegas/Game/AsyncServiceRawNash.lean)
+uses these obligations directly. The joint settlement law gives prescribed
+expected-payoff equality. Compiling a unilateral source replacement yields
+the corresponding target replacement with equal payoff. In the reverse
+direction, a target replacement becomes a physical policy whose gain is
+bounded by a legal source replacement. The
+[finite-menu execution lemma](../Interaction/ReactiveRestrictedContinuation.lean)
+connects this last step to actual play and also serves the deferred-client
+proof. The deferred case uses a settlement range to bound its error.
+
 ### A Nash route for the fixed-exit proof
 
 For finite bounded protocols with decision recall, the
@@ -217,8 +227,11 @@ decision of the smaller menu. Here the canonical packet and counted slot
 provide that condition, including at decisions reached after a deviation.
 The root transfer applies to every prior covered by finite branching.
 
-To use the reference for the assessment, match their prescribed expected
-payoffs and establish agreement of the active opponents under unilateral
+The first-turn reference realizes the intended fixed-exit payoff law.
+The candidate's initialized readout-and-payoff equality therefore also
+gives prescribed expected-payoff agreement with the reference. This uses
+the candidate's semantic law and can be applied before proving its
+incentives. The remaining root obligation is a comparison under unilateral
 play up to the deviator's exit, including histories with zero honest reach.
 Assessment fidelity identifies the candidate strategy at genuine projected
 first decisions. The existing late-decision comparisons

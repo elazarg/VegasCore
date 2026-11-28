@@ -92,6 +92,25 @@ theorem settlement_expect (base : Outcome → Player → ℝ) (observe : Outcome
     PMF.map_comp, Function.comp_def, expect_map, id_eq, settlement, utility, charge]
     using reduced
 
+/-- Integrating the actual settlement drawn after play gives the expectation
+of the audit utility over the original play law. -/
+theorem expect_bind_settlement {History : Type*} [Finite Player]
+    (law : PMF History) (finite : law.support.Finite) (state : History → Outcome)
+    (base : Outcome → Player → ℝ) (observe : Outcome → Observation)
+    (audit : Observation → PMF (Player → Bool)) (deposit : Player → ℝ) (who : Player) :
+    expect (law.bind fun history => settlement base observe audit deposit (state history))
+        (fun payoffs => payoffs who) =
+      expect law (fun history => utility base observe audit deposit (state history) who) := by
+  have integrable : PayoffIntegrable
+      (law.bind fun history => settlement base observe audit deposit (state history))
+      (fun payoffs => payoffs who) := by
+    apply payoffIntegrable_bind_of_finite_support _ _ _ finite
+    intro history _
+    unfold settlement
+    exact (payoffIntegrable_map_iff _ _ _).mpr (payoffIntegrable_of_finite _ _)
+  rw [expect_bind_tower _ _ _ integrable]
+  simp only [settlement_expect]
+
 /-- Expected collection is the actual audit's marginal collection probability.
 No independence between the transcript, audit verdicts, or players is assumed. -/
 theorem collection_probability (law : PMF Outcome) (observe : Outcome → Observation)
