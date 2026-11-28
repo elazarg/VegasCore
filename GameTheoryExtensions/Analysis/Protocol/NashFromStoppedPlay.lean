@@ -2,7 +2,7 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license. -/
 
-public import GameTheoryExtensions.Analysis.Protocol.StoppedTerminalBound
+public import GameTheoryExtensions.Analysis.Protocol.CoupledContinuations
 public import GameTheoryExtensions.Protocol.ContinuationHorizon
 public import GameTheory.Analysis.IncentiveCone
 public import GameTheory.Protocol.Strategic
@@ -75,9 +75,10 @@ theorem expect_runBehavioralTerminalFrom_eq_of_stopped_law
       expect (M.runBehavioralTerminalFrom certificate second history) payoff) :
     expect (M.runBehavioralTerminalFrom certificate first start) payoff =
       expect (M.runBehavioralTerminalFrom certificate second start) payoff := by
-  rw [M.runBehavioralTerminalFrom_eq_bind_runBehavioralUntil certificate first stopped,
-    M.runBehavioralTerminalFrom_eq_bind_runBehavioralUntil certificate second stopped,
-    expect_bind_of_finite, expect_bind_of_finite, same]
+  rw [M.expect_terminal_eq_expect_until certificate first stopped start payoff
+      (payoffIntegrable_of_finite _ _),
+    M.expect_terminal_eq_expect_until certificate second stopped start payoff
+      (payoffIntegrable_of_finite _ _), same]
   apply expect_congr_on_support
   intro history visited
   have ended := M.mem_support_runBehavioralUntil certificate second stopped start history visited

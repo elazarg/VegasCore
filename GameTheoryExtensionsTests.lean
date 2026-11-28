@@ -7,6 +7,7 @@ public import GameTheoryExtensionsTests.ComponentCommunication
 public import GameTheoryExtensionsTests.ComponentCompletion
 public import GameTheoryExtensionsTests.CorrelatedSequentialGap
 public import GameTheoryExtensionsTests.CounterpartBounds
+public import GameTheoryExtensionsTests.CoupledContinuations
 public import GameTheoryExtensionsTests.CoupledIncentives
 public import GameTheoryExtensionsTests.ForwardPathCoherence
 public import GameTheoryExtensionsTests.IncentiveCone

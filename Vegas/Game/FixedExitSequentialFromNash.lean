@@ -47,16 +47,34 @@ def OwnExitDetermined (who : Player) (state : (application setup timeouts leaks)
   (∃ control, state = some control ∧ who ∈ control.execution.application.config.defaulted) ∨
     DecodedState setup timeouts leaks source (ProtocolState.OwesFailure who setup.program) state
 
-variable [Finite (menu.protocol (initialDistribution setup) horizon scheduler).History]
-  [∀ who, DecidableEq ((menu.information (initialDistribution setup) horizon scheduler).InfoState
-    who)]
-  {Parameter : Type} (parameter : State L setup.context → Parameter)
+variable {Parameter : Type} (parameter : State L setup.context → Parameter)
   (utility : Parameter × PublicOutcome setup.program → Player → ℝ)
   (exit : Player → ℝ)
 
 local notation "payoff" =>
   (fun history => exclusionBase setup timeouts parameter utility exit leaks
     (ExecutionProtocol.History.state history))
+
+/-- Once own exit is determined, this player's continuation value is fixed
+under any continuation profile. Other players' values can still change. -/
+theorem expect_fixedExit_of_ownExitDetermined
+    (completes : CompletesPlay timeouts leaks Initial horizon scheduler)
+    (certificate : (protocol).WellFoundedHistories)
+    (who : Player) (profile : Profile (model).behavioralSignature)
+    (history : (protocol).History)
+    (determined : OwnExitDetermined (timeouts := timeouts) (leaks := leaks)
+      source who history.state) :
+    expect ((model).runBehavioralTerminalFrom certificate profile history) (payoff · who) =
+      exit who := by
+  rcases determined with ⟨control, current, defaulted⟩ | debt
+  · exact (exclusionBase_expect_of_defaulted parameter utility exit menu Initial horizon
+      scheduler certificate profile history control current who defaulted).2
+  · exact (exclusionBase_expect_of_owesFailure parameter utility exit menu horizon scheduler
+      completes certificate profile who history debt).2
+
+variable [Finite (menu.protocol (initialDistribution setup) horizon scheduler).History]
+  [∀ who, DecidableEq ((menu.information (initialDistribution setup) horizon scheduler).InfoState
+    who)]
 
 /-- A candidate fixed-exit assessment is a sequential equilibrium if its
 root incentives can be checked against a reference Nash profile before the
@@ -97,40 +115,46 @@ theorem fixedExit_sequentialEquilibrium_of_reference
   have settled (who : Player) (profile : Profile (model).behavioralSignature)
       (history : (protocol).History) (determined : stopped who history) :
       expect ((model).runBehavioralTerminalFrom certificate profile history) (payoff · who) =
-        exit who := by
-    rcases determined with ⟨control, current, defaulted⟩ | debt
-    · exact (exclusionBase_expect_of_defaulted parameter utility exit menu Initial horizon
-        scheduler certificate profile history control current who defaulted).2
-    · exact (exclusionBase_expect_of_owesFailure parameter utility exit menu horizon scheduler
-        completes certificate profile who history debt).2
-  have root := (model).isNash_of_stopped_deviation_laws bounded reference assessment.strategy
-    payoff stopped (fun who first second history halt =>
-      (settled who first history halt).trans (settled who second history halt).symm)
-    honest (by
-      intro who replacement
-      apply (model).runBehavioralUntil_congr_on_support
-      intro elapsed history visited running nonterminal
-      have joint := (model).behavioralJoint_congr history.trace nonterminal
-        (first := Profile.update (sig := (model).behavioralSignature) reference who replacement)
-        (second := Profile.update (sig := (model).behavioralSignature)
-          assessment.strategy who replacement) (by
-          intro other
-          by_cases same : other = who
-          · subst other
-            rw [Profile.update_same, Profile.update_same]
-          · rw [Profile.update_of_ne _ _ same, Profile.update_of_ne _ _ same]
-            by_cases active : (protocol).active history.state other
-            · exact agree who replacement elapsed history visited running nonterminal
-                other same active
-            · let _ := (model).subsingleton_choice_of_not_active history.trace active
-              let decision := supportPoint (reference other ((model).infoOf other history.trace))
-              exact (eq_pure_of_subsingleton _ decision).trans
-                (eq_pure_of_subsingleton _ decision).symm)
-      rw [(model).runBehavioralFrom_succ_of_not_terminal _ 0 nonterminal,
-        (model).runBehavioralFrom_succ_of_not_terminal _ 0 nonterminal, joint]
-      rfl) referenceNash
-  exact (assessment.isSequentialEquilibriumFor_iff_nash_and_unreached model
-    (menu.decisionRecall Initial horizon scheduler) bounded payoff).mpr
-    ⟨consistent, root, unreached⟩
+      exit who :=
+    expect_fixedExit_of_ownExitDetermined source menu horizon scheduler parameter utility exit
+      completes certificate who profile history determined
+  refine assessment.isSequentialEquilibriumFor_of_nash_comparisons model
+    (menu.decisionRecall Initial horizon scheduler) bounded payoff
+    (referenceGame := (model).toBehavioralGameForm fuel) reference payoff referenceNash
+    (fun who => (honest who).le) ?_ consistent unreached
+  intro who replacement
+  refine ⟨replacement, ?_⟩
+  let original := Profile.update (sig := (model).behavioralSignature) reference who replacement
+  let deviating := Profile.update (sig := (model).behavioralSignature)
+    assessment.strategy who replacement
+  have same : (model).runBehavioralUntil certificate original (stopped who)
+      (protocol).initHistory =
+    (model).runBehavioralUntil certificate deviating (stopped who) (protocol).initHistory := by
+    apply (model).runBehavioralUntil_congr_on_support
+    intro elapsed history visited running nonterminal
+    have joint := (model).behavioralJoint_congr history.trace nonterminal
+      (first := original) (second := deviating) (by
+        intro other
+        by_cases same : other = who
+        · subst other
+          simp only [original, deviating, Profile.update_same]
+        · simp only [original, deviating, Profile.update_of_ne _ _ same]
+          by_cases active : (protocol).active history.state other
+          · exact agree who replacement elapsed history visited running nonterminal
+              other same active
+          · let _ := (model).subsingleton_choice_of_not_active history.trace active
+            let decision := supportPoint (reference other ((model).infoOf other history.trace))
+            exact (eq_pure_of_subsingleton _ decision).trans
+              (eq_pure_of_subsingleton _ decision).symm)
+    rw [(model).runBehavioralFrom_succ_of_not_terminal _ 0 nonterminal,
+      (model).runBehavioralFrom_succ_of_not_terminal _ 0 nonterminal, joint]
+    rfl
+  change expect ((model).runBehavioral deviating fuel) (payoff · who) ≤
+    expect ((model).runBehavioral original fuel) (payoff · who)
+  rw [← (model).runBehavioralTerminalFrom_initHistory certificate _ bounded,
+    ← (model).runBehavioralTerminalFrom_initHistory certificate _ bounded]
+  exact ((model).expect_runBehavioralTerminalFrom_eq_of_stopped_law certificate original
+    deviating (stopped who) (payoff · who) _ same (fun history halt =>
+      (settled who original history halt).trans (settled who deviating history halt).symm)).ge
 
 end Vegas

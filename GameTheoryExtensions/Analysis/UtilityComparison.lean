@@ -21,7 +21,7 @@ namespace GameTheory
 
 open Math.Probability
 
-universe uι us uo
+universe uι us uo us' uo'
 
 variable {ι : Type uι} [DecidableEq ι] {form : GameForm.{uι, us, uo} ι}
 variable {upper lower : form.sig.Outcome → ι → ℝ} {ε : ℝ} {profile : Profile form.sig}
@@ -45,6 +45,27 @@ theorem isεNash_iff_expect_le_of_finite [Finite form.sig.Outcome]
     ← EReal.coe_add, EReal.coe_le_coe_iff]
   exact ⟨fun compared => compared.2.2, fun compared =>
     ⟨honest.hasExpectation, deviating.hasExpectation, compared⟩⟩
+
+/-- A whole source replacement can bound the gain of each target
+replacement. The games may have different strategies, outcomes, utilities
+and prescribed values. A uniform comparison error adds to the Nash error. -/
+theorem GameForm.isεNash_of_expected_gain_coverage
+    {target : GameForm.{uι, us', uo'} ι}
+    [Finite form.sig.Outcome] [Finite target.sig.Outcome]
+    {targetUtility : target.sig.Outcome → ι → ℝ} {candidate : Profile target.sig} {error : ℝ}
+    (equilibrium : IsεNash form upper ε profile)
+    (cover : ∀ who (replacement : target.sig.Strategy who),
+      ∃ alternative : form.sig.Strategy who,
+        expect (target.play (Profile.update candidate who replacement)) (targetUtility · who) -
+            expect (target.play candidate) (targetUtility · who) ≤
+          expect (form.play (Profile.update profile who alternative)) (upper · who) -
+            expect (form.play profile) (upper · who) + error) :
+    IsεNash target targetUtility (ε + error) candidate := by
+  rw [isεNash_iff_expect_le_of_finite] at equilibrium ⊢
+  intro who replacement
+  obtain ⟨alternative, gain⟩ := cover who replacement
+  have reference := equilibrium who alternative
+  linarith only [gain, reference]
 
 /-- Lowering deviation payoffs while fixing honest payoffs preserves the same
 approximate Nash equilibrium. All comparisons are local to the relevant supports. -/

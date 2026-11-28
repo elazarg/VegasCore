@@ -6,6 +6,7 @@ public import GameTheory.Analysis.Protocol.SequentialOneShot
 public import GameTheory.Analysis.Protocol.BeliefTransport
 public import GameTheory.Analysis.Protocol.RestrictionIncentives
 public import GameTheoryExtensions.Protocol.ContinuationHorizon
+public import GameTheoryExtensions.Analysis.UtilityComparison
 public import GameTheory.Protocol.Strategic
 
 @[expose] public section
@@ -112,5 +113,48 @@ theorem BehavioralAssessment.isSequentialEquilibriumFor_iff_nash_and_unreached [
     simpa only [BehavioralAssessment.continuationContext,
       BehavioralAssessment.continuationContextWith_value, assessmentLaw, assessmentLawWith]
       using comparison
+
+/-- A Nash reference can be in any finite-outcome game. For the same
+candidate assessment, the prescribed payoff and a one-sided bound on
+each unilateral candidate deviation suffice at the root. Consistency
+and unreached pure choices are independent obligations of the target. -/
+theorem BehavioralAssessment.isSequentialEquilibriumFor_of_nash_comparisons
+    [Finite E.History] (assessment : M.BehavioralAssessment) (decisionRecall : M.DecisionRecall)
+    {fuel : Nat} (bounded : E.BoundedHorizon fuel) (payoff : E.History → Player → ℝ)
+    {referenceGame : GameForm Player} [Finite referenceGame.sig.Outcome]
+    (reference : Profile referenceGame.sig)
+    (referencePayoff : referenceGame.sig.Outcome → Player → ℝ)
+    (referenceNash : IsNash referenceGame (euPreference referencePayoff) reference)
+    (prescribed : ∀ who, expect (referenceGame.play reference) (referencePayoff · who) ≤
+      expect (M.runBehavioral assessment.strategy fuel) (payoff · who))
+    (deviation : ∀ who (replacement : M.BehavioralPolicy who),
+      ∃ alternative : referenceGame.sig.Strategy who,
+        expect (M.runBehavioral
+          (Profile.update (sig := M.behavioralSignature) assessment.strategy who replacement) fuel)
+            (payoff · who) ≤
+          expect (referenceGame.play (Profile.update reference who alternative))
+            (referencePayoff · who))
+    (consistent : assessment.IsSequentiallyConsistent
+      decisionRecall.decisionInformationAntichain)
+    (unreached : ∀ who (site : M.InformationSite who),
+      M.informationMass assessment.strategy who site = 0 → ∀ choice : M.Choice who site.1,
+        (assessment.truncatedContinuationContext site (payoff · who) fuel).value
+            ((assessment.strategy who).withLaw site.1 (PMF.pure choice)) ≤
+          (assessment.truncatedContinuationContext site (payoff · who) fuel).value
+            (assessment.strategy who)) :
+    assessment.IsSequentialEquilibriumFor decisionRecall.decisionInformationAntichain
+      (fun who site => assessment.truncatedContinuationContext site (payoff · who) fuel) := by
+  refine (assessment.isSequentialEquilibriumFor_iff_nash_and_unreached M decisionRecall
+    bounded payoff).mpr ⟨consistent, ?_, unreached⟩
+  rw [isNash_iff_isεNash_zero] at referenceNash ⊢
+  have covered := GameForm.isεNash_of_expected_gain_coverage
+    (target := M.toBehavioralGameForm fuel) (targetUtility := payoff)
+    (candidate := assessment.strategy) (error := 0) referenceNash (by
+      intro who replacement
+      obtain ⟨alternative, boundedDeviation⟩ := deviation who replacement
+      exact ⟨alternative, by
+        rw [add_zero]
+        exact sub_le_sub boundedDeviation (prescribed who)⟩)
+  simpa only [add_zero] using covered
 
 end GameTheory.Protocol.InformationModel

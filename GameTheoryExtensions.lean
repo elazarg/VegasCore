@@ -9,6 +9,7 @@ public import GameTheoryExtensions.Analysis.Protocol.AffineKeyedPools
 public import GameTheoryExtensions.Analysis.Protocol.Bayes
 public import GameTheoryExtensions.Analysis.Protocol.BehavioralContinuity
 public import GameTheoryExtensions.Analysis.Protocol.ConsistencyCompletion
+public import GameTheoryExtensions.Analysis.Protocol.CoupledContinuations
 public import GameTheoryExtensions.Analysis.Protocol.ContinuationDecision
 public import GameTheoryExtensions.Analysis.Protocol.CopiedSiteLimit
 public import GameTheoryExtensions.Analysis.Protocol.FreeKeyedPools

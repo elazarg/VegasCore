@@ -164,6 +164,25 @@ mixtures of source comparisons and cone membership are ways to discharge
 these obligations. Target belief consistency needs its own proof about
 one assessment, using a common perturbation sequence for all sites.
 
+For a fixed utility, [expected gain coverage](../GameTheoryExtensions/Analysis/UtilityComparison.lean)
+can certify the target's root incentives. For each complete legal target
+replacement, give a complete legal source replacement of that player whose
+gain above the prescribed profile bounds the target gain. Choosing one
+replacement for the whole play keeps the comparison subject to the source
+player's information. A uniform error in this bound adds to the Nash error.
+One way to prove the bound is to show that target deviation payoffs are at
+most the matched source values and target prescribed payoffs are at least
+the source values. Exact initialized readout preservation is a separate
+semantic claim.
+
+A [continuation comparison](../GameTheoryExtensions/Analysis/Protocol/CoupledContinuations.lean)
+can prove the deviation bound after the replacements have been fixed.
+Couple the two stopped laws and compare an upper bound on the target
+continuation value with a lower bound on the corresponding source value.
+The coupling may pair different stopping points. A local proof can also
+couple successive pieces of the runs with a well-founded progress argument,
+allowing a step on one side alone and tracking the error in expectation.
+
 Passes compose by implication between their comparison families. A pass
 can change its proof method from law matching to a cone argument and
 reuse the same interface at the boundary. Initialized readout equality
@@ -185,7 +204,7 @@ semantic obligations across the scope of source programs and assessments
 that the translation accepts.
 
 The [exact first-turn Nash proof](../Vegas/Game/AsyncServiceRawNash.lean)
-uses these obligations directly. The joint settlement law gives prescribed
+uses gain coverage in both directions. The joint settlement law gives prescribed
 expected-payoff equality. Compiling a unilateral source replacement yields
 the corresponding target replacement with equal payoff. In the reverse
 direction, a target replacement becomes a physical policy whose gain is
@@ -213,7 +232,11 @@ determined. Only prefixes supported by the unilateral reference runs enter
 the test. Public exclusion fixes base utility immediately, and irrevocable
 decoded source debt fixes it under complete play. The stopped runs therefore
 give the same deviating expected payoffs even if the two strategies use
-different actions after that stop.
+different actions after that stop. The adapter uses this equality to
+discharge the one-sided Nash comparison. For a different backend, own exit
+can supply the target upper bound even when the source stops elsewhere.
+The source lower bound then concerns the actual continuations under the
+chosen unilateral source replacement.
 
 The [fixed-exit Nash reference](../Vegas/Game/FixedExitNash.lean) applies the
 first-turn Nash correspondence to the source exclusion utility. Completion

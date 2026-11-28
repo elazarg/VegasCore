@@ -299,34 +299,41 @@ theorem isεNash_firstTurnClientProfile_iff {Parameter : Type}
     exact value.trans sourceValue.symm
   change IsεNash nativeForm nativePayoff ε (compiled source) ↔
     IsεNash sourceForm sourcePayoff ε source
-  rw [isεNash_iff_expect_le_of_finite, isεNash_iff_expect_le_of_finite]
   constructor
-  · intro equilibrium who replacement
-    have compared := equilibrium who (compiled (Profile.update source who replacement) who)
-    change expect (nativeForm.play (Profile.update (compiled source) who _)) (nativePayoff · who)
-      ≤ _ at compared
-    rw [service.clientProfile_update admission service.rawMenu timing source who replacement,
-      honest, honest] at compared
-    exact compared
-  · intro equilibrium who replacement
-    let clients := normalizeDisclosureProfile service.setup.program
-      (service.setup.decodeBehavioralProfile admission source)
-    let app := application service.setup ⟨service.duration⟩ service.leaks
-    let players := serviceClientPolicy service.setup service.setup.informationDependencies
-      service.duration service.leaks service.bound turns timing clients
-    let alternative := app.decodePolicy (service.rawMenu.embedPolicy
-      (initialDistribution service.setup) service.horizon service.scheduler who replacement)
-    have states := service.rawMenu.run_restrict_update_eq_roundsFrom
-      (initialDistribution service.setup) service.horizon service.scheduler players
-      (service.rawMenu_admits admission timing source) who replacement
-    rw [sourceServiceClientPolicy_deviation_roundsFrom service.scheduler service.bound turns
-      timing clients who alternative service.horizon] at states
-    have value := congrArg (fun distribution => expect distribution (payoff · who)) states
-    rw [expect_map] at value
-    obtain ⟨original, bound⟩ := service.firstTurn_deviation_bound admission parameter utility
-      sample deposit nonnegative source who alternative
-    rw [honest]
-    exact value.trans_le (bound.trans (equilibrium who original))
+  · intro equilibrium
+    have reflected := GameForm.isεNash_of_expected_gain_coverage
+      (target := sourceForm) (targetUtility := sourcePayoff) (candidate := source) (error := 0)
+      equilibrium (by
+        intro who replacement
+        refine ⟨compiled (Profile.update source who replacement) who, ?_⟩
+        rw [service.clientProfile_update admission service.rawMenu timing source who replacement,
+          honest, honest, add_zero])
+    simpa only [add_zero] using reflected
+  · intro equilibrium
+    have preserved := GameForm.isεNash_of_expected_gain_coverage
+      (target := nativeForm) (targetUtility := nativePayoff) (candidate := compiled source)
+      (error := 0) equilibrium (by
+        intro who replacement
+        let clients := normalizeDisclosureProfile service.setup.program
+          (service.setup.decodeBehavioralProfile admission source)
+        let app := application service.setup ⟨service.duration⟩ service.leaks
+        let players := serviceClientPolicy service.setup service.setup.informationDependencies
+          service.duration service.leaks service.bound turns timing clients
+        let alternative := app.decodePolicy (service.rawMenu.embedPolicy
+          (initialDistribution service.setup) service.horizon service.scheduler who replacement)
+        have states := service.rawMenu.run_restrict_update_eq_roundsFrom
+          (initialDistribution service.setup) service.horizon service.scheduler players
+          (service.rawMenu_admits admission timing source) who replacement
+        rw [sourceServiceClientPolicy_deviation_roundsFrom service.scheduler service.bound turns
+          timing clients who alternative service.horizon] at states
+        have value := congrArg (fun distribution => expect distribution (payoff · who)) states
+        rw [expect_map] at value
+        obtain ⟨original, bound⟩ := service.firstTurn_deviation_bound admission parameter utility
+          sample deposit nonnegative source who alternative
+        refine ⟨original, ?_⟩
+        rw [add_zero, honest]
+        exact sub_le_sub_right (value.trans_le bound) _)
+    simpa only [add_zero] using preserved
 
 /-- **Intended Nash equilibria on the bounded raw ledger, for every contract
 builder.** For a well-formed setup, a forfeit no smaller than the payoff range,
