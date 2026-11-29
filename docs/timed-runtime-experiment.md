@@ -7,7 +7,9 @@ The paper's entry point is
 [SequentialCompilation](../Vegas/Game/SequentialCompilation.lean).
 
 The [candidate backend design](candidate-ledger-backend.md) combines the
-retained queue with a public release barrier and clocked player routes.
+retained queue with clocked player routes and optional recipient-gated delivery.
+The [event-ordered ledger candidate](candidate-ledger-backend.md) specifies
+voluntary client requests as the next runtime interface.
 
 ## Runtime and guarantees
 

@@ -6,14 +6,15 @@ public import VegasExperiments.RetainedQueueBackend
 public import VegasExperiments.TimedInformation
 public import VegasExperiments.LocalCountSettlement
 public import GameTheoryExtensions.Math.Probability.Uniform
+public import Vegas.Pending.CallSettlement
 
 @[expose] public section
 
-/-! # Clocked retained queues with a public release barrier
+/-! # Clocked retained queues
 
 Addressed submissions use the retained queue's protected builder lane.
-Private pending reception is clocked and may vary across callbacks. The
-support comparison is used for service, evidence and recall guarantees.
+Pending reception is clocked and may vary across callbacks. Open gossip
+and recipient-gated delivery use the same service and recall proofs.
 -/
 
 noncomputable section
@@ -42,6 +43,23 @@ instance : (observationEnvelope graph).FiniteSupport where
 
 local notation "physical" => RetainedQueueBackend.app graph (observationEnvelope graph)
 
+/-- A packet can propagate as soon as it is emitted. The recipient's route
+determines when it reaches a callback. -/
+def openDelivery (delay : Player → (physical).TrafficRecord → Nat) :
+    TimedRuntime.Delivery (physical) :=
+  ⟨PublicView.clock, delay, fun _ _ _ => some 0⟩
+
+theorem open_mem_sample_iff (delay : Player → (physical).TrafficRecord → Nat)
+    (execution : (physical).Execution) (who : Player) (id : MessageId Player) :
+    id ∈ (openDelivery graph delay).sample (physical) execution who ↔
+      (∃ record ∈ (physical).executionTraffic execution, record.envelope.id = id ∧
+        record.observation.clock + delay who record ≤ execution.application.clock) ∧
+      id ∈ (execution.network.pending.map Message.id).toFinset := by
+  simpa only [openDelivery, Nat.max_zero,
+    show (physical).observePublic execution.application = execution.application.publicView from rfl,
+    show execution.application.publicView.clock = execution.application.clock from rfl] using
+    (openDelivery graph delay).mem_sample_iff (physical) execution who id 0 rfl
+
 open Classical in
 /-- Before this barrier the recipient's own bindings can still be open.
 The public ledger continues to be visible. -/
@@ -51,27 +69,28 @@ def bindingsResolved (who : Player) (view : PublicView (compiled)) : Bool :=
 
 /-- The first public snapshot that resolves the recipient's last binding
 sets the release clock. Late admissions start transit at their own clock. -/
-def releaseClock (who : Player) (past : List (PublicView (compiled)))
+def bindingReleaseClock (who : Player) (past : List (PublicView (compiled)))
     (current : PublicView (compiled)) : Option Nat :=
   if bindingsResolved graph who current then
     some ((past.find? (bindingsResolved graph who)).getD current).clock
   else none
 
-def delivery (delay : Player → (physical).TrafficRecord → Nat) :
+/-- A realization with trusted recipient-specific release after binding. -/
+def sealedDelivery (delay : Player → (physical).TrafficRecord → Nat) :
     TimedRuntime.Delivery (physical) :=
-  ⟨PublicView.clock, delay, releaseClock graph⟩
+  ⟨PublicView.clock, delay, bindingReleaseClock graph⟩
 
 /-- No pending item is received while one of the observer's bindings is open. -/
 theorem no_pending_before_binding (delay : Player → (physical).TrafficRecord → Nat)
     (execution : (physical).Execution) (who : Player) (event : (compiled).EventId)
     (owned : bindingOwnedBy (compiled) who event = true)
     (unresolved : event ∉ execution.application.publicView.observation.completionOrder) :
-    (delivery graph delay).sample (physical) execution who = ∅ := by
+    (sealedDelivery graph delay).sample (physical) execution who = ∅ := by
   have blocked : bindingsResolved graph who execution.application.publicView = false :=
     decide_eq_false (fun ready => unresolved (ready event owned))
   simp only [TimedRuntime.Delivery.sample, TimedRuntime.Delivery.arrived,
-    TimedRuntime.Delivery.releaseAt, delivery,
-    releaseClock, show (physical).observePublic execution.application =
+    TimedRuntime.Delivery.releaseAt, sealedDelivery,
+    bindingReleaseClock, show (physical).observePublic execution.application =
       execution.application.publicView from rfl, blocked, Bool.false_eq_true, ↓reduceIte,
     List.map_nil, List.toFinset_nil, Finset.empty_inter]
 
@@ -191,5 +210,23 @@ theorem localAudit (window : LocalCountSettlement.Window (compiled))
         ((physical).executionTraffic control.execution) :=
   LocalCountSettlement.audit_eq_reference (rosterTimeouts graph) (observationEnvelope graph)
     window initial horizon (builder) control (referenceTrace graph calendar initial network trace)
+
+/-- A conforming sole call that fits the protected deadline is settled on
+every timed history. Completing its event requires an accepting receipt
+for this call, even when the opening was seen pending. -/
+theorem freshCall_settled (inputs : PMF graph.Inputs)
+    {owner : Player} {event : (compiled).EventId}
+    (owned : (compiled).actor? event = some owner)
+    {control : (physical).Control}
+    (trace : (protocol graph calendar (rosterInitialDistribution graph inputs) network).Trace
+      (some control)) :
+    SettlesFreshCalls (rosterTimeouts graph) (observationEnvelope graph) owner event (fun _ => 0)
+      control.execution := by
+  have service := rosterScheduler_asyncContract graph inputs (observationEnvelope graph)
+    calendar.poll (idleNetwork (rosterTimeouts graph) (observationEnvelope graph)) calendar.covers
+  exact settlesFreshCalls_history (rosterTimeouts graph) (observationEnvelope graph)
+    (inputs := inputs) (scheduler := builder) service.inclusion owner event
+    (graph.sequentialize_solitary event).ownerSolitary owned
+    (referenceTrace graph calendar (rosterInitialDistribution graph inputs) network trace)
 
 end VegasExperiments.TimedRetainedQueue

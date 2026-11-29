@@ -1,174 +1,151 @@
-# Candidate ledger backend
+# Event-ordered ledger candidate
 
-Use a retained-queue service with authenticated ingress, separate delivery
-routes, public release of pending traffic, and a finite audit window. Keep
-the source graph, bounded raw catalogue, readiness credentials, default
-semantics and typed readout. The unit of deployment is a game with reserved
-capacity, such as a contract on an L2 with an admission service.
+Clients choose when to send, peek, relay, or wait. A delivery updates the
+recipient's local inbox without invoking that recipient. A peek returns
+the view at the position when the request is served. Builders and watchers
+also receive their own deliveries. Ordinary open gossip can reveal
+pending packets before a player binds. Retained queues and reserved builder
+lanes give one way to implement the inclusion guarantee.
 
-## State and trust boundary
+## Events and decisions
+
+A trace orders client requests, admissions, recipient-specific arrivals,
+served peeks, builder cutoffs, ledger publications, and report and expiry
+markers. The implementation supplies the causal constraints and a law for
+races among enabled events. For example, a player can wait for the next
+public block before sending, or send immediately after reading a local
+inbox. A builder works with arrivals at its cutoff. Players observe their
+own actions and results and the public and private events available to
+them. A delivery to somebody else exposes no global trace index to a
+player. Its timing may still be inferred from other observations.
+
+Represent deadlines and observable timing by markers such as block
+publication, an admission receipt, or a timeout notification. If a player
+can measure elapsed time or learn from silence, retain the observations
+that distinguish those histories. Two orders that end in the same global
+state can yield different information when an arrival crosses a peek.
+Two orders with the same local views can also yield different payoffs
+when an arrival crosses a builder cutoff. Numerical delays can be omitted
+when the order and observations encode their strategic consequences.
+
+A finite extensive game must specify which waits and requests are
+available at each information set, and how competing requests are ordered.
+One implementation lets a client issue a request immediately or arm its
+own wake condition, such as a chosen timer, a public block, or a local
+notification. Unobserved deliveries run while the client is waiting. A
+served peek or an observable wake condition can lead to its next choice.
+Timer choices can share an action only when they induce the same relevant
+law of observations and outcomes, or when a separate gain bound justifies
+the reduction. Keep repeated polling wherever it can reveal a new view
+or alter which requests beat a cutoff. A finite request bound needs a
+service rate limit within the horizon or a proof that omitted requests
+cannot improve a deviation.
+
+The [ordered transport](../VegasExperiments/OrderedLedgerTransport.lean)
+checks the local step semantics on the shared message pool. Moving a
+delivery across a peek can change its result while leaving the final pool
+state fixed. An unrelated delivery leaves the peek result unchanged. A
+builder can include a pending packet once it arrives locally. In this
+layer a send and its admission are one operation. An extensive game also
+needs the ordering law, request opportunities, typed application steps,
+and settlement.
+
+## Admission, visibility, and inclusion
 
 | Participant | Local state and decisions |
 | --- | --- |
-| Admission service | Verifies authorship, assigns each new transmission a sender serial, and issues an authenticated receipt binding that serial to the game, clock and envelope digest. Routes addressed traffic to its event lane. |
-| Player | Sees the public ledger and clock, its own private state and recall, and the packets delivered to it by the network. It can send a new bounded-menu response, stay silent, or rebroadcast a packet it possesses. |
-| Builder | Reads the delivered inbox for a scheduled event and author, together with the ledger's readiness and receipt data. It applies the agreed lane-selection rule and publishes the result. |
-| Watcher | Receives the released evidence into its own archive and submits count reports during settlement. Any interested party can run a watcher. |
-| Settlement verifier | Checks receipts, packet identities, the reported sender prefix, and the count rule. One accepted witness charges the sender once. |
+| Admission service | Verifies authorship and binds a fresh sender serial to a game, envelope digest, and admission receipt. Routes addressed traffic to its event lane. |
+| Player | Sees the public ledger and available local observations, remembers its own requests, and can send from the raw catalogue, peek, relay, or wait. |
+| Builder | Reads the ledger and the arrived candidates in the relevant event lane. Selects according to the published lane rule at its cutoff. |
+| Watcher | Keeps its own archive and submits count reports from evidence it has obtained. Any interested party can run a watcher. |
+| Settlement verifier | Checks receipts, sender identity, the reported sender prefix, and the count rule. One accepted report charges a sender once. |
 
-The admission service maintains a unique envelope for each
-`(game, sender, serial)`. Each fresh authored response takes the next serial
-in the sender's contiguous sequence. Rebroadcasts preserve that identity and carry the original receipt. A
-player can also cite a received packet in an authored response. That response
-gets its own serial and is evaluated under the raw menu and count rule.
-One authored response per callback and the finite calendar bound total
-admission traffic and size the protected lanes. A deployment implements
-admission with reserved capacity and an authenticated append-only receipt
-service. Ingress and the builder enforce the prescribed service and keep
-their early inboxes private.
+An append-only admission log or a non-equivocating issuer binds a unique
+envelope to each game, sender, and serial. Fresh responses take the next
+serial. Relaying requires the authentic envelope and preserves its
+identity. A relay can change the delivery order and hence what someone
+learns before acting. An authored response that cites a packet has its
+own serial and is audited separately. A deployment that folds rebroadcast
+effects into background propagation needs a justification in its
+deviation comparison.
 
-## From readiness to inclusion
+Use open gossip as the public-network realization. Recipients may see
+pending packets as soon as they arrive, including packets left behind by
+a previous event. Recipient-gated delivery is another realization. A gate
+that delays reception until the recipient has bound requires confidentiality
+for early copies and metadata such as presence, volume, and receipt timing.
+Public ledger projection is a separate choice. A deployment can expose
+native fields or publish only authorized completion data and opaque
+commitment references. The preservation certificate analyzes the actual
+public and private observation law under either choice.
 
-1. The public clock advances independently of requests. When a source event
-   becomes ready, its deadline is the readiness clock plus its configured
-   duration. A public polling calendar determines which client can respond
-   in each slot. A slot releases the recipient's inbox snapshot, admits one
-   authored response, and closes early enough to leave the configured
-   ingress-to-lane transit allowance before the builder cutoff. Deliveries
-   between inbox releases are buffered for the next callback. The default
-   calendar offers retries.
-2. A response reaches ingress, which authenticates it and records its
-   emission. An addressed packet starts travel to its event-and-author lane.
-   Direct delivery and propagation to players follow separate routes.
-3. At a lane cutoff the builder takes the highest sender serial among
-   eligible unpublished packets already in the lane and includes it in
-   the reserved slot. A packet arriving after cutoff remains pending for
-   a later slot. The contract checks the call and records its receipt.
-   Unaddressed traffic can remain available for gossip and audit.
-4. A ready event whose deadline expires takes the existing public default
-   transition. The service completes all events within its configured
-   horizon.
+For protected service, place an admission cutoff after readiness and before
+the builder cutoff. The owner can choose when to send. A sole qualifying
+owner packet admitted within that window must reach the lane by the
+cutoff. The builder selects the highest eligible sender serial already in
+that lane. Other authors and relay copies cannot consume the reservation.
+Competing identifiers by the same owner share it. The contract handles
+the included call and publishes a receipt. An unfinished event defaults
+at its expiry marker. Physical implementations budget transit and
+publication at the latest permitted send and largest admitted occupancy.
 
-The contract quantifies over all legal raw play. An owner gets a response
-opportunity within the reaction bound. Its sole authored identifier sent
-while the event is ready gets a receipt within the protected inclusion
-bound, unless the event has already completed. Inclusion latency accounts
-for ingress-to-lane transit, the cutoff, and publication. The sum of the
-reaction and inclusion bounds fits strictly within each event deadline.
-Additional identifiers by the same owner compete in its lane. Other
-authors and relay copies cannot consume the protected owner's reservation.
-The checked roster prototype places the callback, transit allowance, and
-protected inclusion inside one ledger tick. A deployment chooses the
-physical tick length and reserves time for each of those phases, including
-the latest permitted response. The resulting bound must hold at the
-largest admitted occupancy.
-
-Retries use the existing prior condition based on independence given
-an observed common signal. A deployment using the single-opportunity
-branch must prove that the service offers only one information-dependent
-response opportunity for the event. A limit on accepted on-chain responses
-alone does not enforce that condition.
-
-## Player reception and relays
-
-Use a conservative release policy for the first candidate. A recipient
-can learn pending packets only after its own binding events have resolved.
-Earlier public source information remains available from the ledger.
-At the first public snapshot satisfying the release policy, the player
-route starts delivering previously authored packets. Delivery of each
-packet is timed from the later of its emission and that release clock.
-A callback exposes arrived packets that are still pending. The client
-remembers what it received, including evidence from packets subsequently
-included or expired. Packets may stay pending across several callbacks.
-
-Ingress and relays enforce the release policy for each recipient. A relay
-must possess the authenticated packet and can accelerate its arrival
-after the recipient's release. This allows broadcast to a wider audience
-without manufacturing a fresh author, serial, or evidence item. One
-design realization is private ingress with recipient-gated delivery.
-The deployment must also protect metadata such as presence, length,
-sender serial, traffic volume and receipt timing before release. A
-plaintext broadcast or an externally observable encrypted packet can
-reveal timing before a recipient may read its payload.
-
-Use fixed public publication slots for event updates. At a binding slot
-publish the source-authorized readiness and completion fields and an
-opaque commitment reference. Deliver submission receipts to their author.
-Keep raw envelopes and rejected receipts in the admission archive until
-their release policy permits disclosure. A reveal slot publishes the
-source result that the event authorizes. This public projection is part
-of the candidate's ledger interface.
-
-The end-to-end certificate must show that the public projection before
-binding has the right conditional law for the source information it
-represents. This includes the timing of callbacks and completion
-notices. The checked prototype implements the pending-message release
-barrier and retains the existing public ledger projection. Deployment
-of the projected ledger and protection of observable side traffic are
-separate obligations.
+The [clocked roster prototype](../VegasExperiments/TimedRetainedQueue.lean)
+is a service realization with callbacks inside fixed ledger ticks. It
+checks open and gated player delivery for the existing ledger projection.
+Its `freshCall_settled` theorem checks the late-drop boundary on every
+legal timed history. For a sole, conforming owner call sent early enough
+for the protected bound, completing its event requires an accepting
+receipt. That excludes defaulting after dropping such an opening, even
+if a rival saw it while pending. Calls outside the window, malformed
+calls, and competing identifiers require their own incentive analysis.
 
 ## Settlement
 
-Freeze the game at its close clock and release the admission archive for
-audit. This lets players also act as watchers without adding a separate
-in-game observation channel. Allow a capture window, followed by a
-report-propagation window and the reserved report block. A watcher uses
-authenticated envelopes that reached its archive to construct a count
-report. Exact collection needs a verifiable witness for each
-violating sender, including the lower serials needed to establish the
-violation. One report per sender suffices. The reserved lane includes
-valid reports received by its cutoff and the verifier charges each
-sender at most once. The service certificate therefore includes actual
-witness coverage and timely report inclusion. Eventual delivery alone
-gives no finite release deadline for the escrow.
+At close, make the complete settlement evidence available. Watchers can
+also keep earlier public arrivals. Allow time to capture evidence and
+submit a report to the reserved report lane. Exact collection requires an
+actual witness for each violating sender, including the lower serials
+needed to establish the violation, and a timely report inclusion. Eventual
+delivery alone gives no finite deadline for releasing escrow.
 
-Under certain collection the deposit covers the largest relevant gain
+With certain collection, the deposit covers the largest relevant gain
 from exceeding the count allowance, including the exit payoff. The
-existing payoff-interval formula supplies a conservative deposit. This
-candidate treats utility as independent of settlement delay. Pricing
-latency or charging fees changes the utility to be certified.
+payoff-interval formula gives a conservative deposit. Charging fees or
+pricing settlement latency changes the utility to be certified.
 
 ## Preservation and replacement criteria
 
-Keep the compiler boundary at the typed source and the resulting physical
-clients with their certificates. Use the following checks on the candidate's
-actual histories and policies.
+Keep the compiler boundary at the typed source and the physical clients.
+Use the following checks on the candidate's histories and policies.
 
-* **Semantic law.** The prescribed clients preserve the initialized typed
-  configuration, defaults, and settled cash distribution. Protected
-  inclusion, response decoding and audit correctness give separate
-  obligations.
-* **Nash.** Project each whole target deviation to a legal source or
-  one-packet deviation and bound its expected gain. Clock-dependent
-  histories and relay actions can change deviation laws. A pre-binding
-  signal about hidden source data must be accounted for in that
-  projection. Once an authenticated count debt is irrevocable, the
-  deposit can cover the remaining payoff range under the checked
-  settlement guarantee.
-* **Sequential equilibrium.** Establish one consistent target belief
-  system using the actual delivery law under a common sequence of fully
-  mixed strategies. Apply the root comparison at reached sites under
-  the existing recall hypotheses. At unreached sites bound the gain of
-  pure alternatives, including withholding, retrying and forwarding.
-  Prove these bounds from the continuation payoff and available actions.
-  A binding barrier by itself establishes neither opening optimality
-  nor consistent beliefs.
+* **Semantic law.** Preserve the typed result and settled cash distribution
+  under the prescribed clients. Prove protected inclusion, call decoding,
+  and audit correctness separately.
+* **Nash.** Compare every whole target deviation with a source or one-packet
+  deviation. Account for how a peek, wait, or relay can change the client's
+  information or which action succeeds at a cutoff. A pre-binding signal
+  can improve the value of a choice that the source did not expose. At
+  post-binding decisions, check what actions are still available and whether
+  choosing among them changes continuation payoffs.
+* **Sequential equilibrium.** Construct consistent beliefs using the
+  actual ordering law and a common sequence of fully mixed strategies.
+  Apply the root comparison at reached sites under the existing recall
+  hypotheses. Bound pure-alternative gains at unreached sites, including
+  withholding, waiting, and relaying.
 
-The existing [sequential comparison interface](../GameTheoryExtensions/Analysis/Protocol/SequentialIncentiveTransfer.lean)
-takes these incentive and belief obligations. The
-[clocked retained-queue prototype](../VegasExperiments/TimedRetainedQueue.lean)
-checks the release barrier and embeds actual timed traces in a support
-envelope for service, authenticity, local audit and decision recall.
-Its subset distribution is a reachability device. The prototype supplies
-recipient and record-specific delays, while the full transport model also
-needs state transitions for strategic relays. Assessment beliefs and
-incentive comparisons use the timed game's own probabilities.
+The [sequential comparison interface](../GameTheoryExtensions/Analysis/Protocol/SequentialIncentiveTransfer.lean)
+accepts these incentive and belief obligations. The existing result for
+repeated submission opportunities uses independence given an observed
+common signal. The two-player single-opportunity branch handles arbitrary
+joint priors when there is only one information-dependent submission
+opportunity. A limit on accepted on-chain responses does not enforce that
+constraint. For voluntary polling and correlated priors, the premise needs
+a service certificate or a separate incentive argument.
 
-An end-to-end replacement certificate must cover the full timed response
-and transport game. In particular it must exercise a late pending arrival
-that changes a legal action, pre-binding metadata discipline, and a
-zero-mass opening decision. Odds–Evens and the private-value auction
-supply existing compiler consumers for comparing exact typed and cash
-laws with the periodic runtime. Strategic transport relays, deployment
-lane and release enforcement, and the timed incentive and belief
-theorems remain proof obligations for this design.
+The clocked prototype embeds actual histories in a support envelope for
+service, authenticity, local audit, and decision recall. The incentive and
+belief proofs use the actual runtime probabilities. The event-ordered
+runtime still needs a finite-game strategy interface, transport transitions
+for strategic relays, and an end-to-end compiler certificate. The generic
+retained-queue compiler and its Odds–Evens and private-value auction
+consumers supply comparison cases for typed and cash outcomes.
