@@ -40,6 +40,20 @@ def reservedArrivals (gossip : Transport Player Unit Watcher Body) :
       (Peer.builder (), entry.envelope.id)) ++
     deliveries.filter (fun delivery => match delivery.1 with | .builder _ => false | _ => true)
 
+omit [DecidableEq Player] [DecidableEq Watcher] in
+/-- The reserved builder deliveries depend only on identifiers and send
+slots. They preserve content blindness when the supplied gossip law has it. -/
+theorem reservedArrivals_contentBlind (gossip : Transport Player Unit Watcher Body)
+    (blind : gossip.ContentBlind) : (reservedArrivals gossip).ContentBlind := by
+  intro first second same
+  have copies (view : TransportView Player Unit Watcher Body) :
+      ((view.admissions.filter (fun entry => entry.sentAt == view.clock)).map fun entry =>
+        ((Peer.builder () : Peer Player Unit Watcher), entry.envelope.id)) =
+      ((view.metadata.admissions.filter (fun entry => entry.sentAt == view.metadata.clock)).map
+        fun entry => (Peer.builder (), entry.id)) := by
+    simp only [TransportView.metadata, List.filter_map, List.map_map, Function.comp_def]
+  simp only [reservedArrivals, blind first second same, copies, same]
+
 /-- A protected arrival and publication reference for comparison. Capacity
 is explicit. Arbitration uses the builder's local order of receipt. -/
 def cutoffService (close settle capacity : Nat) (release : Option Nat)
@@ -419,7 +433,6 @@ theorem cutoff_publishes_send (close settle capacity : Nat) (release : Option Na
   exact cutoff_publishes_fresh close settle capacity release gossip watch state closed joint _
     (service.submit_tracks_send contract state authored joint who fee input send) room resolved
 
-open Classical in
 /-- A revised service retains at least this probability of having included
 every admission, uniformly over complete policies that react to revised views. -/
 theorem cutoff_revision_drained_probability
@@ -438,25 +451,16 @@ theorem cutoff_revision_drained_probability
     let reference := cutoffService close settle capacity release gossip watch
     let revised := information (reference.withPolicies policies) contract publicState privateState
     retention.val ^ fuel ≤
-      (((revised.runBehavioral profile fuel).map
-        (fun history => decide (history.state.elim True State.Drained))) true).toReal := by
+      ((revised.runBehavioral profile fuel).toOuterMeasure
+        {history | history.state.elim True State.Drained}).toReal := by
   let reference := cutoffService close settle capacity release gossip watch
-  let model := information reference contract publicState privateState
-  let observe (state : (protocol reference contract).State) :=
-    decide (state.elim True State.Drained)
-  have drains : ((model.runBehavioral profile fuel).map (fun h => observe h.state)) =
-      PMF.pure true := by
-    rw [← PMF.map_const (model.runBehavioral profile fuel) true]
-    apply map_congr_on_support _
-    intro history _
-    cases world : history.state with
-    | none => exact decide_eq_true trivial
-    | some state =>
-        exact decide_eq_true (cutoff_drained_trace (contract := contract)
-          close settle capacity release gossip watch enough history.trace state world)
-  have bound := (revision_readout_withinTV reference contract policies retention retained
-    publicState privateState observe profile fuel).apply true
-  rw [drains, PMF.pure_apply_self, ENNReal.toReal_one] at bound
-  exact (by linarith [(abs_le.mp bound).1])
+  apply revision_event_probability reference contract policies retention retained
+    publicState privateState (fun state => state.elim True State.Drained) _ profile fuel
+  intro history
+  cases world : history.state with
+  | none => trivial
+  | some state =>
+      exact cutoff_drained_trace (contract := contract)
+        close settle capacity release gossip watch enough history.trace state world
 
 end VegasExperiments.TickLedger

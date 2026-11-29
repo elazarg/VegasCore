@@ -198,6 +198,12 @@ deviation comparison with the resulting error added.
   small. A marginal per-slot failure rate can coexist with a guarantee
   that some retry succeeds.
   [Tick ledger obstruction](../VegasExperiments/TickLedgerLimits.lean).
+  If the conditional omission probability is uniformly at least `p > 0`,
+  every client policy has probability at least `p^n` of an empty chain after
+  `n` transitions, counting initialization. Any outcome law requiring a
+  published block is at least that far away in total variation. This bound
+  uses the conditional guarantee at each proposal and allows correlated failures.
+  [Quantitative publication obstruction](../VegasExperiments/TickLedgerPublication.lean).
 * **Required canonical calls.** If every selected builder can nominate an
   empty proposal with positive probability at each of its views, every
   legal policy has a supported execution with no included transactions,

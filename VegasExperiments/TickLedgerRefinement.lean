@@ -244,6 +244,31 @@ theorem revision_readout_withinTV {Outcome : Type} (observe : (base).State → O
     privateState observe profile fuel (base).initHistory
 
 include retained in
+/-- An event certain under the reference service retains this much probability
+under every revised policy, even when the revision changes its later views. -/
+theorem revision_event_probability (event : (base).State → Prop)
+    (certain : ∀ history : (base).History, event history.state)
+    (profile : Profile (M).behavioralSignature) (fuel : Nat) :
+    retention.val ^ fuel ≤
+      (((N).runBehavioral profile fuel).toOuterMeasure {history | event history.state}).toReal := by
+  classical
+  let observe (state : (base).State) := decide (event state)
+  have reference : (((M).runBehavioral profile fuel).map (fun h => observe h.state)) =
+      PMF.pure true := by
+    rw [← PMF.map_const ((M).runBehavioral profile fuel) true]
+    exact map_congr_on_support _ (fun history _ => decide_eq_true (certain history))
+  have bound := (revision_readout_withinTV service contract policies retention retained
+    publicState privateState observe profile fuel).apply true
+  rw [reference, PMF.pure_apply_self, ENNReal.toReal_one] at bound
+  rw [← PMF.toOuterMeasure_apply_singleton, PMF.toOuterMeasure_map_apply] at bound
+  have eventOfTrue : (fun history : (revised).History => observe history.state) ⁻¹' {true} =
+      {history | event history.state} := by
+    ext history
+    simp [observe]
+  rw [eventOfTrue] at bound
+  exact (by linarith [(abs_le.mp bound).1])
+
+include retained in
 /-- For a continuation starting from player beliefs, the operational error
 adds to the error of comparing the two posterior laws. -/
 theorem revision_continuation_withinTV {Outcome : Type} (observe : (base).State → Outcome)

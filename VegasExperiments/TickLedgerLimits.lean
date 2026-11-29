@@ -32,7 +32,7 @@ private theorem deliver_chain (state : World) (delivery : Delivery Player Builde
   · split <;> rfl
 
 omit [Fintype Player] [Fintype Watcher] in
-private theorem fold_arrivals_chain (state : World)
+theorem fold_arrivals_chain (state : World)
     (batch : List (Delivery Player Builder Watcher)) :
     (batch.foldl State.deliver state).chain = state.chain := by
   induction batch generalizing state with
