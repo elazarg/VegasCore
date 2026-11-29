@@ -22,21 +22,51 @@ The choice can depend on its recipient, payload, and emission observation. -/
 structure Delivery where
   clock : app.PublicObservation → Nat
   delay : Player → app.TrafficRecord → Nat
+  /-- The first public release clock, when the recipient may read this stream.
+  An unrestricted route can deliver immediately upon emission. -/
+  release : Player → List app.PublicObservation → app.PublicObservation → Option Nat :=
+    fun _ _ _ => some 0
 
 variable (delivery : Delivery app)
   (initial : PMF app.State) (horizon : Nat) (scheduler : app.Scheduler)
 
+def Delivery.releaseAt (execution : app.Execution) (who : Player) : Option Nat :=
+  delivery.release who (execution.environmentRecall.map (fun entry =>
+    entry.beforeView.application)) (app.observePublic execution.application)
+
 /-- The transport retains the authentic emission records that have arrived
 by this callback. Their envelope identities are unchanged. -/
 def Delivery.arrived (execution : app.Execution) (who : Player) : List app.TrafficRecord :=
-  (app.executionTraffic execution).filter fun record =>
-    delivery.clock record.observation + delivery.delay who record ≤
-      delivery.clock (app.observePublic execution.application)
+  let current := app.observePublic execution.application
+  match delivery.releaseAt app execution who with
+  | none => []
+  | some opened =>
+    (app.executionTraffic execution).filter fun record =>
+      max (delivery.clock record.observation) opened + delivery.delay who record ≤
+        delivery.clock current
 
 /-- Player pending observations are arrivals that remain pending. -/
 def Delivery.sample (execution : app.Execution) (who : Player) : Finset (MessageId Player) :=
   ((delivery.arrived app execution who).map (Message.id ∘ TrafficRecord.envelope)).toFinset ∩
     (execution.network.pending.map Message.id).toFinset
+
+/-- After release an earlier packet can be learned at any callback for which
+the actual route has delivered it and it remains pending. -/
+theorem Delivery.mem_sample_iff (execution : app.Execution) (who : Player)
+    (id : MessageId Player) (opened : Nat)
+    (released : delivery.releaseAt app execution who = some opened) :
+    id ∈ delivery.sample app execution who ↔
+      (∃ record ∈ app.executionTraffic execution, record.envelope.id = id ∧
+        max (delivery.clock record.observation) opened + delivery.delay who record ≤
+          delivery.clock (app.observePublic execution.application)) ∧
+      id ∈ (execution.network.pending.map Message.id).toFinset := by
+  simp only [Delivery.sample, Delivery.arrived, released, Finset.mem_inter, List.mem_toFinset,
+    List.mem_map, Function.comp_apply, List.mem_filter, decide_eq_true_eq]
+  constructor
+  · rintro ⟨⟨record, ⟨written, timely⟩, same⟩, remaining⟩
+    exact ⟨⟨record, written, same, timely⟩, remaining⟩
+  · rintro ⟨⟨record, written, same, timely⟩, remaining⟩
+    exact ⟨⟨record, ⟨written, timely⟩, same⟩, remaining⟩
 
 /-- Player activation uses arrivals by the callback clock. The other commands
 use the contract's usual submission, inclusion and application mechanics. -/

@@ -54,6 +54,23 @@ theorem referenceMenuTrace_injective {state} :
           cases jointEq
           rfl
 
+theorem referenceMenuTrace_length {state}
+    (trace : (timed).Trace state) :
+    (referenceMenuTrace app delivery initial horizon scheduler menu cover trace).length =
+      trace.length := by
+  induction trace with
+  | start => rfl
+  | extend prior joint legal realized ih =>
+    simpa only [referenceMenuTrace, Trace.length] using congrArg Nat.succ ih
+
+include cover in
+theorem bounded : (timed).BoundedHorizon (2 * horizon + 1) := by
+  intro state trace enough
+  let embedded := referenceMenuTrace app delivery initial horizon scheduler menu cover trace
+  have same := referenceMenuTrace_length app delivery initial horizon scheduler menu cover trace
+  apply menu.bounded initial horizon scheduler state embedded
+  exact same ▸ enough
+
 /-- State, history, and individual actions all survive the reference
 embedding. This embedding makes no claims about probabilities. -/
 def referenceMenuHistory : (timed).History ↪ (reference).History where

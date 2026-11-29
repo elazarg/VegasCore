@@ -132,6 +132,8 @@ assembles a funded compiler specification from a typed source, a polling
 calendar and a prior certificate. Its output augments the existing
 ClientCompilation artifact with local settlement and the corresponding
 equilibrium and physical readout guarantees.
+The [candidate replacement design](candidate-ledger-backend.md) adds timed
+player reception and a public release barrier to the retained queue.
 [CompilerCorrectness](../Vegas/Game/CompilerCorrectness.lean)
 realizes the law with bounded-menu clients under the supplied value-coverage
 and capacity interfaces. For the normalized profile, its bounded-menu run

@@ -6,6 +6,9 @@ checker enforces that dependencies point from the experiment to Vegas.
 The paper's entry point is
 [SequentialCompilation](../Vegas/Game/SequentialCompilation.lean).
 
+The [candidate backend design](candidate-ledger-backend.md) combines the
+retained queue with a public release barrier and clocked player routes.
+
 ## Runtime and guarantees
 
 The [timed kernel](../VegasExperiments/TimedRuntime.lean) assigns each

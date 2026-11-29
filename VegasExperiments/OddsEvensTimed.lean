@@ -41,7 +41,8 @@ abbrev scheduler (delay : PlayerDelay) := OddsEvensBlockService.scheduler (refer
 calendar reads only whether an arrival is within its emission block. -/
 def routedDelivery (delay : PlayerDelay)
     (route : OddsEvens.Player → (app delay).TrafficRecord → Nat) :
-    TimedRuntime.Delivery (app delay) := ⟨PublicView.clock, route⟩
+    TimedRuntime.Delivery (app delay) :=
+  ⟨PublicView.clock, route, fun _ _ _ => some 0⟩
 
 def delivery (delay : PlayerDelay) : TimedRuntime.Delivery (app delay) :=
   routedDelivery delay (fun who record => delay who record.envelope)

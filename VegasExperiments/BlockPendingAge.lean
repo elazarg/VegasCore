@@ -336,13 +336,15 @@ theorem deliveredPendingIds_at_callback
     (chosen : (.activate who : (nativeApp).Command) ∈
       (delayed control.execution.environmentRecall
         (control.execution.observeEnvironment (nativeApp))).support) :
-    (TimedRuntime.Delivery.mk PublicView.clock recordDelay).sample (nativeApp)
+    (TimedRuntime.Delivery.mk PublicView.clock recordDelay (fun _ _ _ => some 0)).sample
+      (nativeApp)
       control.execution who =
       ((control.execution.network.pending.filter fun packet => packetDelay who packet == 0).map
         Message.id).toFinset := by
   ext identifier
-  simp only [TimedRuntime.Delivery.sample, TimedRuntime.Delivery.arrived, Finset.mem_inter,
-    List.mem_toFinset, List.mem_map, List.mem_filter, beq_iff_eq, decide_eq_true_eq,
+  simp only [TimedRuntime.Delivery.sample, TimedRuntime.Delivery.arrived,
+    TimedRuntime.Delivery.releaseAt, Nat.max_zero, Finset.mem_inter, List.mem_toFinset,
+    List.mem_map, List.mem_filter, beq_iff_eq, decide_eq_true_eq,
     Function.comp_apply]
   constructor
   · rintro ⟨⟨record, ⟨sent, arrived⟩, identified⟩, ⟨pending, present, same⟩⟩
