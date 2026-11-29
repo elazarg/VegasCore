@@ -27,7 +27,8 @@ charge of 200, from a collection probability of one quarter and deposit 800. -/
 theorem deposit_eq (delay : PlayerDelay) (who : OddsEvens.Player) :
     AuditedTimedCompilation.deposit (specification delay) who = 200 := by
   norm_num [AuditedTimedCompilation.deposit, OddsEvensTimed.specification,
-    OddsEvensBlockService.specification, OddsEvensRaw.halfRate]
+    OddsEvensBlockService.specification, OddsEvensBlockService.specificationFor,
+    OddsEvensRaw.halfRate]
 
 variable (delay : PlayerDelay) (route : OddsEvens.Player → (app delay).TrafficRecord → Nat)
   (sameBlock : ∀ who record, route who record = 0 ↔ delay who record.envelope = 0)

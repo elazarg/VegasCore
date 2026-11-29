@@ -123,3 +123,40 @@ restricted opening interface with one legal broadcast per player.
 Admission, malformed traffic and raw-menu forwarding belong to the
 separate audited runtime above. Strategic relays that change
 pre-binding information require new deviation comparisons.
+
+## Comparing full raw backends
+
+The [retained-queue backend](../VegasExperiments/RetainedQueueBackend.lean)
+runs the same compiled graph and bounded raw catalogue as the main periodic
+backend. Its builder reserves a lane for each event and author and chooses
+the latest eligible packet in that lane. The selection is determined by the
+delivered lane and the published IDs. Unaddressed traffic stays pending
+across events and clock advances. Clients can attempt malformed submissions,
+retry, and forward evidence they have received. The ledger's source and
+response syntax, candidate limits, and count rule are shared.
+
+The [checked raw history](../VegasExperiments/RetainedQueueWitness.lean)
+starts with a malformed packet emitted during Even's first binding block.
+It passes a reserved inclusion slot, a clock advance, and expiry. At a
+later callback Odd receives the old pending envelope and can reference
+its ID in a legal forwarding response. The same response is unavailable
+at the callback with an empty delivery. This change is in the actual
+response menu, including on a legal history outside prescribed play.
+
+The [backend comparison](../VegasExperiments/BackendComparison.lean)
+takes separate compiler specifications over a common source. Each backend
+proves its own opportunities, protected inclusions, and completion on raw
+histories. The same compiler supplies SE for each, including its own
+beliefs and off-path responses, and the resulting initialized typed and
+cash laws agree. The concrete comparison uses the main periodic backend
+with its thinned audit and the retained queue with local settlement.
+It proves Nash on the same profiles. The settlement adapter compares
+verdicts from authored traffic at the end of play. The equilibrium proof
+uses each backend's own decision histories and policies.
+
+The retained queue models directed delivery at callbacks and assumes
+addressed packets arrive at their protected lane by its inclusion slot.
+It does not assign arbitrary clock-dependent propagation laws to the
+full raw menu. Extending the comparison to such laws requires lifting
+the source incentive and belief arguments to the added history-dependent
+observations.

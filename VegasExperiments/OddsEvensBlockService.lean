@@ -64,18 +64,25 @@ theorem contract :
   simpa only [scheduler, PeriodicService.initial, Vegas.initialDistribution,
     serviceInitialDistribution, PMF.map_comp, Function.comp_def] using service
 
-def specification [observation.FiniteSupport] :
-    Vegas.ClientSpec OddsEvens.setup timeouts observation OddsEvens.bounds horizon
-      (scheduler observation) (fun _ => ()) OddsEvens.sourceUtility (fun _ => 0) where
+/-- The shared source, catalogue and payoff bounds of the Odds–Evens
+compiler. Each backend supplies its own service obligations. -/
+def specificationFor (deadlines : EventTimeouts OddsEvens.compiled) (steps : Nat)
+    (builder : (reactiveApplication deadlines observation).Scheduler)
+    [finite : (reactiveApplication deadlines observation).FiniteNature initial builder]
+    {react includeBy : OddsEvens.compiled.EventId → Nat}
+    (service : AsyncContract deadlines observation initial steps builder react includeBy)
+    (timely : AsyncTimely deadlines react includeBy) :
+    Vegas.ClientSpec OddsEvens.setup deadlines observation OddsEvens.bounds steps builder
+      (fun _ => ()) OddsEvens.sourceUtility (fun _ => 0) where
   finiteNature := inferInstance
   wellFormed := OddsEvens.wellFormed
   prior := .independent OddsEvens.signal OddsEvens.independent OddsEvens.observable
-  delay := fun _ => 3
-  bound := fun _ => 2
-  opportunity := (contract observation).opportunity
-  inclusion := (contract observation).inclusion
-  completes := (contract observation).completes
-  timely := PeriodicService.timely
+  delay := react
+  bound := includeBy
+  opportunity := service.opportunity
+  inclusion := service.inclusion
+  completes := service.completes
+  timely := timely
   exitBelow := fun _ terminal _ who =>
     (OddsEvens.sourceUtility_bounds
       (OddsEvens.setup.parameterOutcome (fun _ => ()) terminal) who).1
@@ -91,13 +98,17 @@ def specification [observation.FiniteSupport] :
   deposit_nonnegative := fun _ => by norm_num
   funded compliant deviating who := by
     have compared := ClientSpec.basePayoffGap_le_of_readoutBounds
-      (setup := OddsEvens.setup) (timeouts := timeouts) (parameter := fun _ => ())
+      (setup := OddsEvens.setup) (timeouts := deadlines) (parameter := fun _ => ())
       (utility := OddsEvens.sourceUtility) (excludedPayoff := fun _ => 0)
       (leaks := observation) (fun _ => 0) (fun _ => 200)
       (fun _ i => OddsEvens.sourceUtility_bounds _ i)
       compliant.1.state deviating.1.state who
     norm_num [OddsEvensRaw.halfRate] at compared ⊢
     exact compared
+
+def specification [observation.FiniteSupport] :=
+  specificationFor observation timeouts horizon (scheduler observation) (contract observation)
+    PeriodicService.timely
 
 /-- The delivered builder queue supports the existing end-to-end compiler
 under any finitely branching reference observation law. -/

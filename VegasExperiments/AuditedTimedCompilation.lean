@@ -94,6 +94,86 @@ def observation (state : (nativeApp).ProtocolState) :=
   (TerminalAudit.settlement base id (localAudit window) (deposit spec) state).map fun cash =>
     (sourceReadout setup timeouts leaks state, cash)
 
+/-- Settlement depends on the actual authored traffic on a legal prefix.
+This comparison is independent of the scheduler and player observation law. -/
+theorem localAudit_eq_on_trace {state : (nativeApp).ProtocolState}
+    (trace : ((nativeApp).protocol initial horizon scheduler).Trace state) :
+    localAudit (setup := setup) (timeouts := timeouts) (leaks := leaks) window state =
+      countAudit timeouts leaks
+        (LocalCountSettlement.referenceService (graph := setup.informationGraph)).sample
+        ((nativeApp).stateTraffic state) := by
+  cases state with
+  | none => exact localAudit_empty_reference
+  | some control =>
+    exact LocalCountSettlement.audit_eq_reference timeouts leaks window initial horizon scheduler
+      control trace
+
+theorem payoff_eq_on_trace {state : (nativeApp).ProtocolState}
+    (trace : ((nativeApp).protocol initial horizon scheduler).Trace state) (who : Player) :
+    payoff spec window who state = (certainSpec spec).payoff who state := by
+  simp only [payoff, ClientSpec.payoff, TerminalAudit.utility, TerminalAudit.charge, id_eq,
+    localAudit_eq_on_trace window trace]
+  rfl
+
+theorem observation_eq_on_trace {state : (nativeApp).ProtocolState}
+    (trace : ((nativeApp).protocol initial horizon scheduler).Trace state) :
+    observation spec window state = (certainSpec spec).observation state := by
+  simp only [observation, ClientSpec.observation, ClientSpec.settlement, TerminalAudit.settlement,
+    id_eq, localAudit_eq_on_trace window trace]
+  rfl
+
+local notation "rawGame" => ReactiveApplication.ResponseMenu.information
+  (menu) initial horizon scheduler
+
+/-- Install the same local settlement on a certified raw backend. This uses
+the given backend's own observations and service proof. -/
+theorem native_preserves (intended : setup.intendedModel.BehavioralAssessment)
+    (equilibrium : setup.IntendedSequentialEquilibrium parameter utility intended) :
+    ∃ compilation : ClientCompilation (certainSpec spec) intended,
+      compilation.assessment.IsSequentialEquilibrium
+        ((menu).decisionInformationAntichain initial horizon scheduler)
+        ((menu).bounded initial horizon scheduler).wellFoundedHistories
+        (fun who history => payoff spec window who history.state) ∧
+      IsNash ((rawGame).toBehavioralGameForm fuel)
+        (euPreference (fun history who => payoff spec window who history.state))
+        compilation.assessment.strategy ∧
+      ((rawGame).runBehavioral compilation.assessment.strategy fuel).bind
+        (fun history => observation spec window history.state) =
+        (setup.intendedModel.runBehavioral intended.strategy
+          (instructionCount setup.program + 1)).map
+          (intendedReadoutExclusion setup parameter utility excludedPayoff) := by
+  classical
+  let _ := spec.finiteNature
+  obtain ⟨reference⟩ :=
+    intended_raw_sequentialEquilibrium_preserved (certainSpec spec) intended equilibrium
+  have same :
+      (fun (history : ((menu).protocol initial horizon scheduler).History) who =>
+        payoff spec window who history.state) =
+      (fun history who => (certainSpec spec).payoff who history.state) :=
+    funext fun history => funext fun who => payoff_eq_on_trace spec window
+      ((menu).toRawTrace initial horizon scheduler history.trace) who
+  refine ⟨reference, ?_, ?_, ?_⟩
+  · have payment (who : Player) (history : ((menu).protocol initial horizon scheduler).History) :
+        payoff spec window who history.state = (certainSpec spec).payoff who history.state :=
+      congrFun (congrFun same history) who
+    simpa only [payment] using reference.equilibrium
+  · rw [same]
+    let termination := (menu).bounded initial horizon scheduler
+    let actorRecall := (menu).decisionRecall initial horizon scheduler
+    have truncated := (reference.assessment.isSequentialEquilibrium_iff_truncated_of_bounded
+      (rawGame) actorRecall.decisionInformationAntichain termination.wellFoundedHistories
+      termination _).mp reference.equilibrium
+    exact ((reference.assessment.isSequentialEquilibriumFor_iff_nash_and_unreached
+      (rawGame) actorRecall termination _).mp truncated).2.1
+  · have observation (history : ((menu).protocol initial horizon scheduler).History) :
+        observation spec window history.state = (certainSpec spec).observation history.state :=
+      observation_eq_on_trace spec window
+        ((menu).toRawTrace initial horizon scheduler history.trace)
+    rw [show ((rawGame).runBehavioral reference.assessment.strategy fuel) =
+      (menu).run initial horizon scheduler reference.assessment.strategy from rfl]
+    simp only [observation]
+    exact reference.outcomeDistribution_eq
+
 variable (delivery : TimedRuntime.Delivery (application setup timeouts leaks))
   (agrees : ∀ {state : (application setup timeouts leaks).ProtocolState},
     ((application setup timeouts leaks).protocol (initialDistribution setup) horizon
@@ -120,13 +200,7 @@ theorem localAudit_eq_reference (history : (timed).History) :
   have reference : ((menu).protocol initial horizon scheduler).Trace history.state :=
     TimedRuntime.recoverTrace (nativeApp) delivery initial horizon scheduler
       (fun {_} prior joint => agrees prior joint) (menu) history.trace
-  revert reference
-  cases history.state with
-  | none => exact fun _ => localAudit_empty_reference
-  | some control =>
-    intro legal
-    exact LocalCountSettlement.audit_eq_reference timeouts leaks window initial horizon scheduler
-      control ((menu).toRawTrace initial horizon scheduler legal)
+  exact localAudit_eq_on_trace window ((menu).toRawTrace initial horizon scheduler reference)
 
 include agrees in
 private theorem payoff_eq_reference (history : (timed).History) (who : Player) :

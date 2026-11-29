@@ -14,6 +14,9 @@ public import VegasExperiments.AuditedTimedCompilation
 public import VegasExperiments.OddsEvensLocalSettlement
 public import VegasExperiments.ArrivalIncentives
 public import VegasExperiments.PendingOpening
+public import VegasExperiments.RetainedQueueBackend
+public import VegasExperiments.RetainedQueueWitness
+public import VegasExperiments.BackendComparison
 
 /-! # Experimental backends
 
