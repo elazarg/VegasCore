@@ -67,6 +67,29 @@ theorem State.Authenticated.admitted {state : World} (auth : state.Authenticated
   rfl
 
 omit [DecidableEq Builder] in
+/-- Every item a sender can cite is an authenticated admission, including
+items recovered from the public archive. -/
+theorem State.Authenticated.availableEvidence {state : World} (auth : state.Authenticated)
+    (close : Nat) (release : Option Nat) (who : Author Player Watcher)
+    (packet : Packet) (member : packet ∈ state.availableEvidence close release who) :
+    state.Logged packet := by
+  rcases List.mem_append.mp member with known | archived
+  · unfold State.known at known
+    rcases List.mem_append.mp known with earlier | chain
+    · rcases List.mem_append.mp earlier with inbox | own
+      · exact auth.inbox _ packet inbox
+      · obtain ⟨entry, recorded, equality⟩ := List.mem_map.mp (List.mem_filter.mp own).1
+        exact ⟨entry, recorded, equality⟩
+    · exact auth.chain packet chain
+  · obtain ⟨entry, included, equality⟩ := List.mem_map.mp archived
+    have recorded : entry ∈ state.admissions := by
+      unfold State.archiveAt at included
+      split at included
+      · exact (List.mem_filter.mp included).1
+      · cases included
+    exact ⟨entry, recorded, equality⟩
+
+omit [DecidableEq Builder] in
 theorem State.request_keeps_entry (state : World) (who : Author Player Watcher)
     (request : Move) (entry : Entry) (member : entry ∈ state.admissions) :
     entry ∈ (state.request service.close service.archiveRelease
@@ -102,7 +125,7 @@ theorem State.request_serial_of_ne (state : World) (who other : Author Player Wa
       split <;> rfl
 
 omit [DecidableEq Builder] in
-private theorem request_authenticated (state : World) (auth : state.Authenticated)
+theorem State.Authenticated.request {state : World} (auth : state.Authenticated)
     (who : Author Player Watcher) (request : Move) :
     (state.request service.close service.archiveRelease contract.encode
       who request).Authenticated := by
@@ -417,7 +440,7 @@ theorem Service.submit_authenticated (state : World) (auth : state.Authenticated
     (reached : submitted ∈ (service.submit contract.encode state joint).support) :
     submitted.Authenticated :=
   service.submit_preserves contract State.Authenticated
-    (fun world who request valid => request_authenticated service contract world valid who request)
+    (fun _ who request valid => State.Authenticated.request service contract valid who request)
     state joint auth submitted reached
 
 /-- The sender's serial before the joint move names the fresh envelope on

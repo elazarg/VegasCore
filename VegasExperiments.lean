@@ -36,6 +36,7 @@ public import VegasExperiments.TickLedgerDelivery
 public import VegasExperiments.TickLedgerPublication
 public import VegasExperiments.TickLedgerPreservation
 public import VegasExperiments.TickLedgerSourceSafety
+public import VegasExperiments.TickLedgerEvidence
 public import VegasExperiments.TickLedgerAdmission
 public import VegasExperiments.TickLedgerInvariant
 public import VegasExperiments.TickLedgerCutoff

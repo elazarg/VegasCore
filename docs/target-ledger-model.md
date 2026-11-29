@@ -123,7 +123,12 @@ when its envelope was issued, and it must still be ready at inclusion.
 Previously spent envelopes cannot be included again. An early raw opening
 can still carry its authentic certificate without a readiness token.
 Recipients can learn that value even though the call cannot execute.
-[Raw acceptance and block handling](../VegasExperiments/TickLedgerSourceSafety.lean)
+The authentication proof covers evidence in local copies, published
+blocks and the released admission archive, including carried certificates.
+A certificate matching the publicly accepted handle identifies the
+successful typed binding's value.
+[Certificate provenance](../VegasExperiments/TickLedgerEvidence.lean)
+· [Raw acceptance and block handling](../VegasExperiments/TickLedgerSourceSafety.lean)
 · [Ready-owner silence at the cutoff](../VegasExperiments/TickLedgerCanonical.lean)
 · [Clock sweep and continuation](../VegasExperiments/TickLedgerOwnedContinuation.lean).
 

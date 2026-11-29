@@ -66,7 +66,7 @@ private theorem deliver_valid (state : World) (batch : List (Delivery Player Bui
       · split <;> exact holds
 
 omit [DecidableEq Player] [DecidableEq Builder] [DecidableEq Watcher] in
-private theorem applyBlock_valid (slot : Nat) (state : App)
+theorem Contract.InclusionInvariant.applyBlock (slot : Nat) (state : App)
     (envelopes : List (Envelope Player Watcher Body)) (holds : valid state) :
     valid (applyBlock contract slot state envelopes).1 := by
   have across (accepted : App × List (Receipt Player Watcher)) (holds : valid accepted.1) :
@@ -103,7 +103,7 @@ theorem Contract.InclusionInvariant.resolveSlot (state : World) (joint : Player 
   obtain ⟨published, _, rfl⟩ := (PMF.mem_support_map_iff _ _ _).mp proposed
   cases published
   · exact delivered
-  · exact applyBlock_valid invariant _ _ _ delivered
+  · exact invariant.applyBlock _ _ _ delivered
 
 omit invariant in
 theorem Contract.Invariant.tick (invariant : contract.Invariant valid)

@@ -166,6 +166,9 @@ derive the local probability comparison.
 [TickLedgerSourceSafety](../VegasExperiments/TickLedgerSourceSafety.lean)
 checks source-input provenance for every legal history and isolates the
 block effect from raw submissions without a ready author.
+[TickLedgerEvidence](../VegasExperiments/TickLedgerEvidence.lean)
+proves certificate soundness in delivered, published and archived copies
+and links certificates to successful typed bindings.
 [TickLedgerSettlement](../VegasExperiments/TickLedgerSettlement.lean)
 bounds completion time using graph expiry even when blocks are missed.
 [TickLedgerAdmission](../VegasExperiments/TickLedgerAdmission.lean)
