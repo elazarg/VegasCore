@@ -1,32 +1,161 @@
-## What I would put in the paper today
+# Paper model position and research path
 
-**Keep the current ledger model as the reference specification. Make the service boundary the organizing idea.** The paper proves what a ledger service has to provide for source-level equilibrium analysis to carry through compilation. The tick ledger is a better model for testing whether a deployment provides that service. It already lets us prove where the reference guarantees fail, but it does not yet have the same general preservation result. Replacing the paper’s backend now would trade a checked theorem for an open proof obligation. [Current ledger model](/home/ubuntu/workspace/VegasCore/overleaf/sections/05-runtime.tex:1) · [Tick ledger and preservation status](/home/ubuntu/workspace/VegasCore/docs/target-ledger-model.md:91)
+This note records which ledger model the paper states, how the paper
+defends it, and the research path toward a more operational target. The
+paper is maintained separately; references to it below name its sections.
 
-### Lead with what the theorems actually buy
+## Model the paper states
 
-- **Compiler correctness and Nash are the broad results.** The paper proves exact typed readout and simulates arbitrary unilateral native deviations against the prescribed first-turn clients. The first-turn Nash correspondence needs no audit coverage and works with zero deposits. The forfeit theorem also gives an audit-free Nash route for the relaxed graph. “First-turn” specifies the compiled clients’ behavior. It does not limit every player to one opportunity to act. The paper’s \(2\delta W\) bound concerns *client deferral* and should stay distinct from a bound on ledger failures. [Compiler correctness and deviation simulation](/home/ubuntu/workspace/VegasCore/overleaf/sections/05-runtime.tex:135) · [Nash correspondence](/home/ubuntu/workspace/VegasCore/overleaf/sections/06-equilibrium.tex:84)
-- **SE is the stronger, more conditional result.** It preserves the intended joint distribution of typed configuration and realized payoffs, and constructs consistent beliefs and optimal continuations even at unreached native decisions. It uses fixed exit utility, a funded count audit, and either conditional independence or the two-player single-opportunity alternative. The shared-signal theorem extends the prior coverage. The assessment is chosen noncomputably. The executable compiler and the explicit Nash clients give separate constructive results. [SE theorem and scope](/home/ubuntu/workspace/VegasCore/overleaf/sections/06-equilibrium.tex:140) · [Shared initial signals](/home/ubuntu/workspace/VegasCore/overleaf/sections/06-equilibrium.tex:266)
+The current ledger model is the reference specification, and the service
+boundary is the organizing idea: the paper proves what a ledger service has
+to provide for source-level equilibrium analysis to carry through
+compilation. The [tick ledger](target-ledger-model.md) is a target for
+testing whether a deployment provides that service. It already proves where
+the reference guarantees fail, but it does not yet have the general
+preservation result. The paper therefore keeps its backend until the tick
+ledger has a checked preservation theorem on `main`.
 
-I would defend the modeling choices in three paragraphs, each with a reason and a failure mode.
+The paper describes the leak rule of `main`. On the research branch the
+observation rule also reads the clock, all authored traffic and the service
+history (`Interaction.MessageNetwork.ObservationContext`), which covers
+delivery that depends on packet age; the paper adopts that form once it is
+on `main`.
 
-**Timeliness protects the action the source says a player can take.** Give a ready owner an opportunity to act and guarantee inclusion of its qualifying submission before expiry. This is a service assumption over legal histories, including deviations. It is stronger than eventual delivery or short average confirmation times. BitML is a close precedent: its computational semantics restricts delays so that an adversary cannot run an honest participant past a deadline. The Bitcoin Backbone likewise separates ledger persistence and liveness and proves them under explicit network and adversary assumptions. The paper already has a sharper answer to “what if late packets usually land?” Its checked late-opening example separates the outcome laws of the protected and fallible games even at 99% late inclusion in one instance. [BitML, §§5–6](https://eprint.iacr.org/2018/122.pdf) · [The Bitcoin Backbone](https://doi.org/10.1007/978-3-662-46803-6_10) · [Late-opening example](/home/ubuntu/workspace/VegasCore/overleaf/sections/07-proof.tex:107)
+### What the theorems buy
 
-**The scheduler specifies service; the observation rule specifies information.** The current builder has a full pending-pool view and follows a fixed, nonstrategic policy. Players can see pending openings through a fixed, stateless observation rule. The useful feature is that the theorem confronts pending information directly. The boundary is that recipient-specific propagation, strategic routing and rebroadcast can change *who learns what before which decision*. Ethereum’s peer protocol exchanges transactions through local pools, announcements and requests. I would replace the manuscript’s suggestion that relay effects are small because nodes relay anyway with the actual refinement obligation: show that players’ relay and routing choices cannot improve their payoff enough to change the conclusion. Jakobsen, Sørensen and Conitzer give a clean precedent for taking this seriously: access to a clock alone can make some perfect-recall information structures impossible to implement exactly. [Current deployment discussion](/home/ubuntu/workspace/VegasCore/overleaf/sections/08-artifacts.tex:101) · [Ethereum transaction exchange](https://github.com/ethereum/devp2p/blob/master/caps/eth.md#transaction-exchange) · [Timeability of Extensive-Form Games](https://arxiv.org/abs/1502.03430)
+* **Compiler correctness and Nash are the broad results.** The paper proves
+  exact typed readout and simulates arbitrary unilateral native deviations
+  against the prescribed first-turn clients. The first-turn Nash
+  correspondence needs no audit coverage and works with zero deposits. The
+  forfeit theorem gives an audit-free Nash route for the relaxed graph.
+  "First-turn" describes the compiled clients' behavior; it does not limit a
+  player to one opportunity to act. The `2δW` slack of the Nash
+  correspondence concerns client deferral and is distinct from any bound on
+  ledger failures.
+* **Sequential equilibrium is the stronger, more conditional result.** It
+  preserves the intended joint distribution of typed configuration and
+  realized payoffs, with consistent beliefs and optimal continuations at
+  unreached native decisions. It uses fixed exit utility, a funded count
+  audit, and either conditional independence or the two-player
+  single-opportunity alternative; the shared-signal theorem extends the prior
+  coverage. The assessment is chosen noncomputably. The executable compiler
+  and the explicit Nash clients are the constructive results.
 
-**An audit prices attributable conduct.** The model separates the traffic record used to define authentic evidence from the evidence a watcher actually obtains. The watcher can miss a packet or lack its context. The SE theorem assumes a lower bound on collecting a charge for forbidden traffic, and sizes the deposit against the gain. Deposit-backed Bitcoin protocols and Hawk establish the precedent for enforceable penalties around disclosure and abort. They do not supply Vegas’s evidence-coverage premise. The precise failure mode is a disclosure credible to the recipient that leaves no evidence the contract can charge on. That is a limit on enforcement, even with a perfectly reliable ledger. [Paper’s audit model](/home/ubuntu/workspace/VegasCore/overleaf/sections/05-runtime.tex:196) · [Secure Multiparty Computations on Bitcoin](https://eprint.iacr.org/2013/784.pdf) · [Hawk](https://doi.org/10.1109/SP.2016.55) · [Checked limit on sound sanctions](/home/ubuntu/workspace/VegasCore/GameTheoryExtensions/Analysis/ObservableEnforcement.lean:102)
+### How the modeling choices are defended
 
-For the auction case study, I’d make the deployment distinction explicit in one sentence. **One accepted transaction per event does not establish one decision opportunity.** A client that can wait, observe and submit later has a second strategic opportunity even if the contract accepts only one bid. Use the periodic, independent-prior instance as the baseline with retries. Present arbitrary correlated priors as the stronger result available from a service that actually provides one opportunity. The shared-signal theorem is the intermediate case. [Auction case study](/home/ubuntu/workspace/VegasCore/overleaf/sections/08-artifacts.tex:64)
+**Timeliness protects the action the source says a player can take.** A
+ready owner gets an opportunity to act, and its qualifying submission is
+included before expiry. This is a service assumption over all legal
+histories, including deviations, and is stronger than eventual delivery or
+short average confirmation times. BitML's computational semantics and the
+Bitcoin Backbone analysis separate comparable liveness assumptions from the
+protocol logic. The checked late-opening example answers the objection that
+late packets usually land: it separates the outcome laws of the protected and
+fallible games even at 99% late inclusion.
 
-## Short-term path forward
+**The scheduler specifies service; the observation rule specifies
+information.** The builder has a full pending-pool view and a fixed,
+nonstrategic policy, and players see pending openings through a fixed
+observation rule. The theorem therefore confronts pending information
+directly. Recipient-specific propagation, strategic routing and rebroadcast
+can change who learns what before which decision. The paper states the
+refinement obligation: a deployment must bound how far a player's relay or
+routing choices can shift what others see or what gets included. Ethereum's
+peer protocol exchanges transactions through local pools, announcements and
+requests, so this obligation is expected to hold on public gossip and to fail
+with private order flow. Jakobsen, Sørensen and Conitzer show that access to
+a clock alone can make some perfect-recall information structures
+unimplementable exactly.
 
-I would prioritize **one generic typed backend with a quantitative Nash theorem and a precise account of which continuations can still get exact SE**. The tick compiler already preserves the initialized typed law under its protected cutoff and bounds readout error under changes to delivery and publication. The important missing experiment is a general incentive proof on a backend where extra observations really can change, with the same compiler serving both a wager and the bounded auction. [Exact cutoff readout](/home/ubuntu/workspace/VegasCore/VegasExperiments/TickLedgerCompiledContinuation.lean:251) · [Backend comparison](/home/ubuntu/workspace/VegasCore/docs/timed-runtime-experiment.md:162)
+**An audit prices attributable conduct.** The model separates the traffic
+record that defines authentic evidence from the evidence a watcher obtains.
+A watcher can miss a packet or lack its context. The sequential theorem
+assumes a lower bound on collecting a charge for forbidden traffic and sizes
+the deposit against the gain. Deposit-backed Bitcoin protocols and Hawk are
+precedents for enforceable penalties around disclosure and abort; they do not
+supply the evidence-coverage premise. The precise failure mode is a
+disclosure credible to its recipient that leaves no chargeable evidence, a
+limit on enforcement even with a perfectly reliable ledger
+([observable enforcement](../GameTheoryExtensions/Analysis/ObservableEnforcement.lean)).
 
-1. **Make the smallest source change at expiry.** Vegas already represents failed publication and omission. Start by exposing the contract-observable event **“no accepted call by the cutoff”** and pricing that continuation explicitly. An empty record ordinarily cannot tell us whether the player stayed silent, the network dropped the call, or a builder omitted it. Give those causes different payoffs only when the deployment supplies evidence to distinguish them. This gives two useful targets on the same language: exact preservation of a source game that includes timeouts, or approximate preservation of the existing ideal game. When the timeout probability depends on the player’s action or what they learned, it belongs in the deviation comparison as well as the honest outcome law. [Existing tick settlement and compiler obligations](/home/ubuntu/workspace/VegasCore/docs/target-ledger-model.md:91)
+**One accepted transaction per event does not establish one decision
+opportunity.** A client that can wait, observe and submit later has a second
+strategic opportunity even if the contract accepts one bid. The periodic,
+independent-prior auction with retries is the baseline; arbitrary correlated
+priors are the stronger result for a service that grants one opportunity.
+The shared-signal theorem is the intermediate case.
 
-2. **Use payoff comparisons at the decisions that matter.** For Nash, certify the honest payoff and bound every unilateral target gain. The source and target can have different histories, observations and requests. For SE, reuse Nash at reached sites under consistent beliefs, then prove continuation optimality at unreached sites. Our pointwise payoff certificate is a good fit for cases such as a protected opening that is optimal whatever extra packet the opener has seen. At a binding decision with hidden values, the useful comparison may average over the player’s posterior. A test that demands optimality separately in every hidden state can reject a perfectly rational strategy. The next generic lemma I would pursue allows this averaging while tracking which posterior laws a player can encounter after waiting or relaying. Use post-binding visibility as a positive test and credible pre-binding disclosure as a negative test. This follows the strategic simulation approach of Halpern, Pass and Seeman while letting each backend use its own observation model. [Computational Extensive-Form Games](https://arxiv.org/abs/1506.03030) · [Local payoff certificate](/home/ubuntu/workspace/VegasCore/GameTheoryExtensions/Analysis/Protocol/UnilateralPayoffBound.lean) · [SE from Nash and unreached continuations](/home/ubuntu/workspace/VegasCore/GameTheoryExtensions/Analysis/Protocol/BoundedSequentialIncentives.lean:148)
+## Research path
 
-3. **Build the audit around evidence a contract can verify in isolation.** An Ethereum prototype can use a signed application intent identifying the session, event and action, with idempotent execution of the same intent. That lets a relayer retry or bump fees without creating a second application move. Two conflicting signed intents are promising evidence because the verifier can check the pair directly. A claim that a *single* intent was sent too early still needs authenticated ordering evidence. A signature establishes authorship, and a readiness check at execution establishes eligibility at execution time. For capture, use watchers or an authenticated inbox and state which submission routes either one covers. For delivery, allow anyone to submit a report and give it a separate window. An L2 forced-inclusion path can be a concrete fallback, with the deadline accounting for L1 admission, derivation, and the finality the contract relies on. A watcher’s observed success rate helps evaluate the design. A uniform proof bound must also cover the routes a profitable deviator would choose. [EIP-712](https://eips.ethereum.org/EIPS/eip-712) · [OP Stack sequencing window](https://specs.optimism.io/protocol/overview.html) · [Current prototype and watcher boundary](/home/ubuntu/workspace/VegasCore/overleaf/sections/08-artifacts.tex:101)
+The priority is one generic typed backend with a quantitative Nash theorem
+and a precise account of which continuations still admit exact sequential
+equilibrium. The tick compiler preserves the initialized typed law under its
+protected cutoff and bounds readout error under changes to delivery and
+publication. The missing piece is a general incentive proof on a backend
+where extra observations change, with one compiler serving both a wager and
+the bounded auction.
 
-4. **Keep the solution concept tied to the question the deployment can answer.** On fallible public gossip, a bound on outcome error and an \(\varepsilon\)-Nash bound are meaningful first results. For SE, report conditional gains separately. A signal reached with probability \(10^{-6}\) can give a gain of one *once seen*, so a tiny root error says very little about that continuation. For covert communication, a small source extension with a pre-binding message or disclosure opportunity is a better stress test than postulating universal audit coverage. Specify which claims a sender can prove and who receives them. Saas’s disclosure-proof equilibria give a precedent for asking which outcomes survive verifiable disclosure, in a different game class. Computational equilibrium and pseudo-Nash are promising when we replace ideal cryptography with real primitives. Deadline failure and actionable signals still need their own analysis. [Disclosure-Proof Correlated Equilibria](https://www.scottsaas.com/research) · [Pseudo-Equilibria](https://arxiv.org/abs/2506.22089v2) · [Checked conditional gain bounds](/home/ubuntu/workspace/VegasCore/GameTheoryExtensions/Analysis/Protocol/BoundedSequentialIncentives.lean:110)
+1. **Expose expiry as a source event.** Make "no accepted call by the
+   cutoff" contract-observable and price that continuation explicitly. An
+   empty record does not distinguish silence, a dropped call and builder
+   omission; give these different payoffs only when the deployment supplies
+   evidence to distinguish them. This yields exact preservation of a source
+   game with timeouts, or approximate preservation of the ideal game. When
+   the timeout probability depends on the player's action or information, it
+   enters the deviation comparison as well as the honest outcome law.
+2. **Compare payoffs at the decisions that matter.** For Nash, certify the
+   honest payoff and bound every unilateral target gain; source and target
+   may differ in histories, observations and requests. For sequential
+   equilibrium, reuse Nash at reached sites under consistent beliefs and
+   prove continuation optimality at unreached sites
+   ([bounded sequential incentives](../GameTheoryExtensions/Analysis/Protocol/BoundedSequentialIncentives.lean)).
+   The [pointwise payoff certificate](../GameTheoryExtensions/Analysis/Protocol/UnilateralPayoffBound.lean)
+   fits a protected opening that is optimal whatever extra packet the opener
+   has seen. At a binding decision with hidden values the comparison must
+   average over the player's posterior; optimality in every hidden state can
+   reject a rational strategy. The next generic lemma allows that averaging
+   while tracking which posteriors a player can reach after waiting or
+   relaying. Post-binding visibility is the positive test and credible
+   pre-binding disclosure the negative test.
+3. **Build the audit around evidence a contract can verify alone.** A signed
+   application intent naming session, event and action, executed at most
+   once, lets a relayer retry or bump fees without creating a second move.
+   Two conflicting signed intents are directly checkable evidence. A claim
+   that a single intent was sent too early needs authenticated ordering
+   evidence, since a signature establishes authorship and a readiness check
+   establishes eligibility only at execution. Capture uses watchers or an
+   authenticated inbox, with the covered submission routes stated; delivery
+   lets anyone report within a separate window. An L2 forced-inclusion path
+   is a concrete fallback whose deadline must include L1 admission,
+   derivation and the finality the contract relies on. A uniform coverage
+   bound must also cover the routes a profitable deviator would choose.
+4. **Match the solution concept to what the deployment can guarantee.** On
+   fallible public gossip, a bound on outcome error and an `ε`-Nash bound are
+   the first meaningful results. For sequential equilibrium, report gains
+   conditional on rare signals separately: a signal of probability `10^-6`
+   can carry a gain of one once seen, so a small root error says little about
+   that continuation. For covert communication, a source extension with a
+   pre-binding disclosure opportunity is a better stress test than universal
+   audit coverage.
 
-The strongest next result would run the **same typed compiler** on two services: one with protected inclusion and one with local, fallible delivery. It would prove exactly which observations and failures change the equilibrium conclusion, and check the same proof interface on a second source program. That would establish the kind of robustness Vegas is after: a backend can change substantially, and we can say which part of the preservation argument it must re-establish.
+The decisive result would run the same typed compiler on two services, one
+with protected inclusion and one with local fallible delivery, prove exactly
+which observations and failures change the equilibrium conclusion, and check
+the same proof interface on a second source program.
+
+## External sources
+
+These are candidates for citation. Each must be checked against the source
+before it enters the paper's bibliography.
+
+* BitML, §§5–6: <https://eprint.iacr.org/2018/122.pdf>
+* The Bitcoin Backbone protocol: <https://doi.org/10.1007/978-3-662-46803-6_10>
+* Ethereum transaction exchange: <https://github.com/ethereum/devp2p/blob/master/caps/eth.md#transaction-exchange>
+* Timeability of extensive-form games: <https://arxiv.org/abs/1502.03430>
+* Secure multiparty computations on Bitcoin: <https://eprint.iacr.org/2013/784.pdf>
+* Hawk: <https://doi.org/10.1109/SP.2016.55>
+* Computational extensive-form games: <https://arxiv.org/abs/1506.03030>
+* EIP-712: <https://eips.ethereum.org/EIPS/eip-712>
+* OP Stack sequencing window: <https://specs.optimism.io/protocol/overview.html>
+* Disclosure-proof correlated equilibria (unverified): <https://www.scottsaas.com/research>
+* Pseudo-equilibria (unverified): <https://arxiv.org/abs/2506.22089v2>
