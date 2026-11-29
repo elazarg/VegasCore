@@ -102,8 +102,31 @@ generic tick model also admits application-defined watcher reports. On
 every legal raw history, the resulting configuration is reachable by the
 typed graph from a supported source input. This semantic safety property
 includes invalid calls, expiry, and missed slots. Application deadlines use
-the canonical tick clock throughout these histories.
+the canonical tick clock throughout these histories. A successful binding
+has an accepted handle with the same typed value. The provenance proof
+reuses the source graph application's local invariants.
 [Source execution safety](../VegasExperiments/TickLedgerSourceSafety.lean).
+
+For a graph with `N` events and maximum event timeout `D`, a settlement
+clock of at least `N(1+D)` yields a complete source configuration on every
+legal profile. Expiry drives completion even when every block is missed.
+The completed configuration can contain failed or defaulted results.
+[Settlement bound](../VegasExperiments/TickLedgerSettlement.lean).
+
+The reserved cutoff service provides a concrete reference for comparing
+delivery and publication faults. It routes fresh submissions to the selected
+builder in their send slot and leaves player and watcher gossip free. The
+builder selects from its local arrivals and the published chain. With capacity
+for one submission per possible author, all admissions through each slot
+appear on the chain on every legal history. The proof counts unique
+authenticated admissions and covers malformed traffic and relays. A published
+envelope can still be rejected by the contract. Same-slot arrival and certain
+publication are guarantees of this reference service. If the revised service
+retains a fraction `r` of each of its transitions, the probability that all
+admissions through `n` transitions have been included is at least `r^n`, for
+every policy of the revised game.
+[Admission invariants](../VegasExperiments/TickLedgerAdmission.lean)
+· [Cutoff service and bound](../VegasExperiments/TickLedgerCutoff.lean).
 
 The [protected ordered compiler](../VegasExperiments/OrderedLedgerCompiler.lean)
 already certifies bounded decision windows with reserved delivery and
@@ -181,6 +204,12 @@ deviation comparison with the resulting error added.
   even with guaranteed transport and publication. An exact readout
   requiring a canonical call or report is then impossible.
   [Tick ledger obstruction](../VegasExperiments/TickLedgerLimits.lean).
+  In the typed compiler, every successful event binding needs an accepted
+  handle, and admission and expiry cannot install that handle. The
+  two publication obstructions therefore apply to any outcome law that
+  requires a successful event binding. Initial input bindings are installed
+  at initialization.
+  [Typed binding obstruction](../VegasExperiments/TickLedgerBindingLimits.lean).
 * **Actionable information before binding.** The fair-wager obstruction
   applies whenever an admissible response can force the opposite bit
   against any profile realizing the fair readout. The packet-presence

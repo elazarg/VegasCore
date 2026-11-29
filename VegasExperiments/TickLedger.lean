@@ -209,12 +209,12 @@ def State.request (state : State Player Builder Watcher Body App) (close : Nat)
     Request Player Watcher Input → State Player Builder Watcher Body App
   | .wait => state
   | .send fee input =>
-      let (app, body) := encode state.app who (state.availableEvidence close release who) input
+      let encoded := encode state.app who (state.availableEvidence close release who) input
       let serial := state.serial who
       let id := (who, serial)
       { state with
-        app := app
-        admissions := state.admissions ++ [⟨state.clock, ⟨id, ⟨fee, body⟩⟩⟩]
+        app := encoded.1
+        admissions := state.admissions ++ [⟨state.clock, ⟨id, ⟨fee, encoded.2⟩⟩⟩]
         serial := fun author => if author = who then serial + 1 else state.serial author
         offers := state.offers ++ [⟨state.clock, who, id, false⟩] }
   | .relay id =>
@@ -279,18 +279,25 @@ def State.publish (state : State Player Builder Watcher Body App)
 
 variable [Fintype Player] [Fintype Watcher]
 
+omit [Fintype Watcher] in
+def Service.submitPlayers (service : Service Player Builder Watcher Input Body)
+    (encode : AdmissionCodec Player Watcher Input Body App)
+    (state : State Player Builder Watcher Body App)
+    (joint : Player → Request Player Watcher Input) :
+    State Player Builder Watcher Body App :=
+  (Finset.univ : Finset Player).toList.foldl
+    (fun current who =>
+      current.request service.close service.archiveRelease encode (.inl who) (joint who)) state
+
 def Service.submit (service : Service Player Builder Watcher Input Body)
     (encode : AdmissionCodec Player Watcher Input Body App)
     (state : State Player Builder Watcher Body App)
     (joint : Player → Request Player Watcher Input) :
     PMF (State Player Builder Watcher Body App) :=
-  let sent := (Finset.univ : Finset Player).toList.foldl
-    (fun current who =>
-      current.request service.close service.archiveRelease encode (.inl who) (joint who)) state
   (Finset.univ : Finset Watcher).toList.foldl (fun law who => law.bind fun current =>
     (service.watch who (state.watcherView service.close service.archiveRelease who)).map
       (current.request service.close service.archiveRelease encode (.inr who)))
-    (PMF.pure sent)
+    (PMF.pure (service.submitPlayers encode state joint))
 
 /-- One public tick. Requests use the previous views, the transport samples
 a joint arrival batch, and a local proposal can be dropped. An omitted

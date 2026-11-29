@@ -4,6 +4,7 @@ module
 
 public import VegasExperiments.TickLedgerCompiler
 public import VegasExperiments.TickLedgerInvariant
+public import Vegas.Pending.ReactiveAssociationEvidence
 public import Vegas.Pending.ReactiveServiceProgress
 
 @[expose] public section
@@ -88,7 +89,54 @@ theorem advance_clock (slot : Nat) (before after : EventGraphRuntime.State graph
   obtain rfl := (PMF.mem_support_pure_iff _ _).mp selected
   rfl
 
+/-- A state property survives the tick's event sweep if it survives each
+local event command and the initial clock update. -/
+theorem advance_preserves (valid : EventGraphRuntime.State graph → Prop)
+    (maintain : ∀ event before after, valid before →
+      after ∈ (serviceEvent timeouts event before).support → valid after)
+    (reclock : ∀ state slot, valid state → valid { state with clock := slot })
+    (slot : Nat) (state next : EventGraphRuntime.State graph) (holds : valid state)
+    (arrived : next ∈ (advance timeouts slot state).support) : valid next := by
+  have along (events : List graph.EventId) (law : PMF (EventGraphRuntime.State graph))
+      (supported : ∀ value ∈ law.support, valid value)
+      (reached : next ∈ (events.foldl
+        (fun law event => law.bind (serviceEvent timeouts event)) law).support) :
+      valid next := by
+    induction events generalizing law with
+    | nil => exact supported next reached
+    | cons event rest induction =>
+        apply induction _ _ reached
+        intro after moved
+        obtain ⟨before, drawn, step⟩ := (PMF.mem_support_bind_iff _ _ _).mp moved
+        exact maintain event before after (supported before drawn) step
+  apply along _ _ _ arrived
+  intro stamped drawn
+  obtain rfl := (PMF.mem_support_pure_iff _ _).mp drawn
+  exact reclock state slot holds
+
 variable {Watcher : Type}
+
+/-- Local invariants of the graph application lift to the tick contract.
+The application proof needs a supported initial state and preservation
+under the tick clock update. Transport and builder behavior are separate. -/
+theorem contractInvariant_of_reactive (initial : PMF (EventGraphRuntime.State graph))
+    (valid : EventGraphRuntime.State graph → Prop)
+    (application : (eventApplication timeouts).Invariant valid)
+    (starts : ∀ state ∈ initial.support, valid state)
+    (reclock : ∀ state slot, valid state → valid { state with clock := slot }) :
+    (contract (Watcher := Watcher) initial timeouts).Invariant valid where
+  initial := starts
+  encode := by
+    intro state author _ input holds
+    cases author with
+    | inr _ => exact holds
+    | inl who => exact application.submit state who input holds
+  accept := by
+    intro slot state envelope next holds accepted
+    obtain ⟨message, _, handled⟩ := Option.bind_eq_some_iff.mp accepted
+    exact application.handle state message next holds handled
+  advance := advance_preserves timeouts valid
+    (fun _ before after holds moved => application.environment before _ after holds moved) reclock
 
 /-- An application trace retains a graph execution starting at one of the
 original typed inputs, even when the ledger fails, reorders or drops calls. -/
@@ -122,6 +170,26 @@ theorem graphReachability (initial : PMF (EventGraphRuntime.State graph))
 
 variable {Builder : Type} [DecidableEq Builder] [DecidableEq Watcher]
   [Fintype Player] [Fintype Watcher]
+
+/-- On every legal history, a successful binding has the typed value of
+its immutable accepted handle. Local delivery and publication can fail. -/
+theorem typed_binding_invariant (setup : Setup (Player := Player) (L := L))
+    (timeouts : EventTimeouts setup.informationGraph)
+    (service : Ledger (Builder := Builder) (Watcher := Watcher) setup.informationGraph)
+    (history : History setup timeouts service)
+    (world : TickLedger.State Player Builder Watcher (WireBody setup.informationGraph)
+      (EventGraphRuntime.State setup.informationGraph))
+    (reached : history.state = some world) : world.app.BindingInvariant := by
+  have preserved := contractInvariant_of_reactive (Watcher := Watcher) timeouts
+    (compiledContract (Watcher := Watcher) setup timeouts).initial
+    EventGraphRuntime.State.BindingInvariant
+    (reactiveBindingInvariant timeouts (fun _ _ => PMF.pure ∅))
+    (fun _ drawn => by
+      obtain ⟨initial, _, rfl⟩ := (PMF.mem_support_map_iff _ _ _).mp drawn
+      exact EventGraphRuntime.State.initial_bindingInvariant
+        (graph := setup.informationGraph) (setup.eventInputs initial))
+    (fun _ _ holds => holds.copy rfl rfl rfl)
+  exact preserved.trace service history.trace world reached
 
 /-- Every reachable compiled application configuration has a source input
 from the actual setup prior and a finite typed graph execution from it. -/

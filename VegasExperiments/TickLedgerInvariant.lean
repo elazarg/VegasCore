@@ -2,7 +2,7 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import VegasExperiments.TickLedgerGame
+public import VegasExperiments.TickLedgerAdmission
 
 @[expose] public section
 
@@ -19,20 +19,23 @@ variable {Player Builder Watcher Input Body App : Type}
 local notation "World" => State Player Builder Watcher Body App
 local notation "Move" => Request Player Watcher Input
 
-/-- Local contract obligations, independent of the transport and builder.
-A codec can preserve a private invariant even when admission changes it. -/
-structure Contract.Invariant (contract : Contract Player Watcher Input Body App)
+/-- Local obligations for admission and canonical inclusion. Routing, selection,
+and publication do not by themselves change application state. -/
+structure Contract.InclusionInvariant (contract : Contract Player Watcher Input Body App)
     (valid : App → Prop) : Prop where
-  initial : ∀ state ∈ contract.initial.support, valid state
   encode : ∀ state author known input, valid state →
     valid (contract.encode state author known input).1
   accept : ∀ slot state envelope next, valid state →
     contract.accept slot state envelope = some next → valid next
+
+structure Contract.Invariant (contract : Contract Player Watcher Input Body App)
+    (valid : App → Prop) : Prop extends contract.InclusionInvariant valid where
+  initial : ∀ state ∈ contract.initial.support, valid state
   advance : ∀ slot state next, valid state →
     next ∈ (contract.advance slot state).support → valid next
 
 variable {contract : Contract Player Watcher Input Body App} {valid : App → Prop}
-  (invariant : contract.Invariant valid)
+  (invariant : contract.InclusionInvariant valid)
   [DecidableEq Player] [DecidableEq Builder] [DecidableEq Watcher]
 
 include invariant
@@ -81,55 +84,20 @@ private theorem applyBlock_valid (slot : Nat) (state : App)
               invariant.accept slot accepted.1 envelope next holds acceptedCall
   exact across (state, []) holds
 
-omit [DecidableEq Builder] in
-private theorem fold_players_valid (close : Nat) (release : Option Nat)
-    (joint : Player → Move) (players : List Player) (state : World) (holds : valid state.app) :
-    valid (players.foldl (fun state who =>
-      state.request close release contract.encode (.inl who) (joint who)) state).app := by
-  induction players generalizing state with
-  | nil => exact holds
-  | cons who remaining induction =>
-      exact induction _ (request_valid invariant state close release (.inl who) (joint who) holds)
-
 variable [Fintype Player] [Fintype Watcher]
   (service : Service Player Builder Watcher Input Body)
 
-omit [Fintype Player] [Fintype Watcher] in
-private theorem fold_watchers_valid (state : World) (watchers : List Watcher)
-    (start : PMF World) (holds : ∀ point ∈ start.support, valid point.app)
-    (next : World) (reached : next ∈
-      (watchers.foldl (fun law who => law.bind fun current =>
-        (service.watch who (state.watcherView service.close service.archiveRelease who)).map
-          (current.request service.close service.archiveRelease contract.encode (.inr who)))
-        start).support) :
-    valid next.app := by
-  induction watchers generalizing start with
-  | nil => exact holds _ reached
-  | cons who remaining induction =>
-      refine induction _ (fun point realized => ?_) reached
-      obtain ⟨current, supported, answered⟩ := (PMF.mem_support_bind_iff _ _ _).mp realized
-      obtain ⟨move, _, rfl⟩ := (PMF.mem_support_map_iff _ _ _).mp answered
-      exact request_valid invariant current _ _ (.inr who) move (holds _ supported)
-
-private theorem submit_valid (state : World) (joint : Player → Move) (holds : valid state.app)
-    (next : World) (reached : next ∈ (service.submit contract.encode state joint).support) :
-    valid next.app := by
-  apply fold_watchers_valid invariant service state _ _ _ next reached
-  intro submitted supported
-  obtain rfl := (PMF.mem_support_pure_iff _ _).mp supported
-  exact fold_players_valid invariant service.close service.archiveRelease joint _ state holds
-
-theorem Contract.Invariant.tick (state : World) (joint : Player → Move) (holds : valid state.app)
-    (next : World) (reached : next ∈ (tick service contract state joint).support) :
-    valid next.app := by
-  obtain ⟨closed, resolved, advanced⟩ := (PMF.mem_support_bind_iff _ _ _).mp reached
-  obtain ⟨value, moved, rfl⟩ := (PMF.mem_support_map_iff _ _ _).mp advanced
-  apply invariant.advance _ _ _ _ moved
-  unfold resolveSlot at resolved
+theorem Contract.InclusionInvariant.resolveSlot (state : World) (joint : Player → Move)
+    (holds : valid state.app) (closed : World)
+    (resolved : closed ∈ (resolveSlot service contract state joint).support) :
+    valid closed.app := by
+  unfold TickLedger.resolveSlot at resolved
   obtain ⟨submitted, sent, routed⟩ := (PMF.mem_support_bind_iff _ _ _).mp resolved
   obtain ⟨batch, _, chosen⟩ := (PMF.mem_support_bind_iff _ _ _).mp routed
   have delivered := deliver_valid submitted batch
-    (submit_valid invariant service state joint holds submitted sent)
+    (service.submit_preserves contract (fun world => valid world.app)
+      (fun world who request valid => request_valid invariant world service.close
+        service.archiveRelease who request valid) state joint holds submitted sent)
   obtain ⟨builder, _, selected⟩ := (PMF.mem_support_bind_iff _ _ _).mp chosen
   obtain ⟨nominations, _, proposed⟩ := (PMF.mem_support_bind_iff _ _ _).mp selected
   obtain ⟨published, _, rfl⟩ := (PMF.mem_support_map_iff _ _ _).mp proposed
@@ -137,9 +105,21 @@ theorem Contract.Invariant.tick (state : World) (joint : Player → Move) (holds
   · exact delivered
   · exact applyBlock_valid invariant _ _ _ delivered
 
+omit invariant in
+theorem Contract.Invariant.tick (invariant : contract.Invariant valid)
+    (state : World) (joint : Player → Move) (holds : valid state.app)
+    (next : World) (reached : next ∈ (tick service contract state joint).support) :
+    valid next.app := by
+  obtain ⟨closed, resolved, advanced⟩ := (PMF.mem_support_bind_iff _ _ _).mp reached
+  obtain ⟨value, moved, rfl⟩ := (PMF.mem_support_map_iff _ _ _).mp advanced
+  exact invariant.advance _ _ _ (invariant.toInclusionInvariant.resolveSlot
+    service state joint holds closed resolved) moved
+
+omit invariant in
 /-- All legal histories preserve the invariant. This includes histories
 with malformed traffic, relays and every possible builder failure. -/
-theorem Contract.Invariant.trace {world : (protocol service contract).State}
+theorem Contract.Invariant.trace (invariant : contract.Invariant valid)
+    {world : (protocol service contract).State}
     (trace : (protocol service contract).Trace world) :
     ∀ someWorld, world = some someWorld → valid someWorld.app := by
   induction trace with

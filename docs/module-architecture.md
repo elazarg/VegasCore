@@ -164,7 +164,14 @@ computes retained execution mass for every behavioral policy. Its
 [publication](../VegasExperiments/TickLedgerPublication.lean) adapters
 derive the local probability comparison.
 [TickLedgerSourceSafety](../VegasExperiments/TickLedgerSourceSafety.lean)
-checks source-input provenance for every legal history. The
+checks source-input provenance for every legal history.
+[TickLedgerSettlement](../VegasExperiments/TickLedgerSettlement.lean)
+bounds completion time using graph expiry even when blocks are missed.
+[TickLedgerAdmission](../VegasExperiments/TickLedgerAdmission.lean)
+checks authenticated admission and copy identity.
+[TickLedgerCutoff](../VegasExperiments/TickLedgerCutoff.lean) derives a
+capacity bound for a builder selecting from its own inbox and carries
+the inclusion bound through service revisions. The
 [bounded-payoff SE proof](../GameTheoryExtensions/Analysis/Protocol/BoundedSequentialIncentives.lean)
 can use Nash and optimality at unreached sites on infinite history carriers.
 [OrderedLedgerCompiler](../VegasExperiments/OrderedLedgerCompiler.lean)

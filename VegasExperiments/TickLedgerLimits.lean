@@ -2,7 +2,7 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import VegasExperiments.TickLedgerGame
+public import VegasExperiments.TickLedgerAdmission
 public import GameTheoryExtensions.Analysis.Protocol.OutcomeImplementation
 
 @[expose] public section
@@ -23,17 +23,6 @@ local notation "World" => State Player Builder Watcher Body App
 local notation "ClientMove" => Request Player Watcher Input
 local notation "Chain" => List (Block Player Builder Watcher Body)
 
-omit [DecidableEq Builder] [Fintype Player] [Fintype Watcher] in
-private theorem request_chain (state : World) (close : Nat) (archiveRelease : Option Nat)
-    (encode : AdmissionCodec Player Watcher Input Body App)
-    (who : Author Player Watcher) (request : ClientMove) :
-    (state.request close archiveRelease encode who request).chain = state.chain := by
-  cases request with
-  | wait | send => rfl
-  | relay =>
-      simp only [State.request]
-      split <;> rfl
-
 omit [Fintype Player] [Fintype Watcher] in
 private theorem deliver_chain (state : World) (delivery : Delivery Player Builder Watcher) :
     (state.deliver delivery).chain = state.chain := by
@@ -41,46 +30,6 @@ private theorem deliver_chain (state : World) (delivery : Delivery Player Builde
   split
   · rfl
   · split <;> rfl
-
-omit [DecidableEq Builder] [Fintype Player] [Fintype Watcher] in
-private theorem fold_submissions_chain (close : Nat) (archiveRelease : Option Nat)
-    (encode : AdmissionCodec Player Watcher Input Body App)
-    (joint : Player → ClientMove) (players : List Player) (state : World) :
-    (players.foldl (fun state who =>
-      state.request close archiveRelease encode (.inl who) (joint who)) state).chain =
-      state.chain := by
-  induction players generalizing state with
-  | nil => rfl
-  | cons who rest ih =>
-      rw [List.foldl_cons, ih, request_chain]
-
-omit [Fintype Player] [Fintype Watcher] in
-private theorem fold_watchers_chain (service : Service Player Builder Watcher Input Body)
-    (encode : AdmissionCodec Player Watcher Input Body App) (initial : World)
-    (watchers : List Watcher) (law : PMF World) (preserved : ∀ world ∈ law.support,
-      world.chain = initial.chain)
-    (next : World) (reached : next ∈ (watchers.foldl (fun law who => law.bind fun current =>
-      (service.watch who (initial.watcherView service.close service.archiveRelease who)).map
-        (current.request service.close service.archiveRelease encode (.inr who))) law).support) :
-    next.chain = initial.chain := by
-  induction watchers generalizing law with
-  | nil => exact preserved _ reached
-  | cons who rest ih =>
-      refine ih _ (fun world moved => ?_) reached
-      obtain ⟨current, supported, realized⟩ := (PMF.mem_support_bind_iff _ _ _).mp moved
-      obtain ⟨_, _, rfl⟩ := (PMF.mem_support_map_iff _ _ _).mp realized
-      exact (request_chain _ _ _ _ _ _).trans (preserved current supported)
-
-private theorem submit_chain (service : Service Player Builder Watcher Input Body)
-    (encode : AdmissionCodec Player Watcher Input Body App) (state : World)
-    (joint : Player → ClientMove) (next : World)
-    (reached : next ∈ (service.submit encode state joint).support) :
-    next.chain = state.chain := by
-  unfold Service.submit at reached
-  apply fold_watchers_chain service encode state _ _ _ next reached
-  intro submitted supported
-  cases (PMF.mem_support_pure_iff _ _).mp supported
-  exact fold_submissions_chain service.close service.archiveRelease encode joint _ state
 
 omit [Fintype Player] [Fintype Watcher] in
 private theorem fold_arrivals_chain (state : World)
@@ -117,7 +66,7 @@ private theorem tick_can_keep (service : Service Player Builder Watcher Input Bo
   obtain ⟨builder, chosen⟩ := (service.proposer delivered.clock delivered.chain).support_nonempty
   have chain : delivered.chain = state.chain :=
     (fold_arrivals_chain submitted batch).trans
-      (submit_chain service contract.encode state joint _ sent)
+      (service.submit_clock_chain contract state joint _ sent).2
   obtain ⟨ids, selected, published, publication, kept⟩ :=
     canKeep delivered builder (chain.symm ▸ holds)
   let closed := if published then delivered.publish contract builder
@@ -149,6 +98,92 @@ variable (service : Service Player Builder Watcher Input Body)
   (contract : Contract Player Watcher Input Body App)
 
 abbrev chainAt (state : (protocol service contract).State) : Chain := state.elim [] State.chain
+
+/-- Admission and expiry may update an application without included calls.
+This invariant identifies facts that both of those operations preserve. -/
+structure Contract.NoCallInvariant (valid : App → Prop) : Prop where
+  initial : ∀ state ∈ contract.initial.support, valid state
+  encode : ∀ state author known input, valid state →
+    valid (contract.encode state author known input).1
+  advance : ∀ slot state next, valid state →
+    next ∈ (contract.advance slot state).support → valid next
+
+private theorem resolve_without_calls {valid : App → Prop}
+    (invariant : Contract.NoCallInvariant contract valid)
+    (before closed : World) (joint : Player → ClientMove)
+    (reached : closed ∈ (resolveSlot service contract before joint).support)
+    (empty : ∀ block ∈ closed.chain, block.transactions = []) :
+    (∀ block ∈ before.chain, block.transactions = []) ∧ (valid before.app → valid closed.app) := by
+  obtain ⟨submitted, sent, routed⟩ := (PMF.mem_support_bind_iff _ _ _).mp reached
+  obtain ⟨batch, _, chosen⟩ := (PMF.mem_support_bind_iff _ _ _).mp routed
+  let delivered := batch.foldl State.deliver submitted
+  have chain : delivered.chain = before.chain :=
+    (fold_arrivals_chain submitted batch).trans
+      (service.submit_clock_chain contract before joint _ sent).2
+  have delivers (state : World) (arrivals : List (Delivery Player Builder Watcher)) :
+      (arrivals.foldl State.deliver state).app = state.app := by
+    induction arrivals generalizing state with
+    | nil => rfl
+    | cons delivery rest induction =>
+        rw [List.foldl_cons, induction]
+        unfold State.deliver
+        split
+        · rfl
+        · split <;> rfl
+  have applies (start : valid before.app) : valid delivered.app := by
+    rw [show delivered.app = submitted.app from delivers submitted batch]
+    apply service.submit_preserves contract (fun world => valid world.app) _ before joint start
+      submitted sent
+    intro state who request holds
+    cases request with
+    | wait => exact holds
+    | send fee input =>
+        exact invariant.encode state.app who
+          (state.availableEvidence service.close service.archiveRelease who) input holds
+    | relay =>
+        simp only [State.request]
+        split <;> exact holds
+  obtain ⟨who, _, selected⟩ := (PMF.mem_support_bind_iff _ _ _).mp chosen
+  obtain ⟨nominations, _, publishedLaw⟩ := (PMF.mem_support_bind_iff _ _ _).mp selected
+  obtain ⟨published, _, rfl⟩ := (PMF.mem_support_map_iff _ _ _).mp publishedLaw
+  cases published with
+  | false => exact ⟨fun block member => empty block (chain.symm ▸ member), applies⟩
+  | true =>
+      let packets := delivered.proposal who service.capacity nominations
+      let block : Block Player Builder Watcher Body := ⟨delivered.clock, who, packets,
+        (applyBlock contract delivered.clock delivered.app packets).2⟩
+      change ∀ entry ∈ delivered.chain ++ [block], entry.transactions = [] at empty
+      have noPackets : packets = [] := empty block (List.mem_append_right _ (by simp))
+      refine ⟨fun entry member => empty entry (List.mem_append_left _ (chain.symm ▸ member)), ?_⟩
+      intro holds
+      change valid (delivered.publish contract who packets).app
+      simpa only [State.publish, noPackets, applyBlock, List.foldl_nil] using applies holds
+
+/-- On any initialized trace containing zero transactions, only admission
+and time advance can affect the application, even if empty blocks publish. -/
+theorem Contract.NoCallInvariant.trace {valid : App → Prop}
+    (invariant : Contract.NoCallInvariant contract valid)
+    {state : (protocol service contract).State} (trace : (protocol service contract).Trace state)
+    (empty : ∀ block ∈ chainAt service contract state, block.transactions = []) :
+    ∀ world, state = some world → valid world.app := by
+  induction trace with
+  | start => intro _ impossible; cases impossible
+  | @extend before after prior joint legal reached induction =>
+      intro world same
+      subst after
+      cases before with
+      | none =>
+          obtain ⟨app, drawn, same⟩ := (PMF.mem_support_map_iff _ _ _).mp reached
+          cases Option.some.inj same
+          exact invariant.initial app drawn
+      | some before =>
+          obtain ⟨next, supported, same⟩ := (PMF.mem_support_map_iff _ _ _).mp reached
+          cases Option.some.inj same
+          obtain ⟨closed, resolved, updated⟩ := (PMF.mem_support_bind_iff _ _ _).mp supported
+          obtain ⟨_, advanced, rfl⟩ := (PMF.mem_support_map_iff _ _ _).mp updated
+          have stays := resolve_without_calls service contract invariant before closed
+            (fun who => (joint who).getD .wait) resolved empty
+          exact invariant.advance _ _ _ (stays.2 (induction stays.1 before rfl)) advanced
 
 private theorem run_can_keep_chain (invariant : Chain → Prop)
     (canKeep : ∀ state joint, invariant state.chain →
