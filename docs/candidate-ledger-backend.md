@@ -1,11 +1,12 @@
 # Event-ordered ledger candidate
 
-Clients choose when to send, peek, relay, or wait. A delivery updates the
-recipient's local inbox without invoking that recipient. A peek returns
-the view at the position when the request is served. Builders and watchers
-also receive their own deliveries. Ordinary open gossip can reveal
-pending packets before a player binds. Retained queues and reserved builder
-lanes give one way to implement the inclusion guarantee.
+Clients choose when to send, relay, or wait. Their local observations can
+include both published ledger data and transactions learned through
+off-chain gossip. An arrival can change what a client knows without a
+scheduled callback. Builders and watchers also learn from their own
+deliveries. The prototype can record a read of the local view as a peek.
+Retained queues and reserved builder lanes give one way to implement a
+protected inclusion service.
 
 ## Events and decisions
 
@@ -50,7 +51,47 @@ layer a send and its admission are one operation. An extensive game also
 needs the ordering law, request opportunities, typed application steps,
 and settlement.
 
+## Ethereum public mempool
+
+The contract processes transactions through the published chain. An
+off-chain player can also monitor pending transactions through an
+execution node it uses. Each node has its own pool, populated by peer
+gossip, and Geth can expose that pool through its txpool_content RPC. The
+prototype's local inbox represents the pending information available to a
+player from the nodes it can monitor. A local read can contain no relevant
+transaction. A peer announcement can also reveal metadata before the
+transaction body arrives. [Geth node architecture](https://geth.ethereum.org/docs/fundamentals/node-architecture),
+[Geth transaction-pool API](https://geth.ethereum.org/docs/interacting-with-geth/rpc/ns-txpool),
+[Ethereum transaction exchange](https://github.com/ethereum/devp2p/blob/master/caps/eth.md#transaction-exchange).
+
+At a choice to send or wait, let the player use the gossip and chain
+observations already available to it. Reading that information locally
+can be part of the observation when it is immediate, private, and has no
+effect on subsequent timing or delivery. The player can ignore any part
+of the view. This removes an explicit peek at the same decision point
+while retaining strategies that use pending information. The game still
+has to cover waiting and reacting to later observations. A query to a
+remote node can be an explicit action if its response, timing, or effect
+on propagation gives the player a different choice.
+
+Treat arrival at a builder and inclusion in a published block as
+separate events. Ethereum builders choose among available candidates
+under fee and block-space constraints. The protected lane and its
+deadline require a separate service or a certificate for the modeled
+inclusion rule. [Ethereum gas and fees](https://ethereum.org/developers/docs/gas/),
+[Flashbots builder overview](https://docs.flashbots.net/flashbots-auction/overview#block-builders).
+
+Use the signed transaction hash to identify a relayed copy. Different
+signed transactions from the same account can share a nonce. Exact count
+settlement therefore needs separate evidence for the application-level
+sender sequence. A watcher can record what it observes, while complete
+witness coverage by settlement is a service property to establish.
+[Geth transaction-pool API](https://geth.ethereum.org/docs/interacting-with-geth/rpc/ns-txpool),
+[Ethereum transaction lifecycle](https://ethereum.org/developers/docs/transactions/#transaction-lifecycle).
+
 ## Admission, visibility, and inclusion
+
+The table describes a protected-service realization.
 
 | Participant | Local state and decisions |
 | --- | --- |
