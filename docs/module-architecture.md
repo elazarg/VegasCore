@@ -127,6 +127,11 @@ the opening barrier on arbitrary legal raw prefixes.
 The full [timed backends experiment](timed-runtime-experiment.md) is built
 by the separate `VegasExperiments` library. The import checker enforces
 the boundary between this library and the main Vegas and paper libraries.
+[RetainedQueueCompiler](../VegasExperiments/RetainedQueueCompiler.lean)
+assembles a funded compiler specification from a typed source, a polling
+calendar and a prior certificate. Its output augments the existing
+ClientCompilation artifact with local settlement and the corresponding
+equilibrium and physical readout guarantees.
 [CompilerCorrectness](../Vegas/Game/CompilerCorrectness.lean)
 realizes the law with bounded-menu clients under the supplied value-coverage
 and capacity interfaces. For the normalized profile, its bounded-menu run

@@ -4,7 +4,7 @@ module
 
 public import VegasExperiments.TimedEquilibrium
 public import VegasExperiments.LocalCountSettlement
-public import Vegas.Game.SequentialCompilation
+public import Vegas.Game.ClientCompiler
 public import GameTheoryExtensions.Analysis.Protocol.SequentialFromNash
 
 @[expose] public section
@@ -125,27 +125,31 @@ theorem observation_eq_on_trace {state : (nativeApp).ProtocolState}
 local notation "rawGame" => ReactiveApplication.ResponseMenu.information
   (menu) initial horizon scheduler
 
+/-- The compiler output retains the selected clients and their source
+refinement, with guarantees stated for local settlement. -/
+structure NativeCompilation (intended : setup.intendedModel.BehavioralAssessment) where
+  compilation : ClientCompilation (certainSpec spec) intended
+  equilibrium : compilation.assessment.IsSequentialEquilibrium
+    ((menu).decisionInformationAntichain initial horizon scheduler)
+    ((menu).bounded initial horizon scheduler).wellFoundedHistories
+    (fun who history => payoff spec window who history.state)
+  nash : IsNash ((rawGame).toBehavioralGameForm fuel)
+    (euPreference (fun history who => payoff spec window who history.state))
+    compilation.assessment.strategy
+  outcomeDistribution_eq : ((menu).run initial horizon scheduler
+      compilation.assessment.strategy).bind (fun history => observation spec window history.state) =
+    (setup.intendedModel.runBehavioral intended.strategy
+      (instructionCount setup.program + 1)).map
+      (intendedReadoutExclusion setup parameter utility excludedPayoff)
+
 /-- Install the same local settlement on a certified raw backend. This uses
 the given backend's own observations and service proof. -/
-theorem native_preserves (intended : setup.intendedModel.BehavioralAssessment)
+def compileNative (intended : setup.intendedModel.BehavioralAssessment)
     (equilibrium : setup.IntendedSequentialEquilibrium parameter utility intended) :
-    ∃ compilation : ClientCompilation (certainSpec spec) intended,
-      compilation.assessment.IsSequentialEquilibrium
-        ((menu).decisionInformationAntichain initial horizon scheduler)
-        ((menu).bounded initial horizon scheduler).wellFoundedHistories
-        (fun who history => payoff spec window who history.state) ∧
-      IsNash ((rawGame).toBehavioralGameForm fuel)
-        (euPreference (fun history who => payoff spec window who history.state))
-        compilation.assessment.strategy ∧
-      ((rawGame).runBehavioral compilation.assessment.strategy fuel).bind
-        (fun history => observation spec window history.state) =
-        (setup.intendedModel.runBehavioral intended.strategy
-          (instructionCount setup.program + 1)).map
-          (intendedReadoutExclusion setup parameter utility excludedPayoff) := by
+    NativeCompilation spec window intended := by
   classical
   let _ := spec.finiteNature
-  obtain ⟨reference⟩ :=
-    intended_raw_sequentialEquilibrium_preserved (certainSpec spec) intended equilibrium
+  let reference := (certainSpec spec).compile intended equilibrium
   have same :
       (fun (history : ((menu).protocol initial horizon scheduler).History) who =>
         payoff spec window who history.state) =
@@ -165,14 +169,49 @@ theorem native_preserves (intended : setup.intendedModel.BehavioralAssessment)
       termination _).mp reference.equilibrium
     exact ((reference.assessment.isSequentialEquilibriumFor_iff_nash_and_unreached
       (rawGame) actorRecall termination _).mp truncated).2.1
-  · have observation (history : ((menu).protocol initial horizon scheduler).History) :
+  · have locallySettled (history : ((menu).protocol initial horizon scheduler).History) :
         observation spec window history.state = (certainSpec spec).observation history.state :=
       observation_eq_on_trace spec window
         ((menu).toRawTrace initial horizon scheduler history.trace)
-    rw [show ((rawGame).runBehavioral reference.assessment.strategy fuel) =
-      (menu).run initial horizon scheduler reference.assessment.strategy from rfl]
-    simp only [observation]
+    simp only [locallySettled]
     exact reference.outcomeDistribution_eq
+
+/-- Decoding the actual clients retains the initialized typed and cash law
+under the local settlement window. -/
+theorem NativeCompilation.clients_outcomeDistribution
+    {intended : setup.intendedModel.BehavioralAssessment}
+    (result : NativeCompilation spec window intended) :
+    ((nativeApp).finish initial horizon scheduler result.compilation.clients none).bind
+        (observation spec window) =
+      (setup.intendedModel.runBehavioral intended.strategy
+        (instructionCount setup.program + 1)).map
+        (intendedReadoutExclusion setup parameter utility excludedPayoff) := by
+  rw [← result.compilation.clients_stateDistribution, PMF.bind_map]
+  exact result.outcomeDistribution_eq
+
+/-- Menu-admissible physical continuations obey the selected assessment's
+incentive inequalities under the local audit, even at unreached decisions. -/
+theorem NativeCompilation.clients_sequentiallyRational
+    {intended : setup.intendedModel.BehavioralAssessment}
+    (result : NativeCompilation spec window intended)
+    (who : Player) (site : (rawGame).InformationSite who) (alternative : (nativeApp).Policy)
+    (covered : (menu).Admissible initial horizon scheduler who alternative) :
+    expect ((result.compilation.assessment.belief who site).bind fun history =>
+      (nativeApp).finish initial horizon scheduler
+        (Function.update result.compilation.clients who alternative) history.1.state)
+      (payoff spec window who) ≤
+    expect ((result.compilation.assessment.belief who site).bind fun history =>
+      (nativeApp).finish initial horizon scheduler result.compilation.clients history.1.state)
+      (payoff spec window who) := by
+  let _ := spec.finiteNature
+  let termination := (menu).bounded initial horizon scheduler
+  have rational := (result.compilation.assessment.isSequentiallyRational_iff_truncated_of_bounded
+    termination.wellFoundedHistories termination _).mp result.equilibrium.1
+  exact (menu).sequentiallyRational_finish initial horizon scheduler result.compilation.assessment
+    result.compilation.clients result.compilation.clients_admissible
+    (fun history other =>
+      congrFun (result.compilation.clients_strategy other) ((rawGame).infoOf other history.trace))
+    (payoff spec window) rational who site alternative covered
 
 variable (delivery : TimedRuntime.Delivery (application setup timeouts leaks))
   (agrees : ∀ {state : (application setup timeouts leaks).ProtocolState},

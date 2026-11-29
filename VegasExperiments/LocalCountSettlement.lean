@@ -42,6 +42,18 @@ structure Window (graph : Vegas.EventGraph Player L) where
   captures : ∀ envelope, captureDelay envelope ≤ captureBound
   delivers : ∀ evidence, reportDelay evidence ≤ reportBound
 
+/-- A bounded route with one tick each for watching packets and sending
+reports. The block after the report cutoff settles the covered traffic. -/
+def Window.oneTick (graph : Vegas.EventGraph Player L)
+    (replayOffsets : Packet graph → List Nat := fun _ => []) : Window graph where
+  captureBound := 1
+  reportBound := 1
+  captureDelay := fun _ => 1
+  replayOffsets := replayOffsets
+  reportDelay := fun _ => 1
+  captures := fun _ => le_rfl
+  delivers := fun _ => le_rfl
+
 def Window.inspectAt (window : Window graph) (closed : Nat) : Nat := closed + window.captureBound
 
 def Window.settleAt (window : Window graph) (closed : Nat) : Nat :=

@@ -15,8 +15,11 @@ public import VegasExperiments.OddsEvensLocalSettlement
 public import VegasExperiments.ArrivalIncentives
 public import VegasExperiments.PendingOpening
 public import VegasExperiments.RetainedQueueBackend
-public import VegasExperiments.RetainedQueueWitness
+public import VegasExperiments.RetainedQueueCompiler
 public import VegasExperiments.BackendComparison
+public import VegasExperiments.OddsEvensRetainedQueue
+public import VegasExperiments.RetainedQueueWitness
+public import VegasExperiments.AuctionRetainedQueue
 
 /-! # Experimental backends
 

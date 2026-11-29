@@ -156,13 +156,14 @@ permits Odd to observe Even's older pending packet at its opening decision
 after both players bind. Whole-deviation gain bounds and pointwise opening
 optimality establish NE and SE with the exact fair typed and cash law. This
 instance uses protected publication slots and an opening-only interface.
-The [full raw backend comparison](../VegasExperiments/BackendComparison.lean)
-checks the periodic backend against a retained queue with routed peer
-gossip and event-specific inclusion. Its checked witness exposes earlier
-pending traffic and adds a legal forwarding choice. Both backends use the
-same raw compiler and retain the same initialized law. Arbitrary
-clock-dependent propagation in the full raw menu remains a separate
-incentive and belief problem.
+The [retained-queue compiler](../VegasExperiments/RetainedQueueCompiler.lean)
+accepts a typed source and polling calendar. Its Odds–Evens witness exposes
+earlier pending traffic and adds a legal forwarding choice. The same
+compiler also serves the bounded private-value auction with retries and
+independent valuation priors. The [backend comparison](../VegasExperiments/BackendComparison.lean)
+uses each backend's own service certificate and the common initialized
+readout law. Arbitrary clock-dependent propagation in the full raw menu
+remains a separate incentive and belief problem.
 
 ### Interfaces between compilation passes
 

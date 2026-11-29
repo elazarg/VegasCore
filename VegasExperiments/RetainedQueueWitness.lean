@@ -2,7 +2,7 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import VegasExperiments.RetainedQueueBackend
+public import VegasExperiments.OddsEvensRetainedQueue
 
 @[expose] public section
 
@@ -14,11 +14,11 @@ namespace VegasExperiments.RetainedQueueWitness
 
 open Vegas Vegas.Examples Vegas.SourceProgram Vegas.EventGraphRuntime Interaction
   GameTheory GameTheory.Protocol GameTheory.Protocol.ExecutionProtocol GameTheory.Math.Probability
-open RetainedQueueBackend (Player graph compiled timeouts horizon initial scheduler roster
+open OddsEvensRetainedQueue (Player graph compiled timeouts horizon initial scheduler calendar
   peerGossip menu)
 open ReactiveApplication
 
-abbrev physical := RetainedQueueBackend.app peerGossip
+abbrev physical := OddsEvensRetainedQueue.app peerGossip
 abbrev raw := (menu peerGossip).protocol initial horizon (scheduler peerGossip)
 
 def malformed (request : EvidenceRequest compiled) : physical.Action :=
@@ -60,7 +60,7 @@ def afterExpiry : physical.Execution :=
     { laterTick with application := (expire timeouts laterTick.application firstEvent).drain }
     (.application (.expire firstEvent))
 
-def oldPacket : RetainedQueueBackend.Packet :=
+def oldPacket : OddsEvensRetainedQueue.Packet :=
   ⟨(false, 0), ⟨.malformed ⟨.bool, false⟩, none, none⟩⟩
 
 def laterCallback : physical.Execution :=
@@ -71,33 +71,33 @@ def laterCallback : physical.Execution :=
 private theorem player_slot_first (past : List physical.EnvironmentEntry)
     (length : past.length = 0) (view : physical.EnvironmentView) :
     scheduler peerGossip past view = PMF.pure (.activate false) := by
-  have planned : (rosterPlan graph roster)[past.length]? =
+  have planned : (rosterPlan graph calendar.poll)[past.length]? =
       some (⟨0, by decide⟩, ServiceInstruction.player false) := by rw [length]; rfl
-  rw [scheduler, rosterScheduler, planned]
+  rw [scheduler, RetainedQueueBackend.scheduler, rosterScheduler, planned]
   rfl
 
 private theorem player_slot_retry (past : List physical.EnvironmentEntry)
     (length : past.length = 1) (view : physical.EnvironmentView) :
     scheduler peerGossip past view = PMF.pure (.activate false) := by
-  have planned : (rosterPlan graph roster)[past.length]? =
+  have planned : (rosterPlan graph calendar.poll)[past.length]? =
       some (⟨0, by decide⟩, ServiceInstruction.player false) := by rw [length]; rfl
-  rw [scheduler, rosterScheduler, planned]
+  rw [scheduler, RetainedQueueBackend.scheduler, rosterScheduler, planned]
   rfl
 
 private theorem player_slot_later (past : List physical.EnvironmentEntry)
     (length : past.length = 5) (view : physical.EnvironmentView) :
     scheduler peerGossip past view = PMF.pure (.activate true) := by
-  have planned : (rosterPlan graph roster)[past.length]? =
+  have planned : (rosterPlan graph calendar.poll)[past.length]? =
       some (⟨1, by decide⟩, ServiceInstruction.player true) := by rw [length]; rfl
-  rw [scheduler, rosterScheduler, planned]
+  rw [scheduler, RetainedQueueBackend.scheduler, rosterScheduler, planned]
   rfl
 
 private theorem lane_wait :
     scheduler peerGossip afterRetry.environmentRecall (afterRetry.observeEnvironment physical) =
       PMF.pure .wait := by
-  have planned : (rosterPlan graph roster)[afterRetry.environmentRecall.length]? =
+  have planned : (rosterPlan graph calendar.poll)[afterRetry.environmentRecall.length]? =
       some (⟨0, by decide⟩, ServiceInstruction.includeLatest firstEvent false) := rfl
-  rw [scheduler, rosterScheduler, planned]
+  rw [scheduler, RetainedQueueBackend.scheduler, rosterScheduler, planned]
   change PMF.pure (reactiveLatest timeouts peerGossip firstEvent false
     (afterRetry.observeEnvironment physical)) = _
   rfl
@@ -105,24 +105,25 @@ private theorem lane_wait :
 private theorem clock_step :
     scheduler peerGossip afterLane.environmentRecall (afterLane.observeEnvironment physical) =
       PMF.pure (.application .advanceClock) := by
-  have planned : (rosterPlan graph roster)[afterLane.environmentRecall.length]? =
+  have planned : (rosterPlan graph calendar.poll)[afterLane.environmentRecall.length]? =
       some (⟨0, by decide⟩, ServiceInstruction.tick) := rfl
-  rw [scheduler, rosterScheduler, planned]
-  have incomplete : ¬ rosterBlockCompleted graph peerGossip roster afterLane.environmentRecall
-      (afterLane.observeEnvironment physical) ⟨0, by decide⟩ := by
+  rw [scheduler, RetainedQueueBackend.scheduler, rosterScheduler, planned]
+  have incomplete : ¬ rosterBlockCompleted graph peerGossip calendar.poll
+      afterLane.environmentRecall (afterLane.observeEnvironment physical) ⟨0, by decide⟩ := by
     change ¬ (⟨0, by decide⟩ : compiled.EventId) ∈ ([] : List compiled.EventId)
     exact List.not_mem_nil
-  change PMF.pure (if rosterBlockCompleted graph peerGossip roster afterLane.environmentRecall
-      (afterLane.observeEnvironment physical) ⟨0, by decide⟩ then (.wait : physical.Command)
+  change PMF.pure (if rosterBlockCompleted graph peerGossip calendar.poll
+      afterLane.environmentRecall (afterLane.observeEnvironment physical) ⟨0, by decide⟩ then
+        (.wait : physical.Command)
       else .application .advanceClock) = _
   rw [ite_eq_right incomplete]
 
 private theorem scheduled_expiry :
     scheduler peerGossip laterTick.environmentRecall (laterTick.observeEnvironment physical) =
       PMF.pure (.application (.expire firstEvent)) := by
-  have planned : (rosterPlan graph roster)[laterTick.environmentRecall.length]? =
+  have planned : (rosterPlan graph calendar.poll)[laterTick.environmentRecall.length]? =
       some (⟨0, by decide⟩, ServiceInstruction.expire firstEvent) := rfl
-  rw [scheduler, rosterScheduler, planned]
+  rw [scheduler, RetainedQueueBackend.scheduler, rosterScheduler, planned]
   rfl
 
 def environmentTrace {remaining : Nat} {before next : physical.Execution}
@@ -166,8 +167,8 @@ def playerTrace {remaining : Nat} {before : physical.Execution} (who : Player)
   simp [joint]
 
 private theorem initial_pure : initial = PMF.pure initialState := by
-  rw [RetainedQueueBackend.initial_eq]
-  simp [rosterInitialDistribution, RetainedQueueBackend.inputs, initialState, OddsEvens.setup,
+  rw [OddsEvensRetainedQueue.initial_eq]
+  simp [rosterInitialDistribution, OddsEvensRetainedQueue.inputs, initialState, OddsEvens.setup,
     PMF.pure_map]
 
 private def startTrace : (raw).Trace (some ⟨horizon, none, beginning⟩) := by
@@ -182,7 +183,7 @@ private def startTrace : (raw).Trace (some ⟨horizon, none, beginning⟩) := by
 private theorem malformed_allowed :
     malformed .none ∈ (menu peerGossip).actions false (firstCallback.logs false)
       (firstCallback.observe physical false) := by
-  unfold RetainedQueueBackend.menu MessageBounds.rawMenu
+  unfold OddsEvensRetainedQueue.menu MessageBounds.rawMenu
   rw [ResponseMenu.fromSubmissions_mem]
   change WitnessedSubmission.mk _ .none ∈ OddsEvens.bounds.submissions _
   rw [MessageBounds.submissions_mem]
@@ -191,7 +192,7 @@ private theorem malformed_allowed :
 private theorem silent_allowed (execution : physical.Execution) (who : Player) :
     ⟨none⟩ ∈ (menu peerGossip).actions who (execution.logs who)
       (execution.observe physical who) := by
-  unfold RetainedQueueBackend.menu MessageBounds.rawMenu
+  unfold OddsEvensRetainedQueue.menu MessageBounds.rawMenu
   rw [ResponseMenu.fromSubmissions_mem]
   trivial
 
@@ -240,7 +241,7 @@ theorem witnessedTrace : Nonempty ((raw).Trace (some ⟨horizon - 6, some true, 
     expiry_moves
   exact environmentTrace expired (.activate true) (player_slot_later _ rfl _)
     (activation_support afterExpiry true {oldPacket.id} (by
-      unfold RetainedQueueBackend.peerGossip RetainedQueueBackend.gossip
+      unfold peerGossip RetainedQueueBackend.peerGossip RetainedQueueBackend.gossip
       congr 1))
 
 /-- At reception the envelope is older than the originating block, remains
@@ -258,7 +259,7 @@ theorem delayed_forwarding :
     (expiry.trans (Nat.add_zero _)).trans tick
   refine ⟨by omega, ?_, ?_⟩
   · exact List.mem_singleton.mpr rfl
-  · unfold RetainedQueueBackend.menu MessageBounds.rawMenu
+  · unfold OddsEvensRetainedQueue.menu MessageBounds.rawMenu
     rw [ResponseMenu.fromSubmissions_mem]
     change WitnessedSubmission.mk _ (.forward oldPacket.id) ∈ OddsEvens.bounds.submissions _
     rw [MessageBounds.submissions_mem]
@@ -274,12 +275,12 @@ theorem forwarding_requires_reception :
     malformed (.forward oldPacket.id) ∉ (menu peerGossip).actions true
       (unseen.logs true) (unseen.observe physical true) := by
   dsimp only
-  unfold RetainedQueueBackend.menu MessageBounds.rawMenu
+  unfold OddsEvensRetainedQueue.menu MessageBounds.rawMenu
   rw [ResponseMenu.fromSubmissions_mem]
   change WitnessedSubmission.mk _ (.forward oldPacket.id) ∉ OddsEvens.bounds.submissions _
   rw [MessageBounds.submissions_mem]
   rintro ⟨_, ⟨packet, present, _⟩⟩
-  change packet ∈ ([] : List RetainedQueueBackend.Packet) at present
+  change packet ∈ ([] : List OddsEvensRetainedQueue.Packet) at present
   exact List.not_mem_nil present
 
 end VegasExperiments.RetainedQueueWitness

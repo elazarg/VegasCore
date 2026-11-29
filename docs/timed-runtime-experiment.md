@@ -124,16 +124,27 @@ Admission, malformed traffic and raw-menu forwarding belong to the
 separate audited runtime above. Strategic relays that change
 pre-binding information require new deviation comparisons.
 
-## Comparing full raw backends
+## Compiling to the retained queue
 
-The [retained-queue backend](../VegasExperiments/RetainedQueueBackend.lean)
-runs the same compiled graph and bounded raw catalogue as the main periodic
-backend. Its builder reserves a lane for each event and author and chooses
-the latest eligible packet in that lane. The selection is determined by the
-delivered lane and the published IDs. Unaddressed traffic stays pending
-across events and clock advances. Clients can attempt malformed submissions,
-retry, and forward evidence they have received. The ledger's source and
-response syntax, candidate limits, and count rule are shared.
+[RetainedQueueBackend.compile](../VegasExperiments/RetainedQueueCompiler.lean)
+takes a typed source setup, a polling calendar, a finite observation law,
+source requirements, a prior certificate, a settlement window and a
+proved source assessment. The source requirements cover the wire catalogue,
+candidate capacity, well-formedness, exit payoffs and bounds on ordinary
+utilities. The adapter uses the supplied source graph, proves the service
+guarantees for arbitrary legal raw responses and derives the deposit from
+the payoff bounds. It returns the selected bounded raw assessment and
+decoded physical clients, with SE, Nash and exact typed and cash laws under
+local settlement. The decoded clients also satisfy continuation incentive
+bounds against each admissible physical replacement under the same audit.
+
+The [backend](../VegasExperiments/RetainedQueueBackend.lean) reserves a
+lane for each event and author. Inclusion selects the latest eligible
+packet from the delivered lane and consults published IDs. Unaddressed
+traffic stays pending across events and clock advances. The full raw menu
+allows malformed submissions, retries, and forwarding of received evidence.
+A calendar can supply specific polling lists or use the shared owner
+calendar with a chosen number of retries.
 
 The [checked raw history](../VegasExperiments/RetainedQueueWitness.lean)
 starts with a malformed packet emitted during Even's first binding block.
@@ -143,21 +154,23 @@ its ID in a legal forwarding response. The same response is unavailable
 at the callback with an empty delivery. This change is in the actual
 response menu, including on a legal history outside prescribed play.
 
-The [backend comparison](../VegasExperiments/BackendComparison.lean)
-takes separate compiler specifications over a common source. Each backend
-proves its own opportunities, protected inclusions, and completion on raw
-histories. The same compiler supplies SE for each, including its own
-beliefs and off-path responses, and the resulting initialized typed and
-cash laws agree. The concrete comparison uses the main periodic backend
-with its thinned audit and the retained queue with local settlement.
-It proves Nash on the same profiles and equality of the executable
-program-payment law for the decoded physical clients. The settlement adapter compares
-verdicts from authored traffic at the end of play. The equilibrium proof
-uses each backend's own decision histories and policies.
+## Compiler consumers and backend comparison
 
-The retained queue models directed delivery at callbacks and assumes
-addressed packets arrive at their protected lane by its inclusion slot.
-It does not assign arbitrary clock-dependent propagation laws to the
-full raw menu. Extending the comparison to such laws requires lifting
-the source incentive and belief arguments to the added history-dependent
-observations.
+[Odds–Evens](../VegasExperiments/OddsEvensRetainedQueue.lean) supplies a
+polling calendar with a designated first binder and repeated callbacks.
+Its periodic and retained compilations agree on the joint typed and cash
+law and on executable payments of the decoded clients.
+
+The [bounded private-value auction](../VegasExperiments/AuctionRetainedQueue.lean)
+uses the same entry point with a finite bid catalogue, private valuation
+types, and one retry per owner. For every independent valuation prior,
+the decoded retained clients produce the exact truthful typed result and
+bidder-surplus law. The periodic and retained clients also agree on
+executable payments for the uniform prior.
+
+The [backend comparison](../VegasExperiments/BackendComparison.lean)
+relates separately certified backends over a common source. Each compiler
+uses its own histories, legal deviations and beliefs. The retained queue
+assumes directed delivery at callbacks and protected arrival to an event
+lane by its inclusion slot. Arbitrary clock-dependent propagation in
+the full raw menu requires a separate incentive and belief argument.

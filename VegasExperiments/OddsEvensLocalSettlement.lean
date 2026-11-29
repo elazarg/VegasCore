@@ -27,8 +27,7 @@ charge of 200, from a collection probability of one quarter and deposit 800. -/
 theorem deposit_eq (delay : PlayerDelay) (who : OddsEvens.Player) :
     AuditedTimedCompilation.deposit (specification delay) who = 200 := by
   norm_num [AuditedTimedCompilation.deposit, OddsEvensTimed.specification,
-    OddsEvensBlockService.specification, OddsEvensBlockService.specificationFor,
-    OddsEvensRaw.halfRate]
+    OddsEvensBlockService.specification, OddsEvensRaw.halfRate]
 
 variable (delay : PlayerDelay) (route : OddsEvens.Player → (app delay).TrafficRecord → Nat)
   (sameBlock : ∀ who record, route who record = 0 ↔ delay who record.envelope = 0)
@@ -69,17 +68,6 @@ theorem preserves
   AuditedTimedCompilation.preserves (specification delay) window (delivery) (agree)
     intended sourceEquilibrium
 
-/-- Traffic and reports each travel for one tick. Two replay paths add copies
-with the original packet identity, and the following block settles reports. -/
-def oneTickWindow : Window where
-  captureBound := 1
-  reportBound := 1
-  captureDelay := fun _ => 1
-  replayOffsets := fun _ => [1, 2]
-  reportDelay := fun _ => 1
-  captures := fun _ => le_rfl
-  delivers := fun _ => le_rfl
-
 /-- A recipient's delayed route takes one tick in even emission blocks
 and two in odd emission blocks. Immediate routes deliver in either block. -/
 def alternatingRoute (delay : PlayerDelay) (who : OddsEvens.Player)
@@ -96,13 +84,15 @@ section Fair
 
 variable (delay : PlayerDelay)
 
+local notation "settlement" => LocalCountSettlement.Window.oneTick OddsEvens.compiled
+  (fun _ => [1, 2])
 local notation "alternating" => routedDelivery delay (alternatingRoute delay)
 local notation "alternating_agree" => routed_step_agreement delay (alternatingRoute delay)
   (alternating_sameBlock delay)
 local notation "actual" => TimedRuntime.information (app delay) (alternating) initial horizon
   (scheduler delay) (menu delay)
-local notation "cash" => AuditedTimedCompilation.payoff (specification delay) oneTickWindow
-local notation "result" => AuditedTimedCompilation.observation (specification delay) oneTickWindow
+local notation "cash" => AuditedTimedCompilation.payoff (specification delay) (settlement)
+local notation "result" => AuditedTimedCompilation.observation (specification delay) (settlement)
 
 /-- A concrete clock-dependent network and settlement window realize both
 equilibrium notions and the exact fair joint law. -/
@@ -119,7 +109,7 @@ theorem fair_equilibrium :
       ((actual).runBehavioral target.strategy fuel).bind
         (fun history => (result) history.state) = OddsEvens.uniformJointDistribution := by
   obtain ⟨target, sequential, nash, law⟩ :=
-    preserves delay (alternatingRoute delay) (alternating_sameBlock delay) oneTickWindow
+    preserves delay (alternatingRoute delay) (alternating_sameBlock delay) (settlement)
       OddsEvens.uniformAssessment OddsEvens.uniformAssessment_equilibrium
   exact ⟨target, sequential, nash, law.trans OddsEvens.uniform_source_joint_distribution⟩
 
