@@ -156,6 +156,14 @@ a move at each public tick. Its independent target laws permit correlated
 arrivals, relay effects, and omitted blocks. The [target model](target-ledger-model.md)
 states the service hypotheses and links the checked omission and
 information obstructions.
+[TickLedgerCompiler](../VegasExperiments/TickLedgerCompiler.lean) uses the
+typed graph's call handler and expiry rules in this protocol and compiles
+source clients with retry recall. [TickLedgerPublication](../VegasExperiments/TickLedgerPublication.lean)
+computes the retained execution mass under additional block omissions for
+every behavioral policy. [TickLedgerSourceSafety](../VegasExperiments/TickLedgerSourceSafety.lean)
+checks source-input provenance for every legal history. The
+[bounded-payoff SE proof](../GameTheoryExtensions/Analysis/Protocol/BoundedSequentialIncentives.lean)
+can use Nash and optimality at unreached sites on infinite history carriers.
 [OrderedLedgerCompiler](../VegasExperiments/OrderedLedgerCompiler.lean)
 compiles typed source assessments to a driver that executes the reserved
 deliveries and local builder cutoff. It derives the abstraction at

@@ -32,6 +32,9 @@ Admission assigns a fresh author-local serial and records the send tick
 separately from the wire envelope, which carries the fee label and body.
 A forwarded copy keeps the original envelope. Each recipient can see its
 own receipt ticks. The admission record implements the abstract identity check.
+A submission can carry a private input to an admission codec. Transport,
+builders, and watchers receive the encoded wire body. A codec that changes
+application state must justify which changes are private and who can make them.
 A deployment needs to justify which authenticated evidence realizes it.
 The global state is available to the semantics and proofs. Node views
 are projections of it. Only an optional post-close archive publication
@@ -87,35 +90,66 @@ used by the proof, including deviations. Each is a distinct obligation.
 
 ## What a compilation proof needs
 
+The [typed tick compiler](../VegasExperiments/TickLedgerCompiler.lean)
+compiles the sequential source event graph into canonical call validation,
+deadline expiry, and automatic source sampling. It installs local clients
+from an intended behavioral profile. At the first ready observation a
+client draws its move once. Further submissions for that event reuse the
+same private value. The checked admission codec uses ideal opaque
+commitments and issues a readiness credential only at emission. The
+contract accepts only player calls and uses on-chain forfeiture. The
+generic tick model also admits application-defined watcher reports. On
+every legal raw history, the resulting configuration is reachable by the
+typed graph from a supported source input. This semantic safety property
+includes invalid calls, expiry, and missed slots.
+[Source execution safety](../VegasExperiments/TickLedgerSourceSafety.lean).
+
 The [protected ordered compiler](../VegasExperiments/OrderedLedgerCompiler.lean)
 already certifies bounded decision windows with reserved delivery and
 inclusion. Its proof uses the legal raw histories of that service. The
 tick ledger's independent protocol adds a decision every tick and admits
 missed arrivals, omissions, and strategically useful rebroadcasts. A proof
-for the tick ledger needs an honest execution comparison, a comparison
-for each complete unilateral replacement, and a belief and continuation
-argument for SE on its own information sets. The exact tick theorem is
-open. The raw fee and body menus can be infinite. Applying a finite-game
-consistency theorem needs a justified finite abstraction or a restriction
-on the actual menus. Existing exact proofs use prior and information
-hypotheses in addition to service guarantees. The one-opportunity branch applies only
+for the tick ledger needs an honest execution comparison and one-sided
+payoff coverage for each complete unilateral replacement. The
+[preservation interface](../VegasExperiments/TickLedgerPreservation.lean)
+uses these facts to certify the actual compiled profile and report its
+readout error. Exact Nash uses zero error in both comparisons. Exact SE
+additionally needs a consistent assessment and continuation optimality
+at its zero-mass sites. The bounded-payoff proof allows an infinite fee
+or body menu. A general operational result discharging the baseline
+source-to-tick comparison and constructing the assessment remains open.
+Existing exact proofs use prior and information hypotheses in addition
+to service guarantees. The one-opportunity branch applies only
 when there is one information-dependent opportunity, including any ability
 to wait or observe before submitting. A limit on accepted transactions
 alone supplies no such restriction.
 
-For the checked approximate Nash transfer with finite outcome carriers,
-suppose the intended source has Nash error `ε₀`,
+For the checked approximate Nash transfer, suppose the intended source has Nash error `ε₀`,
 the actual payoffs have width at most `W`, and the common honest readout
 laws are within total variation `D_h`. If every unilateral target policy
 can be matched with a source replacement whose readout law is within
 `D_d`, the checked transfer gives error `ε₀ + W (D_h + D_d)`. Deriving
 `D_h` and `D_d` requires coupling whole executions under those policies.
+The typed tick theorem can take a one-sided deviation payoff error `G_d`
+directly, giving `ε₀ + W D_h + G_d`. This allows intentional forfeits and
+invalid calls to produce outcomes outside the intended source law.
 Per-call failure rates need conditioning on the histories actually reached,
 and repeated chances for failure accumulate. A small unconditional drop
 rate supplies no uniform conditional gain bound for SE. The checked
 two-signal comparison has root gain equal to the rare-signal probability
-and conditional gain equal to one. [Nash transfer](../GameTheoryExtensions/Analysis/UtilityComparison.lean)
+and conditional gain equal to one. At reached sites with consistent
+beliefs, the checked bound is root Nash error divided by site reach mass.
+[Nash transfer](../GameTheoryExtensions/Analysis/UtilityComparison.lean)
+· [Conditional gains](../GameTheoryExtensions/Analysis/Protocol/BoundedSequentialIncentives.lean)
 · [Rare observation](../VegasExperiments/TickLedgerWitnesses.lean).
+
+The [publication loss theorem](../VegasExperiments/TickLedgerPublication.lean)
+computes one such bound for any tick service. If the proposal is
+independently omitted with additional probability `p < 1` at each tick,
+the target retains at least `(1 - p)^n` of every reference trace through
+`n` transitions. Thus every policy's final readout moves by at most
+`1 - (1 - p)^n` in total variation. The same result applies to
+deviations whose later fees, retries, and relays react to a missed block.
 
 ## Checked impossibility boundaries
 

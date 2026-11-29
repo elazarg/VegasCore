@@ -35,9 +35,9 @@ structure Admission (Player Watcher Body : Type) where
   sentAt : Nat
   envelope : Envelope Player Watcher Body
 
-inductive Request (Player Watcher Body : Type) where
+inductive Request (Player Watcher Input : Type) where
   | wait
-  | send (fee : Nat) (body : Body)
+  | send (fee : Nat) (input : Input)
   | relay (id : Id Player Watcher)
 
 /-- A relay records the physical request under its original identifier. -/
@@ -96,7 +96,7 @@ def TransportView.metadata {Player Builder Watcher Body : Type}
 abbrev Transport (Player Builder Watcher Body : Type) :=
   TransportView Player Builder Watcher Body → PMF (List (Delivery Player Builder Watcher))
 
-variable {Player Builder Watcher Body App : Type}
+variable {Player Builder Watcher Input Body App : Type}
 
 /-- Content blindness restricts the network's inputs. Emission, fees and
 relay timing can still convey information chosen by the players. -/
@@ -129,7 +129,7 @@ structure WatcherView (Player Builder Watcher Body : Type) where
 
 /-- A block may be absent even after a builder selects a proposal. Transport,
 selection and canonical publication have separate probability laws. -/
-structure Service (Player Builder Watcher Body : Type) where
+structure Service (Player Builder Watcher Input Body : Type) where
   close : Nat
   settle : Nat
   archiveRelease : Option Nat
@@ -139,12 +139,16 @@ structure Service (Player Builder Watcher Body : Type) where
   select : Builder → BuilderView Player Builder Watcher Body → PMF (List (Id Player Watcher))
   publishes : Builder → Nat → List (Block Player Builder Watcher Body) →
     List (Envelope Player Watcher Body) → PMF Bool
-  watch : Watcher → WatcherView Player Builder Watcher Body → PMF (Request Player Watcher Body)
+  watch : Watcher → WatcherView Player Builder Watcher Body → PMF (Request Player Watcher Input)
 
 /-- The application processes published envelopes, then advances deadlines.
 The body can include a typed application call or an audit report. -/
-structure Contract (Player Watcher Body App : Type) where
+abbrev AdmissionCodec (Player Watcher Input Body App : Type) :=
+  App → Author Player Watcher → List (Envelope Player Watcher Body) → Input → App × Body
+
+structure Contract (Player Watcher Input Body App : Type) where
   initial : PMF App
+  encode : AdmissionCodec Player Watcher Input Body App
   accept : Nat → App → Envelope Player Watcher Body → Option App
   advance : Nat → App → PMF App
 
@@ -188,13 +192,16 @@ def State.networkView (state : State Player Builder Watcher Body App) :
 /-- Authors may request a fresh submission on every tick. Invalid relay
 requests stutter. Admission authenticates the identity by construction. -/
 def State.request (state : State Player Builder Watcher Body App) (close : Nat)
-    (release : Option Nat) (who : Author Player Watcher) :
-    Request Player Watcher Body → State Player Builder Watcher Body App
+    (release : Option Nat) (encode : AdmissionCodec Player Watcher Input Body App)
+    (who : Author Player Watcher) :
+    Request Player Watcher Input → State Player Builder Watcher Body App
   | .wait => state
-  | .send fee body =>
+  | .send fee input =>
+      let (app, body) := encode state.app who (state.known who) input
       let serial := state.serial who
       let id := (who, serial)
       { state with
+        app := app
         admissions := state.admissions ++ [⟨state.clock, ⟨id, ⟨fee, body⟩⟩⟩]
         serial := fun author => if author = who then serial + 1 else state.serial author
         offers := state.offers ++ [⟨state.clock, who, id, false⟩] }
@@ -239,13 +246,14 @@ theorem State.proposal_mem_local (state : State Player Builder Watcher Body App)
 
 omit [DecidableEq Builder] in
 theorem State.relay_preserves_identity (state : State Player Builder Watcher Body App) (close : Nat)
-    (release : Option Nat) (who : Author Player Watcher) (id : Id Player Watcher) :
-    (state.request close release who (.relay id)).admissions = state.admissions ∧
-      (state.request close release who (.relay id)).serial = state.serial := by
+    (release : Option Nat) (encode : AdmissionCodec Player Watcher Input Body App)
+    (who : Author Player Watcher) (id : Id Player Watcher) :
+    (state.request close release encode who (.relay id)).admissions = state.admissions ∧
+      (state.request close release encode who (.relay id)).serial = state.serial := by
   simp only [State.request]
   split <;> exact ⟨rfl, rfl⟩
 
-def applyBlock (contract : Contract Player Watcher Body App) (clock : Nat)
+def applyBlock (contract : Contract Player Watcher Input Body App) (clock : Nat)
     (value : App) (packets : List (Envelope Player Watcher Body)) :
     App × List (Receipt Player Watcher) :=
   packets.foldl (fun (app, receipts) packet =>
@@ -253,32 +261,35 @@ def applyBlock (contract : Contract Player Watcher Body App) (clock : Nat)
     (next.getD app, receipts ++ [⟨packet.id, next.isSome⟩])) (value, [])
 
 def State.publish (state : State Player Builder Watcher Body App)
-    (contract : Contract Player Watcher Body App) (builder : Builder)
+    (contract : Contract Player Watcher Input Body App) (builder : Builder)
     (packets : List (Envelope Player Watcher Body)) : State Player Builder Watcher Body App :=
   let (app, receipts) := applyBlock contract state.clock state.app packets
   { state with app, chain := state.chain ++ [⟨state.clock, builder, packets, receipts⟩] }
 
 variable [Fintype Player] [Fintype Watcher]
 
-def Service.submit (service : Service Player Builder Watcher Body)
-    (state : State Player Builder Watcher Body App) (joint : Player → Request Player Watcher Body) :
+def Service.submit (service : Service Player Builder Watcher Input Body)
+    (encode : AdmissionCodec Player Watcher Input Body App)
+    (state : State Player Builder Watcher Body App)
+    (joint : Player → Request Player Watcher Input) :
     PMF (State Player Builder Watcher Body App) :=
   let sent := (Finset.univ : Finset Player).toList.foldl
-    (fun current who => current.request service.close service.archiveRelease (.inl who) (joint who))
-      state
+    (fun current who =>
+      current.request service.close service.archiveRelease encode (.inl who) (joint who)) state
   (Finset.univ : Finset Watcher).toList.foldl (fun law who => law.bind fun current =>
     (service.watch who (state.watcherView service.close service.archiveRelease who)).map
-      (current.request service.close service.archiveRelease (.inr who)))
+      (current.request service.close service.archiveRelease encode (.inr who)))
     (PMF.pure sent)
 
 /-- One public tick. Requests use the previous views, the transport samples
 a joint arrival batch, and a local proposal can be dropped. An omitted
 slot advances application time just like a published slot. -/
-def resolveSlot (service : Service Player Builder Watcher Body)
-    (contract : Contract Player Watcher Body App)
-    (state : State Player Builder Watcher Body App) (joint : Player → Request Player Watcher Body) :
+def resolveSlot (service : Service Player Builder Watcher Input Body)
+    (contract : Contract Player Watcher Input Body App)
+    (state : State Player Builder Watcher Body App)
+    (joint : Player → Request Player Watcher Input) :
     PMF (State Player Builder Watcher Body App) :=
-  (service.submit state joint).bind fun submitted =>
+  (service.submit contract.encode state joint).bind fun submitted =>
   (service.transport submitted.networkView).bind fun batch =>
   let delivered := batch.foldl State.deliver submitted
   (service.proposer delivered.clock delivered.chain).bind fun builder =>
@@ -287,17 +298,18 @@ def resolveSlot (service : Service Player Builder Watcher Body)
   (service.publishes builder delivered.clock delivered.chain packets).map fun published =>
     if published then delivered.publish contract builder packets else delivered
 
-def tick (service : Service Player Builder Watcher Body)
-    (contract : Contract Player Watcher Body App) (state : State Player Builder Watcher Body App)
-    (joint : Player → Request Player Watcher Body) : PMF (State Player Builder Watcher Body App) :=
+def tick (service : Service Player Builder Watcher Input Body)
+    (contract : Contract Player Watcher Input Body App)
+    (state : State Player Builder Watcher Body App)
+    (joint : Player → Request Player Watcher Input) : PMF (State Player Builder Watcher Body App) :=
   (resolveSlot service contract state joint).bind fun closed =>
     (contract.advance (state.clock + 1) closed.app).map fun app =>
       { closed with app, clock := state.clock + 1 }
 
-theorem tick_clock (service : Service Player Builder Watcher Body)
-    (contract : Contract Player Watcher Body App)
+theorem tick_clock (service : Service Player Builder Watcher Input Body)
+    (contract : Contract Player Watcher Input Body App)
     (state next : State Player Builder Watcher Body App)
-    (joint : Player → Request Player Watcher Body)
+    (joint : Player → Request Player Watcher Input)
     (reached : next ∈ (tick service contract state joint).support) :
     next.clock = state.clock + 1 := by
   obtain ⟨_, _, realized⟩ := (PMF.mem_support_bind_iff _ _ _).mp reached

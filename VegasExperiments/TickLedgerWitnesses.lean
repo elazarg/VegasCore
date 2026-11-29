@@ -22,11 +22,13 @@ abbrev World := State Bool Unit Unit Bool Unit
 
 def opening : Id Bool Unit := (.inl true, 0)
 
-def sent : World := (State.start ()).request 2 none (.inl true) (.send 0 true)
+def encode : AdmissionCodec Bool Unit Bool Bool Unit := fun app _ _ input => (app, input)
+
+def sent : World := (State.start ()).request 2 none encode (.inl true) (.send 0 true)
 
 def seen : World := sent.deliver (.player false, opening)
 
-def forwarded : World := seen.request 2 none (.inl false) (.relay opening)
+def forwarded : World := seen.request 2 none encode (.inl false) (.relay opening)
 
 /-- A copy goes to the builder only after the peer who received it forwards
 it. The network rule itself never inspects the body. -/
@@ -41,7 +43,7 @@ theorem relay_changes_delivery :
   refine ⟨Transport.ofMetadata_contentBlind _, ?_, ?_, ?_⟩
   · rfl
   · rfl
-  · exact (seen.relay_preserves_identity 2 none (.inl false) opening).1
+  · exact (seen.relay_preserves_identity 2 none encode (.inl false) opening).1
 
 /-- The receiver can already cite the opening while this builder cannot
 include it, even when it nominates the correct identifier. -/

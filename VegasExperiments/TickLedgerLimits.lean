@@ -16,17 +16,18 @@ namespace VegasExperiments.TickLedger
 open GameTheory GameTheory.Protocol GameTheory.Protocol.ExecutionProtocol
   GameTheory.Math.Probability
 
-variable {Player Builder Watcher Body App : Type} [DecidableEq Player] [DecidableEq Builder]
+variable {Player Builder Watcher Input Body App : Type} [DecidableEq Player] [DecidableEq Builder]
   [DecidableEq Watcher] [Fintype Player] [Fintype Watcher]
 
 local notation "World" => State Player Builder Watcher Body App
-local notation "ClientMove" => Request Player Watcher Body
+local notation "ClientMove" => Request Player Watcher Input
 local notation "Chain" => List (Block Player Builder Watcher Body)
 
 omit [DecidableEq Builder] [Fintype Player] [Fintype Watcher] in
 private theorem request_chain (state : World) (close : Nat) (archiveRelease : Option Nat)
+    (encode : AdmissionCodec Player Watcher Input Body App)
     (who : Author Player Watcher) (request : ClientMove) :
-    (state.request close archiveRelease who request).chain = state.chain := by
+    (state.request close archiveRelease encode who request).chain = state.chain := by
   cases request with
   | wait | send => rfl
   | relay =>
@@ -43,22 +44,24 @@ private theorem deliver_chain (state : World) (delivery : Delivery Player Builde
 
 omit [DecidableEq Builder] [Fintype Player] [Fintype Watcher] in
 private theorem fold_submissions_chain (close : Nat) (archiveRelease : Option Nat)
+    (encode : AdmissionCodec Player Watcher Input Body App)
     (joint : Player → ClientMove) (players : List Player) (state : World) :
     (players.foldl (fun state who =>
-      state.request close archiveRelease (.inl who) (joint who)) state).chain = state.chain := by
+      state.request close archiveRelease encode (.inl who) (joint who)) state).chain =
+      state.chain := by
   induction players generalizing state with
   | nil => rfl
   | cons who rest ih =>
       rw [List.foldl_cons, ih, request_chain]
 
 omit [Fintype Player] [Fintype Watcher] in
-private theorem fold_watchers_chain (service : Service Player Builder Watcher Body)
-    (initial : World)
+private theorem fold_watchers_chain (service : Service Player Builder Watcher Input Body)
+    (encode : AdmissionCodec Player Watcher Input Body App) (initial : World)
     (watchers : List Watcher) (law : PMF World) (preserved : ∀ world ∈ law.support,
       world.chain = initial.chain)
     (next : World) (reached : next ∈ (watchers.foldl (fun law who => law.bind fun current =>
       (service.watch who (initial.watcherView service.close service.archiveRelease who)).map
-        (current.request service.close service.archiveRelease (.inr who))) law).support) :
+        (current.request service.close service.archiveRelease encode (.inr who))) law).support) :
     next.chain = initial.chain := by
   induction watchers generalizing law with
   | nil => exact preserved _ reached
@@ -66,17 +69,18 @@ private theorem fold_watchers_chain (service : Service Player Builder Watcher Bo
       refine ih _ (fun world moved => ?_) reached
       obtain ⟨current, supported, realized⟩ := (PMF.mem_support_bind_iff _ _ _).mp moved
       obtain ⟨_, _, rfl⟩ := (PMF.mem_support_map_iff _ _ _).mp realized
-      exact (request_chain _ _ _ _ _).trans (preserved current supported)
+      exact (request_chain _ _ _ _ _ _).trans (preserved current supported)
 
-private theorem submit_chain (service : Service Player Builder Watcher Body) (state : World)
+private theorem submit_chain (service : Service Player Builder Watcher Input Body)
+    (encode : AdmissionCodec Player Watcher Input Body App) (state : World)
     (joint : Player → ClientMove) (next : World)
-    (reached : next ∈ (service.submit state joint).support) :
+    (reached : next ∈ (service.submit encode state joint).support) :
     next.chain = state.chain := by
   unfold Service.submit at reached
-  apply fold_watchers_chain service state _ _ _ next reached
+  apply fold_watchers_chain service encode state _ _ _ next reached
   intro submitted supported
   cases (PMF.mem_support_pure_iff _ _).mp supported
-  exact fold_submissions_chain service.close service.archiveRelease joint _ state
+  exact fold_submissions_chain service.close service.archiveRelease encode joint _ state
 
 omit [Fintype Player] [Fintype Watcher] in
 private theorem fold_arrivals_chain (state : World)
@@ -88,15 +92,16 @@ private theorem fold_arrivals_chain (state : World)
 
 /-- At each possible proposal a slot can still go unpublished. The law of
 the drop may depend on the entire public chain and the proposal. -/
-def Service.CanDrop (service : Service Player Builder Watcher Body) : Prop :=
+def Service.CanDrop (service : Service Player Builder Watcher Input Body) : Prop :=
   ∀ builder clock chain proposed, false ∈ (service.publishes builder clock chain proposed).support
 
 /-- Empty selection is possible even with local copies of every submitted call. -/
-def Service.CanSelectEmpty (service : Service Player Builder Watcher Body) : Prop :=
+def Service.CanSelectEmpty (service : Service Player Builder Watcher Input Body) : Prop :=
   ∀ builder view, [] ∈ (service.select builder view).support
 
-private theorem tick_can_keep (service : Service Player Builder Watcher Body)
-    (contract : Contract Player Watcher Body App) (state : World) (joint : Player → ClientMove)
+private theorem tick_can_keep (service : Service Player Builder Watcher Input Body)
+    (contract : Contract Player Watcher Input Body App) (state : World)
+    (joint : Player → ClientMove)
     (invariant : Chain → Prop) (holds : invariant state.chain)
     (canKeep : ∀ delivered : World, ∀ builder, invariant delivered.chain →
       ∃ ids ∈ (service.select builder (delivered.builderView builder)).support,
@@ -106,12 +111,13 @@ private theorem tick_can_keep (service : Service Player Builder Watcher Body)
             (delivered.publish contract builder
               (delivered.proposal builder service.capacity ids)).chain else delivered.chain)) :
     ∃ next ∈ (tick service contract state joint).support, invariant next.chain := by
-  obtain ⟨submitted, sent⟩ := (service.submit state joint).support_nonempty
+  obtain ⟨submitted, sent⟩ := (service.submit contract.encode state joint).support_nonempty
   obtain ⟨batch, routed⟩ := (service.transport submitted.networkView).support_nonempty
   let delivered := batch.foldl State.deliver submitted
   obtain ⟨builder, chosen⟩ := (service.proposer delivered.clock delivered.chain).support_nonempty
   have chain : delivered.chain = state.chain :=
-    (fold_arrivals_chain submitted batch).trans (submit_chain service state joint _ sent)
+    (fold_arrivals_chain submitted batch).trans
+      (submit_chain service contract.encode state joint _ sent)
   obtain ⟨ids, selected, published, publication, kept⟩ :=
     canKeep delivered builder (chain.symm ▸ holds)
   let closed := if published then delivered.publish contract builder
@@ -129,8 +135,8 @@ private theorem tick_can_keep (service : Service Player Builder Watcher Body)
       (PMF.mem_support_map_iff _ _ _).mpr ⟨app, reached, rfl⟩⟩
   · cases published <;> exact kept
 
-theorem tick_can_omit (service : Service Player Builder Watcher Body)
-    (contract : Contract Player Watcher Body App) (drops : service.CanDrop) (state : World)
+theorem tick_can_omit (service : Service Player Builder Watcher Input Body)
+    (contract : Contract Player Watcher Input Body App) (drops : service.CanDrop) (state : World)
     (joint : Player → ClientMove) :
     ∃ next ∈ (tick service contract state joint).support, next.chain = state.chain := by
   apply tick_can_keep service contract state joint (· = state.chain) rfl
@@ -139,8 +145,8 @@ theorem tick_can_omit (service : Service Player Builder Watcher Body)
     (service.select builder (delivered.builderView builder)).support_nonempty
   exact ⟨ids, selected, false, drops _ _ _ _, same⟩
 
-variable (service : Service Player Builder Watcher Body)
-  (contract : Contract Player Watcher Body App)
+variable (service : Service Player Builder Watcher Input Body)
+  (contract : Contract Player Watcher Input Body App)
 
 abbrev chainAt (state : (protocol service contract).State) : Chain := state.elim [] State.chain
 

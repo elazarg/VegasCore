@@ -15,14 +15,14 @@ namespace VegasExperiments.TickLedger
 
 open GameTheory.Protocol GameTheory.Protocol.ExecutionProtocol GameTheory.Math.Probability
 
-variable {Player Builder Watcher Body App : Type} [DecidableEq Player] [DecidableEq Builder]
+variable {Player Builder Watcher Input Body App : Type} [DecidableEq Player] [DecidableEq Builder]
   [DecidableEq Watcher] [Fintype Player] [Fintype Watcher]
 
-variable (service : Service Player Builder Watcher Body)
-  (contract : Contract Player Watcher Body App)
+variable (service : Service Player Builder Watcher Input Body)
+  (contract : Contract Player Watcher Input Body App)
 
 local notation "World" => State Player Builder Watcher Body App
-local notation "ClientMove" => Request Player Watcher Body
+local notation "ClientMove" => Request Player Watcher Input
 
 /-- Every player can send, relay, or wait at every tick through settlement.
 Initialization is a chance step. The contract can reject a published call
