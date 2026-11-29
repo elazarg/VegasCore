@@ -46,6 +46,7 @@ public import VegasExperiments.TickLedgerBlockEffect
 public import VegasExperiments.TickLedgerCanonical
 public import VegasExperiments.TickLedgerCandidates
 public import VegasExperiments.TickLedgerAdvanceLaw
+public import VegasExperiments.TickLedgerHonestRequest
 public import VegasExperiments.TickLedgerOwnedContinuation
 public import VegasExperiments.TickLedgerReadout
 public import VegasExperiments.TickLedgerClientStep

@@ -186,8 +186,12 @@ the sweep of later chance events.
 [TickLedgerReadout](../VegasExperiments/TickLedgerReadout.lean) integrates
 local continuation laws over the entire initialized run.
 [TickLedgerCompiledContinuation](../VegasExperiments/TickLedgerCompiledContinuation.lean)
-derives those laws for the compiled joint requests from the local ready-owner
-conditions and composes them with the intended source readout. The
+derives those laws for the initialized compiled joint requests using
+completed recall, deadline and clean continuation invariants.
+[TickLedgerHonestRequest](../VegasExperiments/TickLedgerHonestRequest.lean)
+checks the supported typed submissions. The exact cutoff readout and
+the retained transition comparison also give a readout error bound
+for revised services. The
 [bounded-payoff SE proof](../GameTheoryExtensions/Analysis/Protocol/BoundedSequentialIncentives.lean)
 can use Nash and optimality at unreached sites on infinite history carriers.
 [OrderedLedgerCompiler](../VegasExperiments/OrderedLedgerCompiler.lean)

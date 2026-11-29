@@ -23,7 +23,7 @@ variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
 
 local notation "App" => EventGraphRuntime.State graph
 
-private structure ReadyInTime (inputs : graph.Inputs) (state : App) : Prop where
+structure ReadyInTime (inputs : graph.Inputs) (state : App) : Prop where
   valid : state.Invariant inputs
   clean : state.config.defaulted = ∅
   recent : ∀ event entered, state.activatedAt event = some entered → state.clock - entered ≤ 1
@@ -107,6 +107,32 @@ abbrev canonicalContinuation (config : graph.Config) : PMF graph.Config :=
 
 local notation "finish" => canonicalContinuation reference
 
+/-- Every supported execution of the remaining reference program ends without
+a default. This invariant can be transferred across any physical transition
+that preserves the reference continuation law. -/
+def CleanContinuation (config : graph.Config) : Prop :=
+  ∀ final ∈ (finish config).support, final.defaulted = ∅
+
+theorem CleanContinuation.current {reference : graph.BehavioralProfile} {config : graph.Config}
+    (clean : CleanContinuation reference config) : config.defaulted = ∅ := by
+  obtain ⟨final, reached⟩ := (canonicalContinuation reference config).support_nonempty
+  apply Finset.eq_empty_iff_forall_notMem.mpr
+  intro who defaulted
+  have later := Config.Step.path_defaulted_mono
+    (runPlan_graph_steps (graph.policyPlan reference graph.canonicalScheduler)
+      config.remaining config final reached) defaulted
+  simp only [clean final reached, Finset.notMem_empty] at later
+
+theorem CleanContinuation.transfer {reference : graph.BehavioralProfile}
+    {config : graph.Config} {State : Type} {law : PMF State} {project : State → graph.Config}
+    (clean : CleanContinuation reference config)
+    (continues : law.bind (canonicalContinuation reference ∘ project) =
+      canonicalContinuation reference config)
+    {next : State} (reached : next ∈ law.support) :
+    CleanContinuation reference (project next) := by
+  intro final follows
+  exact clean final (continues ▸ (PMF.mem_support_bind_iff _ _ _).mpr ⟨next, reached, follows⟩)
+
 private theorem serviceEvent_bind_finish
     (durations : ∀ event owner, graph.actor? event = some owner → 2 ≤ timeouts.duration event)
     (event : graph.EventId) (state : App) {inputs : graph.Inputs}
@@ -125,36 +151,37 @@ private theorem serviceEvent_bind_finish
 /-- When no default has occurred and every live timer was just started, the
 clock sweep consumes chance events or waits. The exact canonical continuation
 survives the sweep, with enough time for the next ready owner to act. -/
-theorem advance_bind_canonical
+theorem advance_canonical
     (durations : ∀ event owner, graph.actor? event = some owner → 2 ≤ timeouts.duration event)
     (least : ∀ config : graph.Config, ∀ first second, config.cut.Ready first →
       config.cut.Ready second → first ≤ second)
     (state : App) {inputs : graph.Inputs} (valid : state.Invariant inputs)
     (clean : state.config.defaulted = ∅)
     (fresh : ∀ event entered, state.activatedAt event = some entered → entered = state.clock) :
-    (advance timeouts (state.clock + 1) state).bind (finish ∘ State.config) =
-      finish state.config := by
+    let law := advance timeouts (state.clock + 1) state
+    law.bind (finish ∘ State.config) = finish state.config ∧
+      ∀ next ∈ law.support, ReadyInTime inputs next := by
   have sweep (events : List graph.EventId) (law : PMF App)
       (supported : ∀ state ∈ law.support, ReadyInTime inputs state) :
-      (events.foldl (fun law event => law.bind (serviceEvent timeouts event)) law).bind
-        (finish ∘ State.config) = law.bind (finish ∘ State.config) := by
+      let next := events.foldl (fun law event => law.bind (serviceEvent timeouts event)) law
+      next.bind (finish ∘ State.config) = law.bind (finish ∘ State.config) ∧
+        ∀ state ∈ next.support, ReadyInTime inputs state := by
     induction events generalizing law with
-    | nil => rfl
+    | nil => exact ⟨rfl, supported⟩
     | cons event rest induction =>
-        rw [List.foldl_cons, induction _]
-        · rw [PMF.bind_bind]
-          exact bind_congr_on_support _ fun before drawn =>
-            serviceEvent_bind_finish timeouts reference durations event before
-              (supported before drawn) least
-        · intro after drawn
+        have step : ∀ after ∈ (law.bind (serviceEvent timeouts event)).support,
+            ReadyInTime inputs after := by
+          intro after drawn
           obtain ⟨before, present, moved⟩ := (PMF.mem_support_bind_iff _ _ _).mp drawn
           exact serviceEvent_preserves_readyInTime timeouts reference durations event before
             after (supported before present) moved
-  unfold advance
-  rw [sweep, PMF.pure_bind]
-  · rfl
-  · intro bumped chosen
-    obtain rfl := (PMF.mem_support_pure_iff _ _).mp chosen
+        obtain ⟨continues, remains⟩ := induction _ step
+        refine ⟨continues.trans ?_, remains⟩
+        rw [PMF.bind_bind]
+        exact bind_congr_on_support _ fun before drawn =>
+          serviceEvent_bind_finish timeouts reference durations event before
+            (supported before drawn) least
+  have bumped : ReadyInTime inputs {state with clock := state.clock + 1} := by
     refine ⟨⟨valid.reachable, valid.activated_iff, ?_⟩, clean, ?_⟩
     · intro event entered stamp
       exact (valid.activated_le event entered stamp).trans (Nat.le_succ _)
@@ -162,5 +189,8 @@ theorem advance_bind_canonical
       change state.clock + 1 - entered ≤ 1
       rw [fresh event entered stamp]
       omega
+  obtain ⟨continues, remains⟩ := sweep _ (PMF.pure {state with clock := state.clock + 1})
+    (fun _ drawn => ((PMF.mem_support_pure_iff _ _).mp drawn).symm ▸ bumped)
+  exact ⟨continues.trans (PMF.pure_bind _ _), remains⟩
 
 end VegasExperiments.TickLedgerCompiler

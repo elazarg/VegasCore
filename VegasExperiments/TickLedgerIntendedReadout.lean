@@ -22,12 +22,14 @@ variable {Player : Type} [DecidableEq Player] [Finite Player]
 /-- The graph policy used by the tick compiler has exactly the intended
 typed readout law on the canonical graph. The initialized source prior
 can have arbitrary joint support. -/
-theorem sourceClients_readout_eq_intended (formed : setup.WellFormed)
+theorem sourceClients_canonical_spec (formed : setup.WellFormed)
     (intended : Profile setup.intendedModel.behavioralSignature) :
-    (serviceInitialDistribution setup setup.informationDependencies).bind
-      (fun app => graphReadoutLaw setup (sourceClients setup intended) app.config) =
+    let initial := serviceInitialDistribution setup setup.informationDependencies
+    let reference := sourceClients setup intended
+    (initial.bind (fun app => graphReadoutLaw setup reference app.config) =
       (setup.intendedModel.runBehavioral intended (instructionCount setup.program + 1)).map
-        (fun history => setup.protocolReadout history.state) := by
+        (fun history => setup.protocolReadout history.state)) ∧
+    ∀ app ∈ initial.support, CleanContinuation reference app.config := by
   classical
   let deps := setup.informationDependencies
   let graph := setup.informationGraph
@@ -85,6 +87,17 @@ theorem sourceClients_readout_eq_intended (formed : setup.WellFormed)
     (setup.compileIntendedExtension_distribution deps infoRelaxed formed (fun _ => ())
       (fun _ _ => 0) (fun _ => 0) intended target agrees discloses graph.canonicalScheduler)
   simp only [PMF.map_comp, Function.comp_def] at typedLaw
+  have allClean (app : EventGraphRuntime.State graph) (started : app ∈ initial.support) :
+      CleanContinuation (sourceClients setup intended) app.config := by
+    rw [← referenceEq]
+    intro final reached
+    have observed : final.defaulted ∈ ((run reference).map EventGraph.Config.defaulted).support :=
+      (PMF.mem_support_map_iff _ _ _).mpr ⟨final,
+        (PMF.mem_support_bind_iff _ _ _).mpr ⟨app, started, reached⟩, rfl⟩
+    rwa [cleanReference, PMF.mem_support_pure_iff] at observed
+  refine ⟨?_, allClean⟩
+  change initial.bind
+    (fun app => graphReadoutLaw setup (sourceClients setup intended) app.config) = _
   rw [← referenceEq]
   change initial.bind (fun app => (canonicalContinuation reference app.config).map read) = _
   rw [← PMF.map_bind]

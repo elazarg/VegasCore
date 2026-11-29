@@ -147,15 +147,17 @@ no ready owner preserves the remaining canonical law through the whole
 tick. The clock sweep may run several chance events. A newly ready
 owner's timer may already have aged one slot by the next observation,
 so the proof uses a minimum timeout of two ticks for owned events.
-Whole-run readout then follows when the compiled profile satisfies the
-local continuation equation at each supported history. Initialization
-and the terminal projection are checked separately from those equations.
-For the cutoff service the local equation follows from the ready owner's
-first observation, available time, and supported actions that transmit
-and avoid triggering default. With these checks on all supported running
-histories, the compiled play has the intended source readout law.
+
+The initialized compiled profile has exactly the intended source readout
+law under the reserved cutoff service for every well-formed program and
+arbitrary joint priors. The proof maintains that every previously observed
+turn has completed and that the remaining canonical execution is clean.
+These invariants give the first ready observation and ensure that the
+supported bindings and openings can be encoded. Player and watcher gossip
+is arbitrary under the cutoff guarantee. Clients can therefore receive
+different packet histories while preserving the honest readout.
 [Clock sweep](../VegasExperiments/TickLedgerAdvanceLaw.lean)
-· [Slot continuation](../VegasExperiments/TickLedgerOwnedContinuation.lean)
+· [Supported submissions](../VegasExperiments/TickLedgerHonestRequest.lean)
 · [Initialized compiler readout](../VegasExperiments/TickLedgerCompiledContinuation.lean).
 
 The [protected ordered compiler](../VegasExperiments/OrderedLedgerCompiler.lean)
@@ -170,8 +172,8 @@ uses these facts to certify the actual compiled profile and report its
 readout error. Exact Nash uses zero error in both comparisons. Exact SE
 additionally needs a consistent assessment and continuation optimality
 at its zero-mass sites. The bounded-payoff proof allows an infinite fee
-or body menu. Deriving the ready-owner checks on all honest runs,
-covering arbitrary deviations, and constructing the target assessment
+or body menu. The cutoff readout supplies honest fidelity. Covering
+arbitrary unilateral deviations and constructing the target assessment
 remain open.
 Existing exact proofs use prior and information hypotheses in addition
 to service guarantees. The one-opportunity branch applies only
@@ -215,8 +217,11 @@ samples a different batch with probability bounded by `p`, conditional
 on the physical transport history. The alternative may change who gets
 an envelope, deliver it early or late, or respond to a relay. Either
 change gives `r = 1 - p`, including under deviations that react to those
-events. The compiler's approximate Nash result can reuse the original
+events. The initialized cutoff readout gives the revised compiler a
+total variation bound of `1 - r^(settle + 1)` against the intended source
+law. The compiler's approximate Nash result can reuse an established
 deviation comparison with the resulting error added.
+[Compiled readout bound](../VegasExperiments/TickLedgerCompiledContinuation.lean).
 
 ## Checked impossibility boundaries
 

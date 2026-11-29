@@ -56,7 +56,7 @@ private theorem inclusion_origins (before : App) (inputs : (Graph).Inputs) :
 /-- A successful canonical call in a protected slot preserves the exact
 remaining graph law through the clock sweep. Newly ready events get a fresh
 timer at inclusion, and a timeout of two or more covers the slot advance. -/
-theorem cutoff_tick_bind_canonical
+theorem cutoff_tick_canonical
     (close settle capacity : Nat) (release : Option Nat)
     (gossip : TickLedger.Transport Player Unit Watcher (WireBody Graph))
     (watch : Watcher → TickLedger.WatcherView Player Unit Watcher (WireBody Graph) → PMF Move)
@@ -77,9 +77,10 @@ theorem cutoff_tick_bind_canonical
     (sends : joint who = .send fee material) (idle : ∀ other, other ≠ who → joint other = .wait)
     (clean : ∀ next ∈ (state.app.config.step event ready action).support, next.defaulted = ∅) :
     let ledger := TickLedger.cutoffService close settle capacity release gossip watch
-    (TickLedger.tick ledger (compiled) state joint).bind
-      (fun world => canonicalContinuation reference world.app.config) =
-    (state.app.config.step event ready action).bind (canonicalContinuation reference) := by
+    let law := TickLedger.tick ledger (compiled) state joint
+    (law.bind (fun world => canonicalContinuation reference world.app.config) =
+      (state.app.config.step event ready action).bind (canonicalContinuation reference)) ∧
+    ∀ next ∈ law.support, ReadyInTime inputs next.app ∧ event ∈ next.app.config.cut.completed := by
   let ledger := TickLedger.cutoffService close settle capacity release gossip watch
   let finish := canonicalContinuation reference
   let resolved := TickLedger.resolveSlot ledger (compiled) state joint
@@ -98,8 +99,9 @@ theorem cutoff_tick_bind_canonical
       (rLeft : config.cut.Ready left) (rRight : config.cut.Ready right) : left = right :=
     (Graph).sequentialize_ready_unique config.cut rLeft rRight
   have sweep (closed : World) (reached : closed ∈ resolved.support) :
-      (advance timeouts (state.clock + 1) closed.app).bind (finish ∘ State.config) =
-        finish closed.app.config := by
+      let law := advance timeouts (state.clock + 1) closed.app
+      (law.bind (finish ∘ State.config) = finish closed.app.config) ∧
+      ∀ app ∈ law.support, ReadyInTime inputs app ∧ event ∈ app.config.cut.completed := by
     have frame := (inclusion_origins (Watcher := Watcher) setup timeouts state.app inputs)
       |>.resolveSlot ledger state joint ⟨.refl valid, State.activationOrigin_of_activatedEq rfl⟩
         closed reached
@@ -123,29 +125,38 @@ theorem cutoff_tick_bind_canonical
       · exact le_antisymm (frame.1.invariant.activated_le event' entered stamp)
           (by rwa [sameClock, ← aligned])
     rw [← sameClock]
-    exact advance_bind_canonical timeouts reference durations
+    obtain ⟨continues, readyNext⟩ := advance_canonical timeouts reference durations
       (fun _ _ _ left right => (unique left right).le) closed.app frame.1.invariant
       (after.symm ▸ clear) fresh
-  change (TickLedger.tick ledger (compiled) state joint).bind
-    (fun world => finish world.app.config) = _
-  unfold TickLedger.tick
-  rw [PMF.bind_bind]
-  calc
-    _ = resolved.bind (fun world => finish world.app.config) := by
-      apply bind_congr_on_support _
-      intro closed reached
-      rw [PMF.bind_map]
-      exact sweep closed reached
-    _ = (resolved.map TickLedger.State.app).bind (finish ∘ State.config) := by
-      rw [PMF.bind_map]
-      rfl
-    _ = _ := by rw [resolution, native.drain_eq_of_empty clear, graphStep, PMF.pure_bind,
-        PMF.pure_bind]; rfl
+    refine ⟨continues, ?_⟩
+    intro app arrived
+    have progressed := advance_progress timeouts closed.app app inputs frame.1.invariant arrived
+    exact ⟨readyNext app arrived, progressed.completed (after.symm ▸ completes)⟩
+  refine ⟨?_, ?_⟩
+  · change (TickLedger.tick ledger (compiled) state joint).bind
+      (fun world => finish world.app.config) = _
+    unfold TickLedger.tick
+    rw [PMF.bind_bind]
+    calc
+      _ = resolved.bind (fun world => finish world.app.config) := by
+        apply bind_congr_on_support _
+        intro closed reached
+        rw [PMF.bind_map]
+        exact (sweep closed reached).1
+      _ = (resolved.map TickLedger.State.app).bind (finish ∘ State.config) := by
+        rw [PMF.bind_map]
+        rfl
+      _ = _ := by rw [resolution, native.drain_eq_of_empty clear, graphStep, PMF.pure_bind,
+          PMF.pure_bind]; rfl
+  · intro next reached
+    obtain ⟨closed, arrived, moved⟩ := (PMF.mem_support_bind_iff _ _ _).mp reached
+    obtain ⟨app, advanced, rfl⟩ := (PMF.mem_support_map_iff _ _ _).mp moved
+    exact (sweep closed arrived).2 app advanced
 
 /-- When the application has no ready owner, an idle player slot leaves
 the canonical continuation law unchanged. The clock sweep can still
 execute an entire consecutive run of chance events. -/
-theorem cutoff_tick_wait_bind_canonical
+theorem cutoff_tick_wait_canonical
     (close settle capacity : Nat) (release : Option Nat)
     (gossip : TickLedger.Transport Player Unit Watcher (WireBody Graph))
     (watch : Watcher → TickLedger.WatcherView Player Unit Watcher (WireBody Graph) → PMF Move)
@@ -158,9 +169,10 @@ theorem cutoff_tick_wait_bind_canonical
     (reference : (Graph).BehavioralProfile) (clean : state.app.config.defaulted = ∅)
     (noTurn : ∀ event, state.app.config.cut.Ready event → (Graph).actor? event = none) :
     let ledger := TickLedger.cutoffService close settle capacity release gossip watch
-    (TickLedger.tick ledger (compiled) state (fun _ => .wait)).bind
-      (fun world => canonicalContinuation reference world.app.config) =
-    canonicalContinuation reference state.app.config := by
+    let law := TickLedger.tick ledger (compiled) state (fun _ => .wait)
+    (law.bind (fun world => canonicalContinuation reference world.app.config) =
+      canonicalContinuation reference state.app.config) ∧
+    ∀ next ∈ law.support, ReadyInTime inputs next.app := by
   let ledger := TickLedger.cutoffService close settle capacity release gossip watch
   let finish := canonicalContinuation reference
   let resolved := TickLedger.resolveSlot ledger (compiled) state (fun _ => .wait)
@@ -178,26 +190,32 @@ theorem cutoff_tick_wait_bind_canonical
     obtain ⟨ready, actor⟩ := (valid.activated_iff event).mp (by rw [stamp]; rfl)
     rw [noTurn event ready] at actor
     cases actor
-  change (TickLedger.tick ledger (compiled) state (fun _ => .wait)).bind
-    (fun world => finish world.app.config) = _
-  unfold TickLedger.tick
-  rw [PMF.bind_bind]
   have sweep (closed : World) (reached : closed ∈ resolved.support) :
-      (advance timeouts (state.clock + 1) closed.app).bind (finish ∘ State.config) =
-        finish state.app.config := by
+      let law := advance timeouts (state.clock + 1) closed.app
+      (law.bind (finish ∘ State.config) = finish state.app.config) ∧
+      ∀ app ∈ law.support, ReadyInTime inputs app := by
     have projected : closed.app ∈ (resolved.map TickLedger.State.app).support :=
       (PMF.mem_support_map_iff _ _ _).mpr ⟨closed, reached, rfl⟩
     rw [resolution, PMF.mem_support_pure_iff] at projected
     rw [projected, ← aligned]
-    exact advance_bind_canonical timeouts reference durations
+    exact advance_canonical timeouts reference durations
       (fun config _ _ left right =>
         ((Graph).sequentialize_ready_unique config.cut left right).le) state.app valid clean fresh
-  calc
-    _ = resolved.bind (fun _ => finish state.app.config) := by
-      apply bind_congr_on_support _
-      intro closed reached
-      rw [PMF.bind_map]
-      exact sweep closed reached
-    _ = _ := PMF.bind_const _ _
+  refine ⟨?_, ?_⟩
+  · change (TickLedger.tick ledger (compiled) state (fun _ => .wait)).bind
+      (fun world => finish world.app.config) = _
+    unfold TickLedger.tick
+    rw [PMF.bind_bind]
+    calc
+      _ = resolved.bind (fun _ => finish state.app.config) := by
+        apply bind_congr_on_support _
+        intro closed reached
+        rw [PMF.bind_map]
+        exact (sweep closed reached).1
+      _ = _ := PMF.bind_const _ _
+  · intro next reached
+    obtain ⟨closed, arrived, moved⟩ := (PMF.mem_support_bind_iff _ _ _).mp reached
+    obtain ⟨app, advanced, rfl⟩ := (PMF.mem_support_map_iff _ _ _).mp moved
+    exact (sweep closed arrived).2 app advanced
 
 end VegasExperiments.TickLedgerCompiler
