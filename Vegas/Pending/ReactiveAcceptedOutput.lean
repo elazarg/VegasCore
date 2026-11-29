@@ -305,15 +305,16 @@ theorem AcceptanceWitness.reactive_complete
   obtain ⟨ready, actual, completed⟩ := witness.complete timeouts sameConfig handled
   exact ⟨ready, actual, native, handled, drained, completed⟩
 
-/-- A ready active owner's typed accepted-call result is supported by the graph executor. -/
-theorem AcceptanceWitness.complete_mem_step
+/-- A ready active owner's typed accepted call determines the exact law
+of the graph step. -/
+theorem AcceptanceWitness.step_eq_pure
     {event : graph.EventId} {message : Message Player (WitnessedPacket graph)}
     {sent : graph.Config} {action : graph.Action event} {output : (graph.outputLayout event).Value}
     {state : State graph}
     (witness : AcceptanceWitness event message sent action output state)
     (sameConfig : state.config = sent) (ready : sent.cut.Ready event)
     (who : Player) (owned : graph.actor? event = some who) (active : who ∉ sent.defaulted) :
-    sent.complete event ready action output ∈ (sent.step event ready action).support := by
+    sent.step event ready action = PMF.pure (sent.complete event ready action output) := by
   subst sent
   rcases witness with ⟨candidate, owner, payload, layoutEq, call, _, decision, outputValue⟩ |
     ⟨candidate, raw, owner, payload, binding, checks, outputEq, codeEq, result,
@@ -330,7 +331,7 @@ theorem AcceptanceWitness.complete_mem_step
     rw [state.config.step_eq_map_of_code event ready layoutEq (.bind owner payload) codeEq
       (some (state.bindingResult candidate payload))
       (PMF.pure (state.bindingResult candidate payload))]
-    · simp
+    · rw [PMF.pure_map]
     · simp only [EventCode.effectiveAction, EventCode.actor, active, ↓reduceIte,
         EventCode.eval?, Option.getD_some]
   · have same : owner = who :=
@@ -339,12 +340,24 @@ theorem AcceptanceWitness.complete_mem_step
     rw [decision, outputValue]
     rw [state.config.step_eq_map_of_code event ready outputEq
       (.resolve owner payload binding checks) codeEq true (PMF.pure result)]
-    · simp
+    · rw [PMF.pure_map]
     · change (EventCode.resolveOutput? binding checks
         (if owner ∈ state.config.defaulted then false else true) state.config.store).map
           PMF.pure = _
       rw [ite_eq_right active, resolved]
       rfl
+
+/-- The certified typed result of an accepted call is in the graph step's support. -/
+theorem AcceptanceWitness.complete_mem_step
+    {event : graph.EventId} {message : Message Player (WitnessedPacket graph)}
+    {sent : graph.Config} {action : graph.Action event} {output : (graph.outputLayout event).Value}
+    {state : State graph}
+    (witness : AcceptanceWitness event message sent action output state)
+    (sameConfig : state.config = sent) (ready : sent.cut.Ready event)
+    (who : Player) (owned : graph.actor? event = some who) (active : who ∉ sent.defaulted) :
+    sent.complete event ready action output ∈ (sent.step event ready action).support := by
+  rw [witness.step_eq_pure sameConfig ready who owned active]
+  exact (PMF.mem_support_pure_iff _ _).mpr rfl
 
 /-- Acceptance writes the certified result, including a failed publication. -/
 theorem AcceptanceWitness.output_eq

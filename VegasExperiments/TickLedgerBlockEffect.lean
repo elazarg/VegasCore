@@ -1,0 +1,336 @@
+module
+
+/- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
+
+public import VegasExperiments.TickLedgerCutoff
+
+@[expose] public section
+
+/-! # Effects of a single player submission under the local cutoff -/
+
+noncomputable section
+
+namespace VegasExperiments.TickLedger
+
+open Interaction GameTheory.Math.Probability
+
+variable {Player Watcher Input Body App : Type}
+  [DecidableEq Player] [DecidableEq Watcher]
+
+local notation "World" => State Player Unit Watcher Body App
+local notation "Packet" => Envelope Player Watcher Body
+local notation "Entry" => Admission Player Watcher Body
+local notation "Move" => Request Player Watcher Input
+
+private theorem proposal_ids_sublist (state : World) (capacity : Nat)
+    (ids : List (Id Player Watcher)) :
+    List.Sublist ((state.proposal () capacity ids).map Message.id)
+      ((ids.take capacity).eraseDups.filter
+        (· ∉ (state.chain.flatMap Block.transactions).map Message.id)) := by
+  unfold State.proposal
+  let inbox := state.inbox (.builder ())
+  let lookup (id : Id Player Watcher) := inbox.find? (fun copy : Packet => copy.id == id)
+  let eligible := (ids.take capacity).eraseDups.filter
+    (· ∉ (state.chain.flatMap Block.transactions).map Message.id)
+  change List.Sublist ((eligible.filterMap lookup).map Message.id) eligible
+  generalize eligible = allowed
+  induction allowed with
+  | nil => exact .slnil
+  | cons id rest induction =>
+      rw [List.filterMap_cons]
+      cases found : lookup id with
+      | none => exact induction.cons id
+      | some packet =>
+          have identity := beq_iff_eq.mp (List.find?_some
+            (p := fun copy : Packet => copy.id == id) found)
+          change packet.id = id at identity
+          rw [List.map_cons, identity]
+          exact induction.cons_cons id
+
+omit [DecidableEq Player] [DecidableEq Watcher] in
+private theorem eraseDups_unique {Key : Type} [BEq Key] [LawfulBEq Key] (ids : List Key) :
+    ids.eraseDups.Nodup := by
+  cases ids with
+  | nil => exact List.nodup_nil
+  | cons id rest =>
+      rw [List.eraseDups_cons, List.nodup_cons]
+      refine ⟨?_, eraseDups_unique (rest.filter fun other => !(other == id))⟩
+      intro repeated
+      have distinct := (List.mem_filter.mp (List.mem_eraseDups.mp repeated)).2
+      simp only [beq_self_eq_true, Bool.not_true, Bool.false_eq_true] at distinct
+termination_by ids.length
+decreasing_by
+  simp only [List.length_cons]
+  exact Nat.lt_succ_of_le (List.length_filter_le _ _)
+
+omit [DecidableEq Player] [DecidableEq Watcher] in
+private theorem applyBlock_filter_app (contract : Contract Player Watcher Input Body App)
+    (clock : Nat) (app : App) (packets : List Packet)
+    (keep : Packet → Bool)
+    (ignored : ∀ state packet, keep packet = false → contract.accept clock state packet = none) :
+    (applyBlock contract clock app packets).1 =
+      (applyBlock contract clock app (packets.filter keep)).1 := by
+  have appResult (traffic : List Packet) (result : App × List (Receipt Player Watcher)) :
+      (traffic.foldl (fun (value, receipts) packet =>
+        let next := contract.accept clock value packet
+        (next.getD value, receipts ++ [⟨packet.id, next.isSome⟩])) result).1 =
+      traffic.foldl (fun value packet => (contract.accept clock value packet).getD value)
+        result.1 := by
+    induction traffic generalizing result with
+    | nil => rfl
+    | cons _ _ induction => exact induction _
+  simp only [applyBlock, appResult]
+  induction packets generalizing app with
+  | nil => rfl
+  | cons packet tail induction =>
+      cases retained : keep packet
+      · rw [List.filter_cons_of_neg (by simp [retained]), List.foldl_cons,
+          ignored app packet retained, Option.getD_none]
+        exact induction _
+      · rw [List.filter_cons_of_pos retained, List.foldl_cons, List.foldl_cons]
+        exact induction _
+
+private theorem fold_deliver_app (state : World) (batch : List (Delivery Player Unit Watcher)) :
+    (batch.foldl State.deliver state).app = state.app := by
+  induction batch generalizing state with
+  | nil => rfl
+  | cons delivery rest induction =>
+      rw [List.foldl_cons, induction]
+      unfold State.deliver
+      split
+      · rfl
+      · split <;> rfl
+
+variable [Fintype Player] [Fintype Watcher]
+variable (contract : Contract Player Watcher Input Body App)
+
+/-- With one sending player, the cutoff's application transition is exactly
+that player's fresh call. Watchers may submit arbitrary traffic if their
+admission and calls cannot change this application. Routing to all other
+peers can depend on the entire available transport history. -/
+theorem cutoff_resolve_single_send
+    (close settle capacity : Nat) (release : Option Nat)
+    (gossip : Transport Player Unit Watcher Body)
+    (watch : Watcher → WatcherView Player Unit Watcher Body → PMF Move)
+    (enough : Fintype.card Player + Fintype.card Watcher ≤ capacity)
+    (watchEncode : ∀ app who known input, (contract.encode app (.inr who) known input).1 = app)
+    (watchReject : ∀ clock app (packet : Packet) who, packet.sender = .inr who →
+      contract.accept clock app packet = none)
+    (state : World) (trace : (protocol (cutoffService close settle capacity release gossip watch)
+      contract).Trace (some state))
+    (joint : Player → Move) (who : Player) (fee : Nat) (input : Input)
+    (sends : joint who = .send fee input) (idle : ∀ other, other ≠ who → joint other = .wait) :
+    let encoded := contract.encode state.app (.inl who)
+      (state.availableEvidence close release (.inl who)) input
+    let packet : Packet := ⟨(.inl who, state.serial (.inl who)), ⟨fee, encoded.2⟩⟩
+    ((resolveSlot (cutoffService close settle capacity release gossip watch)
+      contract state joint).map State.app) =
+      PMF.pure ((contract.accept state.clock encoded.1 packet).getD encoded.1) := by
+  let service := cutoffService close settle capacity release gossip watch
+  let encoded := contract.encode state.app (.inl who)
+    (state.availableEvidence close release (.inl who)) input
+  let packet : Packet := ⟨(.inl who, state.serial (.inl who)), ⟨fee, encoded.2⟩⟩
+  let fresh : Entry := ⟨state.clock, packet⟩
+  let player (packet : Packet) := packet.sender.isLeft
+  let authored (entry : Entry) := player entry.envelope
+  change (resolveSlot service contract state joint).map State.app =
+    PMF.pure ((contract.accept state.clock encoded.1 packet).getD encoded.1)
+  rw [← PMF.map_const (resolveSlot service contract state joint)
+    ((contract.accept state.clock encoded.1 packet).getD encoded.1)]
+  apply map_congr_on_support _
+  intro final reached
+  obtain ⟨submitted, submittedDraw, batch, batchDraw, rfl⟩ := cutoff_resolves
+    close settle capacity release gossip watch state final joint reached
+  let delivered := batch.foldl State.deliver submitted
+  let nominations := unspent (delivered.builderView ())
+  let packets := delivered.proposal () capacity nominations
+  let valid (world : World) := world.app = encoded.1 ∧ world.admissions.filter authored =
+    state.admissions.filter authored ++ [fresh]
+  have playerAuthored : authored fresh = true := rfl
+  have submittedFrame : valid submitted := by
+    apply service.submit_of_players contract valid _ state joint _ submitted submittedDraw
+    · intro world watcher request valid
+      cases request with
+      | wait => exact valid
+      | relay =>
+          simp only [State.request]
+          split <;> exact valid
+      | send price material =>
+          refine ⟨?_, ?_⟩
+          · exact (watchEncode _ _ _ _).trans valid.1
+          · change (world.admissions ++ [_]).filter authored = _
+            rw [List.filter_append, valid.2]
+            simp [authored, player, Message.sender]
+    · rw [service.submitPlayers_of_other_wait contract state joint who idle, sends]
+      change encoded.1 = encoded.1 ∧ (state.admissions ++ [fresh]).filter authored = _
+      exact ⟨rfl, by simp only [List.filter_append, List.filter_cons_of_pos playerAuthored,
+        List.filter_nil]⟩
+  have freshLogged : fresh ∈ submitted.admissions :=
+    (List.mem_filter.mp (show fresh ∈ submitted.admissions.filter authored by
+      rw [submittedFrame.2]; exact List.mem_append_right _ (List.mem_singleton_self _))).1
+  have nativeAuth := authenticated_trace service contract trace state rfl
+  have submittedAuth := service.submit_authenticated contract state nativeAuth joint
+    submitted submittedDraw
+  have deliveredAuth := submittedAuth.fold_deliver batch
+  have clocks := service.submit_clock_chain contract state joint submitted submittedDraw
+  have chain : delivered.chain = state.chain := (fold_deliver_chain submitted batch).trans clocks.2
+  have drained := cutoff_drained_trace (contract := contract)
+    close settle capacity release gossip watch enough trace state rfl
+  have fits := cutoff_fits_trace (contract := contract)
+    close settle capacity release gossip watch enough state trace joint
+      submitted submittedDraw batch batchDraw
+  have unspentFresh : packet.id ∉ (submitted.chain.flatMap Block.transactions).map Message.id := by
+    rw [clocks.2]
+    intro present
+    obtain ⟨previous, recorded, same⟩ := List.mem_map.mp present
+    obtain ⟨entry, member, envelope⟩ := nativeAuth.chain previous recorded
+    have older := nativeAuth.serial entry member
+    rw [envelope, same] at older
+    exact (Nat.lt_irrefl _) older
+  have freshSelected : packet.id ∈ packets.map Message.id :=
+    reserved_proposal_contains submitted gossip batch batchDraw fresh freshLogged clocks.1.symm
+      (submittedAuth.admitted fresh freshLogged) unspentFresh capacity fits
+  have copied (selected : Packet) (member : selected ∈ packets)
+      (called : player selected = true) : selected = packet := by
+    obtain ⟨entry, logged, same⟩ := deliveredAuth.inbox (.builder ()) selected
+      (delivered.proposal_mem_local () capacity nominations selected member)
+    have inFilter : entry ∈ submitted.admissions.filter authored := by
+      refine List.mem_filter.mpr ⟨by simpa only [fold_deliver_admissions] using logged, ?_⟩
+      change player entry.envelope = true
+      rwa [same]
+    rw [submittedFrame.2] at inFilter
+    rcases List.mem_append.mp inFilter with old | new
+    · have consumed := drained entry (List.mem_filter.mp old).1
+      rw [same] at consumed
+      have usable := (proposal_ids_sublist delivered capacity nominations).subset
+        (List.mem_map_of_mem (f := Message.id) member)
+      have unused : selected.id ∉ (delivered.chain.flatMap Block.transactions).map Message.id :=
+        of_decide_eq_true (List.mem_filter.mp usable).2
+      exact (unused (chain.symm ▸ consumed)).elim
+    · exact same.symm.trans (congrArg Admission.envelope (List.mem_singleton.mp new))
+  have included : packet ∈ packets.filter player := by
+    obtain ⟨selected, inside, identity⟩ := List.mem_map.mp freshSelected
+    have called : player selected = true := by
+      change selected.id.1.isLeft = true
+      rw [identity]
+      rfl
+    exact copied selected inside called ▸ List.mem_filter.mpr ⟨inside, called⟩
+  have filterLength : (packets.filter player).length ≤ 1 := by
+    have distinct : (packets.map Message.id).Nodup :=
+      List.Nodup.sublist (proposal_ids_sublist delivered capacity nominations)
+        ((eraseDups_unique _).filter _)
+    have filtered := distinct.sublist ((List.filter_sublist (p := player)).map Message.id)
+    have only : (packets.filter player).map Message.id ⊆ [packet.id] := by
+      intro id member
+      obtain ⟨selected, found, rfl⟩ := List.mem_map.mp member
+      obtain ⟨inside, called⟩ := List.mem_filter.mp found
+      simp only [copied selected inside called, List.mem_singleton]
+    simpa only [List.length_map, List.length_singleton] using filtered.length_le_of_subset only
+  have exactlyOne : packets.filter player = [packet] := by
+    cases listEq : packets.filter player with
+    | nil => rw [listEq] at included; cases included
+    | cons head rest =>
+        have empty : rest = [] := by
+          rw [listEq, List.length_cons] at filterLength
+          exact List.length_eq_zero_iff.mp (by omega)
+        rw [listEq, empty, List.mem_singleton] at included
+        rw [empty, included.symm]
+  have clock : delivered.clock = state.clock := by
+    have deliveredClock (world : World) (arrivals : List (Delivery Player Unit Watcher)) :
+        (arrivals.foldl State.deliver world).clock = world.clock := by
+      induction arrivals generalizing world with
+      | nil => rfl
+      | cons head rest induction =>
+          rw [List.foldl_cons, induction]
+          unfold State.deliver
+          split
+          · rfl
+          · split <;> rfl
+    exact (deliveredClock submitted batch).trans clocks.1
+  change (applyBlock contract delivered.clock delivered.app packets).1 = _
+  rw [clock, show delivered.app = encoded.1 from
+    (fold_deliver_app submitted batch).trans submittedFrame.1]
+  rw [applyBlock_filter_app contract state.clock encoded.1 packets player ?_, exactlyOne]
+  · rfl
+  · intro app envelope noPlayer
+    cases sender : envelope.sender with
+    | inl owner => simp [player, sender] at noPlayer
+    | inr watcher => exact watchReject _ _ _ watcher sender
+
+/-- An idle player batch leaves the application unchanged at the cutoff.
+Unrelated watcher traffic and late deliveries of spent IDs can still occur. -/
+theorem cutoff_resolve_wait
+    (close settle capacity : Nat) (release : Option Nat)
+    (gossip : Transport Player Unit Watcher Body)
+    (watch : Watcher → WatcherView Player Unit Watcher Body → PMF Move)
+    (enough : Fintype.card Player + Fintype.card Watcher ≤ capacity)
+    (watchEncode : ∀ app who known input, (contract.encode app (.inr who) known input).1 = app)
+    (watchReject : ∀ clock app (packet : Packet) who, packet.sender = .inr who →
+      contract.accept clock app packet = none)
+    (state : World) (trace : (protocol (cutoffService close settle capacity release gossip watch)
+      contract).Trace (some state)) :
+    ((resolveSlot (cutoffService close settle capacity release gossip watch)
+      contract state (fun _ => .wait)).map State.app) = PMF.pure state.app := by
+  let service := cutoffService close settle capacity release gossip watch
+  let player (packet : Packet) := packet.sender.isLeft
+  let authored (entry : Entry) := player entry.envelope
+  rw [← PMF.map_const (resolveSlot service contract state (fun _ => .wait)) state.app]
+  apply map_congr_on_support _
+  intro final reached
+  obtain ⟨submitted, sent, batch, _, rfl⟩ := cutoff_resolves
+    close settle capacity release gossip watch state final (fun _ => .wait) reached
+  let delivered := batch.foldl State.deliver submitted
+  let nominations := unspent (delivered.builderView ())
+  let packets := delivered.proposal () capacity nominations
+  let valid (world : World) := world.app = state.app ∧ world.admissions.filter authored =
+    state.admissions.filter authored
+  have frame : valid submitted := by
+    apply service.submit_of_players contract valid _ state (fun _ => .wait) _ submitted sent
+    · intro world watcher request holds
+      cases request with
+      | wait => exact holds
+      | relay =>
+          simp only [State.request]
+          split <;> exact holds
+      | send price input =>
+          refine ⟨(watchEncode _ _ _ _).trans holds.1, ?_⟩
+          change (world.admissions ++ [_]).filter authored = _
+          rw [List.filter_append, holds.2]
+          simp [authored, player, Message.sender]
+    · unfold Service.submitPlayers
+      generalize (Finset.univ : Finset Player).toList = players
+      induction players with
+      | nil => exact ⟨rfl, rfl⟩
+      | cons first rest induction => exact induction
+  have auth := authenticated_trace service contract trace state rfl
+  have deliveredAuth := (service.submit_authenticated contract state auth _ submitted sent)
+    |>.fold_deliver batch
+  have drained := cutoff_drained_trace (contract := contract)
+    close settle capacity release gossip watch enough trace state rfl
+  have chain : delivered.chain = state.chain := (fold_deliver_chain submitted batch).trans
+    (service.submit_clock_chain contract state _ submitted sent).2
+  have filtered : packets.filter player = [] := List.eq_nil_iff_forall_not_mem.mpr (by
+    intro selected kept
+    obtain ⟨member, fromPlayer⟩ := List.mem_filter.mp kept
+    obtain ⟨entry, logged, same⟩ := deliveredAuth.inbox (.builder ()) selected
+      (delivered.proposal_mem_local () capacity nominations selected member)
+    have previously : entry ∈ state.admissions.filter authored := by
+      rw [← frame.2]
+      refine List.mem_filter.mpr ⟨by simpa only [fold_deliver_admissions] using logged, ?_⟩
+      change player entry.envelope = true
+      rwa [same]
+    have spent := drained entry (List.mem_filter.mp previously).1
+    rw [same] at spent
+    have selectedId := (proposal_ids_sublist delivered capacity nominations).subset
+      (List.mem_map_of_mem (f := Message.id) member)
+    exact (of_decide_eq_true (List.mem_filter.mp selectedId).2)
+      (chain.symm ▸ spent))
+  change (applyBlock contract delivered.clock delivered.app packets).1 = _
+  rw [applyBlock_filter_app contract delivered.clock delivered.app packets player ?_, filtered]
+  · exact (fold_deliver_app submitted batch).trans frame.1
+  · intro app envelope noPlayer
+    cases sender : envelope.sender with
+    | inl owner => simp [player, sender] at noPlayer
+    | inr watcher => exact watchReject _ _ _ watcher sender
+
+end VegasExperiments.TickLedger

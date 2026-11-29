@@ -213,6 +213,40 @@ private theorem request_append (state : World) (who : Author Player Watcher) (re
 
 variable [Fintype Player] [Fintype Watcher]
 
+omit [Fintype Watcher] [DecidableEq Builder] in
+theorem Service.submitPlayers_of_other_wait (state : World) (joint : Player → Move)
+    (who : Player) (idle : ∀ other, other ≠ who → joint other = .wait) :
+    service.submitPlayers contract.encode state joint =
+      state.request service.close service.archiveRelease contract.encode
+        (.inl who) (joint who) := by
+  let request (world : World) (player : Player) :=
+    world.request service.close service.archiveRelease contract.encode (.inl player) (joint player)
+  have quiet (players : List Player) (absent : who ∉ players) (world : World) :
+      players.foldl request world = world := by
+    induction players with
+    | nil => rfl
+    | cons first rest induction =>
+        have different : first ≠ who := fun same => absent (by simp [same])
+        have kept : request world first = world := by
+          simp only [request, idle first different, State.request]
+        rw [List.foldl_cons, kept]
+        exact induction (fun member => absent (List.mem_cons_of_mem _ member))
+  have once (players : List Player) (found : who ∈ players) (unique : players.Nodup) :
+      players.foldl request state = request state who := by
+    induction players with
+    | nil => cases found
+    | cons first rest induction =>
+        rw [List.foldl_cons]
+        rcases List.nodup_cons.mp unique with ⟨absent, distinct⟩
+        by_cases same : first = who
+        · subst first
+          exact quiet rest absent _
+        · have kept : request state first = state := by
+            simp only [request, idle first same, State.request]
+          rw [kept]
+          exact induction ((List.mem_cons.mp found).resolve_left (Ne.symm same)) distinct
+  exact once _ (Finset.mem_toList.mpr (Finset.mem_univ who)) (Finset.nodup_toList _)
+
 /-- Carry a fact about the authored player batch through every watcher request. -/
 theorem Service.submit_of_players (valid : World → Prop)
     (stable : ∀ state who request, valid state →

@@ -128,6 +128,36 @@ every policy of the revised game.
 [Admission invariants](../VegasExperiments/TickLedgerAdmission.lean)
 · [Cutoff service and bound](../VegasExperiments/TickLedgerCutoff.lean).
 
+At the reserved cutoff, a timely canonical call from the sole sending
+player executes its exact typed graph step. The proof uses the authenticated
+packet as encoded on admission and the contract state before the clock
+sweep. Watcher traffic may still be published. The typed compiler leaves
+application state alone on watcher admission and rejects watcher calls.
+At a first ready observation, the compiled request draws the graph
+policy's action. If each supported action transmits and preserves a clean
+configuration, the projected application after the cutoff has exactly
+that event's graph law. The chance command in the sweep has its own exact
+graph law on clean configurations. A separate invariant gives every player
+a fresh prepared handle on every legal tick history.
+[Canonical event laws](../VegasExperiments/TickLedgerCanonical.lean)
+· [Fresh handles](../VegasExperiments/TickLedgerCandidates.lean).
+
+On the sequential graph, a clean canonical call or an idle slot with
+no ready owner preserves the remaining canonical law through the whole
+tick. The clock sweep may run several chance events. A newly ready
+owner's timer may already have aged one slot by the next observation,
+so the proof uses a minimum timeout of two ticks for owned events.
+Whole-run readout then follows when the compiled profile satisfies the
+local continuation equation at each supported history. Initialization
+and the terminal projection are checked separately from those equations.
+For the cutoff service the local equation follows from the ready owner's
+first observation, available time, and supported actions that transmit
+and avoid triggering default. With these checks on all supported running
+histories, the compiled play has the intended source readout law.
+[Clock sweep](../VegasExperiments/TickLedgerAdvanceLaw.lean)
+· [Slot continuation](../VegasExperiments/TickLedgerOwnedContinuation.lean)
+· [Initialized compiler readout](../VegasExperiments/TickLedgerCompiledContinuation.lean).
+
 The [protected ordered compiler](../VegasExperiments/OrderedLedgerCompiler.lean)
 already certifies bounded decision windows with reserved delivery and
 inclusion. Its proof uses the legal raw histories of that service. The
@@ -140,8 +170,9 @@ uses these facts to certify the actual compiled profile and report its
 readout error. Exact Nash uses zero error in both comparisons. Exact SE
 additionally needs a consistent assessment and continuation optimality
 at its zero-mass sites. The bounded-payoff proof allows an infinite fee
-or body menu. A general operational result discharging the baseline
-source-to-tick comparison and constructing the assessment remains open.
+or body menu. Deriving the ready-owner checks on all honest runs,
+covering arbitrary deviations, and constructing the target assessment
+remain open.
 Existing exact proofs use prior and information hypotheses in addition
 to service guarantees. The one-opportunity branch applies only
 when there is one information-dependent opportunity, including any ability

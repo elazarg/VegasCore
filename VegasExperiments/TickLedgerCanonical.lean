@@ -1,0 +1,215 @@
+module
+
+/- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
+
+public import VegasExperiments.TickLedgerBlockEffect
+public import VegasExperiments.TickLedgerSourceSafety
+public import Vegas.Pending.CanonicalCallExecution
+
+@[expose] public section
+
+/-! # Exact typed effects at the local cutoff -/
+
+noncomputable section
+
+namespace VegasExperiments.TickLedgerCompiler
+
+open Vegas Vegas.SourceProgram Vegas.EventGraphRuntime Vegas.EventGraph Interaction
+  GameTheory.Math.Probability
+
+variable {Player Watcher : Type} [DecidableEq Player] [DecidableEq Watcher]
+  [Fintype Player] [Fintype Watcher] {L : IExpr} [IExpr.ResultTypes L]
+  (setup : Setup (Player := Player) (L := L))
+  (timeouts : EventTimeouts setup.informationGraph)
+
+local notation "Graph" => setup.informationGraph
+local notation "App" => EventGraphRuntime.State Graph
+local notation "World" => TickLedger.State Player Unit Watcher (WireBody Graph) App
+local notation "Move" => TickLedger.Request Player Watcher (WitnessedSubmission Graph)
+local notation "compiled" => compiledContract (Watcher := Watcher) setup timeouts
+
+/-- An emitted, timely canonical action is included and implements its exact
+graph transition at the cutoff. The equality measures the application just
+before the clock sweep, which can itself execute later events. -/
+theorem cutoff_resolve_canonical
+    (close settle capacity : Nat) (release : Option Nat)
+    (gossip : TickLedger.Transport Player Unit Watcher (WireBody Graph))
+    (watch : Watcher → TickLedger.WatcherView Player Unit Watcher (WireBody Graph) → PMF Move)
+    (enough : Fintype.card Player + Fintype.card Watcher ≤ capacity)
+    (state : World) (trace : (TickLedger.protocol
+      (TickLedger.cutoffService close settle capacity release gossip watch) (compiled)).Trace
+      (some state))
+    (who : Player) (event : (Graph).EventId) (ready : state.app.config.cut.Ready event)
+    (owned : (Graph).actor? event = some who) (active : who ∉ state.app.config.defaulted)
+    (timely : state.app.WithinDeadline timeouts event)
+    (action : (Graph).Action event) (material : WitnessedSubmission Graph)
+    (canonical : (canonicalReactiveDecision timeouts (fun _ _ => PMF.pure ∅) who event
+      action (state.app.playerView who)).transmission = some material)
+    (joint : Player → Move) (fee : Nat)
+    (sends : joint who = .send fee material) (idle : ∀ other, other ≠ who → joint other = .wait) :
+    let reference := TickLedger.cutoffService close settle capacity release gossip watch
+    ∃ native : App, (TickLedger.resolveSlot reference (compiled) state joint).map
+        TickLedger.State.app = PMF.pure native.drain ∧
+      state.app.config.step event ready action = PMF.pure native.config := by
+  let reference := TickLedger.cutoffService close settle capacity release gossip watch
+  have valid := typed_binding_invariant setup timeouts reference ⟨some state, trace⟩ state rfl
+  let known := state.availableEvidence close release (.inl who)
+  obtain ⟨native, accepted, move⟩ := canonicalReactiveDecision_accepts timeouts
+    (fun _ _ => PMF.pure ∅) state.app valid who (state.serial (.inl who))
+    (known.filterMap playerMessage) event ready owned active timely action material canonical
+  have cutoff := TickLedger.cutoff_resolve_single_send (compiled)
+    close settle capacity release gossip watch enough (fun _ _ _ _ => rfl)
+    (by
+      intro clock app packet watcher belongs
+      rcases packet with ⟨⟨author, index⟩, price, data⟩
+      change author = .inr watcher at belongs
+      subst author
+      rfl)
+    state trace joint who fee material sends idle
+  let staged := (eventApplication timeouts).submit state.app who material
+  let body := (eventApplication timeouts).packet staged who (known.filterMap playerMessage) material
+  let packet : TickLedger.Envelope Player Watcher (WireBody Graph) :=
+    ⟨(.inl who, state.serial (.inl who)), ⟨fee, some body⟩⟩
+  have handles : accept timeouts state.clock staged packet = some native.drain := accepted
+  refine ⟨native, ?_, move⟩
+  change (TickLedger.resolveSlot reference (compiled) state joint).map TickLedger.State.app = _
+  rw [cutoff]
+  change PMF.pure ((accept timeouts state.clock staged packet).getD staged) = _
+  rw [handles, Option.getD_some]
+
+variable {Builder : Type} [DecidableEq Builder]
+
+/-- At its first ready observation the compiled client draws exactly the
+graph policy's action distribution. Its input summary uses the application
+view and recall of earlier readiness, so arrived traffic adds no input. -/
+theorem request_of_first_ready
+    (service : Ledger (Builder := Builder) (Watcher := Watcher) setup.informationGraph)
+    (reference : setup.informationGraph.BehavioralProfile)
+    (fee : Player → Nat) (who : Player) (state :
+      TickLedger.State Player Builder Watcher (WireBody Graph) App)
+    (event : (Graph).EventId) (owned : (Graph).actor? event = some who)
+    (turn : state.app.publicView.ownTurn? who = some event)
+    (active : who ∉ state.app.config.defaulted)
+    (info : (game setup timeouts service).InfoState who)
+    (current : info.1 = TickLedger.localView service (compiled) State.publicView
+      State.playerView who (some state))
+    (first : (info.2.find? fun entry =>
+      entry.1.any fun prior => prior.publicState.ownTurn? who == some event) = none) :
+    request setup timeouts service reference fee who info =
+      (actionDistribution reference state.app.config event).map (fun action =>
+        (canonicalReactiveDecision timeouts (fun _ _ => PMF.pure ∅) who event action
+          (state.app.playerView who)).transmission.elim
+            TickLedger.Request.wait (TickLedger.Request.send (fee who))) := by
+  rw [actionDistribution_of_actor _ _ owned, dite_eq_right active]
+  have same : (state.app.playerView who).who = who := rfl
+  have localActive : who ∉ (state.app.playerView who).observation.defaulted := active
+  simp only [request, current, TickLedger.localView, Option.map_some, turn, first,
+    dite_eq_left same, dite_eq_left owned, dite_eq_left localActive]
+  rfl
+
+/-- A sampled action on the first ready view has its graph law after the
+physical cutoff whenever every supported choice sends and no choice defaults. -/
+theorem cutoff_resolve_first_ready
+    (close settle capacity : Nat) (release : Option Nat)
+    (gossip : TickLedger.Transport Player Unit Watcher (WireBody Graph))
+    (watch : Watcher → TickLedger.WatcherView Player Unit Watcher (WireBody Graph) → PMF Move)
+    (enough : Fintype.card Player + Fintype.card Watcher ≤ capacity)
+    (state : World) (trace : (TickLedger.protocol
+      (TickLedger.cutoffService close settle capacity release gossip watch) (compiled)).Trace
+      (some state))
+    (reference : (Graph).BehavioralProfile) (fee : Player → Nat)
+    (who : Player) (event : (Graph).EventId) (ready : state.app.config.cut.Ready event)
+    (owned : (Graph).actor? event = some who) (active : who ∉ state.app.config.defaulted)
+    (timely : state.app.WithinDeadline timeouts event)
+    (first : List.find? (fun entry =>
+      entry.1.any fun prior => prior.publicState.ownTurn? who == some event)
+        ((game setup timeouts
+          (TickLedger.cutoffService close settle capacity release gossip watch)).infoOf who
+            trace).2 = none)
+    (transmits : ∀ action ∈ (actionDistribution reference state.app.config event).support,
+      (canonicalReactiveDecision timeouts (fun _ _ => PMF.pure ∅)
+        who event action (state.app.playerView who)).transmission.isSome)
+    (clean : ∀ next ∈ (eventStep reference state.app.config event ready).support,
+      next.defaulted = ∅) :
+    let ledger := TickLedger.cutoffService close settle capacity release gossip watch
+    let info := (game setup timeouts ledger).infoOf who trace
+    (((request setup timeouts ledger reference fee who info).bind fun move =>
+      TickLedger.resolveSlot ledger (compiled) state
+        (Function.update (fun _ => TickLedger.Request.wait) who move)).map
+      (fun world => world.app.config)) = eventStep reference state.app.config event ready := by
+  let ledger := TickLedger.cutoffService close settle capacity release gossip watch
+  let info := (game setup timeouts ledger).infoOf who trace
+  let responses (move : Move) := Function.update (fun _ => TickLedger.Request.wait) who move
+  let execute (move : Move) := TickLedger.resolveSlot ledger (compiled) state (responses move)
+  change ((request setup timeouts ledger reference fee who info).bind execute).map
+    (fun world => world.app.config) = _
+  rw [request_of_first_ready setup timeouts ledger reference fee who state event owned
+    (ownTurn?_of_ready setup state.app ready owned) active info
+      (TickLedger.current_view ledger (compiled) State.publicView State.playerView who trace) first,
+    PMF.bind_map, PMF.map_bind]
+  unfold eventStep
+  apply bind_congr_on_support _
+  intro action drawn
+  obtain ⟨material, sends⟩ := Option.isSome_iff_exists.mp (transmits action drawn)
+  change (execute ((canonicalReactiveDecision timeouts (fun _ _ => PMF.pure ∅)
+    who event action (state.app.playerView who)).transmission.elim .wait (.send (fee who)))).map
+      (fun world => world.app.config) = _
+  rw [sends, Option.elim_some]
+  let joint := responses (.send (fee who) material)
+  obtain ⟨native, slot, graphStep⟩ := cutoff_resolve_canonical setup timeouts
+    close settle capacity release gossip watch enough state trace who event ready owned active
+    timely action material sends joint (fee who) (Function.update_self _ _ _)
+    (fun other different => Function.update_of_ne different _ _)
+  have clear : native.config.defaulted = ∅ := by
+    apply clean
+    exact (PMF.mem_support_bind_iff _ _ _).mpr ⟨action, drawn, by
+      rw [graphStep]
+      exact (PMF.mem_support_pure_iff _ _).mpr rfl⟩
+  change (TickLedger.resolveSlot ledger (compiled) state joint).map
+    (State.config ∘ TickLedger.State.app) = _
+  rw [← PMF.map_comp, slot, PMF.pure_map, native.drain_eq_of_empty clear, graphStep]
+
+section Chance
+
+variable {graph : EventGraph Player L}
+
+omit [Fintype Player] in
+/-- The clock sweep's ready chance command has exactly the graph event law
+before any public default. Automatic draining is then inert. -/
+theorem serviceEvent_sample_config (timeouts : EventTimeouts graph)
+    (reference : graph.BehavioralProfile) (state : EventGraphRuntime.State graph)
+    (event : graph.EventId) (ready : state.config.cut.Ready event)
+    (ownerless : graph.actor? event = none) (clean : state.config.defaulted = ∅) :
+    (serviceEvent timeouts event state).map State.config =
+      eventStep reference state.config event ready := by
+  cases node : nodeView graph event with
+  | bind actor payload outputEq codeEq =>
+      have owned := nodeView_bind_actor outputEq codeEq
+      rw [ownerless] at owned
+      cases owned
+  | resolve actor payload binding checks outputEq codeEq =>
+      have owned := nodeView_resolve_actor outputEq codeEq
+      rw [ownerless] at owned
+      cases owned
+  | sample payload law outputEq codeEq =>
+      let action : graph.Action event := cast (congrArg EventField.Action outputEq.symm) PUnit.unit
+      have same : EventCode.actionOfActorNone (graph.nodes event) ownerless = action :=
+        EventCode.action_eq_of_actor_none (graph.nodes event) ownerless _ _
+      rw [eventStep, actionDistribution_of_ownerless _ _ ownerless, PMF.pure_bind, same]
+      let command : EnvironmentCommand graph := if (graph.actor? event).isSome then
+        .expire event else .executeSample event
+      have samples : command = .executeSample event := by simp [command, ownerless]
+      change (((environmentStep timeouts state command).map State.drain).map State.config) = _
+      rw [samples, environmentStep_executeSample_eq timeouts state event ready payload law outputEq
+        codeEq node, PMF.map_comp, PMF.map_comp]
+      conv_rhs => rw [← PMF.map_id (state.config.step event ready action)]
+      apply map_congr_on_support _
+      intro next reached
+      rw [Function.comp_apply, Function.comp_apply, State.drain_eq_of_empty]
+      · rfl
+      · exact (state.config.step_defaulted_of_actor_none next event ready action reached
+          ownerless).trans clean
+
+end Chance
+
+end VegasExperiments.TickLedgerCompiler

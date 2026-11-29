@@ -138,7 +138,7 @@ theorem fold_deliver_hasCopy (state : World) (batch : List Arrival)
         exact keep _ rest (state.deliver_hasCopy who id packet admitted)
       · exact induction _ ((delivered_admitted state head id).trans admitted) later
 
-private theorem fold_deliver_chain (state : World) (batch : List Arrival) :
+theorem fold_deliver_chain (state : World) (batch : List Arrival) :
     (batch.foldl State.deliver state).chain = state.chain := by
   induction batch generalizing state with
   | nil => rfl
@@ -171,7 +171,7 @@ def Service.FitsLocalQueue (service : Service Player Unit Watcher Input Body)
     ∀ batch ∈ (service.transport submitted.networkView).support,
       (unspent ((batch.foldl State.deliver submitted).builderView ())).length ≤ service.capacity
 
-private theorem cutoff_resolves (close settle capacity : Nat) (release : Option Nat)
+theorem cutoff_resolves (close settle capacity : Nat) (release : Option Nat)
     (gossip : Transport Player Unit Watcher Body)
     (watch : Watcher → WatcherView Player Unit Watcher Body → PMF Move)
     (state final : World) (joint : Player → Move)
@@ -199,7 +199,7 @@ private theorem cutoff_resolves (close settle capacity : Nat) (release : Option 
   exact ⟨submitted, input, batch, routed, rfl⟩
 
 omit [Fintype Player] [Fintype Watcher] in
-private theorem reserved_proposal_contains (submitted : World) (gossip : Transport Player Unit
+theorem reserved_proposal_contains (submitted : World) (gossip : Transport Player Unit
     Watcher Body) (batch : List Arrival) (routed : batch ∈
       (reservedArrivals gossip submitted.networkView).support)
     (entry : Admission Player Watcher Body) (member : entry ∈ submitted.admissions)
@@ -262,7 +262,7 @@ theorem cutoff_publishes_fresh (close settle capacity : Nat) (release : Option N
   exact List.mem_append_right _ included
 
 omit [Fintype Player] [Fintype Watcher] in
-private theorem fold_deliver_admissions (state : World) (batch : List Arrival) :
+theorem fold_deliver_admissions (state : World) (batch : List Arrival) :
     (batch.foldl State.deliver state).admissions = state.admissions := by
   induction batch generalizing state with
   | nil => rfl

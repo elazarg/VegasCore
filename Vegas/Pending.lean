@@ -101,6 +101,7 @@ public import Vegas.Pending.OnePacketValueSwap
 public import Vegas.Pending.OpeningEvidence
 public import Vegas.Pending.PublicFailureEvidence
 public import Vegas.Pending.ReactiveAcceptedOutput
+public import Vegas.Pending.CanonicalCallExecution
 public import Vegas.Pending.ReactiveAliasEquilibrium
 public import Vegas.Pending.ReactiveAssociationEvidence
 public import Vegas.Pending.ReactiveAsyncContract

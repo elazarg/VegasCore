@@ -171,7 +171,23 @@ bounds completion time using graph expiry even when blocks are missed.
 checks authenticated admission and copy identity.
 [TickLedgerCutoff](../VegasExperiments/TickLedgerCutoff.lean) derives a
 capacity bound for a builder selecting from its own inbox and carries
-the inclusion bound through service revisions. The
+the inclusion bound through service revisions.
+[TickLedgerBlockEffect](../VegasExperiments/TickLedgerBlockEffect.lean)
+identifies the exact application transition at the cutoff when only one
+player sends and watcher traffic has no application effect.
+[CanonicalCallExecution](../Vegas/Pending/CanonicalCallExecution.lean)
+relates a timely canonical call to its graph action and exact result
+for any transport or scheduler. Both facts feed
+[TickLedgerCanonical](../VegasExperiments/TickLedgerCanonical.lean), which
+checks the projected law for an owned event and a chance command.
+[TickLedgerOwnedContinuation](../VegasExperiments/TickLedgerOwnedContinuation.lean)
+compares continuation laws through a whole owned or idle slot, including
+the sweep of later chance events.
+[TickLedgerReadout](../VegasExperiments/TickLedgerReadout.lean) integrates
+local continuation laws over the entire initialized run.
+[TickLedgerCompiledContinuation](../VegasExperiments/TickLedgerCompiledContinuation.lean)
+derives those laws for the compiled joint requests from the local ready-owner
+conditions and composes them with the intended source readout. The
 [bounded-payoff SE proof](../GameTheoryExtensions/Analysis/Protocol/BoundedSequentialIncentives.lean)
 can use Nash and optimality at unreached sites on infinite history carriers.
 [OrderedLedgerCompiler](../VegasExperiments/OrderedLedgerCompiler.lean)
