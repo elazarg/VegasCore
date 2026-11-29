@@ -299,24 +299,36 @@ theorem Service.submit_of_players (valid : World → Prop)
 
 /-- Each admission phase is a finite sequence of local requests, so any
 request invariant propagates through every supported authored batch. -/
+theorem Service.submit_batch_invariant (valid : World → Prop)
+    (state : World) (joint : Player → Move)
+    (player : ∀ current who, valid current → valid (current.request service.close
+      service.archiveRelease contract.encode (.inl who) (joint who)))
+    (watcher : ∀ current who request, valid current → valid (current.request service.close
+      service.archiveRelease contract.encode (.inr who) request))
+    (holds : valid state)
+    (submitted : World)
+    (reached : submitted ∈ (service.submit contract.encode state joint).support) :
+    valid submitted := by
+  have players (remaining : List Player) (current : World) (holds : valid current) :
+      valid (remaining.foldl (fun current who =>
+        current.request service.close service.archiveRelease contract.encode (.inl who)
+          (joint who)) current) := by
+    induction remaining generalizing current with
+    | nil => exact holds
+    | cons who rest induction => exact induction _ (player current who holds)
+  exact service.submit_of_players contract valid watcher state joint
+    (players _ state holds) submitted reached
+
 theorem Service.submit_preserves (valid : World → Prop)
     (stable : ∀ state who request, valid state →
       valid (state.request service.close service.archiveRelease contract.encode who request))
     (state : World) (joint : Player → Move) (holds : valid state)
     (submitted : World)
     (reached : submitted ∈ (service.submit contract.encode state joint).support) :
-    valid submitted := by
-  have players (remaining : List Player) (state : World) (holds : valid state) :
-      valid (remaining.foldl (fun current who =>
-        current.request service.close service.archiveRelease contract.encode (.inl who)
-          (joint who)) state) := by
-    induction remaining generalizing state with
-    | nil => exact holds
-    | cons who rest induction => exact induction _ (stable state (.inl who) (joint who) holds)
-  apply service.submit_of_players contract valid
-    (fun world who request holds => stable world (.inr who) request holds)
-    state joint _ submitted reached
-  exact players _ state holds
+    valid submitted :=
+  service.submit_batch_invariant contract valid state joint
+    (fun current who => stable current (.inl who) (joint who))
+    (fun current who => stable current (.inr who)) holds submitted reached
 
 /-- A newly logged envelope was encoded in a request of this batch. Any
 projection preserved by admission agrees with the batch's initial snapshot. -/
@@ -328,19 +340,21 @@ theorem Service.newAdmission_encoding {Projection : Type}
     (reached : submitted ∈ (service.submit contract.encode state joint).support)
     (entry : Entry) (registered : entry ∈ submitted.admissions)
     (fresh : entry ∉ state.admissions) :
-    ∃ app author known input,
+    ∃ app author known price input,
       project app = project state.app ∧
       entry.envelope.sender = author ∧
-      entry.envelope.payload.body = (contract.encode app author known input).2 := by
+      entry.envelope.payload.body = (contract.encode app author known input).2 ∧
+      ∀ who, author = .inl who → joint who = .send price input := by
   let valid (current : World) := project current.app = project state.app ∧
     ∀ entry ∈ current.admissions, entry ∉ state.admissions →
-      ∃ app author known input, project app = project state.app ∧
+      ∃ app author known price input, project app = project state.app ∧
         entry.envelope.sender = author ∧
-        entry.envelope.payload.body = (contract.encode app author known input).2
-  have maintained : valid submitted := by
-    apply service.submit_preserves contract valid _ state joint
-      ⟨rfl, fun _ member fresh => (fresh member).elim⟩ submitted reached
-    intro current author request prior
+        entry.envelope.payload.body = (contract.encode app author known input).2 ∧
+        ∀ who, author = .inl who → joint who = .send price input
+  have step (current : World) (author : Author Player Watcher) (request : Move)
+      (actual : ∀ who, author = .inl who → request = joint who) (prior : valid current) :
+      valid (current.request service.close service.archiveRelease
+        contract.encode author request) := by
     cases request with
     | wait => exact prior
     | relay =>
@@ -353,7 +367,15 @@ theorem Service.newAdmission_encoding {Projection : Type}
         rcases List.mem_append.mp member with priorEntry | freshEntry
         · exact prior.2 entry priorEntry fresh
         · obtain rfl := List.mem_singleton.mp freshEntry
-          exact ⟨current.app, author, _, input, prior.1, rfl, rfl⟩
+          exact ⟨current.app, author, _, fee, input, prior.1, rfl, rfl,
+            fun who same => (actual who same).symm⟩
+  have maintained : valid submitted :=
+    service.submit_batch_invariant contract valid state joint
+      (fun current who => step current (.inl who) (joint who)
+        (fun _ same => congrArg joint (Sum.inl.inj same)))
+      (fun current who request => step current (.inr who) request
+        (fun _ same => by cases same))
+      ⟨rfl, fun _ member fresh => (fresh member).elim⟩ submitted reached
   exact maintained.2 entry registered fresh
 
 theorem Service.submit_clock_chain (state : World) (joint : Player → Move)

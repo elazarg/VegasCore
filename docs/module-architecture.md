@@ -201,6 +201,11 @@ the retained transition comparison also give a readout error bound
 for revised services. The
 [bounded-payoff SE proof](../GameTheoryExtensions/Analysis/Protocol/BoundedSequentialIncentives.lean)
 can use Nash and optimality at unreached sites on infinite history carriers.
+[DisclosureObstruction](../GameTheoryExtensions/Analysis/Protocol/DisclosureObstruction.lean)
+uses sequential rationality at certified views to prove an implementation
+impossibility under shared payoffs. [TickLedgerDisclosure](../VegasExperiments/TickLedgerDisclosure.lean)
+discharges its hypotheses on the local tick protocol with reserved delivery
+and pairs it with a typed source sequential equilibrium.
 [BoundedBayesCompletion](../GameTheoryExtensions/Analysis/Protocol/BoundedBayesCompletion.lean)
 constructs consistent beliefs from a common tremble on countable menus
 and applies to the compiled tick clients.

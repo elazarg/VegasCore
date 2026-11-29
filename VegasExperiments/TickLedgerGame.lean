@@ -13,7 +13,8 @@ noncomputable section
 
 namespace VegasExperiments.TickLedger
 
-open GameTheory.Protocol GameTheory.Protocol.ExecutionProtocol GameTheory.Math.Probability
+open GameTheory GameTheory.Protocol GameTheory.Protocol.ExecutionProtocol
+  GameTheory.Math.Probability
 
 variable {Player Builder Watcher Input Body App : Type} [DecidableEq Player] [DecidableEq Builder]
   [DecidableEq Watcher] [Fintype Player] [Fintype Watcher]
@@ -96,6 +97,57 @@ def information : InformationModel (protocol service contract) where
     | none => cases choice <;> simp [protocol, LegalOption, localView]
     | some world =>
         cases choice <;> simp [protocol, LegalOption, localView]
+
+/-- At an initialized running slot the actual behavioral joint law is the
+independent product of information-local raw request laws. -/
+theorem behavioral_tick_bind
+    (profile : Profile (information service contract publicState privateState).behavioralSignature)
+    (state : World) (trace : (protocol service contract).Trace (some state))
+    (running : state.clock < service.settle)
+    {Outcome : Type} (read : (protocol service contract).State → PMF Outcome) :
+    let model := information service contract publicState privateState
+    ((model.runBehavioralFrom profile 1 ⟨some state, trace⟩).bind
+      (fun history => read history.state)) =
+    (independentProduct fun who =>
+      (profile who (model.infoOf who trace)).map (fun choice => choice.1.getD .wait)).bind
+        (fun joint => (tick service contract state joint).bind (fun next => read (some next))) := by
+  let model := information service contract publicState privateState
+  let machine := protocol service contract
+  have openSlot : ¬ machine.terminal (some state) := Nat.not_le_of_lt running
+  let choices (who : Player) := profile who (model.infoOf who trace)
+  let unpack (who : Player) (choice : model.Choice who (model.infoOf who trace)) :=
+    choice.1.getD TickLedger.Request.wait
+  have draft :
+      ((model).runBehavioralFrom profile 1 ⟨some state, trace⟩).bind
+          (fun history => read history.state) =
+        (independentProduct choices).bind fun drawn =>
+          (tick service (contract) state (fun who => unpack who (drawn who))).bind
+            (fun next => read (some next)) := by
+    rw [(model).runBehavioralFrom_succ_of_not_terminal profile 0 openSlot,
+      PMF.bind_bind, (model).behavioralJoint_eq_independentProduct profile trace openSlot,
+      PMF.bind_map]
+    apply bind_congr_on_support _
+    intro drawn _
+    simp only [Function.comp_apply]
+    rw [bindOnSupport_bind]
+    calc
+      _ = (machine.step (some state)
+          ((model).legalJointOfChoices trace openSlot drawn)).bind read := by
+        apply bindOnSupport_eq_bind_of_eq_on_support
+        intro reached supported
+        rw [InformationModel.runBehavioralFrom, ExecutionProtocol.runRandomizedFor_zero,
+          PMF.pure_bind]
+        rfl
+      _ = _ := by
+        change ((tick service (contract) state
+          (fun who => unpack who (drawn who))).map some).bind read = _
+        rw [PMF.bind_map]
+        rfl
+  change (model.runBehavioralFrom profile 1 ⟨some state, trace⟩).bind
+    (fun history => read history.state) =
+    (independentProduct fun who => (choices who).map (unpack who)).bind _
+  rw [draft, ← independentProduct_map choices unpack, PMF.bind_map]
+  rfl
 
 local notation "Past" => List (Option View × Option ClientMove)
 local notation "OwnPlay" => List ((Option View × Past) × ClientMove)

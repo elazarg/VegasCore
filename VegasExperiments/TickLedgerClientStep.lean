@@ -55,7 +55,6 @@ theorem compiled_step_bind
           (fun joint => (TickLedger.tick service (contract) state joint).bind
             (fun next => read (some next))) := by
   let profile := compile setup timeouts service intended fee
-  have openSlot : ¬ (protocol).terminal (some state) := Nat.not_le_of_lt running
   let requestLaw (who : Player) := request setup timeouts service
     (sourceClients setup intended) fee who ((model).infoOf who trace)
   let choices (who : Player) := profile who ((model).infoOf who trace)
@@ -74,39 +73,13 @@ theorem compiled_step_bind
       (unpack who) = _
     rw [compile, dite_eq_left acts, PMF.map_comp]
     exact PMF.map_id _
-  have draft :
-      ((model).runBehavioralFrom profile 1 ⟨some state, trace⟩).bind
-          (fun history => read history.state) =
-        (independentProduct choices).bind fun drawn =>
-          (TickLedger.tick service (contract) state (fun who => unpack who (drawn who))).bind
-            (fun next => read (some next)) := by
-    rw [(model).runBehavioralFrom_succ_of_not_terminal profile 0 openSlot,
-      PMF.bind_bind, (model).behavioralJoint_eq_independentProduct profile trace openSlot,
-      PMF.bind_map]
-    apply bind_congr_on_support _
-    intro drawn _
-    simp only [Function.comp_apply]
-    rw [bindOnSupport_bind]
-    calc
-      _ = ((protocol).step (some state)
-          ((model).legalJointOfChoices trace openSlot drawn)).bind read := by
-        apply bindOnSupport_eq_bind_of_eq_on_support
-        intro reached supported
-        rw [InformationModel.runBehavioralFrom, ExecutionProtocol.runRandomizedFor_zero,
-          PMF.pure_bind]
-        rfl
-      _ = _ := by
-        change ((TickLedger.tick service (contract) state
-          (fun who => unpack who (drawn who))).map some).bind read = _
-        rw [PMF.bind_map]
-        rfl
+  have tickLaw := TickLedger.behavioral_tick_bind service (contract) State.publicView
+    State.playerView profile state trace running read
   change ((model).runBehavioralFrom profile 1 ⟨some state, trace⟩).bind
-    (fun history => read history.state) = _
-  rw [draft]
-  calc
-    _ = ((independentProduct choices).map (fun drawn who => unpack who (drawn who))).bind
-        (fun joint => (TickLedger.tick service (contract) state joint).bind
-          (fun next => read (some next))) := by rw [PMF.bind_map]; rfl
-    _ = _ := by rw [independentProduct_map choices unpack]; simp_rw [choicesLaw]; rfl
+    (fun history => read history.state) =
+    (independentProduct requestLaw).bind _
+  change _ = (independentProduct fun who => (choices who).map (unpack who)).bind _ at tickLaw
+  simp_rw [choicesLaw] at tickLaw
+  exact tickLaw
 
 end VegasExperiments.TickLedgerCompiler

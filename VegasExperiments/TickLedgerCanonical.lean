@@ -130,7 +130,7 @@ theorem cutoff_resolve_apply_ready_sender
   let service := TickLedger.cutoffService close settle capacity release gossip watch
   let keep (packet : TickLedger.Envelope Player Watcher (WireBody Graph)) :=
     decide (packet.sender = .inl who)
-  obtain ⟨submitted, sent, packets, application, fresh⟩ :=
+  obtain ⟨submitted, sent, packets, application, _, fresh⟩ :=
     TickLedger.cutoff_resolve_fresh_packets (compiled) close settle capacity release gossip watch
       enough state closed trace joint reached
   refine ⟨submitted, sent, packets.filter keep, fun packet inside =>
@@ -145,7 +145,7 @@ theorem cutoff_resolve_apply_ready_sender
       (accept_graph_steps timeouts state.clock before next packet accepted) (preserved member)
   · intro before preserved packet included rejected
     obtain ⟨entry, registered, new, same⟩ := fresh packet included
-    obtain ⟨emission, author, known, input, configEq, sender, encoded⟩ :=
+    obtain ⟨emission, author, known, _, input, configEq, sender, encoded, _⟩ :=
       service.newAdmission_encoding (compiled) State.config (encode_config_eq timeouts)
         state submitted joint sent entry registered new
     rw [same] at sender encoded

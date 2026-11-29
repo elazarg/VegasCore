@@ -64,6 +64,24 @@ decreasing_by
   exact Nat.lt_succ_of_le (List.length_filter_le _ _)
 
 omit [DecidableEq Player] [DecidableEq Watcher] in
+/-- The application update in a block is independent of receipt accumulation. -/
+theorem applyBlock_app (contract : Contract Player Watcher Input Body App)
+    (clock : Nat) (app : App) (packets : List Packet) :
+    (applyBlock contract clock app packets).1 =
+      packets.foldl (fun value packet => (contract.accept clock value packet).getD value)
+        app := by
+  have appResult (traffic : List Packet) (result : App × List (Receipt Player Watcher)) :
+      (traffic.foldl (fun (value, receipts) packet =>
+        let next := contract.accept clock value packet
+        (next.getD value, receipts ++ [⟨packet.id, next.isSome⟩])) result).1 =
+      traffic.foldl (fun value packet => (contract.accept clock value packet).getD value)
+        result.1 := by
+    induction traffic generalizing result with
+    | nil => rfl
+    | cons _ _ induction => exact induction _
+  exact appResult packets (app, [])
+
+omit [DecidableEq Player] [DecidableEq Watcher] in
 /-- Filtering inert packets preserves the application result while the
 block handler maintains an invariant on its intermediate states. -/
 theorem applyBlock_filter_app (contract : Contract Player Watcher Input Body App)
@@ -75,16 +93,7 @@ theorem applyBlock_filter_app (contract : Contract Player Watcher Input Body App
       keep packet = false → contract.accept clock state packet = none) :
     (applyBlock contract clock app packets).1 =
       (applyBlock contract clock app (packets.filter keep)).1 := by
-  have appResult (traffic : List Packet) (result : App × List (Receipt Player Watcher)) :
-      (traffic.foldl (fun (value, receipts) packet =>
-        let next := contract.accept clock value packet
-        (next.getD value, receipts ++ [⟨packet.id, next.isSome⟩])) result).1 =
-      traffic.foldl (fun value packet => (contract.accept clock value packet).getD value)
-        result.1 := by
-    induction traffic generalizing result with
-    | nil => rfl
-    | cons _ _ induction => exact induction _
-  simp only [applyBlock, appResult]
+  simp only [applyBlock_app]
   have filter (traffic : List Packet) (listed : traffic ⊆ packets)
       (current : App) (validHere : valid current) :
       (traffic.foldl (fun value packet => (contract.accept clock value packet).getD value)
@@ -293,6 +302,7 @@ theorem cutoff_resolve_fresh_packets
     let service := cutoffService close settle capacity release gossip watch
     ∃ submitted ∈ (service.submit contract.encode state joint).support, ∃ packets,
       closed.app = (applyBlock contract state.clock submitted.app packets).1 ∧
+      closed.chain.flatMap Block.transactions = state.chain.flatMap Block.transactions ++ packets ∧
         ∀ packet ∈ packets, ∃ entry ∈ submitted.admissions,
           entry ∉ state.admissions ∧ entry.envelope = packet := by
   let service := cutoffService close settle capacity release gossip watch
@@ -307,11 +317,16 @@ theorem cutoff_resolve_fresh_packets
   have frames := service.submit_clock_chain contract state joint submitted sent
   have drained := cutoff_drained_trace (contract := contract)
     close settle capacity release gossip watch enough trace state rfl
-  refine ⟨submitted, sent, packets, ?_, ?_⟩
+  refine ⟨submitted, sent, packets, ?_, ?_, ?_⟩
   · change (applyBlock contract delivered.clock delivered.app packets).1 = _
     rw [show delivered.clock = state.clock from
       (fold_deliver_clock submitted batch).trans frames.1,
       show delivered.app = submitted.app from fold_deliver_app submitted batch]
+  · change (delivered.chain ++ [_]).flatMap Block.transactions = _
+    rw [show delivered.chain = state.chain from
+      (fold_deliver_chain submitted batch).trans frames.2, List.flatMap_append]
+    simp only [List.flatMap_cons, List.flatMap_nil, List.append_nil]
+    rfl
   · intro packet included
     obtain ⟨entry, recorded, same⟩ := routed.inbox (.builder ()) packet
       (delivered.proposal_mem_local () capacity selected packet included)
@@ -348,7 +363,7 @@ theorem cutoff_resolve_without_sender
       closed.app = (applyBlock contract state.clock submitted.app packets).1 ∧
         ∀ packet ∈ packets, packet.sender ≠ .inl who := by
   let service := cutoffService close settle capacity release gossip watch
-  obtain ⟨submitted, sent, packets, applies, fresh⟩ :=
+  obtain ⟨submitted, sent, packets, applies, _, fresh⟩ :=
     cutoff_resolve_fresh_packets contract close settle capacity release gossip watch enough
       state closed trace joint reached
   let noNew (world : World) :=

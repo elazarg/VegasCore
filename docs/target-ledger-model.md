@@ -296,6 +296,21 @@ deviation comparison with the resulting error added.
   against any profile realizing the fair readout. The packet-presence
   example can send the same body at different times. Content blindness
   alone therefore cannot establish preservation. [Arrival incentives](../VegasExperiments/ArrivalIncentives.lean).
+* **Credible disclosure under shared payoffs.** A protected service can
+  publish an authentic signal before a later binding. If the recipient can
+  then guarantee a higher common payoff, sequential rationality can make
+  disclosure profitable even off the intended path. In the checked
+  example, the typed source has an SE with a fair private-bit guess.
+  On the tick ledger with guaranteed inclusion, every assessment with
+  that law fails SE. At each history consistent with the recipient's
+  certified view, guessing the certified bit pays both players one,
+  compared with one half under the intended law. The result quantifies
+  over every target assessment for this contract, including assessments
+  that respond to other raw traffic. The contract illustrates the
+  obstruction in the tick runtime. It is a separate application from the
+  general typed compiler.
+  [Disclosure criterion](../GameTheoryExtensions/Analysis/Protocol/DisclosureObstruction.lean)
+  · [Checked tick contract](../VegasExperiments/TickLedgerDisclosure.lean).
 * **Visible but missed openings.** In the late-opening mechanism, under
   its explicit payoff and action hypotheses, every SE is separated from
   the intended result law. The obstruction concerns that mechanism and

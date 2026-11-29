@@ -30,6 +30,7 @@ public import VegasExperiments.TickLedger
 public import VegasExperiments.TickLedgerGame
 public import VegasExperiments.TickLedgerLimits
 public import VegasExperiments.TickLedgerWitnesses
+public import VegasExperiments.TickLedgerDisclosure
 public import VegasExperiments.TickLedgerCompiler
 public import VegasExperiments.TickLedgerRefinement
 public import VegasExperiments.TickLedgerDelivery
