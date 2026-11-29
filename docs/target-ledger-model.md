@@ -1,110 +1,155 @@
 # Target ledger model
 
-This is the specification for the ledger model the paper should state. Each
-service assumption is one property that a deployment can check separately.
-The compiler correctness and preservation theorems use exactly these
-assumptions.
+The [tick ledger](../VegasExperiments/TickLedger.lean) is a target model
+with public time, local reception, and fallible block construction. Its
+[extensive game](../VegasExperiments/TickLedgerGame.lean) gives every
+player an opportunity to act at every tick before settlement. The model
+represents delivery failures, relay effects, builder omission, and
+unpublished blocks. Service guarantees are hypotheses about particular
+laws of this model.
 
 ## Parties and state
 
-| Part | Strategic | Sees | Acts |
-| --- | --- | --- | --- |
-| Players | yes | The published chain, own private state and recall, envelopes delivered to it | At every tick: send a fresh envelope, relay a held envelope, or wait |
-| Transport | no, a fixed law | Everything it needs | Delivers each emitted envelope to each party (player, builder, watcher) at some tick, or never |
-| Builders | no, fixed policies in a stated class | Own inbox and the chain | At each slot, propose a block from its inbox |
-| Contract | no | Published calls | Checks readiness credentials, deadlines and typing; issues receipts; executes payouts |
-| Watchers | any party | Own inbox, and the admission archive after close | Submit count reports before the settlement deadline |
+| Part | Role and local inputs |
+| --- | --- |
+| Players | At each tick choose one fresh submission, a relay of a held envelope, or a wait. They see the published chain, their own application projection, delivered envelopes, and their own recall. |
+| Transport | Samples a joint batch of recipient-specific arrivals. It can use the authored wire traffic and the history of requests and arrivals. It can correlate deliveries and leave an envelope undelivered forever. |
+| Builders | The selected builder chooses the order of nominations from its local inbox and the chain. The protocol checks possession, caps the proposal, and consumes published IDs once. The publication law can omit the entire proposal. |
+| Contract | Handles only canonical published envelopes. It can reject a call and issue a failed receipt. A separate clock transition applies eligibility and expiry rules to the application state. |
+| Watchers | Use their own received traffic and any released admission archive. They can send reports through the same network and local builder path as other traffic. Players can also send evidence as an application message where the contract permits it. |
 
-The global state is used only by the transition kernel and by proofs. Every
-policy reads only its own view and recall.
+The kernel samples the initial application state. In a slot, player and
+watcher requests use the previous observations. The network samples
+arrivals, a builder selects from its local view, publication may succeed,
+and the clock advances. Empty published blocks and slots with no
+published block are distinct. Every player can act while its decision is
+open in the application, after that decision has closed, or while a
+rival is waiting for a delivery. The contract determines which
+submissions can affect its state. Unheld relay requests have no physical
+effect.
 
-Time is a public slot clock. The chain publishes one block per slot. Every
-player has a decision opportunity at every tick; no other party grants or
-withholds opportunities. An event becomes ready when the block completing its
-predecessors is published, and its deadline is an absolute slot.
+Admission assigns a fresh author-local serial and records the send tick
+separately from the wire envelope, which carries the fee label and body.
+A forwarded copy keeps the original envelope. Each recipient can see its
+own receipt ticks. The admission record implements the abstract identity check.
+A deployment needs to justify which authenticated evidence realizes it.
+The global state is available to the semantics and proofs. Node views
+are projections of it. Only an optional post-close archive publication
+exposes the entire pre-close admission record. Archive release may be
+absent or too late for settlement.
 
-An envelope carries its author, a sender serial, its send tick and opaque
-content of fixed size. Admission issues a receipt binding each
-`(game, sender, serial)` to one envelope digest, so serials are unique. A
-relayed copy keeps all four fields and the receipt.
+The time abstraction is a public canonical slot clock and one bounded
+block proposal per slot. The current builder and watcher policies are
+exogenous. The model uses a transaction-count capacity and a fee label.
+A deployment can supply fee priority, eligibility, and deadline rules
+through the selection and contract laws. The model assumes common chain
+visibility and abstracts subslot races, reorgs, signing, and replacement. Ethereum
+execution clients build from transactions they have received locally.
+Their transaction exchange involves announcements and peer requests, so
+ignoring relay effects requires a separate argument.
+[Ethereum block proposal](https://ethereum.org/developers/docs/consensus-mechanisms/pos/block-proposal/)
+· [Ethereum transaction exchange](https://github.com/ethereum/devp2p/blob/master/caps/eth.md#transaction-exchange).
 
-## Service assumptions
+## Service conditions
 
-* **A1. Content-blind transport.** The delivery law may depend on author,
-  serial, send tick, route and transport history, never on content. This is
-  the network counterpart of ideal cryptography. The
-  [ordered route type](../VegasExperiments/OrderedLedgerRuntime.lean)
-  enforces it by construction.
-* **A2. Relays leave delivery unchanged.** A player's relay does not change
-  any party's delivery law. Public gossip satisfies this; private order flow
-  to a builder does not.
-* **A3. Protected arrival.** An owner's sole well-formed envelope for a ready
-  event, sent by the latest permitted tick, reaches some builder by a usable
-  cutoff with probability at least `1 - δ_arr`.
-* **A4. Selection and publication.** A builder holding a qualifying envelope
-  at a cutoff includes it, and the block is published before the deadline,
-  with probability at least `1 - δ_sel`. Other authors and relayed copies
-  cannot consume the reserved slot.
-* **A5. Visible implies includable.** If a rival receives an opening before
-  the rival's next payoff-relevant choice, the opening is included before its
-  deadline with probability at least `1 - δ_vis`. Arrival at the builder may
-  follow the rival's receipt.
-* **A6. Audit coverage.** With probability at least `p_i`, a usable witness
-  for a forbidden envelope of player `i` (the envelope and the sender's lower
-  serials) reaches some watcher, and the resulting report is included before
-  settlement. Eventual delivery alone gives no such bound.
+State these conditions against the actual legal histories and policies
+used by the proof, including deviations. Each is a distinct obligation.
 
-No further service property is assumed. In particular the builder has no
-access to the whole pending pool, player delivery is not restricted to a
-function of the pending pool, and no player is limited to a single
-opportunity.
+* **Content blindness.** A transport that factors through authenticated
+  identifiers, send ticks, fees, and the request and arrival history
+  satisfies a checked property in the tick model. An opaque or padded
+  body leaves presence, fees, order, and timing observable. A compiler
+  must account for the information conveyed by those fields.
+* **Relay effects.** The transport can respond to a legal relay. A compiler
+  that erases relays needs equivalence of the relevant observation and
+  outcome laws, or a bound on the gain of the extra policies. There is a
+  checked content-blind route in which the rival already holds the packet
+  and relaying it changes whether the builder receives it.
+  [Relay witness](../VegasExperiments/TickLedgerWitnesses.lean).
+* **Arrival and inclusion.** Condition the arrival bound on the history
+  and the qualifying owner submission. A separate bound controls selection
+  and publication by the deadline given usable receipt. State eligibility,
+  capacity, and how duplicate envelopes and competing identifiers affect
+  it. A node can get the packet in time and still omit it.
+* **Visible openings.** If a rival can use a qualifying opening before a
+  payoff-relevant choice, one sufficient protection for the late-leak
+  mechanism is inclusion by the opening's last usable deadline. The
+  builder may learn the opening after the rival. A bound must condition on
+  that visibility event. Openings outside the protection still require an
+  incentive comparison if a legal player can send them and a rival can
+  see them.
+* **Audit coverage.** A collection guarantee is a lower bound on the
+  probability that a usable witness reaches a watcher, is reported, and
+  the report is published by settlement. Authenticity is a soundness
+  obligation. The capture route may require the forbidden envelope and
+  its lower serials. A complete archive or a delivered report is useful
+  only if it arrives in time.
 
-## Theorems
+## What a compilation proof needs
 
-1. **Exact preservation.** If `δ_arr = δ_sel = δ_vis = 0` and each deposit
-   satisfies `p_i d_i` at least the largest gain in base payoff from extra
-   traffic, every intended sequential equilibrium is realized by a
-   sequential equilibrium of the ledger game that is also Nash, with the
-   intended joint law of typed outcome and settled cash.
-2. **Approximate preservation.** With `δ = δ_arr + δ_sel + δ_vis > 0`, the
-   compiled clients form an `ε`-equilibrium with `ε` bounded by a constant
-   times `δ` times the payoff range, and the outcome law is within total
-   variation `O(δ)` of the intended law. The form of the constant is open.
-3. **Necessity.** Each assumption has a checked obstruction:
-   * without A3 or A4, a law requiring publication is impossible when every
-     legal client has a supported run missing all usable cutoffs
-     ([deadline obstruction](../VegasExperiments/OrderedLedgerImplementation.lean));
-   * without A5, the late-opening mechanism separates every sequential
-     equilibrium from the intended law
-     ([late-opening separation](../Vegas/Examples/LateLeak/ObservableOutcomeSeparation.lean));
-   * without A1, delivery can carry a bound value to the rival before it
-     binds; an arrival signal of that kind rules out Nash error below 26 in
-     the fair wager
-     ([actionable arrival](../VegasExperiments/ArrivalIncentives.lean));
-   * without A6, no sound sanction deters a profitable deviation whose
-     watcher view stays in the uncharged set
-     ([observable enforcement](../GameTheoryExtensions/Analysis/ObservableEnforcement.lean)).
+The [protected ordered compiler](../VegasExperiments/OrderedLedgerCompiler.lean)
+already certifies bounded decision windows with reserved delivery and
+inclusion. Its proof uses the legal raw histories of that service. The
+tick ledger's independent protocol adds a decision every tick and admits
+missed arrivals, omissions, and strategically useful rebroadcasts. A proof
+for the tick ledger needs an honest execution comparison, a comparison
+for each complete unilateral replacement, and a belief and continuation
+argument for SE on its own information sets. The exact tick theorem is
+open. The raw fee and body menus can be infinite. Applying a finite-game
+consistency theorem needs a justified finite abstraction or a restriction
+on the actual menus. Existing exact proofs use prior and information
+hypotheses in addition to service guarantees. The one-opportunity branch applies only
+when there is one information-dependent opportunity, including any ability
+to wait or observe before submitting. A limit on accepted transactions
+alone supplies no such restriction.
 
-Every player acts at every tick, so the single-opportunity branch of the
-prior condition is unavailable. Correlated private priors need the
-shared-signal condition. A single-opportunity result requires a contract rule
-that admits only one information-dependent response per event, for example a
-readiness window of one slot.
+For the checked approximate Nash transfer with finite outcome carriers,
+suppose the intended source has Nash error `ε₀`,
+the actual payoffs have width at most `W`, and the common honest readout
+laws are within total variation `D_h`. If every unilateral target policy
+can be matched with a source replacement whose readout law is within
+`D_d`, the checked transfer gives error `ε₀ + W (D_h + D_d)`. Deriving
+`D_h` and `D_d` requires coupling whole executions under those policies.
+Per-call failure rates need conditioning on the histories actually reached,
+and repeated chances for failure accumulate. A small unconditional drop
+rate supplies no uniform conditional gain bound for SE. The checked
+two-signal comparison has root gain equal to the rare-signal probability
+and conditional gain equal to one. [Nash transfer](../GameTheoryExtensions/Analysis/UtilityComparison.lean)
+· [Rare observation](../VegasExperiments/TickLedgerWitnesses.lean).
 
-## Proof route
+## Checked impossibility boundaries
 
-* Theorem 1 extends the [ordered ledger compiler](../VegasExperiments/OrderedLedgerCompiler.lean),
-  which proves step agreement between local delivery with local builders and
-  the reference service. The remaining work replaces calendar callbacks by
-  tick-driven opportunities for every player and derives A3 to A5 from the
-  reserved-lane transport instead of building them into the driver.
-* Theorem 2 needs whole-deviation gain bounds and coupled continuations
-  ([expected gain coverage](../GameTheoryExtensions/Analysis/UtilityComparison.lean),
-  [coupled continuations](../GameTheoryExtensions/Analysis/Protocol/CoupledContinuations.lean)).
-  Whether these give a bound linear in `δ`, and how rare-signal sites affect
-  the sequential part, is unchecked.
-* Theorem 3 is checked piece by piece; each piece must be restated against
-  the assumption it witnesses.
+* **Required publication.** If each proposal under every builder input
+  can go unpublished with positive probability, every legal policy has a
+  supported execution with no new blocks up to the finite deadline. A law
+  requiring canonical publication cannot then be implemented exactly.
+  This includes policies that retry or choose alternate envelopes. It
+  applies even if the conditional omission probability at each slot is
+  small. A marginal per-slot failure rate can coexist with a guarantee
+  that some retry succeeds.
+  [Tick ledger obstruction](../VegasExperiments/TickLedgerLimits.lean).
+* **Required canonical calls.** If every selected builder can nominate an
+  empty proposal with positive probability at each of its views, every
+  legal policy has a supported execution with no included transactions,
+  even with guaranteed transport and publication. An exact readout
+  requiring a canonical call or report is then impossible.
+  [Tick ledger obstruction](../VegasExperiments/TickLedgerLimits.lean).
+* **Actionable information before binding.** The fair-wager obstruction
+  applies whenever an admissible response can force the opposite bit
+  against any profile realizing the fair readout. The packet-presence
+  example can send the same body at different times. Content blindness
+  alone therefore cannot establish preservation. [Arrival incentives](../VegasExperiments/ArrivalIncentives.lean).
+* **Visible but missed openings.** In the late-opening mechanism, under
+  its explicit payoff and action hypotheses, every SE is separated from
+  the intended result law. The obstruction concerns that mechanism and
+  the allowed late actions. A different fallback or enforcement rule
+  changes the hypotheses. [Late-opening separation](../Vegas/Examples/LateLeak/ObservableOutcomeSeparation.lean).
+* **Invisible sanctionable actions.** An otherwise profitable deviation
+  that stays within the observations a sound audit must leave uncharged
+  cannot be deterred by any finite sound audit sanction. This explains why
+  coverage needs evidence and successful collection, including on relevant
+  deviating histories. [Observable enforcement](../GameTheoryExtensions/Analysis/ObservableEnforcement.lean).
 
-The paper should adopt this model once Theorem 1 holds on `main`. Theorem 2
-can remain future work in the paper.
+These are scoped obstructions. A source law that assigns mass to timeouts
+can accommodate a missed publication. A profitability witness requires
+that the extra response can actually affect the payoff.

@@ -151,6 +151,11 @@ own behavior. It composes across different legal action and history types.
 uses the target's order law to rule out a required publication when every
 client policy has a supported trace missing delivery or selection at every
 usable cutoff.
+[TickLedgerGame](../VegasExperiments/TickLedgerGame.lean) gives every player
+a move at each public tick. Its independent target laws permit correlated
+arrivals, relay effects, and omitted blocks. The [target model](target-ledger-model.md)
+states the service hypotheses and links the checked omission and
+information obstructions.
 [OrderedLedgerCompiler](../VegasExperiments/OrderedLedgerCompiler.lean)
 compiles typed source assessments to a driver that executes the reserved
 deliveries and local builder cutoff. It derives the abstraction at
