@@ -3,6 +3,7 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import GameTheory.Core.Approximate
+public import GameTheoryExtensions.Math.Probability.TotalVariation
 
 @[expose] public section
 
@@ -66,6 +67,39 @@ theorem GameForm.isεNash_of_expected_gain_coverage
   obtain ⟨alternative, gain⟩ := cover who replacement
   have reference := equilibrium who alternative
   linarith only [gain, reference]
+
+/-- A common payoff readout allows approximate Nash transport between
+different runtimes. Honest execution and every unilateral deviation need
+their own law bounds. The deviation can have a different representation in
+the reference runtime. -/
+theorem GameForm.isεNash_of_readout_withinTV
+    {target : GameForm.{uι, us', uo'} ι}
+    [Finite form.sig.Outcome] [Finite target.sig.Outcome] {Readout : Type*}
+    (referenceReadout : form.sig.Outcome → Readout) (targetReadout : target.sig.Outcome → Readout)
+    (payoff : Readout → ι → ℝ) (low : ι → ℝ) (width honestError deviationError : ℝ)
+    (bounded : ∀ who outcome, low who ≤ payoff outcome who ∧
+      payoff outcome who ≤ low who + width)
+    {candidate : Profile target.sig}
+    (equilibrium : IsεNash form (fun result => payoff (referenceReadout result)) ε profile)
+    (honest : PMF.WithinTV honestError ((target.play candidate).map targetReadout)
+      ((form.play profile).map referenceReadout))
+    (deviations : ∀ who (replacement : target.sig.Strategy who),
+      ∃ alternative : form.sig.Strategy who,
+        PMF.WithinTV deviationError
+          ((target.play (Profile.update candidate who replacement)).map targetReadout)
+          ((form.play (Profile.update profile who alternative)).map referenceReadout)) :
+    IsεNash target (fun result => payoff (targetReadout result))
+      (ε + (honestError + deviationError) * width) candidate := by
+  apply GameForm.isεNash_of_expected_gain_coverage equilibrium
+  intro who replacement
+  obtain ⟨alternative, compared⟩ := deviations who replacement
+  refine ⟨alternative, ?_⟩
+  have base := honest.symm.expect_sub_le (payoff · who) (low who) width
+    (fun outcome _ => bounded who outcome)
+  have deviation := compared.expect_sub_le (payoff · who) (low who) width
+    (fun outcome _ => bounded who outcome)
+  simp only [expect_map, Function.comp_def] at base deviation
+  linarith only [base, deviation]
 
 /-- Lowering deviation payoffs while fixing honest payoffs preserves the same
 approximate Nash equilibrium. All comparisons are local to the relevant supports. -/

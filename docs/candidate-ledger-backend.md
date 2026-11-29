@@ -8,6 +8,53 @@ deliveries. The prototype can record a read of the local view as a peek.
 Retained queues and reserved builder lanes give one way to implement a
 protected inclusion service.
 
+## Checked compiler target
+
+The [public gossip compiler](../VegasExperiments/GossipLedgerCompiler.lean)
+accepts any typed source and intended sequential equilibrium that meets
+the compiler's source and prior conditions. A ready event has a bounded
+public submission window. Every client can send a raw response, attach
+received evidence, or stay silent at its configured opportunities. The public
+calendar offers each client one opportunity per pass, and the service can
+provide several passes. Time within a pass is abstracted to an order.
+Reading the local view is part of deciding whether and what to send.
+
+At each decision, a still-pending transaction reaches a recipient with
+its configured probability. Trials for distinct identities are independent
+conditional on the pending list. The receiver retains learned transactions
+and further copies change nothing. Below unit delivery probabilities, a
+decision can see no fresh packet. For rates strictly between zero and one,
+every subset of the pending identifiers is possible. This is a discrete
+memoryless approximation to propagation between decisions. It permits
+private and incomplete views throughout a game. It has no contract-wide
+confidentiality gate. [Arrival law and local-read reduction](../VegasExperiments/GossipArrival.lean).
+
+At cutoff, the builder selects from the delivered event and author lane.
+The service assumes that the reserved lane has received the eligible
+owner packets by this cutoff. The checked scheduler provides reaction,
+protected inclusion and completion for all legal raw histories. The
+report service separately certifies a positive lower bound on capturing a
+violation witness and submitting evidence on time. The compiler computes
+the deposit by dividing the source payoff-gap bound by the guaranteed
+collection probability. Neither player visibility nor builder access to
+other lanes is used to justify audit coverage.
+
+The artifact contains decoded clients, a sequential assessment on the
+full bounded raw menu, a Nash guarantee, and exact joint typed and cash
+readout under the prescribed clients. The checked two-player auction
+uses one chance to respond for each client at each ready event. Its
+truthful law holds for arbitrary joint valuation priors and agrees with
+the periodic compiler's payments on the uniform prior. Odds–Evens uses
+multiple passes and the independent-prior branch. Both use incomplete
+gossip and imperfect collection. [Compiler consumers](../VegasExperiments/GossipLedgerExamples.lean).
+
+The [forfeit compiler](../VegasExperiments/GossipLedgerNash.lean) accepts
+an intended approximate Nash profile directly. It uses the same service
+and needs a forfeit covering the source payoff spread. It preserves the
+same Nash error against arbitrary native response policies and gives
+the exact typed and payoff law on honest play. Its hypotheses have no
+private-prior or audit coverage condition.
+
 ## Events and decisions
 
 A trace orders client requests, admissions, recipient-specific arrivals,
@@ -183,10 +230,19 @@ opportunity. A limit on accepted on-chain responses does not enforce that
 constraint. For voluntary polling and correlated priors, the premise needs
 a service certificate or a separate incentive argument.
 
-The clocked prototype embeds actual histories in a support envelope for
-service, authenticity, local audit, and decision recall. The incentive and
-belief proofs use the actual runtime probabilities. The event-ordered
-runtime still needs a finite-game strategy interface, transport transitions
-for strategic relays, and an end-to-end compiler certificate. The generic
-retained-queue compiler and its Odds–Evens and private-value auction
-consumers supply comparison cases for typed and cash outcomes.
+The [window refinement](../VegasExperiments/GossipRefinement.lean) takes a
+history-dependent conditional transport law. If its law of fresh arrivals
+matches the compiler target, all raw transitions agree after projection.
+Internal arrival order, replay and copies already known can differ. The
+checked first-delivery transport drops duplicate arrivals and implements
+the same game. Richer models whose view laws differ need incentive
+comparisons on their own histories. A [readout bound for Nash](../GameTheoryExtensions/Analysis/UtilityComparison.lean)
+allows an approximate transfer between different runtimes given an honest
+law bound and a separate bound for every unilateral deviation. For SE the
+corresponding local checks at rare or unreached sites need consistent beliefs.
+
+The exact compiler is for the finite public-window service. Unrestricted
+polling and transmission races, strategic rebroadcast that affects who
+receives a packet, and missed builder cutoffs on Ethereum need further
+certificates. The ordered transport and clocked roster give explicit
+execution models for developing those comparisons.

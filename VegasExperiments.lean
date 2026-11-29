@@ -22,6 +22,11 @@ public import VegasExperiments.BackendComparison
 public import VegasExperiments.OddsEvensRetainedQueue
 public import VegasExperiments.RetainedQueueWitness
 public import VegasExperiments.AuctionRetainedQueue
+public import VegasExperiments.GossipArrival
+public import VegasExperiments.GossipRefinement
+public import VegasExperiments.GossipLedgerCompiler
+public import VegasExperiments.GossipLedgerNash
+public import VegasExperiments.GossipLedgerExamples
 
 /-! # Experimental backends
 

@@ -134,8 +134,11 @@ ClientCompilation artifact with local settlement and the corresponding
 equilibrium and physical readout guarantees.
 The [candidate replacement design](candidate-ledger-backend.md) uses
 voluntary client requests interleaved with local delivery and service
-events. The ordered transport and a separate clocked roster realization
-live in the experiment library.
+events. The experiment library includes the ordered transport, a clocked
+roster, and a [checked public gossip compiler](../VegasExperiments/GossipLedgerCompiler.lean)
+with probabilistic arrival and report coverage. Its [window refinement](../VegasExperiments/GossipRefinement.lean)
+uses the conditional law of fresh arrivals to relate detailed transport
+to the same decision windows.
 [CompilerCorrectness](../Vegas/Game/CompilerCorrectness.lean)
 realizes the law with bounded-menu clients under the supplied value-coverage
 and capacity interfaces. For the normalized profile, its bounded-menu run

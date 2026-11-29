@@ -52,6 +52,80 @@ def SourceRequirements.deposit (source : SourceRequirements setup parameter util
     (who : Player) : ℝ :=
   max 0 (max (exit who) (source.upper who)) - min 0 (min (exit who) (source.lower who))
 
+/-- An authenticated report service with a strictly positive lower bound
+on timely collection for each violating sender. -/
+structure CountAudit (graph : EventGraph Player L) where
+  reports : EvidenceReportService (CountEvidence graph)
+  capture : Player → ℝ
+  delivery : Player → ℝ
+  capture_pos : ∀ who, 0 < capture who
+  delivery_pos : ∀ who, 0 < delivery who
+  coverage : CountEvidenceCoverage reports capture delivery
+
+def CountAudit.certain (graph : EventGraph Player L) : CountAudit graph where
+  reports := LocalCountSettlement.referenceService
+  capture := fun _ => 1
+  delivery := fun _ => 1
+  capture_pos := fun _ => zero_lt_one
+  delivery_pos := fun _ => zero_lt_one
+  coverage := thinnedCountEvidence_coverage
+    LocalCountSettlement.fullRate LocalCountSettlement.fullRate
+
+/-- A realization with a probabilistic archive and report channel. -/
+def CountAudit.thinned (graph : EventGraph Player L) (capture delivery : Set.Icc (0 : ℝ) 1)
+    (captured : 0 < capture.val) (delivered : 0 < delivery.val) : CountAudit graph where
+  reports := EvidenceReportService.thinned capture delivery
+  capture := fun _ => capture.val
+  delivery := fun _ => delivery.val
+  capture_pos := fun _ => captured
+  delivery_pos := fun _ => delivered
+  coverage := thinnedCountEvidence_coverage capture delivery
+
+/-- Build the economic certificate from source payoff bounds and actual
+report coverage. The required deposit scales with the inverse of the
+guaranteed collection probability. -/
+def SourceRequirements.fundedSpecification
+    (source : SourceRequirements setup parameter utility exit)
+    {timeouts : EventTimeouts setup.informationGraph}
+    {observe : Observation setup.dataflowGraph} {steps : Nat}
+    {builder : (application setup timeouts observe).Scheduler}
+    {delay bound : setup.informationGraph.EventId → Nat}
+    (nature : (application setup timeouts observe).FiniteNature (initialDistribution setup) builder)
+    (service : AsyncContract timeouts observe (initialDistribution setup) steps builder delay bound)
+    (timely : AsyncTimely timeouts delay bound)
+    (prior : SequentialPriorCondition setup timeouts observe source.bounds steps builder)
+    (audit : CountAudit setup.informationGraph) :
+    ClientSpec setup timeouts observe source.bounds steps builder parameter utility exit where
+  finiteNature := nature
+  wellFormed := source.wellFormed
+  prior := prior
+  delay := delay
+  bound := bound
+  opportunity := service.opportunity
+  inclusion := service.inclusion
+  completes := service.completes
+  timely := timely
+  exitBelow := source.exitBelow
+  outputValues := source.outputValues
+  inputValues := source.inputValues
+  capacity := source.capacity
+  evidenceService := audit.reports
+  observationRate := audit.capture
+  deliveryRate := audit.delivery
+  delivery_nonnegative who := (audit.delivery_pos who).le
+  coverage := audit.coverage
+  deposit who := source.deposit who / (audit.capture who * audit.delivery who)
+  deposit_nonnegative who := div_nonneg
+    (sub_nonneg.mpr ((min_le_left _ _).trans (le_max_left _ _)))
+    (mul_pos (audit.capture_pos who) (audit.delivery_pos who)).le
+  funded compliant deviating who := by
+    have collected := mul_pos (audit.capture_pos who) (audit.delivery_pos who)
+    rw [mul_comm, div_mul_cancel₀ _ collected.ne']
+    exact ClientSpec.basePayoffGap_le_of_readoutBounds
+      (setup := setup) (timeouts := timeouts) (leaks := observe) (parameter := parameter)
+      (utility := utility) (excludedPayoff := exit) source.lower source.upper
+      source.payoffBounds compliant.1.state deviating.1.state who
+
 variable (setup)
 variable (calendar : Calendar setup.dataflowGraph) (observe : Observation setup.dataflowGraph)
 
@@ -93,34 +167,9 @@ generic service proof. The deterministic verdict is realized by the local
 watcher and report window in the output artifact. -/
 def specification
     (prior : SequentialPriorCondition setup rt observe source.bounds steps builder) :
-    ClientSpec setup rt observe source.bounds steps builder parameter utility exit where
-  finiteNature := inferInstance
-  wellFormed := source.wellFormed
-  prior := prior
-  delay := fun event => event.val
-  bound := fun _ => 0
-  opportunity := (contract setup calendar observe).opportunity
-  inclusion := (contract setup calendar observe).inclusion
-  completes := (contract setup calendar observe).completes
-  timely := rosterScheduler_asyncTimely graph
-  exitBelow := source.exitBelow
-  outputValues := source.outputValues
-  inputValues := source.inputValues
-  capacity := source.capacity
-  evidenceService := LocalCountSettlement.referenceService
-  observationRate := fun _ => 1
-  deliveryRate := fun _ => 1
-  delivery_nonnegative := fun _ => zero_le_one
-  coverage := thinnedCountEvidence_coverage
-    LocalCountSettlement.fullRate LocalCountSettlement.fullRate
-  deposit := source.deposit
-  deposit_nonnegative who := sub_nonneg.mpr ((min_le_left _ _).trans (le_max_left _ _))
-  funded compliant deviating who := by
-    simp only [one_mul]
-    exact ClientSpec.basePayoffGap_le_of_readoutBounds
-      (setup := setup) (timeouts := rt) (leaks := observe) (parameter := parameter)
-      (utility := utility) (excludedPayoff := exit) source.lower source.upper
-      source.payoffBounds compliant.1.state deviating.1.state who
+    ClientSpec setup rt observe source.bounds steps builder parameter utility exit :=
+  source.fundedSpecification inferInstance (contract setup calendar observe)
+    (rosterScheduler_asyncTimely graph) prior (CountAudit.certain setup.informationGraph)
 
 /-- The actual deterministic audit uses the deposit computed from the source's
 payoff interval, including exit and incomplete readouts. -/
@@ -129,9 +178,9 @@ theorem deposit_eq
     AuditedTimedCompilation.deposit (specification setup calendar observe source prior) who =
       source.deposit who := by
   have nonnegative : 0 ≤ source.deposit who :=
-    (specification setup calendar observe source prior).deposit_nonnegative who
-  change max 0 (1 * 1 * source.deposit who) = source.deposit who
-  rw [one_mul, one_mul, max_eq_right nonnegative]
+    sub_nonneg.mpr ((min_le_left _ _).trans (le_max_left _ _))
+  change max 0 (1 * 1 * (source.deposit who / (1 * 1))) = source.deposit who
+  simp only [one_mul, div_one, max_eq_right nonnegative]
 
 /-- Compile the supplied assessment to actual raw clients with local
 settlement. The output carries the replay, incentive, and readout proofs. -/
