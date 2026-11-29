@@ -206,6 +206,10 @@ uses sequential rationality at certified views to prove an implementation
 impossibility under shared payoffs. [TickLedgerDisclosure](../VegasExperiments/TickLedgerDisclosure.lean)
 discharges its hypotheses on the local tick protocol with reserved delivery
 and pairs it with a typed source sequential equilibrium.
+[UnilateralPayoffBound](../GameTheoryExtensions/Analysis/Protocol/UnilateralPayoffBound.lean)
+composes support closure and expected payoff drift for one pure request
+at a time against full adaptive policies. The tick preservation interface
+uses it for root and unreached continuation comparisons.
 [BoundedBayesCompletion](../GameTheoryExtensions/Analysis/Protocol/BoundedBayesCompletion.lean)
 constructs consistent beliefs from a common tremble on countable menus
 and applies to the compiled tick clients.

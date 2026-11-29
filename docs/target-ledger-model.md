@@ -209,10 +209,24 @@ summable, including on infinite fibers.
 An uncountable menu at a reached decision site rules out full mixing by
 ordinary probability mass functions. The cutoff readout supplies honest
 fidelity. The SE reduction allows pointwise continuation comparisons
-on the supported histories of these beliefs. General unilateral payoff
-coverage and the continuation comparisons at zero-mass sites remain
-open.
-[Bounded Bayes completion](../GameTheoryExtensions/Analysis/Protocol/BoundedBayesCompletion.lean)
+on the supported histories of these beliefs.
+
+A bounded continuation value gives a sufficient local test for both
+incentive comparisons. For each player, choose a region of histories
+closed under a single legal request with the other clients fixed.
+Check that each request's expected next value is at most the current
+value and that the value dominates the terminal payoff. These checks
+over pure requests bound every mixed or adaptive unilateral policy.
+At initialization the value must be at most the source equilibrium
+payoff. For SE it must also bound gains at the histories supported by
+the consistent completion at an unreached decision. This test requires
+a bound on individual histories. The general gain comparison can also
+use cancellations across hidden histories in a player's posterior.
+The exact typed theorems are conditional on these incentive comparisons.
+Honest readout and consistent beliefs under the protected cutoff alone
+leave those comparisons to prove.
+[Local payoff bounds](../GameTheoryExtensions/Analysis/Protocol/UnilateralPayoffBound.lean)
+· [Bounded Bayes completion](../GameTheoryExtensions/Analysis/Protocol/BoundedBayesCompletion.lean)
 · [Tick assessment](../VegasExperiments/TickLedgerPreservation.lean).
 Existing exact proofs use prior and information hypotheses in addition
 to service guarantees. The one-opportunity branch applies only
@@ -287,9 +301,11 @@ deviation comparison with the resulting error added.
   [Tick ledger obstruction](../VegasExperiments/TickLedgerLimits.lean).
   In the typed compiler, every successful event binding needs an accepted
   handle, and admission and expiry cannot install that handle. The
-  two publication obstructions therefore apply to any outcome law that
-  requires a successful event binding. Initial input bindings are installed
-  at initialization.
+  two publication obstructions therefore rule out both NE and SE with
+  an exact readout requiring a successful event binding, for every
+  client policy. The same lower bound on readout error applies when
+  there is a uniform conditional omission bound. Initial input bindings
+  are installed at initialization.
   [Typed binding obstruction](../VegasExperiments/TickLedgerBindingLimits.lean).
 * **Actionable information before binding.** The fair-wager obstruction
   applies whenever an admissible response can force the opposite bit
@@ -301,12 +317,14 @@ deviation comparison with the resulting error added.
   then guarantee a higher common payoff, sequential rationality can make
   disclosure profitable even off the intended path. In the checked
   example, the typed source has an SE with a fair private-bit guess.
-  On the tick ledger with guaranteed inclusion, every assessment with
-  that law fails SE. At each history consistent with the recipient's
-  certified view, guessing the certified bit pays both players one,
-  compared with one half under the intended law. The result quantifies
-  over every target assessment for this contract, including assessments
-  that respond to other raw traffic. The contract illustrates the
+  On the tick ledger with guaranteed inclusion, fixed clients implement
+  that law, and every SE puts probability one on a correct guess. At
+  each history consistent with the recipient's certified view, guessing
+  the certified bit pays both players one, compared with one half in
+  expectation under the intended law. Every exact SE stays at least one
+  half away from the intended law in total variation. The result
+  quantifies over every target assessment for this contract, including
+  assessments that respond to other raw traffic. The contract illustrates the
   obstruction in the tick runtime. It is a separate application from the
   general typed compiler.
   [Disclosure criterion](../GameTheoryExtensions/Analysis/Protocol/DisclosureObstruction.lean)

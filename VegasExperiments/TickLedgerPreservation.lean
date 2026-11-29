@@ -7,6 +7,7 @@ public import VegasExperiments.TickLedgerPublication
 public import Vegas.Game.FixedExitNash
 public import GameTheoryExtensions.Analysis.Protocol.BoundedSequentialIncentives
 public import GameTheoryExtensions.Analysis.Protocol.BoundedBayesCompletion
+public import GameTheoryExtensions.Analysis.Protocol.UnilateralPayoffBound
 
 @[expose] public section
 
@@ -246,6 +247,89 @@ theorem preserves_exactSequential_of_minimal_histories
     rw [supports who site] at supported
     exact supported
   exact unreached who site replacement (strategyEq ▸ noReach) history minimal
+
+section LocalPayoff
+
+variable [∀ who, DecidableEq ((game setup timeouts service).InfoState who)]
+
+local notation "Inside" => Player → History setup timeouts service → Prop
+local notation "Value" => Player → History setup timeouts service → ℝ
+local notation "initial" => ExecutionProtocol.initHistory
+  (TickLedger.protocol service (compiledContract setup timeouts))
+
+/-- A local potential gives the root deviation comparison when it starts
+below the source payoff. The tests range over all legal raw requests. -/
+theorem nashComparison_of_local_payoff_bounds (low : Player → ℝ) (width : ℝ)
+    (bounds : ∀ who outcome, low who ≤ payoff outcome who ∧ payoff outcome who ≤ low who + width)
+    (honest : (((target).play (strategy)).map read) = (((source).play intended).map interpret))
+    (inside : Inside) (potential : Value) (cap : Player → ℝ)
+    (cert : ∀ who, (game setup timeouts service).UnilateralPayoffBound (strategy) who
+      (inside who) (potential who) (fun history => payoff (read history) who) (cap who))
+    (root : ∀ who, inside who (initial))
+    (upper : ∀ who, potential who (initial) ≤
+      expect ((source).play intended) (fun history => payoff (interpret history) who)) :
+    NashComparison setup timeouts service intended fee parameter utility forfeit 0 0 := by
+  refine ⟨honest ▸ PMF.WithinTV.refl _, ?_⟩
+  intro who replacement
+  refine ⟨intended who, ?_⟩
+  rw [show Profile.update intended who (intended who) = intended from
+    Profile.update_eq_self _ _, add_zero]
+  have gain := (cert who).expect_terminal_le (game setup timeouts service)
+    (fun history => terminalPayoff_bounded setup parameter utility forfeit low width bounds
+      who (read history)) (horizon) replacement (initial) (root who)
+  rw [(game setup timeouts service).runBehavioralTerminalFrom_initHistory
+    (horizon).wellFoundedHistories _ (horizon)] at gain
+  exact gain.trans (upper who)
+
+/-- The same local payoff certificates can cover root and unreached
+decisions. The root bound is compared with the initialized source payoff.
+At an unreached site the potential needs to fit the prescribed
+continuation on the histories selected by the consistent completion. -/
+theorem preserves_exactSequential_of_local_payoff_bounds
+    [Finite setup.intendedProtocol.History]
+    [Countable (TickLedger.Request Player Watcher (WitnessedSubmission setup.informationGraph))]
+    (low : Player → ℝ) (width : ℝ)
+    (bounds : ∀ who outcome, low who ≤ payoff outcome who ∧ payoff outcome who ≤ low who + width)
+    (formed : setup.WellFormed) (original : setup.intendedModel.BehavioralAssessment)
+    (sourceSE : setup.IntendedSequentialEquilibrium parameter utility original)
+    (honest : let profile := compile setup timeouts service original.strategy fee
+      (((target).play profile).map read) = (((source).play original.strategy).map interpret))
+    (inside : Inside) (potential : Value) (cap : Player → ℝ)
+    (cert : let profile := compile setup timeouts service original.strategy fee
+      ∀ who, (game setup timeouts service).UnilateralPayoffBound profile who
+        (inside who) (potential who) (fun history => payoff (read history) who) (cap who))
+    (root : ∀ who, inside who (initial))
+    (upper : ∀ who, potential who (initial) ≤
+      expect ((source).play original.strategy) (fun history => payoff (interpret history) who))
+    (unreached : let model := game setup timeouts service
+      let profile := compile setup timeouts service original.strategy fee
+      ∀ who (site : model.InformationSite who), model.informationMass profile who site = 0 →
+        ∀ history : model.InformationHistory who site.1,
+          InformationModel.MinimizesUnsupportedChoices model profile who site history →
+          inside who history.1 ∧ potential who history.1 ≤
+            expect (model.runBehavioralTerminalFrom (horizon).wellFoundedHistories
+              profile history.1) (fun terminal => payoff (read terminal) who)) :
+    ∃ assessment : (game setup timeouts service).BehavioralAssessment,
+      assessment.strategy = compile setup timeouts service original.strategy fee ∧
+      assessment.IsSequentialEquilibrium
+        (memory).decisionInformationAntichain (horizon).wellFoundedHistories
+        (fun who history => payoff (read history) who) ∧
+      IsNash (target) (euPreference (fun history => payoff (read history))) assessment.strategy ∧
+      (((target).play assessment.strategy).map read) =
+        (((source).play original.strategy).map interpret) := by
+  have comparison := nashComparison_of_local_payoff_bounds setup timeouts service
+    original.strategy fee parameter utility forfeit low width bounds honest inside potential cap
+    cert root upper
+  apply preserves_exactSequential_of_minimal_histories setup timeouts service fee parameter utility
+    forfeit low width bounds formed original sourceSE comparison
+  dsimp only
+  intro who site replacement missing history minimal
+  obtain ⟨valid, finish⟩ := unreached who site missing history minimal
+  exact ((cert who).expect_terminal_le (game setup timeouts service)
+    (fun terminal => terminalPayoff_bounded setup parameter utility forfeit low width bounds
+      who (read terminal)) (horizon) replacement history.1 valid).trans finish
+
+end LocalPayoff
 
 /-- A revised service may change later observations, retries and outcomes.
 Retained one-step mass gives an explicit cost in the compiler comparison. -/

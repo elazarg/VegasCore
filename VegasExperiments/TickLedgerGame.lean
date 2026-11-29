@@ -149,6 +149,43 @@ theorem behavioral_tick_bind
   rw [draft, ← independentProduct_map choices unpack, PMF.bind_map]
   rfl
 
+/-- At initialization the projected behavioral step is the application's
+initial draw. No player request can change the draw. -/
+theorem behavioral_initialize_bind
+    (profile : Profile (information service contract publicState privateState).behavioralSignature)
+    (history : (protocol service contract).History) (before : history.state = none)
+    {Outcome : Type} (read : (protocol service contract).State → PMF Outcome) :
+    let model := information service contract publicState privateState
+    ((model.runBehavioralFrom profile 1 history).bind (fun next => read next.state)) =
+      contract.initial.bind (fun app => read (some (State.start app))) := by
+  let model := information service contract publicState privateState
+  let machine := protocol service contract
+  have running : ¬ machine.terminal history.state := by
+    rw [before]
+    exact not_false
+  change ((model.runBehavioralFrom profile 1 history).bind (fun next => read next.state)) = _
+  rw [model.runBehavioralFrom_succ_of_not_terminal profile 0 running, PMF.bind_bind]
+  calc
+    _ = (model.behavioralJoint profile history.trace running).bind
+        (fun _ => contract.initial.bind (fun app => read (some (State.start app)))) := by
+      apply bind_congr_on_support _
+      intro draw _
+      rw [bindOnSupport_bind]
+      have init (state : machine.State) (choice : {joint // machine.Legal state joint})
+          (empty : state = none) :
+          machine.step state choice = contract.initial.map (fun app => some (State.start app)) := by
+        cases empty
+        rfl
+      calc
+        _ = (machine.step history.state draw).bind read := by
+          apply bindOnSupport_eq_bind_of_eq_on_support
+          intro reached supported
+          rw [InformationModel.runBehavioralFrom, ExecutionProtocol.runRandomizedFor_zero,
+            PMF.pure_bind]
+          rfl
+        _ = _ := by rw [init history.state draw before, PMF.bind_map]; rfl
+    _ = _ := PMF.bind_const _ _
+
 local notation "Past" => List (Option View × Option ClientMove)
 local notation "OwnPlay" => List ((Option View × Past) × ClientMove)
 

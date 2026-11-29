@@ -48,32 +48,10 @@ private theorem canonicalReadout_at_initial
     ((model).runBehavioralFrom profile 1 history).bind
         (fun next => canonicalReadoutLaw setup timeouts service reference next.state) =
       canonicalReadoutLaw setup timeouts service reference history.state := by
-  have running : ¬ (machine).terminal history.state := by
-    rw [before]
-    exact not_false
-  rw [(model).runBehavioralFrom_succ_of_not_terminal profile 0 running, PMF.bind_bind]
-  calc
-    _ = ((model).behavioralJoint profile history.trace running).bind
-        (fun _ => canonicalReadoutLaw setup timeouts service reference none) := by
-      apply bind_congr_on_support _
-      intro draw _
-      rw [bindOnSupport_bind]
-      have init (state : (machine).State) (choice : {joint // (machine).Legal state joint})
-          (empty : state = none) :
-          (machine).step state choice =
-            (compiled).initial.map (fun app => some (TickLedger.State.start app)) := by
-        cases empty
-        rfl
-      calc
-        _ = ((machine).step history.state draw).bind
-            (canonicalReadoutLaw setup timeouts service reference) := by
-          apply bindOnSupport_eq_bind_of_eq_on_support
-          intro reached supported
-          rw [InformationModel.runBehavioralFrom, ExecutionProtocol.runRandomizedFor_zero,
-            PMF.pure_bind]
-          rfl
-        _ = _ := by rw [init history.state draw before, PMF.bind_map]; rfl
-    _ = _ := by rw [PMF.bind_const, before]
+  rw [TickLedger.behavioral_initialize_bind service (compiled)
+    EventGraphRuntime.State.publicView EventGraphRuntime.State.playerView profile history before
+    (canonicalReadoutLaw setup timeouts service reference), before]
+  rfl
 
 /-- Local laws at supported, initialized decisions suffice for honest
 readout equality at settlement. The initial draw and terminal readout

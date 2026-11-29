@@ -5,6 +5,7 @@ module
 public import VegasExperiments.TickLedgerBlockEffect
 public import GameTheoryExtensions.Analysis.Protocol.DisclosureObstruction
 public import GameTheoryExtensions.Protocol.ContinuationHorizon
+public import GameTheoryExtensions.Math.Probability.TotalVariation
 public import GameTheory.Math.Probability.FiniteUniform
 public import Vegas.Examples.CommitTimingInformationSource
 
@@ -280,23 +281,25 @@ private theorem running_has_menu (world : World) (trace : machine.Trace (some wo
     some move ∈ model.menu who (model.infoOf who trace) :=
   (model.menu_adequate who trace _).mpr ⟨running, trivial⟩
 
-private def broadcasting : model.BehavioralPolicy sender := by
+def fixedRequest (who : Bool) (move : Move) : model.BehavioralPolicy who := by
   intro info
   by_cases running : info.1.any (fun view => view.clock < service.settle) = true
-  · exact PMF.pure ⟨some (.send 0 false), running.symm⟩
+  · exact PMF.pure ⟨some move, running.symm⟩
   · exact PMF.pure ⟨none, (Bool.eq_false_of_not_eq_true running).symm⟩
 
-private theorem broadcasting_active (world : World) (trace : machine.Trace (some world))
-    (running : world.clock < service.settle) :
-    (broadcasting (model.infoOf sender trace)).map (fun choice => choice.1.getD .wait) =
-      PMF.pure (.send 0 false) := by
-  have seen := current_view service application (fun _ => ()) ownView sender trace
-  have acts : ((model.infoOf sender trace).1.any (fun view => view.clock < service.settle)) =
+private abbrev broadcasting := fixedRequest sender (.send 0 false)
+
+private theorem fixedRequest_active (world : World) (trace : machine.Trace (some world))
+    (running : world.clock < service.settle) (who : Bool) (move : Move) :
+    (fixedRequest who move (model.infoOf who trace)).map (fun choice => choice.1.getD .wait) =
+      PMF.pure move := by
+  have seen := current_view service application (fun _ => ()) ownView who trace
+  have acts : ((model.infoOf who trace).1.any (fun view => view.clock < service.settle)) =
       true := by
-    rw [show (model.infoOf sender trace).1 =
-      localView service application (fun _ => ()) ownView sender (some world) from seen]
+    rw [show (model.infoOf who trace).1 =
+      localView service application (fun _ => ()) ownView who (some world) from seen]
     exact decide_eq_true running
-  simp only [broadcasting, dite_eq_left acts, PMF.pure_map]
+  simp only [fixedRequest, dite_eq_left acts, PMF.pure_map]
   rfl
 
 private theorem initialized (profile : Profile model.behavioralSignature)
@@ -351,7 +354,7 @@ private theorem disclosed_before_reply (profile : Profile model.behavioralSignat
     have law : laws sender = PMF.pure (.send 0 false) := by
       change (deviated sender (model.infoOf sender trace)).map _ = _
       rw [show deviated sender = broadcasting from Profile.update_same _ _ _]
-      exact broadcasting_active world trace (by change 0 < 2; decide)
+      exact fixedRequest_active world trace (by change 0 < 2; decide) sender (.send 0 false)
     rwa [law, PMF.mem_support_pure_iff] at draw
   obtain ⟨clock, _, certificate⟩ :=
     first_slot_discloses world next trace rfl joint sends ran
@@ -451,19 +454,13 @@ private theorem certification_guarantees_reward
           _ = scoreAt site.1 := congrArg scoreAt same
           _ = _ := rfl
 
-private theorem fair_reward : expect (uniformLaw Bool) reward = 1 / 2 := by
-  norm_num [expect_eq_sum, Fintype.sum_bool, ENNReal.toReal_inv, reward]
-
-/-- On the actual local-view tick ledger, every assessment realizing a fair
-guess law fails sequential equilibrium. The sender can post the true bit
-before the paid guess, and both parties benefit when the guess is correct. -/
-theorem no_sequential_fair_forecast :
-    IsEmpty (model.SequentialImplementation horizon.wellFoundedHistories readout memory
-      (fun result _ => reward result) (uniformLaw Bool)) := by
-  apply model.no_sequential_implementation_of_disclosure readout reward 1 reward_bounded
-    memory horizon sender recipient (by decide) (uniformLaw Bool) 1
-    (by rw [fair_reward]; norm_num) 2
-  intro profile
+private theorem can_disclose (profile : Profile model.behavioralSignature) :
+    ∃ replacement : model.BehavioralPolicy sender,
+      ∀ history ∈ (model.runBehavioral (Profile.update profile sender replacement) 2).support,
+        ∃ site : model.InformationSite recipient,
+          model.infoOf recipient history.trace = site.1 ∧
+          Nonempty (model.ObservedPayoffChoice horizon.wellFoundedHistories
+            (reward ∘ readout) 1 recipient site) := by
   refine ⟨broadcasting, ?_⟩
   intro history reached
   obtain ⟨world, state, clock, packet, seen, authored, body⟩ :=
@@ -472,6 +469,145 @@ theorem no_sequential_fair_forecast :
   change actual = some world at state
   subst actual
   exact certification_guarantees_reward world trace clock packet seen authored body
+
+private theorem fair_reward : expect (uniformLaw Bool) reward = 1 / 2 := by
+  norm_num [expect_eq_sum, Fintype.sum_bool, ENNReal.toReal_inv, reward]
+
+/-- Every SE on the tick contract gives both players the high payoff.
+Disclosure is available regardless of how the target strategies are chosen. -/
+theorem sequential_forecast_correct (assessment : model.BehavioralAssessment)
+    (equilibrium : assessment.IsSequentialEquilibrium memory.decisionInformationAntichain
+      horizon.wellFoundedHistories (fun _ history => reward (readout history))) :
+    model.initializedReadout horizon.wellFoundedHistories readout assessment.strategy =
+      PMF.pure true := by
+  let law := model.initializedReadout horizon.wellFoundedHistories readout assessment.strategy
+  have atLeast : 1 ≤ expect law reward := by
+    by_contra! smaller
+    have impossible := model.no_sequential_implementation_of_disclosure readout reward 1
+      reward_bounded memory horizon sender recipient (by decide) law 1 smaller 2 can_disclose
+    exact impossible.false ⟨assessment, rfl, equilibrium⟩
+  have total : (law true).toReal + (law false).toReal = 1 := by
+    simpa only [tsum_fintype, Fintype.sum_bool] using pmf_weight_tsum_one law
+  have correct : 1 ≤ (law true).toReal := by
+    simpa [expect_eq_sum, Fintype.sum_bool, reward] using atLeast
+  change law = PMF.pure true
+  apply pmf_ext_toReal
+  intro bit
+  cases bit
+  · simp only [PMF.pure_apply_of_ne true false (by decide), ENNReal.toReal_zero]
+    exact le_antisymm (by linarith) ENNReal.toReal_nonneg
+  · simp only [PMF.pure_apply_self, ENNReal.toReal_one]
+    exact le_antisymm (by linarith [ENNReal.toReal_nonneg (a := law false)]) correct
+
+/-- Even allowing readout error, an exact SE stays at least one half
+away in total variation from the fair source law. -/
+theorem sequential_forecast_error (assessment : model.BehavioralAssessment)
+    (equilibrium : assessment.IsSequentialEquilibrium memory.decisionInformationAntichain
+      horizon.wellFoundedHistories (fun _ history => reward (readout history)))
+    {error : ℝ}
+    (close : PMF.WithinTV error
+      (model.initializedReadout horizon.wellFoundedHistories readout assessment.strategy)
+      (uniformLaw Bool)) :
+    (1 : ℝ) / 2 ≤ error := by
+  have difference := close {true}
+  rw [sequential_forecast_correct assessment equilibrium, PMF.toOuterMeasure_apply_singleton,
+    PMF.toOuterMeasure_apply_singleton] at difference
+  norm_num [ENNReal.toReal_inv] at difference
+  exact difference
+
+/-- On the actual local-view tick ledger, every assessment realizing a fair
+guess law fails sequential equilibrium. The sender can post the true bit
+before the paid guess, and both parties benefit when the guess is correct. -/
+theorem no_sequential_fair_forecast :
+    IsEmpty (model.SequentialImplementation horizon.wellFoundedHistories readout memory
+      (fun result _ => reward result) (uniformLaw Bool)) :=
+  model.no_sequential_implementation_of_disclosure readout reward 1 reward_bounded
+    memory horizon sender recipient (by decide) (uniformLaw Bool) 1
+    (by rw [fair_reward]; norm_num) 2 can_disclose
+
+/-- A profile realizing a fair guess on the target. The certified disclosure
+obstruction concerns equilibrium even though the outcome law is feasible. -/
+def fixedForecast : Profile model.behavioralSignature := fun who =>
+  fixedRequest who (if who = recipient then .send 0 false else .wait)
+
+private theorem fixedForecast_from_first_slot (world : World) (trace : machine.Trace (some world))
+    (clock : world.clock = 0) (unscored : world.app.2 = false) :
+    ((model.runBehavioralFrom fixedForecast 2 ⟨some world, trace⟩).map readout) =
+      PMF.pure (!world.app.1) := by
+  let start : machine.History := ⟨some world, trace⟩
+  change ((model.runBehavioralFrom fixedForecast (1 + 1) start).map readout) = _
+  rw [model.runBehavioralFrom_add, PMF.map_bind, ← PMF.bind_const
+    (model.runBehavioralFrom fixedForecast 1 start) (PMF.pure (!world.app.1))]
+  apply bind_congr_on_support _
+  intro history reached
+  have running : world.clock < service.settle := by rw [clock]; decide
+  have active : ¬ machine.terminal start.state := by
+    change ¬ service.settle ≤ world.clock
+    exact Nat.not_le_of_lt running
+  rw [model.runBehavioralFrom_succ_of_not_terminal fixedForecast 0 active,
+    PMF.mem_support_bind_iff] at reached
+  obtain ⟨draw, _, stepped⟩ := reached
+  rw [PMF.mem_support_bindOnSupport_iff] at stepped
+  obtain ⟨target, moved, same⟩ := stepped
+  change history ∈ (PMF.pure _).support at same
+  obtain rfl := (PMF.mem_support_pure_iff _ _).mp same
+  let joint (who : Bool) : Move := (draw.1 who).getD .wait
+  change target ∈ ((tick service application world joint).map some).support at moved
+  obtain ⟨next, ran, rfl⟩ := (PMF.mem_support_map_iff _ _ _).mp moved
+  obtain ⟨packets, effect, _, _, _⟩ := physical_slot world next trace joint ran
+  rw [clock, init_slot_unchanged] at effect
+  have later : next.clock = 1 := by
+    rw [tick_clock service application world next joint ran, clock]
+  have last : service.settle + 1 - (start.extend draw.2 moved).trace.length = 1 := by
+    simp only [start, History.extend, trace_clock service application]
+    change 3 - (next.clock + 1) = 1
+    rw [later]
+  rw [← last, ← model.runBehavioralTerminalFrom_eq_remaining
+    horizon.wellFoundedHistories fixedForecast horizon]
+  change ((model.runBehavioralTerminalFrom horizon.wellFoundedHistories fixedForecast
+    ⟨some next, _⟩).map readout) = _
+  rw [readout_from_reply fixedForecast next _ later (effect ▸ unscored)]
+  have fixed : fixedForecast recipient = fixedRequest recipient (.send 0 false) := rfl
+  rw [fixed]
+  have law := fixedRequest_active next (start.extend draw.2 moved).trace
+    (by rw [later]; decide) recipient (.send 0 false)
+  calc
+    _ = (PMF.pure (.send 0 false : Move)).map (correctGuess next.app.1) := by
+      rw [← law, PMF.map_comp]
+      rfl
+    _ = _ := by
+      rw [PMF.pure_map, effect]
+      cases world.app.1 <;> rfl
+
+theorem fixedForecast_readout :
+    model.initializedReadout horizon.wellFoundedHistories readout fixedForecast =
+      uniformLaw Bool := by
+  unfold InformationModel.initializedReadout
+  rw [model.runBehavioralTerminalFrom_initHistory horizon.wellFoundedHistories
+    fixedForecast horizon]
+  change ((model.runBehavioralFrom fixedForecast (1 + 2) machine.initHistory).map readout) = _
+  rw [model.runBehavioralFrom_add, PMF.map_bind]
+  let projected (state : machine.State) := PMF.pure (state.any fun world => !world.app.1)
+  trans (model.runBehavioralFrom fixedForecast 1 machine.initHistory).bind
+    (fun history => projected history.state)
+  · apply bind_congr_on_support _
+    intro history reached
+    obtain ⟨secret, state⟩ := initialized fixedForecast history reached
+    rcases history with ⟨before, trace⟩
+    change before = some (State.start (secret, false)) at state
+    subst before
+    exact fixedForecast_from_first_slot _ trace rfl rfl
+  rw [behavioral_initialize_bind service application (fun _ => ()) ownView fixedForecast
+    machine.initHistory rfl projected]
+  change ((uniformLaw Bool).map (fun secret => (secret, false))).bind
+    (fun app => PMF.pure (!app.1)) = _
+  rw [PMF.bind_map]
+  change (uniformLaw Bool).bind (PMF.pure ∘ Bool.not) = _
+  rw [PMF.bind_pure_comp]
+  apply PMF.ext
+  intro bit
+  rw [PMF.map_apply, tsum_fintype, Fintype.sum_bool]
+  cases bit <;> simp
 
 section Source
 
