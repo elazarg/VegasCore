@@ -15,11 +15,9 @@ the reference guarantees fail, but it does not yet have the general
 preservation result. The paper therefore keeps its backend until the tick
 ledger has a checked preservation theorem on `main`.
 
-The paper describes the leak rule of `main`. On the research branch the
-observation rule also reads the clock, all authored traffic and the service
+The paper's leak rule reads the clock, all authored traffic and the service
 history (`Interaction.MessageNetwork.ObservationContext`), which covers
-delivery that depends on packet age; the paper adopts that form once it is
-on `main`.
+delivery that depends on packet age.
 
 ### What the theorems buy
 
