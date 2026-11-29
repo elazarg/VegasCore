@@ -152,7 +152,7 @@ private theorem activation_round (players : Player → app.Policy)
     app.round schedule players execution =
       (players who (execution.logs who) (execution.observe app who)).map
         ((withSchedulerCommand execution (.activate who)).respond app who) := by
-  have noDelivery : app.observePending who execution.network.pending =
+  have noDelivery : app.observePending who (execution.observationContext _) =
       PMF.pure (∅ : Finset (MessageId Player)) := rfl
   simp only [ReactiveApplication.round, chosen, PMF.pure_bind, ReactiveApplication.dispatch,
     ReactiveApplication.Execution.environmentStep, ReactiveApplication.Command.actor?,
@@ -323,7 +323,7 @@ theorem oddReadyActivation (bit : Bool) (execution : app.Execution)
       execution.environmentRecall.length (execution.observeEnvironment app)) = _
     rw [cursor]
     rfl
-  · have noDelivery : app.observePending odd execution.network.pending =
+  · have noDelivery : app.observePending odd (execution.observationContext _) =
         PMF.pure (∅ : Finset (MessageId Player)) := rfl
     simp only [ReactiveApplication.Execution.environmentStep, noDelivery, PMF.pure_map,
       MessageNetwork.learn_empty]

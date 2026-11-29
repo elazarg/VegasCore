@@ -327,7 +327,7 @@ private theorem reference_binding_first_invoke_congr
         (left.observeEnvironment (serviceApplication setup deps duration leaks))).support)
     (sample : Finset (MessageId Player))
     (sampled : sample ∈ ((serviceApplication setup deps duration leaks).observePending owner
-      left.network.pending).support)
+      (left.observationContext _)).support)
     (first : ownerTurns owner event left = 0) :
     let app := serviceApplication setup deps duration leaks
     let leftActive := left.sampledActivation app owner sample
@@ -581,11 +581,10 @@ private theorem bindingWindow_round_readout
   have environments : left.environmentRecall = right.environmentRecall :=
     congrArg (fun value => value.2.2.1) traffic
   have observed := observeEnvironment_eq_of_bindingTraffic focal traffic
-  have networks : left.network = right.network := congrArg Prod.fst traffic
   have publics : left.application.publicView = right.application.publicView :=
     congrArg (fun value => value.2.2.2.2.2) traffic
   apply app.round_map_congr scheduler (players leftReference) (players rightReference) left right
-    (bindingWindowReadout (leaks := leaks) focal) environments observed networks
+    (bindingWindowReadout (leaks := leaks) focal) environments observed
   · intro actor selected sample sampled
     let leftActive := left.sampledActivation app actor sample
     let rightActive := right.sampledActivation app actor sample
@@ -641,7 +640,10 @@ private theorem bindingWindow_round_readout
                   (leftCanonical actor isFocal).2 (rightCanonical actor isFocal).1
                   (rightCanonical actor isFocal).2 (by
                     rw [environments, observed]
-                    exact selected) sample (by rw [networks]; exact sampled) first
+                    exact selected) sample (by
+                  rw [ReactiveApplication.Execution.observationContext_congr _
+                    environments observed]
+                  exact sampled) first
               · have counters := congrFun (congrFun (congrArg Prod.snd same) actor) named
                 have sameTurns : ownerTurns actor named left = ownerTurns actor named right :=
                   congrArg Prod.fst counters

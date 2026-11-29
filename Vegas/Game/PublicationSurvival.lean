@@ -313,7 +313,7 @@ private theorem effectivePublication_round_eq
     app.round scheduler (players left) current = app.round scheduler (players right) current := by
   intro app players
   have same := app.round_map_congr scheduler (players left) (players right) current current id
-    rfl rfl rfl (by
+    rfl rfl (by
       intro owner _selected sample _sampled
       by_cases isFocal : owner = focal
       · subst owner

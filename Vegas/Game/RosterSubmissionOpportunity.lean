@@ -55,20 +55,20 @@ private theorem activation_tag (past : List (app).EnvironmentEntry) (view : (app
     | expire event => simp [readyRosterScheduler, rosterScheduler, found, interactionInstruction]
         at chosen
 
-variable (cursor : setup.informationGraph.EventId → Nat)
+variable (cursor : Player → setup.informationGraph.EventId → Nat)
 
 /-- An owner's earlier callbacks precede the current one in environment time. -/
 private def OfferPositions (control : (app).Control) : Prop :=
   (∀ who, control.actor = some who → ∀ event,
     control.execution.application.publicView.ownTurn? who = some event →
-    cursor event + 1 = control.execution.environmentRecall.length) ∧
+    cursor who event + 1 = control.execution.environmentRecall.length) ∧
   ∀ who entry, entry ∈ control.execution.logs who → ∀ event,
     entry.beforeView.application.publicView.ownTurn? who = some event →
-    cursor event + 1 ≤ control.execution.environmentRecall.length ∧
-    (control.actor.isSome → cursor event + 1 < control.execution.environmentRecall.length)
+    cursor who event + 1 ≤ control.execution.environmentRecall.length ∧
+    (control.actor.isSome → cursor who event + 1 < control.execution.environmentRecall.length)
 
 private theorem offerPositions_history
-    (unique : ∀ i event who, plan[i]? = some (event, .player who) → i = cursor event) :
+    (unique : ∀ i event who, plan[i]? = some (event, .player who) → i = cursor who event) :
     ∀ {state} (_ : ((app).protocol (initialDistribution setup) (plan).length schedule).Trace state),
       state.elim True (OfferPositions setup leaks cursor)
   | _, .start => trivial
@@ -117,22 +117,22 @@ private theorem offerPositions_history
               ((execution.application.publicView_eventReady event).mp turnReady)
               ((execution.application.publicView_eventReady tag).mp ready)
             subst tag
-            change cursor event + 1 = next.environmentRecall.length
+            change cursor who event + 1 = next.environmentRecall.length
             rw [lengthEq, unique _ event who tagged]
           · intro who entry member event turn
             change entry ∈ next.logs who at member
             rw [(app).environmentStep_recall execution next command supported] at member
             have past := (previous.2 who entry member event turn).1
-            change cursor event + 1 ≤ next.environmentRecall.length ∧
-              (_ → cursor event + 1 < next.environmentRecall.length)
+            change cursor who event + 1 ≤ next.environmentRecall.length ∧
+              (_ → cursor who event + 1 < next.environmentRecall.length)
             rw [lengthEq]
             exact ⟨past.step, fun _ => Nat.lt_succ_of_le past⟩
 
 /-- If the public plan has one position for each tagged activation, no legal
 one-packet information site offers an owner a second submission for the same event. -/
-theorem readyRoster_singleSubmissionOpportunity [Fintype Player]
+theorem readyRoster_singleSubmissionOpportunity_byPlayer [Fintype Player]
     (bounds : MessageBounds setup.informationGraph)
-    (unique : ∀ i event who, plan[i]? = some (event, .player who) → i = cursor event) :
+    (unique : ∀ i event who, plan[i]? = some (event, .player who) → i = cursor who event) :
     SingleSubmissionOpportunity setup (Vegas.timeouts setup) leaks bounds (plan).length
       schedule := by
   intro who site late
@@ -160,19 +160,31 @@ theorem readyRoster_singleSubmissionOpportunity [Fintype Player]
       omega
     · cases member
 
-/-- A ready roster with at most one activation in each event block provides at most
-one submission opportunity per event, for every legal one-packet history. -/
-theorem readyRoster_singleSubmissionOpportunity_of_length_le_one [Fintype Player]
+/-- A single position for all activations of an event is sufficient. -/
+theorem readyRoster_singleSubmissionOpportunity [Fintype Player]
+    (eventCursor : setup.informationGraph.EventId → Nat)
     (bounds : MessageBounds setup.informationGraph)
-    (single : ∀ event, (rosters event).length ≤ 1) :
+    (unique : ∀ i event who, plan[i]? = some (event, .player who) → i = eventCursor event) :
+    SingleSubmissionOpportunity setup (Vegas.timeouts setup) leaks bounds (plan).length
+      schedule :=
+  readyRoster_singleSubmissionOpportunity_byPlayer setup leaks rosters network
+    (fun _ => eventCursor) bounds unique
+
+/-- Each player can choose once during every ready event's window, including
+events owned by another player. This gives the event's owner at most one
+opportunity for an information-dependent response. -/
+theorem readyRoster_singleSubmissionOpportunity_of_nodup [Fintype Player]
+    (bounds : MessageBounds setup.informationGraph) (once : ∀ event, (rosters event).Nodup) :
     SingleSubmissionOpportunity setup (Vegas.timeouts setup) leaks bounds (plan).length
       schedule := by
-  apply readyRoster_singleSubmissionOpportunity setup leaks rosters network
-    (fun event => (rosterPlanPrefix setup.dataflowGraph rosters event.val).length) bounds
+  let offset (event : setup.informationGraph.EventId) :=
+    (rosterPlanPrefix setup.dataflowGraph rosters event.val).length
+  apply readyRoster_singleSubmissionOpportunity_byPlayer setup leaks rosters network
+    (fun who event => offset event + (rosters event).idxOf who) bounds
   intro i event who found
   have locate (n : Nat) (bounded : n ≤ setup.informationGraph.order.eventCount)
       (atIndex : (rosterPlanPrefix setup.dataflowGraph rosters n)[i]? = some (event, .player who)) :
-      i = (rosterPlanPrefix setup.dataflowGraph rosters event.val).length := by
+      i = offset event + (rosters event).idxOf who := by
     induction n with
     | zero =>
         simp only [rosterPlanPrefix, List.take_zero, List.flatMap_nil, List.getElem?_nil] at atIndex
@@ -180,26 +192,43 @@ theorem readyRoster_singleSubmissionOpportunity_of_length_le_one [Fintype Player
     | succ n ih =>
         let tag : setup.informationGraph.EventId := ⟨n, by omega⟩
         rw [rosterPlanPrefix_succ setup.dataflowGraph rosters tag] at atIndex
-        by_cases early : i < (rosterPlanPrefix setup.dataflowGraph rosters n).length
+        by_cases early : i < offset tag
         · exact ih (by omega) ((List.getElem?_append_left early).symm.trans atIndex)
         · rw [List.getElem?_append_right (Nat.le_of_not_gt early), List.getElem?_map] at atIndex
           obtain ⟨instruction, chosen, equal⟩ := Option.map_eq_some_iff.mp atIndex
-          have tagEq : tag = event := congrArg Prod.fst equal
-          have instructionEq : instruction = .player who := congrArg Prod.snd equal
-          rw [instructionEq] at chosen
-          rw [← tagEq]
-          have inside : i - (rosterPlanPrefix setup.dataflowGraph rosters tag.val).length <
-              (rosters tag).length := by
+          obtain ⟨rfl, rfl⟩ := Prod.mk.inj equal
+          have inside : i - offset tag < (rosters tag).length := by
             by_contra! beyond
             rw [rosterBlock_eq_ending, List.getElem?_append_right (by simpa using beyond)]
               at chosen
             have member := List.mem_of_getElem? chosen
             unfold rosterPhaseEnding at member
             cases actor : setup.informationGraph.actor? tag <;> simp [actor] at member
-          have one := single tag
-          change i - (rosterPlanPrefix setup.dataflowGraph rosters n).length < _ at inside
-          change i = (rosterPlanPrefix setup.dataflowGraph rosters n).length
+          rw [rosterBlock_eq_ending,
+            List.getElem?_append_left (by simpa using inside), List.getElem?_map] at chosen
+          obtain ⟨seen, read, same⟩ := Option.map_eq_some_iff.mp chosen
+          cases same
+          have lookup := Option.some.inj ((List.getElem?_eq_getElem inside).symm.trans read)
+          have index := (once tag).idxOf_getElem (i - offset tag) inside
+          rw [lookup] at index
           omega
   exact locate _ le_rfl ((rosterPlanPrefix_eventCount setup.dataflowGraph rosters) ▸ found)
+
+/-- A ready roster with at most one activation in each event block provides at most
+one submission opportunity per event, for every legal one-packet history. -/
+theorem readyRoster_singleSubmissionOpportunity_of_length_le_one [Fintype Player]
+    (bounds : MessageBounds setup.informationGraph)
+    (single : ∀ event, (rosters event).length ≤ 1) :
+    SingleSubmissionOpportunity setup (Vegas.timeouts setup) leaks bounds (plan).length
+      schedule := by
+  apply readyRoster_singleSubmissionOpportunity_of_nodup setup leaks rosters network bounds
+  intro event
+  have small := single event
+  cases listed : rosters event with
+  | nil => exact List.nodup_nil
+  | cons first rest =>
+    cases rest with
+    | nil => exact List.nodup_singleton first
+    | cons second tail => simp [listed] at small
 
 end Vegas

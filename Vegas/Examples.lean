@@ -49,6 +49,7 @@ public import Vegas.Examples.OddsEvensHonestCommitment
 public import Vegas.Examples.OddsEvensRawEquilibrium
 public import Vegas.Examples.OddsEvensService
 public import Vegas.Examples.OddsEvensSetup
+public import Vegas.Examples.OddsEvensTimedDelivery
 public import Vegas.Examples.PrivateValueAuction
 public import Vegas.Examples.ProgramPayments
 public import Vegas.Examples.ProgramPaymentsNativeRepresentation

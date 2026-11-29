@@ -40,7 +40,7 @@ private theorem selected_callback_round (players : Player → app.Policy)
     (law : players who (execution.logs who) (execution.observe app who) = PMF.pure response) :
     app.round schedule players execution = PMF.pure ((callback execution who).respond app
       who response) := by
-  have pendingObservation : app.observePending who execution.network.pending =
+  have pendingObservation : app.observePending who (execution.observationContext _) =
       PMF.pure (∅ : Finset (MessageId Player)) := rfl
   simp only [ReactiveApplication.round, selected, PMF.pure_bind, ReactiveApplication.dispatch,
     ReactiveApplication.Execution.environmentStep, ReactiveApplication.Command.actor?,

@@ -80,10 +80,7 @@ def canonicalReactiveDecision (timeouts : EventTimeouts graph)
         (cast (congrArg EventField.Action outputEq) action :
           Option (PublicationResult (L.Val payload))).bind fun result =>
           (canonicalFreshSlot who view).map fun serial =>
-            ⟨⟨.commitment event (who, .prepared serial),
-              match result with
-              | .failure => none
-              | .success value => some ⟨payload, value⟩⟩, .none⟩
+            bindingSubmission who event payload result serial
     | .resolve _owner payload binding checks outputEq _codeEq =>
         (reactiveResolutionPacket who event payload binding checks outputEq action view).map
           fun packet => (disclosureSubmission packet).normalizeReactive who view []

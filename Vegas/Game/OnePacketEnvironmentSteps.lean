@@ -53,7 +53,8 @@ otherwise. -/
 def commandMass (before after : OperationalState setup timeouts leaks) :
     (application setup timeouts leaks).Command → ℝ
   | .activate who =>
-      ((leaks who before.network.pending).toOuterMeasure
+      ((leaks who ((application setup timeouts leaks).observationContext
+        before.environmentRecall before.environment)).toOuterMeasure
         {selected | before.network.learn who selected = after.network
           (timeouts := timeouts)}).toReal
   | _ => 1
@@ -407,9 +408,11 @@ theorem environmentStep_mass (execution reached : (application setup timeouts le
     (command : (application setup timeouts leaks).Command)
     (member : reached ∈ (execution.environmentStep (application setup timeouts leaks)
       command).support)
-    (before after : OperationalState setup timeouts leaks) (beforeNetwork : before.network (timeouts
-      := timeouts) =
-      execution.network) (afterNetwork : after.network = reached.network) :
+    (before after : OperationalState setup timeouts leaks)
+    (beforeContext : (application setup timeouts leaks).observationContext
+      before.environmentRecall before.environment = execution.observationContext _)
+    (beforeNetwork : before.network (timeouts := timeouts) = execution.network)
+    (afterNetwork : after.network = reached.network) :
     (execution.environmentStep (application setup timeouts leaks) command reached).toReal =
       completionMass setup execution.application reached.application *
         commandMass setup timeouts leaks before after command := by
@@ -420,7 +423,7 @@ theorem environmentStep_mass (execution reached : (application setup timeouts le
       let place : MessageNetwork Player app.Payload → app.Execution := fun network =>
         { execution with network := network, environmentRecall := record }
       have lawEq : execution.environmentStep app (.activate who) =
-          (leaks who execution.network.pending).map
+          (leaks who (execution.observationContext app)).map
             (fun selected => place (execution.network.learn who selected)) := by
         unfold ReactiveApplication.Execution.environmentStep
         rw [PMF.map_comp]
@@ -430,7 +433,7 @@ theorem environmentStep_mass (execution reached : (application setup timeouts le
       rw [← PMF.toOuterMeasure_apply_singleton, PMF.toOuterMeasure_map_apply,
         completionMass_of_config_eq rfl, one_mul]
       unfold commandMass
-      rw [beforeNetwork, afterNetwork]
+      rw [beforeContext, beforeNetwork, afterNetwork]
       congr 2
       ext selected
       simp only [Set.mem_preimage, Set.mem_singleton_iff]
@@ -550,6 +553,9 @@ theorem environment_stepProb
         have firstView : first.environment = execution.observeEnvironment app
           := by
           rw [← Option.some.inj firstEq]
+        have firstContext : app.observationContext first.environmentRecall first.environment =
+            execution.observationContext app := by
+          simp only [ReactiveApplication.Execution.observationContext, firstRecall, firstView]
         have firstNetwork : first.network = execution.network := by
           rw [← Option.some.inj firstEq]
           rfl
@@ -561,7 +567,7 @@ theorem environment_stepProb
           rfl
         rw [firstEq, secondEq, environmentStep_mass (timeouts := timeouts) execution reached command
           member first second
-          firstNetwork secondNetwork]
+          firstContext firstNetwork secondNetwork]
         simp only [environmentMass, firstRecall, secondRecall, recallEq, List.drop_left, firstView]
         ring
       · intro other different

@@ -30,16 +30,16 @@ import sys
 FOUNDATION = Path(".lake/packages/GameTheory")
 ROOTS_DEFINING = (
     "GameTheoryExtensions", "GameTheoryExtensionsTests", "Interaction",
-    "InteractionTests", "Vegas", "VegasTests", "Paper", "Tools",
+    "InteractionTests", "Vegas", "VegasTests", "VegasExperiments", "Paper", "Tools",
     (FOUNDATION / "GameTheory").as_posix(),
 )
 ROOTS_CITING = (
     "GameTheoryExtensions", "GameTheoryExtensionsTests", "Interaction",
-    "InteractionTests", "Vegas", "VegasTests", "Paper", "Tools",
+    "InteractionTests", "Vegas", "VegasTests", "VegasExperiments", "Paper", "Tools",
 )
 PROJECT_PREFIXES = {
     "GameTheory", "GameTheoryExtensions", "GameTheoryExtensionsTests",
-    "Interaction", "InteractionTests", "Vegas", "VegasTests", "Paper", "Tools", "PaperAudit",
+    "Interaction", "InteractionTests", "Vegas", "VegasTests", "VegasExperiments", "Paper", "Tools", "PaperAudit",
 }
 
 # Tactics, options, tooling syntax, and trusted Lean core declarations with

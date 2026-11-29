@@ -46,6 +46,7 @@ def reactiveApplication (timeouts : EventTimeouts graph)
   environment state command := (environmentStep timeouts state command).map State.drain
   observePlayer := State.playerView
   observePublic := State.publicView
+  networkClock := PublicView.clock
   observePending := leaks
 
 /-- Pending observation samples change only private network knowledge. Every
@@ -234,6 +235,13 @@ instance reactiveApplication_finiteEnvironment (timeouts : EventTimeouts graph)
     rw [PMF.support_map]
     exact (environmentStep_support_finite timeouts state command).image _
 
+omit [DecidableEq Player] in
+abbrev bindingSubmission (who : Player) (event : graph.EventId) (payload : L.Ty)
+    (result : PublicationResult (L.Val payload)) (serial : Nat) : WitnessedSubmission graph :=
+  ⟨⟨.commitment event (who, .prepared serial), match result with
+    | .failure => none
+    | .success value => some ⟨payload, value⟩⟩, .none⟩
+
 /-- Atomically fix a fresh candidate and transmit its handle. Only the packet
 field enters the network; the opening is private submission material. -/
 def reactiveBinding (timeouts : EventTimeouts graph)
@@ -241,9 +249,30 @@ def reactiveBinding (timeouts : EventTimeouts graph)
     (who : Player) (event : graph.EventId)
     (payload : L.Ty) (result : PublicationResult (L.Val payload)) (serial : Nat) :
     ((reactiveApplication timeouts) leaks).Action where
-  transmission := some ⟨⟨.commitment event (who, .prepared serial), match result with
-      | .failure => none
-      | .success value => some ⟨payload, value⟩⟩, .none⟩
+  transmission := some (bindingSubmission who event payload result serial)
+
+theorem submit_commitment_bindingResult (state : State graph) (who : Player)
+    (event : graph.EventId) (payload : L.Ty) (result : PublicationResult (L.Val payload))
+    (serial : Nat) (fresh : state.candidates.lookup (who, .prepared serial) = .fresh) :
+    let call := (bindingSubmission who event payload result serial).call
+    (submitStep (call.register state who) who call.packet).bindingResult
+      (who, .prepared serial) payload = result := by
+  cases result with
+  | failure =>
+      change (submitStep state who
+        (.commitment event (who, .prepared serial))).bindingResult _ _ = _
+      rw [submitStep_bindingResult]
+      simp only [State.bindingResult, fresh]
+  | success value =>
+      change (submitStep
+        (Submission.register ⟨.commitment event (who, .prepared serial), some ⟨payload, value⟩⟩
+          state who) who (.commitment event (who, .prepared
+            serial))).bindingResult
+            (who, .prepared serial) payload = .success value
+      simp only [Submission.register, ↓reduceIte]
+      rw [submitStep_bindingResult]
+      simp only [State.bindingResult, CommitmentCandidates.lookup_prepare_self,
+        fresh, Raw.as?_mk, Option.elim_some]
 
 theorem reactiveBinding_result (timeouts : EventTimeouts graph)
     (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
@@ -253,23 +282,8 @@ theorem reactiveBinding_result (timeouts : EventTimeouts graph)
     (fresh : execution.application.candidates.lookup (who, .prepared serial) = .fresh) :
     let next := execution.respond ((reactiveApplication timeouts) leaks) who
       ((reactiveBinding timeouts) leaks who event payload result serial)
-    next.application.bindingResult (who, .prepared serial) payload = result := by
-  cases result with
-  | failure =>
-      change (submitStep execution.application who
-        (.commitment event (who, .prepared serial))).bindingResult _ _ = _
-      rw [submitStep_bindingResult]
-      simp only [State.bindingResult, fresh]
-  | success value =>
-      change (submitStep
-        (Submission.register ⟨.commitment event (who, .prepared serial), some ⟨payload, value⟩⟩
-          execution.application who) who (.commitment event (who, .prepared
-            serial))).bindingResult
-            (who, .prepared serial) payload = .success value
-      simp only [Submission.register, ↓reduceIte]
-      rw [submitStep_bindingResult]
-      simp only [State.bindingResult, CommitmentCandidates.lookup_prepare_self,
-        fresh, Raw.as?_mk, Option.elim_some]
+    next.application.bindingResult (who, .prepared serial) payload = result :=
+  submit_commitment_bindingResult execution.application who event payload result serial fresh
 
 /-- **Complete play.** Every legal terminal state has completed every event:
 the scheduler eventually samples, includes or expires each one. -/

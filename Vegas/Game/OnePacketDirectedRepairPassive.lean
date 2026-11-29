@@ -47,7 +47,8 @@ theorem activate_step (frame : DirectedBindingFrame (timeouts := timeouts) memor
     frame.activate actor selected⟩
   rw [ReactiveApplication.Execution.activation_samples, PMF.support_map]
   refine ⟨selected, ?_, rfl⟩
-  rw [← frame.network]
+  rw [← ReactiveApplication.Execution.observationContext_congr _ frame.service
+    frame.toFrame.environment]
   exact supported
 
 /-- Waiting records the same actual scheduler input and preserves all private

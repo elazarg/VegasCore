@@ -731,7 +731,6 @@ theorem binding_round_image_congr (remaining : Nat)
   have pending := ready.1
   have pending' : event ∉ second.application.config.cut.completed := fun completed =>
     pending ((SameOperational.completed same event).mpr completed)
-  have networks : first.network = second.network := SameOperational.network same
   have recalls : first.environmentRecall = second.environmentRecall :=
     SameOperational.environmentRecall same
   have views : first.observeEnvironment (application setup timeouts leaks) =
@@ -779,7 +778,7 @@ theorem binding_round_image_congr (remaining : Nat)
         map_bindingImage_of_statuses (timeouts := timeouts) _ _ _ (kept second),
         environmentStep_activate_image (timeouts := timeouts) remaining first pending who,
         environmentStep_activate_image (timeouts := timeouts) remaining second pending' who,
-          statuses, networks, same]
+        statuses, ReactiveApplication.Execution.observationContext_congr _ recalls views, same]
   | wait =>
       change (first.environmentStep _ .wait).map
           (fun next => bindingImage (timeouts := timeouts) event owner payload (some ⟨remaining,

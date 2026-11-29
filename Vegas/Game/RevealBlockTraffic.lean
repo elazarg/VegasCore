@@ -324,7 +324,7 @@ theorem blockRoundOn_readout_congr
         (scheduler left.environmentRecall
           (left.observeEnvironment (serviceApplication setup deps duration leaks))).support →
       ∀ sample ∈ ((serviceApplication setup deps duration leaks).observePending
-          actor left.network.pending).support,
+          actor (left.observationContext _)).support,
       let leftActive := left.sampledActivation
           (serviceApplication setup deps duration leaks) actor sample
       let rightActive := right.sampledActivation
@@ -364,7 +364,6 @@ theorem blockRoundOn_readout_congr
   have environments : left.environmentRecall = right.environmentRecall :=
     congrArg (fun value => value.2.2.1) sameTraffic
   have observed := observeEnvironment_eq_of_bindingTraffic who sameTraffic
-  have networks : left.network = right.network := congrArg Prod.fst sameTraffic
   have publics : left.application.publicView = right.application.publicView :=
     congrArg (fun value => value.2.2.2.2.2) sameTraffic
   have views : left.application.playerView who = right.application.playerView who :=
@@ -376,7 +375,7 @@ theorem blockRoundOn_readout_congr
             (right.includePending app id) :=
     include_bindingTraffic_of_handled sameTraffic id fun message found =>
       included id message found
-  refine app.round_map_congr scheduler _ _ left right _ environments observed networks ?_ ?_
+  refine app.round_map_congr scheduler _ _ left right _ environments observed ?_ ?_
   · intro actor selected sample sampled
     let leftActive := left.sampledActivation app actor sample
     let rightActive := right.sampledActivation app actor sample
@@ -407,7 +406,9 @@ theorem blockRoundOn_readout_congr
         (leftCounters.trans (sameCounters.trans rightCounters.symm)) activePublics rfl
     · obtain ⟨leftResponse, rightResponse, leftPure, rightPure, submitted, traffic⟩ :=
         matched actor isWho (by rw [environments, observed]; exact selected) sample
-          (by rw [networks]; exact sampled)
+          (by
+            rw [ReactiveApplication.Execution.observationContext_congr _ environments observed]
+            exact sampled)
       rw [leftPure, rightPure, PMF.pure_map, PMF.pure_map, PMF.pure_map, PMF.pure_map]
       apply congrArg PMF.pure
       refine Prod.ext traffic ?_
@@ -462,7 +463,7 @@ theorem blockRound_readout_congr
         (scheduler left.environmentRecall
           (left.observeEnvironment (serviceApplication setup deps duration leaks))).support →
       ∀ sample ∈ ((serviceApplication setup deps duration leaks).observePending
-          actor left.network.pending).support,
+          actor (left.observationContext _)).support,
       let leftActive := left.sampledActivation
           (serviceApplication setup deps duration leaks) actor sample
       let rightActive := right.sampledActivation
@@ -666,7 +667,7 @@ theorem honest_block_matched_of_turns {horizon leftRemaining rightRemaining : Na
         (left.observeEnvironment (serviceApplication setup deps duration leaks))).support)
     (sample : Finset (MessageId Player))
     (sampled : sample ∈ ((serviceApplication setup deps duration leaks).observePending actor
-      left.network.pending).support) :
+      (left.observationContext _)).support) :
     let players := Function.update (turnPolicy (serviceTimeouts setup deps duration) leaks bound
       turns (firstTurnTiming setup turns deps) reference) who deviation
     let leftActive := left.sampledActivation (serviceApplication setup deps duration leaks)
@@ -692,7 +693,6 @@ theorem honest_block_matched_of_turns {horizon leftRemaining rightRemaining : Na
     congrArg (fun value => value.2.2.2.2.2) sameTraffic
   have environments : left.environmentRecall = right.environmentRecall :=
     congrArg (fun value => value.2.2.1) sameTraffic
-  have networks : left.network = right.network := congrArg Prod.fst sameTraffic
   have activated := bindingTraffic_activation timeouts leaks left right who actor
     sameTraffic sample
   have follows : players actor = turnPolicy timeouts leaks bound
@@ -703,7 +703,10 @@ theorem honest_block_matched_of_turns {horizon leftRemaining rightRemaining : Na
     exact ⟨sample, sampled, rfl⟩
   have rightMoved : rightActive ∈ (right.environmentStep app (.activate actor)).support := by
     rw [ReactiveApplication.Execution.activation_samples, PMF.support_map]
-    exact ⟨sample, by rw [← networks]; exact sampled, rfl⟩
+    exact ⟨sample, by
+      rw [← ReactiveApplication.Execution.observationContext_congr _ environments
+        (observeEnvironment_eq_of_bindingTraffic who sameTraffic)]
+      exact sampled, rfl⟩
   obtain ⟨leftActiveTrace⟩ := app.raw_trace_environment (serviceInitialDistribution setup deps)
     horizon
     scheduler leftRemaining left leftActive (.activate actor) leftTrace selected leftMoved
@@ -934,7 +937,7 @@ theorem honest_block_matched_of {horizon leftRemaining rightRemaining : Nat}
         (left.observeEnvironment (serviceApplication setup deps duration leaks))).support)
     (sample : Finset (MessageId Player))
     (sampled : sample ∈ ((serviceApplication setup deps duration leaks).observePending actor
-      left.network.pending).support) :
+      (left.observationContext _)).support) :
     let players := Function.update (turnPolicy (serviceTimeouts setup deps duration) leaks bound
       turns (firstTurnTiming setup turns deps) reference) who deviation
     let leftActive := left.sampledActivation (serviceApplication setup deps duration leaks)
@@ -1011,7 +1014,7 @@ theorem honest_block_matched {horizon leftRemaining rightRemaining : Nat}
         (left.observeEnvironment (serviceApplication setup deps duration leaks))).support)
     (sample : Finset (MessageId Player))
     (sampled : sample ∈ ((serviceApplication setup deps duration leaks).observePending actor
-      left.network.pending).support) :
+      (left.observationContext _)).support) :
     let players := Function.update (turnPolicy (serviceTimeouts setup deps duration) leaks bound
       turns (firstTurnTiming setup turns deps) reference) who deviation
     let leftActive := left.sampledActivation (serviceApplication setup deps duration leaks)

@@ -70,7 +70,7 @@ private theorem early_odd_round (execution : app.Execution)
       execution.environmentRecall.length (execution.observeEnvironment app)) = _
     rw [cursor]
     rfl
-  have pendingObservation : app.observePending odd execution.network.pending =
+  have pendingObservation : app.observePending odd (execution.observationContext _) =
       PMF.pure (∅ : Finset (MessageId Player)) := rfl
   have idle := no_turn_odd_initial execution.application config
   unfold ReactiveApplication.round

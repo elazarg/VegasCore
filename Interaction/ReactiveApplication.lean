@@ -39,6 +39,7 @@ structure ReactiveApplication (Principal : Type) where
   environment : State → EnvironmentCommand → PMF State
   observePlayer : State → Principal → LocalObservation
   observePublic : State → PublicObservation
+  networkClock : PublicObservation → Nat := fun _ => 0
   observePending : MessageNetwork.ObservationRule Principal Payload
 
 namespace ReactiveApplication
@@ -90,6 +91,22 @@ def Execution.observe (execution : app.Execution) (who : Principal) : app.Player
 
 def Execution.observeEnvironment (execution : app.Execution) : app.EnvironmentView :=
   ⟨execution.network.publicView, app.observePublic execution.application, execution.receipts⟩
+
+def observationContext (history : List app.EnvironmentEntry) (view : app.EnvironmentView) :
+    MessageNetwork.ObservationContext Principal app.Payload :=
+  ⟨view.network.pending, view.network.inputs, app.networkClock view.application,
+    history.map fun entry =>
+      (app.networkClock entry.beforeView.application, entry.beforeView.network.inputs.length)⟩
+
+def Execution.observationContext (execution : app.Execution) :
+    MessageNetwork.ObservationContext Principal app.Payload :=
+  app.observationContext execution.environmentRecall (execution.observeEnvironment app)
+
+theorem Execution.observationContext_congr {first second : app.Execution}
+    (sameRecall : first.environmentRecall = second.environmentRecall)
+    (view : first.observeEnvironment app = second.observeEnvironment app) :
+    first.observationContext app = second.observationContext app :=
+  congrArg₂ (app.observationContext) sameRecall view
 
 abbrev Policy := List app.PlayerEntry → app.PlayerView → PMF app.Action
 abbrev Scheduler := List app.EnvironmentEntry → app.EnvironmentView → PMF app.Command
@@ -144,8 +161,8 @@ def Execution.includePending (execution : app.Execution) (id : MessageId Princip
 noncomputable def Execution.environmentStep (execution : app.Execution) (command : app.Command) :
     PMF app.Execution :=
   let law := match command with
-    | .activate who => (app.observePending who execution.network.pending).map fun selected =>
-        { execution with network := execution.network.learn who selected }
+    | .activate who => (app.observePending who (execution.observationContext app)).map
+        fun selected => { execution with network := execution.network.learn who selected }
     | .wait => PMF.pure execution
     | .include id => PMF.pure (execution.includePending app id)
     | .application command => (app.environment execution.application command).map fun state =>

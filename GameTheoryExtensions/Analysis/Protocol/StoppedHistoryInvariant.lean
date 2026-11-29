@@ -17,6 +17,33 @@ open GameTheory.Math.Probability ExecutionProtocol
 variable {Player : Type*} {protocol : ExecutionProtocol Player} [protocol.FiniteMovers]
   (model : InformationModel protocol)
 
+/-- Induct over supported behavioral prefixes. The step may use the fact
+that the current history was reached from the original start. -/
+theorem runBehavioralFrom_support_history_induction
+    (profile : ∀ who, model.BehavioralPolicy who) (start : protocol.History)
+    (property : protocol.History → Prop) (initial : property start)
+    (advance : ∀ elapsed history,
+      history ∈ (model.runBehavioralFrom profile elapsed start).support →
+      property history → ¬ protocol.terminal history.state →
+      ∀ next ∈ (model.runBehavioralFrom profile 1 history).support, property next) :
+    ∀ elapsed history, history ∈ (model.runBehavioralFrom profile elapsed start).support →
+      property history := by
+  intro elapsed
+  induction elapsed with
+  | zero =>
+    intro history visited
+    have same : history = start := (PMF.mem_support_pure_iff _ _).mp visited
+    exact same ▸ initial
+  | succ elapsed ih =>
+    intro next visited
+    rw [model.runBehavioralFrom_add, PMF.mem_support_bind_iff] at visited
+    obtain ⟨history, reached, stepped⟩ := visited
+    by_cases ended : protocol.terminal history.state
+    · rw [model.runBehavioralFrom_of_terminal profile 1 ended, PMF.mem_support_pure_iff]
+        at stepped
+      exact stepped ▸ ih history reached
+    · exact advance elapsed history reached (ih history reached) ended next stepped
+
 /-- A property of full histories preserved by actual supported steps remains
 true at every stopped endpoint. No state-only representation is required. -/
 theorem runBehavioralUntil_support_history_closed

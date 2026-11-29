@@ -3,6 +3,7 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import GameTheory.Core.Approximate
+public import GameTheoryExtensions.Math.Probability.TotalVariation
 
 @[expose] public section
 
@@ -21,10 +22,101 @@ namespace GameTheory
 
 open Math.Probability
 
-universe uι us uo
+universe uι us uo us' uo'
 
 variable {ι : Type uι} [DecidableEq ι] {form : GameForm.{uι, us, uo} ι}
 variable {upper lower : form.sig.Outcome → ι → ℝ} {ε : ℝ} {profile : Profile form.sig}
+
+/-- Integrable payoffs allow approximate Nash to be expressed using real
+expected utilities, including on infinite history carriers. -/
+theorem isεNash_iff_expect_le_of_integrable (utility : form.sig.Outcome → ι → ℝ)
+    (integrable : ∀ strategies who, UtilityIntegrable utility who (form.play strategies)) :
+    IsεNash form utility ε profile ↔
+      ∀ who replacement,
+        expect (form.play (Profile.update profile who replacement)) (utility · who) ≤
+          expect (form.play profile) (utility · who) + ε := by
+  rw [isεNash_iff]
+  refine forall_congr' fun who => forall_congr' fun replacement => ?_
+  have honest := integrable profile who
+  have deviating := integrable (Profile.update profile who replacement) who
+  rw [extendedExpectedUtility_eq deviating, extendedExpectedUtility_eq honest,
+    ← EReal.coe_add, EReal.coe_le_coe_iff]
+  exact ⟨fun compared => compared.2.2, fun compared =>
+    ⟨honest.hasExpectation, deviating.hasExpectation, compared⟩⟩
+
+/-- Finite outcome games can certify approximate Nash using real expected gains. -/
+theorem isεNash_iff_expect_le_of_finite [Finite form.sig.Outcome]
+    (utility : form.sig.Outcome → ι → ℝ) :
+    IsεNash form utility ε profile ↔
+      ∀ who replacement,
+        expect (form.play (Profile.update profile who replacement)) (utility · who) ≤
+          expect (form.play profile) (utility · who) + ε :=
+  isεNash_iff_expect_le_of_integrable utility fun _ _ => payoffIntegrable_of_finite _ _
+
+/-- A whole source replacement can bound the gain of each target
+replacement. The games may have different strategies, outcomes, utilities
+and prescribed values. A uniform comparison error adds to the Nash error. -/
+theorem GameForm.isεNash_of_expected_gain_coverage
+    {target : GameForm.{uι, us', uo'} ι}
+    [Finite form.sig.Outcome] [Finite target.sig.Outcome]
+    {targetUtility : target.sig.Outcome → ι → ℝ} {candidate : Profile target.sig} {error : ℝ}
+    (equilibrium : IsεNash form upper ε profile)
+    (cover : ∀ who (replacement : target.sig.Strategy who),
+      ∃ alternative : form.sig.Strategy who,
+        expect (target.play (Profile.update candidate who replacement)) (targetUtility · who) -
+            expect (target.play candidate) (targetUtility · who) ≤
+          expect (form.play (Profile.update profile who alternative)) (upper · who) -
+            expect (form.play profile) (upper · who) + error) :
+    IsεNash target targetUtility (ε + error) candidate := by
+  rw [isεNash_iff_expect_le_of_finite] at equilibrium ⊢
+  intro who replacement
+  obtain ⟨alternative, gain⟩ := cover who replacement
+  have reference := equilibrium who alternative
+  linarith only [gain, reference]
+
+/-- A common payoff readout allows approximate Nash transport between
+different runtimes. Honest execution and every unilateral deviation need
+their own law bounds. The deviation can have a different representation in
+the reference runtime. -/
+theorem GameForm.isεNash_of_readout_withinTV
+    {target : GameForm.{uι, us', uo'} ι}
+    {Readout : Type*}
+    (referenceReadout : form.sig.Outcome → Readout) (targetReadout : target.sig.Outcome → Readout)
+    (payoff : Readout → ι → ℝ) (low : ι → ℝ) (width honestError deviationError : ℝ)
+    (bounded : ∀ who outcome, low who ≤ payoff outcome who ∧
+      payoff outcome who ≤ low who + width)
+    {candidate : Profile target.sig}
+    (equilibrium : IsεNash form (fun result => payoff (referenceReadout result)) ε profile)
+    (honest : PMF.WithinTV honestError ((target.play candidate).map targetReadout)
+      ((form.play profile).map referenceReadout))
+    (deviations : ∀ who (replacement : target.sig.Strategy who),
+      ∃ alternative : form.sig.Strategy who,
+        PMF.WithinTV deviationError
+          ((target.play (Profile.update candidate who replacement)).map targetReadout)
+          ((form.play (Profile.update profile who alternative)).map referenceReadout)) :
+    IsεNash target (fun result => payoff (targetReadout result))
+      (ε + (honestError + deviationError) * width) candidate := by
+  have magnitude (who : ι) (outcome : Readout) :
+      |payoff outcome who| ≤ |low who| + |width| := by
+    obtain ⟨lower, upper⟩ := bounded who outcome
+    exact abs_le.mpr ⟨by linarith [neg_abs_le (low who), abs_nonneg width],
+      by linarith [le_abs_self (low who), le_abs_self width]⟩
+  have referenceIntegrable (players : Profile form.sig) (who : ι) :
+      UtilityIntegrable (fun result => payoff (referenceReadout result)) who (form.play players) :=
+    payoffIntegrable_of_bounded _ _ (fun result => magnitude who (referenceReadout result))
+  have targetIntegrable (players : Profile target.sig) (who : ι) :
+      UtilityIntegrable (fun result => payoff (targetReadout result)) who (target.play players) :=
+    payoffIntegrable_of_bounded _ _ (fun result => magnitude who (targetReadout result))
+  rw [isεNash_iff_expect_le_of_integrable _ referenceIntegrable] at equilibrium
+  rw [isεNash_iff_expect_le_of_integrable _ targetIntegrable]
+  intro who replacement
+  obtain ⟨alternative, compared⟩ := deviations who replacement
+  have base := honest.symm.expect_sub_le (payoff · who) (low who) width
+    (fun outcome _ => bounded who outcome)
+  have deviation := compared.expect_sub_le (payoff · who) (low who) width
+    (fun outcome _ => bounded who outcome)
+  simp only [expect_map, Function.comp_def] at base deviation
+  linarith only [base, deviation, equilibrium who alternative]
 
 /-- Lowering deviation payoffs while fixing honest payoffs preserves the same
 approximate Nash equilibrium. All comparisons are local to the relevant supports. -/

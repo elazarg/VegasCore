@@ -54,6 +54,7 @@ public import Interaction.ReactiveMenuInvariant
 public import Interaction.ReactiveMenuPolicy
 public import Interaction.ReactiveMenuRationality
 public import Interaction.ReactiveMenuRestriction
+public import Interaction.ReactiveMenuNash
 public import Interaction.ReactiveMessageIdentity
 public import Interaction.ReactiveMessageReadout
 public import Interaction.ReactiveMixtureRounds
@@ -99,7 +100,9 @@ public import Interaction.ReactiveSubmissionSerial
 public import Interaction.ReactiveTrafficAudit
 public import Interaction.ReactiveTrafficContinuation
 public import Interaction.ReactiveTrafficState
+public import Interaction.ReactivePrefixInvariant
 public import Interaction.ScheduledOpening
 public import Interaction.ThinnedEvidenceService
+public import Interaction.TimedDelivery
 
 @[expose] public section

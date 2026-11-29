@@ -5,6 +5,7 @@ module
 public import Interaction.ReactiveFiniteAssessment
 public import Vegas.Game.AsyncServiceDeviationBound
 public import Vegas.Game.SourceServiceTurnSettlement
+public import GameTheoryExtensions.Analysis.UtilityComparison
 
 @[expose] public section
 
@@ -25,9 +26,11 @@ candidate capacity.
 Hence the approximate Nash correspondence and its intended end-to-end form hold
 on the audited bounded raw ledger for every contract builder, with no
 admissibility premise (`Vegas.AsyncServiceSpec.isεNash_rawClientProfile_approximate`,
-`Vegas.AsyncServiceSpec.intended_rawClientProfile_isεNash`). With the first-turn
-timing the deferral weight is zero and the correspondence is exact, with the
-same `ε` (`Vegas.AsyncServiceSpec.isεNash_firstTurnClientProfile_iff`,
+`Vegas.AsyncServiceSpec.intended_rawClientProfile_isεNash`). With first-turn
+timing, prescribed payoffs agree, each source deviation compiles with the same
+payoff, and each raw deviation is bounded by a source deviation. The
+correspondence preserves the same `ε`
+(`Vegas.AsyncServiceSpec.isεNash_firstTurnClientProfile_iff`,
 `Vegas.AsyncServiceSpec.intended_firstTurnClientProfile_isεNash`).
 -/
 
@@ -164,132 +167,6 @@ theorem intended_rawClientProfile_isεNash {Parameter : Type}
       timing) low
     spread within intended source agrees ε equilibrium
 
-/-- A bounded utility agrees with the supplied utility on every legal history
-of both finite games, including histories reached only by a deviation. -/
-private theorem exists_bounded_utility {Parameter : Type}
-    (parameter : State L service.setup.context → Parameter)
-    (utility : Parameter × PublicOutcome service.setup.program → Player → ℝ)
-    (sample : List (SettledEvidence service.setup service.setup.informationDependencies) →
-      PMF (List (SettledEvidence service.setup service.setup.informationDependencies)))
-    (deposit : Player → ℝ) :
-    let read := serviceSourceReadout service.setup service.setup.informationDependencies
-      service.duration service.leaks
-    ∃ (bounded : Parameter × PublicOutcome service.setup.program → Player → ℝ) (bound : ℝ),
-      service.SettlementRange parameter bounded sample deposit
-        (fun _ => -bound) (fun _ => 2 * bound) ∧
-      (∀ (h : (service.setup.executionProtocol admission).History) who,
-        (service.setup.protocolReadout h.state).elim 0
-          (fun s => bounded (service.setup.parameterOutcome parameter s) who) =
-        (service.setup.protocolReadout h.state).elim 0
-          (fun s => utility (service.setup.parameterOutcome parameter s) who)) ∧
-      ∀ (h : (service.gameForm service.rawMenu).sig.Outcome) who,
-        (read h.state).elim 0 (fun s => bounded (service.setup.parameterOutcome parameter s) who) =
-        (read h.state).elim 0
-          (fun s => utility (service.setup.parameterOutcome parameter s) who) := by
-  classical
-  intro read
-  let source := (service.setup.executionProtocol admission).History
-  let ledger := (service.gameForm service.rawMenu).sig.Outcome
-  let : Finite source := service.setup.finite_history
-    (sourceService_finiteBindingTypes service.setup service.bounds service.values) admission
-  let : Finite ledger := ReactiveApplication.ResponseMenu.finite_history _ _ _ _
-  let value := fun (config : Option (Config Player L service.setup.program.terminalCtx))
-      (who : Player) =>
-    config.elim 0 (fun s => utility (service.setup.parameterOutcome parameter s) who)
-  let amounts : (source ⊕ ledger ⊕ Unit) × Player → ℝ := fun entry => match entry.1 with
-    | .inl h => |value (service.setup.protocolReadout h.state) entry.2|
-    | .inr (.inl h) => |value (read h.state) entry.2|
-    | .inr (.inr _) => |deposit entry.2|
-  obtain ⟨b, hb⟩ := (Set.finite_range amounts).bddAbove
-  let cap := max 0 b
-  have covers (x) : amounts x ≤ cap := (hb (Set.mem_range_self x)).trans (le_max_right _ _)
-  have pos : 0 ≤ cap := le_max_left _ _
-  let bounded := fun x who => max (-cap) (min cap (utility x who))
-  have agrees (x) (who) (inside : |value x who| ≤ cap) :
-      x.elim 0 (fun s => bounded (service.setup.parameterOutcome parameter s) who) =
-        value x who := by
-    cases x with
-    | none => rfl
-    | some s =>
-      obtain ⟨lo, hi⟩ := abs_le.mp inside
-      exact (congrArg (max (-cap)) (min_eq_right hi)).trans (max_eq_right lo)
-  refine ⟨bounded, 2 * cap, ?_, fun h who => agrees _ _ (covers (.inl h, who)),
-    fun h who => agrees _ _ (covers (.inr (.inl h), who))⟩
-  intro control _ payoffs member who
-  rw [TerminalAudit.settlement, PMF.support_map] at member
-  obtain ⟨verdict, _, rfl⟩ := member
-  have pay := abs_le.mp (covers (.inr (.inr ()), who))
-  change -cap ≤ deposit who ∧ deposit who ≤ cap at pay
-  have baseBound : ∀ x : Option (Config Player L service.setup.program.terminalCtx),
-      -cap ≤ x.elim 0 (fun s => bounded (service.setup.parameterOutcome parameter s) who) ∧
-      x.elim 0 (fun s => bounded (service.setup.parameterOutcome parameter s) who) ≤ cap := by
-    intro x
-    cases x with
-    | none => simpa using And.intro (neg_nonpos.mpr pos) pos
-    | some s => exact ⟨le_max_left _ _, max_le (by linarith) (min_le_left _ _)⟩
-  specialize baseBound (read (some control))
-  change -(2 * cap) ≤ _ - _ ∧ _ - _ ≤ -(2 * cap) + 2 * (2 * cap)
-  dsimp only [serviceBaseUtility]
-  cases verdict who <;> simp only [Bool.false_eq_true, ↓reduceIte, sub_zero] <;>
-    dsimp only [read] at baseBound <;> constructor <;> linarith
-
-/-- **Exact Nash correspondence on the bounded raw ledger, for every contract
-builder.** Under the asynchronous contract, for every authentic audit and every
-nonnegative deposit, the first-turn clients of a source profile, which make
-each source decision at the owner's first opportunity, are an `ε`-Nash
-equilibrium of the bounded raw response menu for the audited payoff exactly when
-the source profile is an `ε`-Nash equilibrium of the source protocol model, for
-every `ε`. Finiteness of the two games suffices for arbitrary real-valued utilities. -/
-theorem isεNash_firstTurnClientProfile_iff {Parameter : Type}
-    (parameter : State L service.setup.context → Parameter)
-    (utility : Parameter × PublicOutcome service.setup.program → Player → ℝ)
-    (sample : List (SettledEvidence service.setup service.setup.informationDependencies) →
-      PMF (List (SettledEvidence service.setup service.setup.informationDependencies)))
-    (authentic : ∀ actual observed, observed ∈ (sample actual).support → observed ⊆ actual)
-    (deposit : Player → ℝ) (nonnegative : ∀ who, 0 ≤ deposit who)
-    (turns : Nat)
-    (ε : ℝ) (source : Profile (service.sourceModel admission).behavioralSignature) :
-    let base := serviceBaseUtility service.setup service.setup.informationDependencies
-      service.duration service.leaks
-      (fun state => utility (service.setup.parameterOutcome parameter state))
-    let payoff := TerminalAudit.utility base
-      ((serviceAuditObservation (serviceTimeouts service.setup
-        service.setup.informationDependencies service.duration))
-        service.leaks)
-      (serviceSourceAudit service.setup service.setup.informationDependencies service.duration
-        service.leaks sample) deposit
-    IsεNash (service.gameForm service.rawMenu)
-        (fun history who => payoff history.state who) ε
-        (service.clientProfile admission service.rawMenu (firstTurnTiming service.setup turns
-          service.setup.informationDependencies)
-          source) ↔
-      IsεNash ((service.sourceModel admission).toBehavioralGameForm
-        (instructionCount service.setup.program + 1))
-        (fun final who => (service.setup.protocolReadout final.state).elim 0
-          (fun state => utility (service.setup.parameterOutcome parameter state) who))
-        ε source := by
-  intro base payoff
-  obtain ⟨bounded, size, within, sourceEq, ledgerEq⟩ :=
-    service.exists_bounded_utility admission parameter utility sample deposit
-  have approximate := service.isεNash_rawClientProfile_approximate admission parameter bounded
-    sample authentic deposit nonnegative (firstTurnTiming service.setup turns
-      service.setup.informationDependencies) (fun _ => -size) (2 * size) within ε source
-  simp only [firstTurnTiming_deferralError, mul_zero, zero_mul, add_zero] at approximate
-  have ledgerUtilityEq :
-      (fun (history : (service.gameForm service.rawMenu).sig.Outcome) who =>
-        TerminalAudit.utility
-          (serviceBaseUtility service.setup service.setup.informationDependencies service.duration
-            service.leaks (fun s => bounded (service.setup.parameterOutcome parameter s)))
-          (serviceAuditObservation (serviceTimeouts service.setup
-            service.setup.informationDependencies service.duration) service.leaks)
-          (serviceSourceAudit service.setup service.setup.informationDependencies
-            service.duration service.leaks sample) deposit history.state who) =
-        (fun history who => payoff history.state who) := by
-    funext history who
-    exact congrArg (fun x => x - _) (ledgerEq history who)
-  rw [ledgerUtilityEq, (funext fun h => funext (sourceEq h))] at approximate
-  exact ⟨approximate.2, approximate.1⟩
-
 /-- Every commitment interface preserves the exact joint law of typed terminal
 store and realized settlement when clients act at their first opportunities.
 Every admitted binding choice incurs no audit charge on the prescribed execution. -/
@@ -340,6 +217,123 @@ theorem firstTurnClientProfile_settlement_distribution {Parameter : Type}
   simp only [firstTurnTiming_deferralError] at close
   exact close.eq_of_zero
 
+
+/-- **Exact Nash correspondence on the bounded raw ledger, for every contract
+builder.** Under the asynchronous contract, for every authentic audit and every
+nonnegative deposit, the first-turn clients of a source profile, which make
+each source decision at the owner's first opportunity, are an `ε`-Nash
+equilibrium of the bounded raw response menu for the audited payoff exactly when
+the source profile is an `ε`-Nash equilibrium of the source protocol model, for
+every `ε`. Finiteness of the two games suffices for arbitrary real-valued utilities. -/
+theorem isεNash_firstTurnClientProfile_iff {Parameter : Type}
+    (parameter : State L service.setup.context → Parameter)
+    (utility : Parameter × PublicOutcome service.setup.program → Player → ℝ)
+    (sample : List (SettledEvidence service.setup service.setup.informationDependencies) →
+      PMF (List (SettledEvidence service.setup service.setup.informationDependencies)))
+    (authentic : ∀ actual observed, observed ∈ (sample actual).support → observed ⊆ actual)
+    (deposit : Player → ℝ) (nonnegative : ∀ who, 0 ≤ deposit who)
+    (turns : Nat)
+    (ε : ℝ) (source : Profile (service.sourceModel admission).behavioralSignature) :
+    let base := serviceBaseUtility service.setup service.setup.informationDependencies
+      service.duration service.leaks
+      (fun state => utility (service.setup.parameterOutcome parameter state))
+    let payoff := TerminalAudit.utility base
+      ((serviceAuditObservation (serviceTimeouts service.setup
+        service.setup.informationDependencies service.duration))
+        service.leaks)
+      (serviceSourceAudit service.setup service.setup.informationDependencies service.duration
+        service.leaks sample) deposit
+    IsεNash (service.gameForm service.rawMenu)
+        (fun history who => payoff history.state who) ε
+        (service.clientProfile admission service.rawMenu (firstTurnTiming service.setup turns
+          service.setup.informationDependencies)
+          source) ↔
+      IsεNash ((service.sourceModel admission).toBehavioralGameForm
+        (instructionCount service.setup.program + 1))
+        (fun final who => (service.setup.protocolReadout final.state).elim 0
+          (fun state => utility (service.setup.parameterOutcome parameter state) who))
+        ε source := by
+  intro base payoff
+  let timing := firstTurnTiming service.setup turns service.setup.informationDependencies
+  let sourceForm := (service.sourceModel admission).toBehavioralGameForm
+    (instructionCount service.setup.program + 1)
+  let nativeForm := service.gameForm service.rawMenu
+  let sourcePayoff : sourceForm.sig.Outcome → Player → ℝ :=
+    fun final who => (service.setup.protocolReadout final.state).elim 0
+      (fun state => utility (service.setup.parameterOutcome parameter state) who)
+  let nativePayoff : nativeForm.sig.Outcome → Player → ℝ :=
+    fun final who => payoff final.state who
+  let compiled := service.clientProfile admission service.rawMenu timing
+  let auditView := (serviceAuditObservation (serviceTimeouts service.setup
+    service.setup.informationDependencies service.duration)) service.leaks
+  let audit := serviceSourceAudit service.setup service.setup.informationDependencies
+    service.duration service.leaks sample
+  have : Finite sourceForm.sig.Outcome := service.setup.finite_history
+    (sourceService_finiteBindingTypes service.setup service.bounds service.values) admission
+  have : Finite nativeForm.sig.Outcome :=
+    service.rawMenu.finite_history (initialDistribution service.setup) service.horizon
+      service.scheduler
+  have honest (profile : Profile sourceForm.sig) (who : Player) :
+      expect (nativeForm.play (compiled profile)) (nativePayoff · who) =
+        expect (sourceForm.play profile) (sourcePayoff · who) := by
+    have settled := congrArg (PMF.map Prod.snd)
+      (service.firstTurnClientProfile_settlement_distribution admission parameter utility sample
+        authentic deposit turns profile)
+    have law : (service.run service.rawMenu
+        (service.clientProfile admission service.rawMenu timing profile)).bind
+        (fun final => TerminalAudit.settlement base auditView audit deposit final.state) =
+      (service.setup.run (service.setup.decodeBehavioralProfile admission profile)).map
+        (fun final => utility (service.setup.parameterOutcome parameter final)) := by
+      simp only [PMF.map_bind, PMF.map_comp, Function.comp_def,
+        show (fun p : Player → ℝ => p) = id from rfl, PMF.map_id] at settled
+      exact settled
+    have value := congrArg (fun distribution => expect distribution (fun p => p who)) law
+    rw [TerminalAudit.expect_bind_settlement _ (Set.toFinite _) _, expect_map] at value
+    have original := service.setup.runBehavioralFrom_readout admission profile
+      (instructionCount service.setup.program + 1)
+      (service.setup.executionProtocol admission).initHistory le_rfl
+    have sourceValue := congrArg (fun distribution => expect distribution (fun readout =>
+      readout.elim 0 fun config => utility (service.setup.parameterOutcome parameter config)
+        who)) original
+    simp only [expect_map] at sourceValue
+    exact value.trans sourceValue.symm
+  change IsεNash nativeForm nativePayoff ε (compiled source) ↔
+    IsεNash sourceForm sourcePayoff ε source
+  constructor
+  · intro equilibrium
+    have reflected := GameForm.isεNash_of_expected_gain_coverage
+      (target := sourceForm) (targetUtility := sourcePayoff) (candidate := source) (error := 0)
+      equilibrium (by
+        intro who replacement
+        refine ⟨compiled (Profile.update source who replacement) who, ?_⟩
+        rw [service.clientProfile_update admission service.rawMenu timing source who replacement,
+          honest, honest, add_zero])
+    simpa only [add_zero] using reflected
+  · intro equilibrium
+    have preserved := GameForm.isεNash_of_expected_gain_coverage
+      (target := nativeForm) (targetUtility := nativePayoff) (candidate := compiled source)
+      (error := 0) equilibrium (by
+        intro who replacement
+        let clients := normalizeDisclosureProfile service.setup.program
+          (service.setup.decodeBehavioralProfile admission source)
+        let app := application service.setup ⟨service.duration⟩ service.leaks
+        let players := serviceClientPolicy service.setup service.setup.informationDependencies
+          service.duration service.leaks service.bound turns timing clients
+        let alternative := app.decodePolicy (service.rawMenu.embedPolicy
+          (initialDistribution service.setup) service.horizon service.scheduler who replacement)
+        have states := service.rawMenu.run_restrict_update_eq_roundsFrom
+          (initialDistribution service.setup) service.horizon service.scheduler players
+          (service.rawMenu_admits admission timing source) who replacement
+        rw [sourceServiceClientPolicy_deviation_roundsFrom service.scheduler service.bound turns
+          timing clients who alternative service.horizon] at states
+        have value := congrArg (fun distribution => expect distribution (payoff · who)) states
+        rw [expect_map] at value
+        obtain ⟨original, bound⟩ := service.firstTurn_deviation_bound admission parameter utility
+          sample deposit nonnegative source who alternative
+        refine ⟨original, ?_⟩
+        rw [add_zero, honest]
+        exact sub_le_sub_right (value.trans_le bound) _)
+    simpa only [add_zero] using preserved
 
 /-- **Intended Nash equilibria on the bounded raw ledger, for every contract
 builder.** For a well-formed setup, a forfeit no smaller than the payoff range,

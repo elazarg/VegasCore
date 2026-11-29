@@ -7,6 +7,7 @@ public import GameTheoryExtensionsTests.ComponentCommunication
 public import GameTheoryExtensionsTests.ComponentCompletion
 public import GameTheoryExtensionsTests.CorrelatedSequentialGap
 public import GameTheoryExtensionsTests.CounterpartBounds
+public import GameTheoryExtensionsTests.CoupledContinuations
 public import GameTheoryExtensionsTests.CoupledIncentives
 public import GameTheoryExtensionsTests.ForwardPathCoherence
 public import GameTheoryExtensionsTests.IncentiveCone
@@ -20,6 +21,7 @@ public import GameTheoryExtensionsTests.PreservationContracts
 public import GameTheoryExtensionsTests.PrivateStrategy
 public import GameTheoryExtensionsTests.QuasilinearBounds
 public import GameTheoryExtensionsTests.QuasilinearSettlement
+public import GameTheoryExtensionsTests.SequentialIncentiveTransfer
 public import GameTheoryExtensionsTests.SignedKernelPullback
 public import GameTheoryExtensionsTests.StoppedCharge
 public import GameTheoryExtensionsTests.SupportedChoiceContinuation

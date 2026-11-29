@@ -190,7 +190,7 @@ theorem periodic_first_activation :
     rfl
   rw [ReactiveApplication.roundsFrom_succ, prior, PMF.pure_bind,
     ReactiveApplication.round, selected, PMF.pure_bind]
-  have pendingObservation : app.observePending even before.network.pending =
+  have pendingObservation : app.observePending even (before.observationContext _) =
       PMF.pure (∅ : Finset (MessageId Player)) := rfl
   simp only [ReactiveApplication.dispatch, ReactiveApplication.Execution.environmentStep,
     ReactiveApplication.Command.actor?, pendingObservation, PMF.pure_map,

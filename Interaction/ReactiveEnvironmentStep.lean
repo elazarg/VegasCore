@@ -25,7 +25,7 @@ theorem environmentStep_cases (execution next : app.Execution) (command : app.Co
     (wait : predicate .wait { execution with environmentRecall :=
       execution.environmentRecall ++ [⟨execution.observeEnvironment app, .wait⟩] })
     (activate : ∀ who selected,
-      selected ∈ (app.observePending who execution.network.pending).support →
+      selected ∈ (app.observePending who (execution.observationContext _)).support →
       predicate (.activate who) { execution with
         network := execution.network.learn who selected
         environmentRecall := execution.environmentRecall ++

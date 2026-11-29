@@ -32,7 +32,7 @@ abbrev app : ReactiveApplication Bool where
   environment _ command := nomatch command
   observePlayer _ _ := ()
   observePublic _ := ()
-  observePending _ pending := PMF.pure (pending.map Message.id).toFinset
+  observePending _ view := PMF.pure (view.pending.map Message.id).toFinset
 
 def send (value : Nat) : app.Action := ⟨some value⟩
 
@@ -69,7 +69,9 @@ private theorem activate_alice :
   simp only [kernel, ReactiveApplication.controlStep, ReactiveApplication.actor,
     Option.bind_some, ReactiveApplication.transition, scheduler, e0,
     ReactiveApplication.Execution.initial, List.length_nil, PMF.pure_bind,
-    ReactiveApplication.Execution.environmentStep, PMF.pure_map]
+    ReactiveApplication.Execution.environmentStep, ReactiveApplication.Execution.observationContext,
+    ReactiveApplication.observationContext, ReactiveApplication.Execution.observeEnvironment,
+    MessageNetwork.publicView, PMF.pure_map]
   rw [show (MessageNetwork.empty.pending.map Message.id).toFinset =
     (∅ : Finset (MessageId Bool)) from rfl, MessageNetwork.learn_empty]
   rfl

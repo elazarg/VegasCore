@@ -4,6 +4,7 @@ module
 
 public import GameTheory.Core.Equilibrium
 public import GameTheory.Math.Probability.ExpectationBind
+public import GameTheoryExtensions.Analysis.SignalRefinement
 public import GameTheoryExtensions.Math.Probability.Uniform
 public import GameTheory.Math.Probability.FiniteUniform
 
@@ -84,5 +85,71 @@ theorem revealed_value_le_one (profile : Profile revealedForm.sig) :
   intro outcome _
   unfold reward
   split <;> norm_num
+
+def guessLaw (bit action : Bool) : PMF (Bool × Bool) := PMF.pure (bit, action)
+
+/-- The fair signal creates a profitable conditional guess, although every
+constant alternative ties. -/
+theorem reveal_breaks_guessing_optimality :
+    (∀ action, (IncentiveComparison.signalComparison fair guessLaw false
+      (fun _ => action)).Holds reward) ∧
+    ¬ (∀ policy, (IncentiveComparison.signalComparison fair guessLaw false policy).Holds
+      reward) := by
+  constructor
+  · intro action
+    rw [IncentiveComparison.holds_iff]
+    simp only [IncentiveComparison.signalComparison, expect_bind_of_finite, guessLaw,
+      expect_pure, fixed_guess_value, le_rfl]
+  · intro optimal
+    have supported : true ∈ fair.support := by simp [fair]
+    have conditional := (IncentiveComparison.all_signalComparisons_hold_iff
+      fair guessLaw false reward).mp optimal true supported true
+    rw [IncentiveComparison.holds_iff] at conditional
+    norm_num [guessLaw, reward, expect_pure] at conditional
+
+/-- The very same signal creates no incentive when only the state, and no
+remaining response to it, affects the payoff. -/
+theorem reveal_preserves_state_payoff (utility : Bool → ℝ) (policy : Bool → Bool) :
+    (IncentiveComparison.signalComparison fair guessLaw false policy).Holds
+      (utility ∘ Prod.fst) := by
+  apply (IncentiveComparison.all_signalComparisons_hold_iff fair guessLaw false
+    (utility ∘ Prod.fst)).mpr _ policy
+  intro bit _ action
+  rw [IncentiveComparison.holds_iff]
+  simp [guessLaw, expect_pure]
+
+/-- The hidden bit selects whether an envelope is sent at tick zero or one.
+It becomes visible one tick after it is sent. -/
+def visibleAt (clock : Nat) (early : Bool) : Bool :=
+  decide ((if early then 0 else 1) + 1 ≤ clock)
+
+def timedGuess (clock : Nat) (policy : Bool → Bool) : PMF (Bool × Bool) :=
+  revealedDistribution fun early => PMF.pure (policy (visibleAt clock early))
+
+/-- The age rule changes guessing incentives only between the two delivery
+times. The same guessing policy that is perfect at that tick gets only one
+half when neither envelope would be visible or when both would be. -/
+theorem timed_guessing (policy : Bool → Bool) (clock : Nat) (outside : clock ≠ 1) :
+    expect (timedGuess clock policy) reward = 1 / 2 := by
+  have constant (early : Bool) : visibleAt clock early = visibleAt clock false := by
+    cases early
+    · rfl
+    · change decide (1 ≤ clock) = decide (2 ≤ clock)
+      rw [decide_eq_decide]
+      omega
+  unfold timedGuess revealedDistribution
+  simp only [constant, PMF.pure_map, expect_bind_of_finite, expect_pure, fixed_guess_value]
+
+theorem timed_guessing_between_deliveries : expect (timedGuess 1 id) reward = 1 := by
+  have visible : visibleAt 1 = id := by
+    funext early
+    cases early <;> decide
+  simpa only [timedGuess, visible, id_eq, revealedForm] using revealed_value
+
+/-- If the payoff has already been determined by the state, the same
+packet-age signal is harmless for every payoff and at every clock value. -/
+theorem timed_state_payoff (utility : Bool → ℝ) (clock : Nat) (policy : Bool → Bool) :
+    expect (timedGuess clock policy) (utility ∘ Prod.fst) = expect fair utility := by
+  rw [← expect_map, timedGuess, revealed_bit_distribution]
 
 end GameTheoryExtensionsTests.InformationTiming

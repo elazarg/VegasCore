@@ -60,7 +60,7 @@ variable {bounds : MessageBounds setup.informationGraph} {horizon : Nat}
 
 /-- Every initial state of the supplied runtime has its openable candidates
 within the bounds when the bounds cover the initial binding inputs. -/
-private theorem candidateValues_initial (covers : bounds.CoversInputValues)
+theorem candidateValues_initial (covers : bounds.CoversInputValues)
     (state : EventGraphRuntime.State setup.informationGraph) (member : state ∈ (initialDistribution
       setup).support) :
     bounds.CandidateValues state := by

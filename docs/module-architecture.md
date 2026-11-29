@@ -20,6 +20,19 @@ results and paper-facing results use the same strict proof policy.
 | Tools | Lean-native paper validation; theorem libraries cannot import this layer. |
 | Tests and examples | Retained semantic regressions and concrete consumers. |
 
+The [cross-protocol SE interface](../GameTheoryExtensions/Analysis/Protocol/SequentialIncentiveTransfer.lean)
+uses the GameTheory comparison-family implication across runtime
+boundaries. For a fixed utility, [gain coverage](../GameTheoryExtensions/Analysis/UtilityComparison.lean)
+transfers Nash across different game forms. [Continuation comparisons](../GameTheoryExtensions/Analysis/Protocol/CoupledContinuations.lean)
+can establish the deviation bound after the two policies are fixed.
+The [stochastic readout adapter](../GameTheoryExtensions/Analysis/IncentiveReadout.lean)
+transports these comparisons through terminal settlement kernels.
+[Readout convergence](../GameTheoryExtensions/Analysis/Protocol/ReadoutLimit.lean)
+and [pure-choice optimality at a limit](../GameTheoryExtensions/Analysis/Protocol/LocalSimulationLimit.lean)
+are independent inputs to certification of a compiled assessment. The
+[research notes](sequential-se-open-problems.md#interfaces-between-compilation-passes)
+spell out the separate semantic, incentive and consistency obligations.
+
 The [concrete expression instance](../Vegas/Expr/Simple.lean) supports signed 32-bit
 frontend arithmetic, ordering and conversion of bounded integer values. The
 [frontend integration tests](https://github.com/elazarg/vegas/blob/d546328/src/test/kotlin/vegas/backend/vegascore/SourceProgramTest.kt)
@@ -105,6 +118,33 @@ The builder processes the delivered queue in order during the next block.
 Client wake-ups depend only on the calendar. The proof transfers the periodic
 service contract along arbitrary raw histories. The bounded auction uses this
 delivery-based scheduler.
+[Timed delivery](../Interaction/TimedDelivery.lean) projects an authenticated
+recipient archive from the emission trace and supplies a clock-dependent
+activation branch. [Ledger delivery](../Vegas/Pending/TimedDelivery.lean)
+relates these local views to readiness credentials and sender count reports.
+The [Odds–Evens instance](../Vegas/Examples/OddsEvensTimedDelivery.lean) checks
+the opening barrier on arbitrary legal raw prefixes.
+The pending observation rule reads an
+[observation context](../Interaction/MessageNetwork.lean): the pending pool,
+all authored traffic, the clock, and the clock and admission count before
+each service action. Delivery can therefore depend on packet age and on the
+recipient. The context is a function of the scheduler's recall and view, so
+hidden states that the scheduler cannot distinguish have the same delivery
+law; the operational comparisons use exactly this fact. Sampling from the
+pending list alone is the special case `ObservationRule.fromPending`.
+[OutcomeImplementation](../GameTheoryExtensions/Analysis/Protocol/OutcomeImplementation.lean)
+attaches exact initialized readout and incentive certificates to a target's
+own behavior. It composes across different legal action and history types.
+The [bounded-payoff SE proof](../GameTheoryExtensions/Analysis/Protocol/BoundedSequentialIncentives.lean)
+can use Nash and optimality at unreached sites on infinite history carriers.
+[DisclosureObstruction](../GameTheoryExtensions/Analysis/Protocol/DisclosureObstruction.lean)
+uses sequential rationality at certified views to prove an implementation
+impossibility under shared payoffs.
+[UnilateralPayoffBound](../GameTheoryExtensions/Analysis/Protocol/UnilateralPayoffBound.lean)
+composes support closure and expected payoff drift for one pure request
+at a time against full adaptive policies.
+[BoundedBayesCompletion](../GameTheoryExtensions/Analysis/Protocol/BoundedBayesCompletion.lean)
+constructs consistent beliefs from a common tremble on countable menus.
 [CompilerCorrectness](../Vegas/Game/CompilerCorrectness.lean)
 realizes the law with bounded-menu clients under the supplied value-coverage
 and capacity interfaces. For the normalized profile, its bounded-menu run
@@ -221,9 +261,12 @@ public default record at every instruction boundary under the original opponents
 even when they prescribe guard-invalid reveals. Exact private action recall is
 also preserved when those opponents prescribe only effective disclosures.
 Both claims use the deployed first-turn clients. The terminal typed-state and
-public-default law applies to arbitrary player types. Exact first-turn Nash correspondence and its
-program-payment specialization apply to arbitrary real-valued utilities on the
-finite games. The deferred-client estimate uses an actual-history settlement
+public-default law applies to arbitrary player types. The
+[exact first-turn Nash correspondence](../Vegas/Game/AsyncServiceRawNash.lean)
+uses equality of prescribed expected payoffs, exact compilation of source
+deviations, and a source payoff bound for every raw deviation. Arbitrary
+real-valued utilities are integrable on these finite games. The deferred-client
+estimate uses an actual-history settlement
 range (`AsyncServiceSpec.SettlementRange`) to price the deviation in total variation. The concrete monetary
 runtime retains the joint typed-state/default-history/cash law. Native
 sequential preservation and the uniform semantic client compiler use
@@ -255,6 +298,12 @@ belief and continuation limits. Projected-site adapters derive cleanliness and
 own-debt freedom from the intended source view. Decision coverage supplies a
 genuine native site for every intended site; exact replay coverage realizes
 every legal history in that source fiber at every corresponding native site.
+The [one-packet equilibrium proof](../Vegas/Game/OnePacketEquilibriumPreservation.lean)
+uses the same faithful assessment for its initialized law, root comparisons
+and off-path incentives. The [fixed-exit adapter](../Vegas/Game/FixedExitSequentialFromNash.lean)
+consumes the Nash comparison up to own exit. The
+[reference exit proof](../Vegas/Game/FirstTurnReferenceExit.lean) discharges
+that comparison's active-law agreement under the ledger service guarantees.
 The [raw assessment transport](../Vegas/Game/OnePacketAssessmentExtension.lean)
 keeps corresponding local laws and complete normalized history laws through
 the audit and private response aliases. The

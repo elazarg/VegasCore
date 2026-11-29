@@ -16,12 +16,12 @@ variable {Principal Payload : Type}
 with probability one. This is stronger than learning no fresh packet from a
 particular pool. -/
 def ObservationRule.DeliversNothing (leaks : ObservationRule Principal Payload) : Prop :=
-  ∀ who pending, leaks who pending = PMF.pure ∅
+  ∀ who context, leaks who context = PMF.pure ∅
 
 /-- Select every pending identifier. The network learns only fresh foreign messages. -/
 noncomputable def ObservationRule.allPending [DecidableEq Principal] :
     ObservationRule Principal Payload :=
-  fun _ pending => PMF.pure ((pending.map Message.id).toFinset)
+  fun _ context => PMF.pure ((context.pending.map Message.id).toFinset)
 
 instance [DecidableEq Principal] : ObservationRule.FiniteSupport
     (ObservationRule.allPending (Principal := Principal) (Payload := Payload)) where

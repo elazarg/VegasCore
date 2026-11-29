@@ -58,7 +58,7 @@ def Execution.sampledActivation (execution : app.Execution) (who : Principal)
 
 theorem Execution.activation_samples (execution : app.Execution) (who : Principal) :
     execution.environmentStep app (.activate who) =
-      (app.observePending who execution.network.pending).map
+      (app.observePending who (execution.observationContext _)).map
         (execution.sampledActivation app who) := by
   simp only [Execution.environmentStep, PMF.map_comp]
   rfl

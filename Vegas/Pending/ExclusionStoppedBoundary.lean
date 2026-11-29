@@ -58,7 +58,9 @@ private theorem respond_clear (execution : (nativeApp).Execution) (who : Player)
   exact valid
 
 omit [Finite Player] in
-private theorem transition_clear_or_environment (current : (nativeApp).Control)
+/-- A transition from a clear initialized state either stays clear or is an
+actual scheduler move with its commanded environment effect. -/
+theorem clear_or_environment_of_transition (current : (nativeApp).Control)
     (target : (nativeApp).ProtocolState) (joint : Player → Option (nativeApp).Action)
     (valid : current.execution.application.config.defaulted = ∅)
     (realized : target ∈ ((nativeApp).transition initial horizon scheduler
@@ -141,7 +143,8 @@ theorem responseMenu_stopped_exclusion_boundary
     change target ∈ ((nativeApp).transition initial horizon scheduler
       (some current) draw.1).support at realized
     have clearBefore : current.execution.application.config.defaulted = ∅ := currentClear
-    rcases transition_clear_or_environment timeouts leaks initial horizon scheduler current target
+    rcases clear_or_environment_of_transition timeouts leaks initial horizon scheduler
+      current target
       draw.1 clearBefore realized with ⟨next, same, nextRecord⟩ |
         ⟨remaining, execution, beforeEq, command, next, chosen, moved, same⟩
     · refine ⟨⟨next, same⟩, .extend valid.2.1 draw.1 draw.2 realized, Or.inl ?_⟩

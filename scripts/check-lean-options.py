@@ -227,7 +227,7 @@ def main() -> int:
         failures = check_lakefile(tomllib.load(config))
     paths = list(root.glob("*.lean"))
     for directory in ("GameTheoryExtensions", "GameTheoryExtensionsTests", "Interaction",
-                      "InteractionTests", "Vegas", "VegasTests", "Paper", "Tools"):
+                      "InteractionTests", "Vegas", "VegasTests", "VegasExperiments", "Paper", "Tools"):
         paths.extend((root / directory).rglob("*.lean"))
     for path in sorted(paths):
         text = path.read_text(encoding="utf-8")
