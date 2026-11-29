@@ -196,9 +196,8 @@ private theorem cutoff_compiled_tick
       intro impossible
       cases impossible
     rw [waits, independentProduct_pure, PMF.pure_bind]
-    obtain ⟨continues, recent⟩ := cutoff_tick_wait_canonical setup timeouts close settle
-      capacity release gossip watch enough durations state trace timers.valid reference
-      clean.current noTurn
+    obtain ⟨continues, recent⟩ := tick_canonical_without_ready_owner setup timeouts ledger
+      durations state trace timers.valid reference clean.current noTurn (fun _ => .wait)
     refine ⟨continues, fun next reached => ⟨recent next reached, ?_⟩⟩
     intro who event turn
     obtain ⟨ready, owned⟩ := state.app.publicView.ownTurn?_spec who event turn

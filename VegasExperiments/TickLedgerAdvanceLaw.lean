@@ -99,6 +99,42 @@ private theorem serviceEvent_preserves_readyInTime (reference : graph.Behavioral
     · exact current.recent query entered retained
     · omega
 
+/-- When the sole ready event belongs to a player whose timer will still
+be live after the tick, the sweep changes only the clock on a clean state. -/
+theorem advance_eq_pure_before_owned_deadline (state : App) (event : graph.EventId)
+    (ready : state.config.cut.Ready event) (unique : ∀ other,
+      state.config.cut.Ready other → other = event)
+    (owned : (graph.actor? event).isSome)
+    (clean : state.config.defaulted = ∅)
+    (entered : Nat) (stamp : state.activatedAt event = some entered)
+    (slack : state.clock + 1 - entered < timeouts.duration event) :
+    advance timeouts (state.clock + 1) state =
+      PMF.pure {state with clock := state.clock + 1} := by
+  let bumped : App := {state with clock := state.clock + 1}
+  have waits (query : graph.EventId) : serviceEvent timeouts query bumped = PMF.pure bumped := by
+    have stays (command : EnvironmentCommand graph)
+        (idle : environmentStep timeouts bumped command = PMF.pure bumped) :
+        ((environmentStep timeouts bumped command).map State.drain) = PMF.pure bumped := by
+      rw [idle, PMF.pure_map, bumped.drain_eq_of_empty clean]
+    change ((environmentStep timeouts bumped (if (graph.actor? query).isSome
+      then .expire query else .executeSample query)).map State.drain) = _
+    by_cases same : query = event
+    · subst query
+      rw [ite_eq_left owned]
+      exact stays _ (environmentStep_expire_of_not_due timeouts bumped event ready entered
+        stamp (Nat.not_le_of_gt slack))
+    · have absent : ¬ bumped.config.cut.Ready query := fun enabled => same (unique query enabled)
+      split
+      · exact stays _ (environmentStep_expire_of_not_ready timeouts bumped query absent)
+      · exact stays _ (environmentStep_executeSample_of_not_ready timeouts bumped query absent)
+  have sweep (events : List graph.EventId) :
+      (events.foldl (fun law next => law.bind (serviceEvent timeouts next))
+        (PMF.pure bumped)) = PMF.pure bumped := by
+    induction events with
+    | nil => rfl
+    | cons event rest induction => rw [List.foldl_cons, PMF.pure_bind, waits, induction]
+  exact sweep _
+
 variable (reference : graph.BehavioralProfile)
 
 /-- The canonical graph executor with fuel for the remaining events. -/

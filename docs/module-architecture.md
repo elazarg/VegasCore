@@ -164,7 +164,8 @@ computes retained execution mass for every behavioral policy. Its
 [publication](../VegasExperiments/TickLedgerPublication.lean) adapters
 derive the local probability comparison.
 [TickLedgerSourceSafety](../VegasExperiments/TickLedgerSourceSafety.lean)
-checks source-input provenance for every legal history.
+checks source-input provenance for every legal history and isolates the
+block effect from raw submissions without a ready author.
 [TickLedgerSettlement](../VegasExperiments/TickLedgerSettlement.lean)
 bounds completion time using graph expiry even when blocks are missed.
 [TickLedgerAdmission](../VegasExperiments/TickLedgerAdmission.lean)
@@ -179,7 +180,9 @@ player sends and watcher traffic has no application effect.
 relates a timely canonical call to its graph action and exact result
 for any transport or scheduler. Both facts feed
 [TickLedgerCanonical](../VegasExperiments/TickLedgerCanonical.lean), which
-checks the projected law for an owned event and a chance command.
+checks the projected law for an owned event and a chance command. It also
+checks that arbitrary foreign traffic cannot execute a graph action before
+the sweep when the ready owner sends no fresh envelope at the cutoff.
 [TickLedgerOwnedContinuation](../VegasExperiments/TickLedgerOwnedContinuation.lean)
 compares continuation laws through a whole owned or idle slot, including
 the sweep of later chance events.

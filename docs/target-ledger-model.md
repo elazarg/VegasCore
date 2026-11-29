@@ -107,6 +107,19 @@ has an accepted handle with the same typed value. The provenance proof
 reuses the source graph application's local invariants.
 [Source execution safety](../VegasExperiments/TickLedgerSourceSafety.lean).
 
+With no ready owner, raw submissions and relays cannot change the
+graph during block handling. The clock sweep can still execute chance
+events. This holds for every service and every joint request. Under the
+reserved cutoff, the same block-handling property holds while the ready
+owner waits or relays, even when other players send arbitrary calls.
+Previously admitted identifiers have already been published, and a newly
+accepted call must come from the ready event's owner. If the timer stays live
+and the graph is clean, the whole waiting tick keeps the same configuration.
+Invalid traffic can still change the views available at later slots.
+[Raw acceptance and block handling](../VegasExperiments/TickLedgerSourceSafety.lean)
+· [Ready-owner silence at the cutoff](../VegasExperiments/TickLedgerCanonical.lean)
+· [Clock sweep and continuation](../VegasExperiments/TickLedgerOwnedContinuation.lean).
+
 For a graph with `N` events and maximum event timeout `D`, a settlement
 clock of at least `N(1+D)` yields a complete source configuration on every
 legal profile. Expiry drives completion even when every block is missed.
@@ -138,8 +151,12 @@ policy's action. If each supported action transmits and preserves a clean
 configuration, the projected application after the cutoff has exactly
 that event's graph law. The chance command in the sweep has its own exact
 graph law on clean configurations. A separate invariant gives every player
-a fresh prepared handle on every legal tick history.
-[Canonical event laws](../VegasExperiments/TickLedgerCanonical.lean)
+a fresh prepared handle on every legal tick history. At a fixed sending
+slot, fee and handle, changing the private binding result leaves the
+transport's complete input unchanged. This property of admission gives
+no restriction on how a policy chooses when to send.
+[Binding admission](../VegasExperiments/TickLedgerHonestRequest.lean)
+· [Canonical event laws](../VegasExperiments/TickLedgerCanonical.lean)
 · [Fresh handles](../VegasExperiments/TickLedgerCandidates.lean).
 
 On the sequential graph, a clean canonical call or an idle slot with

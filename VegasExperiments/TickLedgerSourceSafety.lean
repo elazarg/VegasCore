@@ -168,6 +168,122 @@ theorem graphReachability (initial : PMF (EventGraphRuntime.State graph))
     exact ⟨inputs, initial, graph_reachable_of_steps reachable
       (advance_graph_steps timeouts slot before after moved)⟩
 
+private theorem encode_config_eq (state : EventGraphRuntime.State graph)
+    (author : TickLedger.Author Player Watcher)
+    (known : List (TickLedger.Envelope Player Watcher (WireBody graph)))
+    (input : WitnessedSubmission graph) :
+    ((encode timeouts) state author known input).1.config = state.config := by
+  cases author with
+  | inl who =>
+      change (submitStep (input.call.register state who) who input.call.packet).config = _
+      rw [submitStep_config, (input.call.register_facts who state).1]
+  | inr watcher => rfl
+
+/-- Authored preparations and relays leave the graph configuration intact.
+They can change private catalogues and routing histories. -/
+theorem submit_config_eq {Builder : Type}
+    [DecidableEq Builder] [DecidableEq Watcher] [Fintype Player] [Fintype Watcher]
+    (service : Ledger (Builder := Builder) (Watcher := Watcher) graph)
+    (initial : PMF (EventGraphRuntime.State graph))
+    (state submitted : TickLedger.State Player Builder Watcher (WireBody graph)
+      (EventGraphRuntime.State graph))
+    (joint : Player → TickLedger.Request Player Watcher (WitnessedSubmission graph))
+    (reached : submitted ∈ (service.submit (contract initial timeouts).encode
+      state joint).support) : submitted.app.config = state.app.config := by
+  apply service.submit_preserves (contract initial timeouts)
+    (fun world => world.app.config = state.app.config) _ state joint rfl submitted reached
+  intro world owner request holds
+  cases request with
+  | wait => exact holds
+  | relay =>
+      simp only [TickLedger.State.request]
+      split <;> exact holds
+  | send fee input =>
+      exact (encode_config_eq timeouts world.app owner _ input).trans holds
+
+/-- A raw accepted call must name a currently ready event of its authenticated
+sender. The token check and the payload validator are both part of acceptance. -/
+theorem accept_requires_owned_ready (slot : Nat)
+    (state next : EventGraphRuntime.State graph)
+    (envelope : TickLedger.Envelope Player Watcher (WireBody graph))
+    (accepted : accept timeouts slot state envelope = some next) :
+    ∃ who event, envelope.sender = .inl who ∧
+      state.config.cut.Ready event ∧ graph.actor? event = some who := by
+  obtain ⟨message, decoded, handled⟩ := Option.bind_eq_some_iff.mp accepted
+  change (eventApplication timeouts).handle state message = some next at handled
+  obtain ⟨native, performed, _⟩ := reactiveHandle_call handled
+  obtain ⟨event, named, ready, _, _⟩ := handle_config_mem_step
+    timeouts state native ⟨message.id, message.payload.call⟩ performed
+  have owned := handle_sender_actor timeouts state native
+    ⟨message.id, message.payload.call⟩ performed event named
+  cases author : envelope.sender with
+  | inr watcher =>
+      simp only [playerMessage, author] at decoded
+      cases decoded
+  | inl who =>
+      simp only [playerMessage, author, Option.map_eq_some_iff] at decoded
+      obtain ⟨wire, _, rfl⟩ := decoded
+      exact ⟨who, event, rfl, ready, owned⟩
+
+/-- A block with no packet from a currently ready owner cannot execute a
+graph action. This tests the packet's authenticated author, including for
+copies relayed by others. -/
+theorem applyBlock_config_eq_without_ready_sender (initial : PMF (EventGraphRuntime.State graph))
+    (slot : Nat) (state : EventGraphRuntime.State graph)
+    (packets : List (TickLedger.Envelope Player Watcher (WireBody graph)))
+    (noCall : ∀ packet ∈ packets, ∀ who event, packet.sender = .inl who →
+      state.config.cut.Ready event → graph.actor? event ≠ some who) :
+    ((TickLedger.applyBlock (contract initial timeouts) slot state packets).1).config =
+      state.config := by
+  let apply (current : EventGraphRuntime.State graph × List (TickLedger.Receipt Player Watcher))
+      (packet : TickLedger.Envelope Player Watcher (WireBody graph)) :=
+    let next := (contract initial timeouts).accept slot current.1 packet
+    (next.getD current.1, current.2 ++ [⟨packet.id, next.isSome⟩])
+  have stays (remaining : List (TickLedger.Envelope Player Watcher (WireBody graph)))
+      (subset : remaining ⊆ packets) (current : EventGraphRuntime.State graph ×
+        List (TickLedger.Receipt Player Watcher)) (same : current.1.config = state.config) :
+      (remaining.foldl apply current).1.config = state.config := by
+    induction remaining generalizing current with
+    | nil => exact same
+    | cons packet rest induction =>
+        apply induction (fun packet member => subset (List.mem_cons_of_mem _ member))
+        have rejects : accept timeouts slot current.1 packet = none := by
+          cases verdict : accept timeouts slot current.1 packet with
+          | none => rfl
+          | some next =>
+              obtain ⟨who, event, authored, ready, owned⟩ := accept_requires_owned_ready
+                timeouts slot current.1 next packet verdict
+              exact (noCall packet (subset (List.mem_cons_self ..)) who event
+                authored (same ▸ ready) owned).elim
+        simpa only [apply, contract, rejects, Option.getD_none] using same
+  exact stays packets (fun _ member => member) (state, []) rfl
+
+/-- With no ready owner, every authored or relayed call in the slot leaves
+the graph configuration intact. The environment sweep can still make progress
+after this phase. The result holds under every joint request and service. -/
+theorem resolveSlot_config_eq_without_ready_owner {Builder : Type}
+    [DecidableEq Builder] [DecidableEq Watcher] [Fintype Player] [Fintype Watcher]
+    (service : Ledger (Builder := Builder) (Watcher := Watcher) graph)
+    (initial : PMF (EventGraphRuntime.State graph))
+    (state closed : TickLedger.State Player Builder Watcher (WireBody graph)
+      (EventGraphRuntime.State graph))
+    (joint : Player → TickLedger.Request Player Watcher (WitnessedSubmission graph))
+    (ownerless : ∀ event, state.app.config.cut.Ready event → graph.actor? event = none)
+    (reached : closed ∈ (TickLedger.resolveSlot service (contract initial timeouts)
+      state joint).support) : closed.app.config = state.app.config := by
+  let valid (app : EventGraphRuntime.State graph) := app.config = state.app.config
+  have preserve : (contract (Watcher := Watcher) initial timeouts).InclusionInvariant valid := by
+    constructor
+    · intro app author known input holds
+      exact (encode_config_eq timeouts app author known input).trans holds
+    · intro clock app envelope next holds accepted
+      obtain ⟨who, event, _, ready, owned⟩ := accept_requires_owned_ready
+        timeouts clock app next envelope accepted
+      have absent := ownerless event (holds ▸ ready)
+      rw [absent] at owned
+      cases owned
+  exact preserve.resolveSlot service state joint rfl closed reached
+
 variable {Builder : Type} [DecidableEq Builder] [DecidableEq Watcher]
   [Fintype Player] [Fintype Watcher]
 

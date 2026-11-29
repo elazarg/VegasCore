@@ -26,6 +26,29 @@ local notation "Graph" => setup.informationGraph
 local notation "App" => EventGraphRuntime.State Graph
 local notation "World" => TickLedger.State Player Builder Watcher (WireBody Graph) App
 
+omit [DecidableEq Builder] [Fintype Player] [Fintype Watcher] in
+/-- Fixing the sending slot, fee and prepared handle makes the complete
+transport input independent of the value in a canonical binding admission.
+This holds for transport policies that inspect every available wire body. -/
+theorem bindingAdmission_networkView_eq
+    (state : World) (who : Player) (event : (Graph).EventId) (payload : L.Ty)
+    (serial fee : Nat) (left right : PublicationResult (L.Val payload)) :
+    let request (result : PublicationResult (L.Val payload)) :=
+      state.request ledger.close ledger.archiveRelease (encode timeouts) (.inl who)
+        (.send fee (bindingSubmission who event payload result serial))
+    (request left).networkView = (request right).networkView := by
+  let known := state.availableEvidence ledger.close ledger.archiveRelease (.inl who)
+  have wire (value : PublicationResult (L.Val payload)) :
+      (encode timeouts state.app (.inl who) known
+        (bindingSubmission who event payload value serial)).2 =
+      some ⟨.commitment event (who, .prepared serial), none,
+        state.app.publicView.tokenFor (.commitment event (who, .prepared serial))⟩ :=
+    encode_without_evidence timeouts state.app who known
+      (bindingSubmission who event payload value serial).call
+  simp only [TickLedger.State.request, TickLedger.State.networkView,
+    show state.availableEvidence ledger.close ledger.archiveRelease (.inl who) = known from rfl,
+    wire]
+
 omit [Fintype Player] in
 /-- The canonical choice and all its supported graph results retain a
 default-free continuation whenever the current continuation is clean. -/

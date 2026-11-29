@@ -77,6 +77,36 @@ theorem cutoff_resolve_canonical
   change PMF.pure ((accept timeouts state.clock staged packet).getD staged) = _
   rw [handles, Option.getD_some]
 
+/-- While the ready owner waits or relays at the cutoff, arbitrary requests
+from the other players cannot advance the source graph before the clock sweep. -/
+theorem cutoff_resolve_config_eq_of_owner_silent
+    (close settle capacity : Nat) (release : Option Nat)
+    (gossip : TickLedger.Transport Player Unit Watcher (WireBody Graph))
+    (watch : Watcher → TickLedger.WatcherView Player Unit Watcher (WireBody Graph) → PMF Move)
+    (enough : Fintype.card Player + Fintype.card Watcher ≤ capacity)
+    (state closed : World) (trace : (TickLedger.protocol
+      (TickLedger.cutoffService close settle capacity release gossip watch) (compiled)).Trace
+      (some state))
+    (who : Player) (event : (Graph).EventId) (ready : state.app.config.cut.Ready event)
+    (owned : (Graph).actor? event = some who) (joint : Player → Move)
+    (silent : ∀ fee input, joint who ≠ .send fee input)
+    (reached : closed ∈ (TickLedger.resolveSlot
+      (TickLedger.cutoffService close settle capacity release gossip watch)
+      (compiled) state joint).support) : closed.app.config = state.app.config := by
+  let ledger := TickLedger.cutoffService close settle capacity release gossip watch
+  obtain ⟨submitted, sent, packets, applies, other⟩ :=
+    TickLedger.cutoff_resolve_without_sender (compiled) close settle capacity release gossip watch
+      enough state closed trace joint who silent reached
+  have stays := submit_config_eq timeouts ledger (compiled).initial state submitted joint sent
+  rw [applies, ← stays]
+  apply applyBlock_config_eq_without_ready_sender timeouts
+  intro packet member sender candidate authored before
+  have same := (Graph).sequentialize_ready_unique state.app.config.cut (stays ▸ before) ready
+  subst candidate
+  rw [owned]
+  intro actor
+  exact other packet member (by rw [authored, Option.some.inj actor])
+
 variable {Builder : Type} [DecidableEq Builder]
 
 /-- At its first ready observation the compiled client draws exactly the
