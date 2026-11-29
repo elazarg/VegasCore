@@ -4,6 +4,7 @@ module
 
 public import Vegas.Examples.OddsEvensTimedDelivery
 public import GameTheory.Core.Equilibrium
+public import GameTheoryExtensions.Analysis.Protocol.OutcomeImplementation
 public import GameTheoryExtensions.Analysis.SignalRefinement
 public import GameTheory.Math.Probability.FiniteUniform
 public import GameTheory.Math.Probability.ExpectationCommutation
@@ -107,29 +108,65 @@ theorem fair_nash_before_delivery :
     rw [expect_comm _ _ _ (payoffIntegrable_of_finite _ _)]
     simp only [cash_first_average, expect_constant, le_refl]
 
-/-- At the clock between deliveries the second binder can always choose
-the opposite bit. No Nash profile then implements the fair readout. -/
+/-- In any target where a fair readout leaves a legal policy that binds to
+the opposite of the rival's bit, every fair implementation has a deviation
+gain of 26. Action carriers and histories can vary across such targets. -/
+theorem no_fair_implementation_of_opposite_response (target : GameForm Player)
+    [Finite target.sig.Outcome] (readout : target.sig.Outcome → Bool × Bool) {error : ℝ}
+    (small : error < 26)
+    (opposite : ∀ profile, (target.play profile).map readout = fairReadout →
+      ∃ response : target.sig.Strategy OddsEvens.odd,
+        ∀ final ∈ (target.play (Profile.update profile OddsEvens.odd response)).support,
+          (readout final).2 = !(readout final).1) :
+    ¬ ∃ profile, (target.play profile).map readout = fairReadout ∧
+      IsεNash target (fun final => bindingPayoff (readout final)) error profile := by
+  apply target.no_nash_implementation_of_deviation readout fairReadout bindingPayoff error
+  intro profile exactLaw
+  obtain ⟨response, wins⟩ := opposite profile exactLaw
+  refine ⟨OddsEvens.odd, response, ?_⟩
+  have paid (bit : Bool) : bindingPayoff (bit, !bit) OddsEvens.odd = 126 := by
+    cases bit <;> norm_num [bindingPayoff, OddsEvens.cash, OddsEvens.odd, OddsEvens.even]
+  let execution := target.play (Profile.update profile OddsEvens.odd response)
+  have payoff : expect (execution.map readout) (bindingPayoff · OddsEvens.odd) = 126 := by
+    rw [expect_map, ← expect_constant execution 126]
+    apply expect_congr_on_support
+    intro final supported
+    have guess := wins final supported
+    rcases view : readout final with ⟨first, second⟩
+    simp only [view] at guess
+    change bindingPayoff (readout final) OddsEvens.odd = 126
+    simpa only [view, guess] using paid first
+  change expect fairReadout (bindingPayoff · OddsEvens.odd) + error <
+    expect (execution.map readout) (bindingPayoff · OddsEvens.odd)
+  rw [fair_value, payoff]
+  linarith
+
+private theorem actionable_at_middle (profile : Profile (bindingForm 1).sig) :
+    ∃ response : (bindingForm 1).sig.Strategy OddsEvens.odd,
+      ∀ final ∈ ((bindingForm 1).play (Profile.update profile OddsEvens.odd response)).support,
+        final.2 = !final.1 := by
+  let respond : (bindingForm 1).sig.Strategy OddsEvens.odd :=
+    fun received => PMF.pure (!received)
+  refine ⟨respond, fun final reached => ?_⟩
+  simp only [bindingForm, OddsEvens.even, OddsEvens.odd, Profile.update_same,
+    Profile.update_of_ne _ _ (by decide : false ≠ true), visible_middle, respond,
+    PMF.pure_map, PMF.support_bind, PMF.support_pure, Set.mem_iUnion₂, Set.mem_singleton_iff]
+    at reached
+  obtain ⟨bit, _, rfl⟩ := reached
+  rfl
+
+/-- At the clock between deliveries the second binder can implement the
+opposite response with a policy using the delivered signal. -/
 theorem no_nash_implements_fair_at_middle :
     ¬ ∃ profile : Profile (bindingForm 1).sig,
       IsNash (bindingForm 1) (euPreference bindingPayoff) profile ∧
       (bindingForm 1).play profile = fairReadout := by
-  rintro ⟨profile, nash, law⟩
-  let respond : (bindingForm 1).sig.Strategy OddsEvens.odd :=
-    fun received => PMF.pure (!received)
   let _ : Finite (bindingForm 1).sig.Outcome := inferInstanceAs (Finite (Bool × Bool))
-  have best := (isNash_iff profile).mp nash OddsEvens.odd respond
-  rw [euPreference_iff _ _ _ _ (payoffIntegrable_of_finite _ _)
-    (payoffIntegrable_of_finite _ _)] at best
-  change expect ((bindingForm 1).play (Profile.update profile OddsEvens.odd respond))
-    (bindingPayoff · OddsEvens.odd) ≤
-      expect ((bindingForm 1).play profile) (bindingPayoff · OddsEvens.odd) at best
-  rw [law, fair_value] at best
-  have profitable (bit : Bool) : bindingPayoff (bit, !bit) OddsEvens.odd = 126 := by
-    cases bit <;> norm_num [bindingPayoff, OddsEvens.cash, OddsEvens.odd, OddsEvens.even]
-  simp only [bindingForm, OddsEvens.even, OddsEvens.odd, Profile.update_same,
-    Profile.update_of_ne _ _ (by decide : false ≠ true), visible_middle, respond,
-    PMF.pure_map, expect_bind_of_finite, expect_pure, profitable, expect_constant] at best
-  norm_num at best
+  have impossible := no_fair_implementation_of_opposite_response (bindingForm 1) id
+    (error := 0) (by norm_num) (fun profile _ => actionable_at_middle profile)
+  rintro ⟨profile, nash, exactLaw⟩
+  exact impossible ⟨profile, (PMF.map_id _).trans exactLaw,
+    (isNash_iff_isεNash_zero (bindingForm 1) bindingPayoff).mp nash⟩
 
 local notation "Publication" => PublicationResult Bool
 

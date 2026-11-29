@@ -20,6 +20,7 @@ public import GameTheoryExtensions.Analysis.Protocol.LocalSimulationLimit
 public import GameTheoryExtensions.Analysis.Protocol.LocalizedEnforcement
 public import GameTheoryExtensions.Analysis.Protocol.NashFromStoppedPlay
 public import GameTheoryExtensions.Analysis.Protocol.OneShotDeviation
+public import GameTheoryExtensions.Analysis.Protocol.OutcomeImplementation
 public import GameTheoryExtensions.Analysis.Protocol.OwnPlayReach
 public import GameTheoryExtensions.Analysis.Protocol.PassageRestrictionExtension
 public import GameTheoryExtensions.Analysis.Protocol.Perturbation

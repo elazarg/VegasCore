@@ -18,6 +18,7 @@ public import VegasExperiments.RetainedQueueBackend
 public import VegasExperiments.RetainedQueueCompiler
 public import VegasExperiments.TimedRetainedQueue
 public import VegasExperiments.OrderedLedgerTransport
+public import VegasExperiments.OrderedLedgerImplementation
 public import VegasExperiments.BackendComparison
 public import VegasExperiments.OddsEvensRetainedQueue
 public import VegasExperiments.RetainedQueueWitness

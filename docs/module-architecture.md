@@ -142,6 +142,15 @@ snapshots. The operational comparison keeps these inputs through both the
 round and belief calculations. Literal pending-list sampling is a special
 case. [Window refinement](../VegasExperiments/GossipRefinement.lean)
 relates transports whose fresh arrival laws agree.
+[OrderedLedgerTransport](../VegasExperiments/OrderedLedgerTransport.lean)
+composes explicit delivery events with cutoff policies over local builder
+views. [OutcomeImplementation](../GameTheoryExtensions/Analysis/Protocol/OutcomeImplementation.lean)
+attaches exact initialized readout and incentive certificates to a target's
+own behavior. It composes across different legal action and history types.
+[OrderedLedgerImplementation](../VegasExperiments/OrderedLedgerImplementation.lean)
+uses the target's order law to rule out a required publication when every
+client policy has a supported trace missing delivery or selection at every
+usable cutoff.
 [CompilerCorrectness](../Vegas/Game/CompilerCorrectness.lean)
 realizes the law with bounded-menu clients under the supplied value-coverage
 and capacity interfaces. For the normalized profile, its bounded-menu run

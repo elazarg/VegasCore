@@ -41,11 +41,11 @@ each operational step and to construct beliefs. Different transports can
 give different probabilities and observations, and each gets its own
 compiled assessment.
 
-At cutoff, the builder selects from the delivered event and author lane.
-The service assumes that the reserved lane has received the eligible
-owner packets by this cutoff. The checked scheduler provides reaction,
-protected inclusion and completion for all legal raw histories. The
-report service separately certifies a positive lower bound on capturing a
+At cutoff, the checked gossip compiler filters the scheduler's full pool
+to the event and author lane. Its scheduler is equal to the guarded
+roster scheduler. This validates the protected service within the reactive
+runtime. The separate ordered transport implements local builder delivery
+and selection. The report service certifies a positive lower bound on capturing a
 violation witness and submitting evidence on time. The compiler computes
 the deposit by dividing the source payoff-gap bound by the guaranteed
 collection probability. Neither player visibility nor builder access to
@@ -109,6 +109,46 @@ builder can include a pending packet once it arrives locally. In this
 layer a send and its admission are one operation. An extensive game also
 needs the ordering law, request opportunities, typed application steps,
 and settlement.
+
+## Components and authority
+
+Share the typed event interface and the application readout between
+targets. Keep the execution protocol, legal actions, information sets,
+termination argument, and actual terminal payoffs in each target. The
+global transition state records in-flight envelopes, local deliveries,
+the application, and the published chain. Only the transition kernel
+and proofs use that joint state. Each actor's policy takes its own view
+and recall. A physical delivery law can read the emitted bytes, relay
+requests, clocks, and network conditions modeled by the target. Histories
+with the same inputs to that law have the same delivery probabilities.
+Latent source values can affect delivery through those inputs, so message
+timing and metadata still need an incentive check. Store a send position
+or clock on the authenticated envelope record when a route needs it. Use
+the clock and events actually exposed to each actor when constructing
+that actor's information sets.
+
+| Component | Determines | Boundary |
+| --- | --- | --- |
+| Transport | Admission, delivery and rebroadcast events, with an order or a joint probability law | The local receipt of a specific envelope. A receipt at one recipient implies receipt elsewhere only under a stated coupling. |
+| Block construction | Selection and order using the builder's local pool, chain view and available capacity | A proposed block. An inclusion promise concerns selection and publication given timely receipt. |
+| Contract | Which published calls advance typed state, enforce deadlines and make transfers | Typed transitions and executable payments. Contract code sees the published input and whatever authenticated evidence is submitted. |
+| Clients and watchers | Send, wait, relay or report based on their own observed histories | Legal deviations and the evidence actually available. Fees and delays enter payoffs when the deployment charges for them. |
+
+The builder can be a fixed local policy or a strategic actor. With a fixed
+policy, a deployment guarantee can quantify over a family of such policies.
+When builders are strategic, model their moves and incentives or prove the
+service properties for every builder policy in the assumed class. Fixed
+exogenous scheduling is a premise of the reactive compiler proof. The
+checked ordered runner treats a successful build slot as immediately
+published. A chain model that separates nomination, block construction and
+canonical publication must check the last step against its deadline.
+
+On Ethereum, start with a local pool and block candidate rule. A reserved
+service with a hard inclusion bound and an ordinary public-pool service
+with a chance of omission are different realizations of those components.
+Each realization has to supply its own assumptions about proposer or
+builder selection, delivery, capacity, priority, and chain publication.
+[Ethereum block proposal](https://ethereum.org/developers/docs/consensus-mechanisms/pos/block-proposal/).
 
 ## Ethereum public mempool
 
@@ -179,15 +219,35 @@ native fields or publish only authorized completion data and opaque
 commitment references. The preservation certificate analyzes the actual
 public and private observation law under either choice.
 
-For protected service, place an admission cutoff after readiness and before
-the builder cutoff. The owner can choose when to send. A sole qualifying
-owner packet admitted within that window must reach the lane by the
-cutoff. The builder selects the highest eligible sender serial already in
-that lane. Other authors and relay copies cannot consume the reservation.
-Competing identifiers by the same owner share it. The contract handles
-the included call and publishes a receipt. An unfinished event defaults
-at its expiry marker. Physical implementations budget transit and
-publication at the latest permitted send and largest admitted occupancy.
+For a protected-service target, prove the following separately on legal
+histories, including deviations.
+
+* **Opportunity.** A ready owner can react early enough for the transport
+  and publication bounds to fit before expiry. Bound the latest protected
+  admission and the actual service load.
+* **Arrival.** The sole eligible owner envelope admitted within the protected
+  window reaches the relevant builder lane by its cutoff. A reserved route
+  or a certified bound on delivery can establish this independently of
+  player visibility.
+* **Selection and publication.** A locally received qualifying envelope gets
+  the slot and the resulting block or receipt is published before expiry.
+  A reserve per event and author prevents other authors and rebroadcasts
+  from consuming the slot. Multiple identifiers by the owner compete for it.
+* **Completion.** The contract handles a published call and issues a receipt.
+  Expiry or another explicitly modeled fallback settles an unfinished event.
+
+For a release rule that protects already visible messages, use a
+deadline-relative coupling. If a rival can use an eligible opening before
+its next binding or other payoff-relevant choice, the relevant builder
+must receive that opening by its last usable cutoff, and the selection
+and publication certificate must still apply. Arrival at the builder may
+follow the rival's observation. This coupling addresses the visible-but-dropped
+branch. The arrival guarantee for prescribed calls also covers executions in
+which no rival sees them. An unconditional implication from player knowledge
+to simultaneous builder knowledge would be stronger than either premise.
+The [local cutoff lemmas](../VegasExperiments/OrderedLedgerTransport.lean)
+separate receipt and selection, and prove that a player can receive a
+packet that every local builder policy is unable to publish at cutoff.
 
 The [clocked roster prototype](../VegasExperiments/TimedRetainedQueue.lean)
 is a service realization with callbacks inside fixed ledger ticks. It
@@ -215,8 +275,16 @@ pricing settlement latency changes the utility to be certified.
 
 ## Preservation and replacement criteria
 
-Keep the compiler boundary at the typed source and the physical clients.
-Use the following checks on the candidate's histories and policies.
+Use the target's actual `ExecutionProtocol` and `InformationModel` at the
+compiler boundary. Its clients induce the certified strategy on every legal
+decision, including unreached ones. The same strategy supplies the outcome
+law and incentive certificates. A stochastic settlement can be part of
+the target's terminal execution, so the common readout retains the joint
+typed outcome and actual cash law. The two machines may have different
+clocks, history types, action menus, schedulers, and transition laws.
+[Outcome implementation interfaces](../GameTheoryExtensions/Analysis/Protocol/OutcomeImplementation.lean).
+The exact laws compose across passes. Whole-deviation gain bounds add their
+errors. Each SE pass supplies consistent beliefs for its target assessment.
 
 * **Semantic law.** Preserve the typed result and settled cash distribution
   under the prescribed clients. Prove protected inclusion, call decoding,
@@ -259,8 +327,31 @@ allows an approximate transfer between different runtimes given an honest
 law bound and a separate bound for every unilateral deviation. For SE the
 corresponding local checks at rare or unreached sites need consistent beliefs.
 
-The exact compiler is for the finite public-window service. Unrestricted
-polling and transmission races, strategic rebroadcast that affects who
-receives a packet, and missed builder cutoffs on Ethereum need further
-certificates. The ordered transport and clocked roster give explicit
-execution models for developing those comparisons.
+### When an assumption is necessary
+
+State impossibility against the set of all legal target profiles that
+realize the required law. Spell out which contract rules the argument
+fixes, such as requiring a signed owner call before a deadline, who can
+act with a given signal, or which evidence a settlement can use. A proof
+about one compiled profile can refute that profile. A proof uniform over
+the law-compatible profiles rules out every compiler into that class.
+Allowing another commitment mechanism, a fallback, or additional evidence
+changes the class and can change the answer.
+
+| Omitted property | Checked obstruction and its scope |
+| --- | --- |
+| A physically necessary publication can occur by the deadline | If every legal client policy has a supported execution where all qualifying envelopes miss all usable cutoffs, an intended law requiring some such publication is impossible. Qualifying identifiers can depend on the actual sends and retries on that execution. Each cutoff can fail through missing delivery or through omission by its builder. A single missed cutoff on one optional route establishes only the local failure. [Ordered ledger obstruction](../VegasExperiments/OrderedLedgerImplementation.lean). |
+| A rival cannot use a signal to profit before binding | For the fair wager, any target in which every fair-law profile leaves Odd a legal response that forces the opposite bit admits no implementation with Nash error below 26. This quantifies over arbitrary target strategy carriers. A checked delivery race provides that response. The result requires the signal to arrive in time to change an accepted binding. [Actionable arrival](../VegasExperiments/ArrivalIncentives.lean). |
+| Avoidance of profitable visible but dropped openings | With the late-opening mechanism's payoff and action conditions, every SE has a positive gap from the intended result law, even after timing is erased. This rules out all SE compilers into that mechanism. Another inclusion service or another economic treatment of a dropped opening changes the hypotheses. [Late-opening separation](../Vegas/Examples/LateLeak/ObservableOutcomeSeparation.lean). |
+| Sound evidence for an otherwise profitable deviation | For any finite sanction and randomized alarm based only on the supplied view, a profitable deviation whose view stays inside the views admitted by the soundness requirement cannot be deterred. Conversely, positive mass outside that set suffices for that individual comparison with a large enough penalty. One funded penalty for all deviations needs a bound on gain relative to collection probability. [Observable enforcement](../GameTheoryExtensions/Analysis/ObservableEnforcement.lean). |
+
+Repeated opportunities, correlated priors and strategic relay effects
+must be reflected in the target's legal deviations and beliefs. The
+single-opportunity and independent-prior conditions are sufficient branches
+of the existing compiler proof. A violation of either branch alone supplies
+no universal impossibility theorem. A timing or relay restriction needs a
+simulation, a gain bound, or a witness of a profitable action such as the
+actionable arrival result above. The exact compiler for the finite
+public-window service is checked. A full ordered target with voluntary
+requests, actual builder selection, and local settlement still needs its
+typed compiler and incentive certificates.
