@@ -151,9 +151,13 @@ watcher constructs authentic reports from delivered packets, and the
 settlement builder includes them from a delivered queue under a reserved
 capacity bound. A separate arrival-timing example shows how packet
 presence can make an intended fair law impossible in Nash equilibrium.
-A service that can expose older pending packets to a decision needs a
-comparison of the resulting observations, legal deviations, and off-path
-beliefs.
+A [separate pending-opening runtime](../VegasExperiments/PendingOpening.lean)
+permits Odd to observe Even's older pending packet at its opening decision
+after both players bind. Whole-deviation gain bounds and pointwise opening
+optimality establish NE and SE with the exact fair typed and cash law. This
+instance uses protected publication slots and an opening-only interface.
+Extending the argument to the audited raw menu also requires bounds for
+extra traffic, rejection, and retry histories.
 
 ### Interfaces between compilation passes
 

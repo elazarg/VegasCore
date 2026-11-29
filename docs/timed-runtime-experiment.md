@@ -99,8 +99,27 @@ pays zero, even if the peer's continuation reacts differently to each
 choice. Arbitrary additional signals at that choice preserve this
 comparison, including randomized signal-dependent replacements.
 
-Calendars where older packets remain pending across decisions can create
-new callback samples. Those calendars need a separate observation or
-incentive comparison. Transport replay is covered at settlement. A
-strategic rebroadcast that changes another player's pre-binding view
-needs a comparison of the resulting legal deviations.
+## An opening can be visible while pending
+
+The [pending-opening runtime](../VegasExperiments/PendingOpening.lean)
+puts Even's broadcast at tick one, Odd's private opening callback at
+tick two, and inclusion at tick three. Both bindings precede the
+broadcast. Odd receives Even's bit on a one-tick route and sees no
+packet on a two-tick route. The packet is pending at the callback on
+both routes. The builder has a separate protected inclusion guarantee.
+
+A complete target deviation projects to its binding law in the fair
+source. Until both bindings are fixed, neither player receives the
+opponent's bit. After binding, the legal options at an opening are to
+submit the bound bit or omit it. Against the prescribed peer, the
+continuation payoff of any signal-dependent publication strategy is at
+most that of successful publication for each pair of bits. The bound
+yields Nash at every recipient delay. A common fully mixed sequence
+supplies consistent beliefs for each target game. Opening optimality
+also holds at unreached sites, including a missing packet on the fast
+route. The resulting SE preserves the exact fair typed configuration and
+cash law. This runtime uses two protected publication slots and a
+restricted opening interface with one legal broadcast per player.
+Admission, malformed traffic and raw-menu forwarding belong to the
+separate audited runtime above. Strategic relays that change
+pre-binding information require new deviation comparisons.

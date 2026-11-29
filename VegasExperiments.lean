@@ -13,6 +13,7 @@ public import VegasExperiments.LocalCountSettlement
 public import VegasExperiments.AuditedTimedCompilation
 public import VegasExperiments.OddsEvensLocalSettlement
 public import VegasExperiments.ArrivalIncentives
+public import VegasExperiments.PendingOpening
 
 /-! # Experimental backends
 
