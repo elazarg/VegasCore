@@ -43,7 +43,9 @@ private theorem request_valid (state : World) (close : Nat) (archiveRelease : Op
     valid (state.request close archiveRelease contract.encode who request).app := by
   cases request with
   | wait => exact holds
-  | send fee input => exact invariant.encode state.app who (state.known who) input holds
+  | send fee input =>
+      exact invariant.encode state.app who (state.availableEvidence close archiveRelease who)
+        input holds
   | relay =>
       simp only [State.request]
       split <;> exact holds

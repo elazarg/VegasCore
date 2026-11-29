@@ -127,19 +127,27 @@ structure WatcherView (Player Builder Watcher Body : Type) where
   chain : List (Block Player Builder Watcher Body)
   archive : Option (List (Admission Player Watcher Body))
 
-/-- A block may be absent even after a builder selects a proposal. Transport,
-selection and canonical publication have separate probability laws. -/
-structure Service (Player Builder Watcher Input Body : Type) where
-  close : Nat
-  settle : Nat
-  archiveRelease : Option Nat
-  capacity : Nat
+structure Policies (Player Builder Watcher Input Body : Type) where
   transport : Transport Player Builder Watcher Body
   proposer : Nat → List (Block Player Builder Watcher Body) → PMF Builder
   select : Builder → BuilderView Player Builder Watcher Body → PMF (List (Id Player Watcher))
   publishes : Builder → Nat → List (Block Player Builder Watcher Body) →
     List (Envelope Player Watcher Body) → PMF Bool
   watch : Watcher → WatcherView Player Builder Watcher Body → PMF (Request Player Watcher Input)
+
+/-- The tick service fixes a clock and capacity configuration. Transport,
+selection and publication can be revised separately. -/
+structure Service (Player Builder Watcher Input Body : Type)
+    extends Policies Player Builder Watcher Input Body where
+  close : Nat
+  settle : Nat
+  archiveRelease : Option Nat
+  capacity : Nat
+
+def Service.withPolicies (service : Service Player Builder Watcher Input Body)
+    (policies : Policies Player Builder Watcher Input Body) :
+    Service Player Builder Watcher Input Body :=
+  { service with toPolicies := policies }
 
 /-- The application processes published envelopes, then advances deadlines.
 The body can include a typed application call or an audit report. -/
@@ -179,6 +187,10 @@ def State.archiveAt (state : State Player Builder Watcher Body App) (close : Nat
     some (state.admissions.filter (·.sentAt < close))
   else none
 
+def State.availableEvidence (state : State Player Builder Watcher Body App) (close : Nat)
+    (release : Option Nat) (who : Author Player Watcher) : List (Envelope Player Watcher Body) :=
+  state.known who ++ ((state.archiveAt close release).getD []).map Admission.envelope
+
 def State.watcherView (state : State Player Builder Watcher Body App) (close : Nat)
     (release : Option Nat) (who : Watcher) :
     WatcherView Player Builder Watcher Body :=
@@ -197,7 +209,7 @@ def State.request (state : State Player Builder Watcher Body App) (close : Nat)
     Request Player Watcher Input → State Player Builder Watcher Body App
   | .wait => state
   | .send fee input =>
-      let (app, body) := encode state.app who (state.known who) input
+      let (app, body) := encode state.app who (state.availableEvidence close release who) input
       let serial := state.serial who
       let id := (who, serial)
       { state with
@@ -206,8 +218,7 @@ def State.request (state : State Player Builder Watcher Body App) (close : Nat)
         serial := fun author => if author = who then serial + 1 else state.serial author
         offers := state.offers ++ [⟨state.clock, who, id, false⟩] }
   | .relay id =>
-      let archived := (state.archiveAt close release).getD [] |>.map Admission.envelope
-      if ((state.known who ++ archived).any (·.id == id)) then
+      if (state.availableEvidence close release who).any (·.id == id) then
         { state with offers := state.offers ++ [⟨state.clock, who, id, true⟩] }
       else state
 

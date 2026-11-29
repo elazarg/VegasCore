@@ -4,7 +4,7 @@ module
 
 public import VegasExperiments.TickLedgerCompiler
 public import VegasExperiments.TickLedgerInvariant
-public import Vegas.Pending.ReactiveGraphSteps
+public import Vegas.Pending.ReactiveServiceProgress
 
 @[expose] public section
 
@@ -60,6 +60,33 @@ theorem advance_graph_steps (slot : Nat) (before after : EventGraphRuntime.State
   intro first selected
   obtain rfl := (PMF.mem_support_pure_iff _ _).mp selected
   exact .refl
+
+private theorem serviceEvent_clock (event : graph.EventId)
+    (before after : EventGraphRuntime.State graph)
+    (supported : after ∈ (serviceEvent timeouts event before).support) :
+    after.clock = before.clock := by
+  unfold serviceEvent at supported
+  split at supported <;>
+    (have kept := reactiveApplication_environment_clock timeouts _ before after _ supported
+     exact kept.trans (Nat.add_zero _))
+
+theorem advance_clock (slot : Nat) (before after : EventGraphRuntime.State graph)
+    (supported : after ∈ (advance timeouts slot before).support) : after.clock = slot := by
+  have propagate (events : List graph.EventId) (law : PMF (EventGraphRuntime.State graph))
+      (holds : ∀ state ∈ law.support, state.clock = slot)
+      (arrived : after ∈ (events.foldl
+        (fun law event => law.bind (serviceEvent timeouts event)) law).support) :
+      after.clock = slot := by
+    induction events generalizing law with
+    | nil => exact holds _ arrived
+    | cons event remaining induction =>
+        refine induction _ (fun next reached => ?_) arrived
+        obtain ⟨prior, member, moved⟩ := (PMF.mem_support_bind_iff _ _ _).mp reached
+        exact (serviceEvent_clock timeouts event prior next moved).trans (holds prior member)
+  apply propagate _ _ _ supported
+  intro first selected
+  obtain rfl := (PMF.mem_support_pure_iff _ _).mp selected
+  rfl
 
 variable {Watcher : Type}
 
@@ -119,5 +146,32 @@ theorem typed_execution_sound (setup : Setup (Player := Player) (L := L))
     (graphReachability (Watcher := Watcher) timeouts _ seeds starting).trace
       service history.trace world reached
   exact ⟨initial, drawn, path⟩
+
+/-- The application enforces deadlines on the canonical tick clock even
+after a slot with no published block. -/
+theorem typed_clock_eq (setup : Setup (Player := Player) (L := L))
+    (timeouts : EventTimeouts setup.informationGraph)
+    (service : Ledger (Builder := Builder) (Watcher := Watcher) setup.informationGraph)
+    (history : History setup timeouts service) :
+    ∀ world, history.state = some world → world.app.clock = world.clock := by
+  rcases history with ⟨state, trace⟩
+  induction trace with
+  | start => intro _ impossible; cases impossible
+  | @extend before after prior joint legal reached _ =>
+      intro world same
+      change after = some world at same
+      subst after
+      cases before with
+      | none =>
+          obtain ⟨app, drawn, same⟩ := (PMF.mem_support_map_iff _ _ _).mp reached
+          cases Option.some.inj same
+          obtain ⟨_, _, rfl⟩ := (PMF.mem_support_map_iff _ _ _).mp drawn
+          rfl
+      | some before =>
+          obtain ⟨next, arrived, same⟩ := (PMF.mem_support_map_iff _ _ _).mp reached
+          cases Option.some.inj same
+          obtain ⟨closed, _, moved⟩ := (PMF.mem_support_bind_iff _ _ _).mp arrived
+          obtain ⟨after, advanced, rfl⟩ := (PMF.mem_support_map_iff _ _ _).mp moved
+          exact advance_clock timeouts _ closed.app after advanced
 
 end VegasExperiments.TickLedgerCompiler

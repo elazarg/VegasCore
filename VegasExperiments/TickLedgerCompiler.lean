@@ -77,6 +77,16 @@ theorem encode_player_token {Watcher : Type} (timeouts : EventTimeouts graph)
   reactiveApplication_packet_token timeouts (fun _ _ => PMF.pure ∅) app who
     (known.filterMap playerMessage) call
 
+/-- A private opening value does not enter a commitment's wire body. Any
+certificate exposed with a call has to come from its evidence request. -/
+theorem encode_without_evidence {Watcher : Type} (timeouts : EventTimeouts graph)
+    (app : App) (who : Player) (known : List (TickLedger.Envelope Player Watcher (WireBody graph)))
+    (call : Submission graph) :
+    (encode timeouts app (.inl who) known ⟨call, .none⟩).2 =
+      some ⟨call.packet, none, app.publicView.tokenFor call.packet⟩ :=
+  congrArg some (reactiveApplication_packet_none timeouts (fun _ _ => PMF.pure ∅)
+    app who (known.filterMap playerMessage) call)
+
 def accept {Watcher : Type} (timeouts : EventTimeouts graph) (_slot : Nat) (app : App)
     (envelope : TickLedger.Envelope Player Watcher (WireBody graph)) : Option App :=
   (playerMessage envelope).bind
@@ -175,6 +185,20 @@ def request (reference : setup.informationGraph.BehavioralProfile)
                   else wait
                 else wait
               else wait
+
+/-- At a retry, the submission and fee come from the first ready observation. -/
+theorem request_of_recorded_submission (reference : setup.informationGraph.BehavioralProfile)
+    (fee : Player → Nat) (who : Player) (info : (game setup timeouts service).InfoState who)
+    (view first : TickLedger.PlayerView Player Builder Watcher (WireBody setup.informationGraph)
+      (PublicView setup.informationGraph) (PlayerView setup.informationGraph))
+    (event : setup.informationGraph.EventId)
+    (price : Nat) (call : WitnessedSubmission setup.informationGraph)
+    (observes : info.1 = some view) (ready : view.publicState.ownTurn? who = some event)
+    (recorded : (info.2.find? fun entry =>
+      entry.1.any fun prior => prior.publicState.ownTurn? who == some event) =
+        some (some first, some (TickLedger.Request.send price call))) :
+    request setup timeouts service reference fee who info = PMF.pure (.send price call) := by
+  simp only [request, observes, ready, recorded]
 
 /-- Compile to a policy on the tick game's actual unrestricted menu. -/
 def compile (intended : Profile setup.intendedModel.behavioralSignature)

@@ -4,7 +4,7 @@ module
 
 public import VegasExperiments.TickLedgerCompiler
 public import VegasExperiments.TickLedgerPublication
-public import Vegas.Game.IntendedPreservation
+public import Vegas.Game.FixedExitNash
 public import GameTheoryExtensions.Analysis.Protocol.BoundedSequentialIncentives
 
 @[expose] public section
@@ -132,12 +132,15 @@ theorem preserves_exactNash (formed : setup.WellFormed) (low : Player → ℝ) (
 
 /-- Exact Nash can be lifted to SE once the continuation and belief
 obligations of this particular target are established. -/
-theorem sequential_of_exactNash
+theorem preserves_exactSequential [Finite setup.intendedProtocol.History]
     (low : Player → ℝ) (width : ℝ)
     (bounds : ∀ who outcome, low who ≤ payoff outcome who ∧ payoff outcome who ≤ low who + width)
+    (formed : setup.WellFormed) (original : setup.intendedModel.BehavioralAssessment)
+    (sourceSE : setup.IntendedSequentialEquilibrium parameter utility original)
+    (comparison : NashComparison setup timeouts service original.strategy fee
+      parameter utility forfeit 0 0)
     (assessment : (game setup timeouts service).BehavioralAssessment)
-    (clients : assessment.strategy = strategy)
-    (root : IsNash (target) (euPreference (fun history => payoff (read history))) (strategy))
+    (clients : assessment.strategy = compile setup timeouts service original.strategy fee)
     (consistent : assessment.IsSequentiallyConsistent
       (memory).decisionInformationAntichain)
     (unreached : ∀ who (deviation : (game setup timeouts service).AssessmentDeviation who),
@@ -148,34 +151,42 @@ theorem sequential_of_exactNash
     assessment.IsSequentialEquilibrium
       (memory).decisionInformationAntichain
       (horizon).wellFoundedHistories
-      (fun who history => payoff (read history) who) := by
-  refine (game setup timeouts service).sequentialEquilibrium_of_bounded_nash assessment
+      (fun who history => payoff (read history) who) ∧
+    IsNash (target) (euPreference (fun history => payoff (read history))) assessment.strategy ∧
+    (((target).play assessment.strategy).map read) =
+      (((source).play original.strategy).map interpret) := by
+  obtain ⟨root, law⟩ := preserves_exactNash setup timeouts service original.strategy fee
+    parameter utility forfeit formed low width bounds sourceSE.isNash comparison
+  rw [← clients] at root law
+  refine ⟨(game setup timeouts service).sequentialEquilibrium_of_bounded_nash assessment
     (memory) (horizon) (fun history => payoff (read history))
-    (fun who => |low who| + |width|) ?_ consistent ?_ unreached
-  · intro history who
-    exact terminalPayoff_bounded setup parameter utility forfeit low width bounds who (read history)
-  · rw [clients]
-    exact root
+    (fun who => |low who| + |width|) ?_ consistent root unreached, root, law⟩
+  intro history who
+  exact terminalPayoff_bounded setup parameter utility forfeit low width bounds who (read history)
 
-/-- A publication loss may lead to different observations, retries and
-outcomes. The compiler supplies the same client rule for both services.
-Every policy's execution comparison degrades by a computed probability. -/
-theorem NashComparison.withPublicationLoss {honestError deviationError : ℝ}
+/-- A revised service may change later observations, retries and outcomes.
+Retained one-step mass gives an explicit cost in the compiler comparison. -/
+theorem NashComparison.revisePolicies {honestError deviationError : ℝ}
     (comparison : NashComparison setup timeouts service intended fee parameter utility forfeit
       honestError deviationError)
-    (loss : Set.Icc (0 : ℝ) 1) (retains : loss.val < 1)
+    (policies : TickLedger.Policies Player Builder Watcher
+      (WitnessedSubmission setup.informationGraph) (WireBody setup.informationGraph))
+    (retention : Set.Ioc (0 : ℝ) 1)
+    (retained : TickLedger.RetainsTransitions service (compiledContract setup timeouts)
+      policies retention)
     (low : Player → ℝ) (width : ℝ)
     (bounds : ∀ who outcome, low who ≤ payoff outcome who ∧ payoff outcome who ≤ low who + width) :
-    let error := 1 - (1 - loss.val) ^ (service.settle + 1)
-    NashComparison setup timeouts (service.withPublicationLoss loss) intended fee
+    let error := 1 - retention.val ^ (service.settle + 1)
+    NashComparison setup timeouts (service.withPolicies policies) intended fee
       parameter utility forfeit (error + honestError) (deviationError + error * width) := by
   let observe := fun world : Option (TickLedger.State Player Builder Watcher
       (WireBody setup.informationGraph) (EventGraphRuntime.State setup.informationGraph)) =>
     readConfig setup (world.map TickLedger.State.app)
   have compare (profile : Profile (game setup timeouts service).behavioralSignature) :=
-    TickLedger.publication_readout_withinTV service (compiledContract setup timeouts)
-      loss retains EventGraphRuntime.State.publicView EventGraphRuntime.State.playerView observe
-      profile (service.settle + 1)
+    TickLedger.revision_readout_withinTV service (compiledContract setup timeouts)
+      policies retention retained EventGraphRuntime.State.publicView
+      EventGraphRuntime.State.playerView
+      observe profile (service.settle + 1)
   constructor
   · exact (compare (strategy)).trans comparison.honest
   · intro who replacement
@@ -184,13 +195,29 @@ theorem NashComparison.withPublicationLoss {honestError deviationError : ℝ}
     have perturbed := (compare (Profile.update (strategy) who replacement)).expect_sub_le
       (payoff · who) (low who) width (fun outcome _ => bounds who outcome)
     simp only [expect_map, Function.comp_def] at perturbed
-    change expect (((realized setup timeouts (service.withPublicationLoss loss)).play
-        (Profile.update (compile setup timeouts (service.withPublicationLoss loss) intended fee)
+    change expect (((realized setup timeouts (service.withPolicies policies)).play
+        (Profile.update (compile setup timeouts (service.withPolicies policies) intended fee)
           who replacement)))
-        (fun history => payoff (readout setup timeouts (service.withPublicationLoss loss)
+        (fun history => payoff (readout setup timeouts (service.withPolicies policies)
           history) who) -
       expect ((target).play (Profile.update (strategy) who replacement))
         (fun history => payoff (read history) who) ≤ _ at perturbed
     linarith only [perturbed, covered]
+
+/-- The publication fault discharges the retained step condition
+without any restrictions on retries or strategic rebroadcast. -/
+theorem NashComparison.withPublicationLoss {honestError deviationError : ℝ}
+    (comparison : NashComparison setup timeouts service intended fee parameter utility forfeit
+      honestError deviationError)
+    (loss : Set.Icc (0 : ℝ) 1) (retains : loss.val < 1)
+    (low : Player → ℝ) (width : ℝ)
+    (bounds : ∀ who outcome, low who ≤ payoff outcome who ∧ payoff outcome who ≤ low who + width) :
+    let error := 1 - (1 - loss.val) ^ (service.settle + 1)
+    NashComparison setup timeouts (service.withPolicies (service.omissionPolicies loss))
+      intended fee parameter utility forfeit (error + honestError)
+      (deviationError + error * width) :=
+  comparison.revisePolicies setup timeouts service intended fee parameter utility forfeit
+    (service.omissionPolicies loss) _ (TickLedger.omissionPolicies_retainsTransitions service
+      (compiledContract setup timeouts) loss retains) low width bounds
 
 end VegasExperiments.TickLedgerCompiler

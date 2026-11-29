@@ -101,7 +101,8 @@ contract accepts only player calls and uses on-chain forfeiture. The
 generic tick model also admits application-defined watcher reports. On
 every legal raw history, the resulting configuration is reachable by the
 typed graph from a supported source input. This semantic safety property
-includes invalid calls, expiry, and missed slots.
+includes invalid calls, expiry, and missed slots. Application deadlines use
+the canonical tick clock throughout these histories.
 [Source execution safety](../VegasExperiments/TickLedgerSourceSafety.lean).
 
 The [protected ordered compiler](../VegasExperiments/OrderedLedgerCompiler.lean)
@@ -143,13 +144,25 @@ beliefs, the checked bound is root Nash error divided by site reach mass.
 · [Conditional gains](../GameTheoryExtensions/Analysis/Protocol/BoundedSequentialIncentives.lean)
 · [Rare observation](../VegasExperiments/TickLedgerWitnesses.lean).
 
-The [publication loss theorem](../VegasExperiments/TickLedgerPublication.lean)
-computes one such bound for any tick service. If the proposal is
-independently omitted with additional probability `p < 1` at each tick,
-the target retains at least `(1 - p)^n` of every reference trace through
-`n` transitions. Thus every policy's final readout moves by at most
-`1 - (1 - p)^n` in total variation. The same result applies to
-deviations whose later fees, retries, and relays react to a missed block.
+The [service refinement theorem](../VegasExperiments/TickLedgerRefinement.lean)
+applies when revised policies keep a fraction `r > 0` of the probability
+of each reference transition under every joint request. Through `n`
+transitions, every full policy's final readout moves by at most `1 - r^n`
+in total variation. The proof permits new observations, outcomes, and
+strategic responses on the remaining probability mass. Its continuation
+version adds the error of comparing the posterior laws at the starting
+site. It applies on a site where that posterior comparison is available.
+Separately verified changes multiply their retained fractions.
+
+Two service changes discharge the retained probability condition directly.
+[Publication loss](../VegasExperiments/TickLedgerPublication.lean) adds
+omission at rate `p` after the proposal. [Alternative delivery](../VegasExperiments/TickLedgerDelivery.lean)
+samples a different batch with probability bounded by `p`, conditional
+on the physical transport history. The alternative may change who gets
+an envelope, deliver it early or late, or respond to a relay. Either
+change gives `r = 1 - p`, including under deviations that react to those
+events. The compiler's approximate Nash result can reuse the original
+deviation comparison with the resulting error added.
 
 ## Checked impossibility boundaries
 
