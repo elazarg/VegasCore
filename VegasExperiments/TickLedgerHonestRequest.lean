@@ -159,4 +159,33 @@ theorem sourceClients_transmit (intended : Profile setup.intendedModel.behaviora
         reactiveResolutionPacket_openable who event payload binding checks outputEq _
           visibleActive value observed handle indexed owns, Option.map_some, Option.isSome_some]
 
+/-- A ready owner on a clean reference continuation sends after any past
+waits, relays or noncanonical requests. Each supported request is an
+authentic source choice drawn from the current view. -/
+theorem request_sends_without_retry
+    (intended : Profile setup.intendedModel.behavioralSignature) (fee : Player → Nat)
+    (state : World) (trace : (TickLedger.protocol ledger
+      (compiledContract (Watcher := Watcher) setup timeouts)).Trace (some state))
+    (event : (Graph).EventId) (ready : state.app.config.cut.Ready event)
+    (who : Player) (owned : (Graph).actor? event = some who)
+    (clean : CleanContinuation (sourceClients setup intended) state.app.config)
+    (fresh : ((game setup timeouts ledger).infoOf who trace).2.findSome?
+      (retrySubmission setup timeouts who event) = none)
+    (move : TickLedger.Request Player Watcher (WitnessedSubmission Graph))
+    (drawn : move ∈ (request setup timeouts ledger (sourceClients setup intended) fee who
+      ((game setup timeouts ledger).infoOf who trace)).support) :
+    ∃ call, move = .send (fee who) call := by
+  have active : who ∉ state.app.config.defaulted := by simp [clean.current]
+  have view := TickLedger.current_view ledger
+    (compiledContract (Watcher := Watcher) setup timeouts) State.publicView State.playerView
+    who trace
+  rw [request_of_no_recorded_submission setup timeouts ledger _ fee who state event owned
+    (ownTurn?_of_ready setup state.app ready owned) active
+    ((game setup timeouts ledger).infoOf who trace) view fresh] at drawn
+  obtain ⟨action, supported, rfl⟩ := (PMF.mem_support_map_iff _ _ _).mp drawn
+  obtain ⟨call, sends⟩ := Option.isSome_iff_exists.mp
+    (sourceClients_transmit setup timeouts ledger intended state trace event ready who owned
+      clean action supported)
+  exact ⟨call, by rw [sends]; rfl⟩
+
 end VegasExperiments.TickLedgerCompiler

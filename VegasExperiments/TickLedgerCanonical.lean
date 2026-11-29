@@ -107,12 +107,77 @@ theorem cutoff_resolve_config_eq_of_owner_silent
   intro actor
   exact other packet member (by rw [authored, Option.some.inj actor])
 
+/-- The reserved cutoff may publish arbitrary foreign traffic during an
+owned turn. Only the ready owner's authenticated packets affect block
+execution. Packets for events enabled during the block have no usable
+token, because all included envelopes were emitted before application. -/
+theorem cutoff_resolve_apply_ready_sender
+    (close settle capacity : Nat) (release : Option Nat)
+    (gossip : TickLedger.Transport Player Unit Watcher (WireBody Graph))
+    (watch : Watcher → TickLedger.WatcherView Player Unit Watcher (WireBody Graph) → PMF Move)
+    (enough : Fintype.card Player + Fintype.card Watcher ≤ capacity)
+    (state closed : World) (trace : (TickLedger.protocol
+      (TickLedger.cutoffService close settle capacity release gossip watch) (compiled)).Trace
+      (some state))
+    (who : Player) (event : (Graph).EventId) (ready : state.app.config.cut.Ready event)
+    (owned : (Graph).actor? event = some who) (joint : Player → Move)
+    (reached : closed ∈ (TickLedger.resolveSlot (TickLedger.cutoffService close settle capacity
+      release gossip watch) (compiled) state joint).support) :
+    let ledger := TickLedger.cutoffService close settle capacity release gossip watch
+    ∃ submitted ∈ (ledger.submit (compiled).encode state joint).support, ∃ packets,
+      (∀ packet ∈ packets, packet.sender = .inl who) ∧
+      closed.app = (TickLedger.applyBlock (compiled) state.clock submitted.app packets).1 := by
+  let service := TickLedger.cutoffService close settle capacity release gossip watch
+  let keep (packet : TickLedger.Envelope Player Watcher (WireBody Graph)) :=
+    decide (packet.sender = .inl who)
+  obtain ⟨submitted, sent, packets, application, fresh⟩ :=
+    TickLedger.cutoff_resolve_fresh_packets (compiled) close settle capacity release gossip watch
+      enough state closed trace joint reached
+  refine ⟨submitted, sent, packets.filter keep, fun packet inside =>
+    of_decide_eq_true (List.mem_filter.mp inside).2, application.trans ?_⟩
+  let stable (app : App) := state.app.config.cut.completed ⊆ app.config.cut.completed
+  have staged := submit_config_eq timeouts service (compiled).initial state submitted joint sent
+  apply TickLedger.applyBlock_filter_app (compiled) state.clock submitted.app packets keep stable
+  · intro event member
+    exact staged.symm ▸ member
+  · intro before packet next preserved accepted item member
+    exact EventGraph.Config.Step.path_completed_mono
+      (accept_graph_steps timeouts state.clock before next packet accepted) (preserved member)
+  · intro before preserved packet included rejected
+    obtain ⟨entry, registered, new, same⟩ := fresh packet included
+    obtain ⟨emission, author, known, input, configEq, sender, encoded⟩ :=
+      service.newAdmission_encoding (compiled) State.config (encode_config_eq timeouts)
+        state submitted joint sent entry registered new
+    rw [same] at sender encoded
+    rcases packet with ⟨⟨actual, serial⟩, price, body⟩
+    change actual = author at sender
+    change body = ((compiled).encode emission author known input).2 at encoded
+    subst actual
+    subst body
+    cases verdict : accept timeouts state.clock before
+        ⟨(author, serial), ⟨price, ((compiled).encode emission author known input).2⟩⟩ with
+    | none => exact verdict
+    | some next =>
+        cases author with
+        | inr watcher => cases verdict
+        | inl sender =>
+            obtain ⟨event', _, priorReady, _, actor⟩ :=
+              admit_ready_of_accept timeouts emission before next
+                (fun _ member => preserved (configEq ▸ member)) sender known input
+                state.clock serial price verdict
+            have same := (Graph).sequentialize_ready_unique _ (configEq ▸ priorReady) ready
+            subst event'
+            have identity : sender = who := Option.some.inj (actor.symm.trans owned)
+            subst sender
+            change decide ((Sum.inl who : TickLedger.Author Player Watcher) = .inl who) = false
+              at rejected
+            simp at rejected
+
 variable {Builder : Type} [DecidableEq Builder]
 
-/-- At its first ready observation the compiled client draws exactly the
-graph policy's action distribution. Its input summary uses the application
-view and recall of earlier readiness, so arrived traffic adds no input. -/
-theorem request_of_first_ready
+/-- When the ready owner has no canonical call to retry, the client draws
+from the graph policy using the current application view. -/
+theorem request_of_no_recorded_submission
     (service : Ledger (Builder := Builder) (Watcher := Watcher) setup.informationGraph)
     (reference : setup.informationGraph.BehavioralProfile)
     (fee : Player → Nat) (who : Player) (state :
@@ -123,8 +188,7 @@ theorem request_of_first_ready
     (info : (game setup timeouts service).InfoState who)
     (current : info.1 = TickLedger.localView service (compiled) State.publicView
       State.playerView who (some state))
-    (first : (info.2.find? fun entry =>
-      entry.1.any fun prior => prior.publicState.ownTurn? who == some event) = none) :
+    (fresh : info.2.findSome? (retrySubmission setup timeouts who event) = none) :
     request setup timeouts service reference fee who info =
       (actionDistribution reference state.app.config event).map (fun action =>
         (canonicalReactiveDecision timeouts (fun _ _ => PMF.pure ∅) who event action
@@ -133,13 +197,13 @@ theorem request_of_first_ready
   rw [actionDistribution_of_actor _ _ owned, dite_eq_right active]
   have same : (state.app.playerView who).who = who := rfl
   have localActive : who ∉ (state.app.playerView who).observation.defaulted := active
-  simp only [request, current, TickLedger.localView, Option.map_some, turn, first,
+  simp only [request, current, TickLedger.localView, Option.map_some, turn, fresh,
     dite_eq_left same, dite_eq_left owned, dite_eq_left localActive]
   rfl
 
-/-- A sampled action on the first ready view has its graph law after the
-physical cutoff whenever every supported choice sends and no choice defaults. -/
-theorem cutoff_resolve_first_ready
+/-- A fresh choice at the ready view has its graph law after the cutoff
+whenever every supported choice sends and no choice defaults. -/
+theorem cutoff_resolve_fresh_choice
     (close settle capacity : Nat) (release : Option Nat)
     (gossip : TickLedger.Transport Player Unit Watcher (WireBody Graph))
     (watch : Watcher → TickLedger.WatcherView Player Unit Watcher (WireBody Graph) → PMF Move)
@@ -151,11 +215,9 @@ theorem cutoff_resolve_first_ready
     (who : Player) (event : (Graph).EventId) (ready : state.app.config.cut.Ready event)
     (owned : (Graph).actor? event = some who) (active : who ∉ state.app.config.defaulted)
     (timely : state.app.WithinDeadline timeouts event)
-    (first : List.find? (fun entry =>
-      entry.1.any fun prior => prior.publicState.ownTurn? who == some event)
-        ((game setup timeouts
-          (TickLedger.cutoffService close settle capacity release gossip watch)).infoOf who
-            trace).2 = none)
+    (fresh : ((game setup timeouts
+      (TickLedger.cutoffService close settle capacity release gossip watch)).infoOf who
+        trace).2.findSome? (retrySubmission setup timeouts who event) = none)
     (transmits : ∀ action ∈ (actionDistribution reference state.app.config event).support,
       (canonicalReactiveDecision timeouts (fun _ _ => PMF.pure ∅)
         who event action (state.app.playerView who)).transmission.isSome)
@@ -173,9 +235,9 @@ theorem cutoff_resolve_first_ready
   let execute (move : Move) := TickLedger.resolveSlot ledger (compiled) state (responses move)
   change ((request setup timeouts ledger reference fee who info).bind execute).map
     (fun world => world.app.config) = _
-  rw [request_of_first_ready setup timeouts ledger reference fee who state event owned
+  rw [request_of_no_recorded_submission setup timeouts ledger reference fee who state event owned
     (ownTurn?_of_ready setup state.app ready owned) active info
-      (TickLedger.current_view ledger (compiled) State.publicView State.playerView who trace) first,
+      (TickLedger.current_view ledger (compiled) State.publicView State.playerView who trace) fresh,
     PMF.bind_map, PMF.map_bind]
   unfold eventStep
   apply bind_congr_on_support _

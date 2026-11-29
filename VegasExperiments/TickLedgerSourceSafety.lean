@@ -138,6 +138,16 @@ theorem contractInvariant_of_reactive (initial : PMF (EventGraphRuntime.State gr
   advance := advance_preserves timeouts valid
     (fun _ before after holds moved => application.environment before _ after holds moved) reclock
 
+/-- The application effect of an accepted wire call follows graph steps,
+including any automatic drainage after the addressed event. -/
+theorem accept_graph_steps (clock : Nat) (state next : EventGraphRuntime.State graph)
+    (envelope : TickLedger.Envelope Player Watcher (WireBody graph))
+    (accepted : accept timeouts clock state envelope = some next) :
+    Relation.ReflTransGen EventGraph.Config.Step state.config next.config := by
+  obtain ⟨message, _, valid⟩ := Option.bind_eq_some_iff.mp accepted
+  exact (reactiveApplication_graphSteps timeouts (fun _ _ => PMF.pure ∅)).handle
+    state message next valid
+
 /-- An application trace retains a graph execution starting at one of the
 original typed inputs, even when the ledger fails, reorders or drops calls. -/
 theorem graphReachability (initial : PMF (EventGraphRuntime.State graph))
@@ -158,17 +168,15 @@ theorem graphReachability (initial : PMF (EventGraphRuntime.State graph))
   accept := by
     intro slot state envelope next reached accepted
     obtain ⟨inputs, initial, reachable⟩ := reached
-    obtain ⟨message, _, valid⟩ := Option.bind_eq_some_iff.mp accepted
     exact ⟨inputs, initial, graph_reachable_of_steps reachable
-      ((reactiveApplication_graphSteps timeouts (fun _ _ => PMF.pure ∅)).handle
-          state message next valid)⟩
+      (accept_graph_steps timeouts slot state next envelope accepted)⟩
   advance := by
     intro slot before after reached moved
     obtain ⟨inputs, initial, reachable⟩ := reached
     exact ⟨inputs, initial, graph_reachable_of_steps reachable
       (advance_graph_steps timeouts slot before after moved)⟩
 
-private theorem encode_config_eq (state : EventGraphRuntime.State graph)
+theorem encode_config_eq (state : EventGraphRuntime.State graph)
     (author : TickLedger.Author Player Watcher)
     (known : List (TickLedger.Envelope Player Watcher (WireBody graph)))
     (input : WitnessedSubmission graph) :
@@ -224,6 +232,68 @@ theorem accept_requires_owned_ready (slot : Nat)
       simp only [playerMessage, author, Option.map_eq_some_iff] at decoded
       obtain ⟨wire, _, rfl⟩ := decoded
       exact ⟨who, event, rfl, ready, owned⟩
+
+/-- A call that is accepted after arbitrary delay was already enabled when
+its wire body was issued. The actual handler still checks an open event and
+the authenticated sender at inclusion. Relays preserve this issued body. -/
+theorem admit_ready_of_accept
+    (emission inclusion next : EventGraphRuntime.State graph)
+    (monotone : emission.config.cut.completed ⊆ inclusion.config.cut.completed)
+    (who : Player) (known : List (TickLedger.Envelope Player Watcher (WireBody graph)))
+    (input : WitnessedSubmission graph) (clock serial fee : Nat)
+    (accepted : accept (Watcher := Watcher) timeouts clock inclusion
+      ⟨(.inl who, serial), ⟨fee, (encode timeouts emission (.inl who) known input).2⟩⟩ =
+        some next) :
+    ∃ event, input.call.packet.event? graph = some event ∧
+      emission.config.cut.Ready event ∧ inclusion.config.cut.Ready event ∧
+      graph.actor? event = some who := by
+  let staged := (eventApplication timeouts).submit emission who input
+  let wire := (eventApplication timeouts).packet staged who
+    (known.filterMap playerMessage) input
+  have token : wire.token = emission.publicView.tokenFor input.call.packet :=
+    reactiveApplication_packet_token timeouts (fun _ _ => PMF.pure ∅) emission who
+      (known.filterMap playerMessage) input
+  change (eventApplication timeouts).handle inclusion ⟨(who, serial), wire⟩ = some next
+    at accepted
+  obtain ⟨valid, native, executed, _⟩ := reactiveApplication_handle_eq_some timeouts
+    (fun _ _ => PMF.pure ∅) inclusion next ⟨(who, serial), wire⟩ accepted
+  obtain ⟨event, named, ready, _, _⟩ := handle_config_mem_step timeouts inclusion native
+    ⟨(who, serial), wire.call⟩ executed
+  have namedInput : input.call.packet.event? graph = some event := named
+  have owned := handle_sender_actor timeouts inclusion native
+    ⟨(who, serial), wire.call⟩ executed event named
+  obtain ⟨issued, addressed, stamped⟩ := (WitnessedPacket.tokenValid_iff wire).mp valid
+  have same : issued = event := Option.some.inj (addressed.symm.trans named)
+  subst issued
+  rw [token, PublicView.tokenFor, namedInput, Option.bind_some] at stamped
+  have predecessors := (emission.publicView.readinessToken?_eq_some_iff event ⟨event⟩).mp stamped
+  exact ⟨event, namedInput, ⟨fun done => ready.1 (monotone done), fun prior required =>
+    (emission.config.history_exact prior).mp (predecessors.2 prior required)⟩, ready, owned⟩
+
+/-- An authentic opening can enter transport before its publication
+prerequisites. This body carries the owned certificate and no readiness
+token. The token rule constrains inclusion rather than who learns the value. -/
+theorem encode_early_certified_opening
+    (state : EventGraphRuntime.State graph) (who : Player)
+    (known : List (TickLedger.Envelope Player Watcher (WireBody graph)))
+    (event prior : graph.EventId) (required : prior ∈ graph.order.predecessors event)
+    (pending : prior ∉ state.config.cut.completed)
+    (fact : OpeningFact graph) (owner : fact.handle.1 = who) (authentic : fact.Holds state) :
+    (encode timeouts state (.inl who) known
+      (disclosureSubmission (.opening event fact.handle fact.raw))).2 =
+      some ⟨.opening event fact.handle fact.raw, some fact, none⟩ := by
+  have blocked : state.publicView.readinessToken? event = none := by
+    unfold PublicView.readinessToken?
+    apply ite_eq_right
+    intro issued
+    exact pending ((state.config.history_exact prior).mp (issued prior required))
+  have verifies : state.candidates.verify fact.handle fact.raw = true :=
+    (CommitmentCandidates.verify_eq_true_iff _ _ _).mpr authentic
+  change some ((disclosureSubmission (.opening event fact.handle fact.raw)).emit
+    state who (known.filterMap playerMessage)) = _
+  cases fact
+  simp_all only [disclosureSubmission, WitnessedSubmission.emit, and_self, ↓reduceIte,
+    PublicView.tokenFor, Payload.event?, Option.bind_some]
 
 /-- A block with no packet from a currently ready owner cannot execute a
 graph action. This tests the packet's authenticated author, including for

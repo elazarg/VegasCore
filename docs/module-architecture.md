@@ -174,15 +174,16 @@ checks authenticated admission and copy identity.
 capacity bound for a builder selecting from its own inbox and carries
 the inclusion bound through service revisions.
 [TickLedgerBlockEffect](../VegasExperiments/TickLedgerBlockEffect.lean)
-identifies the exact application transition at the cutoff when only one
-player sends and watcher traffic has no application effect.
+proves provenance for every published envelope at the cutoff and
+identifies the application transition when only one player sends and
+watcher traffic has no application effect.
 [CanonicalCallExecution](../Vegas/Pending/CanonicalCallExecution.lean)
 relates a timely canonical call to its graph action and exact result
 for any transport or scheduler. Both facts feed
 [TickLedgerCanonical](../VegasExperiments/TickLedgerCanonical.lean), which
 checks the projected law for an owned event and a chance command. It also
-checks that arbitrary foreign traffic cannot execute a graph action before
-the sweep when the ready owner sends no fresh envelope at the cutoff.
+checks that block execution at a ready owner's cutoff is unaffected
+by calls from other authors, including traffic aimed at successor events.
 [TickLedgerOwnedContinuation](../VegasExperiments/TickLedgerOwnedContinuation.lean)
 compares continuation laws through a whole owned or idle slot, including
 the sweep of later chance events.
@@ -197,6 +198,9 @@ the retained transition comparison also give a readout error bound
 for revised services. The
 [bounded-payoff SE proof](../GameTheoryExtensions/Analysis/Protocol/BoundedSequentialIncentives.lean)
 can use Nash and optimality at unreached sites on infinite history carriers.
+[BoundedBayesCompletion](../GameTheoryExtensions/Analysis/Protocol/BoundedBayesCompletion.lean)
+constructs consistent beliefs from a common tremble on countable menus
+and applies to the compiled tick clients.
 [OrderedLedgerCompiler](../VegasExperiments/OrderedLedgerCompiler.lean)
 compiles typed source assessments to a driver that executes the reserved
 deliveries and local builder cutoff. It derives the abstraction at

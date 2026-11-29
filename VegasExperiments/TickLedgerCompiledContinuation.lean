@@ -117,19 +117,22 @@ private theorem cutoff_compiled_tick
       have duration := durations event who owner
       rw [State.WithinDeadline, stamp]
       omega
-    have first : List.find? (fun entry => entry.1.any fun prior =>
-        prior.publicState.ownTurn? who == some event) (model.infoOf who trace).2 = none := by
-      rw [List.find?_eq_none]
-      intro entry member
-      cases view : entry.1 with
-      | none => simp
+    have fresh : (model.infoOf who trace).2.findSome?
+        (retrySubmission setup timeouts who event) = none := by
+      rw [List.findSome?_eq_none_iff]
+      rintro ⟨prior, move⟩ member
+      cases prior with
+      | none => rfl
       | some visible =>
-          intro hit
-          have turn : visible.publicState.ownTurn? who = some event := by
-            simpa only [Option.any_some, beq_iff_eq] using hit
-          obtain ⟨prior, previous, completed⟩ := recalled who entry member visible view event turn
-          cases previous
-          exact ready.1 completed
+          have noTurn : visible.publicState.ownTurn? who ≠ some event := by
+            intro turn
+            obtain ⟨prior, previous, completed⟩ :=
+              recalled who (some visible, move) member visible rfl event turn
+            cases previous
+            exact ready.1 completed
+          cases move with
+          | none => rfl
+          | some request => cases request <;> simp [retrySubmission, noTurn]
     have rests (other : Player) (different : other ≠ who) :
         law other = PMF.pure TickLedger.Request.wait := by
       apply idles
@@ -139,8 +142,9 @@ private theorem cutoff_compiled_tick
       exact different (Option.some.inj (otherOwner.symm.trans owner))
     have visible := TickLedger.current_view ledger (compiled) State.publicView
       State.playerView who trace
-    have requesting := request_of_first_ready setup timeouts ledger reference fee who state
-      event owner (ownTurn?_of_ready setup state.app ready owner) active _ visible first
+    have requesting := request_of_no_recorded_submission setup timeouts ledger reference fee
+      who state
+      event owner (ownTurn?_of_ready setup state.app ready owner) active _ visible fresh
     rw [independentProduct_of_waiting_others law who .wait rests, PMF.bind_map,
       show law who = _ from requesting, PMF.bind_map]
     have remaining := runPlan_remaining_canonical_step reference state.app.config event ready

@@ -152,15 +152,34 @@ def sourceClients (intended : Profile setup.intendedModel.behavioralSignature) :
   effectiveOpening (compilePrescribedProfile setup.program setup.informationDependencies
     (setup.decodeBehavioralProfile admission extended))
 
-/-- Select a source move when the event first becomes ready. Further
-attempts reuse the same private submission without redrawing its value. -/
-def request (reference : setup.informationGraph.BehavioralProfile)
-    (fee : Player → Nat) (who : Player)
-    (info : (game setup timeouts service).InfoState who) :
-    PMF (TickLedger.Request Player Watcher (WitnessedSubmission setup.informationGraph)) := by
+local notation "Graph" => setup.informationGraph
+local notation "LocalView" => TickLedger.PlayerView Player Builder Watcher (WireBody Graph)
+  (PublicView Graph) (PlayerView Graph)
+local notation "Move" => TickLedger.Request Player Watcher (WitnessedSubmission Graph)
+
+/-- Only a canonical submission made at the ready event stores a choice for
+retry. A prior wait, relay or invalid call leaves the choice open. -/
+def retrySubmission (who : Player) (event : (Graph).EventId)
+    (entry : Option LocalView × Option Move) :
+    Option (Nat × WitnessedSubmission Graph) := by
   classical
-  let wait : PMF (TickLedger.Request Player Watcher (WitnessedSubmission setup.informationGraph)) :=
-    PMF.pure .wait
+  exact match entry with
+  | (some view, some (.send price call)) =>
+      if view.publicState.ownTurn? who = some event ∧
+          ∃ action : (Graph).Action event,
+            (canonicalReactiveDecision timeouts (fun _ _ => PMF.pure ∅)
+              who event action view.privateState).transmission = some call then
+        some (price, call)
+      else none
+  | _ => none
+
+/-- Draw a source move at the first ready observation with no recorded
+canonical submission. Retries reuse the first recorded canonical choice. -/
+def request (reference : (Graph).BehavioralProfile)
+    (fee : Player → Nat) (who : Player)
+    (info : (game setup timeouts service).InfoState who) : PMF Move := by
+  classical
+  let wait : PMF Move := PMF.pure .wait
   exact match info.1 with
   | none => wait
   | some view =>
@@ -168,37 +187,34 @@ def request (reference : setup.informationGraph.BehavioralProfile)
       match view.publicState.ownTurn? who with
       | none => wait
       | some event =>
-          let previous := info.2.find? fun entry =>
-            entry.1.any fun prior => prior.publicState.ownTurn? who == some event
-          match previous with
-          | some (_, some (.send price call)) => PMF.pure (.send price call)
-          | some _ => wait
-          | none =>
-              if same : playerView.who = who then
-                if owner : setup.informationGraph.actor? event = some who then
-                  let observed := same ▸ playerView.observation
-                  if active : who ∉ observed.defaulted then
+          if same : playerView.who = who then
+            if owner : (Graph).actor? event = some who then
+              let observed := same ▸ playerView.observation
+              if active : who ∉ observed.defaulted then
+                match info.2.findSome? (retrySubmission setup timeouts who event) with
+                | some (price, call) => PMF.pure (.send price call)
+                | none =>
                     (reference who event owner observed active).map fun choice =>
                       let call := canonicalReactiveDecision timeouts (fun _ _ => PMF.pure ∅)
                         who event choice playerView
                       call.transmission.elim .wait (.send (fee who))
-                  else wait
-                else wait
               else wait
+            else wait
+          else wait
 
-/-- At a retry, the submission and fee come from the first ready observation. -/
-theorem request_of_recorded_submission (reference : setup.informationGraph.BehavioralProfile)
+/-- A retry retains its private submission and fee. -/
+theorem request_of_recorded_submission (reference : (Graph).BehavioralProfile)
     (fee : Player → Nat) (who : Player) (info : (game setup timeouts service).InfoState who)
-    (view first : TickLedger.PlayerView Player Builder Watcher (WireBody setup.informationGraph)
-      (PublicView setup.informationGraph) (PlayerView setup.informationGraph))
-    (event : setup.informationGraph.EventId)
-    (price : Nat) (call : WitnessedSubmission setup.informationGraph)
+    (view : LocalView) (event : (Graph).EventId)
+    (price : Nat) (call : WitnessedSubmission Graph)
     (observes : info.1 = some view) (ready : view.publicState.ownTurn? who = some event)
-    (recorded : (info.2.find? fun entry =>
-      entry.1.any fun prior => prior.publicState.ownTurn? who == some event) =
-        some (some first, some (TickLedger.Request.send price call))) :
+    (owned : (Graph).actor? event = some who) (identity : view.privateState.who = who)
+    (active : who ∉ (identity ▸ view.privateState.observation :
+      (Graph).PlayerObservation who).defaulted)
+    (recorded : info.2.findSome? (retrySubmission setup timeouts who event) = some (price, call)) :
     request setup timeouts service reference fee who info = PMF.pure (.send price call) := by
-  simp only [request, observes, ready, recorded]
+  simp only [request, observes, ready, dite_eq_left identity, dite_eq_left owned,
+    dite_eq_left active, recorded]
 
 /-- Compile to a policy on the tick game's actual unrestricted menu. -/
 def compile (intended : Profile setup.intendedModel.behavioralSignature)

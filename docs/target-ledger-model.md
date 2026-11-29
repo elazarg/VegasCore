@@ -93,9 +93,10 @@ used by the proof, including deviations. Each is a distinct obligation.
 The [typed tick compiler](../VegasExperiments/TickLedgerCompiler.lean)
 compiles the sequential source event graph into canonical call validation,
 deadline expiry, and automatic source sampling. It installs local clients
-from an intended behavioral profile. At the first ready observation a
-client draws its move once. Further submissions for that event reuse the
-same private value. The checked admission codec uses ideal opaque
+from an intended behavioral profile. At a ready observation a client draws its move if it has no canonical
+submission to retry. Further attempts reuse the first canonical
+submission. A previous wait, relay or noncanonical request leaves the
+source choice open. The checked admission codec uses ideal opaque
 commitments and issues a readiness credential only at emission. The
 contract accepts only player calls and uses on-chain forfeiture. The
 generic tick model also admits application-defined watcher reports. On
@@ -116,6 +117,12 @@ Previously admitted identifiers have already been published, and a newly
 accepted call must come from the ready event's owner. If the timer stays live
 and the graph is clean, the whole waiting tick keeps the same configuration.
 Invalid traffic can still change the views available at later slots.
+The cutoff also isolates an active owner's block effect from arbitrary
+foreign traffic. A successful call needs its event to have been ready
+when its envelope was issued, and it must still be ready at inclusion.
+Previously spent envelopes cannot be included again. An early raw opening
+can still carry its authentic certificate without a readiness token.
+Recipients can learn that value even though the call cannot execute.
 [Raw acceptance and block handling](../VegasExperiments/TickLedgerSourceSafety.lean)
 · [Ready-owner silence at the cutoff](../VegasExperiments/TickLedgerCanonical.lean)
 · [Clock sweep and continuation](../VegasExperiments/TickLedgerOwnedContinuation.lean).
@@ -188,10 +195,20 @@ payoff coverage for each complete unilateral replacement. The
 uses these facts to certify the actual compiled profile and report its
 readout error. Exact Nash uses zero error in both comparisons. Exact SE
 additionally needs a consistent assessment and continuation optimality
-at its zero-mass sites. The bounded-payoff proof allows an infinite fee
-or body menu. The cutoff readout supplies honest fidelity. Covering
-arbitrary unilateral deviations and constructing the target assessment
-remain open.
+at its zero-mass sites. For countable request menus a common vanishing
+tremble constructs a consistent assessment of the actual compiled
+strategy. At each site its belief supports exactly the histories with the fewest
+choices that had zero probability under the compiled strategy. A bound
+on player moves before settlement keeps the rescaled probability mass
+summable, including on infinite fibers.
+An uncountable menu at a reached decision site rules out full mixing by
+ordinary probability mass functions. The cutoff readout supplies honest
+fidelity. The SE reduction allows pointwise continuation comparisons
+on the supported histories of these beliefs. General unilateral payoff
+coverage and the continuation comparisons at zero-mass sites remain
+open.
+[Bounded Bayes completion](../GameTheoryExtensions/Analysis/Protocol/BoundedBayesCompletion.lean)
+· [Tick assessment](../VegasExperiments/TickLedgerPreservation.lean).
 Existing exact proofs use prior and information hypotheses in addition
 to service guarantees. The one-opportunity branch applies only
 when there is one information-dependent opportunity, including any ability

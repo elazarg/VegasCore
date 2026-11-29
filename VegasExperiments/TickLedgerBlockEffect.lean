@@ -64,10 +64,15 @@ decreasing_by
   exact Nat.lt_succ_of_le (List.length_filter_le _ _)
 
 omit [DecidableEq Player] [DecidableEq Watcher] in
-private theorem applyBlock_filter_app (contract : Contract Player Watcher Input Body App)
+/-- Filtering inert packets preserves the application result while the
+block handler maintains an invariant on its intermediate states. -/
+theorem applyBlock_filter_app (contract : Contract Player Watcher Input Body App)
     (clock : Nat) (app : App) (packets : List Packet)
-    (keep : Packet → Bool)
-    (ignored : ∀ state packet, keep packet = false → contract.accept clock state packet = none) :
+    (keep : Packet → Bool) (valid : App → Prop) (starts : valid app)
+    (stable : ∀ state packet next, valid state →
+      contract.accept clock state packet = some next → valid next)
+    (ignored : ∀ state, valid state → ∀ packet ∈ packets,
+      keep packet = false → contract.accept clock state packet = none) :
     (applyBlock contract clock app packets).1 =
       (applyBlock contract clock app (packets.filter keep)).1 := by
   have appResult (traffic : List Packet) (result : App × List (Receipt Player Watcher)) :
@@ -80,15 +85,28 @@ private theorem applyBlock_filter_app (contract : Contract Player Watcher Input 
     | nil => rfl
     | cons _ _ induction => exact induction _
   simp only [applyBlock, appResult]
-  induction packets generalizing app with
-  | nil => rfl
-  | cons packet tail induction =>
-      cases retained : keep packet
-      · rw [List.filter_cons_of_neg (by simp [retained]), List.foldl_cons,
-          ignored app packet retained, Option.getD_none]
-        exact induction _
-      · rw [List.filter_cons_of_pos retained, List.foldl_cons, List.foldl_cons]
-        exact induction _
+  have filter (traffic : List Packet) (listed : traffic ⊆ packets)
+      (current : App) (validHere : valid current) :
+      (traffic.foldl (fun value packet => (contract.accept clock value packet).getD value)
+        current) =
+      (traffic.filter keep).foldl (fun value packet =>
+        (contract.accept clock value packet).getD value) current := by
+    induction traffic generalizing current with
+    | nil => rfl
+    | cons packet tail induction =>
+        have remaining : tail ⊆ packets := fun other member =>
+          listed (List.mem_cons_of_mem _ member)
+        cases retained : keep packet
+        · rw [List.filter_cons_of_neg (by simp [retained]), List.foldl_cons,
+            ignored current validHere packet (listed (List.mem_cons_self ..)) retained,
+            Option.getD_none]
+          exact induction remaining current validHere
+        · rw [List.filter_cons_of_pos retained, List.foldl_cons, List.foldl_cons]
+          apply induction remaining
+          cases handles : contract.accept clock current packet with
+          | none => exact validHere
+          | some next => exact stable current packet next validHere handles
+  exact filter packets (fun _ member => member) app starts
 
 private theorem fold_deliver_app (state : World) (batch : List (Delivery Player Unit Watcher)) :
     (batch.foldl State.deliver state).app = state.app := by
@@ -251,12 +269,65 @@ theorem cutoff_resolve_single_send
   change (applyBlock contract delivered.clock delivered.app packets).1 = _
   rw [clock, show delivered.app = encoded.1 from
     (fold_deliver_app submitted batch).trans submittedFrame.1]
-  rw [applyBlock_filter_app contract state.clock encoded.1 packets player ?_, exactlyOne]
+  rw [applyBlock_filter_app contract state.clock encoded.1 packets player (fun _ => True)
+    trivial (fun _ _ _ _ _ => trivial) ?_, exactlyOne]
   · rfl
-  · intro app envelope noPlayer
+  · intro app _ envelope _ noPlayer
     cases sender : envelope.sender with
     | inl owner => simp [player, sender] at noPlayer
     | inr watcher => exact watchReject _ _ _ watcher sender
+
+/-- A cutoff block contains only entries admitted during that slot. This
+follows from the spent-ID check and the cutoff service guarantee on all past
+admissions, even when a peer relays an older envelope in this slot. -/
+theorem cutoff_resolve_fresh_packets
+    (close settle capacity : Nat) (release : Option Nat)
+    (gossip : Transport Player Unit Watcher Body)
+    (watch : Watcher → WatcherView Player Unit Watcher Body → PMF Move)
+    (enough : Fintype.card Player + Fintype.card Watcher ≤ capacity)
+    (state closed : World) (trace : (protocol (cutoffService close settle capacity release gossip
+      watch) contract).Trace (some state))
+    (joint : Player → Move)
+    (reached : closed ∈ (resolveSlot (cutoffService close settle capacity release gossip watch)
+      contract state joint).support) :
+    let service := cutoffService close settle capacity release gossip watch
+    ∃ submitted ∈ (service.submit contract.encode state joint).support, ∃ packets,
+      closed.app = (applyBlock contract state.clock submitted.app packets).1 ∧
+        ∀ packet ∈ packets, ∃ entry ∈ submitted.admissions,
+          entry ∉ state.admissions ∧ entry.envelope = packet := by
+  let service := cutoffService close settle capacity release gossip watch
+  obtain ⟨submitted, sent, batch, _, rfl⟩ := cutoff_resolves
+    close settle capacity release gossip watch state closed joint reached
+  let delivered := batch.foldl State.deliver submitted
+  let selected := unspent (delivered.builderView ())
+  let packets := delivered.proposal () capacity selected
+  have auth := authenticated_trace service contract trace state rfl
+  have registered := service.submit_authenticated contract state auth joint submitted sent
+  have routed := registered.fold_deliver batch
+  have frames := service.submit_clock_chain contract state joint submitted sent
+  have drained := cutoff_drained_trace (contract := contract)
+    close settle capacity release gossip watch enough trace state rfl
+  refine ⟨submitted, sent, packets, ?_, ?_⟩
+  · change (applyBlock contract delivered.clock delivered.app packets).1 = _
+    rw [show delivered.clock = state.clock from
+      (fold_deliver_clock submitted batch).trans frames.1,
+      show delivered.app = submitted.app from fold_deliver_app submitted batch]
+  · intro packet included
+    obtain ⟨entry, recorded, same⟩ := routed.inbox (.builder ()) packet
+      (delivered.proposal_mem_local () capacity selected packet included)
+    refine ⟨entry, ?_, ?_, same⟩
+    · rwa [show delivered.admissions = submitted.admissions from fold_deliver_admissions _ _]
+        at recorded
+    · intro old
+      have spent := drained entry old
+      have eligible := (proposal_ids_sublist delivered capacity selected).subset
+        (List.mem_map_of_mem (f := Message.id) included)
+      have unspent : packet.id ∉ (delivered.chain.flatMap Block.transactions).map Message.id :=
+        of_decide_eq_true (List.mem_filter.mp eligible).2
+      apply unspent
+      rw [show delivered.chain = state.chain from
+        (fold_deliver_chain submitted batch).trans frames.2]
+      rwa [← same]
 
 /-- A cutoff block cannot include a call from an owner who sends no new
 envelope. That owner can still relay, and every other player and watcher
@@ -277,11 +348,9 @@ theorem cutoff_resolve_without_sender
       closed.app = (applyBlock contract state.clock submitted.app packets).1 ∧
         ∀ packet ∈ packets, packet.sender ≠ .inl who := by
   let service := cutoffService close settle capacity release gossip watch
-  obtain ⟨submitted, sent, batch, _, rfl⟩ := cutoff_resolves
-    close settle capacity release gossip watch state closed joint reached
-  let delivered := batch.foldl State.deliver submitted
-  let selected := unspent (delivered.builderView ())
-  let packets := delivered.proposal () capacity selected
+  obtain ⟨submitted, sent, packets, applies, fresh⟩ :=
+    cutoff_resolve_fresh_packets contract close settle capacity release gossip watch enough
+      state closed trace joint reached
   let noNew (world : World) :=
     ∀ entry ∈ world.admissions, entry.envelope.sender = .inl who → entry ∈ state.admissions
   have keeps (world : World) (author : Author Player Watcher) (move : Move)
@@ -314,32 +383,10 @@ theorem cutoff_resolve_without_sender
       (fun world watcher move holds => keeps world (.inr watcher) move
         (fun _ _ impossible => by cases impossible) holds)
       state joint (playerRequests _ state (fun _ member _ => member)) submitted sent
-  have auth := authenticated_trace service contract trace state rfl
-  have registered := service.submit_authenticated contract state auth joint submitted sent
-  have routed := registered.fold_deliver batch
-  have frames := service.submit_clock_chain contract state joint submitted sent
-  have drained := cutoff_drained_trace (contract := contract)
-    close settle capacity release gossip watch enough trace state rfl
-  refine ⟨submitted, sent, packets, ?_, ?_⟩
-  · change (applyBlock contract delivered.clock delivered.app packets).1 = _
-    have time : delivered.clock = state.clock :=
-      (fold_deliver_clock submitted batch).trans frames.1
-    rw [time, show delivered.app = submitted.app from fold_deliver_app submitted batch]
-  · intro packet included sender
-    obtain ⟨entry, recorded, same⟩ := routed.inbox (.builder ()) packet
-      (delivered.proposal_mem_local () capacity selected packet included)
-    have origin : entry ∈ submitted.admissions := by
-      rwa [show delivered.admissions = submitted.admissions from fold_deliver_admissions _ _]
-        at recorded
-    have spent := drained entry (priorOnly entry origin (same.symm ▸ sender))
-    have eligible := (proposal_ids_sublist delivered capacity selected).subset
-      (List.mem_map_of_mem (f := Message.id) included)
-    have unspent : packet.id ∉ (delivered.chain.flatMap Block.transactions).map Message.id :=
-      of_decide_eq_true (List.mem_filter.mp eligible).2
-    apply unspent
-    rw [show delivered.chain = state.chain from
-      (fold_deliver_chain submitted batch).trans frames.2]
-    rwa [← same]
+  refine ⟨submitted, sent, packets, applies, ?_⟩
+  intro packet included sender
+  obtain ⟨entry, registered, new, same⟩ := fresh packet included
+  exact new (priorOnly entry registered (same.symm ▸ sender))
 
 /-- An idle player batch leaves the application unchanged at the cutoff.
 Unrelated watcher traffic and late deliveries of spent IDs can still occur. -/
@@ -410,9 +457,10 @@ theorem cutoff_resolve_wait
     exact (of_decide_eq_true (List.mem_filter.mp selectedId).2)
       (chain.symm ▸ spent))
   change (applyBlock contract delivered.clock delivered.app packets).1 = _
-  rw [applyBlock_filter_app contract delivered.clock delivered.app packets player ?_, filtered]
+  rw [applyBlock_filter_app contract delivered.clock delivered.app packets player (fun _ => True)
+    trivial (fun _ _ _ _ _ => trivial) ?_, filtered]
   · exact (fold_deliver_app submitted batch).trans frame.1
-  · intro app envelope noPlayer
+  · intro app _ envelope _ noPlayer
     cases sender : envelope.sender with
     | inl owner => simp [player, sender] at noPlayer
     | inr watcher => exact watchReject _ _ _ watcher sender

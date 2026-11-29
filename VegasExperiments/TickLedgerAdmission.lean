@@ -295,6 +295,44 @@ theorem Service.submit_preserves (valid : World → Prop)
     state joint _ submitted reached
   exact players _ state holds
 
+/-- A newly logged envelope was encoded in a request of this batch. Any
+projection preserved by admission agrees with the batch's initial snapshot. -/
+theorem Service.newAdmission_encoding {Projection : Type}
+    (project : App → Projection)
+    (stable : ∀ app author known input,
+      project (contract.encode app author known input).1 = project app)
+    (state submitted : World) (joint : Player → Move)
+    (reached : submitted ∈ (service.submit contract.encode state joint).support)
+    (entry : Entry) (registered : entry ∈ submitted.admissions)
+    (fresh : entry ∉ state.admissions) :
+    ∃ app author known input,
+      project app = project state.app ∧
+      entry.envelope.sender = author ∧
+      entry.envelope.payload.body = (contract.encode app author known input).2 := by
+  let valid (current : World) := project current.app = project state.app ∧
+    ∀ entry ∈ current.admissions, entry ∉ state.admissions →
+      ∃ app author known input, project app = project state.app ∧
+        entry.envelope.sender = author ∧
+        entry.envelope.payload.body = (contract.encode app author known input).2
+  have maintained : valid submitted := by
+    apply service.submit_preserves contract valid _ state joint
+      ⟨rfl, fun _ member fresh => (fresh member).elim⟩ submitted reached
+    intro current author request prior
+    cases request with
+    | wait => exact prior
+    | relay =>
+        simp only [State.request]
+        split <;> exact prior
+    | send fee input =>
+        refine ⟨(stable _ _ _ _).trans prior.1, ?_⟩
+        intro entry member fresh
+        change entry ∈ current.admissions ++ [_] at member
+        rcases List.mem_append.mp member with priorEntry | freshEntry
+        · exact prior.2 entry priorEntry fresh
+        · obtain rfl := List.mem_singleton.mp freshEntry
+          exact ⟨current.app, author, _, input, prior.1, rfl, rfl⟩
+  exact maintained.2 entry registered fresh
+
 theorem Service.submit_clock_chain (state : World) (joint : Player → Move)
     (submitted : World)
     (reached : submitted ∈ (service.submit contract.encode state joint).support) :

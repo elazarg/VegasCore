@@ -6,6 +6,7 @@ public import VegasExperiments.TickLedgerCompiler
 public import VegasExperiments.TickLedgerPublication
 public import Vegas.Game.FixedExitNash
 public import GameTheoryExtensions.Analysis.Protocol.BoundedSequentialIncentives
+public import GameTheoryExtensions.Analysis.Protocol.BoundedBayesCompletion
 
 @[expose] public section
 
@@ -44,6 +45,25 @@ local notation "memory" => TickLedger.decisionRecall service
   EventGraphRuntime.State.publicView EventGraphRuntime.State.playerView
 local notation "horizon" => TickLedger.bounded service
   (compiledContract (Watcher := Watcher) setup timeouts)
+
+/-- The actual compiled clients admit a consistent assessment on the full
+countable request menu, even with infinite history fibers and fallible service. -/
+theorem compile_consistent_assessment
+    [Countable (TickLedger.Request Player Watcher (WitnessedSubmission setup.informationGraph))] :
+    ∃ assessment : (game setup timeouts service).BehavioralAssessment,
+      assessment.strategy = (strategy) ∧
+      assessment.IsSequentiallyConsistent (memory).decisionInformationAntichain ∧
+      ∀ who site, (assessment.belief who site).support = {history |
+        InformationModel.MinimizesUnsupportedChoices (game setup timeouts service)
+          (strategy) who site history} := by
+  let model := game setup timeouts service
+  let (who : Player) (info : model.InfoState who) : Countable (model.Choice who info) :=
+    inferInstanceAs (Countable { move : Option (TickLedger.Request Player Watcher
+      (WitnessedSubmission setup.informationGraph)) // move ∈ model.menu who info })
+  exact InformationModel.BehavioralAssessment.exists_consistent_completion_of_countable_menus
+    model
+    (strategy) (Fintype.card Player) (fun _ => Finset.card_le_univ _) (horizon)
+    (memory).decisionInformationAntichain
 
 variable {Parameter : Type} (parameter : State L setup.context → Parameter)
   (utility : Parameter × PublicOutcome setup.program → Player → ℝ) (forfeit : ℝ)
@@ -163,6 +183,69 @@ theorem preserves_exactSequential [Finite setup.intendedProtocol.History]
     (fun who => |low who| + |width|) ?_ consistent root unreached, root, law⟩
   intro history who
   exact terminalPayoff_bounded setup parameter utility forfeit low width bounds who (read history)
+
+/-- On a countable menu the compiler supplies the assessment. At zero-mass
+sites it suffices to bound continuation gains on histories minimizing the
+number of unsupported choices under the compiled strategy. -/
+theorem preserves_exactSequential_of_minimal_histories
+    [Finite setup.intendedProtocol.History]
+    [Countable (TickLedger.Request Player Watcher (WitnessedSubmission setup.informationGraph))]
+    (low : Player → ℝ) (width : ℝ)
+    (bounds : ∀ who outcome, low who ≤ payoff outcome who ∧ payoff outcome who ≤ low who + width)
+    (formed : setup.WellFormed) (original : setup.intendedModel.BehavioralAssessment)
+    (sourceSE : setup.IntendedSequentialEquilibrium parameter utility original)
+    (comparison : NashComparison setup timeouts service original.strategy fee
+      parameter utility forfeit 0 0)
+    (unreached : let model := game setup timeouts service
+      let profile := compile setup timeouts service original.strategy fee
+      let run := model.runBehavioralTerminalFrom (horizon).wellFoundedHistories
+      ∀ who (site : model.InformationSite who) (replacement : model.BehavioralPolicy who),
+        model.informationMass profile who site = 0 →
+        ∀ history : model.InformationHistory who site.1,
+          InformationModel.MinimizesUnsupportedChoices model profile who site history →
+          expect (run (Profile.update profile who replacement) history.1)
+              (fun terminal => payoff (read terminal) who) ≤
+            expect (run profile history.1) (fun terminal => payoff (read terminal) who)) :
+    ∃ assessment : (game setup timeouts service).BehavioralAssessment,
+      assessment.strategy = compile setup timeouts service original.strategy fee ∧
+      assessment.IsSequentialEquilibrium
+        (memory).decisionInformationAntichain (horizon).wellFoundedHistories
+        (fun who history => payoff (read history) who) ∧
+      IsNash (target) (euPreference (fun history => payoff (read history))) assessment.strategy ∧
+      (((target).play assessment.strategy).map read) =
+        (((source).play original.strategy).map interpret) := by
+  let model := game setup timeouts service
+  let run := model.runBehavioralTerminalFrom (horizon).wellFoundedHistories
+  obtain ⟨assessment, strategyEq, consistent, supports⟩ :=
+    compile_consistent_assessment setup timeouts service original.strategy fee
+  refine ⟨assessment, strategyEq, preserves_exactSequential setup timeouts service fee
+    parameter utility forfeit low width bounds formed original sourceSE comparison assessment
+    strategyEq consistent ?_⟩
+  rintro who ⟨site, replacement⟩ noReach
+  let value (history : History setup timeouts service) := payoff (read history) who
+  have integrable (law : PMF (History setup timeouts service)) : PayoffIntegrable law value :=
+    payoffIntegrable_of_bounded law value (fun history =>
+      terminalPayoff_bounded setup parameter utility forfeit low width bounds who (read history))
+  let compared := model.assessmentComparison (horizon).wellFoundedHistories id assessment
+    who (site, replacement)
+  apply (compared.holds_iff_of_integrable value (integrable _) (integrable _)).mpr
+  simp only [compared, InformationModel.assessmentComparison_alternative,
+    InformationModel.assessmentComparison_prescribed, PMF.map_id]
+  change expect ((assessment.belief who site).bind fun history =>
+    run (Profile.update (sig := model.behavioralSignature) assessment.strategy who
+      replacement) history.1) value ≤
+    expect ((assessment.belief who site).bind fun history =>
+      run (Profile.update (sig := model.behavioralSignature) assessment.strategy who
+        (assessment.strategy who)) history.1) value
+  rw [Profile.update_eq_self]
+  apply expect_bind_mono_on_support _ _ _ value (integrable _) (integrable _)
+  intro history supported
+  rw [strategyEq]
+  have minimal : InformationModel.MinimizesUnsupportedChoices model
+      (compile setup timeouts service original.strategy fee) who site history := by
+    rw [supports who site] at supported
+    exact supported
+  exact unreached who site replacement (strategyEq ▸ noReach) history minimal
 
 /-- A revised service may change later observations, retries and outcomes.
 Retained one-step mass gives an explicit cost in the compiler comparison. -/
