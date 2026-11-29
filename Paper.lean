@@ -31,6 +31,9 @@ public import Vegas.Examples.OddsEvensFullSource
 public import Vegas.Examples.CommitRevealAuction
 public import Vegas.Examples.ConcurrentRevealOrderDistribution
 public import Vegas.Examples.LateLeak
+public import Vegas.Examples.ArrivalIncentives
+public import GameTheoryExtensions.Analysis.ObservableEnforcement
+public import GameTheoryExtensions.Analysis.Protocol.DisclosureObstruction
 public import Vegas.Game.ObservedComponentEquilibrium
 public import Vegas.Game.ConditionedAssessmentFidelity
 public import Vegas.Examples.BoundedAuctionRoster
@@ -2097,3 +2100,93 @@ theorem Vegas.Paper.lateLeak_sample_result_totalVariation_lower_bound
 end DeferralObstruction
 
 end ConcreteInstances
+
+/-! The service assumptions are not removable. Information that reaches a rival
+before it binds can make the intended law unimplementable; a sound audit deters
+a profitable deviation only through observable evidence outside the uncharged
+set; and a credible disclosure that the recipient can act on defeats sequential
+implementation. -/
+
+section AssumptionNecessity
+
+open GameTheory GameTheory.Math.Probability
+
+/-- If a rival can always bind the opposite of the first bit, no profile realizing
+the fair wager law has Nash error below 26. -/
+theorem Vegas.Paper.actionable_signal_no_fair_implementation
+    (target : GameForm Vegas.Examples.ArrivalIncentives.Player)
+    [Finite target.sig.Outcome] (readout : target.sig.Outcome → Bool × Bool) {error : ℝ}
+    (small : error < 26)
+    (opposite : ∀ profile, (target.play profile).map readout =
+        Vegas.Examples.ArrivalIncentives.fairReadout →
+      ∃ response : target.sig.Strategy Vegas.Examples.OddsEvens.odd,
+        ∀ final ∈ (target.play (Profile.update profile Vegas.Examples.OddsEvens.odd
+            response)).support,
+          (readout final).2 = !(readout final).1) :
+    ¬ ∃ profile, (target.play profile).map readout =
+        Vegas.Examples.ArrivalIncentives.fairReadout ∧
+      IsεNash target
+        (fun final => Vegas.Examples.ArrivalIncentives.bindingPayoff (readout final))
+        error profile :=
+  Vegas.Examples.ArrivalIncentives.no_fair_implementation_of_opposite_response target readout
+    small opposite
+
+/-- info: 'Vegas.Paper.actionable_signal_no_fair_implementation' depends on axioms:
+[propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms Vegas.Paper.actionable_signal_no_fair_implementation
+
+/-- A sound alarm with a finite sanction deters one profitable deviation exactly
+when the deviation's observable law has positive mass outside the uncharged set. -/
+theorem Vegas.Paper.sound_sanction_iff {Outcome Observation : Type*}
+    (prescribed deviating : PMF Outcome) (base : Outcome → ℝ)
+    (observe : Outcome → Observation) (admitted : Set Observation)
+    (prescribedAdmitted : ∀ outcome ∈ prescribed.support, observe outcome ∈ admitted)
+    (prescribedIntegrable : PayoffIntegrable prescribed base)
+    (deviatingIntegrable : PayoffIntegrable deviating base)
+    (profitable : expect prescribed base < expect deviating base) :
+    (∃ (alarm : Observation → PMF Bool) (penalty : ℝ), 0 ≤ penalty ∧
+      (∀ observation ∈ admitted, ((alarm observation) true).toReal = 0) ∧
+      (IncentiveComparison.mk prescribed deviating).Holds
+        (Enforcement.monitoredUtility base observe alarm penalty)) ↔
+      0 < ((deviating.map observe).toOuterMeasure admittedᶜ).toReal :=
+  Enforcement.exists_sound_sanction_iff prescribed deviating base observe admitted
+    prescribedAdmitted prescribedIntegrable deviatingIntegrable profitable
+
+/-- info: 'Vegas.Paper.sound_sanction_iff' depends on axioms:
+[propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms Vegas.Paper.sound_sanction_iff
+
+open GameTheory.Protocol GameTheory.Protocol.InformationModel in
+/-- With a shared payoff, if a sender can always bring an informed recipient to a
+decision guaranteeing more than the intended expected payoff, no sequential
+equilibrium implements the intended law. -/
+theorem Vegas.Paper.disclosure_no_sequential_implementation
+    {Player : Type*} [DecidableEq Player] {E : ExecutionProtocol Player} [E.FiniteMovers]
+    (M : InformationModel E)
+    {Outcome : Type*} [Finite Outcome] (readout : E.History → Outcome)
+    (utility : Outcome → ℝ) (bound : ℝ) (bounded : ∀ result, |utility result| ≤ bound)
+    (memory : M.DecisionRecall) {fuel : Nat} (horizon : E.BoundedHorizon fuel)
+    (sender recipient : Player) (distinct : recipient ≠ sender)
+    (intended : PMF Outcome) (reward : ℝ) (advantage : expect intended utility < reward)
+    (beforeReply : Nat)
+    (disclose : ∀ profile : Profile M.behavioralSignature,
+      ∃ replacement : M.BehavioralPolicy sender,
+        ∀ history ∈ PMF.support (M.runBehavioral (Profile.update profile sender replacement)
+            beforeReply),
+          ∃ site : M.InformationSite recipient,
+            M.infoOf recipient history.trace = site.1 ∧
+            Nonempty (ObservedPayoffChoice M horizon.wellFoundedHistories (utility ∘ readout)
+              reward recipient site)) :
+    IsEmpty (M.SequentialImplementation horizon.wellFoundedHistories readout memory
+      (fun result _ => utility result) intended) :=
+  M.no_sequential_implementation_of_disclosure readout utility bound bounded memory horizon
+    sender recipient distinct intended reward advantage beforeReply disclose
+
+/-- info: 'Vegas.Paper.disclosure_no_sequential_implementation' depends on axioms:
+[propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms Vegas.Paper.disclosure_no_sequential_implementation
+
+end AssumptionNecessity

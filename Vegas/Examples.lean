@@ -2,6 +2,7 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
+public import Vegas.Examples.ArrivalIncentives
 public import Vegas.Examples.BoundedPaymentAuction
 public import Vegas.Examples.BoundedPrivateValueAuction
 public import Vegas.Examples.BoundedPrivateAuctionConditions
