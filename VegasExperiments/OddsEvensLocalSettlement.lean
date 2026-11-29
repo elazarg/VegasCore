@@ -16,7 +16,7 @@ namespace VegasExperiments.OddsEvensLocalSettlement
 open Vegas Vegas.Examples Vegas.SourceProgram Interaction
   GameTheory GameTheory.Protocol GameTheory.Math.Probability
 
-open OddsEvensTimed (PlayerDelay app scheduler menu specification routedDelivery
+open OddsEvensTimed (PlayerDelay app scheduler menu specification routedDriver
   routed_step_agreement)
 open OddsEvensBlockService (initial horizon)
 
@@ -32,9 +32,9 @@ theorem deposit_eq (delay : PlayerDelay) (who : OddsEvens.Player) :
 variable (delay : PlayerDelay) (route : OddsEvens.Player → (app delay).TrafficRecord → Nat)
   (sameBlock : ∀ who record, route who record = 0 ↔ delay who record.envelope = 0)
 
-local notation "delivery" => routedDelivery delay route
+local notation "driver" => routedDriver delay route
 local notation "agree" => routed_step_agreement delay route sameBlock
-local notation "model" => TimedRuntime.information (app delay) (delivery) initial horizon
+local notation "model" => TimedRuntime.information (app delay) (driver) initial horizon
   (scheduler delay) (menu delay)
 local notation "fuel" => (2 * horizon + 1)
 
@@ -52,9 +52,9 @@ theorem preserves
       (fun _ => ()) OddsEvens.sourceUtility intended) :
     ∃ target : (model).BehavioralAssessment,
       target.IsSequentialEquilibrium
-        (TimedRuntime.decisionRecall_of_step_agreement (app delay) (delivery) initial horizon
+        (TimedRuntime.decisionRecall_of_step_agreement (app delay) (driver) initial horizon
           (scheduler delay) (menu delay) (agree)).decisionInformationAntichain
-        (TimedRuntime.bounded_of_step_agreement (app delay) (delivery) initial horizon
+        (TimedRuntime.bounded_of_step_agreement (app delay) (driver) initial horizon
           (scheduler delay) (menu delay) (agree)).wellFoundedHistories
         (fun who history => (payoff) who history.state) ∧
       IsNash ((model).toBehavioralGameForm fuel)
@@ -65,7 +65,7 @@ theorem preserves
           (instructionCount OddsEvens.setup.program + 1)).map
           (intendedReadoutExclusion OddsEvens.setup (fun _ => ()) OddsEvens.sourceUtility
             (fun _ => 0)) :=
-  AuditedTimedCompilation.preserves (specification delay) window (delivery) (agree)
+  AuditedTimedCompilation.preserves (specification delay) window (driver) (agree)
     intended sourceEquilibrium
 
 /-- A recipient's delayed route takes one tick in even emission blocks
@@ -86,7 +86,7 @@ variable (delay : PlayerDelay)
 
 local notation "settlement" => LocalCountSettlement.Window.oneTick OddsEvens.compiled
   (fun _ => [1, 2])
-local notation "alternating" => routedDelivery delay (alternatingRoute delay)
+local notation "alternating" => routedDriver delay (alternatingRoute delay)
 local notation "alternating_agree" => routed_step_agreement delay (alternatingRoute delay)
   (alternating_sameBlock delay)
 local notation "actual" => TimedRuntime.information (app delay) (alternating) initial horizon

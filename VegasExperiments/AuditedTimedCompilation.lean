@@ -213,19 +213,19 @@ theorem NativeCompilation.clients_sequentiallyRational
       congrFun (result.compilation.clients_strategy other) ((rawGame).infoOf other history.trace))
     (payoff spec window) rational who site alternative covered
 
-variable (delivery : TimedRuntime.Delivery (application setup timeouts leaks))
+variable (driver : TimedRuntime.Driver (application setup timeouts leaks))
   (agrees : ∀ {state : (application setup timeouts leaks).ProtocolState},
     ((application setup timeouts leaks).protocol (initialDistribution setup) horizon
       scheduler).Trace state →
     ∀ joint : Player → Option (application setup timeouts leaks).Action,
       (application setup timeouts leaks).transition (initialDistribution setup) horizon
         scheduler state joint =
-      TimedRuntime.transition (application setup timeouts leaks) delivery
+      TimedRuntime.transition (application setup timeouts leaks) driver
         (initialDistribution setup) horizon scheduler state joint)
 
-local notation "timed" => TimedRuntime.menuProtocol (nativeApp) delivery initial horizon scheduler
+local notation "timed" => TimedRuntime.menuProtocol (nativeApp) driver initial horizon scheduler
   (menu)
-local notation "model" => TimedRuntime.information (nativeApp) delivery initial horizon scheduler
+local notation "model" => TimedRuntime.information (nativeApp) driver initial horizon scheduler
   (menu)
 
 include agrees in
@@ -237,7 +237,7 @@ theorem localAudit_eq_reference (history : (timed).History) :
         (LocalCountSettlement.referenceService (graph := setup.informationGraph)).sample
         ((nativeApp).stateTraffic history.state) := by
   have reference : ((menu).protocol initial horizon scheduler).Trace history.state :=
-    TimedRuntime.recoverTrace (nativeApp) delivery initial horizon scheduler
+    TimedRuntime.recoverTrace (nativeApp) driver initial horizon scheduler
       (fun {_} prior joint => agrees prior joint) (menu) history.trace
   exact localAudit_eq_on_trace window ((menu).toRawTrace initial horizon scheduler reference)
 
@@ -245,14 +245,14 @@ include agrees in
 private theorem payoff_eq_reference (history : (timed).History) (who : Player) :
     payoff spec window who history.state = (certainSpec spec).payoff who history.state := by
   simp only [payoff, ClientSpec.payoff, TerminalAudit.utility, TerminalAudit.charge, id_eq,
-    localAudit_eq_reference window delivery agrees history]
+    localAudit_eq_reference window driver agrees history]
   rfl
 
 include agrees in
 private theorem observation_eq_reference (history : (timed).History) :
     observation spec window history.state = (certainSpec spec).observation history.state := by
   simp only [observation, ClientSpec.observation, ClientSpec.settlement, TerminalAudit.settlement,
-    id_eq, localAudit_eq_reference window delivery agrees history]
+    id_eq, localAudit_eq_reference window driver agrees history]
   rfl
 
 include agrees in
@@ -264,12 +264,12 @@ theorem settled_law_eq_reference
       observation spec window history.state) =
       (((menu).information initial horizon scheduler).runBehavioral profile fuel).bind
         (fun history => (certainSpec spec).observation history.state) := by
-  simp only [observation_eq_reference spec window delivery agrees]
+  simp only [observation_eq_reference spec window driver agrees]
   calc
     _ = (((model).runBehavioral profile fuel).map History.state).bind
           (certainSpec spec).observation := (PMF.bind_map _ _ _).symm
     _ = _ := by
-      rw [TimedRuntime.run_state_eq_of_step_agreement (nativeApp) delivery initial horizon
+      rw [TimedRuntime.run_state_eq_of_step_agreement (nativeApp) driver initial horizon
         scheduler (menu) agrees, PMF.bind_map]
       rfl
 
@@ -287,9 +287,9 @@ theorem isεNash_iff_reference (epsilon : ℝ)
       (fun (history : (timed).History) who => payoff spec window who history.state) =
         (fun history who => (certainSpec spec).payoff who history.state) :=
     funext fun history => funext fun who =>
-      payoff_eq_reference spec window delivery agrees history who
+      payoff_eq_reference spec window driver agrees history who
   rw [same]
-  exact TimedRuntime.isεNash_iff_of_step_agreement (nativeApp) delivery initial horizon
+  exact TimedRuntime.isεNash_iff_of_step_agreement (nativeApp) driver initial horizon
     scheduler (menu) agrees (fun state who => (certainSpec spec).payoff who state) fuel
     epsilon profile
 
@@ -301,9 +301,9 @@ theorem preserves
     (sourceEquilibrium : setup.IntendedSequentialEquilibrium parameter utility intended) :
     ∃ target : (model).BehavioralAssessment,
       target.IsSequentialEquilibrium
-        (TimedRuntime.decisionRecall_of_step_agreement (nativeApp) delivery initial horizon
+        (TimedRuntime.decisionRecall_of_step_agreement (nativeApp) driver initial horizon
           scheduler (menu) agrees).decisionInformationAntichain
-        (TimedRuntime.bounded_of_step_agreement (nativeApp) delivery initial horizon
+        (TimedRuntime.bounded_of_step_agreement (nativeApp) driver initial horizon
           scheduler (menu) agrees).wellFoundedHistories
         (fun who history => payoff spec window who history.state) ∧
       IsNash ((model).toBehavioralGameForm fuel)
@@ -319,20 +319,20 @@ theorem preserves
   obtain ⟨reference⟩ :=
     intended_raw_sequentialEquilibrium_preserved (certainSpec spec) intended sourceEquilibrium
   obtain ⟨target, equilibrium, stateLaw⟩ :=
-    TimedRuntime.sequentialEquilibrium_of_step_agreement (nativeApp) delivery initial horizon
+    TimedRuntime.sequentialEquilibrium_of_step_agreement (nativeApp) driver initial horizon
       scheduler (menu) agrees (fun state who => (certainSpec spec).payoff who state)
       reference.assessment reference.equilibrium
-  let _ := TimedRuntime.finiteHistory_of_step_agreement (nativeApp) delivery initial horizon
+  let _ := TimedRuntime.finiteHistory_of_step_agreement (nativeApp) driver initial horizon
     scheduler (menu) agrees
-  let targetRecall := TimedRuntime.decisionRecall_of_step_agreement (nativeApp) delivery initial
+  let targetRecall := TimedRuntime.decisionRecall_of_step_agreement (nativeApp) driver initial
     horizon scheduler (menu) agrees
-  let bounded := TimedRuntime.bounded_of_step_agreement (nativeApp) delivery initial horizon
+  let bounded := TimedRuntime.bounded_of_step_agreement (nativeApp) driver initial horizon
     scheduler (menu) agrees
   have same :
       (fun who (history : (timed).History) => payoff spec window who history.state) =
         (fun who history => (certainSpec spec).payoff who history.state) :=
     funext fun who => funext fun history =>
-      payoff_eq_reference spec window delivery agrees history who
+      payoff_eq_reference spec window driver agrees history who
   have localEquilibrium : target.IsSequentialEquilibrium targetRecall.decisionInformationAntichain
       bounded.wellFoundedHistories
       (fun who (history : (timed).History) => payoff spec window who history.state) :=
@@ -344,7 +344,7 @@ theorem preserves
   have nash := ((target.isSequentialEquilibriumFor_iff_nash_and_unreached (model)
     targetRecall bounded value).mp truncated).2.1
   refine ⟨target, localEquilibrium, nash, ?_⟩
-  simp only [observation_eq_reference spec window delivery agrees]
+  simp only [observation_eq_reference spec window driver agrees]
   calc
     _ = (((model).runBehavioral target.strategy fuel).map History.state).bind
           (certainSpec spec).observation := (PMF.bind_map _ _ _).symm

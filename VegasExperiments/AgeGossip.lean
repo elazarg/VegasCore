@@ -77,11 +77,15 @@ abbrev fixedDelay (delay : Player → Message Player Payload → Nat) :
 
 /-- Transport can measure time by service event order, including between
 decisions at the same ledger clock. Positions stay internal to delivery. -/
-def onServiceOrder (observe : MessageNetwork.ObservationRule Player Payload) :
-    MessageNetwork.ObservationRule Player Payload := fun who context =>
-  observe who { context with
+def serviceOrderContext (context : MessageNetwork.ObservationContext Player Payload) :
+    MessageNetwork.ObservationContext Player Payload :=
+  { context with
     clock := context.history.length
     history := context.history.mapIdx fun index snapshot => (index, snapshot.2) }
+
+def onServiceOrder (observe : MessageNetwork.ObservationRule Player Payload) :
+    MessageNetwork.ObservationRule Player Payload := fun who context =>
+  observe who (serviceOrderContext context)
 
 instance (observe : MessageNetwork.ObservationRule Player Payload) [observe.FiniteSupport] :
     (onServiceOrder observe).FiniteSupport where
@@ -106,6 +110,6 @@ theorem ordered_delivery_at_same_clock (recipient : Player) (packet : Message Pl
     observe recipient ⟨[packet], [packet], clock, [(clock, 0)]⟩ = PMF.pure ∅ ∧
     observe recipient ⟨[packet], [packet], clock, [(clock, 0), (clock, 1)]⟩ =
       PMF.pure {packet.id} := by
-  simp [onServiceOrder, fixedDelay, scheduled, emittedAt, List.idxOf?_cons]
+  simp [onServiceOrder, serviceOrderContext, fixedDelay, scheduled, emittedAt, List.idxOf?_cons]
 
 end VegasExperiments.AgeGossip

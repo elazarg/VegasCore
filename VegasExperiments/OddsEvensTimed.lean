@@ -47,13 +47,22 @@ def routedDelivery (delay : PlayerDelay)
 def delivery (delay : PlayerDelay) : TimedRuntime.Delivery (app delay) :=
   routedDelivery delay (fun who record => delay who record.envelope)
 
+abbrev routedDriver (delay : PlayerDelay)
+    (route : OddsEvens.Player → (app delay).TrafficRecord → Nat) :=
+  TimedRuntime.drive (app delay) (scheduler delay)
+    (TimedRuntime.environmentStep (app delay) (routedDelivery delay route))
+
+abbrev driver (delay : PlayerDelay) :=
+  TimedRuntime.drive (app delay) (scheduler delay)
+    (TimedRuntime.environmentStep (app delay) (delivery delay))
+
 abbrev protocol (delay : PlayerDelay) :=
-  TimedRuntime.protocol (app delay) (delivery delay) initial horizon (scheduler delay)
+  TimedRuntime.protocol (app delay) (driver delay) initial horizon (scheduler delay)
 
 abbrev menu (delay : PlayerDelay) := OddsEvens.bounds.rawMenu timeouts (referenceSamples delay)
 
 abbrev game (delay : PlayerDelay) :=
-  TimedRuntime.information (app delay) (delivery delay) initial horizon (scheduler delay)
+  TimedRuntime.information (app delay) (driver delay) initial horizon (scheduler delay)
     (menu delay)
 
 /-- The clocked player observation and the predicted sample induce equal
@@ -65,10 +74,10 @@ theorem routed_step_agreement (delay : PlayerDelay)
     (trace : ((app delay).protocol initial horizon (scheduler delay)).Trace state)
     (joint : OddsEvens.Player → Option (app delay).Action) :
     (app delay).transition initial horizon (scheduler delay) state joint =
-      TimedRuntime.transition (app delay) (routedDelivery delay route)
+      TimedRuntime.transition (app delay) (routedDriver delay route)
         initial horizon (scheduler delay) state joint := by
   apply TimedRuntime.transition_eq_of_activation_agreement (app delay)
-    (routedDelivery delay route) initial horizon (scheduler delay) _ trace joint
+    initial horizon (scheduler delay) (routedDelivery delay route) _ trace joint
   intro control prior who chosen
   have initialEq : initial = PeriodicService.initial OddsEvens.compiled (referenceSamples delay)
       (OddsEvens.setup.initialDistribution.map OddsEvens.setup.eventInputs) :=
@@ -88,14 +97,14 @@ theorem step_agreement (delay : PlayerDelay) {state : (app delay).ProtocolState}
     (trace : ((app delay).protocol initial horizon (scheduler delay)).Trace state)
     (joint : OddsEvens.Player → Option (app delay).Action) :
     (app delay).transition initial horizon (scheduler delay) state joint =
-      TimedRuntime.transition (app delay) (delivery delay) initial horizon (scheduler delay)
+      TimedRuntime.transition (app delay) (driver delay) initial horizon (scheduler delay)
         state joint :=
   routed_step_agreement delay _ (fun _ _ => Iff.rfl) trace joint
 
 private def referenceTrace (delay : PlayerDelay) {state}
     (trace : (protocol delay).Trace state) :
     ((app delay).protocol initial horizon (scheduler delay)).Trace state :=
-  TimedRuntime.recoverRawTrace (app delay) (delivery delay) initial horizon (scheduler delay)
+  TimedRuntime.recoverRawTrace (app delay) (driver delay) initial horizon (scheduler delay)
     (step_agreement delay) trace
 
 /-- These service guarantees hold on the actual clocked histories. -/
@@ -144,13 +153,13 @@ abbrev specification (delay : PlayerDelay) :=
   OddsEvensBlockService.specification (referenceSamples delay)
 
 theorem bounded (delay : PlayerDelay) :
-    (TimedRuntime.menuProtocol (app delay) (delivery delay) initial horizon (scheduler delay)
+    (TimedRuntime.menuProtocol (app delay) (driver delay) initial horizon (scheduler delay)
       (menu delay)).BoundedHorizon (2 * horizon + 1) :=
-  TimedRuntime.bounded_of_step_agreement (app delay) (delivery delay) initial horizon
+  TimedRuntime.bounded_of_step_agreement (app delay) (driver delay) initial horizon
     (scheduler delay) (menu delay) (step_agreement delay)
 
 theorem decisionRecall (delay : PlayerDelay) : (game delay).DecisionRecall :=
-  TimedRuntime.decisionRecall_of_step_agreement (app delay) (delivery delay)
+  TimedRuntime.decisionRecall_of_step_agreement (app delay) (driver delay)
     initial horizon (scheduler delay) (menu delay) (step_agreement delay)
 
 /-- In the actual timed game, the intended fair assessment has a sequential
@@ -170,13 +179,13 @@ theorem fair_equilibrium (delay : PlayerDelay) :
   classical
   obtain ⟨base⟩ := OddsEvensBlockService.fair_compilation (referenceSamples delay)
   obtain ⟨target, equilibrium, stateLaw⟩ :=
-    TimedRuntime.sequentialEquilibrium_of_step_agreement (app delay) (delivery delay)
+    TimedRuntime.sequentialEquilibrium_of_step_agreement (app delay) (driver delay)
       initial horizon (scheduler delay) (menu delay) (step_agreement delay)
       (fun state who => (specification delay).payoff who state) base.assessment base.equilibrium
-  let _ := TimedRuntime.finiteHistory_of_step_agreement (app delay) (delivery delay)
+  let _ := TimedRuntime.finiteHistory_of_step_agreement (app delay) (driver delay)
     initial horizon (scheduler delay) (menu delay) (step_agreement delay)
   let payoff :
-      (TimedRuntime.menuProtocol (app delay) (delivery delay) initial horizon (scheduler delay)
+      (TimedRuntime.menuProtocol (app delay) (driver delay) initial horizon (scheduler delay)
         (menu delay)).History → OddsEvens.Player → ℝ :=
     fun history who => (specification delay).payoff who history.state
   have truncated := (target.isSequentialEquilibrium_iff_truncated_of_bounded (game delay)

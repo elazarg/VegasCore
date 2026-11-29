@@ -6,6 +6,8 @@ public import VegasExperiments.TimedRuntime
 public import VegasExperiments.TimedInformation
 public import VegasExperiments.TimedStepAgreement
 public import VegasExperiments.TimedEquilibrium
+public import VegasExperiments.TimedClientExecution
+public import VegasExperiments.TimedRawPolicy
 public import VegasExperiments.BlockPendingAge
 public import VegasExperiments.OddsEvensBlockService
 public import VegasExperiments.OddsEvensTimed
@@ -19,6 +21,11 @@ public import VegasExperiments.RetainedQueueCompiler
 public import VegasExperiments.TimedRetainedQueue
 public import VegasExperiments.OrderedLedgerTransport
 public import VegasExperiments.OrderedLedgerImplementation
+public import VegasExperiments.OrderedLedgerLane
+public import VegasExperiments.OrderedLedgerRuntime
+public import VegasExperiments.OrderedLedgerCompiler
+public import VegasExperiments.OrderedLedgerNash
+public import VegasExperiments.OrderedLedgerExamples
 public import VegasExperiments.BackendComparison
 public import VegasExperiments.OddsEvensRetainedQueue
 public import VegasExperiments.RetainedQueueWitness

@@ -8,7 +8,54 @@ deliveries. The prototype can record a read of the local view as a peek.
 Retained queues and reserved builder lanes give one way to implement a
 protected inclusion service.
 
-## Checked compiler target
+## Ordered compiler target
+
+The [ordered compiler](../VegasExperiments/OrderedLedgerCompiler.lean)
+takes a typed source program, its intended sequential assessment, and
+the source, prior, and service certificates. Its output contains an
+assessment over the full bounded raw menu, decoded clients, sequential
+equilibrium, Nash, and the exact initialized joint typed and settled cash
+law. The [two consumers](../VegasExperiments/OrderedLedgerExamples.lean)
+instantiate this entry point for Odds–Evens with repeated decisions and
+for the two-player auction with an arbitrary joint prior and one decision
+opportunity per event.
+
+The ordered [forfeit compiler](../VegasExperiments/OrderedLedgerNash.lean)
+accepts an intended approximate Nash profile directly. Under a forfeit
+covering the payoff spread, it preserves the same Nash error against all
+native policies and retains the exact typed and payoff law. It uses the
+same local driver with forfeiture as its enforcement mechanism.
+
+The [ordered driver](../VegasExperiments/OrderedLedgerRuntime.lean)
+replays player receipts through the transport at reads. At a protected
+cutoff it delivers the reserved event and owner batch, gives the builder
+its local inbox and ledger, and passes the packet actually published by
+that builder to the contract. It can leave other pending packets outside
+the builder's view. An honest or deviating call that qualifies as a timely
+conforming sole submission settles with its accepting receipt when its
+event completes, even if a rival sees it before that cutoff.
+
+The player route takes the recipient, authenticated packet identity and
+admission order. It may give different delay by recipient and order, or
+omit a player delivery. The input type has no envelope body. The builder
+route uses the registered event and owner address. An emission's presence
+or order can still be informative, and eligibility for preservation is
+subject to the compiler's source abstraction and prior conditions. The
+settlement window separately bounds delivery to the watcher and subsequent
+report delivery.
+
+The current game schedules bounded opportunities to send or wait. Within
+a service boundary the ordered transport and the local cutoff are executed
+as a batch. The proof derives the boundary projection on every legal raw
+prefix from authenticated identities, the actual ordered arrivals, and
+the local publication rule. It compares to an abstract service with this
+same metadata-dependent route, so each chosen route gets its own game and
+beliefs. The source compiler's callers supply no transition-agreement
+premise. This transfer covers the protected implementation. Optional
+actions inside a delivery batch or missed protected cutoffs need their
+own deviation and belief arguments.
+
+## Reactive gossip compiler
 
 The [public gossip compiler](../VegasExperiments/GossipLedgerCompiler.lean)
 accepts any typed source and intended sequential equilibrium that meets
@@ -348,10 +395,11 @@ changes the class and can change the answer.
 Repeated opportunities, correlated priors and strategic relay effects
 must be reflected in the target's legal deviations and beliefs. The
 single-opportunity and independent-prior conditions are sufficient branches
-of the existing compiler proof. A violation of either branch alone supplies
-no universal impossibility theorem. A timing or relay restriction needs a
+of the compiler proof. A violation of either branch alone supplies no
+universal impossibility theorem. A timing or relay restriction needs a
 simulation, a gain bound, or a witness of a profitable action such as the
-actionable arrival result above. The exact compiler for the finite
-public-window service is checked. A full ordered target with voluntary
-requests, actual builder selection, and local settlement still needs its
-typed compiler and incentive certificates.
+actionable arrival result above. The ordered compiler realizes the exact
+protected service under bounded decision opportunities. A public gossip
+target with possible omissions can use approximate Nash transfer if it
+bounds the additional gain of every unilateral deviation. The drop rate
+alone does not give that comparison or an SE result at rare decisions.

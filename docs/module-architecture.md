@@ -151,6 +151,11 @@ own behavior. It composes across different legal action and history types.
 uses the target's order law to rule out a required publication when every
 client policy has a supported trace missing delivery or selection at every
 usable cutoff.
+[OrderedLedgerCompiler](../VegasExperiments/OrderedLedgerCompiler.lean)
+compiles typed source assessments to a driver that executes the reserved
+deliveries and local builder cutoff. It derives the abstraction at
+strategic boundaries on raw traces and certifies the law of its decoded
+clients via [TimedClientExecution](../VegasExperiments/TimedClientExecution.lean).
 [CompilerCorrectness](../Vegas/Game/CompilerCorrectness.lean)
 realizes the law with bounded-menu clients under the supplied value-coverage
 and capacity interfaces. For the normalized profile, its bounded-menu run

@@ -101,8 +101,11 @@ variable (calendar : RetainedQueueBackend.Calendar graph)
 local notation "horizon" => RetainedQueueBackend.horizon graph calendar
 local notation "builder" => RetainedQueueBackend.scheduler graph calendar
   (observationEnvelope graph)
+local notation "driver" => TimedRuntime.drive (physical) (builder)
+  (TimedRuntime.environmentStep (physical) network)
 local notation "baseKernel" => ReactiveApplication.transition (physical) initial horizon (builder)
-local notation "timedKernel" => TimedRuntime.transition (physical) network initial horizon (builder)
+local notation "timedKernel" => TimedRuntime.transition (physical) (driver)
+  initial horizon (builder)
 
 /-- Realized timed transitions lie in the support of the existing scheduler
 with arbitrary pending samples. -/
@@ -120,6 +123,8 @@ theorem transition_support (state : (physical).ProtocolState)
       | zero => exact subset_rfl
       | succ remaining =>
         intro next reached
+        simp only [TimedRuntime.transition, TimedRuntime.drive, PMF.map_bind, PMF.map_comp,
+          Function.comp_def] at reached
         obtain ⟨command, picked, moved⟩ := (PMF.mem_support_bind_iff _ _ _).mp reached
         obtain ⟨movement, arrived, rfl⟩ := (PMF.mem_support_map_iff _ _ _).mp moved
         apply (PMF.mem_support_bind_iff _ _ _).mpr
@@ -137,10 +142,10 @@ theorem transition_support (state : (physical).ProtocolState)
           rw [mem_support_uniformOn_iff, Finset.mem_powerset]
           exact Finset.inter_subset_right
 
-abbrev protocol := TimedRuntime.protocol (physical) network initial horizon (builder)
+abbrev protocol := TimedRuntime.protocol (physical) (driver) initial horizon (builder)
 
 abbrev information (menu : (physical).ResponseMenu) :=
-  TimedRuntime.information (physical) network initial horizon (builder) menu
+  TimedRuntime.information (physical) (driver) initial horizon (builder) menu
 
 /-- Every timed raw prefix is legal in the service's support envelope,
 with the same execution and actions. -/
@@ -153,19 +158,19 @@ def referenceTrace : ∀ {state}, (protocol graph calendar initial network).Trac
 
 theorem decisionRecall (menu : (physical).ResponseMenu) :
     (information graph calendar initial network menu).DecisionRecall :=
-  TimedRuntime.decisionRecall (physical) network initial horizon (builder) menu
+  TimedRuntime.decisionRecall (physical) (driver) initial horizon (builder) menu
     (fun {_} _ joint => transition_support graph calendar initial network _ joint)
 
 theorem bounded (menu : (physical).ResponseMenu) :
-    (TimedRuntime.menuProtocol (physical) network initial horizon (builder) menu).BoundedHorizon
+    (TimedRuntime.menuProtocol (physical) (driver) initial horizon (builder) menu).BoundedHorizon
       (2 * horizon + 1) :=
-  TimedRuntime.bounded (physical) network initial horizon (builder) menu
+  TimedRuntime.bounded (physical) (driver) initial horizon (builder) menu
     (fun {_} _ joint => transition_support graph calendar initial network _ joint)
 
 theorem finiteHistory (menu : (physical).ResponseMenu)
     [Finite (menu.protocol initial horizon (builder)).History] :
-    Finite (TimedRuntime.menuProtocol (physical) network initial horizon (builder) menu).History :=
-  TimedRuntime.finiteHistory (physical) network initial horizon (builder) menu
+    Finite (TimedRuntime.menuProtocol (physical) (driver) initial horizon (builder) menu).History :=
+  TimedRuntime.finiteHistory (physical) (driver) initial horizon (builder) menu
     (fun {_} _ joint => transition_support graph calendar initial network _ joint)
 
 theorem protected_service (controls : AsyncContract (rosterTimeouts graph)

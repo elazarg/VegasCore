@@ -28,7 +28,6 @@ structure Delivery where
     fun _ _ _ => some 0
 
 variable (delivery : Delivery app)
-  (initial : PMF app.State) (horizon : Nat) (scheduler : app.Scheduler)
 
 def Delivery.releaseAt (execution : app.Execution) (who : Player) : Option Nat :=
   delivery.release who (execution.environmentRecall.map (fun entry =>
@@ -77,33 +76,45 @@ def environmentStep (execution : app.Execution) : app.Command → PMF app.Execut
   | .include id => execution.environmentStep app (.include id)
   | .application command => execution.environmentStep app (.application command)
 
-def transition : app.ProtocolState → (Player → Option app.Action) → PMF app.ProtocolState
-  | none, joint => app.transition initial horizon scheduler none joint
-  | some control, joint =>
+/-- The service chooses a command and executes it before the next client
+boundary. A driver can run transport and builder steps in their own order. -/
+abbrev Driver := app.Execution → PMF (app.Command × app.Execution)
+
+/-- Run an external scheduler followed by a specified environment action. -/
+def drive (scheduler : app.Scheduler) (step : app.Execution → app.Command → PMF app.Execution) :
+    Driver app := fun execution =>
+  (scheduler execution.environmentRecall (execution.observeEnvironment app)).bind fun command =>
+    (step execution command).map (Prod.mk command)
+
+variable (driver : Driver app) (initial : PMF app.State) (horizon : Nat)
+  (scheduler : app.Scheduler)
+
+def transition (state : app.ProtocolState) (joint : Player → Option app.Action) :
+    PMF app.ProtocolState :=
+  match state with
+  | none => app.transition initial horizon scheduler none joint
+  | some control =>
       match control.actor with
       | some _ => app.transition initial horizon scheduler (some control) joint
       | none =>
           match control.remaining with
           | 0 => app.transition initial horizon scheduler (some control) joint
-          | remaining + 1 =>
-              (scheduler control.execution.environmentRecall
-                (control.execution.observeEnvironment app)).bind fun command =>
-                  (environmentStep app delivery control.execution command).map fun next =>
-                    some ⟨remaining, command.actor? app, next⟩
+          | remaining + 1 => (driver control.execution).map fun (command, next) =>
+              some ⟨remaining, command.actor? app, next⟩
 
 /-- An independent raw protocol with timed arrivals on every actual callback. -/
 def protocol : ExecutionProtocol Player :=
   { app.protocol initial horizon scheduler with
-    step := fun state joint => transition app delivery initial horizon scheduler state joint.1 }
+    step := fun state joint => transition app driver initial horizon scheduler state joint.1 }
 
 /-- The finite-menu game retains the same response syntax and admissibility,
 with the timed kernel governing actual execution. -/
 def menuProtocol (menu : app.ResponseMenu) : ExecutionProtocol Player :=
   { menu.protocol initial horizon scheduler with
-    step := fun state joint => transition app delivery initial horizon scheduler state joint.1 }
+    step := fun state joint => transition app driver initial horizon scheduler state joint.1 }
 
 def signals (menu : app.ResponseMenu) :
-    InfoSignals (menuProtocol app delivery initial horizon scheduler menu) where
+    InfoSignals (menuProtocol app driver initial horizon scheduler menu) where
   PublicSignal := Unit
   PrivateSignal _ := app.Info
   initialPublic := ()
@@ -115,19 +126,19 @@ def signals (menu : app.ResponseMenu) :
   pushInfo _ _ _ view _ := view
 
 theorem infoOf (menu : app.ResponseMenu) (who : Player) :
-    ∀ {state} (trace : (menuProtocol app delivery initial horizon scheduler menu).Trace state),
-      (signals app delivery initial horizon scheduler menu).infoOf who trace =
+    ∀ {state} (trace : (menuProtocol app driver initial horizon scheduler menu).Trace state),
+      (signals app driver initial horizon scheduler menu).infoOf who trace =
         app.observe who state
   | _, .start => rfl
   | _, .extend _ _ _ _ => rfl
 
 def information (menu : app.ResponseMenu) :
-    InformationModel (menuProtocol app delivery initial horizon scheduler menu) where
-  toInfoSignals := signals app delivery initial horizon scheduler menu
+    InformationModel (menuProtocol app driver initial horizon scheduler menu) where
+  toInfoSignals := signals app driver initial horizon scheduler menu
   menu who info := (menu.information initial horizon scheduler).menu who info
   menu_adequate := by
     intro who state trace choice
-    rw [infoOf app delivery initial horizon scheduler]
+    rw [infoOf app driver initial horizon scheduler]
     cases state with
     | none =>
         cases choice <;>

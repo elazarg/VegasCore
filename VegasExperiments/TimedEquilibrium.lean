@@ -21,18 +21,18 @@ open Interaction GameTheory GameTheory.Protocol GameTheory.Protocol.ExecutionPro
   GameTheory.Math.Probability ReactiveApplication
 
 variable {Player : Type} [DecidableEq Player] [Finite Player] (app : ReactiveApplication Player)
-  (delivery : Delivery app) (initial : PMF app.State) (horizon : Nat)
+  (driver : Driver app) (initial : PMF app.State) (horizon : Nat)
   (scheduler : app.Scheduler) (menu : app.ResponseMenu)
   [app.FiniteNature initial scheduler]
   (agrees : ∀ {state : app.ProtocolState},
     (app.protocol initial horizon scheduler).Trace state →
     ∀ joint : Player → Option app.Action, app.transition initial horizon scheduler state joint =
-      transition app delivery initial horizon scheduler state joint)
+      transition app driver initial horizon scheduler state joint)
 
 local notation "base" => menu.protocol initial horizon scheduler
 local notation "baseModel" => menu.information initial horizon scheduler
-local notation "timed" => menuProtocol app delivery initial horizon scheduler menu
-local notation "timedModel" => information app delivery initial horizon scheduler menu
+local notation "timed" => menuProtocol app driver initial horizon scheduler menu
+local notation "timedModel" => information app driver initial horizon scheduler menu
 local notation "fuel" => (2 * horizon + 1)
 
 include agrees
@@ -40,8 +40,8 @@ include agrees
 omit [Finite Player] [app.FiniteNature initial scheduler] in
 theorem bounded_of_step_agreement : (timed).BoundedHorizon fuel := by
   intro state trace enough
-  let recovered := recoverTrace app delivery initial horizon scheduler agrees menu trace
-  have length := transport_length app delivery initial horizon scheduler agrees menu recovered
+  let recovered := recoverTrace app driver initial horizon scheduler agrees menu trace
+  have length := transport_length app driver initial horizon scheduler agrees menu recovered
   rw [transport_recover] at length
   apply menu.bounded initial horizon scheduler state recovered
   exact length ▸ enough
@@ -49,18 +49,18 @@ theorem bounded_of_step_agreement : (timed).BoundedHorizon fuel := by
 omit [Finite Player] [app.FiniteNature initial scheduler] in
 private theorem support_of_agreement {state : app.ProtocolState}
     (trace : (base).Trace state) (joint : Player → Option app.Action) :
-    (transition app delivery initial horizon scheduler state joint).support ⊆
+    (transition app driver initial horizon scheduler state joint).support ⊆
       (app.transition initial horizon scheduler state joint).support := by
   rw [← agrees (menu.toRawTrace initial horizon scheduler trace) joint]
 
 omit [Finite Player] [app.FiniteNature initial scheduler] in
 theorem decisionRecall_of_step_agreement : (timedModel).DecisionRecall :=
-  decisionRecall app delivery initial horizon scheduler menu
-    (support_of_agreement app delivery initial horizon scheduler menu agrees)
+  decisionRecall app driver initial horizon scheduler menu
+    (support_of_agreement app driver initial horizon scheduler menu agrees)
 
 theorem finiteHistory_of_step_agreement : Finite (timed).History :=
-  finiteHistory app delivery initial horizon scheduler menu
-    (support_of_agreement app delivery initial horizon scheduler menu agrees)
+  finiteHistory app driver initial horizon scheduler menu
+    (support_of_agreement app driver initial horizon scheduler menu agrees)
 
 omit [app.FiniteNature initial scheduler] in
 /-- The timed runtime preserves the terminal state law of every profile,
@@ -70,7 +70,7 @@ theorem run_state_eq_of_step_agreement
     ((timedModel).runBehavioral profile steps).map History.state =
       ((baseModel).runBehavioral profile steps).map History.state := by
   classical
-  let restriction := exactRestriction app delivery initial horizon scheduler agrees menu
+  let restriction := exactRestriction app driver initial horizon scheduler agrees menu
   have extension : restriction.ExtendsProfile profile profile := by
     intro who site
     change profile who site.1 = (profile who site.1).map id
@@ -88,7 +88,7 @@ theorem isεNash_iff_of_step_agreement (payoff : app.ProtocolState → Player �
       IsεNash ((baseModel).toBehavioralGameForm steps)
         (fun history => payoff history.state) epsilon profile := by
   classical
-  have law := run_state_eq_of_step_agreement app delivery initial horizon scheduler menu agrees
+  have law := run_state_eq_of_step_agreement app driver initial horizon scheduler menu agrees
   have expectation (p : Profile (baseModel).behavioralSignature) (who : Player) :
       UtilityHasExpectation (fun (history : (timed).History) => payoff history.state) who
         ((timedModel).runBehavioral p steps) ↔
@@ -127,22 +127,22 @@ theorem sequentialEquilibrium_of_step_agreement (payoff : app.ProtocolState → 
       (fun who history => payoff history.state who)) :
     ∃ target : (timedModel).BehavioralAssessment,
       target.IsSequentialEquilibrium
-        (decisionRecall_of_step_agreement app delivery initial horizon scheduler menu
+        (decisionRecall_of_step_agreement app driver initial horizon scheduler menu
           agrees).decisionInformationAntichain
-        (bounded_of_step_agreement app delivery initial horizon scheduler menu
+        (bounded_of_step_agreement app driver initial horizon scheduler menu
           agrees).wellFoundedHistories
         (fun who history => payoff history.state who) ∧
       ((timedModel).runBehavioral target.strategy fuel).map History.state =
         ((baseModel).runBehavioral source.strategy fuel).map History.state := by
   classical
-  let embedding := exactRestriction app delivery initial horizon scheduler agrees menu
+  let embedding := exactRestriction app driver initial horizon scheduler agrees menu
   let : Fintype Player := Fintype.ofFinite Player
-  let : Finite (timed).History := finiteHistory app delivery initial horizon scheduler menu
-    (support_of_agreement app delivery initial horizon scheduler menu agrees)
-  let targetRecall := decisionRecall_of_step_agreement app delivery initial horizon scheduler
+  let : Finite (timed).History := finiteHistory app driver initial horizon scheduler menu
+    (support_of_agreement app driver initial horizon scheduler menu agrees)
+  let targetRecall := decisionRecall_of_step_agreement app driver initial horizon scheduler
     menu agrees
   let baseBounded := menu.bounded initial horizon scheduler
-  let targetBounded := bounded_of_step_agreement app delivery initial horizon scheduler menu agrees
+  let targetBounded := bounded_of_step_agreement app driver initial horizon scheduler menu agrees
   let uniform : ∀ who, (timedModel).BehavioralPolicy who :=
     menu.uniformPolicy initial horizon scheduler
   have mixed : ∀ who (site : (timedModel).InformationSite who) choice,
