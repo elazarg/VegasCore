@@ -158,7 +158,7 @@ theorem foreignRound_readout_congr (scheduler :
             (app))).support →
       ∀ sample ∈
           ((app).observePending
-            owner left.network.pending).support,
+            owner (left.observationContext _)).support,
       let leftActive := left.sampledActivation
           (app) owner sample
       let rightActive := right.sampledActivation
@@ -210,7 +210,6 @@ theorem foreignRound_readout_congr (scheduler :
   have environments : left.environmentRecall = right.environmentRecall :=
     congrArg (fun value => value.2.2.1) sameTraffic
   have observed := observeEnvironment_eq_of_bindingTraffic who sameTraffic
-  have networks : left.network = right.network := congrArg Prod.fst sameTraffic
   have publics : left.application.publicView = right.application.publicView :=
     congrArg (fun value => value.2.2.2.2.2) sameTraffic
   have views : left.application.playerView who = right.application.playerView who :=
@@ -242,7 +241,7 @@ theorem foreignRound_readout_congr (scheduler :
               rw [alone _ other rightReady otherReady]
               exact Or.inr owned)
             ⟨message.id, message.payload.call⟩ fromOwner]
-  refine (app).round_map_congr scheduler _ _ left right _ environments observed networks ?_ ?_
+  refine (app).round_map_congr scheduler _ _ left right _ environments observed ?_ ?_
   · intro actor selected sample sampled
     let leftActive := left.sampledActivation app actor sample
     let rightActive := right.sampledActivation app actor sample
@@ -260,7 +259,9 @@ theorem foreignRound_readout_congr (scheduler :
     · subst actor
       obtain ⟨leftResponse, rightResponse, leftPure, rightPure, submitted, traffic⟩ :=
         matched (by rw [environments, observed]; exact selected) sample
-          (by rw [networks]; exact sampled)
+          (by
+            rw [ReactiveApplication.Execution.observationContext_congr _ environments observed]
+            exact sampled)
       simp only [players, Function.update_self]
       rw [leftPure, rightPure, PMF.pure_map, PMF.pure_map, PMF.pure_map, PMF.pure_map]
       apply congrArg PMF.pure

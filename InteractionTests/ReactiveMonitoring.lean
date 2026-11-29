@@ -32,10 +32,10 @@ abbrev app : ReactiveApplication (Fin 3) where
   environment _ _ := PMF.pure true
   observePlayer ready _ := ready
   observePublic := id
-  observePending who pending := if who = 2 then
+  observePending who view := if who = 2 then
     mix (1 / 2) (by norm_num) (by norm_num)
-      (PMF.pure (pending.map Message.id).toFinset) (PMF.pure ∅)
-    else PMF.pure (pending.map Message.id).toFinset
+      (PMF.pure (view.pending.map Message.id).toFinset) (PMF.pure ∅)
+    else PMF.pure (view.pending.map Message.id).toFinset
 
 def sent : app.Execution :=
   (ReactiveApplication.Execution.initial app false).respond app 0 ⟨some 7⟩
@@ -43,7 +43,7 @@ def sent : app.Execution :=
 def message : Message (Fin 3) Nat := ⟨(0, 0), 7⟩
 
 private theorem sampling_half :
-    ((app.observePending 2 sent.network.pending).toOuterMeasure
+    ((app.observePending 2 (sent.observationContext _)).toOuterMeasure
       {selected | (0, 0) ∈ selected}).toReal =
       (1 / 2 : ℝ) := by
   change ((mix (1 / 2) (by norm_num) (by norm_num)
@@ -68,7 +68,7 @@ theorem half_observation_after_arbitrary_continuation
 
 /-- The ordinary recipient still learns the pending foreign packet. -/
 theorem ordinary_pending_observation :
-    app.observePending 1 sent.network.pending = PMF.pure {(0, 0)} ∧
+    app.observePending 1 (sent.observationContext _) = PMF.pure {(0, 0)} ∧
       (sent.network.learn 1 {(0, 0)}).leaked 1 = [message] := ⟨rfl, rfl⟩
 
 end InteractionTests.ReactiveMonitoring

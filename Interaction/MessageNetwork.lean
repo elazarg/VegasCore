@@ -40,16 +40,29 @@ structure PublicView (Principal Payload : Type) where
 def publicView (network : MessageNetwork Principal Payload) : PublicView Principal Payload :=
   ⟨network.pending, network.ledger, network.inputs, network.nextSerial⟩
 
-/-- A separate, stateless observation kernel selects a finite subset of pending
-identifiers. Its sample is private to the observer and is never scheduler recall. -/
+/-- The authored traffic and clock snapshots at a reading opportunity.
+The snapshots record the clock and number of admissions before each
+service action. They are inputs to the transport law. -/
+structure ObservationContext (Principal Payload : Type) where
+  pending : List (Message Principal Payload)
+  inputs : List (Message Principal Payload)
+  clock : Nat
+  history : List (Nat × Nat)
+
+/-- The transport selects pending identifiers using the current traffic
+and its service history. The result is private to the observer. -/
 abbrev ObservationRule (Principal Payload : Type) :=
-  Principal → List (Message Principal Payload) →
+  Principal → ObservationContext Principal Payload →
     PMF (Finset (MessageId Principal))
+
+def ObservationRule.fromPending (read : Principal → List (Message Principal Payload) →
+    PMF (Finset (MessageId Principal))) : ObservationRule Principal Payload :=
+  fun who input => read who input.pending
 
 /-- An observation rule branches finitely: each observer and pending pool
 yields finitely many possible leaked sets. -/
 class ObservationRule.FiniteSupport (leaks : ObservationRule Principal Payload) : Prop where
-  support_finite : ∀ who pending, (leaks who pending).support.Finite
+  support_finite : ∀ who input, (leaks who input).support.Finite
 
 structure PlayerView (Principal Payload : Type) where
   leaked : List (Message Principal Payload)

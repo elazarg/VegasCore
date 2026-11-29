@@ -136,9 +136,12 @@ The [candidate replacement design](candidate-ledger-backend.md) uses
 voluntary client requests interleaved with local delivery and service
 events. The experiment library includes the ordered transport, a clocked
 roster, and a [checked public gossip compiler](../VegasExperiments/GossipLedgerCompiler.lean)
-with probabilistic arrival and report coverage. Its [window refinement](../VegasExperiments/GossipRefinement.lean)
-uses the conditional law of fresh arrivals to relate detailed transport
-to the same decision windows.
+with age-dependent arrival and probabilistic report coverage. The
+observation kernel takes the authored traffic, the clock, and admission
+snapshots. The operational comparison keeps these inputs through both the
+round and belief calculations. Literal pending-list sampling is a special
+case. [Window refinement](../VegasExperiments/GossipRefinement.lean)
+relates transports whose fresh arrival laws agree.
 [CompilerCorrectness](../Vegas/Game/CompilerCorrectness.lean)
 realizes the law with bounded-menu clients under the supplied value-coverage
 and capacity interfaces. For the normalized profile, its bounded-menu run

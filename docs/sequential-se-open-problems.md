@@ -126,9 +126,9 @@ with state-dependent rewards, any change in the posterior can strictly
 reverse the prescribed action for some reward. With fixed utility the sign
 of the actual gain decides. [Checked timing example](../GameTheoryExtensionsTests/InformationTiming.lean)
 
-A clock- or age-dependent observation law can be studied first on matched
-continuations. Exhibit the lawful signal-dependent alternatives and their
-outcome laws. At copied sites, check whether the target gains are bounded
+A propagation model can be studied first on matched continuations. Exhibit
+the lawful signal-dependent alternatives and their outcome laws. At copied
+sites, check whether the target gains are bounded
 by source gains, with errors vanishing under the same perturbations used
 for consistency. At other sites, check optimality directly. A small
 unconditional change in outcome probability alone cannot bound the
@@ -162,8 +162,12 @@ earlier pending traffic and adds a legal forwarding choice. The same
 compiler also serves the bounded private-value auction with retries and
 independent valuation priors. The [backend comparison](../VegasExperiments/BackendComparison.lean)
 uses each backend's own service certificate and the common initialized
-readout law. Arbitrary clock-dependent propagation in the full raw menu
-remains a separate incentive and belief problem.
+readout law. The [age-dependent target](candidate-ledger-backend.md) compiles
+using a finitely branching arrival law that can read the clock and the
+authenticated admission transcript. The factorization uses the actual
+probability of learning new traffic on that transcript. Added opportunities
+to act, active relay effects, and observations outside the preserved
+transcript need their own comparisons.
 
 ### Interfaces between compilation passes
 

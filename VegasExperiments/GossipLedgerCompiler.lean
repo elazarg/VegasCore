@@ -11,8 +11,8 @@ public import Vegas.Game.RosterSubmissionOpportunity
 
 /-! # Compilation to a protected ledger with public gossip
 
-This service uses bounded submission windows and an independent arrival
-law at decision boundaries. Publication uses the guarded roster's owner
+This service uses bounded submission windows and a history-dependent
+arrival law at decision boundaries. Publication uses the guarded roster's owner
 lanes. The player transport and the watcher report service are separate.
 The compiler carries an actual assessment on the full bounded raw menu.
 -/
@@ -27,10 +27,11 @@ open Vegas Vegas.SourceProgram Vegas.EventGraphRuntime Interaction
 variable {Player : Type} [DecidableEq Player]
   {L : IExpr} [IExpr.ResultTypes L]
 
-/-- The local propagation probabilities and the bounded decision calendar.
+/-- The contextual propagation law and the bounded decision calendar.
 The protected inclusion layer guarantees arrival at the owner's lane. -/
 structure Service (graph : EventGraph Player L) where
-  rate : Player → Packet graph → GossipArrival.Rate
+  observation : Observation graph
+  observationFinite : observation.FiniteSupport
   calendar : Calendar graph
 
 /-- In each ready event's window every client can send or wait. Extra passes
@@ -51,28 +52,25 @@ theorem publicCalendar_once (graph : EventGraph Player L) [Fintype Player] (even
 
 variable {graph : EventGraph Player L} (service : Service graph)
 
-def observation : Observation graph := GossipArrival.observe service.rate
-
-instance : (observation service).FiniteSupport :=
-  inferInstanceAs ((GossipArrival.observe service.rate).FiniteSupport)
+instance : service.observation.FiniteSupport := service.observationFinite
 
 abbrev horizon := RetainedQueueBackend.horizon graph service.calendar
 
 /-- At a builder cutoff the route has delivered the addressed, owner-signed
 lane. The selection reads that lane and public receipt data. -/
-def scheduler : (app graph (observation service)).Scheduler :=
+def scheduler : (app graph (Service.observation service)).Scheduler :=
   fun past view => match (rosterPlan graph service.calendar.poll)[past.length]? with
     | some (_, .includeLatest event owner) =>
       let inbox := eventInbox graph event owner view.network.pending
-      PMF.pure (reactiveLatest (rosterTimeouts graph) (observation service) event owner
+      PMF.pure (reactiveLatest (rosterTimeouts graph) (Service.observation service) event owner
         { view with network := { view.network with pending := inbox } })
-    | _ => readyRosterScheduler graph (observation service) service.calendar.poll
-      (idleNetwork (rosterTimeouts graph) (observation service)) past view
+    | _ => readyRosterScheduler graph (Service.observation service) service.calendar.poll
+      (idleNetwork (rosterTimeouts graph) (Service.observation service)) past view
 
 /-- The reserved lane supplies all relevant candidates at the cutoff. -/
 theorem scheduler_eq : scheduler service =
-    readyRosterScheduler graph (observation service) service.calendar.poll
-      (idleNetwork (rosterTimeouts graph) (observation service)) := by
+    readyRosterScheduler graph (Service.observation service) service.calendar.poll
+      (idleNetwork (rosterTimeouts graph) (Service.observation service)) := by
   funext past view
   cases entry : (rosterPlan graph service.calendar.poll)[past.length]? with
   | none => simp only [scheduler, entry]
@@ -83,17 +81,17 @@ theorem scheduler_eq : scheduler service =
       interactionInstruction, selection_from_event_inbox]
 
 theorem serviceContract (inputs : PMF graph.Inputs) :
-    AsyncContract (rosterTimeouts graph) (observation service)
+    AsyncContract (rosterTimeouts graph) (Service.observation service)
       (rosterInitialDistribution graph inputs) (horizon service) (scheduler service)
       (fun event => event.val) (fun _ => 0) := by
   rw [scheduler_eq]
-  exact readyRoster_contract graph (observation service) service.calendar.poll inputs
-    (idleNetwork (rosterTimeouts graph) (observation service)) service.calendar.covers
+  exact readyRoster_contract graph (Service.observation service) service.calendar.poll inputs
+    (idleNetwork (rosterTimeouts graph) (Service.observation service)) service.calendar.covers
 
 variable {setup : Setup (Player := Player) (L := L)}
 
 theorem setupContract (service : Service setup.dataflowGraph) :
-    AsyncContract (rosterTimeouts setup.dataflowGraph) (observation service)
+    AsyncContract (rosterTimeouts setup.dataflowGraph) (Service.observation service)
       (initialDistribution setup) (horizon service) (scheduler service)
       (fun event => event.val) (fun _ => 0) := by
   have initial_eq : initialDistribution setup =
@@ -108,12 +106,12 @@ window offers just one response for each ready event. -/
 theorem correlatedPrior [Fintype Player] (service : Service setup.dataflowGraph)
     (bounds : MessageBounds setup.informationGraph) (players : Fintype.card Player ≤ 2)
     (once : ∀ event, (service.calendar.poll event).Nodup) :
-    SequentialPriorCondition setup (rosterTimeouts setup.dataflowGraph) (observation service)
-      bounds (horizon service) (scheduler service) := by
+    SequentialPriorCondition setup (rosterTimeouts setup.dataflowGraph)
+      service.observation bounds (horizon service) (scheduler service) := by
   rw [scheduler_eq]
   exact .singleOpportunity players (readyRoster_singleSubmissionOpportunity_of_nodup
-    setup (observation service) service.calendar.poll
-    (idleNetwork (rosterTimeouts setup.dataflowGraph) (observation service)) bounds once)
+    setup (Service.observation service) service.calendar.poll
+    (idleNetwork (rosterTimeouts setup.dataflowGraph) (Service.observation service)) bounds once)
 
 section
 
@@ -125,7 +123,7 @@ variable (service : Service setup.dataflowGraph) [Fintype Player]
   (audit : CountAudit setup.informationGraph)
 
 local notation "timeouts" => rosterTimeouts setup.dataflowGraph
-local notation "leaks" => observation service
+local notation "leaks" => Service.observation service
 local notation "builder" => scheduler service
 local notation "steps" => horizon service
 local notation "initial" => initialDistribution setup
@@ -133,7 +131,7 @@ local notation "runtime" => application setup (timeouts) (leaks)
 local notation "menu" => source.bounds.rawMenu (timeouts) (leaks)
 
 variable (prior : SequentialPriorCondition setup (rosterTimeouts setup.dataflowGraph)
-  (observation service) source.bounds (horizon service) (scheduler service))
+  (Service.observation service) source.bounds (horizon service) (scheduler service))
 
 def specification [setup.FiniteInitialSupport] :
     ClientSpec setup (timeouts) (leaks) source.bounds steps builder parameter utility exit := by

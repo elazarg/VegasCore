@@ -55,7 +55,7 @@ def scheduler (observe : Observation graph) : (app graph observe).Scheduler :=
 /-- Dedicated ingress routes deliver only packets addressed to that
 recipient's transport route. Builder inclusion uses separate event lanes. -/
 def gossip (routed : Player → Packet graph → Bool) : Observation graph :=
-  fun who pending => PMF.pure ((pending.filter (routed who)).map Message.id).toFinset
+  fun who view => PMF.pure ((view.pending.filter (routed who)).map Message.id).toFinset
 
 instance (routed : Player → Packet graph → Bool) : (gossip graph routed).FiniteSupport where
   support_finite _ _ := by simp [gossip]

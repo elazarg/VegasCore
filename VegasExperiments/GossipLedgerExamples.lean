@@ -3,6 +3,7 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import VegasExperiments.GossipLedgerCompiler
+public import VegasExperiments.AgeGossip
 public import VegasExperiments.GossipLedgerNash
 public import VegasExperiments.AuctionRetainedQueue
 public import VegasExperiments.OddsEvensRetainedQueue
@@ -29,14 +30,15 @@ open CommitRevealAuction (Player)
 variable (draw : PMF (Player → Bid))
 
 def service : GossipLedger.Service (setup draw).dataflowGraph where
-  rate := fun _ _ => half
+  observation := AgeGossip.fixedDelay (fun _ _ => 1)
+  observationFinite := inferInstance
   calendar := GossipLedger.publicCalendar (setup draw).dataflowGraph 0
 
 def audit : CountAudit (setup draw).informationGraph :=
   CountAudit.thinned _ half half (by norm_num [half]) (by norm_num [half])
 
 theorem prior : SequentialPriorCondition (setup draw) (rosterTimeouts (setup draw).dataflowGraph)
-    (GossipLedger.observation (service draw)) bounds (GossipLedger.horizon (service draw))
+    (GossipLedger.Service.observation (service draw)) bounds (GossipLedger.horizon (service draw))
     (GossipLedger.scheduler (service draw)) :=
   GossipLedger.correlatedPrior (service draw) bounds (by decide)
     (GossipLedger.publicCalendar_once (setup draw).dataflowGraph)
@@ -51,7 +53,8 @@ def clients := GossipLedger.compile (service draw) (AuctionRetainedQueue.source 
 with incomplete player gossip and probabilistic collection. -/
 theorem truthful_law :
     ((application (setup draw) (rosterTimeouts (setup draw).dataflowGraph)
-        (GossipLedger.observation (service draw))).finish (Vegas.initialDistribution (setup draw))
+        (GossipLedger.Service.observation (service draw))).finish
+        (Vegas.initialDistribution (setup draw))
         (GossipLedger.horizon (service draw)) (GossipLedger.scheduler (service draw))
           (clients draw).clients none).bind (spec draw).observation =
       draw.map (fun types => (some (finalConfig types (types .alice) (types .bob)),
@@ -68,7 +71,7 @@ theorem periodic_payments :
       BoundedAuctionService.compilation.clients none).bind
         BoundedAuctionService.specification.programPaymentObservation =
     ((application (setup uniformPrior) (rosterTimeouts (setup uniformPrior).dataflowGraph)
-        (GossipLedger.observation (service uniformPrior))).finish
+        (GossipLedger.Service.observation (service uniformPrior))).finish
         (Vegas.initialDistribution (setup uniformPrior))
         (GossipLedger.horizon (service uniformPrior))
         (GossipLedger.scheduler (service uniformPrior))
@@ -83,11 +86,12 @@ open Vegas.Examples.OddsEvens (setup signal independent observable)
 open OddsEvensRetainedQueue (source)
 
 def service : GossipLedger.Service Vegas.Examples.OddsEvens.setup.dataflowGraph where
-  rate := fun _ _ => half
+  observation := AgeGossip.onServiceOrder (AgeGossip.fixedDelay (fun _ _ => 2))
+  observationFinite := inferInstance
   calendar := GossipLedger.publicCalendar Vegas.Examples.OddsEvens.setup.dataflowGraph 1
 
 local notation "timeout" => rosterTimeouts (Setup.dataflowGraph setup)
-local notation "gossip" => GossipLedger.observation service
+local notation "gossip" => GossipLedger.Service.observation service
 local notation "steps" => GossipLedger.horizon service
 local notation "schedule" => GossipLedger.scheduler service
 
@@ -103,6 +107,11 @@ def clients (intended : setup.intendedModel.BehavioralAssessment)
     (equilibrium : setup.IntendedSequentialEquilibrium (fun _ => ())
       Vegas.Examples.OddsEvens.sourceUtility intended) :=
   GossipLedger.compile service source audit prior intended equilibrium
+
+/-- Fair play has a raw sequential assessment with ordered delivery and
+repeated opportunities to respond. -/
+def fairClients := clients Vegas.Examples.OddsEvens.uniformAssessment
+  Vegas.Examples.OddsEvens.uniformAssessment_equilibrium
 
 /-- With the source forfeit bound, the same gossip service preserves the
 fair profile against every native policy. -/

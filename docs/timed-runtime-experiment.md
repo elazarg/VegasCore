@@ -177,5 +177,7 @@ The [backend comparison](../VegasExperiments/BackendComparison.lean)
 relates separately certified backends over a common source. Each compiler
 uses its own histories, legal deviations and beliefs. The retained queue
 assumes directed delivery at callbacks and protected arrival to an event
-lane by its inclusion slot. Arbitrary clock-dependent propagation in
-the full raw menu requires a separate incentive and belief argument.
+lane by its inclusion slot. The [age-dependent compiler target](candidate-ledger-backend.md)
+uses the arrival law of the authenticated transcript directly on the full
+raw menu. Its service still bounds the opportunities to act and protects
+timely inclusion.

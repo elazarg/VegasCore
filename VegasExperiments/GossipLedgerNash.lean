@@ -28,7 +28,7 @@ variable {Player : Type} [DecidableEq Player] [Finite Player]
 
 local notation "dependencies" => setup.informationDependencies
 local notation "duration" => EventTimeouts.duration (rosterTimeouts setup.dataflowGraph)
-local notation "leaks" => observation service
+local notation "leaks" => Service.observation service
 local notation "steps" => horizon service
 local notation "build" => scheduler service
 local notation "runtime" => serviceApplication setup dependencies duration leaks

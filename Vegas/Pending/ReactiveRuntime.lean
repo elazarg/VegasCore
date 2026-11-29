@@ -46,6 +46,7 @@ def reactiveApplication (timeouts : EventTimeouts graph)
   environment state command := (environmentStep timeouts state command).map State.drain
   observePlayer := State.playerView
   observePublic := State.publicView
+  networkClock := PublicView.clock
   observePending := leaks
 
 /-- Pending observation samples change only private network knowledge. Every

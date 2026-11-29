@@ -28,8 +28,8 @@ abbrev PlayerDelay := OddsEvens.Player → Packet → Nat
 /-- The reference prediction for the samples at a callback in the fixed
 block calendar. The timed kernel itself uses the complete emission clock. -/
 def referenceSamples (delay : PlayerDelay) : OddsEvensBlockService.Observation :=
-  fun who pending => PMF.pure
-    ((pending.filter fun packet => delay who packet == 0).map Message.id).toFinset
+  fun who view => PMF.pure
+    ((view.pending.filter fun packet => delay who packet == 0).map Message.id).toFinset
 
 instance (delay : PlayerDelay) : (referenceSamples delay).FiniteSupport where
   support_finite _ _ := by simp [referenceSamples]

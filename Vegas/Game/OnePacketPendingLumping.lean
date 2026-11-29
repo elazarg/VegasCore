@@ -326,7 +326,7 @@ theorem environmentStep_activate_image (remaining : Nat)
     (pending : event ∉ execution.application.config.cut.completed) (who : Player) :
     (execution.environmentStep (application setup timeouts leaks) (.activate who)).map
         (fun next => pendingImage (timeouts := timeouts) event (some ⟨remaining, some who, next⟩)) =
-      (leaks who execution.network.pending).map fun selected =>
+      (leaks who (execution.observationContext _)).map fun selected =>
         .inl ((operationalState setup timeouts leaks (some ⟨remaining + 1, none, execution⟩)).map
           fun state => (state.learn who selected).round
             remaining (some who) (.activate who)) := by
@@ -780,7 +780,6 @@ theorem round_image_congr (remaining : Nat)
     pending ((SameOperational.completed same event).mpr completed)
   have ready' : second.application.config.cut.Ready event :=
     (SameOperational.ready (timeouts := timeouts) same event).mp ready
-  have networks : first.network = second.network := SameOperational.network same
   have recalls : first.environmentRecall = second.environmentRecall :=
     SameOperational.environmentRecall same
   have views : first.observeEnvironment (application setup timeouts leaks) =
@@ -809,7 +808,7 @@ theorem round_image_congr (remaining : Nat)
           (fun next => pendingImage (timeouts := timeouts) event (some ⟨remaining, some who, next⟩))
       rw [environmentStep_activate_image (timeouts := timeouts) remaining first pending who,
         environmentStep_activate_image (timeouts := timeouts) remaining second pending' who,
-          networks, same]
+        ReactiveApplication.Execution.observationContext_congr _ recalls views, same]
   | wait =>
       change (first.environmentStep _ .wait).map
           (fun next => pendingImage (timeouts := timeouts) event (some ⟨remaining, none, next⟩)) =

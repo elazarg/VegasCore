@@ -33,12 +33,12 @@ local notation "compiled" => graph.sequentialize
 /-- All subsets of pending IDs are admissible for reachability proofs.
 This distribution supplies the support used by the reference service proof. -/
 def observationEnvelope : RetainedQueueBackend.Observation graph :=
-  fun _ pending => uniformOn ((pending.map Message.id).toFinset.powerset)
+  fun _ view => uniformOn ((view.pending.map Message.id).toFinset.powerset)
     ⟨∅, Finset.empty_mem_powerset _⟩
 
 instance : (observationEnvelope graph).FiniteSupport where
-  support_finite _ pending := by
-    apply ((pending.map Message.id).toFinset.powerset).finite_toSet.subset
+  support_finite _ view := by
+    apply ((view.pending.map Message.id).toFinset.powerset).finite_toSet.subset
     exact fun selected h => (mem_support_uniformOn_iff _ selected).mp h
 
 local notation "physical" => RetainedQueueBackend.app graph (observationEnvelope graph)
@@ -132,7 +132,7 @@ theorem transition_support (state : (physical).ProtocolState)
           rw [Execution.activation_samples]
           apply (PMF.mem_support_map_iff _ _ _).mpr
           refine ⟨network.sample (physical) execution who, ?_, rfl⟩
-          change _ ∈ (observationEnvelope graph who execution.network.pending).support
+          change _ ∈ (observationEnvelope graph who (execution.observationContext _)).support
           unfold observationEnvelope
           rw [mem_support_uniformOn_iff, Finset.mem_powerset]
           exact Finset.inter_subset_right

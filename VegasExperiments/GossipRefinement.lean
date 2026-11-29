@@ -52,7 +52,7 @@ This equality can hold for history-dependent transports with distinct
 internal timing and repeat arrivals. It is independent of player policies. -/
 def Matches : Prop := ∀ execution who,
   (delivery execution who).map (fresh execution.network who) =
-    (app.observePending who execution.network.pending).map (fresh execution.network who)
+    (app.observePending who (execution.observationContext _)).map (fresh execution.network who)
 
 theorem transition_eq (matched : Matches app delivery) :
     transition app delivery initial horizon scheduler =
@@ -89,7 +89,8 @@ sample when an already-known packet appears while leaving every legal move
 and every player's recall intact. -/
 theorem firstDelivery_matches :
     Matches app (fun execution who =>
-      (app.observePending who execution.network.pending).map (fresh execution.network who)) := by
+      (app.observePending who (execution.observationContext _)).map
+        (fresh execution.network who)) := by
   intro execution who
   rw [PMF.map_comp]
   congr 1

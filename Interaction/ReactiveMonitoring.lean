@@ -112,7 +112,7 @@ theorem sampling_observed_lower (players : Principal → app.Policy) (watcher : 
     (unknown : (execution.network.known watcher).any (fun packet => packet.id = id) = false)
     (fresh : id ∉ execution.network.ledger.map Message.id)
     (scheduler : app.Scheduler) (count : Nat) :
-    ((app.observePending watcher execution.network.pending).toOuterMeasure
+    ((app.observePending watcher (execution.observationContext _)).toOuterMeasure
       {selected | id ∈ selected}).toReal ≤
       (((app.observationRound players watcher execution).bind
         (app.runRounds scheduler players count)).toOuterMeasure

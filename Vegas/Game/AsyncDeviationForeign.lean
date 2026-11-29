@@ -152,7 +152,7 @@ theorem binding_response_matched
         (left.observeEnvironment (serviceApplication setup deps duration leaks))).support)
     (sample : Finset (MessageId Player))
     (sampled : sample ∈ ((serviceApplication setup deps duration leaks).observePending owner
-      left.network.pending).support) :
+      (left.observationContext _)).support) :
     let leftActive := left.sampledActivation (serviceApplication setup deps duration leaks)
       owner sample
     let rightActive := right.sampledActivation (serviceApplication setup deps duration leaks)

@@ -34,8 +34,8 @@ abbrev firstEvent : graph.EventId := ⟨0, by decide⟩
 def timeouts : EventTimeouts graph := ⟨fun _ => 10⟩
 
 def leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph) :=
-  fun _ pending => (uniformLaw Bool).map fun seen =>
-    if seen then (pending.map Message.id).toFinset else ∅
+  fun _ view => (uniformLaw Bool).map fun seen =>
+    if seen then (view.pending.map Message.id).toFinset else ∅
 
 abbrev app := (reactiveApplication timeouts) leaks
 

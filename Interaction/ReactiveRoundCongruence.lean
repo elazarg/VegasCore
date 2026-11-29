@@ -44,11 +44,10 @@ theorem round_map_congr {Value : Type*} (scheduler : app.Scheduler)
     (read : app.Execution → Value)
     (logs : left.environmentRecall = right.environmentRecall)
     (observed : left.observeEnvironment app = right.observeEnvironment app)
-    (networks : left.network = right.network)
     (activation : ∀ actor,
       (.activate actor : app.Command) ∈
         (scheduler right.environmentRecall (right.observeEnvironment app)).support →
-      ∀ sample ∈ (app.observePending actor right.network.pending).support,
+      ∀ sample ∈ (app.observePending actor (right.observationContext _)).support,
         let leftActive := left.sampledActivation app actor sample
         let rightActive := right.sampledActivation app actor sample
         ((first actor (leftActive.logs actor) (leftActive.observe app actor)).map
@@ -69,7 +68,7 @@ theorem round_map_congr {Value : Type*} (scheduler : app.Scheduler)
   | activate actor =>
       simp only [dispatch, Command.actor?, resume, invoke, Execution.activation_samples,
         PMF.bind_map, PMF.map_bind, Function.comp_def]
-      rw [networks]
+      rw [Execution.observationContext_congr app logs observed]
       apply bind_congr_on_support _
       intro sample supported
       exact activation actor selected sample supported

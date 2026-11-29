@@ -32,7 +32,7 @@ theorem transition_eq_of_activation_agreement
       ∀ who, (.activate who : app.Command) ∈
         (scheduler control.execution.environmentRecall
           (control.execution.observeEnvironment app)).support →
-      app.observePending who control.execution.network.pending =
+      app.observePending who (control.execution.observationContext _) =
         PMF.pure (delivery.sample app control.execution who))
     {state} (trace : (raw).Trace state) (joint : Player → Option app.Action) :
     (kernel) state joint = (timedKernel) state joint := by

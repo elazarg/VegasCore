@@ -359,7 +359,6 @@ theorem focalRound_traffic_congr
   have environments : left.environmentRecall = right.environmentRecall :=
     congrArg (fun value => value.2.2.1) same
   have observed := observeEnvironment_eq_of_bindingTraffic who same
-  have networks : left.network = right.network := congrArg Prod.fst same
   unfold ReactiveApplication.round
   rw [environments, observed, PMF.map_bind, PMF.map_bind]
   apply bind_congr_on_support _
@@ -370,7 +369,7 @@ theorem focalRound_traffic_congr
       simp only [ReactiveApplication.Command.actor?, ReactiveApplication.resume,
         ReactiveApplication.invoke, ReactiveApplication.Execution.activation_samples,
         PMF.bind_map, PMF.map_bind, Function.comp_def]
-      rw [networks]
+      rw [ReactiveApplication.Execution.observationContext_congr app environments observed]
       apply bind_congr_on_support _
       intro sample _
       let first := left.sampledActivation app actor sample

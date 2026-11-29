@@ -244,7 +244,7 @@ private theorem opening_response_matched
         (left.observeEnvironment (app))).support)
     (sample : Finset (MessageId Player))
     (sampled : sample ∈ ((app).observePending owner
-      left.network.pending).support) :
+      (left.observationContext _)).support) :
     let leftActive := left.sampledActivation (app)
       owner sample
     let rightActive := right.sampledActivation (app)
@@ -278,7 +278,6 @@ private theorem opening_response_matched
     congrArg (fun value => value.2.2.2.2.2) sameTraffic
   have environments : left.environmentRecall = right.environmentRecall :=
     congrArg (fun value => value.2.2.1) sameTraffic
-  have networks : left.network = right.network := congrArg Prod.fst sameTraffic
   have activated := bindingTraffic_activation timeouts leaks left right focal owner
     sameTraffic sample
   have owned : graph.actor? event = some owner :=
@@ -297,7 +296,10 @@ private theorem opening_response_matched
       exact ⟨sample, sampled, rfl⟩
     have rightMoved : rightActive ∈ (right.environmentStep app (.activate owner)).support := by
       rw [ReactiveApplication.Execution.activation_samples, PMF.support_map]
-      exact ⟨sample, by rw [← networks]; exact sampled, rfl⟩
+      exact ⟨sample, by
+        rw [← ReactiveApplication.Execution.observationContext_congr _ environments
+          (observeEnvironment_eq_of_bindingTraffic focal sameTraffic)]
+        exact sampled, rfl⟩
     obtain ⟨leftActiveTrace⟩ := (app).raw_trace_environment (inputs.map State.initial) horizon
       scheduler leftRemaining left leftActive (.activate owner) leftTrace selected leftMoved
     obtain ⟨rightActiveTrace⟩ := (app).raw_trace_environment (inputs.map State.initial) horizon

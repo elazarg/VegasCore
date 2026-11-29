@@ -19,15 +19,27 @@ calendar offers each client one opportunity per pass, and the service can
 provide several passes. Time within a pass is abstracted to an order.
 Reading the local view is part of deciding whether and what to send.
 
-At each decision, a still-pending transaction reaches a recipient with
-its configured probability. Trials for distinct identities are independent
-conditional on the pending list. The receiver retains learned transactions
-and further copies change nothing. Below unit delivery probabilities, a
-decision can see no fresh packet. For rates strictly between zero and one,
-every subset of the pending identifiers is possible. This is a discrete
-memoryless approximation to propagation between decisions. It permits
-private and incomplete views throughout a game. It has no contract-wide
-confidentiality gate. [Arrival law and local-read reduction](../VegasExperiments/GossipArrival.lean).
+At each decision, the transport reads the clock, the pending pool, and
+the admission history. The client receives the portion delivered to its
+route, which can be empty. The age-dependent
+realization supports recipient-specific delivery clocks that can depend
+on when a packet was sent, and probabilistic delivery rates that depend
+on packet age. Delivery can also follow service event order within a
+single ledger tick. Recipients retain learned transactions. A packet can
+be absent at one read and present at the next
+while the pending list stays the same. The retained-queue witness checks
+this on a legal trace and finds a raw response enabled by the arrival.
+[Age-dependent delivery](../VegasExperiments/AgeGossip.lean) ·
+[Raw witness](../VegasExperiments/RetainedQueueWitness.lean).
+
+The memoryless transport is the case in which delivery probabilities
+only read the pending list. The compiler takes any finitely branching
+arrival law on the same transcript. When the proof compares two hidden
+states with the same scheduling and admission transcript, both have the
+same arrival law. The proof uses that law to compute the probability of
+each operational step and to construct beliefs. Different transports can
+give different probabilities and observations, and each gets its own
+compiled assessment.
 
 At cutoff, the builder selects from the delivered event and author lane.
 The service assumes that the reserved lane has received the eligible
@@ -45,8 +57,8 @@ readout under the prescribed clients. The checked two-player auction
 uses one chance to respond for each client at each ready event. Its
 truthful law holds for arbitrary joint valuation priors and agrees with
 the periodic compiler's payments on the uniform prior. Odds–Evens uses
-multiple passes and the independent-prior branch. Both use incomplete
-gossip and imperfect collection. [Compiler consumers](../VegasExperiments/GossipLedgerExamples.lean).
+multiple passes, delivery by service event order, and the independent-prior
+branch. Both use imperfect collection. [Compiler consumers](../VegasExperiments/GossipLedgerExamples.lean).
 
 The [forfeit compiler](../VegasExperiments/GossipLedgerNash.lean) accepts
 an intended approximate Nash profile directly. It uses the same service
@@ -214,7 +226,12 @@ Use the following checks on the candidate's histories and policies.
   information or which action succeeds at a cutoff. A pre-binding signal
   can improve the value of a choice that the source did not expose. At
   post-binding decisions, check what actions are still available and whether
-  choosing among them changes continuation payoffs.
+  choosing among them changes continuation payoffs. An arrival that reveals
+  the rival's choice before binding can rule out every Nash profile with the
+  source law. A missed inclusion that still lets an opponent learn a pending
+  opening can also change incentives and separate the equilibrium outcome
+  laws. [Pre-binding arrival](../VegasExperiments/ArrivalIncentives.lean) ·
+  [Late opening](../Vegas/Examples/LateLeak/ObservableOutcomeSeparation.lean).
 * **Sequential equilibrium.** Construct consistent beliefs using the
   actual ordering law and a common sequence of fully mixed strategies.
   Apply the root comparison at reached sites under the existing recall
@@ -235,8 +252,9 @@ history-dependent conditional transport law. If its law of fresh arrivals
 matches the compiler target, all raw transitions agree after projection.
 Internal arrival order, replay and copies already known can differ. The
 checked first-delivery transport drops duplicate arrivals and implements
-the same game. Richer models whose view laws differ need incentive
-comparisons on their own histories. A [readout bound for Nash](../GameTheoryExtensions/Analysis/UtilityComparison.lean)
+the same game. The compiler handles different arrival laws directly when
+their inputs fit the authenticated transcript. Other observations can need
+new incentive comparisons. A [readout bound for Nash](../GameTheoryExtensions/Analysis/UtilityComparison.lean)
 allows an approximate transfer between different runtimes given an honest
 law bound and a separate bound for every unilateral deviation. For SE the
 corresponding local checks at rare or unreached sites need consistent beliefs.

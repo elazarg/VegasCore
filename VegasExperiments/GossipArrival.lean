@@ -93,27 +93,32 @@ section
 
 variable {Player Payload : Type} [DecidableEq Player]
 
-/-- The rate can depend on the recipient and the packet. Identical relayed
-copies share one identifier and one trial. -/
+/-- Sample independent arrivals, counting copies of the same identity once. -/
+def sample (rate : Player → Message Player Payload → Rate) (who : Player)
+    (pending : List (Message Player Payload)) : PMF (Finset (MessageId Player)) :=
+  let ids := (pending.map Message.id).toFinset.toList
+  arrivals (fun id =>
+    ((pending.find? fun message => message.id = id).map (rate who)).getD
+      ⟨0, le_rfl, zero_le_one⟩) ids
+
 def observe (rate : Player → Message Player Payload → Rate) :
     MessageNetwork.ObservationRule Player Payload :=
-  fun who pending =>
-    let ids := (pending.map Message.id).toFinset.toList
-    arrivals (fun id =>
-      ((pending.find? fun message => message.id = id).map (rate who)).getD
-        ⟨0, le_rfl, zero_le_one⟩) ids
+  MessageNetwork.ObservationRule.fromPending (sample rate)
+
+theorem sample_finite (rate : Player → Message Player Payload → Rate) (who : Player)
+    (pending : List (Message Player Payload)) : (sample rate who pending).support.Finite := by
+  apply (pending.map Message.id).toFinset.powerset.finite_toSet.subset
+  intro sample supported
+  have included := arrivals_subset _ _ _ supported
+  simpa only [Finset.mem_coe, Finset.mem_powerset, Finset.toList_toFinset] using included
 
 instance (rate : Player → Message Player Payload → Rate) : (observe rate).FiniteSupport where
-  support_finite who pending := by
-    apply (pending.map Message.id).toFinset.powerset.finite_toSet.subset
-    intro sample supported
-    have included := arrivals_subset _ _ _ supported
-    simpa only [Finset.mem_coe, Finset.mem_powerset, Finset.toList_toFinset] using included
+  support_finite who context := sample_finite rate who context.pending
 
 theorem empty_observation_supported (rate : Player → Message Player Payload → Rate)
     (who : Player) (pending : List (Message Player Payload))
     (mayMiss : ∀ message ∈ pending, (rate who message).val < 1) :
-    ∅ ∈ (observe rate who pending).support := by
+    ∅ ∈ (sample rate who pending).support := by
   apply empty_supported
   intro id _
   cases found : pending.find? (fun message => message.id = id) with
@@ -123,8 +128,9 @@ theorem empty_observation_supported (rate : Player → Message Player Payload �
 theorem observation_supported (rate : Player → Message Player Payload → Rate)
     (who : Player) (pending : List (Message Player Payload))
     (nondegenerate : ∀ message ∈ pending, 0 < (rate who message).val ∧ (rate who message).val < 1)
-    (sample : Finset (MessageId Player)) :
-    sample ∈ (observe rate who pending).support ↔ sample ⊆ (pending.map Message.id).toFinset := by
+    (selected : Finset (MessageId Player)) :
+    selected ∈ (sample rate who pending).support ↔
+      selected ⊆ (pending.map Message.id).toFinset := by
   constructor
   · intro supported
     simpa only [Finset.toList_toFinset] using arrivals_subset _ _ _ supported
@@ -182,7 +188,7 @@ theorem decision_delivery_law {Player : Type} [DecidableEq Player]
     (app : ReactiveApplication Player) (execution : app.Execution) (who : Player)
     (physical : PMF (Finset (MessageId Player)))
     (matching : physical.map (fresh execution.network who) =
-      (app.observePending who execution.network.pending).map (fresh execution.network who)) :
+      (app.observePending who (execution.observationContext _)).map (fresh execution.network who)) :
     physical.map (execution.sampledActivation app who) =
       execution.environmentStep app (.activate who) := by
   have same (sample : Finset (MessageId Player)) :

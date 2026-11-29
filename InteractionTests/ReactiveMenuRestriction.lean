@@ -39,8 +39,8 @@ abbrev app : ReactiveApplication Bool where
   environment _ command := nomatch command
   observePlayer _ _ := ()
   observePublic _ := ()
-  observePending _ pending := (uniformLaw Bool).map fun observed =>
-    if observed then (pending.map Message.id).toFinset else ∅
+  observePending _ view := (uniformLaw Bool).map fun observed =>
+    if observed then (view.pending.map Message.id).toFinset else ∅
 
 def silent : app.Action := ⟨none⟩
 def send (value : Bool) : app.Action := ⟨some value⟩
