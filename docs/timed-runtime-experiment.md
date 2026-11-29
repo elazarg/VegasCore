@@ -150,7 +150,8 @@ histories. The same compiler supplies SE for each, including its own
 beliefs and off-path responses, and the resulting initialized typed and
 cash laws agree. The concrete comparison uses the main periodic backend
 with its thinned audit and the retained queue with local settlement.
-It proves Nash on the same profiles. The settlement adapter compares
+It proves Nash on the same profiles and equality of the executable
+program-payment law for the decoded physical clients. The settlement adapter compares
 verdicts from authored traffic at the end of play. The equilibrium proof
 uses each backend's own decision histories and policies.
 

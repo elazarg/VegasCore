@@ -3,7 +3,7 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import VegasExperiments.RetainedQueueBackend
-public import VegasExperiments.OddsEvensLocalSettlement
+public import Vegas.Game.PaymentPreservation
 
 @[expose] public section
 
@@ -87,6 +87,30 @@ theorem compile_both
   obtain ⟨right⟩ := intended_raw_sequentialEquilibrium_preserved second intended equilibrium
   exact ⟨left, right, left.outcomeDistribution_eq.trans right.outcomeDistribution_eq.symm⟩
 
+local notation "firstApp" => application setup firstTimeouts firstObservation
+local notation "secondApp" => application setup secondTimeouts secondObservation
+
+/-- The comparison also applies to physical clients decoded from the raw
+assessments, with the same law of executable program payments. -/
+theorem decoded_payments_eq
+    {first : ClientSpec setup firstTimeouts firstObservation bounds firstHorizon firstScheduler
+      parameter utility excludedPayoff}
+    {second : ClientSpec setup secondTimeouts secondObservation bounds secondHorizon secondScheduler
+      parameter utility excludedPayoff}
+    {intended : setup.intendedModel.BehavioralAssessment}
+    (left : ClientCompilation first intended) (right : ClientCompilation second intended) :
+    ((firstApp).finish initial firstHorizon firstScheduler left.clients none).bind
+        first.programPaymentObservation =
+      ((secondApp).finish initial secondHorizon secondScheduler right.clients none).bind
+        second.programPaymentObservation := by
+  have leftLaw := ClientCompilation.clients_programPayments_preserved setup firstTimeouts
+    firstObservation bounds firstHorizon firstScheduler parameter utility excludedPayoff
+    first intended left
+  have rightLaw := ClientCompilation.clients_programPayments_preserved setup secondTimeouts
+    secondObservation bounds secondHorizon secondScheduler parameter utility excludedPayoff
+    second intended right
+  exact leftLaw.trans rightLaw.symm
+
 end Generic
 
 open RetainedQueueBackend (peerGossip)
@@ -128,10 +152,17 @@ theorem periodic_and_retained
             (fun h => (firstSpec).observation h.state)) =
           (((secondMenu).run RetainedQueueBackend.initial RetainedQueueBackend.horizon
             (RetainedQueueBackend.scheduler peerGossip) right.assessment.strategy).bind
-              (fun h => AuditedTimedCompilation.observation secondSpec window h.state)) := by
+              (fun h => AuditedTimedCompilation.observation secondSpec window h.state)) ∧
+        (OddsEvensService.app.finish OddsEvensService.initial OddsEvensService.horizon
+          OddsEvensService.scheduler left.clients none).bind (firstSpec).programPaymentObservation =
+          ((RetainedQueueBackend.app peerGossip).finish RetainedQueueBackend.initial
+            RetainedQueueBackend.horizon (RetainedQueueBackend.scheduler peerGossip)
+            right.clients none).bind
+            (RetainedQueueBackend.certain peerGossip).programPaymentObservation := by
   obtain ⟨left⟩ := intended_raw_sequentialEquilibrium_preserved firstSpec intended equilibrium
   obtain ⟨right, sequential, nash, same⟩ :=
     RetainedQueueBackend.preserves peerGossip window intended equilibrium
-  exact ⟨left, right, raw_nash left, sequential, nash, left.outcomeDistribution_eq.trans same.symm⟩
+  exact ⟨left, right, raw_nash left, sequential, nash,
+    left.outcomeDistribution_eq.trans same.symm, decoded_payments_eq left right⟩
 
 end VegasExperiments.BackendComparison
