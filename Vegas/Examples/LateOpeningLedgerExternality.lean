@@ -52,20 +52,22 @@ private theorem singleOpening_preserved (answer : Answer) (bit : Bool) :
     rw [app.environmentStep_inputs execution next cmd reached] at member
     exact valid packet member owned
 
+theorem omitted_inputs (bit : Bool) (label : Fin 3) (slot : Fin 2) :
+    (afterExpiry bit label slot false).network.inputs = [openingMessage bit] := by
+  fin_cases slot
+  · change (beforeBob bit label 0).network.inputs = _
+    rw [beforeBob_first_network]
+    rfl
+  · change [(⟨(alice, 0), app.packet (secondLateDecision bit label 1 false).application alice []
+      (disclosureSubmission (.opening aliceEvent aliceCandidate ⟨.bool, bit⟩))⟩ :
+        Message Player app.Payload)] = _
+    rw [secondLate_opening_packet]
+    rfl
+
 private theorem one_input (bit : Bool) (label : Fin 3) (slot : Fin 2) :
     singleOpening bit (afterExpiry bit label slot false) := by
   intro packet present _
-  have only : (afterExpiry bit label slot false).network.inputs = [openingMessage bit] := by
-    fin_cases slot
-    · change (beforeBob bit label 0).network.inputs = _
-      rw [beforeBob_first_network]
-      rfl
-    · change [(⟨(alice, 0), app.packet (secondLateDecision bit label 1 false).application alice []
-        (disclosureSubmission (.opening aliceEvent aliceCandidate ⟨.bool, bit⟩))⟩ :
-          Message Player app.Payload)] = _
-      rw [secondLate_opening_packet]
-      rfl
-  rw [only] at present
+  rw [omitted_inputs] at present
   exact List.mem_singleton.mp present
 
 private theorem permitted_opening (bit : Bool) (traffic : List (Message Player app.Payload)) :

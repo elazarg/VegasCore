@@ -71,6 +71,13 @@ Thus even an exit payoff indexed by her initial draw cannot equal her forfeit
 payoff on all these continuations.
 [Native payoff comparison](../Vegas/Examples/LateOpeningLedgerExternality.lean).
 
+At either of these expiries Bob's two-packet reply also passes the count audit.
+His payoff is one exactly when he guesses Alice's initial bit, and zero for
+every other answer. One is an upper bound at every raw protocol state for
+nonnegative forfeit and receiver deposit. The matching guess attains this bound
+under any posterior supported on the exhibited expiries for a fixed bit.
+[Receiver payoff](../Vegas/Examples/LateOpeningLedgerReceiver.lean).
+
 Any admissible raw profile reproducing the intended typed terminal law must
 complete Alice's publication at the protected service on every supported path.
 An exclusion of **every** preserving raw sequential equilibrium still requires
