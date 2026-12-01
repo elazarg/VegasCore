@@ -140,11 +140,31 @@ after binding and opening on the native ledger.
 [Receiver privacy](../Vegas/Examples/LateOpeningLedgerReceiverPrivacy.lean) and
 [optimal replies](../Vegas/Examples/LateOpeningLedgerOptimalGuess.lean).
 
-An exclusion of **every** preserving raw sequential equilibrium still requires
-linking Alice’s timing incentives to the equilibrium posterior on successful late openings.
-In particular, the label-exclusion premise above still needs a native proof. The finite
-signaling-game theorem proves that contradiction for its own action and
-information sets.
+In any raw sequential equilibrium, a player with a clean record assigns zero
+probability to a forbidden packet whenever the guaranteed expected charge
+strictly exceeds that player's base payoff range and silence is available.
+For this ledger, Bob's base payoffs lie in $[-D,1]$. With his deposit above
+$1+D$, he stays silent at the interim callback before any event has completed.
+Alice can then induce either canonical late lottery by a unilateral deviation.
+On an expiry, for some bit and every label, seeing the pending opening raises
+the probability of Bob publishing the correct bit guess by at least one half.
+[Strict count deterrence](../Vegas/Game/StrictCountDeterrence.lean),
+[unilateral lotteries](../Vegas/Examples/LateOpeningLedgerTimingDeviation.lean), and
+[expiry timing](../Vegas/Examples/LateOpeningLedgerReceiptTiming.lean).
+
+Suppose $0<q<1$, the reward and forfeit are nonnegative, Alice's deposit is
+nonnegative, Bob's deposit exceeds $1+D$, and $qR-(1-q)D>R/2$.
+An equilibrium reproducing the intended typed readout must assign **each label
+probability between one fifth and two fifths** at each successful late receipt,
+for each bit and timing. If any label were more likely, Bob would publish a
+label guess after success. A label-zero Alice would earn $R$ on success and
+at least $-D$ on expiry, beating her intended payoff $R/2$.
+The proof includes the audit and the ensuing rounds of binding and opening.
+[Posterior bounds](../Vegas/Examples/LateOpeningLedgerPreservingPosterior.lean).
+
+The native separation still requires showing that the two bounded posteriors
+are incompatible with Alice’s off-path timing incentives and a common sequence
+of fully mixed assessments. The finite signaling game has its own proof of this step.
 [Protected-service condition](../Vegas/Examples/LateOpeningLedgerFailureSupport.lean).
 
 The returned artifact also retains the supplied intended assessment through

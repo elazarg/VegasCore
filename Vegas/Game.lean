@@ -142,6 +142,7 @@ public import Vegas.Game.OnePacketEventFailure
 public import Vegas.Game.OnePacketEventSuccess
 public import Vegas.Game.OnePacketExclusionPayoff
 public import Vegas.Game.OnePacketExtension
+public import Vegas.Game.StrictCountDeterrence
 public import Vegas.Game.OnePacketAssessmentExtension
 public import Vegas.Game.OnePacketAssessmentFidelity
 public import Vegas.Game.OnePacketStrategyFidelity

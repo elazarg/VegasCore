@@ -120,7 +120,7 @@ theorem receiver_history_origin (q : Chance) (bit : Bool) (label : Fin 3)
     (bob_activation_no_sample before (by rw [beforeClock]; decide))]
   rfl
 
-private theorem receiver_site_at_eleven (q : Chance) (e : app.Execution)
+theorem receiver_site_at_eleven (q : Chance) (e : app.Execution)
     (idle : (menu.protocol initial horizon (scheduler q)).Trace (some ⟨15, none, e⟩))
     (clock : e.application.clock ≠ 1) :
     ∃ site : (model q).InformationSite bob, site.1 = some (e.logs bob, e.observe app bob) ∧
