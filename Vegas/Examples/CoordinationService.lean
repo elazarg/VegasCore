@@ -119,6 +119,13 @@ private theorem indifferent (who : Bool) (replacement : setup.intendedModel.Beha
       cases b <;> norm_num [CoordinationDisclosure.cash]
     simp only [inner, expect_constant]
 
+theorem intended_expected_payoff (who : Bool) :
+    expect (setup.intendedModel.runBehavioral assessment.strategy (instructionCount program + 1))
+      (fun h => (setup.protocolReadout h.state).elim 0 fun c =>
+        utility (setup.parameterOutcome (fun _ => ()) c) who) = 7 / 2 := by
+  have mean := indifferent who (bitProfile venueLaw who)
+  simpa only [assessment, bayesAssessment_strategy, Profile.update_eq_self, reward] using mean
+
 /-- Both venue mixtures are fully supported and every unilateral intended policy earns 7/2. -/
 theorem source_sequential :
     setup.IntendedSequentialEquilibrium (fun _ => ()) utility assessment := by

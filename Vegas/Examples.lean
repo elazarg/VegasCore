@@ -21,6 +21,8 @@ public import Vegas.Examples.CorrelatedInitialBitsRetry
 public import Vegas.Examples.CorrelatedInitialBitsService
 public import Vegas.Examples.CoordinationDisclosure
 public import Vegas.Examples.CoordinationService
+public import Vegas.Examples.CoordinationCertifiedBinding
+public import Vegas.Examples.CoordinationDisclosureIncentive
 public import Vegas.Examples.TwoBindingFunding
 public import Vegas.Examples.MontyHall
 public import Vegas.Examples.LateLeak
