@@ -83,6 +83,62 @@ theorem receiver_payoff_abs_bound (reward forfeit : ℝ) (deposit : Player → �
   change |base reward forfeit s bob - rate * deposit bob| ≤ _
   exact abs_le.mpr ⟨by linarith, by linarith [mul_nonneg charge.1 funded]⟩
 
+/-- With a deposit exceeding the sender's entire possible base payoff range, every
+supported submission at a clean sender record passes the count audit. -/
+theorem sender_submission_permitted (q : Chance) (reward forfeit : ℝ) (deposit : Player → ℝ)
+    (positive : 0 ≤ reward) (penalty : 0 ≤ forfeit) (strict : reward + 2 * forfeit < deposit alice)
+    (a : (model q).BehavioralAssessment)
+    (equilibrium : a.IsSequentialEquilibrium (menu.decisionInformationAntichain initial horizon
+      (scheduler q)) (menu.bounded initial horizon (scheduler q)).wellFoundedHistories
+      (fun who final => payoff reward forfeit deposit final.state who))
+    (site : (model q).InformationSite alice) (past : List app.PlayerEntry) (view : app.PlayerView)
+    (info : site.1 = some (past, view))
+    (clean : ∀ m ∈ app.outputs past, countPermits (app.outputs past) m = true)
+    (material : app.Submission)
+    (chosen : ⟨some material⟩ ∈
+      (menu.decodeProfile initial horizon (scheduler q) a.strategy alice past view).support) :
+    countPermits (app.outputs past) (localEnvelope deadlines leaks alice past view material) =
+      true := by
+  let service := EvidenceReportService.thinned (Evidence := CountEvidence nativeGraph) full full
+  have sample : service.sample = fun items => PMF.pure items := funext perfect_sample
+  have rational : a.IsSequentiallyRational
+      (menu.bounded initial horizon (scheduler q)).wellFoundedHistories
+      (fun who final => TerminalAudit.utility (base reward forfeit) app.stateTraffic
+        ((countAudit deadlines) leaks service.sample) deposit final.state who) := by
+    rw [sample]
+    exact equilibrium.1
+  have quiet : menu.Admissible initial horizon (scheduler q) alice
+      (fun _ _ => PMF.pure ⟨none⟩) := by
+    intro c _ _ x member
+    obtain rfl := (PMF.mem_support_pure_iff ..).mp member
+    rw [menu, MessageBounds.rawMenu, ReactiveApplication.ResponseMenu.fromSubmissions_mem]
+    trivial
+  apply countPermits_of_supported_submission menu initial horizon (scheduler q) service
+    (fun _ => full.val) (fun _ => full.val) (fun _ => zero_le_one)
+    (thinnedCountEvidence_coverage full full) (base reward forfeit) deposit alice
+    (-(2 * forfeit)) reward _ (by linarith)
+    (by change reward - -(2 * forfeit) < 1 * 1 * deposit alice; linarith)
+    a rational site past view info clean quiet material chosen
+  intro s
+  change -(2 * forfeit) ≤ (sourceReadout setup deadlines leaks s).elim 0 _ ∧
+    (sourceReadout setup deadlines leaks s).elim 0 _ ≤ reward
+  cases sourceReadout setup deadlines leaks s with
+  | none =>
+    change -(2 * forfeit) ≤ 0 ∧ 0 ≤ reward
+    exact ⟨by linarith, positive⟩
+  | some src =>
+    let result := setup.parameterOutcome parameter src
+    have gross := alice_gross_bounds positive result
+    have count : failedReveals program alice result.2 ≤ 2 := List.length_filter_le _ _
+    have cost := mul_le_mul_of_nonneg_left (Nat.cast_le.mpr count : _ ≤ (2 : ℝ)) penalty
+    change -(2 * forfeit) ≤ grossUtility reward result alice -
+      forfeit * (failedReveals program alice result.2 : ℝ) ∧
+      grossUtility reward result alice -
+        forfeit * (failedReveals program alice result.2 : ℝ) ≤ reward
+    norm_num only [Nat.cast_ofNat] at cost
+    constructor <;> linarith [gross.1, gross.2, mul_nonneg penalty
+      (Nat.cast_nonneg (α := ℝ) (failedReveals program alice result.2))]
+
 /-- Before the first receipt Bob has no usable credential. A perfect audit costing
 more than one plus his single forfeit makes silence his only supported raw response. -/
 theorem equilibrium_interim_silence (q : Chance) (reward forfeit : ℝ) (deposit : Player → ℝ)
@@ -112,24 +168,13 @@ theorem equilibrium_interim_silence (q : Chance) (reward forfeit : ℝ) (deposit
   apply pmf_eq_pure_of_support_subset_singleton
   rintro ⟨_ | material⟩ chosen
   · rfl
-  · change _ ∈ (app.decodePolicy (menu.embedPolicy initial horizon (scheduler q) bob
-      (a.strategy bob)) [] view).support at chosen
-    rw [ReactiveApplication.decodePolicy, ReactiveApplication.ResponseMenu.embedPolicy,
-      PMF.map_comp] at chosen
-    obtain ⟨decision, supported, sent⟩ := (PMF.mem_support_map_iff ..).1 chosen
-    obtain ⟨action, _, valid⟩ := decision.2
-    change decision.1.getD ⟨none⟩ = ⟨some material⟩ at sent
-    rw [valid, Option.getD_some] at sent
-    subst action
-    obtain ⟨record, isSite⟩ := site
-    change record = some ([], view) at info
-    subst record
-    exact (forbidden_choice_not_supported menu initial horizon (scheduler q) service
-      (fun _ => full.val) (fun _ => full.val) (fun _ => zero_le_one)
+  · have permits := countPermits_of_supported_submission menu initial horizon (scheduler q)
+      service (fun _ => full.val) (fun _ => full.val) (fun _ => zero_le_one)
       (thinnedCountEvidence_coverage full full) (base reward forfeit) deposit bob
       (-forfeit) 1 (bob_base reward forfeit penalty) (by linarith)
-      (by change 1 - -forfeit < 1 * 1 * deposit bob; linarith) a rational
-      ⟨_, isSite⟩ [] view rfl (fun _ member => (List.not_mem_nil member).elim) quiet
-      decision material valid (interim_forbidden view empty material) supported).elim
+      (by change 1 - -forfeit < 1 * 1 * deposit bob; linarith) a rational site [] view info
+      (fun _ member => (List.not_mem_nil member).elim) quiet material chosen
+    rw [interim_forbidden view empty material] at permits
+    contradiction
 
 end Vegas.Examples.LateOpeningLedger

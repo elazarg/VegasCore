@@ -186,4 +186,48 @@ theorem forbidden_choice_not_supported [Finite Player] (m : (app).ResponseMenu)
     rw [← finalState, noCharge, zero_mul, sub_zero]
     exact (range _).1
 
+/-- The same restriction on the packets emitted by the decoded physical policy. -/
+theorem countPermits_of_supported_submission [Finite Player] (m : (app).ResponseMenu)
+    (initial : PMF (app).State) (horizon : Nat) (scheduler : (app).Scheduler)
+    [(app).FiniteNature initial scheduler]
+    (service : EvidenceReportService (CountEvidence graph))
+    (observation delivery : Player → ℝ) (delivery_nonnegative : ∀ who, 0 ≤ delivery who)
+    (coverage : CountEvidenceCoverage service observation delivery)
+    (base : (app).ProtocolState → Player → ℝ) (deposit : Player → ℝ) (who : Player)
+    (low high : ℝ) (range : ∀ s, low ≤ base s who ∧ base s who ≤ high)
+    (positive : 0 ≤ deposit who)
+    (strict : high - low < observation who * delivery who * deposit who)
+    (assessment : (m.information initial horizon scheduler).BehavioralAssessment)
+    (rational : assessment.IsSequentiallyRational
+      (m.bounded initial horizon scheduler).wellFoundedHistories
+      (fun i h => TerminalAudit.utility base (app).stateTraffic
+        ((countAudit timeouts) leaks service.sample) deposit h.state i))
+    (site : (m.information initial horizon scheduler).InformationSite who)
+    (past : List (app).PlayerEntry) (view : (app).PlayerView) (seen : site.1 = some (past, view))
+    (clean : ∀ msg ∈ (app).outputs past, countPermits ((app).outputs past) msg = true)
+    (silence : m.Admissible initial horizon scheduler who (fun _ _ => PMF.pure ⟨none⟩))
+    (material : (app).Submission)
+    (chosen : ⟨some material⟩ ∈
+      (m.decodeProfile initial horizon scheduler assessment.strategy who past view).support) :
+    countPermits ((app).outputs past) ((localEnvelope timeouts) leaks who past view material) =
+      true := by
+  classical
+  by_contra! bad
+  change _ ∈ ((app).decodePolicy (m.embedPolicy initial horizon scheduler who
+    (assessment.strategy who)) past view).support at chosen
+  rw [ReactiveApplication.decodePolicy, ReactiveApplication.ResponseMenu.embedPolicy,
+    PMF.map_comp] at chosen
+  obtain ⟨decision, supported, sent⟩ := (PMF.mem_support_map_iff ..).1 chosen
+  obtain ⟨action, _, valid⟩ := decision.2
+  change decision.1.getD ⟨none⟩ = ⟨some material⟩ at sent
+  rw [valid, Option.getD_some] at sent
+  subst action
+  obtain ⟨record, isSite⟩ := site
+  change record = some (past, view) at seen
+  subst record
+  exact forbidden_choice_not_supported m initial horizon scheduler service observation delivery
+    delivery_nonnegative coverage base deposit who low high range positive strict assessment
+    rational ⟨_, isSite⟩ past view rfl clean silence decision material valid
+    (Bool.eq_false_iff.mpr bad) supported
+
 end Vegas.EventGraphRuntime

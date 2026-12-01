@@ -172,8 +172,12 @@ For $R>0$, $0<q<1$ and Bob's deposit above $1+D$, there is a bit for which
 one private label strictly prefers the first late send and another strictly
 prefers the second. These are comparisons of Alice's settled utilities from
 actual unilateral policies against the same native equilibrium receiver.
-The result does not assume preservation of the intended outcome.
-[Native timing preferences](../Vegas/Examples/LateOpeningLedgerTimingPreference.lean)
+At the first late decision Alice remembers her initial draw and her protected
+silence. Every history in that information set has the same physical state.
+Her assessed continuation value there dominates both unilateral timing values,
+so neither common send time is optimal for every label of that bit.
+[Native timing preferences](../Vegas/Examples/LateOpeningLedgerTimingPreference.lean) and
+[sender decisions](../Vegas/Examples/LateOpeningLedgerSenderDecision.lean).
 
 For $D<R/2$ and every $0<q<1$, **no native sequential equilibrium reproduces
 the intended readout** under these deposit assumptions. A true-bit, label-zero
