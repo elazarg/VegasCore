@@ -27,7 +27,7 @@ private theorem settlement_inputs (bit : Bool) (label : Fin 3) (slot : Fin 2) (a
   have sent : (sentBinding bit label slot answer).network.inputs =
       [openingMessage bit, bindingMessage] := by
     change start.network.inputs ++ [⟨(bob, start.network.nextSerial bob),
-      app.packet (registeredAnswer bit label answer) bob _ (bindAnswer answer)⟩] = _
+      app.packet (registeredAnswer bit label false answer) bob _ (bindAnswer answer)⟩] = _
     rw [show start.network.inputs = _ from omitted_inputs .., answer_binding_packet]
     fin_cases slot <;> rfl
   rw [settledExecution, receipt_inputs]
@@ -186,7 +186,7 @@ theorem receiver_reply_payoff (q : Chance) (canDrop : q.1 < 1)
   rw [payoff, TerminalAudit.utility,
     no_receiver_charge q canDrop bit label slot index final reached, zero_mul, sub_zero]
   change (sourceReadout setup deadlines leaks (app.finished final)).elim 0 _ = _
-  rw [reply_readout bit label _ (realized_reply_config q bit label slot _ final reached)]
+  rw [reply_readout bit label false _ (realized_reply_config q bit label slot _ final reached)]
   change (if (answerValue index).val = (if bit then 5 else 4) then 1 else 0) -
     forfeit * (0 : Nat) = _
   cases bit <;> fin_cases index <;> simp [answerValue]

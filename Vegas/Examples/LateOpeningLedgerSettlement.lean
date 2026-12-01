@@ -66,12 +66,12 @@ theorem sentBinding_pending (bit : Bool) (label : Fin 3) (slot : Fin 2) (answer 
     (sentBinding bit label slot answer).network.pending = [openingMessage bit, bindingMessage] := by
   change (beforeLottery bit label slot (slot == 0)).network.pending ++
     [⟨(bob, ((afterExpiry bit label slot false).network.nextSerial bob)),
-      app.packet (registeredAnswer bit label answer) bob _ (bindAnswer answer)⟩] = _
+      app.packet (registeredAnswer bit label false answer) bob _ (bindAnswer answer)⟩] = _
   rw [beforeLottery_pending, answer_binding_packet]
   fin_cases slot <;> rfl
 
 theorem boundExecution_physical (bit : Bool) (label : Fin 3) (slot : Fin 2) (answer : Answer) :
-    (boundExecution bit label slot answer).application = boundAnswer bit label answer := by
+    (boundExecution bit label slot answer).application = boundAnswer bit label false answer := by
   let sent := sentBinding bit label slot answer
   have found : sent.network.lookup (bob, 0) = some bindingMessage := by
     rw [MessageNetwork.lookup, show sent.network.pending = _ from sentBinding_pending ..]
@@ -79,7 +79,7 @@ theorem boundExecution_physical (bit : Bool) (label : Fin 3) (slot : Fin 2) (ans
   change (sent.includePending app (bob, 0)).application = _
   unfold ReactiveApplication.Execution.includePending
   rw [MessageNetwork.includePending, found]
-  change (app.handle (registeredAnswer bit label answer) bindingMessage).getD _ = _
+  change (app.handle (registeredAnswer bit label false answer) bindingMessage).getD _ = _
   rw [bindingMessage, answer_binding_accepts]
   rfl
 
@@ -113,7 +113,8 @@ theorem sentOpening_pending (bit : Bool) (label : Fin 3) (slot : Fin 2) (answer 
   rfl
 
 theorem settledExecution_physical (bit : Bool) (label : Fin 3) (slot : Fin 2) (answer : Answer) :
-    (settledExecution bit label slot answer).application = settledAnswer bit label answer := by
+    (settledExecution bit label slot answer).application =
+      settledAnswer bit label false answer := by
   let sent := sentOpening bit label slot answer
   have found : sent.network.lookup (bob, 1) = some (answerMessage answer) := by
     rw [MessageNetwork.lookup, show sent.network.pending = _ from sentOpening_pending ..]
@@ -251,7 +252,7 @@ private theorem terminal_tail (q : Chance) (players : Player → app.Policy) (fi
     middle final complete supported
 
 private theorem settled_complete (bit : Bool) (label : Fin 3) (answer : Answer) :
-    (settledAnswer bit label answer).config.cut.Terminal := by
+    (settledAnswer bit label false answer).config.cut.Terminal := by
   change insert bobRevealEvent (insert bobBindEvent {aliceEvent}) = Finset.univ
   decide
 
@@ -259,7 +260,7 @@ theorem realized_reply_config (q : Chance) (bit : Bool) (label : Fin 3)
     (slot : Fin 2) (answer : Answer) (final : app.Execution)
     (supported : final ∈ (app.runRounds (scheduler q) (replyPlayers answer) 15
       (afterExpiry bit label slot false)).support) :
-    final.application.config = (settledAnswer bit label answer).config := by
+    final.application.config = (settledAnswer bit label false answer).config := by
   have config := congrArg State.config (settledExecution_physical bit label slot answer)
   have complete : (settledExecution bit label slot answer).application.config.cut.Terminal :=
     config.symm ▸ settled_complete bit label answer

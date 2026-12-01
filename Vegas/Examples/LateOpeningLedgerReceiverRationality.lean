@@ -45,15 +45,17 @@ private theorem callback_origin (q : Chance) {state : app.ProtocolState}
     cases equal
     exact ⟨before, ⟨prior⟩, rfl⟩
 
-private theorem observed_history_origin (q : Chance) (bit : Bool) (label : Fin 3)
+theorem receiver_history_origin (q : Chance) (bit : Bool) (label : Fin 3)
+    (slot : Fin 2) (published : Bool)
     (site : (model q).InformationSite bob)
-    (observation : site.1 = some ([bobObservationRecord bit label true],
-      (afterExpiry bit label 0 false).observe app bob))
+    (observation : site.1 = some ([bobObservationRecord bit label (slot == 0)],
+      (afterExpiry bit label slot published).observe app bob))
     (h : (model q).InformationHistory bob site.1) :
     ∃ before, Nonempty ((menu.protocol initial horizon (scheduler q)).Trace
       (some ⟨15, none, before⟩)) ∧
-      before.observe app bob = (afterExpiry bit label 0 false).observe app bob ∧
-      before.logs bob = [bobObservationRecord bit label true] ∧
+      before.observe app bob = (afterExpiry bit label slot published).observe app bob ∧
+      before.logs bob = [bobObservationRecord bit label (slot == 0)] ∧
+      h.1.state = some ⟨14, some bob, recorded before (.activate bob) before.application⟩ ∧
       ∀ players, app.finish initial horizon (scheduler q) players h.1.state =
         (app.runRounds (scheduler q) players 15 before).map app.finished := by
   have active := InformationModel.InformationSite.active _ site h
@@ -68,10 +70,17 @@ private theorem observed_history_origin (q : Chance) (bit : Bool) (label : Fin 3
   have viewed := congrArg Prod.snd equal
   change control.execution.observe app bob = _ at viewed
   have time := clock_history q _ raw
-  have clock : control.execution.application.clock = 3 :=
-    congrArg (fun v : app.PlayerView => v.application.publicView.clock) viewed
+  have clockEq := congrArg (fun v : app.PlayerView => v.application.publicView.clock) viewed
+  change control.execution.application.clock =
+    (afterExpiry bit label slot published).application.clock at clockEq
+  rw [expiry_physical] at clockEq
+  have clock : control.execution.application.clock = 3 := clockEq
   have order := congrArg (fun v : app.PlayerView =>
     v.application.publicView.observation.completionOrder) viewed
+  change control.execution.application.publicView.observation.completionOrder =
+    (afterExpiry bit label slot published).application.publicView.observation.completionOrder
+    at order
+  rw [expiry_physical] at order
   change control.execution.application.publicView.observation.completionOrder = [aliceEvent]
     at order
   have pos : control.execution.environmentRecall.length = 12 := by
@@ -96,7 +105,7 @@ private theorem observed_history_origin (q : Chance) (bit : Bool) (label : Fin 3
   have logged := congrArg Prod.fst equal
   change control.execution.logs bob = _ at logged
   rw [recordedAt] at logged
-  refine ⟨before, ⟨previous⟩, viewed, logged, ?_⟩
+  refine ⟨before, ⟨previous⟩, viewed, logged, current.trans (by rw [recordedAt]), ?_⟩
   intro players
   have atEleven : before.environmentRecall.length = 11 := by
     rw [recordedAt] at pos
@@ -146,6 +155,27 @@ theorem observed_expiry_site (q : Chance) (canDrop : q.1 < 1) (bit : Bool) (labe
   rw [expiry_bob_log] at info
   exact ⟨site, info⟩
 
+/-- Successful late publication gives a genuine answer site for each timing, whenever
+the builder offers inclusion with positive probability. -/
+theorem successful_publication_site (q : Chance) (offers : 0 < q.1) (bit : Bool) (label : Fin 3)
+    (slot : Fin 2) :
+    ∃ site : (model q).InformationSite bob,
+      site.1 = some ([bobObservationRecord bit label (slot == 0)],
+        (afterExpiry bit label slot true).observe app bob) := by
+  obtain ⟨initialTrace⟩ := menu.trace_initial initial horizon (scheduler q)
+    (initialPhysical bit label) (initialPhysical_supported bit label)
+  have visited : afterExpiry bit label slot true ∈ (app.runRounds (scheduler q)
+      (latePlayers bit slot) 11 (initialExecution bit label)).support := by
+    rw [initialized_expiry]
+    exact mem_support_mix_left _ _ _ offers (by simp)
+  obtain ⟨idle⟩ := menu.trace_runRounds_of_admissible initial horizon (scheduler q)
+    (latePlayers bit slot) (latePlayers_admissible q bit slot) 15 11 _ _ initialTrace visited
+  have clock : (afterExpiry bit label slot true).application.clock = 3 := by
+    rw [expiry_physical]; rfl
+  obtain ⟨site, info⟩ := receiver_site_at_eleven q _ idle (by rw [clock]; decide)
+  rw [expiry_bob_log] at info
+  exact ⟨site, info⟩
+
 /-- Whenever Bob saw the certified bit and then saw expiry, any raw sequential equilibrium
 achieves payoff one at his binding information set. Every supported terminal reply under his
 assessment's posterior therefore publishes the matching guess. -/
@@ -183,8 +213,8 @@ theorem equilibrium_observed_expiry_reply (q : Chance) (bit : Bool) (label : Fin
     apply (expect_congr_on_support (g := fun _ => (1 : ℝ)) _).trans (expect_constant _ _)
     intro state supported
     obtain ⟨h, _, reached⟩ := (PMF.mem_support_bind_iff ..).mp supported
-    obtain ⟨before, ⟨trace⟩, viewed, logged, finish⟩ :=
-      observed_history_origin q bit label site observation h
+    obtain ⟨before, ⟨trace⟩, viewed, logged, _, finish⟩ :=
+      receiver_history_origin q bit label 0 false site observation h
     rw [finish] at reached
     obtain ⟨final, continued, rfl⟩ := (PMF.mem_support_map_iff ..).mp reached
     exact observed_expiry_matching_payoff q before trace bit label viewed logged updated
@@ -211,8 +241,8 @@ theorem equilibrium_observed_expiry_reply (q : Chance) (bit : Bool) (label : Fin
   have perfect := attained state supported
   refine ⟨perfect, ?_⟩
   obtain ⟨h, _, reached⟩ := (PMF.mem_support_bind_iff ..).mp supported
-  obtain ⟨before, ⟨trace⟩, viewed, _, finish⟩ :=
-    observed_history_origin q bit label site observation h
+  obtain ⟨before, ⟨trace⟩, viewed, _, _, finish⟩ :=
+    receiver_history_origin q bit label 0 false site observation h
   rw [finish] at reached
   obtain ⟨final, continued, rfl⟩ := (PMF.mem_support_map_iff ..).mp reached
   by_contra noAnswer

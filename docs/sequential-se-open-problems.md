@@ -83,6 +83,14 @@ initialized bit to survive terminal decoding under arbitrary alternatives.
 [two receipts](../Vegas/Examples/LateOpeningLedgerReceiverService.lean), and
 [receiver information](../Vegas/Examples/LateOpeningLedgerReceiverInformation.lean).
 
+After a successful late opening at either timing, each label guess earns Bob
+exactly its probability under his raw posterior. If the posterior excludes one
+of the three labels, some guess earns at least one half. Safe pays at most two
+fifths. Every raw SE at that site must then put positive probability on a
+decoded answer other than Safe. Both successful observation sites are reachable
+for every positive inclusion probability.
+[Posterior and label guesses](../Vegas/Examples/LateOpeningLedgerLabelGuess.lean).
+
 Any admissible raw profile reproducing the intended typed terminal law must
 complete Alice's publication at the protected service on every supported path.
 After a missed protected publication, every admissible continuation has expected
@@ -97,7 +105,8 @@ protection is therefore strictly suboptimal when $(1-q)D>R$.
 [unilateral comparison](../Vegas/Examples/LateOpeningLedgerProtected.lean).
 
 An exclusion of **every** preserving raw sequential equilibrium still requires
-the sender’s timing incentives and the receiver’s posterior after a successful late opening. The finite
+linking Alice’s timing incentives to the equilibrium posterior on successful late openings.
+In particular, the label-exclusion premise above still needs a native proof. The finite
 signaling-game theorem proves that contradiction for its own action and
 information sets.
 [Protected-service condition](../Vegas/Examples/LateOpeningLedgerFailureSupport.lean).

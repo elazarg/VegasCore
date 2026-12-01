@@ -135,12 +135,13 @@ private theorem exchange_rounds (q : Chance) (players : Player → app.Policy)
 calendar commands, irrespective of foreign candidates and the other pending packets. -/
 theorem receiver_service_from_view (q : Chance) (e : app.Execution)
     (trace : (app.protocol initial horizon (scheduler q)).Trace (some ⟨15, none, e⟩))
-    (bit : Bool) (label : Fin 3) (seen : Bool) (answer : Answer)
-    (view : e.application.playerView bob = (failedPhysical bit label).playerView bob)
+    (bit : Bool) (label : Fin 3) (published seen : Bool) (answer : Answer)
+    (view : e.application.playerView bob = (postLotteryState bit label published).playerView bob)
     (recalled : e.logs bob = [bobObservationRecord bit label seen])
     (players : Player → app.Policy) (reply : players bob = replyPlayers answer bob) :
     ∃ settled, app.runRounds (scheduler q) players 4 e = PMF.pure settled ∧
-      settled.application.playerView bob = (settledAnswer bit label answer).playerView bob ∧
+      settled.application.playerView bob =
+        (settledAnswer bit label published answer).playerView bob ∧
       settled.network.inputs = e.network.inputs ++ [bindingMessage, answerMessage answer] ∧
       (settled.logs bob).length = 3 := by
   let material := bindAnswer answer
@@ -159,22 +160,22 @@ theorem receiver_service_from_view (q : Chance) (e : app.Execution)
     rfl
   have binding : emitted e material = bindingMessage.payload :=
     (packet_playerView_congr deadlines leaks _ _ bob (e.network.known bob) material view).trans
-      (answer_binding_packet bit label answer _)
+      (answer_binding_packet bit label published answer _)
   have envelope : (⟨(bob, e.network.nextSerial bob), emitted e material⟩ :
       Message Player app.Payload) = bindingMessage := by rw [serial, binding]; rfl
   have boundView : bound.application.playerView bob =
-      (boundAnswer bit label answer).playerView bob :=
+      (boundAnswer bit label published answer).playerView bob :=
     received_view e _ _ material _ serials view envelope rfl (answer_binding_accepts ..)
   obtain ⟨boundSerials, nextId, boundInputs⟩ := received_network e material serials
   change bound.network.SerialsBeforeNext at boundSerials
   have boundId : bound.network.nextSerial bob = 1 := nextId.trans (by rw [serial])
   have revealing : emitted bound opened = (answerMessage answer).payload :=
     (packet_playerView_congr deadlines leaks _ _ bob (bound.network.known bob) opened
-      boundView).trans (answer_opening_packet bit label answer _)
+      boundView).trans (answer_opening_packet bit label published answer _)
   have nextEnvelope : (⟨(bob, bound.network.nextSerial bob), emitted bound opened⟩ :
       Message Player app.Payload) = answerMessage answer := by rw [boundId, revealing]; rfl
   have settledView : settled.application.playerView bob =
-      (settledAnswer bit label answer).playerView bob :=
+      (settledAnswer bit label published answer).playerView bob :=
     received_view bound _ _ opened _ boundSerials boundView nextEnvelope rfl
       (answer_opening_accepts ..)
   have boundCount : (bound.logs bob).length = 2 := by
@@ -249,23 +250,25 @@ private theorem own_inputs_after_reply (q : Chance) (answer : Answer)
         rw [app.environmentStep_inputs _ _ _ moved]; exact packets⟩
   exact (keep.runRounds (scheduler q) count settled final ⟨length, rfl⟩ continued).2
 
-/-- On the entire raw fiber of the observed omission, Bob can attain one by
-guessing the certified bit, whatever Alice sent privately or does subsequently. -/
-theorem observed_expiry_matching_payoff (q : Chance) (e : app.Execution)
+/-- The receiver's chosen answer settles against arbitrary hidden foreign traffic at any
+compatible success or expiry. His only own publication succeeds and the audit is clean. -/
+theorem receiver_settles_from_view (q : Chance) (e : app.Execution)
     (trace : (menu.protocol initial horizon (scheduler q)).Trace (some ⟨15, none, e⟩))
-    (bit : Bool) (label : Fin 3)
-    (view : e.observe app bob = (afterExpiry bit label 0 false).observe app bob)
-    (recalled : e.logs bob = [bobObservationRecord bit label true])
-    (players : Player → app.Policy)
-    (reply : players bob = replyPlayers (answerValue (if bit then 5 else 4)) bob)
+    (bit : Bool) (label : Fin 3) (published seen : Bool) (answer : Answer)
+    (view : e.application.playerView bob = (postLotteryState bit label published).playerView bob)
+    (recalled : e.logs bob = [bobObservationRecord bit label seen])
+    (players : Player → app.Policy) (reply : players bob = replyPlayers answer bob)
     (allowed : ∀ who, menu.Admissible initial horizon (scheduler q) who (players who))
     (reward forfeit : ℝ) (deposit : Player → ℝ) (final : app.Execution)
     (reached : final ∈ (app.runRounds (scheduler q) players 15 e).support) :
-    payoff reward forfeit deposit (app.finished final) bob = 1 := by
-  let answer := answerValue (if bit then 5 else 4)
+    ∃ source, sourceReadout setup deadlines leaks (app.finished final) = some source ∧
+      aliceResult (publicOutcome program source) = (if published then .success bit else .failure) ∧
+      bobResult (publicOutcome program source) = .success answer ∧
+      payoff reward forfeit deposit (app.finished final) bob =
+        grossUtility reward (setup.parameterOutcome parameter source) bob := by
   have raw := menu.toRawTrace _ _ _ trace
-  obtain ⟨settled, four, actual, inputs, logs⟩ := receiver_service_from_view q e raw bit label true
-    answer (congrArg ReactiveApplication.PlayerView.application view) recalled players reply
+  obtain ⟨settled, four, actual, inputs, logs⟩ := receiver_service_from_view q e raw bit label
+    published seen answer view recalled players reply
   have tail := reached
   rw [show 15 = 4 + 11 from rfl, ReactiveApplication.runRounds_add, four, PMF.pure_bind] at tail
   have owned := own_inputs_after_reply q answer players reply settled final 11 logs.ge tail
@@ -292,25 +295,26 @@ theorem observed_expiry_matching_payoff (q : Chance) (e : app.Execution)
     setup.informationDependencies deadlines.duration leaks ⟨0, none, final⟩
     (completes q _ terminal ⟨rfl, rfl⟩)
   change sourceReadout setup deadlines leaks (app.finished final) = some source at decoded
-  have known := observed_expiry_terminal_bit q _ raw bit label view players 15 final reached
-    source decoded
   have stores (event : nativeGraph.EventId) (visible : nativeGraph.fieldPublic (.inr event)) :
       settled.application.config.store (.inr event) =
-        (settledAnswer bit label answer).config.store (.inr event) := by
+        (settledAnswer bit label published answer).config.store (.inr event) := by
     have showing := congrArg (fun v : PlayerView nativeGraph =>
       v.publicView.observation.store (.inr event)) actual
     change nativeGraph.publicStore _ _ = nativeGraph.publicStore _ _ at showing
     simpa only [nativeGraph.publicStore_of_public _ _ visible] using showing
   have steps := reactive_runRounds_graph_steps deadlines leaks (scheduler q) players 11
     settled final tail
-  have absent := Config.Step.path_store_of_some steps _ _ ((stores aliceEvent (by decide)).trans
-    (show (settledAnswer bit label answer).config.store (.inr aliceEvent) = some .failure from rfl))
-  have answered := Config.Step.path_store_of_some steps _ _ 
+  have publication := Config.Step.path_store_of_some steps _ _
+    ((stores aliceEvent (by decide)).trans
+    (show (settledAnswer bit label published answer).config.store (.inr aliceEvent) =
+      some (if published then .success bit else .failure) from rfl))
+  have answered := Config.Step.path_store_of_some steps _ _
     ((stores bobRevealEvent (by decide)).trans
-    (show (settledAnswer bit label answer).config.store (.inr bobRevealEvent) =
+    (show (settledAnswer bit label published answer).config.store (.inr bobRevealEvent) =
       some (.success answer) from rfl))
+  refine ⟨source, decoded, ?_⟩
   rw [payoff, TerminalAudit.utility, clean, zero_mul, sub_zero]
-  change (sourceReadout setup deadlines leaks (app.finished final)).elim 0 _ = 1
+  change _ ∧ _ ∧ (sourceReadout setup deadlines leaks (app.finished final)).elim 0 _ = _
   rw [decoded]
   change serviceSourceReadout _ _ _ _ (some _) = _ at decoded
   rw [serviceSourceReadout_eq_decode, decodeConfig?] at decoded
@@ -323,8 +327,9 @@ theorem observed_expiry_matching_payoff (q : Chance) (e : app.Execution)
     at left
   change final.application.config.store (.inr bobRevealEvent) = some (cells.get bobPublication)
     at right
-  have fail := Option.some.inj (left.symm.trans absent)
+  have fail := Option.some.inj (left.symm.trans publication)
   have win := Option.some.inj (right.symm.trans answered)
+  refine ⟨fail, win, ?_⟩
   have count (outcome : PublicOutcome program) (success : bobResult outcome = .success answer) :
       failedReveals program bob outcome = 0 := by
     unfold failedReveals
@@ -333,18 +338,35 @@ theorem observed_expiry_matching_payoff (q : Chance) (e : app.Execution)
     change (if !(bobResult outcome).isSuccess then [_] else []).length = 0
     rw [success]
     rfl
-  change grossUtility reward _ bob - forfeit * (failedReveals program bob _) = 1
+  change grossUtility reward _ bob - forfeit * (failedReveals program bob _) =
+    grossUtility reward _ bob
   rw [count, Nat.cast_zero, mul_zero, sub_zero]
-  rotate_left
-  · exact win
-  unfold grossUtility
-  change (match cells.get bobPublication with
-    | .failure => 0
-    | .success choice => if bob = alice then _ else
-      if (cells.get alicePublication).isSuccess then _ else
-      if choice.val = (if _ then 5 else 4) then (1 : ℝ) else 0) = 1
-  rw [win, fail]
-  simp only [show bob ≠ alice by decide, ↓reduceIte, PublicationResult.isSuccess]
+  exact win
+
+/-- On the entire raw fiber of the observed omission, Bob can attain one by
+guessing the certified bit, whatever Alice sent privately or does subsequently. -/
+theorem observed_expiry_matching_payoff (q : Chance) (e : app.Execution)
+    (trace : (menu.protocol initial horizon (scheduler q)).Trace (some ⟨15, none, e⟩))
+    (bit : Bool) (label : Fin 3)
+    (view : e.observe app bob = (afterExpiry bit label 0 false).observe app bob)
+    (recalled : e.logs bob = [bobObservationRecord bit label true])
+    (players : Player → app.Policy)
+    (reply : players bob = replyPlayers (answerValue (if bit then 5 else 4)) bob)
+    (allowed : ∀ who, menu.Admissible initial horizon (scheduler q) who (players who))
+    (reward forfeit : ℝ) (deposit : Player → ℝ) (final : app.Execution)
+    (reached : final ∈ (app.runRounds (scheduler q) players 15 e).support) :
+    payoff reward forfeit deposit (app.finished final) bob = 1 := by
+  obtain ⟨source, decoded, failed, answered, paid⟩ := receiver_settles_from_view q e trace bit label
+    false true _ (congrArg ReactiveApplication.PlayerView.application view) recalled players reply
+    allowed reward forfeit deposit final reached
+  have known := observed_expiry_terminal_bit q _ (menu.toRawTrace _ _ _ trace) bit label view
+    players 15 final reached source decoded
+  change aliceResult (setup.parameterOutcome parameter source).2 = .failure at failed
+  change bobResult (setup.parameterOutcome parameter source).2 = _ at answered
+  rw [paid, grossUtility, answered]
+  simp only [show bob ≠ alice by decide, ↓reduceIte, failed, PublicationResult.isSuccess]
+  change (if (answerValue (if bit then 5 else 4)).val =
+    (if (setup.parameterOutcome parameter source).1.1 then 5 else 4) then (1 : ℝ) else 0) = 1
   rw [known]
   cases bit <;> rfl
 
