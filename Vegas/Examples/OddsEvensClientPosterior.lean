@@ -61,7 +61,7 @@ private theorem acceptedBit_readout (execution : app.Execution) (who : Player) (
               · simp [Raw.as?, typed] at decoded
             · contradiction
 
-private theorem stored_of_ledger_certificate (control : app.Control)
+theorem stored_of_ledger_certificate (control : app.Control)
     (trace : (app.protocol OddsEvensService.initial OddsEvensService.horizon
       OddsEvensService.scheduler).Trace (some control))
     (handle : Handle compiled) (bit : Bool)

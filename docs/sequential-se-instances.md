@@ -156,14 +156,18 @@ The compiled mixed venue clients are also Nash against arbitrary physical
 packet policies at zero deposit. On the initialized periodic service Alice
 can attach an authentic certificate to her first binding at round 136. This
 charges exactly one quarter of her deposit on every continuation, even with
-further violations. In every raw Nash profile preserving the intended typed
-law, the probability that this deviation pays at least 16 before audit is at
+further violations. At round 143 the ledger records her certificate and
+successful binding and enables Bob's binding. This holds even if Bob has
+already submitted an unsolicited packet. At every legal Bob information
+history with this certificate and accepted handle, Alice is bound to the
+disclosed venue. Every successful later opening by Alice publishes that venue.
+In every raw Nash profile preserving the intended typed law, the probability that this deviation pays at least 16 before audit is at
 most $(7/2+d/4)/16$ for Alice's deposit $d$. At zero deposit this is $7/32$.
 A continuation that guarantees at least 16 therefore requires $d\ge50$.
 Whether every sequentially rational receiver permits such a guarantee remains
 open. The native game includes locked bindings, exits and further callbacks.
-[Initialized certificate](../Vegas/Examples/CoordinationCertifiedBinding.lean)
-and [native incentive bound](../Vegas/Examples/CoordinationDisclosureIncentive.lean).
+[Initialized certificate](../Vegas/Examples/CoordinationCertifiedBinding.lean),
+[receipt and binding knowledge](../Vegas/Examples/CoordinationBindingReceipt.lean), and [native incentive bound](../Vegas/Examples/CoordinationDisclosureIncentive.lean).
 
 [Unaudited Odds–Evens](../Vegas/Examples/OddsEvensUnaudited.lean) has a one-packet
 sequential equilibrium realizing the exact fair joint law. The [first-turn physical

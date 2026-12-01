@@ -3,7 +3,7 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import Vegas.Examples.CoordinationService
-public import Vegas.Examples.OddsEvensFirstActivation
+public import Vegas.Examples.OddsEvensFirstInclusion
 public import Interaction.ReactiveRawRoundTrace
 
 @[expose] public section
@@ -52,7 +52,12 @@ theorem disclose_admitted (bit : Bool) (p : Player → app.Policy)
 recorded the authentic disclosure at the end of round 136. -/
 theorem certified_first_rounds (bit : Bool) (p : Player → app.Policy) :
     ∃ e, app.roundsFrom initial scheduler (discloseAtFirst bit p) 136 = PMF.pure e ∧
-      e.network.pending = [bindingMessage bit] ∧ e.network.inputs = [bindingMessage bit] := by
+      e.network.pending = [bindingMessage bit] ∧ e.network.inputs = [bindingMessage bit] ∧
+      e.environmentRecall.length = 136 ∧ e.network.ledger = [] ∧
+      e.application.config = OddsEvensLedgerClient.startingApplication.config ∧
+      e.application.publicView =
+        ({OddsEvensLedgerClient.startingApplication with clock := 1} : app.State).publicView ∧
+      e.application.candidates.lookup operaHandle = .openable ⟨.bool, bit⟩ := by
   obtain ⟨before, prior, _⟩ := OddsEvensLedgerClient.periodic_first_activation
   obtain ⟨length, state, network, _, logs⟩ :=
     OddsEvensLedgerClient.periodic_before_first_activation before prior
@@ -67,7 +72,7 @@ theorem certified_first_rounds (bit : Bool) (p : Player → app.Policy) :
       before.environmentRecall.length _) = _
     rw [length]
     rfl
-  refine ⟨e, ?_, ?_, ?_⟩
+  refine ⟨e, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
   · rw [ReactiveApplication.roundsFrom_succ, prefixLaw, PMF.pure_bind,
       ReactiveApplication.round, selected, PMF.pure_bind]
     have observation : app.observePending even (before.observationContext _) =
@@ -77,8 +82,18 @@ theorem certified_first_rounds (bit : Bool) (p : Player → app.Policy) :
       MessageNetwork.learn_empty, PMF.pure_bind, ReactiveApplication.resume]
     change ((discloseAtFirst bit p even (before.logs even) _).map _) = _
     rw [discloseAtFirst, ite_eq_left ⟨rfl, logs _⟩, PMF.pure_map]
-  all_goals
-    simp only [e, busy, ReactiveApplication.Execution.respond, state, network]
+  · simp only [e, busy, ReactiveApplication.Execution.respond, state, network]
+    cases bit <;> rfl
+  · simp only [e, busy, ReactiveApplication.Execution.respond, state, network]
+    cases bit <;> rfl
+  · change (before.environmentRecall ++ [_]).length = 136
+    simp [length]
+  · change before.network.ledger = []
+    rw [network]; rfl
+  · exact (reactive_respond_application rt leaks busy even _).1.trans (state ▸ rfl)
+  · exact (reactive_respond_application rt leaks busy even _).2.trans (state ▸ rfl)
+  · change (app.submit before.application even (certifiedBinding bit)).candidates.lookup _ = _
+    rw [state]
     cases bit <;> rfl
 
 private theorem message_forbidden (bit : Bool) (traffic : List (Message Player app.Payload)) :
@@ -126,7 +141,7 @@ theorem disclosure_terminal_charge (bit : Bool) (p : Player → app.Policy)
   obtain ⟨trace⟩ := traceAt horizon le_rfl reached
   rw [Nat.sub_self] at trace
   apply certified_binding_charge bit _ trace
-  obtain ⟨e, issued, _, inputs⟩ := certified_first_rounds bit p
+  obtain ⟨e, issued, _, inputs, _⟩ := certified_first_rounds bit p
   have full : app.roundsFrom initial scheduler (discloseAtFirst bit p) horizon = _ :=
     split_periodic_rounds (discloseAtFirst bit p) 136 2136
   rw [full, issued, PMF.pure_bind] at reached

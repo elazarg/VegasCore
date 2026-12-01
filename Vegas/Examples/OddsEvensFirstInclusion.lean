@@ -129,7 +129,7 @@ theorem periodic_first_odd_activation :
     rw [state]
     rfl
 
-private def startingApplication : EventGraphRuntime.State compiled :=
+def startingApplication : EventGraphRuntime.State compiled :=
   State.initial (graph := compiled) (setup.eventInputs (Env.empty (CellVal simpleExpr)))
 
 private theorem starting_clear (state : EventGraphRuntime.State compiled)
@@ -175,7 +175,7 @@ private theorem scheduled_environment_round (execution : app.Execution)
     ReactiveApplication.Command.actor?, ReactiveApplication.resume]
   rfl
 
-private theorem pending_bookkeeping (origin : app.Execution)
+theorem pending_bookkeeping (origin : app.Execution)
     (cursor : origin.environmentRecall.length = 137)
     (config : origin.application.config = startingApplication.config)
     (activated : origin.application.activatedAt = startingApplication.activatedAt)
@@ -245,7 +245,7 @@ private theorem pending_bookkeeping (origin : app.Execution)
         rw [step, scheduled_environment_round _ _ _ _ chosen changed]
       · exact (withCommand_length _ _).trans (congrArg (· + 1) length)
 
-private def firstPacket : Message Player (WitnessedPacket compiled) :=
+def firstPacket : Message Player (WitnessedPacket compiled) :=
   ⟨(even, 0), ⟨.commitment (eventId 0) (even, .prepared 0), none, some ⟨eventId 0⟩⟩⟩
 
 private theorem first_pending (before : app.Execution)
@@ -313,15 +313,18 @@ private theorem first_recall_no_odd_turn (before : app.Execution)
   subst entry
   exact no_turn_odd_initial evenSent.application (first_cut before application bit)
 
-private theorem first_handle (execution : app.Execution)
+theorem first_handle (execution : app.Execution)
     (config : execution.application.config = startingApplication.config)
     (accepted : execution.application.accepted = startingApplication.accepted)
     (activated : execution.application.activatedAt = startingApplication.activatedAt)
     (clock : execution.application.clock = 2) (bit : Bool)
-    (result : execution.application.bindingResult (even, .prepared 0) BaseTy.bool = .success bit) :
-    ∃ next, app.handle execution.application firstPacket = some next ∧
+    (result : execution.application.bindingResult (even, .prepared 0) BaseTy.bool = .success bit)
+    (evidence : Option (OpeningFact compiled)) :
+    ∃ next, app.handle execution.application
+      {firstPacket with payload.evidence := evidence} = some next ∧
       next.config.outputs (eventId 0) = some (PublicationResult.success bit) ∧
-      next.clock = 2 ∧ next.activatedAt (eventId 1) = some 2 := by
+      next.clock = 2 ∧ next.activatedAt (eventId 1) = some 2 ∧
+      next.accepted (.inr (eventId 0)) = some (even, .prepared 0) := by
   let state := execution.application
   have ready : state.config.cut.Ready (eventId 0) := by
     change _ at config
@@ -357,7 +360,8 @@ private theorem first_handle (execution : app.Execution)
   change ∃ next, (EventGraphRuntime.handle limits state
     ⟨(even, 0), .commitment (eventId 0) (even, .prepared 0)⟩).map State.drain = some next ∧
       next.config.outputs (eventId 0) = some (PublicationResult.success bit) ∧
-      next.clock = 2 ∧ next.activatedAt (eventId 1) = some 2
+      next.clock = 2 ∧ next.activatedAt (eventId 1) = some 2 ∧
+        next.accepted (.inr (eventId 0)) = some (even, .prepared 0)
   rw [native, Option.map_some]
   refine ⟨_, rfl, ?_⟩
   have decoded : state.bindingResult (even, .prepared 0) BaseTy.bool = .success bit := result
@@ -367,7 +371,8 @@ private theorem first_handle (execution : app.Execution)
     accepted := Function.update state.accepted (.inr (eventId 0)) (some (even, .prepared 0))
     candidates := state.candidates.freeze (even, .prepared 0)}
   change admitted.drain.config.outputs (eventId 0) = _ ∧
-    admitted.drain.clock = 2 ∧ admitted.drain.activatedAt (eventId 1) = some 2
+    admitted.drain.clock = 2 ∧ admitted.drain.activatedAt (eventId 1) = some 2 ∧
+      admitted.drain.accepted (.inr (eventId 0)) = some (even, .prepared 0)
   have clear : ∀ event, ¬ admitted.AutomaticReady event := by
     intro event automatic
     obtain ⟨_, _, defaulted⟩ := automatic.owned
@@ -387,7 +392,7 @@ private theorem first_handle (execution : app.Execution)
     rw [original] at defaulted
     exact Finset.notMem_empty _ defaulted
   rw [admitted.drain_eq_of_clear clear]
-  refine ⟨Config.complete_output_same .., clock, ?_⟩
+  refine ⟨Config.complete_output_same .., clock, ?_, by simp [admitted]⟩
   have firstCut : admitted.config.cut.completed = {eventId 0} := by
     change insert (eventId 0) execution.application.config.cut.completed = _
     rw [config]
@@ -458,9 +463,10 @@ private theorem first_inclusion_branch (before : app.Execution)
       .success bit := by
     rw [currentState]
     exact first_bindingResult before application bit
-  obtain ⟨next, handled, value, nextClock, nextActivated⟩ :=
+  obtain ⟨next, handled, value, nextClock, nextActivated, _⟩ :=
     first_handle current afterConfig afterAccepted afterActivated
-    afterClock bit afterResult
+    afterClock bit afterResult none
+  change app.handle current.application firstPacket = some next at handled
   have found : current.network.lookup firstPacket.id = some firstPacket := by
     simp [MessageNetwork.lookup, pending]
   have includedState : included.application = next := by
