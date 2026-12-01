@@ -27,6 +27,7 @@ public import Vegas.Examples.LateOpeningLedger
 public import Vegas.Examples.LateOpeningLedgerPaths
 public import Vegas.Examples.LateOpeningLedgerInclusion
 public import Vegas.Examples.LateOpeningLedgerExpiry
+public import Vegas.Examples.LateOpeningLedgerReply
 public import Vegas.Examples.LateOpeningSafeEquilibrium
 public import Vegas.Examples.LateOpeningRuntimeSource
 public import Vegas.Examples.LateOpeningRuntimeSourceContinuation
