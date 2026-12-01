@@ -61,6 +61,14 @@ one half give catch probability one quarter. The utility spread is at most
 200, so deposit 800 meets the funding inequality. This deposit is separate
 from the game pot and incurs no charge on the implementing equilibrium's paths.
 
+At quarter coverage, 800 is the least deposit passing the uniform comparison
+for either Odds–Evens player. The corresponding minimum for the venue game is
+80. Silence by both players gives a compliant history with payoff zero. Each
+player also has a raw history in which only its opening succeeds and it earns
+the entire survivor payment, 200 or 20 respectively. The fair Odds–Evens raw
+equilibrium itself exists at deposit zero. [Exact funding minima](../Vegas/Examples/TwoBindingFunding.lean)
+and [fair zero-deposit equilibrium](../Vegas/Examples/OddsEvensZeroDeposit.lean).
+
 Capture remains an evidence-service model; it is not derived from a real
 network or identified with the ledger. Malformed authenticated traffic may
 require evidence outside ledger inclusion. The operational availability
