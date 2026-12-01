@@ -108,15 +108,16 @@ theorem thinned_delivery_mass (capture delivery : Set.Icc (0 : ℝ) 1)
     simpa only [delivered_map] using member
   · simp [thinned, EvidenceReport.deliveredEvidence]
 
-/-- For an actual item, the catch probability is exactly the product. Thus
-strictly subunit capture or delivery is a genuinely imperfect audit. -/
-theorem thinned_collection_mass (capture delivery : Set.Icc (0 : ℝ) 1)
-    (actual : List Evidence) (evidence : Evidence) (member : evidence ∈ actual) :
-    (((thinned capture delivery).sample actual).toOuterMeasure
-      {collected | evidence ∈ collected}).toReal = capture.val * delivery.val := by
+/-- A batch property that requires evidence survives both erasures with exactly the
+product probability whenever the actual batch has that property. This includes the
+existence of any violation in a batch containing several distinct violations. -/
+theorem thinned_event_mass (capture delivery : Set.Icc (0 : ℝ) 1)
+    (actual : List Evidence) (event : Set (List Evidence)) (present : actual ∈ event)
+    (empty : [] ∉ event) :
+    (((thinned capture delivery).sample actual).toOuterMeasure event).toReal =
+      capture.val * delivery.val := by
   classical
   let service := thinned (Evidence := Evidence) capture delivery
-  let event : Set (List Evidence) := {collected | evidence ∈ collected}
   let delivered := fun seen => (service.reports seen).map
     (EvidenceReport.deliveredEvidence service.window.settlementTime)
   change ((service.sample actual).toOuterMeasure event).toReal = _
@@ -127,14 +128,22 @@ theorem thinned_collection_mass (capture delivery : Set.Icc (0 : ℝ) 1)
     (payoffIntegrable_toReal_toOuterMeasure _ delivered event)
     (payoffIntegrable_toReal_toOuterMeasure _ delivered event)]
   simp only [expect_pure]
-  have present : ((delivered actual).toOuterMeasure event).toReal = delivery.val := by
-    rw [show delivered actual = (service.reports actual).map
-      (EvidenceReport.deliveredEvidence 1) from rfl, PMF.toOuterMeasure_map_apply]
-    exact thinned_delivery_mass capture delivery actual evidence member
-  have absent : ((delivered []).toOuterMeasure event).toReal = 0 := by
-    simp [delivered, service, event, thinned, erase, mix_self,
-      EvidenceReport.deliveredEvidence, PMF.toOuterMeasure_pure_apply]
-  rw [present, absent]
+  have hit : ((delivered actual).toOuterMeasure event).toReal = delivery.val := by
+    change (((service.reports actual).map _).toOuterMeasure event).toReal = _
+    rw [thinned_delivered_distribution]
+    exact erase_mass delivery actual event present empty
+  have miss : ((delivered []).toOuterMeasure event).toReal = 0 := by
+    change (((service.reports []).map _).toOuterMeasure event).toReal = _
+    rw [thinned_delivered_distribution, erase, mix_self, PMF.toOuterMeasure_pure_apply]
+    simp [empty]
+  rw [hit, miss]
   ring
+
+/-- Each actual evidence item is collected with exactly the product probability. -/
+theorem thinned_collection_mass (capture delivery : Set.Icc (0 : ℝ) 1)
+    (actual : List Evidence) (evidence : Evidence) (member : evidence ∈ actual) :
+    (((thinned capture delivery).sample actual).toOuterMeasure
+      {collected | evidence ∈ collected}).toReal = capture.val * delivery.val :=
+  thinned_event_mass capture delivery actual _ member (by simp)
 
 end Interaction.EvidenceReportService
