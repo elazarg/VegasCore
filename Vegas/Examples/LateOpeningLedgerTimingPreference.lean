@@ -174,4 +174,41 @@ theorem opposite_timing_preferences (q : Chance) (offers : 0 < q.1) (drops : q.1
   obtain ⟨early, late, hi, lo⟩ := lateLeak_opposite_label_preferences pull leak separates
   exact ⟨bit, label early, label late, by linarith [delta early], by linarith [delta late]⟩
 
+/-- A forfeit below half the reward fails in the native game at every nondegenerate
+inclusion rate. On the true-bit, label-zero draw Alice can disclose at the first late
+turn. She receives at least half the reward on acceptance and the full reward less the
+forfeit on expiry, since Bob saw her pending bit. -/
+theorem no_preserving_equilibrium_of_small_forfeit (q : Chance) (offers : 0 < q.1)
+    (drops : q.1 < 1) (reward forfeit : ℝ) (penalty : 0 ≤ forfeit) (small : forfeit < reward / 2)
+    (deposit : Player → ℝ) (funded : 0 ≤ deposit alice) (strict : 1 + forfeit < deposit bob)
+    (a : (model q).BehavioralAssessment)
+    (equilibrium : a.IsSequentialEquilibrium (menu.decisionInformationAntichain initial horizon
+      (scheduler q)) (menu.bounded initial horizon (scheduler q)).wellFoundedHistories
+      (fun who h => payoff reward forfeit deposit h.state who)) :
+    (app.roundsFrom initial (scheduler q)
+      (menu.decodeProfile initial horizon (scheduler q) a.strategy) horizon).map
+      (fun e => sourceReadout setup deadlines leaks (app.finished e)) ≠
+        prior.map fun d => some (finalConfig d.1 d.2 true safe true) := by
+  intro preserves
+  let p := menu.decodeProfile initial horizon (scheduler q) a.strategy
+  have positive : 0 ≤ reward := by linarith
+  let safeMass := (receiptAnswers q p true 0 0 true (marker true)).toReal
+  have cap : safeMass ≤ 1 := pmf_toReal_apply_le_one _ _
+  have seen : (receiptAnswers q p true 0 0 false (marker false)).toReal = 1 := by
+    rw [observed_expiry_answer_law q drops reward forfeit deposit penalty (by linarith)
+      a equilibrium]
+    simp [marker]
+  have upper := preserving_deviation_le_half q positive penalty deposit funded a equilibrium
+    preserves _ (latePlayers_admissible q true 0 alice) true 0
+  change timingValue q p reward forfeit deposit true 0 0 ≤ reward / 2 at upper
+  rw [timing_value_eq q offers drops reward forfeit positive deposit penalty funded strict a
+    equilibrium, seen] at upper
+  change q.1 * branchValue reward forfeit 0 true safeMass +
+    (1 - q.1) * branchValue reward forfeit 0 false 1 ≤ reward / 2 at upper
+  norm_num [branchValue, onMarker, offMarker] at upper
+  have success : reward / 2 ≤ safeMass * (reward / 2) + (1 - safeMass) * reward := by
+    nlinarith [mul_nonneg (sub_nonneg.mpr cap) positive]
+  linarith [mul_le_mul_of_nonneg_left success q.2.1,
+    mul_pos (sub_pos.mpr drops) (show 0 < reward - forfeit - reward / 2 by linarith)]
+
 end Vegas.Examples.LateOpeningLedger

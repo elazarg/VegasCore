@@ -175,7 +175,14 @@ actual unilateral policies against the same native equilibrium receiver.
 The result does not assume preservation of the intended outcome.
 [Native timing preferences](../Vegas/Examples/LateOpeningLedgerTimingPreference.lean)
 
-The native separation still requires showing that the two bounded posteriors
+For $D<R/2$ and every $0<q<1$, **no native sequential equilibrium reproduces
+the intended readout** under these deposit assumptions. A true-bit, label-zero
+sender earns at least $R/2$ if her first late send succeeds and exactly $R-D$
+if it expires after Bob saw it. Her expected payoff strictly exceeds $R/2$.
+This counterexample already uses a positive forfeit, for instance $R=2$ and
+$D=1/2$. [Native small-forfeit separation](../Vegas/Examples/LateOpeningLedgerTimingPreference.lean)
+
+The native separation for arbitrarily large forfeits still requires showing that the two posteriors
 are incompatible with Alice’s off-path timing incentives and a common sequence
 of fully mixed assessments. The finite signaling game has its own proof of this step.
 [Protected-service condition](../Vegas/Examples/LateOpeningLedgerFailureSupport.lean).
