@@ -26,21 +26,23 @@ open SourceProgram GameTheory GameTheory.Protocol GameTheory.Math.Probability
 def publicationCash (alice bob : PublicationResult Bool) (who : Bool) : ℝ :=
   match alice, bob with
   | .success a, .success b => CoordinationDisclosure.cash (⟨a, false⟩, b) who
-  | _, _ => 0
+  | .success _, .failure => if who then 0 else 20
+  | .failure, .success _ => if who then 20 else 0
+  | .failure, .failure => 0
 
 def utility (outcome : Unit × PublicOutcome program) (who : Bool) : ℝ :=
   publicationCash (outcome.2.values.get (.there .here)) (outcome.2.values.get .here) who
 
 theorem bounds_utility (outcome : Unit × PublicOutcome program) (who : Bool) :
-    0 ≤ utility outcome who ∧ utility outcome who ≤ 16 := by
+    0 ≤ utility outcome who ∧ utility outcome who ≤ 20 := by
   unfold utility
   generalize outcome.2.values.get (.there .here) = alice
   generalize outcome.2.values.get .here = bob
   cases alice with
-  | failure => simp [publicationCash]
+  | failure => cases bob <;> cases who <;> norm_num [publicationCash]
   | success a =>
     cases bob with
-    | failure => simp [publicationCash]
+    | failure => cases who <;> norm_num [publicationCash]
     | success b => cases a <;> cases b <;> cases who <;> norm_num [publicationCash,
         CoordinationDisclosure.cash]
 
@@ -84,7 +86,7 @@ private theorem ordinaryValue (p : Profile setup.intendedModel.behavioralSignatu
     funext a
     rw [expect_map]
     rfl
-  · apply payoffIntegrable_of_bounded _ _ (C := 16)
+  · apply payoffIntegrable_of_bounded _ _ (C := 20)
     intro c
     have h := bounds_utility (setup.parameterOutcome (fun _ => ()) c) who
     simpa only [u, abs_of_nonneg h.1] using h.2
@@ -121,7 +123,7 @@ private theorem indifferent (who : Bool) (replacement : setup.intendedModel.Beha
 theorem source_sequential :
     setup.IntendedSequentialEquilibrium (fun _ => ()) utility assessment := by
   apply setup.intendedModel.sequentialEquilibrium_of_bounded_nash assessment
-    setup.intendedModel_decisionRecall setup.intended_bounded reward (fun _ => 16)
+    setup.intendedModel_decisionRecall setup.intended_bounded reward (fun _ => 20)
   · intro h who
     unfold reward
     cases setup.protocolReadout h.state with
@@ -149,19 +151,19 @@ local notation "rt" => OddsEvensService.timeouts
 local notation "wire" => OddsEvensService.leaks
 local notation "builder" => OddsEvensService.scheduler
 
-/-- With quarter coverage and payoffs in [0,16], a deposit of 64 funds the actual raw service. -/
+/-- With quarter coverage and payoffs in [0,20], a deposit of 80 funds the actual raw service. -/
 def specification : ClientSpec setup rt wire bounds OddsEvensService.horizon builder
     (fun _ => ()) utility (fun _ => 0) where
   __ := OddsEvensRaw.specification
   exitBelow := fun _ _ _ who => (bounds_utility _ who).1
-  deposit := fun _ => 64
+  deposit := fun _ => 80
   deposit_nonnegative := fun _ => by norm_num
   funded compliant deviating who := by
     have h := ClientSpec.basePayoffGap_le_of_readoutBounds (setup := setup) (timeouts := rt)
       (parameter := fun _ => ()) (utility := utility) (excludedPayoff := fun _ => 0)
-      (leaks := wire) (fun _ => 0) (fun _ => 16) (fun _ who => bounds_utility _ who)
+      (leaks := wire) (fun _ => 0) (fun _ => 20) (fun _ who => bounds_utility _ who)
       compliant.1.state deviating.1.state who
-    change _ ≤ OddsEvensRaw.halfRate.val * OddsEvensRaw.halfRate.val * 64
+    change _ ≤ OddsEvensRaw.halfRate.val * OddsEvensRaw.halfRate.val * 80
     norm_num [OddsEvensRaw.halfRate] at h ⊢
     exact h
 

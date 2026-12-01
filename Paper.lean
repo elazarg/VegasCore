@@ -18,6 +18,8 @@ public import Vegas.Pending.CountReportSelection
 public import Vegas.Pending.GraphRefinement
 public import Vegas.Game.SourceServiceFirstTurnCompletion
 public import Vegas.Game.AsyncDeviationDistribution
+public import Vegas.Game.UnrestrictedClientNash
+public import Vegas.Game.FirstTurnOnPath
 public import Vegas.Game.AsyncServiceRawNash
 public import Vegas.Game.AsyncClientObservables
 public import Vegas.Game.ProgramPaymentAsyncNash
@@ -25,6 +27,9 @@ public import Vegas.Game.InitialDrawExit
 public import Vegas.Game.ClientCompiler
 public import Vegas.Game.ClientAssessmentFidelity
 public import Vegas.Game.PaymentPreservation
+public import Vegas.Examples.CoordinationService
+public import Vegas.Examples.OddsEvensRounds
+public import Vegas.Examples.OddsEvensUnaudited
 public import Vegas.Examples.OddsEvensRawEquilibrium
 public import Vegas.Examples.OddsEvensConcurrentNative
 public import Vegas.Examples.BoundedAuctionService
@@ -590,6 +595,24 @@ theorem Vegas.Paper.eventGame_approximate_nash_iff (setup : Setup (Player := Pla
 #guard_msgs (whitespace := lax) in
 #print axioms Vegas.Paper.eventGame_approximate_nash_iff
 
+/-- Compilation also transports utilities of private terminal state under a public scheduler. -/
+theorem Vegas.Paper.eventGame_private_readout_iff {Observation : Type}
+    (setup : Setup (Player := Player) (L := L))
+    (finite : setup.program.FiniteBindingTypes) [setup.FiniteInitialSupport]
+    (scheduler : setup.informationGraph.PublicScheduler)
+    (read : Config Player L setup.program.terminalCtx → Observation)
+    (utility : Observation → Player → ℝ) (ε : ℝ) (profile : BehavioralProfile setup.program) :
+    IsεNash (setup.eventGame scheduler)
+        (fun outcome who => utility (read (terminalConfig setup.program outcome)) who)
+        ε (compileEventProfile setup.program profile) ↔
+      IsεNash (setup.observedGameForm read) utility ε profile :=
+  setup.observedEventGame_isεNash_iff finite scheduler read utility ε profile
+
+/-- info: 'Vegas.Paper.eventGame_private_readout_iff' depends on axioms:
+[propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms Vegas.Paper.eventGame_private_readout_iff
+
 end Graph
 
 /-! Relaxing independent reveals does not preserve unrestricted source profiles: in the
@@ -1062,6 +1085,36 @@ theorem Vegas.Paper.isεNash_firstTurnClientProfile_iff
 #guard_msgs (whitespace := lax) in
 #print axioms Vegas.Paper.isεNash_firstTurnClientProfile_iff
 
+/-- First-turn Nash correspondence against all physical packet policies. -/
+theorem Vegas.Paper.isεNash_physicalClients_iff (turns : Nat) (ε : ℝ)
+    (source : Profile (service.sourceModel admission).behavioralSignature) :
+    IsεNash service.physicalGame (ledgerUtility service parameter utility sample deposit)
+      ε (service.physicalClients admission turns source) ↔
+      sourceNash service admission parameter utility ε source :=
+  service.isεNash_physicalClients_iff admission parameter utility sample authentic deposit
+    nonnegative turns ε source
+
+/-- info: 'Vegas.Paper.isεNash_physicalClients_iff' depends on axioms:
+[propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms Vegas.Paper.isεNash_physicalClients_iff
+
+omit authentic nonnegative in
+/-- First-turn Nash correspondence without an auditor or a deposit. -/
+theorem Vegas.Paper.unaudited_physicalClients_iff (turns : Nat) (ε : ℝ)
+    (source : Profile (service.sourceModel admission).behavioralSignature) :
+    IsεNash service.physicalGame (serviceBaseUtility service.setup
+        service.setup.informationDependencies service.duration service.leaks
+        (fun state => utility (service.setup.parameterOutcome parameter state)))
+      ε (service.physicalClients admission turns source) ↔
+      sourceNash service admission parameter utility ε source :=
+  service.isεNash_unaudited_physicalClients_iff admission parameter utility turns ε source
+
+/-- info: 'Vegas.Paper.unaudited_physicalClients_iff' depends on axioms:
+[propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms Vegas.Paper.unaudited_physicalClients_iff
+
 omit nonnegative
 
 /-- Every profile retains its joint terminal observation law within the deferral error. -/
@@ -1337,6 +1390,28 @@ theorem Vegas.Paper.ledgerClients_ignore_leaked_fields_and_match_strategy
 #print axioms Vegas.Paper.ledgerClients_ignore_leaked_fields_and_match_strategy
 
 variable {spec intended} (compiled : ClientCompilation spec intended)
+
+/-- The successful compilation and the first-turn policies induce the same initialized
+history laws, up to normalization of raw aliases. -/
+theorem Vegas.Paper.firstTurn_history_laws (turns : Nat) :
+    let one := bounds.onePacketMenu timeouts leaks
+    let first := firstTurnOnePacketProfile (bounds := bounds) (horizon := horizon)
+      (scheduler := scheduler) spec.bound turns intended.strategy
+    let oneModel := one.information Initial horizon scheduler
+    (∀ fuel, oneModel.runBehavioral first fuel =
+      oneModel.runBehavioral compiled.refinement.native.strategy fuel) ∧
+    ((raw).run Initial horizon scheduler compiled.assessment.strategy).map
+        (((reactiveNormalization timeouts) leaks).history (raw)
+          (bounds.rawMenu_recall timeouts leaks) Initial horizon scheduler) =
+      (one.run Initial horizon scheduler first).map
+        (bounds.onePacketRestriction timeouts leaks Initial horizon scheduler).history :=
+  ⟨compiled.refinement.fidelity.firstTurn_run spec turns,
+    compiled.refinement.normalized_run_firstTurn spec turns⟩
+
+/-- info: 'Vegas.Paper.firstTurn_history_laws' depends on axioms:
+[propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms Vegas.Paper.firstTurn_history_laws
 
 /-- At matching raw sites, replay of the actual ledger belief has the supplied
 source posterior, even at a later activation or a zero-probability site. -/
@@ -1776,6 +1851,18 @@ theorem Vegas.Paper.oddsEvens_concurrent_ledger :
 #guard_msgs (whitespace := lax) in
 #print axioms Vegas.Paper.oddsEvens_concurrent_ledger
 
+/-- The total and relaxed dependency depths of the four-event game. -/
+theorem Vegas.Paper.oddsEvens_dependency_rounds :
+    (∀ rounds, compiled.order.FitsRounds rounds ↔ 4 ≤ rounds) ∧
+      graph.order.FitsRounds 2 ∧
+      ¬ graph.order.FitsRounds 1 :=
+  dependency_rounds
+
+/-- info: 'Vegas.Paper.oddsEvens_dependency_rounds' depends on axioms:
+[propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms Vegas.Paper.oddsEvens_dependency_rounds
+
 end ConcurrentOddsEvens
 
 section FairLedger
@@ -1840,6 +1927,60 @@ theorem Vegas.Paper.collection_probability
 #guard_msgs (whitespace := lax) in
 #print axioms Vegas.Paper.collection_probability
 end FairLedger
+
+section UnauditedOddsEvens
+open Vegas.Examples Vegas.Examples.OddsEvensService
+local notation "rt" => OddsEvensService.timeouts
+local notation "builder" => OddsEvensService.scheduler
+local notation "one" => OddsEvens.bounds.onePacketMenu rt leaks
+local notation "raw" => OddsEvens.bounds.rawMenu rt leaks
+local notation "base" => exclusionBase OddsEvens.setup rt (fun _ => ())
+  OddsEvens.sourceUtility (fun _ => 0) leaks
+local notation "unauditedJointReadout" => readoutExclusion OddsEvens.setup rt leaks OddsEvens.bounds
+  initial horizon builder (fun _ => ()) OddsEvens.sourceUtility (fun _ => 0)
+
+/-- Without audit transfers the raw game admits a sequential equilibrium. Finite-game
+existence does not select which joint law occurs in that equilibrium. -/
+theorem Vegas.Paper.unaudited_raw_equilibrium_exists :
+    ∃ assessment : ((raw).information initial horizon builder).BehavioralAssessment,
+      assessment.IsSequentialEquilibrium ((raw).decisionInformationAntichain initial horizon
+        builder) ((raw).bounded initial horizon builder).wellFoundedHistories
+        (fun who h => base h.state who) :=
+  OddsEvensRaw.unaudited_raw_equilibrium_exists
+
+/-- info: 'Vegas.Paper.unaudited_raw_equilibrium_exists' depends on axioms:
+[propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms Vegas.Paper.unaudited_raw_equilibrium_exists
+
+/-- In the one-packet game an equilibrium without transfers realizes the fair joint law. -/
+theorem Vegas.Paper.fair_unaudited_onePacket_equilibrium :
+    ∃ assessment : ((one).information initial horizon builder).BehavioralAssessment,
+      assessment.IsSequentialEquilibrium ((one).decisionInformationAntichain initial horizon
+        builder) ((one).bounded initial horizon builder).wellFoundedHistories
+        (fun who h => base h.state who) ∧
+      ((one).run initial horizon builder assessment.strategy).map unauditedJointReadout =
+        OddsEvens.uniformJointDistribution :=
+  OddsEvensRaw.fair_unaudited_onePacket_equilibrium
+
+/-- info: 'Vegas.Paper.fair_unaudited_onePacket_equilibrium' depends on axioms:
+[propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms Vegas.Paper.fair_unaudited_onePacket_equilibrium
+
+/-- Even the two successful fair payoff rows rule out a zero uniform funding gap.
+This lower bound is about the certificate, independently of actual incentives to disclose. -/
+theorem Vegas.Paper.fair_payoffs_force_funding (spec : ClientSpec OddsEvens.setup rt leaks
+    OddsEvens.bounds horizon builder (fun _ => ()) OddsEvens.sourceUtility (fun _ => 0))
+    (who : Bool) : 52 ≤ spec.observationRate who * spec.deliveryRate who * spec.deposit who :=
+  OddsEvensRaw.fair_payoffs_force_funding spec who
+
+/-- info: 'Vegas.Paper.fair_payoffs_force_funding' depends on axioms:
+[propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms Vegas.Paper.fair_payoffs_force_funding
+
+end UnauditedOddsEvens
 
 section FairSource
 open Vegas.Examples.OddsEvens
@@ -2265,7 +2406,60 @@ theorem Vegas.Paper.lateLeak_sample_result_totalVariation_lower_bound
 [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms Vegas.Paper.lateLeak_sample_result_totalVariation_lower_bound
+/-- Both strict separation inequalities still hold when a dropped opening costs nothing. -/
+theorem Vegas.Paper.zero_drop_deferral :
+    (⟨2, 6, 0, ⟨99 / 100, by norm_num⟩⟩ : LateLeakParameters).DeferralPays := by
+  constructor <;> norm_num [lateLeakInclusionProb]
+
+/-- info: 'Vegas.Paper.zero_drop_deferral' depends on axioms:
+[propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms Vegas.Paper.zero_drop_deferral
+
 end DeferralObstruction
+
+open Vegas.Examples.CoordinationDisclosure in
+/-- Ordinary Nash allows ignored certificates. Optimal replies to certified opera prevent
+the intended sender value below the sharp disclosure charge, attained by the silent profile. -/
+theorem Vegas.Paper.coordination_disclosure_incentives :
+    IsεNash game (payoff 0) 0 (profile silentSender (fun _ => mixedReply)) ∧
+    (∀ charge : ℝ,
+      (∀ who, expect (play silentSender followCertificate) (payoff charge · who) = 7 / 2) ∧
+      ∀ venue (deviation : PMF Bool),
+        expect deviation (fun b => payoff charge (⟨venue, true⟩, b) true) ≤
+          expect (followCertificate (some venue))
+            (fun b => payoff charge (⟨venue, true⟩, b) true)) ∧
+    (∀ charge : ℝ, 25 / 2 ≤ charge →
+      IsεNash game (payoff charge) 0 (profile silentSender followCertificate)) ∧
+    (∀ (charge : ℝ) (sender : PMF Binding) (reply : Reply), charge < 25 / 2 →
+      expect (play sender reply) (payoff charge · false) = 7 / 2 →
+      (∀ alternative : PMF Bool,
+        expect alternative (fun b => payoff charge (⟨true, true⟩, b) true) ≤
+          expect (reply (some true)) (fun b => payoff charge (⟨true, true⟩, b) true)) →
+      ¬ IsεNash game (payoff charge) 0 (profile sender reply)) :=
+  ⟨ignore_isNash, certificate_values, follow_isNash, fun charge sender reply cheap =>
+    disclosure_obstruction charge cheap sender reply⟩
+
+/-- info: 'Vegas.Paper.coordination_disclosure_incentives' depends on axioms:
+[propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms Vegas.Paper.coordination_disclosure_incentives
+
+open Vegas.Examples.CoordinationService in
+/-- The two-binding source and funded periodic ledger both realize the mixed venue game. -/
+theorem Vegas.Paper.coordination_source_and_funded_service :
+    Vegas.Examples.OddsEvens.setup.IntendedSequentialEquilibrium (fun _ => ()) utility
+        assessment ∧ Nonempty (ClientCompilation specification assessment) ∧
+      ∀ who, specification.deposit who = 80 ∧
+        specification.observationRate who * specification.deliveryRate who = 1 / 4 := by
+  refine ⟨source_sequential, funded_equilibrium, fun who => ⟨rfl, ?_⟩⟩
+  change Vegas.Examples.OddsEvensRaw.halfRate.val * Vegas.Examples.OddsEvensRaw.halfRate.val = _
+  norm_num [Vegas.Examples.OddsEvensRaw.halfRate]
+
+/-- info: 'Vegas.Paper.coordination_source_and_funded_service' depends on axioms:
+[propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms Vegas.Paper.coordination_source_and_funded_service
 
 end ConcreteInstances
 

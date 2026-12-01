@@ -2,6 +2,7 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
+public import Vegas.Examples.CoordinationService
 public import Vegas.Examples.OddsEvensService
 public import Vegas.Examples.OddsEvensLedgerClient
 public import Vegas.Pending.ReactiveOpeningConformance
@@ -486,7 +487,7 @@ example (bit : Bool) : Vegas.Examples.OddsEvensLedgerClient.acceptedBit?
       first_application]
   all_goals decide
 
-example (bit : Bool) : Vegas.Examples.OddsEvensLedgerClient.acceptedBit?
+private theorem rejected_known (bit : Bool) : Vegas.Examples.OddsEvensLedgerClient.acceptedBit?
     ((rejectedOpening bit).observe app odd) = some bit := by
   cases bit <;>
     simp only [Vegas.Examples.OddsEvensLedgerClient.acceptedBit?,
@@ -494,6 +495,22 @@ example (bit : Bool) : Vegas.Examples.OddsEvensLedgerClient.acceptedBit?
       ReactiveApplication.Execution.includePending, ReactiveApplication.Execution.respond,
       first_application]
   all_goals decide
+
+/-- Coordination payouts read from the two actual terminal publication cells. -/
+private def venueCash (e o who : Bool) : Option ℝ := do
+  let state ← decodeState? (terminalRefs program) (finished e o).config.store
+  return Vegas.Examples.CoordinationService.publicationCash
+    (state.get (.there .here)) (state.get .here) who
+
+/-- After a credentialless rejected opening, Bob sees the binding before his
+commitment. Completing with opera gives Bob four and Alice sixteen. Completing
+with the other venue gives each one. -/
+example :
+    Vegas.Examples.OddsEvensLedgerClient.acceptedBit?
+        ((rejectedOpening true).observe app odd) = some true ∧
+      venueCash true true odd = some 4 ∧ venueCash true false odd = some 1 ∧
+      venueCash true true even = some 16 ∧ venueCash true false even = some 1 :=
+  ⟨rejected_known true, rfl, rfl, rfl, rfl⟩
 
 example (bit : Bool) : Vegas.Examples.OddsEvensLedgerClient.oddBitDistribution
     ((disclosedIncluded bit).observe app odd) = PMF.pure (!bit) :=

@@ -2,6 +2,8 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
+public import Vegas.Game.ProgramPayoffs
+public import Vegas.Source.Forfeit
 public import Vegas.Source.Disclosure
 public import Vegas.Expr.Simple
 
@@ -105,6 +107,72 @@ example :
     SourceProgram.revealKernel, SourceProgram.afterCommit, Config.initial, Config.defaulted,
     DefaultHistory.defaulted, DefaultHistory.record, commitSuccessor, PMF.pure_map]
   rfl
+
+/-- The sole executable payment rewards a failed opening. The same failed
+publication contributes exactly one to the protocol's forfeit count. -/
+def refusalReward (deposit : ℝ) (outcome : PublicOutcome refusalPays) : ℝ :=
+  forfeitUtility refusalPays deposit (fun x who => refusalPays.publicTransfers x.2 who)
+    ((), outcome) ()
+
+/-- A unit forfeit exactly offsets the program's reward for withholding. -/
+theorem refusalReward_eq (deposit : ℝ) (outcome : PublicOutcome refusalPays) :
+    refusalReward deposit outcome =
+      if (outcome.values.get .here : PublicationResult Bool).isFailure then 1 - deposit else 0 := by
+  let result : PublicationResult Bool := outcome.values.get .here
+  have cash : refusalPays.publicPayoffs outcome = [((), if result.isFailure then 1 else 0)] := rfl
+  have count : failedReveals refusalPays () outcome =
+      ([()].filter fun _ => !result.isSuccess).length := by
+    change (List.filter _ [_]).length = _
+    simp only [List.filter_cons, List.filter_nil]
+    change (if (!result.isSuccess) = true then [_] else []).length =
+      (if (!result.isSuccess) = true then [()] else []).length
+    split <;> rfl
+  change (GameTheory.transferAmount (refusalPays.publicPayoffs outcome) () : ℝ) -
+    deposit * failedReveals refusalPays () outcome = _
+  rw [cash, count]
+  change _ = if result.isFailure then _ else _
+  cases result <;> simp [GameTheory.transferAmount, PublicationResult.isFailure,
+    PublicationResult.isSuccess]
+
+def refusalLaw (policy : BehavioralPolicy (who := ()) refusalPays) :=
+  (refusalPays.gameForm (Env.empty _)).play (fun _ => policy)
+
+private theorem refusalValue (deposit : ℝ) :
+    expect (refusalLaw withholdRefusal) (refusalReward deposit) = 1 - deposit ∧
+    expect (refusalLaw (BehavioralPolicy.forceDisclose refusalPays withholdRefusal))
+      (refusalReward deposit) = 0 := by
+  simp only [refusalPays, Finset.insert_empty, gameForm, run, runFrom, Config.defaulted,
+    DefaultHistory.defaulted, id_eq, Config.initial, List.filterMap_nil, List.toFinset_nil,
+    Finset.notMem_empty, ↓dreduceDIte, commitKernel, commitSuccessor, ↓dreduceIte,
+    List.nil_append, ↓reduceIte, Option.isNone_iff_eq_none, DefaultHistory.record,
+    List.mem_toFinset, List.mem_filterMap, ↓existsAndEq, List.mem_cons, left_eq_ite_iff,
+    reduceCtorEq, imp_false, Decidable.not_not, List.not_mem_nil, or_false, and_true,
+    revealKernel, afterCommit, refusalLaw, withholdRefusal, dite_eq_ite, ite_self,
+    PMF.pure_bind, Option.getD_some, PMF.pure_map, expect_pure,
+    BehavioralPolicy.forceDisclose]
+  constructor <;> rw [refusalReward_eq] <;> rfl
+
+/-- Opening is optimal among all randomized source policies exactly at forfeits of
+at least one. Below one, binding and then withholding is a strict improvement. -/
+theorem opening_optimal_iff (deposit : ℝ) :
+    (∀ policy, expect (refusalLaw policy) (refusalReward deposit) ≤
+      expect (refusalLaw (BehavioralPolicy.forceDisclose refusalPays withholdRefusal))
+        (refusalReward deposit)) ↔ 1 ≤ deposit := by
+  obtain ⟨refuses, opens⟩ := refusalValue deposit
+  constructor
+  · intro optimal
+    have bound := optimal withholdRefusal
+    rw [refuses, opens] at bound
+    linarith
+  · intro funded policy
+    rw [opens]
+    apply expect_le_const _ _ (payoffIntegrable_of_bounded _ _ (C := |1 - deposit|) ?_)
+    · intro outcome _
+      rw [refusalReward_eq]
+      split <;> linarith
+    · intro outcome
+      rw [refusalReward_eq]
+      split <;> simp [abs_nonneg]
 
 /-- A published value pays; a failure does not. -/
 def payOnSuccess (result : PublicationResult (simpleExpr.Val BaseTy.bool)) : ℝ :=

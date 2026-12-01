@@ -86,6 +86,25 @@ private theorem sender_quiet_value (charge : ℝ) (reply : Reply) (silent : repl
   simp only [Binding.signal, Bool.false_eq_true, ↓reduceIte, silent, sender_mixed_value]
   norm_num
 
+/-- The silent profile pays both players 7/2. Following a certificate is optimal
+at both venues, including at a signal of zero probability. -/
+theorem certificate_values (charge : ℝ) :
+    (∀ who, expect (play silentSender followCertificate) (payoff charge · who) = 7 / 2) ∧
+      ∀ venue (deviation : PMF Bool),
+        expect deviation (fun b => payoff charge (⟨venue, true⟩, b) true) ≤
+          expect (followCertificate (some venue))
+            (fun b => payoff charge (⟨venue, true⟩, b) true) := by
+  constructor
+  · intro who
+    cases who
+    · exact sender_quiet_value charge _ rfl
+    · exact recipient_quiet_value charge _
+  · intro venue deviation
+    rw [followCertificate, expect_pure]
+    apply expect_le_const _ _ (payoffIntegrable_of_finite ..)
+    intro b _
+    cases venue <;> cases b <;> norm_num [payoff, cash]
+
 /-- With an opponent who ignores certificates, the silent mixed profile is a Nash equilibrium
 even when disclosure is free. Alice may correlate her venue and her disclosure decision. -/
 theorem ignore_isNash :

@@ -122,3 +122,71 @@ selective service satisfying the same all-history contract, and selective
 pending-observation kernels between the empty and full-observation instances.
 The general native sequential-preservation theorem permits arbitrary finitely
 branching observation.
+
+## The price of withholding and disclosure
+
+In [the withholding program](../VegasTests/Disclosure.lean), the sole payment
+instruction pays one for a failed publication and zero for success. The standard
+per-failed-reveal forfeit makes opening optimal against every randomized source
+policy exactly when the forfeit is at least one.
+
+[The venue game](../Vegas/Examples/CoordinationService.lean) uses the same two
+Boolean bindings as Odds–Evens with the public payouts of [Coordination.vg](https://github.com/elazarg/vegas/blob/fc688a6/examples/Coordination.vg).
+Alice chooses opera with probability 5/6 and Bob with probability 1/6.
+This fully mixed intended assessment is sequential. Either lone survivor
+receives 20. Quarter coverage and deposits of 80 fund the periodic ledger.
+
+In [the two-stage disclosure game](../Vegas/Examples/CoordinationDisclosure.lean)
+the receiver sees silence or a certificate for the bound venue. Ignoring
+certificates supports the silent mixed Nash profile at zero charge. A receiver
+who sees certified opera earns four by matching and one by playing the other
+venue. The sender then earns sixteen before the charge, compared with 7/2 on
+the silent path. The sharp expected disclosure charge in this game is 25/2.
+[The handler scenario](../VegasTests/RuntimeScenarios.lean) checks the rejected
+credentialless opening, the visible certificate, and both successful continuations.
+A lower bound on deposits for all equilibria of the periodic ledger requires
+control of continuation play after this signal, including exits.
+
+[Unaudited Odds–Evens](../Vegas/Examples/OddsEvensUnaudited.lean) has a one-packet
+sequential equilibrium realizing the exact fair joint law. Finite-game existence
+gives a sequential equilibrium in the zero-deposit raw game. Whether a raw
+sequential equilibrium realizes that same law at zero remains open. The successful
+payoffs 74 and 126 already force an expected charge of at least 52 in the
+uniform funding certificate.
+
+## Strategic Monty Hall
+
+In [the three-door game](../Vegas/Examples/MontyHall.lean), the host may choose
+any hidden placement law. A fresh uniform pick followed by switching wins with
+probability 2/3 for every legal choice of goat door. Uniform placement gives
+the matching upper bound against every independent first pick and every
+randomized switch rule conditioned on the pick and opened door. This gives
+the value of a completed round. The emitted frontend game's 40-unit guest
+and host payouts are checked for every placement, pick and final action. The
+value proof abstracts the hosted round and does not cover default or withholding.
+[Frontend payout tests](https://github.com/elazarg/vegas/blob/fc688a6/src/test/kotlin/vegas/backend/vegascore/SourceProgramTest.kt)
+
+## Evaluation scope
+
+Of the 41 top-level frontend example programs, 40 elaborate to the straight-line
+core. The strategic [MontyHall.vg](https://github.com/elazarg/vegas/blob/fc688a6/examples/MontyHall.vg) elaborates. [MontyHallChance.vg](https://github.com/elazarg/vegas/blob/fc688a6/examples/MontyHallChance.vg) declares
+a random role, which that backend rejects. The frontend suite runs Lean on
+the emitted programs. [Frontend corpus checks](https://github.com/elazarg/vegas/blob/fc688a6/src/test/kotlin/vegas/backend/vegascore/SourceProgramTest.kt)
+
+For a simultaneous game with one binding and one reveal per player, total
+source order takes exactly twice as many dependency rounds as there are
+players. Pairwise independent bindings followed by pairwise independent reveals
+fit two rounds. In Odds–Evens a binding-to-reveal edge also rules out one
+round, so the exact depths are four and two. The count measures precedence;
+builder deadlines, inclusion delays and block times require service parameters.
+[General round bounds](../Vegas/EventGraph/DependencyRounds.lean) and
+[concrete depths](../Vegas/Examples/OddsEvensRounds.lean)
+
+To measure the proof development, run `scripts/proof-inventory.py` and follow
+the transitive imports of `Paper` in the generated module inventory. In the `Vegas.*` modules
+this reaches 911 modules and 5,700 lexically recognized proof bodies. Of these,
+475 modules are in `Vegas.Game` and 58 are worked examples. The supporting
+`Interaction.*` and `GameTheoryExtensions.*` layers contribute 102 and 73
+modules. These counts include reusable results in imported modules. They
+measure module-level proof scope, not the minimal kernel dependencies of
+individual theorems.
