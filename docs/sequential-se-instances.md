@@ -152,14 +152,20 @@ sequential equilibrium realizing the exact fair joint law. The [first-turn physi
 clients](../Vegas/Examples/OddsEvensUnauditedNash.lean) realize that same law at
 zero deposit and are Nash against every physical packet policy. The proof uses
 [unaudited Nash preservation under zero exit](../Vegas/Game/UnauditedIntendedNash.lean).
-A [private fair binding followed by disclosure](../Vegas/Examples/OddsEvensSecurity.lean)
-secures 100 against every source opponent, including one who withholds after seeing
-the other opening. Finite-game existence gives a sequential equilibrium in the zero-deposit raw game. Whether a raw
-sequential equilibrium realizes that same law at zero remains open. The physical game
-has a 200-unit pot on every fair play. When both clients remain silent, both
-bindings expire and settlement pays zero to both on every supported execution.
-A constant-sum argument would need to exclude that outcome in equilibrium.
-[Reachable settlements](../Vegas/Examples/OddsEvensSilentDefault.lean). The successful
+A private fair binding followed by disclosure secures 100 against every source
+opponent, including one who withholds after seeing the other opening. The same
+physical client secures 100 against arbitrary packet policies and fits the
+original two-slot raw menu. Total settlement is at most 200. Thus **every**
+zero-deposit raw Nash or sequential equilibrium gives each player 100 in
+expectation and distributes all 200 on every supported terminal history.
+Joint silence is feasible and pays zero to both, so joint default is excluded
+by incentives. Raw SE existence is checked. Selecting a raw SE with the
+specific joint law of two independent fair bits still requires more than the
+two expected payoffs.
+[Source security](../Vegas/Examples/OddsEvensSecurity.lean),
+[raw equilibrium value](../Vegas/Examples/OddsEvensLedgerValue.lean), and
+[reachable settlements](../Vegas/Examples/OddsEvensSilentDefault.lean).
+The successful
 payoffs 74 and 126 already force an expected charge of at least 52 in the
 uniform funding certificate.
 
