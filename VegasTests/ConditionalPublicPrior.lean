@@ -2,7 +2,7 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import Vegas.Game.OnePacketPublicInitialSignal
+public import Vegas.Game.OnePacket.Beliefs.PublicInitialSignal
 public import Vegas.Expr.Simple
 public import GameTheory.Math.Probability.Mixture
 

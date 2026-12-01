@@ -54,3 +54,7 @@ are documented in [module ownership](module-architecture.md).
 The [periodic venue disclosure branch](https://github.com/elazarg/VegasCore/tree/e160837e210a4d10bf514b8d4a46cacd6cef57b9)
 contains the native certificate and incentive bounds and records the remaining
 Lean obligations.
+
+The [protocol-scoping branch](https://github.com/elazarg/VegasCore/tree/39082a3febc8d2e287f705dc1363efa847b95f59)
+records alternatives for the earlier one-packet module layout. Its exact
+checkpoint is the reference for that separate development.

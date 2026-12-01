@@ -92,10 +92,10 @@ determined by the public initial cells. Thus neither alternative of
 ## Where the component compiler uses independence
 
 The relevant declaration surfaces are in
-[OnePacketConditionalPrior](../Vegas/Game/OnePacketConditionalPrior.lean),
-[OnePacketOwnerKeyed](../Vegas/Game/OnePacketOwnerKeyed.lean),
-[OnePacketLateRecords](../Vegas/Game/OnePacketLateRecords.lean), and
-[OnePacketSpliceForced](../Vegas/Game/OnePacketSpliceForced.lean).
+[OnePacketConditionalPrior](../Vegas/Game/OnePacket/Incentives/ConditionalPrior.lean),
+[OnePacketOwnerKeyed](../Vegas/Game/OnePacket/Incentives/OwnerKeyed.lean),
+[OnePacketLateRecords](../Vegas/Game/OnePacket/Incentives/LateRecords.lean), and
+[OnePacketSpliceForced](../Vegas/Game/OnePacket/Beliefs/SpliceForced.lean).
 The active raw capstone is
 [native sequential preservation](../Vegas/Game/SequentialCompilation.lean).
 

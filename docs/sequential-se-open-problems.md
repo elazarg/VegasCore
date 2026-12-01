@@ -456,7 +456,7 @@ guarantees. Such a default would give an earlier first response outside the
 canonical support on the same history. Together these facts discharge the
 root comparison in the original one-packet game.
 
-The [one-packet assessment theorem](../Vegas/Game/OnePacketEquilibriumPreservation.lean)
+The [one-packet assessment theorem](../Vegas/Game/OnePacket/Incentives/EquilibriumPreservation.lean)
 supplies fidelity, consistency, pure-choice bounds, and exact readout for the
 same assessment. The capstone takes its root incentives from the first-turn
 Nash reference and consumes the conditional pure-choice bound only at
@@ -465,7 +465,7 @@ at every site.
 The [site limit lemma](../GameTheoryExtensions/Analysis/Protocol/LocalSimulationLimit.lean)
 requires comparison estimates only for the chosen site and alternative.
 It accepts different history types and payoff functions on the two sides.
-The [initialized readout proof](../Vegas/Game/OnePacketComparisonRetention.lean)
+The [initialized readout proof](../Vegas/Game/OnePacket/Incentives/ComparisonRetention.lean)
 depends on strategy convergence and the ledger service law.
 
 ## First priority: an explicit audit backend

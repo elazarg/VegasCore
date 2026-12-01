@@ -4,7 +4,7 @@ module
 
 public import Interaction.ReactiveConditionedReach
 public import Vegas.Game.ConditionedLedgerClients
-public import Vegas.Game.OnePacketOwnerBase
+public import Vegas.Game.OnePacket.Incentives.OwnerBase
 
 @[expose] public section
 

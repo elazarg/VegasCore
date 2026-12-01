@@ -2,13 +2,13 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import Vegas.Game.OnePacketExclusionPayoff
-public import Vegas.Game.OnePacketAssessmentFidelity
-public import Vegas.Game.OnePacketAssessmentExtension
-public import Vegas.Game.OnePacketRawCoverage
+public import Vegas.Game.OnePacket.History.ExclusionPayoff
+public import Vegas.Game.OnePacket.Incentives.AssessmentFidelity
+public import Vegas.Game.OnePacket.Raw.AssessmentExtension
+public import Vegas.Game.OnePacket.Raw.RawCoverage
 public import Vegas.Game.SequentialPrior
-public import Vegas.Game.OnePacketRetention
-public import Vegas.Game.OnePacketSwapFiberSum
+public import Vegas.Game.OnePacket.History.Retention
+public import Vegas.Game.OnePacket.Beliefs.SwapFiberSum
 public import Vegas.Pending.ReactiveAsyncContract
 public import Vegas.Pending.ReactiveOnePacketMenu
 public import Vegas.Source.PrivateInputsIndependent

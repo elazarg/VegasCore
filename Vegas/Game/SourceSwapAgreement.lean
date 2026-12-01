@@ -2,7 +2,7 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import Vegas.Game.OnePacketSwapRegular
+public import Vegas.Game.OnePacket.History.SwapRegular
 
 @[expose] public section
 

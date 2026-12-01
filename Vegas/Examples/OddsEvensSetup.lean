@@ -4,11 +4,11 @@ module
 
 public import Vegas.Expr.Simple
 public import Vegas.Game.RevealService
-public import Vegas.Game.OnePacketPublicInitialSignal
-public import Vegas.Game.OnePacketSwapFiberSum
+public import Vegas.Game.OnePacket.Beliefs.PublicInitialSignal
+public import Vegas.Game.OnePacket.Beliefs.SwapFiberSum
 public import Vegas.Game.ProgramPayoffs
 public import Vegas.Game.IntendedHistory
-public import Vegas.Game.OnePacketRetention
+public import Vegas.Game.OnePacket.History.Retention
 
 @[expose] public section
 

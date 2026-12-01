@@ -99,7 +99,7 @@ bound or sufficiency proof.
 
 `ClientCompilation.refinement` records one native one-packet assessment and
 its exact extension to the selected raw assessment. Its
-[`OnePacketAssessmentFidelity`](../Vegas/Game/OnePacketAssessmentFidelity.lean)
+[`OnePacketAssessmentFidelity`](../Vegas/Game/OnePacket/Incentives/AssessmentFidelity.lean)
 certificate identifies genuine first source decisions: the intended source
 view is displayed, the site is forced, and its pending event has no earlier
 activation. In a well-formed setup, the projected intended view entails no
@@ -128,7 +128,7 @@ or failed reveals. The artifact stores this as `ClientCompilation.continuation`,
 in addition to the initialized guarantees in `ClientCompilation.outcomeDistribution_eq`
 and `ClientCompilation.noCharges`.
 
-The [audit and raw-alias transport](../Vegas/Game/OnePacketAssessmentExtension.lean)
+The [audit and raw-alias transport](../Vegas/Game/OnePacket/Raw/AssessmentExtension.lean)
 retains local strategies and complete normalized-history posteriors at
 corresponding sites, and complete continuation histories when the normalized
 raw starting history equals its embedded one-packet history. This full history

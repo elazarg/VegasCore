@@ -2,7 +2,7 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import Vegas.Game.OnePacketIntendedProjection
+public import Vegas.Game.OnePacket.Choice.IntendedProjection
 public import Vegas.Source.DebtObservation
 
 @[expose] public section

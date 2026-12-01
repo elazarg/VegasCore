@@ -2,7 +2,7 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import Vegas.Game.OnePacketExclusionPayoff
+public import Vegas.Game.OnePacket.History.ExclusionPayoff
 public import Vegas.Pending.ReactiveGraphSteps
 
 @[expose] public section

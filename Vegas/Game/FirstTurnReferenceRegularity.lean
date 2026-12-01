@@ -3,7 +3,7 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import Vegas.Game.FirstTurnReferenceResponse
-public import Vegas.Game.OnePacketSupportedRegularity
+public import Vegas.Game.OnePacket.Incentives.SupportedRegularity
 
 @[expose] public section
 

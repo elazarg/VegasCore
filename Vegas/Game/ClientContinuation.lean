@@ -3,7 +3,7 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import Vegas.Game.ClientSpecification
-public import Vegas.Game.OnePacketContinuationPayoff
+public import Vegas.Game.OnePacket.Raw.ContinuationPayoff
 
 @[expose] public section
 

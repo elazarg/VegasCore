@@ -4,12 +4,12 @@ module
 
 public import Vegas.Game.AsyncServiceRawNash
 public import Vegas.Game.IntendedNash
-public import Vegas.Game.OnePacketExclusionPayoff
-public import Vegas.Game.OnePacketCanonicalPermits
-public import Vegas.Game.OnePacketDistributionApproximation
-public import Vegas.Game.OnePacketOwnerBase
-public import Vegas.Game.OnePacketReplayInputs
-public import Vegas.Game.OnePacketRetention
+public import Vegas.Game.OnePacket.History.ExclusionPayoff
+public import Vegas.Game.OnePacket.Choice.CanonicalPermits
+public import Vegas.Game.OnePacket.Beliefs.DistributionApproximation
+public import Vegas.Game.OnePacket.Incentives.OwnerBase
+public import Vegas.Game.OnePacket.History.ReplayInputs
+public import Vegas.Game.OnePacket.History.Retention
 public import GameTheoryExtensions.Analysis.Protocol.SequentialFromNash
 public import GameTheoryExtensions.Analysis.UtilityComparison
 public import Interaction.ReactiveMenuNash

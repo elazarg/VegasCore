@@ -6,8 +6,8 @@ public import Vegas.Game.ClientSpecification
 public import Vegas.Game.IntendedHistory
 public import Vegas.Game.SourceServiceChoiceSupport
 public import Vegas.Game.ClientContinuation
-public import Vegas.Game.OnePacketEquilibriumPreservation
-public import Vegas.Game.OnePacketRawDistribution
+public import Vegas.Game.OnePacket.Incentives.EquilibriumPreservation
+public import Vegas.Game.OnePacket.Raw.RawDistribution
 
 @[expose] public section
 

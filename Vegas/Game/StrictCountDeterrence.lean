@@ -2,7 +2,7 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import Vegas.Game.OnePacketExtension
+public import Vegas.Game.OnePacket.History.Extension
 public import Interaction.ReactivePolicyInvariant
 public import Interaction.ReactiveMenuRationality
 public import GameTheory.Analysis.Protocol.SupportedChoices

@@ -2,7 +2,7 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import Vegas.Game.OnePacketForced
+public import Vegas.Game.OnePacket.Choice.Forced
 public import Vegas.Source.IntendedGame
 public import Vegas.Source.IntendedForPlayer
 

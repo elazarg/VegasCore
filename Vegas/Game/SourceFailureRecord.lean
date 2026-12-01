@@ -3,7 +3,7 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import Vegas.Game.SourcePrefixPublications
-public import Vegas.Game.OnePacketEventFailure
+public import Vegas.Game.OnePacket.History.EventFailure
 public import Vegas.Pending.ReactiveGraphSteps
 
 @[expose] public section

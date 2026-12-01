@@ -4,9 +4,9 @@ module
 
 public import Vegas.Game.SourceServiceFailureReadout
 public import Vegas.Game.IntendedOpeningContinuation
-public import Vegas.Game.OnePacketIntendedProjection
-public import Vegas.Game.OnePacketDistributionApproximation
-public import Vegas.Game.OnePacketHonestForced
+public import Vegas.Game.OnePacket.Choice.IntendedProjection
+public import Vegas.Game.OnePacket.Beliefs.DistributionApproximation
+public import Vegas.Game.OnePacket.Beliefs.HonestForced
 
 @[expose] public section
 

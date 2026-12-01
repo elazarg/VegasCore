@@ -278,7 +278,7 @@ Start with [sequential preservation](../Vegas/Game/SequentialCompilation.lean),
 [initial-draw outside options](../Vegas/Game/InitialDrawExit.lean) and their
 [shared-signal implementation](../Vegas/Game/SharedSignalInitialExit.lean),
 [monetary preservation](../Vegas/Game/PaymentPreservation.lean) and
-the [one-packet raw extension](../Vegas/Game/OnePacketExtension.lean).
+the [one-packet raw extension](../Vegas/Game/OnePacket/History/Extension.lean).
 Their imports identify the actual proof adapters. The
 [open-problems guide](sequential-se-open-problems.md) distinguishes hypotheses
 from future service, audit and source refinements.
@@ -294,20 +294,20 @@ consumes the forced-exit theorem and the
 The [instance guide](sequential-se-instances.md) describes their exact scope.
 The [semantic client compiler](../Vegas/Game/ClientCompiler.lean) selects
 a consistent bounded-menu completion uniformly for each source equilibrium.
-The [assessment fidelity contract](../Vegas/Game/OnePacketAssessmentFidelity.lean)
+The [assessment fidelity contract](../Vegas/Game/OnePacket/Incentives/AssessmentFidelity.lean)
 retains intended decision laws, actual replay posteriors and clean-boundary
 continuations of that common completion. Its assembly owner combines strategy,
 belief and continuation limits. Projected-site adapters derive cleanliness and
 own-debt freedom from the intended source view. Decision coverage supplies a
 genuine native site for every intended site; exact replay coverage realizes
 every legal history in that source fiber at every corresponding native site.
-The [one-packet equilibrium proof](../Vegas/Game/OnePacketEquilibriumPreservation.lean)
+The [one-packet equilibrium proof](../Vegas/Game/OnePacket/Incentives/EquilibriumPreservation.lean)
 uses the same faithful assessment for its initialized law, root comparisons
 and off-path incentives. The [fixed-exit adapter](../Vegas/Game/FixedExitSequentialFromNash.lean)
 consumes the Nash comparison up to own exit. The
 [reference exit proof](../Vegas/Game/FirstTurnReferenceExit.lean) discharges
 that comparison's active-law agreement under the ledger service guarantees.
-The [raw assessment transport](../Vegas/Game/OnePacketAssessmentExtension.lean)
+The [raw assessment transport](../Vegas/Game/OnePacket/Raw/AssessmentExtension.lean)
 keeps corresponding local laws and complete normalized history laws through
 the audit and private response aliases. The
 [physical fidelity adapter](../Vegas/Game/ClientAssessmentFidelity.lean) composes
@@ -340,6 +340,23 @@ derive their evaluator budgets from the scheduler-round horizon and prove
 equality with terminal play at every legal starting history. Compiler artifacts
 and paper-facing results use complete execution and full sequential equilibrium;
 finite-prefix fuel remains local to the corresponding proof adapters.
+
+## One-packet assessment layers
+
+The [one-packet library](../Vegas/Game/OnePacket.lean) uses a single acyclic
+directory order. Later directories can use earlier interfaces.
+
+| Directory | Responsibility |
+| --- | --- |
+| [Choice](../Vegas/Game/OnePacket/Choice.lean) | Canonical responses, their acceptance and their realization at a source decision. |
+| [History](../Vegas/Game/OnePacket/History.lean) | Native records, stopped readouts and the structural relation to raw histories. |
+| [Beliefs](../Vegas/Game/OnePacket/Beliefs.lean) | Paired histories, repair and probability transport for belief consistency. |
+| [Incentives](../Vegas/Game/OnePacket/Incentives.lean) | Exact continuation comparisons, fidelity and sequential preservation. |
+| [Raw](../Vegas/Game/OnePacket/Raw.lean) | Assessment extension, raw coverage and realized payoff distributions. |
+
+The directory boundaries preserve the existing declaration namespaces.
+The [main assembly](../Vegas/Game/SequentialCompilation.lean) composes
+these interfaces with the source specification.
 
 ## Standalone checked consumers
 

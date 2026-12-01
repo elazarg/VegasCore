@@ -3,7 +3,7 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import Vegas.Examples.OddsEvensFairValue
-public import Vegas.Game.OnePacketDistributionApproximation
+public import Vegas.Game.OnePacket.Beliefs.DistributionApproximation
 public import GameTheory.Math.Probability.FiniteUniform
 
 @[expose] public section

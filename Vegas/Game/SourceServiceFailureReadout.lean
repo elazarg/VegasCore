@@ -2,11 +2,11 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import Vegas.Game.OnePacketExclusionPayoff
+public import Vegas.Game.OnePacket.History.ExclusionPayoff
 public import Vegas.Compile.EventGraphReadoutComplete
 public import Vegas.Game.RevealServicePayoffs
 public import Vegas.Game.SourceServiceDecodedDebt
-public import Vegas.Game.OnePacketForced
+public import Vegas.Game.OnePacket.Choice.Forced
 
 @[expose] public section
 

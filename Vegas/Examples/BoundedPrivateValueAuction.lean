@@ -5,7 +5,7 @@ module
 public import Vegas.Examples.BoundedPaymentAuction
 public import Vegas.Game.IntendedAuthenticOpening
 public import Vegas.Source.PrivateInputsIndependent
-public import Vegas.Game.OnePacketPublicInitialSignal
+public import Vegas.Game.OnePacket.Beliefs.PublicInitialSignal
 public import GameTheory.Math.Probability.FiniteUniform
 
 @[expose] public section

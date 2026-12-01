@@ -3,7 +3,7 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import Vegas.Examples.LateOpeningRuntimeSourceContinuation
-public import Vegas.Game.OnePacketExtension
+public import Vegas.Game.OnePacket.History.Extension
 public import Vegas.Game.RevealServicePayoffs
 public import GameTheory.Analysis.Protocol.SequentialExistence
 

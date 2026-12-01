@@ -2,8 +2,8 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import Vegas.Game.OnePacketPrescribedSupport
-public import Vegas.Game.OnePacketPublicInitialSignal
+public import Vegas.Game.OnePacket.Choice.PrescribedSupport
+public import Vegas.Game.OnePacket.Beliefs.PublicInitialSignal
 
 @[expose] public section
 

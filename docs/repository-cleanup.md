@@ -114,7 +114,7 @@ existing semantic or type namespaces. Start with
 transport and distribution, then move the assembly that consumes them.
 Consolidate certificates for source projection, foreign-history equivalence,
 and guarded publication wherever their premises coincide.
-[Assembly](../Vegas/Game/OnePacketBaseAssembly.lean) ·
+[Assembly](../Vegas/Game/OnePacket/Beliefs/BaseAssembly.lean) ·
 [Sequential compiler](../Vegas/Game/SequentialCompilation.lean).
 
 **Done when** every reachable one-packet module is assigned to a documented

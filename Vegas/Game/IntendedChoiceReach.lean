@@ -3,7 +3,7 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import Vegas.Game.IntendedCommitGain
-public import Vegas.Game.OnePacketValueTransport
+public import Vegas.Game.OnePacket.Incentives.ValueTransport
 
 @[expose] public section
 

@@ -3,13 +3,13 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import Vegas.Pending.TurnClientActionDistribution
-public import Vegas.Game.OnePacketPrescribedSupport
+public import Vegas.Game.OnePacket.Choice.PrescribedSupport
 public import Vegas.Game.IntendedAuthenticOpening
 public import Vegas.Game.SourceDebtObservation
 public import Vegas.Game.FixedExitNash
-public import Vegas.Game.OnePacketAssessmentFidelity
-public import Vegas.Game.OnePacketMainActivationRegularity
-public import Vegas.Game.OnePacketProjectedDecision
+public import Vegas.Game.OnePacket.Incentives.AssessmentFidelity
+public import Vegas.Game.OnePacket.Incentives.MainActivationRegularity
+public import Vegas.Game.OnePacket.Beliefs.ProjectedDecision
 public import Interaction.ReactivePrefixInvariant
 
 @[expose] public section

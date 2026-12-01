@@ -2,9 +2,9 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import Vegas.Game.OnePacketPrescribedCompletion
+public import Vegas.Game.OnePacket.Incentives.PrescribedCompletion
 public import Vegas.Game.AsyncDeviationForeign
-public import Vegas.Game.OnePacketExclusionPayoff
+public import Vegas.Game.OnePacket.History.ExclusionPayoff
 public import Vegas.Game.IntendedAuthenticOpening
 public import GameTheoryExtensions.Analysis.Protocol.SourceGainTransport
 
