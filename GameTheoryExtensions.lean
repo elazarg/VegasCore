@@ -46,6 +46,7 @@ public import GameTheoryExtensions.Analysis.Protocol.StoppedContinuationComparis
 public import GameTheoryExtensions.Analysis.Protocol.StoppedExitBound
 public import GameTheoryExtensions.Analysis.Protocol.StoppedHistoryAtom
 public import GameTheoryExtensions.Analysis.Protocol.StoppedHistoryInvariant
+public import GameTheoryExtensions.Analysis.Protocol.SequentialSupportInvariant
 public import GameTheoryExtensions.Analysis.Protocol.StoppedReadout
 public import GameTheoryExtensions.Analysis.Protocol.StoppedTerminalBound
 public import GameTheoryExtensions.Analysis.Protocol.SuccessRanking

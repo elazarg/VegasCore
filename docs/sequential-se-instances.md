@@ -169,9 +169,10 @@ every physical opponent. After certified opera, let $p$ and $r$ be Alice's
 probabilities of opening when Bob uses the matching and mismatching clients,
 respectively, against the same Alice continuation. Bob's expected gross
 payoffs are exactly $20-16p$ and $20-19r$. Matching is strictly preferable
-exactly when $16p<19r$. These initialized comparisons leave open whether every
-sequentially rational receiver at the disclosure information set allows Alice to
-secure 16. [Receiver settlement and comparison](../Vegas/Examples/CoordinationMatchingClient.lean).
+exactly when $16p<19r$. The periodic-service argument uses successive continuation invariants for
+Alice and Bob to derive a deposit lower bound of 50. The full all-history
+application step remains a Lean proof obligation.
+[Mathematical argument](venue-disclosure-argument.md). [Receiver settlement and comparison](../Vegas/Examples/CoordinationMatchingClient.lean).
 [Initialized certificate](../Vegas/Examples/CoordinationCertifiedBinding.lean),
 [receipt and binding knowledge](../Vegas/Examples/CoordinationBindingReceipt.lean), and [native incentive bound](../Vegas/Examples/CoordinationDisclosureIncentive.lean).
 

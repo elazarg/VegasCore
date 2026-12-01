@@ -230,16 +230,6 @@ theorem receipt_after_boundary (inputs : graph.Inputs)
   exact submitted_receipt_after_block _ cycle count before execution beforeTrace
     beforeCursor players room suffixReached owner entry priorEntry message emitted
 
-private theorem processing_cut_indices (sent used : Nat) (bounded : used ≤ horizon)
-    (elapsed : sent + 2 < used / width) :
-    let cut := (sent + 1) * width
-    cut + (used - cut) = used ∧ cut ≤ horizon ∧ packetBudget ≤ used - cut := by
-  change let cut := (sent + 1) * 71
-    cut + (used - cut) = used ∧ cut ≤ 2272 ∧ 64 ≤ used - cut
-  change used ≤ 2272 at bounded
-  change sent + 2 < used / 71 at elapsed
-  omega
-
 /-- A run starting from a supported initialized state receipts every old
 emission. Clock accounting places a complete processing block between them. -/
 theorem initialized_run_receipt (inputs : graph.Inputs)
@@ -248,35 +238,36 @@ theorem initialized_run_receipt (inputs : graph.Inputs)
     (execution : (app).Execution)
     (reached : execution ∈ ((app).runRounds schedule players used
       (ReactiveApplication.Execution.initial app (State.initial inputs))).support)
-    (clock : execution.application.clock = used / width)
     (owner : Player) (entry : (app).PlayerEntry) (recorded : entry ∈ execution.logs owner)
     (message : Message Player (app).Payload) (emitted : entry.emitted = some message)
-    (elapsed : entry.beforeView.application.publicView.clock + 2 <
-      execution.application.clock) :
+    (processed : (entry.beforeView.application.publicView.clock + 1) * width +
+      packetBudget ≤ used) :
     ∃ accepted, (message.id, accepted) ∈ execution.receipts := by
   let start := ReactiveApplication.Execution.initial app ((State.initial inputs) : (app).State)
   let cycle := entry.beforeView.application.publicView.clock + 1
-  have indices := processing_cut_indices entry.beforeView.application.publicView.clock used
-    bounded (by rwa [← clock])
-  have splitCount : cycle * width + (used - cycle * width) = used := indices.1
+  have room : cycle * width + packetBudget ≤ used := processed
+  have splitCount : cycle * width + (used - cycle * width) = used := by omega
   have splitLaw := (app).runRounds_add schedule players (cycle * width)
     (used - cycle * width) start
   rw [splitCount] at splitLaw
   rw [splitLaw] at reached
   obtain ⟨before, prefixReached, suffixReached⟩ :=
     Set.mem_iUnion₂.mp (PMF.support_bind .. ▸ reached)
+  have cycleBound : cycle * width ≤ horizon := (Nat.le_add_right ..).trans (room.trans bounded)
+  have blockRoom : packetBudget ≤ used - cycle * width :=
+    Nat.le_sub_of_add_le (Nat.add_comm _ _ ▸ room)
   exact receipt_after_boundary inputs initialMember players cycle (used - cycle * width)
-    indices.2.1 indices.2.2 before execution prefixReached suffixReached owner entry recorded
+    cycleBound blockRoom before execution prefixReached suffixReached owner entry recorded
     (Nat.lt_succ_self _) message emitted
 
-/-- Every sufficiently old raw emission has already received an actual ledger
-receipt. The claim includes off-path traffic and histories after exclusion. -/
+/-- At the end of the block after submission, an emission has a receipt.
+The bound uses the exact calendar and applies to every legal history. -/
 theorem idle_emission_receipt (remaining : Nat) (execution : (app).Execution)
     (trace : ((app).protocol startLaw horizon schedule).Trace (some ⟨remaining, none, execution⟩))
     (owner : Player) (entry : (app).PlayerEntry) (recorded : entry ∈ execution.logs owner)
     (message : Message Player (app).Payload) (emitted : entry.emitted = some message)
-    (elapsed : entry.beforeView.application.publicView.clock + 2 <
-      execution.application.clock) :
+    (processed : (entry.beforeView.application.publicView.clock + 1) * width +
+      packetBudget ≤ execution.environmentRecall.length) :
     ∃ accepted, (message.id, accepted) ∈ execution.receipts := by
   let fallback : Player → (app).Policy := fun _ => (app).silentPolicy
   let players := (app).anchoredPolicy execution fallback
@@ -294,34 +285,49 @@ theorem idle_emission_receipt (remaining : Nat) (execution : (app).Execution)
   have recalledEq : execution.environmentRecall.length = used := by
     simpa only [start, ReactiveApplication.Execution.initial, List.length_nil, Nat.zero_add]
       using (app).runRounds_environmentRecall_length schedule players used start execution reached
-  have clock : execution.application.clock = used / width := by
-    rw [clock_history ⟨remaining, none, execution⟩ trace, recalledEq]
   exact initialized_run_receipt inputs initialMember players used (Nat.sub_le _ _) execution
-    reached clock owner entry recorded message emitted elapsed
+    reached owner entry recorded message emitted (recalledEq ▸ processed)
 
 /-- Responding silently to an active callback does not change its receipts or
 clock, so the idle receipt bound also covers active raw controls. -/
-theorem emission_receipt (current : (app).Control)
+theorem emission_receipt_at_block (current : (app).Control)
     (trace : ((app).protocol startLaw horizon schedule).Trace (some current))
     (owner : Player) (entry : (app).PlayerEntry)
     (recorded : entry ∈ current.execution.logs owner)
     (message : Message Player (app).Payload) (emitted : entry.emitted = some message)
-    (elapsed : entry.beforeView.application.publicView.clock + 2 <
-      current.execution.application.clock) :
+    (processed : (entry.beforeView.application.publicView.clock + 1) * width +
+      packetBudget ≤ current.execution.environmentRecall.length) :
     ∃ accepted, (message.id, accepted) ∈ current.execution.receipts := by
   rcases current with ⟨remaining, actor, execution⟩
   cases actor with
   | none =>
       exact idle_emission_receipt remaining execution trace owner entry recorded message emitted
-        elapsed
+        processed
   | some actor =>
       obtain ⟨quietTrace⟩ := (app).raw_trace_respond startLaw horizon schedule remaining execution
         actor ⟨none⟩ trace
+      have quietProcessed : (entry.beforeView.application.publicView.clock + 1) * width +
+          packetBudget ≤ (execution.respond app actor ⟨none⟩).environmentRecall.length := by
+        rwa [ReactiveApplication.respond_environmentRecall]
       have quietRecorded := (app).respond_recall_mono execution actor owner ⟨none⟩ recorded
       obtain ⟨accepted, received⟩ := idle_emission_receipt remaining
         (execution.respond app actor ⟨none⟩) quietTrace owner entry quietRecorded message
-          emitted elapsed
+          emitted quietProcessed
       exact ⟨accepted, by simpa only [(app).respond_receipts] using received⟩
+
+/-- The clock-only receipt bound used by the asynchronous contract. -/
+theorem emission_receipt (current : (app).Control)
+    (trace : ((app).protocol startLaw horizon schedule).Trace (some current))
+    (owner : Player) (entry : (app).PlayerEntry) (recorded : entry ∈ current.execution.logs owner)
+    (message : Message Player (app).Payload) (emitted : entry.emitted = some message)
+    (elapsed : entry.beforeView.application.publicView.clock + 2 <
+      current.execution.application.clock) :
+    ∃ accepted, (message.id, accepted) ∈ current.execution.receipts := by
+  apply emission_receipt_at_block current trace owner entry recorded message emitted
+  rw [clock_history current trace] at elapsed
+  change _ + 2 < current.execution.environmentRecall.length / 71 at elapsed
+  change (_ + 1) * 71 + 64 ≤ current.execution.environmentRecall.length
+  omega
 
 /-- The periodic forced-exit service supplies protected inclusion on every raw
 history; the bound does not require successful application acceptance. -/

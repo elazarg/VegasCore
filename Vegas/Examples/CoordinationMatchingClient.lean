@@ -41,8 +41,6 @@ theorem fixedVenue_publication (bit who : Bool) (p : Player → app.Policy)
     ∃ t, sourceReadout setup rt leaks (app.finished e) = some t ∧ who ∉ t.defaulted ∧
       (if who then t.state.get .here else t.state.get (.there .here)) = .success bit := by
   let orig := sourceBitProfile (PMF.pure bit) (PMF.pure bit)
-  obtain ⟨policy, law⟩ := asyncClientDeviation_readout_distribution setup leaks contract
-    OddsEvensRaw.specification.timely horizon orig (!who) (p (!who))
   have same : Function.update (fixedVenueClients bit) (!who) (p (!who)) = p := by
     funext i
     by_cases eq : i = !who
@@ -51,29 +49,23 @@ theorem fixedVenue_publication (bit who : Bool) (p : Player → app.Policy)
     · have : i = who := by cases i <;> cases who <;> simp_all
       subst i
       rw [Function.update_of_ne eq, honest]
+  let good := fun (state : Vegas.State simpleExpr program.terminalCtx)
+      (defaults : DefaultHistory Bool) =>
+    who ∉ defaults.defaulted ∧
+      (if who then state.get .here else state.get (.there .here)) = .success bit
+  have closed (policy : BehavioralPolicy (!who) program) (s : Config Player simpleExpr
+      program.terminalCtx) (src : s ∈ (setup.run (Function.update orig (!who) policy)).support) :
+      good s.state s.defaults :=
+    fixed_bit_publication bit who _ (Function.update_of_ne (by cases who <;> decide) _ _) s src
+  obtain ⟨policy, law⟩ := asyncClientDeviation_readout_distribution setup leaks contract
+    OddsEvensRaw.specification.timely horizon orig (!who) (p (!who))
+  let run := fun q => app.roundsFrom initial scheduler q horizon
   let read := fun x : app.Execution => sourceReadout setup rt leaks (app.finished x)
-  let pair := fun t : Config Player simpleExpr program.terminalCtx => (t.state, t.defaults)
-  change (app.roundsFrom initial scheduler
-    (Function.update (fixedVenueClients bit) (!who) (p (!who))) horizon).map
-    (fun x => (read x).map pair) = _ at law
+  let source := setup.run (Function.update orig (!who) policy)
+  change (run (Function.update (fixedVenueClients bit) (!who) (p (!who)))).map
+    (fun x => (read x).map (fun t => (t.state, t.defaults))) = source.map _ at law
   rw [same] at law
-  have seen := (PMF.mem_support_map_iff (fun x => (read x).map pair) _ _).2 ⟨e, member, rfl⟩
-  rw [law] at seen
-  obtain ⟨s, src, eq⟩ := (PMF.mem_support_map_iff ..).1 seen
-  have own : Function.update orig (!who) policy who = orig who :=
-    Function.update_of_ne (by cases who <;> decide) _ _
-  have completed := fixed_bit_publication bit who _ own s src
-  cases decoded : read e with
-  | none => simp [decoded] at eq
-  | some t =>
-    rw [decoded, Option.map_some] at eq
-    obtain ⟨hs, hd⟩ := Prod.mk.inj (Option.some.inj eq)
-    refine ⟨t, decoded, ?_, ?_⟩
-    · change who ∉ t.defaults.defaulted
-      rw [← hd]
-      exact completed.1
-    · rw [← hs]
-      exact completed.2
+  exact sourceReadout_support_of_map (run p) source read law good (closed policy) e member
 
 /-- Whether Alice successfully published in the terminal typed readout. -/
 def senderOpened (e : app.Execution) : Bool :=

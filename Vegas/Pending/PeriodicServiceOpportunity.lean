@@ -3,6 +3,7 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import Vegas.Pending.PeriodicServiceClock
+public import Vegas.Pending.PeriodicServiceCapacity
 public import Vegas.Pending.ReactiveServiceOpportunity
 
 @[expose] public section
@@ -46,6 +47,129 @@ theorem owner_command (cycle : Nat) (owner : Player) (view : (app).EnvironmentVi
       using first_activation cycle view odd
   | true => simpa only [ownerSlot, Equiv.symm_apply_apply, ↓reduceIte]
       using second_activation cycle view odd
+
+private theorem activation_cursor (cursor : Nat) (view : (app).EnvironmentView)
+    (owner : Player) (active : (selectedCommand cursor view).actor? app = some owner) :
+    ∃ cycle, cycle % 2 = 1 ∧ cursor = cycle * width + ownerSlot (roster := roster) owner := by
+  let cycle := cursor / width
+  let slot := cursor % width
+  have splitCursor : cursor = cycle * width + slot := by
+    simpa only [cycle, slot, Nat.mul_comm] using (Nat.div_add_mod cursor width).symm
+  have inside : slot < width := Nat.mod_lt _ (by decide)
+  rw [splitCursor] at active
+  by_cases evenSlot : slot = packetBudget
+  · rw [evenSlot] at active
+    by_cases oddCycle : cycle % 2 = 1
+    · rw [first_activation cycle view oddCycle] at active
+      change some (roster false) = some owner at active
+      cases active
+      exact ⟨cycle, oddCycle, by
+        rw [splitCursor, evenSlot]
+        simp [ownerSlot]⟩
+    · have none : selectedCommand (cycle * width + packetBudget) view = .wait := by
+        have facts := cursor_arithmetic cycle packetBudget (by decide)
+        simp [command, calendarCommand, facts.1, facts.2, oddCycle]
+      rw [none] at active
+      cases active
+  · by_cases oddSlot : slot = packetBudget + 1
+    · rw [oddSlot] at active
+      by_cases oddCycle : cycle % 2 = 1
+      · rw [second_activation cycle view oddCycle] at active
+        change some (roster true) = some owner at active
+        cases active
+        exact ⟨cycle, oddCycle, by
+          rw [splitCursor, oddSlot]
+          simp [ownerSlot]⟩
+      · have none : selectedCommand (cycle * width + (packetBudget + 1)) view = .wait := by
+          have facts := cursor_arithmetic cycle (packetBudget + 1) (by decide)
+          simp [command, calendarCommand, facts.1, facts.2, oddCycle]
+        rw [none] at active
+        cases active
+    · have facts := cursor_arithmetic cycle slot inside
+      have outside : ¬ (packetBudget ≤ slot ∧ slot < packetBudget + 2) :=
+        fun atSlot => by omega
+      rw [command_no_actor_outside _ view (by rwa [facts.2])] at active
+      cases active
+
+/-- Every active legal history is at the owner's actual odd-cycle callback.
+The environment log has already recorded that callback. -/
+theorem active_callback (control : (app).Control)
+    (trace : ((app).protocol startLaw horizon schedule).Trace (some control))
+    (owner : Player) (active : control.actor = some owner) :
+    ∃ cycle, cycle % 2 = 1 ∧ control.execution.application.clock = cycle ∧
+      control.execution.environmentRecall.length = cycle * width +
+        ownerSlot (roster := roster) owner + 1 := by
+  have provenance : ∀ {state} (_trace : ((app).protocol startLaw horizon schedule).Trace state),
+      ∀ current : (app).Control, state = some current → current.actor = some owner →
+      ∃ cycle, cycle % 2 = 1 ∧ current.execution.environmentRecall.length =
+        cycle * width + ownerSlot (roster := roster) owner + 1 := by
+    intro state history current eq acting
+    cases history with
+    | start => cases eq
+    | @extend source target first joint legal reached =>
+      cases eq
+      change some current ∈ ((app).transition startLaw horizon schedule source joint).support
+        at reached
+      cases source with
+      | none =>
+        obtain ⟨x, _, output⟩ := PMF.support_map .. ▸ reached
+        cases output
+        cases acting
+      | some before =>
+        rcases before with ⟨remaining, actor, execution⟩
+        cases actor with
+        | some who =>
+          have output := (PMF.mem_support_pure_iff ..).mp reached
+          cases output
+          cases acting
+        | none =>
+          cases remaining with
+          | zero => exact (legal.1 ⟨rfl, rfl⟩).elim
+          | succ remaining =>
+            obtain ⟨selected, supported, moved⟩ :=
+              Set.mem_iUnion₂.mp (PMF.support_bind .. ▸ reached)
+            obtain ⟨next, observed, output⟩ := PMF.support_map .. ▸ moved
+            change some (⟨remaining, selected.actor? app, next⟩ : (app).Control) =
+              some current at output
+            cases output
+            have chosen : selected = selectedCommand execution.environmentRecall.length
+                (execution.observeEnvironment app) := (PMF.mem_support_pure_iff ..).mp supported
+            have who : selected.actor? app = some owner := acting
+            rw [chosen] at who
+            obtain ⟨cycle, oddCycle, cursor⟩ := activation_cursor _ _ owner who
+            refine ⟨cycle, oddCycle, ?_⟩
+            rw [(app).environmentStep_environmentRecall execution next selected observed,
+              List.length_append, List.length_singleton, cursor]
+  obtain ⟨cycle, offered, cursor⟩ := provenance trace control rfl active
+  refine ⟨cycle, offered, ?_, cursor⟩
+  rw [clock_history control trace, cursor, Nat.add_assoc]
+  apply (cursor_arithmetic cycle (ownerSlot (roster := roster) owner + 1) _).1
+  unfold ownerSlot
+  split_ifs <;> decide
+
+/-- The last odd cycle whose next processing block is strictly before the
+expiration clock. This formula is used when at least one such cycle exists. -/
+def lastTimelyCycle (deadline : Nat) : Nat :=
+  2 * ((deadline - 3) / 2) + 1
+
+theorem lastTimelyCycle_odd (deadline : Nat) : lastTimelyCycle deadline % 2 = 1 := by
+  unfold lastTimelyCycle
+  omega
+
+theorem lastTimelyCycle_includes (deadline : Nat) (room : 3 ≤ deadline) :
+    lastTimelyCycle deadline + 1 < deadline := by
+  unfold lastTimelyCycle
+  omega
+
+theorem callback_timely_iff (deadline cycle : Nat) (offered : cycle % 2 = 1) :
+    cycle + 1 < deadline ↔ cycle ≤ lastTimelyCycle deadline ∧ 3 ≤ deadline := by
+  unfold lastTimelyCycle
+  omega
+
+theorem activation_lt_lastTimelyCycle (activation duration : Nat) (room : 4 ≤ duration) :
+    activation < lastTimelyCycle (activation + duration) := by
+  unfold lastTimelyCycle
+  omega
 
 def RecordedOffers (execution : (app).Execution) : Prop :=
   ∀ event owner entered cycle, graph.actor? event = some owner →
