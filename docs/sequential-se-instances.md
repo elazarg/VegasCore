@@ -152,8 +152,9 @@ sequential equilibrium realizing the exact fair joint law. The [first-turn physi
 clients](../Vegas/Examples/OddsEvensUnauditedNash.lean) realize that same law at
 zero deposit and are Nash against every physical packet policy. The proof uses
 [unaudited Nash preservation under zero exit](../Vegas/Game/UnauditedIntendedNash.lean).
-Finite-game existence
-gives a sequential equilibrium in the zero-deposit raw game. Whether a raw
+A [private fair binding followed by disclosure](../Vegas/Examples/OddsEvensSecurity.lean)
+secures 100 against every source opponent, including one who withholds after seeing
+the other opening. Finite-game existence gives a sequential equilibrium in the zero-deposit raw game. Whether a raw
 sequential equilibrium realizes that same law at zero remains open. The physical game
 has a 200-unit pot on every fair play. When both clients remain silent, both
 bindings expire and settlement pays zero to both on every supported execution.
