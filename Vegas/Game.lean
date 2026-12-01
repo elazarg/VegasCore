@@ -169,12 +169,11 @@ public import Vegas.Game.OnePacketForcedBeliefs
 public import Vegas.Game.OnePacketForcedInputs
 public import Vegas.Game.OnePacketForcedPrefix
 public import Vegas.Game.OnePacketForcedRegular
-public import Vegas.Game.OnePacketForeignActivation
+public import Vegas.Pending.ReactiveOwnerActivationRecall
 public import Vegas.Game.OnePacketForeignBindingRegularity
 public import Vegas.Game.OnePacketForeignFailure
 public import Vegas.Game.OnePacketForeignFailureBound
 public import Vegas.Game.OnePacketForeignFreshness
-public import Vegas.Game.OnePacketForeignSubmission
 public import Vegas.Game.OnePacketFreshSlots
 public import Vegas.Game.OnePacketHonestContinuation
 public import Vegas.Game.OnePacketHonestDecision
@@ -237,7 +236,7 @@ public import Vegas.Game.OnePacketPairedLikelihoodWeight
 public import Vegas.Game.OnePacketPairedRecord
 public import Vegas.Game.OnePacketPairedResponseWeight
 public import Vegas.Game.OnePacketPairedWeight
-public import Vegas.Game.OnePacketPathwise
+public import Interaction.ReactiveLumping
 public import Vegas.Game.OnePacketPendingClear
 public import Vegas.Game.OnePacketPendingLumping
 public import Vegas.Game.OnePacketPendingPool
@@ -291,7 +290,7 @@ public import Vegas.Game.OnePacketStepPositive
 public import Vegas.Game.OnePacketStoppedAcceptance
 public import Vegas.Game.OnePacketStoppedContinuationValue
 public import Vegas.Game.OnePacketStoppedSettlement
-public import Vegas.Game.OnePacketStoppedSourceDistribution
+public import Vegas.Compile.EventGraphDistribution
 public import Vegas.Game.OnePacketSuccessorBoundary
 public import Vegas.Game.OnePacketSureFailure
 public import Vegas.Game.OnePacketSwapBaseWeight
@@ -360,7 +359,8 @@ public import Vegas.Game.RevealService
 public import Vegas.Game.RevealServiceCalendarState
 public import Vegas.Game.RevealServicePayoffs
 public import Vegas.Game.ServiceHonestDistribution
-public import Vegas.Game.ServiceInformation
+public import Vegas.Compile.EventGraphHistory
+public import Vegas.EventGraph.SequentialDistribution
 public import Vegas.Game.ServiceObservation
 public import Vegas.Game.RosterSubmissionOpportunity
 public import Vegas.Game.ServiceSettledEvidence
@@ -395,9 +395,10 @@ public import Vegas.Game.SourceServiceFirstTurnMixture
 public import Vegas.Game.SourceServiceFirstTurnOpportunity
 public import Vegas.Game.SourceServiceMenu
 public import Vegas.Game.SourceServiceOwnerSettled
-public import Vegas.Game.SourceServicePolicy
+public import Vegas.Pending.ReactivePolicy
 public import Vegas.Compile.EventGraphPrefixReadout
-public import Vegas.Game.SourceServiceReachedDecoding
+public import Vegas.Compile.EventGraphSourceResidual
+public import Vegas.Pending.ExclusionCompletion
 public import Vegas.Game.SourceServiceRetainedPolicy
 public import Vegas.Game.SourceServiceSettledSound
 public import Vegas.Game.SourceServiceSiteBridge
@@ -413,7 +414,7 @@ public import Vegas.Game.SourceTerminalReadout
 public import Vegas.Game.StoppedHonestComparison
 public import Vegas.Game.StoppedHonestResponseCount
 public import Vegas.Game.TerminalObservation
-public import Vegas.Game.TerminalObservationDistributions
+public import GameTheoryExtensions.Math.Probability.TotalVariation
 public import Vegas.Game.OnePacketOwingOptimality
 public import Vegas.Game.OnePacketKeyedValueBounds
 public import Vegas.Game.OnePacketEquilibriumPreservation
@@ -429,9 +430,7 @@ public import Vegas.Game.RevealServiceSoleSegment
 public import Vegas.Game.RevealServiceHonestDistribution
 public import Vegas.Game.OwnedPhaseJoint
 public import Vegas.Game.LastOwnedPhase
-public import Vegas.Game.LastChancePhase
-public import Vegas.Game.ReferenceForeignTraffic
-public import Vegas.Game.LastForeignPhase
+public import Vegas.Pending.ChanceContinuation
 public import Vegas.Game.RevealBlockTraffic
 public import Vegas.Game.RevealServiceEffectiveTimely
 public import Vegas.Game.RevealBlockRecords
@@ -443,7 +442,6 @@ public import Vegas.Game.RevealBlockJoint
 public import Vegas.Game.RevealBlockClosure
 public import Vegas.Game.RevealBlockGraph
 public import Vegas.Game.RevealBlockStart
-public import Vegas.Game.RevealBlockPhase
 public import Vegas.Game.RevealPhasing
 public import Vegas.Game.RevealPhaseBoundary
 public import Vegas.Game.RevealTurnRecall
@@ -454,9 +452,7 @@ public import Vegas.Game.RevealRunRecords
 public import Vegas.Game.RevealRunStep
 public import Vegas.Game.RevealRunAgree
 public import Vegas.Game.RevealRunTarget
-public import Vegas.Game.RevealRunTargetPhase
-public import Vegas.Game.RevealClosureBoundary
-public import Vegas.Game.FactorTransfer
+public import GameTheoryExtensions.Math.Probability.Support
 public import Vegas.Game.RevealRunPoint
 
 public import Vegas.Game.SourceReplayDebt

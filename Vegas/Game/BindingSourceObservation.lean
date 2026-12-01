@@ -4,7 +4,8 @@ module
 
 public import Vegas.EventGraph.BindingPrefixObservation
 public import Vegas.Game.SourceServiceCanonicalPolicy
-public import Vegas.Game.SourceServiceReachedDecoding
+public import Vegas.Compile.EventGraphSourceResidual
+public import Vegas.Pending.ExclusionCompletion
 
 @[expose] public section
 

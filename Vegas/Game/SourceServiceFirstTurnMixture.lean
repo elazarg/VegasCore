@@ -5,7 +5,8 @@ module
 public import Vegas.Pending.SilentAction
 public import Vegas.Pending.FixedOpportunity
 public import Vegas.Pending.CanonicalTransmission
-public import Vegas.Game.SourceServiceReachedDecoding
+public import Vegas.Compile.EventGraphSourceResidual
+public import Vegas.Pending.ExclusionCompletion
 public import Vegas.Game.SourceServiceTurnPolicy
 public import Vegas.Source.DisclosureBehavioral
 public import Vegas.Pending.ReactiveCanonicalResolution

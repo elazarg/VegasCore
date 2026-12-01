@@ -4,7 +4,9 @@ module
 
 public import Vegas.Pending.PeriodicService
 public import Vegas.Pending.ReactiveServiceProgress
-public import Interaction.ReactiveRecordedEnvironment
+public import Interaction.ReactiveResponseMenu
+public import Interaction.ReactiveResponseAccounting
+public import GameTheoryExtensions.Protocol.TracePrefix
 
 @[expose] public section
 

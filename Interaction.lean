@@ -80,7 +80,7 @@ public import Interaction.ReactiveRecallAncestry
 public import Interaction.ReactiveRecallInvariant
 public import Interaction.ReactiveReceiptIdentity
 public import Interaction.ReactiveReceipts
-public import Interaction.ReactiveRecordedEnvironment
+public import GameTheoryExtensions.Protocol.TracePrefix
 public import Interaction.ReactiveRecovery
 public import Interaction.ReactiveResponseAccounting
 public import Interaction.ReactiveResponseBudget

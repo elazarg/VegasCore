@@ -2,7 +2,10 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import Vegas.Game.SourceServicePolicy
+public import Vegas.Game.RevealService
+public import Vegas.Compile.EventGraphHistory
+public import Vegas.EventGraph.SequentialDistribution
+public import Vegas.Pending.ReactivePolicy
 public import Vegas.Pending.TurnClient
 public import Vegas.Pending.ReactiveSubmissionRecall
 public import Vegas.Compile.EventGraphPolicyDistribution

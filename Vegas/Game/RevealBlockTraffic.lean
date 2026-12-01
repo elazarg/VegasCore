@@ -2,7 +2,8 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import Vegas.Game.ReferenceForeignTraffic
+public import Vegas.Game.AsyncDeviationForeign
+public import Vegas.Game.LastOwnedPhase
 public import Vegas.EventGraph.BarrierBlocks
 public import Vegas.Pending.CanonicalKeyPublication
 public import Vegas.Pending.EffectiveOpening

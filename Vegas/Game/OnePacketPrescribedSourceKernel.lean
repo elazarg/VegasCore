@@ -1,7 +1,9 @@
 module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
-public import Vegas.Game.OnePacketStoppedSourceDistribution
+public import Vegas.Game.OnePacketStoppedAcceptance
+public import Vegas.Game.SourceServiceCheckpoint
+public import Vegas.Compile.EventGraphDistribution
 public import Vegas.Game.SourceServiceContinuation
 public import Vegas.Game.OnePacketIntendedProjection
 public import Vegas.EventGraph.OwnedStep

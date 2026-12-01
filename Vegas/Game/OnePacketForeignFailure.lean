@@ -3,10 +3,11 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import Vegas.Game.OnePacketMainActivation
-public import Vegas.Game.OnePacketForeignActivation
+public import Vegas.Game.OnePacketForeignFreshness
+public import Vegas.Game.OnePacketClearRegularity
+public import Vegas.Pending.ReactiveOwnerActivationRecall
 public import Vegas.Game.OnePacketMainResponseSafety
 public import Vegas.Game.OnePacketCountedService
-public import Vegas.Game.OnePacketForeignSubmission
 public import Vegas.Pending.ReactiveCompletion
 public import Vegas.Game.OnePacketFilteredPrefix
 

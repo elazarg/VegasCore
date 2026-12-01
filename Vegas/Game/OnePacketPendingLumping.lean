@@ -2,7 +2,8 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import Vegas.Game.OnePacketPathwise
+public import Vegas.Game.OnePacketKeyedRecords
+public import Interaction.ReactiveLumping
 public import Vegas.Game.OnePacketActorRecord
 public import Vegas.Game.OnePacketEventFailure
 public import Vegas.Game.OnePacketEnvironmentSteps

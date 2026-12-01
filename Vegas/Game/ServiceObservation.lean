@@ -2,7 +2,9 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import Vegas.Game.ServiceInformation
+public import Vegas.Game.RevealService
+public import Vegas.Compile.EventGraphHistory
+public import Vegas.EventGraph.SequentialDistribution
 public import Vegas.Game.SourceServiceCheckpoint
 public import Vegas.EventGraph.PrefixRestriction
 public import Vegas.EventGraph.SequentialNormalization

@@ -4,7 +4,9 @@ module
 
 public import Vegas.Game.SourceServiceDecodedDebt
 public import Vegas.Game.SourceServiceCompletion
-public import Vegas.Game.ServiceInformation
+public import Vegas.Game.RevealService
+public import Vegas.Compile.EventGraphHistory
+public import Vegas.EventGraph.SequentialDistribution
 public import Vegas.Compile.EventGraphParameterReadout
 public import Vegas.Source.FailedBindingDeviation
 public import Vegas.Source.Exclusion

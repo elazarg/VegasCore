@@ -2,7 +2,8 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import Vegas.Game.SourceServiceReachedDecoding
+public import Vegas.Compile.EventGraphSourceResidual
+public import Vegas.Pending.ExclusionCompletion
 public import Vegas.Game.SourceStateKernel
 public import Vegas.EventGraph.OwnedStep
 public import Vegas.Game.IntendedSourceProfile

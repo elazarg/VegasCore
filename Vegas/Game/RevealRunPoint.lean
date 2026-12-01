@@ -2,7 +2,12 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import Vegas.Game.RevealClosureBoundary
+public import Vegas.Game.RevealRunTarget
+public import Vegas.Game.LastOwnedPhase
+public import Vegas.Game.RevealBlockJoint
+public import Vegas.Game.RevealBlockGraph
+public import Vegas.Game.RevealRunCoupling
+public import GameTheoryExtensions.Math.Probability.Support
 public import Vegas.Game.RevealPhaseBoundary
 
 @[expose] public section

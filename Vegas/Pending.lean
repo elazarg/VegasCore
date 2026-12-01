@@ -90,7 +90,6 @@ public import Vegas.Pending.ExclusionActivationOrigin
 public import Vegas.Pending.ExclusionCompletion
 public import Vegas.Pending.ExclusionEvidence
 public import Vegas.Pending.ExclusionFailureOwners
-public import Vegas.Pending.ExclusionFiniteNature
 public import Vegas.Pending.ExclusionInformationHistory
 public import Vegas.Pending.ExclusionInvariant
 public import Vegas.Pending.ExclusionNativeFailure
@@ -177,7 +176,6 @@ public import Vegas.Pending.ReactivePolicy
 public import Vegas.Pending.ReactivePolicyFacts
 public import Vegas.Pending.ReactiveRawBindingFrame
 public import Vegas.Pending.ReactiveResponseAliases
-public import Vegas.Pending.ReactiveRevealBlock
 public import Vegas.Pending.ReactiveRiskMenu
 public import Vegas.Pending.ReactiveRuntime
 public import Vegas.Pending.ReactiveSafety

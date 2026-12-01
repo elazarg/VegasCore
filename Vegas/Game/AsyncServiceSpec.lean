@@ -10,7 +10,7 @@ public import Interaction.ReactiveMenuPolicy
 public import Vegas.Pending.ReactiveBoundedValues
 public import Vegas.Pending.ReactiveCompiledMenu
 public import Vegas.Pending.ReactiveAsyncContract
-public import Vegas.Pending.ExclusionFiniteNature
+public import Vegas.Pending.ReactiveRuntime
 public import Interaction.ReactiveResponseEvaluation
 
 @[expose] public section

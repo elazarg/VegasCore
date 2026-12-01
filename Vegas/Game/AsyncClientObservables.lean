@@ -4,7 +4,8 @@ module
 
 public import Vegas.Game.AsyncServiceRawNash
 public import Vegas.Game.SourceServiceTurnSettlement
-public import Vegas.Game.TerminalObservationDistributions
+public import Vegas.Game.TerminalObservation
+public import GameTheoryExtensions.Math.Probability.TotalVariation
 
 @[expose] public section
 

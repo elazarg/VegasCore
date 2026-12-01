@@ -5,7 +5,8 @@ module
 public import Vegas.Compile.EventGraphPrefixReadout
 public import Vegas.Game.SourceServiceTurnPolicy
 public import Vegas.EventGraph.PrefixPolicy
-public import Vegas.Game.SourceServiceReachedDecoding
+public import Vegas.Compile.EventGraphSourceResidual
+public import Vegas.Pending.ExclusionCompletion
 public import Vegas.Game.SourceServiceFacts
 public import Vegas.Source.SetupProtocolEvaluation
 public import Vegas.Game.RevealServicePayoffs

@@ -2,11 +2,14 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import Vegas.Game.RevealBlockPhase
+public import Vegas.Game.LastOwnedPhase
+public import Vegas.Game.RevealBlockJoint
+public import Vegas.Game.RevealBlockGraph
 public import Vegas.Game.SourceServiceCompletion
 public import Vegas.Game.RevealPhasing
-public import Vegas.Game.LastForeignPhase
-public import Vegas.Game.LastChancePhase
+public import Vegas.Game.AsyncDeviationForeign
+public import Vegas.Game.RevealServiceSoleSegment
+public import Vegas.Pending.ChanceContinuation
 public import Vegas.Game.RevealServiceHonestDistribution
 
 @[expose] public section

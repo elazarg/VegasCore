@@ -2,7 +2,7 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import Vegas.Pending.ReactiveRevealBlock
+public import Vegas.Pending.ReactiveDisclosure
 
 @[expose] public section
 
