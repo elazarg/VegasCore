@@ -174,91 +174,43 @@ private theorem keyed_value_sub_le_of_pending
     change _ = valueOf (decodedPoint setup execution.application.config)
     rw [decodedPoint_eq_of_isPrefix ordered]
     rfl
-  have failureNear : expect belief (fun history => |failure history - lumped
-      (operationalRecord setup timeouts leaks bounds horizon scheduler history.1.trace)|) ≤
-      pathError + unforced := by
-    have pointwise : ∀ history ∈ belief.support,
-        |failure history - lumped (operationalRecord setup timeouts leaks bounds horizon
-          scheduler
-          history.1.trace)| ≤ pathError +
-          if ForcedState setup timeouts leaks who history.1.state then (0 : ℝ) else 1 := by
-      intro history supported
-      by_cases forced : ForcedState setup timeouts leaks who history.1.state
-      · simp only [forced, ↓reduceIte, add_zero]
-        have near := lumping.pathwise (2 * horizon + 1) site ⟨Or.inl late,
-          debtFree⟩ key siteKey
-          option history supported forced
-        simpa only [failure, localHistoryRun, lumped, pathError, target, law,
-          InformationModel.truncatedRunner, lumpedFailure ] using near
-      · simp only [forced, ↓reduceIte]
-        have := failureUnit history
-        have := lumpedUnit (operationalRecord setup timeouts leaks bounds horizon scheduler
-          history.1.trace)
-        rw [abs_le]
-        constructor <;> linarith
-    have averaged := expect_mono pointwise (payoffIntegrable_of_finite _ _)
-      (payoffIntegrable_of_finite _ _)
-    rw [expect_add (payoffIntegrable_constant _ _) (payoffIntegrable_of_finite _ _),
-      expect_constant] at averaged
-    exact averaged.trans (by dsimp only [belief]; linarith [unforcedMass])
-  have payoffNear : expect belief (fun history =>
+  have failureNear : ∀ history ∈ belief.support,
+      ForcedState setup timeouts leaks who history.1.state →
+      |failure history - lumped
+        (operationalRecord setup timeouts leaks bounds horizon scheduler history.1.trace)| ≤
+        pathError := by
+    intro history supported forced
+    have near := lumping.pathwise (2 * horizon + 1) site ⟨Or.inl late,
+      debtFree⟩ key siteKey
+      option history supported forced
+    simpa only [failure, localHistoryRun, lumped, pathError, target, law,
+      InformationModel.truncatedRunner, lumpedFailure ] using near
+  have payoffBounded : ∀ final, |payoff final| ≤ payoffBound := by
+    intro final
+    dsimp only [payoff]
+    split
+    · exact excludedBounded
+    · exact abs_exclusionBase_le setup timeouts parameter utility excludedPayoff leaks
+        final.state who excludedBounded readoutBounded
+  have payoffNear : ∀ history ∈ belief.support,
+      ForcedState setup timeouts leaks who history.1.state →
       |result history - (excludedPayoff who +
-        (1 - failure history) * (value history - excludedPayoff who))|) ≤
-      error + 2 * payoffBound * unforced := by
-    have payoffBounded : ∀ final, |payoff final| ≤ payoffBound := by
-      intro final
-      dsimp only [payoff]
-      split
-      · exact excludedBounded
-      · cases state : final.state with
-        | none => simpa only [state, exclusionBase, abs_zero] using boundNonneg
-        | some control =>
-            by_cases defaulted : who ∈ control.execution.application.config.defaulted
-            · simpa only [state, exclusionBase, defaulted, ite_true] using excludedBounded
-            · simpa only [state, exclusionBase, defaulted, ite_false] using
-                readoutBounded (sourceReadout setup timeouts leaks (some control))
-    have pointwise : ∀ history ∈ belief.support,
-        |result history - (excludedPayoff who +
-          (1 - failure history) * (value history - excludedPayoff who))| ≤
-        error + 2 * payoffBound *
-          if ForcedState setup timeouts leaks who history.1.state then (0 : ℝ) else 1 := by
-      intro history _supported
-      by_cases forced : ForcedState setup timeouts leaks who history.1.state
-      · simp only [forced, ↓reduceIte, mul_zero, add_zero]
-        have near := pendingAffine history forced
-        have centered : (excludedPayoff who +
-            (1 - failure history) * (value history - excludedPayoff who)) =
-            (1 - failure history) * value history + failure history * excludedPayoff who := by ring
-        rw [centered]
-        exact near
-      · simp only [forced, ↓reduceIte, mul_one]
-        have resultBound := expect_abs_le_of_bounded boundNonneg payoffBounded
-          (μ := ((N).runBehavioralUntil certificate installed stopped history.1))
-        have sourceBound : |value history| ≤ payoffBound := by rw [valueEq]; exact valueBounded _
-        have failedUnit := failureUnit history
-        have mixtureBound : |excludedPayoff who +
-            (1 - failure history) * (value history - excludedPayoff who)| ≤ payoffBound := by
-          rw [abs_le] at excludedBounded sourceBound ⊢
-          constructor <;> nlinarith
-        exact (abs_sub _ _).trans (by linarith)
-    have averaged := expect_mono pointwise (payoffIntegrable_of_finite _ _)
-      (payoffIntegrable_of_finite _ _)
-    rw [expect_add (payoffIntegrable_constant _ _) (payoffIntegrable_of_finite _ _),
-      expect_constant, expect_const_mul] at averaged
-    have nonneg : 0 ≤ 2 * payoffBound := by linarith
-    have scaled := mul_nonneg nonneg (sub_nonneg.mpr unforcedMass)
-    dsimp only [belief] at averaged
-    nlinarith
-  have affine := abs_expect_affine_sub_le_of_decorrelated belief
-    (fun history => operationalRecord setup timeouts leaks bounds horizon scheduler
-      history.1.trace)
-    (fun history => nativeDecodedState setup timeouts leaks history.1.state) decorrelated failure
-      result
-      value
-    lumped valueOf (excludedPayoff who)
-    (fun history => by have := failureUnit history; rw [abs_le]; constructor <;> linarith)
-    (fun record => by have := lumpedUnit record; rw [abs_le]; constructor <;> linarith)
-    valueBounded valueEq excludedBounded (payoffIntegrable_of_finite _ _) failureNear payoffNear
+        (1 - failure history) * (value history - excludedPayoff who))| ≤ error := by
+    intro history _supported forced
+    have near := pendingAffine history forced
+    have centered : (excludedPayoff who +
+        (1 - failure history) * (value history - excludedPayoff who)) =
+        (1 - failure history) * value history + failure history * excludedPayoff who := by ring
+    rw [centered]
+    exact near
+  have affine := abs_expect_affine_sub_le_of_decorrelated_on belief
+    (fun history => operationalRecord setup timeouts leaks bounds horizon scheduler history.1.trace)
+    (fun history => nativeDecodedState setup timeouts leaks history.1.state) decorrelated
+    failure result value lumped valueOf (excludedPayoff who)
+    (fun history => ForcedState setup timeouts leaks who history.1.state) unforcedMass
+    failureUnit lumpedUnit valueBounded valueEq excludedBounded
+    (fun _ => expect_abs_le_of_bounded boundNonneg payoffBounded)
+    pathNonneg errorNonneg failureNear payoffNear
   have failureEq : localFailure (2 * horizon + 1) target site
       {final | DecisionFailed (timeouts := timeouts) key final.state} law = expect belief failure :=
         by

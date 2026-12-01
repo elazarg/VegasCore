@@ -352,16 +352,8 @@ theorem assembled_intendedCommitment_belief_comparison
     dsimp only [payoff]
     split
     · exact excludedBounded
-    · cases final.state with
-      | none =>
-          simpa only [exclusionBase, abs_zero] using (abs_nonneg _).trans excludedBounded
-      | some control =>
-          change |if who ∈ control.execution.application.config.defaulted then excludedPayoff who
-            else exclusionReadoutUtility setup parameter utility excludedPayoff
-              (sourceReadout setup timeouts leaks (some control)) who| ≤ payoffBound
-          split
-          · exact excludedBounded
-          · exact readoutBounded _
+    · exact abs_exclusionBase_le setup timeouts parameter utility excludedPayoff leaks
+        final.state who excludedBounded readoutBounded
   have nativeBounded : ∀ history, |native history| ≤ 2 * payoffBound := by
     intro history
     have first := expect_abs_le_of_bounded (μ := (N).runBehavioralUntil certificate

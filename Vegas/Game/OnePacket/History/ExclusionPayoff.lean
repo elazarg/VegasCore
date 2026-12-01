@@ -176,6 +176,23 @@ theorem exclusionBase_of_not_defaulted
         (sourceReadout setup timeouts leaks (some control)) who := by
   simp only [exclusionBase, active, ite_false]
 
+/-- Bounded readout and exit utilities bound the native base payoff at every state. -/
+theorem abs_exclusionBase_le (state : (application setup timeouts leaks).ProtocolState)
+    (who : Player) {bound : ℝ} (exitBounded : |excludedPayoff who| ≤ bound)
+    (readoutBounded : ∀ readout,
+      |exclusionReadoutUtility setup parameter utility excludedPayoff readout who| ≤ bound) :
+    |exclusionBase setup timeouts parameter utility excludedPayoff leaks state who| ≤ bound := by
+  cases state with
+  | none => simpa only [exclusionBase, abs_zero] using (abs_nonneg _).trans exitBounded
+  | some control =>
+      by_cases defaulted : who ∈ control.execution.application.config.defaulted
+      · rw [exclusionBase_of_defaulted setup timeouts parameter utility excludedPayoff leaks
+          control who defaulted]
+        exact exitBounded
+      · rw [exclusionBase_of_not_defaulted setup timeouts parameter utility excludedPayoff leaks
+          control who defaulted]
+        exact readoutBounded _
+
 /-- A successful full readout makes native and source exit utility agree. -/
 theorem exclusionBase_eq_readout_of_readout
     (state : (application setup timeouts leaks).ProtocolState)

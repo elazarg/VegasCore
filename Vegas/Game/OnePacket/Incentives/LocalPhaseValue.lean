@@ -122,17 +122,9 @@ theorem local_phase_value_sub_le_of_boundary_values
   have errorNonneg : 0 ≤ error := mul_nonneg coefficientNonneg (by positivity)
   have baseBounded : ∀ final : (NP).History,
       |exclusionBase setup timeouts parameter utility excludedPayoff leaks final.state who| ≤
-        payoffBound := by
-    intro final
-    cases final.state with
-    | none => simpa only [exclusionBase, abs_zero] using boundNonneg
-    | some control =>
-        change |if who ∈ control.execution.application.config.defaulted then excludedPayoff who
-          else exclusionReadoutUtility setup parameter utility excludedPayoff
-            (sourceReadout setup timeouts leaks (some control)) who| ≤ payoffBound
-        split
-        · exact excludedBounded
-        · exact readoutBounded _
+        payoffBound :=
+    fun final => abs_exclusionBase_le setup timeouts parameter utility excludedPayoff leaks
+      final.state who excludedBounded readoutBounded
   have payoffBounded : ∀ final, |payoff final| ≤ payoffBound := by
     intro final
     dsimp only [payoff]

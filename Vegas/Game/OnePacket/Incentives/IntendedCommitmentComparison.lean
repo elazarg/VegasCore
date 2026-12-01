@@ -2,7 +2,7 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import Vegas.Game.OnePacket.Incentives.LocalPhaseValue
+public import Vegas.Game.OnePacket.Incentives.CommittedContinuationValue
 public import Vegas.Game.OnePacket.Incentives.FirstActivationValue
 public import Vegas.Game.OnePacket.Incentives.EventPhaseDistribution
 public import Vegas.Game.IntendedChoiceReach
@@ -140,18 +140,12 @@ theorem assembled_firstActivation_commitment_gain_le
   let certificate := bounded.wellFoundedHistories
   let installed := Profile.update (sig := (N).behavioralSignature) common who
     ((common who).withLaw site.1 (PMF.pure choice))
-  let phase := (N).runBehavioralUntil certificate installed
-    (fun final => LateStopped setup timeouts leaks bounds horizon scheduler (siteRank
-      (timeouts := timeouts) site.1)
-      final ∨ ¬ Clear final.state) history.1
-  let oldPhase := (N).runBehavioralUntil certificate installed
-    (LateStopped setup timeouts leaks bounds horizon scheduler (siteRank (timeouts :=
-      timeouts) site.1)) history.1
   let profile := setup.intendedOpeningProfile (sequence n).strategy
-  let fresh := siteFresh (timeouts := timeouts) who site.1
+  let failure := expect ((N).runBehavioralFrom installed (2 * horizon + 1) history.1)
+    (fun final => if DecisionFailed (timeouts := timeouts) key final.state then (1 : ℝ) else 0)
   have pendingHere := pending
   rw [atSite] at pendingHere
-  obtain ⟨turn, readyPublic, _owned, _unrecorded⟩ := pendingEvent_spec (timeouts := timeouts)
+  obtain ⟨_turn, readyPublic, _owned, _unrecorded⟩ := pendingEvent_spec (timeouts := timeouts)
     pendingHere
   have ready := (execution.application.publicView_eventReady event).mp readyPublic
   have owned := nodeView_bind_actor outputEq codeEq
@@ -171,113 +165,39 @@ theorem assembled_firstActivation_commitment_gain_le
     rw [sourceState] at legal
     revert legal
     cases sourceChoice.1 <;> exact id
-  obtain ⟨action, chosen, offered⟩ : ∃ action, sourceChoice.1 = some action ∧
-      action ∈ ProtocolView.intendedAvailable who setup.program
-        (ProtocolState.observe who setup.program point) := by
-    cases chosen : sourceChoice.1 with
-    | none =>
-        rw [chosen] at sourceLegal
-        exact (sourceLegal (actors who)).elim
-    | some action =>
-        rw [chosen] at sourceLegal
-        exact ⟨action, rfl, sourceLegal.2⟩
-  have targetIntended : ∀ target ∈ (ProtocolState.step setup.program point
-      (fun _ => sourceOfValue setup event outputEq value)).support,
-      ProtocolState.Intended setup.program target := by
-    intro target reached
-    apply ProtocolState.intended_step_of_actors setup.program point
-      (fun _ => sourceChoice.1) target intended
-    · intro player acting
-      have same := Option.some.inj ((actors player).symm.trans acting)
-      subst player
-      exact ⟨action, chosen, offered⟩
-    · rwa [sourceAction]
-  have phaseEq : oldPhase = phase := pending_until_eq_clearUntil (timeouts := timeouts)
-    certificate installed
-    history.1 current ordered clear event ready
-  have kernel := committed_sourceKernel (timeouts := timeouts) completes
-    (targetSequence n) site decided pending choice response selected history current atSite member
-    material sends packet turn ordered outputEq codeEq after decoded intended targetIntended
-  obtain ⟨target, stepEq, _targetIntended, supports⟩ := kernel
-  have noBad : (phase.toOuterMeasure {final |
-      completionPoint setup timeouts leaks bounds horizon scheduler (siteRank (timeouts :=
-        timeouts) site.1)
-          fresh final = none ∧ ¬ DecisionFailed (timeouts := timeouts) key final.state}) = 0 := by
-    apply (PMF.toOuterMeasure_apply_eq_zero_iff _ _).mpr
-    apply Set.disjoint_left.mpr
-    intro final member bad
-    change completionPoint setup timeouts leaks bounds horizon scheduler (siteRank (timeouts
-      := timeouts) site.1)
-        (siteFresh (timeouts := timeouts) who site.1) final = none ∧ ¬ DecisionFailed (timeouts :=
-          timeouts) key final.state at bad
-    have oldMember : final ∈ oldPhase.support := phaseEq.symm ▸ member
-    obtain ⟨other, otherState, cases⟩ := supports final oldMember
-    rcases cases with completedPoint | ⟨_missing, failed⟩
-    · rw [completedPoint] at bad
-      cases bad.1
-    · have completed : event ∈ other.execution.application.config.cut.completed := by
-        apply (other.execution.application.config.output_available event).mp
-        obtain ⟨value, stored, _⟩ := failed
-        change (other.execution.application.config.store (.inr event)).isSome = true
-        rw [stored]
-        rfl
-      exact bad.2 (by
-        simpa only [otherState, DecisionFailed, decided, completed, true_and] using failed)
-  have freshEq : fresh = fun control : (application setup timeouts leaks).Control =>
-      ¬ StoreEventFailed control.execution.application.config.store event := by
-    funext control
-    simp only [fresh, siteFresh, pending]
-  have continuation := assembled_local_phase_value_sub_le setup timeouts
-    leaks
-    bounds horizon
-    scheduler wellFormed covers capacity sequence scale positive le_one weights targetSequence
-    assembled n opportunity
-    inclusion timely completes certificate who site.1 (PMF.pure choice) history.1 current history.2
-    event ready owned key decided ordered point decoded intended parameter utility excludedPayoff
+  have offered : sourceOfValue setup event outputEq value ∈
+      setup.intendedMenu who (projectView setup timeouts leaks who site.1) := by
+    have projected : projectView setup timeouts leaks who site.1 =
+        setup.protocolObserve who (some point) := by
+      rw [atSite]
+      exact projectView_observe setup timeouts leaks who execution _ ordered point decoded
+        (execution.logs who)
+    rw [projected, ← sourceAction]
+    exact sourceLegal
+  have affine := assembled_commitment_value_affine setup timeouts leaks
+    bounds horizon scheduler wellFormed covers capacity sequence scale positive le_one weights
+    targetSequence assembled n opportunity inclusion timely completes site choice response selected
+    history current atSite member material sends event packet pending key decided outputEq codeEq
+    after ordered decoded intended offered parameter utility excludedPayoff
     boundNonneg readoutBounded excludedBounded
-  dsimp only at continuation
-  rw [← freshEq, noBad, ENNReal.toReal_zero, mul_zero, add_zero] at continuation
-  have potential := congrArg (expect phase) (funext (completionValue_eq_elim setup timeouts leaks
-    bounds horizon scheduler parameter utility excludedPayoff profile
-    (siteRank (timeouts := timeouts) site.1) fresh who (fun _ => excludedPayoff who)))
-  have physical := committed_sourceValue (timeouts := timeouts) completes
-    (targetSequence n) site decided pending choice response selected history current atSite member
-    material sends packet turn ordered outputEq codeEq after decoded intended targetIntended
-    parameter utility excludedPayoff profile
-  dsimp only at physical potential
-  change expect oldPhase
-      (completionValue setup timeouts leaks bounds horizon scheduler parameter utility
-        excludedPayoff profile (siteRank (timeouts := timeouts) site.1) fresh who (fun _ =>
-          excludedPayoff who)) =
-    (1 - expect oldPhase (fun final => if DecisionFailed (timeouts := timeouts) key final.state then
-      (1 : ℝ) else 0)) *
-      expect (ProtocolState.step setup.program point
-        (fun _ => sourceOfValue setup event outputEq value))
-        (sourcePointValue setup parameter utility excludedPayoff profile who) +
-      expect oldPhase (fun final => if DecisionFailed (timeouts := timeouts) key final.state then (1
-        : ℝ) else 0) *
-        excludedPayoff who at physical
-  rw [phaseEq] at physical
-  rw [potential] at physical
   have choiceLower := intendedChoice_sourceStep_value_lower wellFormed (sequence n) parameter
     utility excludedPayoff below upper le_upper sourceSite sourceChoice sourceHistory sourceState
     (actors who) readoutBounded
   rw [sourceAction] at choiceLower
-  have probabilityNonneg : 0 ≤ expect phase
-      (fun final => if DecisionFailed (timeouts := timeouts) key final.state then (1 : ℝ) else 0) :=
-        by
+  have failureNonnegative : 0 ≤ failure := by
     apply expect_nonneg
     intro final _
     split <;> norm_num
-  have upperChoice : expect phase
-      (fun final => (completionPoint setup timeouts leaks bounds horizon scheduler
-        (siteRank (timeouts := timeouts) site.1) fresh final).elim (excludedPayoff who)
-          (sourcePointValue setup parameter utility excludedPayoff profile who)) ≤
-      expect (ProtocolState.step setup.program point
-        (fun _ => sourceOfValue setup event outputEq value))
-        (sourcePointValue setup parameter utility excludedPayoff profile who) := by
-    rw [physical]
-    nlinarith [mul_nonneg probabilityNonneg (sub_nonneg.mpr choiceLower)]
+  let sourceValue := expect (ProtocolState.step setup.program point
+    (fun _ => sourceOfValue setup event outputEq value))
+    (sourcePointValue setup parameter utility excludedPayoff profile who)
+  change excludedPayoff who ≤ sourceValue at choiceLower
+  change |expect ((N).runBehavioralUntil certificate installed stopped history.1) payoff -
+      (excludedPayoff who + (1 - failure) * (sourceValue - excludedPayoff who))| ≤
+    (2 * payoffBound * (1 - slotRetention (scale n))) * (2 * horizon + 1) at affine
+  have affine_le : excludedPayoff who + (1 - failure) * (sourceValue - excludedPayoff who) ≤
+      sourceValue := by
+    nlinarith [mul_nonneg failureNonnegative (sub_nonneg.mpr choiceLower)]
   have baseline := OnePacketComparison.assembled_firstActivation_value_lower setup timeouts
     leaks bounds horizon
     scheduler wellFormed covers capacity sequence scale positive le_one weights targetSequence
@@ -287,7 +207,7 @@ theorem assembled_firstActivation_commitment_gain_le
   have sourceGain := intendedCommit_historyGain setup parameter utility excludedPayoff wellFormed
     (sequence n) sourceSite sourceChoice sourceHistory sourceState (actors who) readoutBounded
   rw [sourceGain, sourceAction]
-  have upper := (abs_le.mp continuation).2
+  have upper := (abs_le.mp affine).2
   linarith
 
 end Vegas.OnePacketComparison

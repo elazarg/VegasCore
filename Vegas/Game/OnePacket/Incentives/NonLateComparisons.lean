@@ -338,16 +338,8 @@ theorem assembled_nonlate_pending_comparisons
     dsimp only [payoff]
     split
     · exact excludedBounded who
-    · cases final.state with
-      | none =>
-          simpa only [exclusionBase, abs_zero] using (abs_nonneg _).trans (excludedBounded who)
-      | some control =>
-          change |if who ∈ control.execution.application.config.defaulted then excludedPayoff who
-            else exclusionReadoutUtility setup parameter utility excludedPayoff
-              (sourceReadout setup timeouts leaks (some control)) who| ≤ payoffBound
-          split
-          · exact excludedBounded who
-          · exact readoutBounded who _
+    · exact abs_exclusionBase_le setup timeouts parameter utility excludedPayoff leaks
+        final.state who (excludedBounded who) (readoutBounded who)
   have rows : ∀ history, native history ≤ rowError n + 2 * payoffBound * bad history := by
     intro history
     by_cases regular : RegularTrace setup timeouts leaks bounds horizon scheduler (sequence
