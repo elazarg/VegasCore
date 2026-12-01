@@ -205,7 +205,12 @@ and [equilibrium timing](../Vegas/Examples/LateOpeningLedgerTimingChoice.lean).
 
 The outstanding step for arbitrarily large forfeits is the native Bayes comparison:
 a common sequence of fully mixed assessments must reconcile this separation with
-positive limiting mass on **both** labels at **both** successful receipts. The finite signaling game has its own proof of this step.
+positive limiting mass on **both** labels at **both** successful receipts. The [cross-site Bayes identity](../GameTheoryExtensions/Analysis/Protocol/CrossSiteBeliefs.lean)
+factors conditional reach through arbitrary ancestral histories, even when their
+equilibrium reach is zero. Its [native specialization](../Vegas/Examples/LateOpeningLedgerCrossSite.lean)
+gives a positive crossed continuation whenever the two matching paths are supported.
+Identifying the required ancestral histories and path supports for all raw receipt
+representations is the remaining operational obligation.
 [Protected-service condition](../Vegas/Examples/LateOpeningLedgerFailureSupport.lean).
 
 The returned artifact also retains the supplied intended assessment through
