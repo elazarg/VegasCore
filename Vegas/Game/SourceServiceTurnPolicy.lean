@@ -258,7 +258,7 @@ theorem sourceServiceTurn_first {owner : Player} {event : (serviceGraph setup de
     (first : turnIndex (serviceTimeouts setup deps duration) leaks owner event past view = some 0) :
     view.application.publicView.ownTurn? owner = some event ∧
       ∀ entry ∈ past, entry.beforeView.application.publicView.ownTurn? owner ≠ some event :=
-  EventGraphRuntime.turnIndex_first first
+  EventGraphRuntime.turnIndex_eq_zero_iff.mp first
 
 /-- A pure first-turn timing retains its selection after every own transcript. -/
 theorem sourceServiceTurnPolicy_firstTurn_reference {bound :

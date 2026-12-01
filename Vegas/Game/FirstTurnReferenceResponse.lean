@@ -69,7 +69,7 @@ theorem firstTurn_client_actionDistribution (reference : graph.BehavioralProfile
       rfl
     · exact ite_eq_right silent
   rw [opportunity, referencePolicy_actionDistribution timeouts leaks reference owner current event
-    (turnIndex_first first).1 owned]
+    (turnIndex_eq_zero_iff.mp first).1 owned]
 
 end Vegas.EventGraphRuntime
 
@@ -412,7 +412,7 @@ theorem firstTurnOnePacket_eq_honestChoice_of_consistent_recall
   have first := (firstActivation_or_lateDelivery hasPending).resolve_right noLate
   have atTurn := (pendingEvent_spec hasPending).1
   have never : ∀ entry ∈ current.logs who, ¬ ActivatedAt setup timeouts leaks who event entry :=
-    (turnIndex_first (first.turnIndex_eq_zero hasPending)).2
+    (turnIndex_eq_zero_iff.mp (first.turnIndex_eq_zero hasPending)).2
   have clear := defaulted_eq_empty_of_decodedIntended decodedHere intendedPoint
   have fits := firstActivation_inclusionFits_of_counted_opportunity setup timeouts leaks bounds
     horizon scheduler delay bound

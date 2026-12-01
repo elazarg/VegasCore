@@ -91,7 +91,7 @@ theorem firstTurn_inclusionFits {event : graph.EventId}
     by_contra late
     obtain ⟨answer, member, turn⟩ := opportunity_turn timeouts leaks ownerSolitary contract trace
       answered owned ready entered activated (by omega)
-    exact (turnIndex_first first).2 answer member turn
+    exact (turnIndex_eq_zero_iff.mp first).2 answer member turn
   have budget := timely event (by rw [owned]; rfl)
   change (match execution.application.activatedAt event with
     | none => False
@@ -100,23 +100,6 @@ theorem firstTurn_inclusionFits {event : graph.EventId}
   rw [activated]
   omega
 
-
-private theorem first_of_never
-    (execution : (app).Execution) (owner : Player)
-    (event : graph.EventId)
-    (turn : execution.application.publicView.ownTurn? owner = some event)
-    (never : ∀ entry ∈ execution.logs owner,
-      entry.beforeView.application.publicView.ownTurn? owner ≠ some event) :
-    turnIndex timeouts leaks owner event (execution.logs owner)
-      (execution.observe (app) owner) = some 0 := by
-  change (if execution.application.publicView.ownTurn? owner = some event then
-    some ((execution.logs owner).countP fun entry =>
-      decide (entry.beforeView.application.publicView.ownTurn? owner = some event)) else none) =
-        some 0
-  simp only [turn, ↓reduceIte, Option.some.injEq]
-  rw [List.countP_eq_zero]
-  intro entry member
-  simpa only [Bool.not_eq_true, decide_eq_false_iff_not] using never entry member
 
 private theorem waiting_no_pending
     {horizon : Nat} {scheduler : (app).Scheduler}
@@ -209,7 +192,8 @@ theorem first_callback_runUntil
   | succ remaining ih =>
       intro execution trace ready truthful never answered effective
       have turn := execution.application.ownTurn?_of_ready solitary.ownerSolitary ready owned
-      have first := first_of_never timeouts leaks execution owner event turn never
+      have first := (turnIndex_eq_zero_iff (timeouts := timeouts) (leaks := leaks)
+        (past := execution.logs owner) (view := execution.observe (app) owner)).mpr ⟨turn, never⟩
       have fits := firstTurn_inclusionFits timeouts leaks solitary.ownerSolitary contract timely
         trace answered owned ready first
       have facts := legalFacts timeouts leaks inputs horizon scheduler _ trace
@@ -244,9 +228,10 @@ theorem first_callback_runUntil
             cases command <;> simp_all [ReactiveApplication.Command.actor?]
           have appEq := activation_application timeouts leaks execution middle owner
             (commandEq ▸ moved)
-          have firstMiddle := first_of_never timeouts leaks middle owner event
-            (middle.application.ownTurn?_of_ready solitary.ownerSolitary readyMiddle owned)
-            (by simpa only [recallEq] using never)
+          have firstMiddle := (turnIndex_eq_zero_iff (timeouts := timeouts) (leaks := leaks)
+              (past := middle.logs owner) (view := middle.observe (app) owner)).mpr
+            ⟨middle.application.ownTurn?_of_ready solitary.ownerSolitary readyMiddle owned,
+              by simpa only [recallEq] using never⟩
           have fitsMiddle : middle.application.publicView.InclusionFitsDeadline timeouts bound
               event := by rw [appEq]; exact fits
           obtain ⟨middleTrace⟩ := (app).raw_trace_environment

@@ -3,6 +3,7 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import Vegas.Pending.AcceptedContinuation
+public import Vegas.Pending.FirstTurnAction
 public import Vegas.Game.SourceServiceAsyncTimeliness
 public import Vegas.Game.SourceServiceFirstTurnOpportunity
 public import Vegas.Game.SourceServiceFirstTurnMixture
@@ -81,7 +82,6 @@ theorem decidedOpportunity_binding_response_record
   classical
   let app := (reactiveApplication timeouts) leaks
   have turn := (sourceServiceTurn_first first).1
-  have never := (sourceServiceTurn_first first).2
   have ready := (execution.application.publicView_eventReady event).mp
     (execution.application.publicView.ownTurn?_spec owner event turn).1
   have codeEq : cast (congrArg (EventCode (serviceGraph setup deps).layout) binding)
@@ -97,81 +97,17 @@ theorem decidedOpportunity_binding_response_record
     simp only [SilentAction, node, actionEq, cast_cast, cast_eq, reduceCtorEq, not_false_eq_true]
   obtain ⟨material, sends⟩ := canonicalServiceDecision_transmits_of_effective timeouts _ trace
     owner event turn action effective loudAction
-  let canonical := (canonicalServiceDecision timeouts) leaks owner (execution.logs owner)
-    (execution.observe app owner) event action
-  have unsent : (eventRecorded timeouts) leaks (execution.logs owner) event = false := by
-    cases recorded : (eventRecorded timeouts) leaks (execution.logs owner) event with
-    | false => rfl
-    | true =>
-        obtain ⟨entry, remembered, submitted⟩ :=
-          ((eventRecorded_iff timeouts) leaks _ event).mp recorded
-        exact (never entry remembered (truthful entry remembered event submitted)).elim
-  have loud : canonical.transmission ≠ none := by
-    rw [sends]
-    intro impossible
-    cases impossible
-  have chosen : response = canonical := by
-    change response ∈ (if (eventRecorded timeouts) leaks (execution.logs owner) event then
-      app.silentPolicy (execution.logs owner) (execution.observe app owner) else
-      if execution.application.publicView.InclusionFitsDeadline timeouts bound event then
-        if canonical.transmission = none then
-          app.silentPolicy (execution.logs owner) (execution.observe app owner)
-        else PMF.pure canonical else
-          app.silentPolicy (execution.logs owner)
-            (execution.observe app owner)).support at selected
-    simpa only [unsent, Bool.false_eq_true, ↓reduceIte, ite_eq_left fits, ite_eq_right loud,
-      PMF.mem_support_pure_iff] using selected
-  subst response
-  let after := execution.respond app owner canonical
-  let entry := respondEntry timeouts leaks execution owner canonical
-  let message := sentEnvelope timeouts leaks execution owner material
+  let after := execution.respond app owner response
   have configEq : after.application.config = execution.application.config :=
-    ((reactive_respond_application timeouts) leaks execution owner canonical).1
-  have recalled : after.logs owner = execution.logs owner ++ [entry] := by
-    rw [(respond_recall timeouts) leaks execution owner owner canonical, ite_eq_left rfl]
-    rfl
-  have recorded : entry ∈ after.logs owner := by
-    rw [recalled]
-    exact List.mem_append_right _ (List.mem_singleton_self _)
-  have call : FreshCall timeouts leaks owner event bound entry message := by
-    dsimp only [entry, message]
-    rw [respondEntry_of_transmission execution owner canonical material sends]
-    exact canonical_freshCall trace bound owner event turn fits action material sends
-  have signed := signedCommitments_history timeouts leaks (serviceInitialDistribution setup deps)
-    (fun state supported => by
-      obtain ⟨initial, _, rfl⟩ := PMF.support_map .. ▸ supported
-      exact ⟨_, rfl⟩) horizon scheduler trace
-  have sole : ∀ other ∈ after.logs owner,
-      ¬ EmitsOtherFor timeouts leaks other event message.id := by
-    intro other remembered emits
-    rw [recalled] at remembered
-    rcases List.mem_append.mp remembered with old | fresh
-    · obtain ⟨packet, emitted, _sender, named, _different⟩ := emits
-      obtain ⟨_sender, content, transmitted, packetEq⟩ :=
-        signed.emissions owner other old packet emitted
-      have submitted : (submittedEvent? timeouts) leaks other.action = some event := by
-        simp only [EventGraphRuntime.submittedEvent?, transmitted]
-        rw [← packetEq]
-        exact named
-      exact never other old (truthful other old event submitted)
-    · obtain rfl := List.mem_singleton.mp fresh
-      obtain ⟨packet, emitted, _sender, _named, different⟩ := emits
-      have emittedEq : entry.emitted = some message := call.emitted
-      have same : packet = message := Option.some.inj (emitted.symm.trans emittedEq)
-      exact different (congrArg Message.id same)
-  obtain ⟨output, witness⟩ := canonical_response_witness execution owner event turn action material
-    sends
-  have witnessAfter : AcceptanceWitness event message after.application.config action output
-      after.application := by
-    rw [configEq]
-    have stateEq : after.application = app.submit execution.application owner material := by
-      unfold after ReactiveApplication.Execution.respond
-      rw [sends]
-    rw [stateEq]
-    exact witness
+    ((reactive_respond_application timeouts) leaks execution owner response).1
+  have typedTrace := trace
+  rw [serviceInitialDistribution_eq_inputs setup] at typedTrace
+  obtain ⟨output, entry, message, recorded, call, sole, witnessAfter⟩ :=
+    fixedOpportunity_acceptance_witness timeouts leaks scheduler bound owner event
+      action execution typedTrace first fits truthful material sends response selected
   obtain ⟨afterTrace⟩ := app.raw_trace_respond
     (serviceInitialDistribution setup deps) horizon scheduler remaining
-    execution owner canonical trace
+    execution owner response trace
   have certified := witnessAfter.binding_action_output binding
   rw [actionEq] at certified
   simp only [cast_cast, cast_eq, Option.some.injEq] at certified

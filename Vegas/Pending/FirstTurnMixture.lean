@@ -76,8 +76,8 @@ theorem firstTurn_mixture
       ¬ first before entry.beforeView := by
     intro past view selected before entry prefixed earlier
     have memberEntry : entry ∈ past := prefixed.subset (by simp)
-    exact (turnIndex_first selected).2 entry memberEntry
-      (turnIndex_first earlier).1
+    exact (turnIndex_eq_zero_iff.mp selected).2 entry memberEntry
+      (turnIndex_eq_zero_iff.mp earlier).1
   have atFirst : ∀ remaining current,
       ((app).protocol initial horizon scheduler).Trace
         (some ⟨remaining + 1, none, current⟩) →
@@ -115,7 +115,7 @@ theorem firstTurn_mixture
           (fun response => if response.transmission = none then
             (app).silentPolicy (middle.logs owner) (middle.observe (app) owner)
           else PMF.pure response)) (callback middle sameConfig
-            (turnIndex_first firstNow).1)
+            (turnIndex_eq_zero_iff.mp firstNow).1)
         exact compiled.trans (by rw [PMF.bind_map]; rfl)
       · simp only [fits, ↓reduceIte, PMF.bind_const]
   have preserved : ∀ remaining current,
@@ -136,7 +136,7 @@ theorem firstTurn_mixture
     intro before entry prefixed earlier
     have memberEntry : entry ∈ execution.logs owner := prefixed.subset (by simp)
     exact untouched entry memberEntry
-      (PublicView.ownTurn?_spec _ owner event (turnIndex_first earlier).1).1
+      (PublicView.ownTurn?_spec _ owner event (turnIndex_eq_zero_iff.mp earlier).1).1
   have mixed := (app).runUntil_mixture_at_first
     initial horizon scheduler background owner
     (players owner) law member first once (by intro action past view away; simp [member, away])

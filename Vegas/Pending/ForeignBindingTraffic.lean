@@ -113,7 +113,7 @@ private theorem decided_policy_canonical
   dsimp only at chosen
   split at chosen
   · rename_i first
-    have turn := (turnIndex_first (timeouts := timeouts) (leaks := leaks) first).1
+    have turn := ((turnIndex_eq_zero_iff (timeouts := timeouts) (leaks := leaks)).mp first).1
     unfold fixedOpportunity at chosen
     split at chosen
     · exact (silentPolicy_no_transmission (timeouts := timeouts) (leaks := leaks)

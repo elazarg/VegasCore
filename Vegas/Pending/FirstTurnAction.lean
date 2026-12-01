@@ -23,70 +23,37 @@ variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
   {graph : Vegas.EventGraph Player L}
   {inputs : PMF graph.Inputs}
 
-private theorem firstTurn_fixed_accepted_runUntil_bind_runPlan
+/-- A protected first-turn response records one fresh packet and its native
+acceptance witness for any law of graph inputs. -/
+theorem fixedOpportunity_acceptance_witness
     (timeouts : EventTimeouts graph)
     (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
-    {horizon remaining turns : Nat} (scheduler : ((reactiveApplication timeouts) leaks).Scheduler)
-    (delay bound : graph.EventId → Nat)
-    (client : graph.BehavioralProfile) {Result : Type*} (continuation :
-      graph.Config → PMF Result)
-    (drained : ∀ state : EventGraphRuntime.State graph,
-      continuation state.drain.config = continuation state.config)
-    (contract : AsyncContract timeouts leaks
-      (inputs.map State.initial) horizon scheduler delay bound)
-    (owner : Player) (event : graph.EventId)
-    (owned : graph.actor? event = some owner) (solitary :
-      graph.Solitary event)
-    (background : Player → ((reactiveApplication timeouts) leaks).Policy)
-    (action : graph.Action event)
+    {horizon remaining : Nat} (scheduler : ((reactiveApplication timeouts) leaks).Scheduler)
+    (bound : graph.EventId → Nat)
+    (owner : Player) (event : graph.EventId) (action : graph.Action event)
     (execution : ((reactiveApplication timeouts) leaks).Execution)
-    (trace : (((reactiveApplication timeouts) leaks).protocol
-      (inputs.map State.initial) horizon scheduler).Trace
-      (some ⟨remaining, some owner, execution⟩))
-    (ready : execution.application.config.cut.Ready event)
-    (turn : execution.application.publicView.ownTurn? owner = some event)
-    (first : turnIndex timeouts leaks owner event
-      (execution.logs owner) (execution.observe ((reactiveApplication timeouts) leaks) owner) =
-        some 0)
+    (trace : (((reactiveApplication timeouts) leaks).protocol (inputs.map State.initial)
+      horizon scheduler).Trace (some ⟨remaining, some owner, execution⟩))
+    (first : turnIndex timeouts leaks owner event (execution.logs owner)
+      (execution.observe ((reactiveApplication timeouts) leaks) owner) = some 0)
     (fits : execution.application.publicView.InclusionFitsDeadline timeouts bound event)
     (truthful : OwnSubmissionsAtTurn timeouts leaks execution owner)
-    (never : ∀ entry ∈ execution.logs owner,
-      entry.beforeView.application.publicView.ownTurn? owner ≠ some event)
     (material : ((reactiveApplication timeouts) leaks).Submission)
     (sends : ((canonicalServiceDecision timeouts) leaks owner (execution.logs owner)
       (execution.observe ((reactiveApplication timeouts) leaks) owner) event action).transmission =
         some material)
     (response : ((reactiveApplication timeouts) leaks).Action)
-    (selected : response ∈ (if turnIndex timeouts leaks owner event
-        (execution.logs owner)
-          (execution.observe ((reactiveApplication timeouts) leaks) owner) = some 0
-      then fixedOpportunity timeouts leaks bound owner event action (execution.logs owner)
-        (execution.observe ((reactiveApplication timeouts) leaks) owner)
-      else turnPolicy timeouts leaks bound turns
-        (EventGraphRuntime.firstTurnTiming graph turns) client owner (execution.logs owner)
-          (execution.observe ((reactiveApplication timeouts) leaks) owner)).support) :
-    let players := turnPolicy timeouts leaks bound turns
-      (EventGraphRuntime.firstTurnTiming graph turns) client
-    let member := fun past view =>
-      if turnIndex timeouts leaks owner event past view = some 0 then
-        fixedOpportunity timeouts leaks bound owner event action past view
-      else players owner past view
-    ((((reactiveApplication timeouts) leaks).runUntil scheduler
-      (Function.update background owner member)
-        (fun final => event ∈ final.application.config.cut.completed) remaining
-        (execution.respond ((reactiveApplication timeouts) leaks) owner response)).bind fun
-          stopped =>
-      continuation stopped.application.config) =
-      (execution.application.config.step event ready action).bind fun after =>
-        continuation after := by
+    (selected : response ∈ (fixedOpportunity timeouts leaks bound owner event action
+      (execution.logs owner)
+      (execution.observe ((reactiveApplication timeouts) leaks) owner)).support) :
+    let after := execution.respond ((reactiveApplication timeouts) leaks) owner response
+    ∃ output entry message, entry ∈ after.logs owner ∧
+      FreshCall timeouts leaks owner event bound entry message ∧
+      (∀ other ∈ after.logs owner, ¬ EmitsOtherFor timeouts leaks other event message.id) ∧
+      AcceptanceWitness event message after.application.config action output after.application := by
   classical
   let app := (reactiveApplication timeouts) leaks
-  let players := turnPolicy timeouts leaks bound turns
-    (EventGraphRuntime.firstTurnTiming graph turns) client
-  let member := fun past view =>
-    if turnIndex timeouts leaks owner event past view = some 0 then
-      fixedOpportunity timeouts leaks bound owner event action past view
-    else players owner past view
+  obtain ⟨turn, never⟩ := turnIndex_eq_zero_iff.mp first
   let canonical := (canonicalServiceDecision timeouts) leaks owner (execution.logs owner)
     (execution.observe app owner) event action
   have unsent : (eventRecorded timeouts) leaks (execution.logs owner) event = false := by
@@ -101,7 +68,6 @@ private theorem firstTurn_fixed_accepted_runUntil_bind_runPlan
     intro impossible
     cases impossible
   have chosen : response = canonical := by
-    rw [ite_eq_left first] at selected
     change response ∈ (if (eventRecorded timeouts) leaks (execution.logs owner) event then
       app.silentPolicy (execution.logs owner) (execution.observe app owner) else
       if execution.application.publicView.InclusionFitsDeadline timeouts bound event then
@@ -160,9 +126,78 @@ private theorem firstTurn_fixed_accepted_runUntil_bind_runPlan
       rw [sends]
     rw [stateEq]
     exact witness
+  exact ⟨output, entry, message, recorded, call, sole, witnessAfter⟩
+
+private theorem firstTurn_fixed_accepted_runUntil_bind_runPlan
+    (timeouts : EventTimeouts graph)
+    (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
+    {horizon remaining turns : Nat} (scheduler : ((reactiveApplication timeouts) leaks).Scheduler)
+    (delay bound : graph.EventId → Nat)
+    (client : graph.BehavioralProfile) {Result : Type*} (continuation :
+      graph.Config → PMF Result)
+    (drained : ∀ state : EventGraphRuntime.State graph,
+      continuation state.drain.config = continuation state.config)
+    (contract : AsyncContract timeouts leaks
+      (inputs.map State.initial) horizon scheduler delay bound)
+    (owner : Player) (event : graph.EventId)
+    (owned : graph.actor? event = some owner) (solitary :
+      graph.Solitary event)
+    (background : Player → ((reactiveApplication timeouts) leaks).Policy)
+    (action : graph.Action event)
+    (execution : ((reactiveApplication timeouts) leaks).Execution)
+    (trace : (((reactiveApplication timeouts) leaks).protocol
+      (inputs.map State.initial) horizon scheduler).Trace
+      (some ⟨remaining, some owner, execution⟩))
+    (ready : execution.application.config.cut.Ready event)
+    (first : turnIndex timeouts leaks owner event
+      (execution.logs owner) (execution.observe ((reactiveApplication timeouts) leaks) owner) =
+        some 0)
+    (fits : execution.application.publicView.InclusionFitsDeadline timeouts bound event)
+    (truthful : OwnSubmissionsAtTurn timeouts leaks execution owner)
+    (material : ((reactiveApplication timeouts) leaks).Submission)
+    (sends : ((canonicalServiceDecision timeouts) leaks owner (execution.logs owner)
+      (execution.observe ((reactiveApplication timeouts) leaks) owner) event action).transmission =
+        some material)
+    (response : ((reactiveApplication timeouts) leaks).Action)
+    (selected : response ∈ (if turnIndex timeouts leaks owner event
+        (execution.logs owner)
+          (execution.observe ((reactiveApplication timeouts) leaks) owner) = some 0
+      then fixedOpportunity timeouts leaks bound owner event action (execution.logs owner)
+        (execution.observe ((reactiveApplication timeouts) leaks) owner)
+      else turnPolicy timeouts leaks bound turns
+        (EventGraphRuntime.firstTurnTiming graph turns) client owner (execution.logs owner)
+          (execution.observe ((reactiveApplication timeouts) leaks) owner)).support) :
+    let players := turnPolicy timeouts leaks bound turns
+      (EventGraphRuntime.firstTurnTiming graph turns) client
+    let member := fun past view =>
+      if turnIndex timeouts leaks owner event past view = some 0 then
+        fixedOpportunity timeouts leaks bound owner event action past view
+      else players owner past view
+    ((((reactiveApplication timeouts) leaks).runUntil scheduler
+      (Function.update background owner member)
+        (fun final => event ∈ final.application.config.cut.completed) remaining
+        (execution.respond ((reactiveApplication timeouts) leaks) owner response)).bind fun
+          stopped =>
+      continuation stopped.application.config) =
+      (execution.application.config.step event ready action).bind fun after =>
+        continuation after := by
+  classical
+  let app := (reactiveApplication timeouts) leaks
+  let players := turnPolicy timeouts leaks bound turns
+    (EventGraphRuntime.firstTurnTiming graph turns) client
+  let member := fun past view =>
+    if turnIndex timeouts leaks owner event past view = some 0 then
+      fixedOpportunity timeouts leaks bound owner event action past view
+    else players owner past view
+  rw [ite_eq_left first] at selected
+  let after := execution.respond app owner response
+  have configEq : after.application.config = execution.application.config :=
+    ((reactive_respond_application timeouts) leaks execution owner response).1
+  obtain ⟨output, entry, message, recorded, call, sole, witnessAfter⟩ :=
+    fixedOpportunity_acceptance_witness timeouts leaks scheduler bound owner event
+      action execution trace first fits truthful material sends response selected
   obtain ⟨afterTrace⟩ := app.raw_trace_respond
-    (inputs.map State.initial) horizon scheduler remaining
-    execution owner canonical trace
+    (inputs.map State.initial) horizon scheduler remaining execution owner response trace
   have noRepeat : ∀ past view response,
       response ∈ ((Function.update background owner member) owner past view).support →
       (eventRecorded timeouts) leaks past event = true →
@@ -260,7 +295,7 @@ private theorem firstTurn_fixed_transmitting_runUntil_bind_runPlan
       (horizon - execution.environmentRecall.length) execution trace
       ready truthful never
       (roundsFrom_activationsAnswered _ execution supported) effective
-  intro remaining current currentTrace ready first fits truthful never effective response selected
+  intro remaining current currentTrace ready first fits truthful _never effective response selected
   rw [Function.update_self] at selected
   have turn := current.application.ownTurn?_of_ready solitary.ownerSolitary ready owned
   obtain ⟨material, sends⟩ := canonicalServiceDecision_transmits_of_effective timeouts _
@@ -268,9 +303,7 @@ private theorem firstTurn_fixed_transmitting_runUntil_bind_runPlan
     owner event turn action effective loud
   exact firstTurn_fixed_accepted_runUntil_bind_runPlan timeouts leaks scheduler delay bound client
     continuation drained contract owner event owned solitary background action current
-      currentTrace ready turn first
-    fits truthful
-      never material sends response selected
+    currentTrace ready first fits truthful material sends response selected
 
 /-- Fixing one owner's first graph action preserves its full canonical
 continuation against arbitrary other players, including automatic completion. -/

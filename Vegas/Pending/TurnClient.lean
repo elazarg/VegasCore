@@ -114,18 +114,18 @@ def clientPolicy (bound : graph.EventId → Nat)
 
 variable {timeouts leaks}
 
-/-- At the first turn the owner has no earlier callback selecting the same event. -/
-theorem turnIndex_first {who : Player} {event : graph.EventId} {past : List (app).PlayerEntry}
-    {view : (app).PlayerView} (first : turnIndex timeouts leaks who event past view = some 0) :
-    view.application.publicView.ownTurn? who = some event ∧
-      ∀ entry ∈ past, entry.beforeView.application.publicView.ownTurn? who ≠ some event := by
-  unfold turnIndex at first
-  split at first
+/-- The first turn is the owner's current event with no earlier callback selecting it. -/
+theorem turnIndex_eq_zero_iff {who : Player} {event : graph.EventId}
+    {past : List (app).PlayerEntry} {view : (app).PlayerView} :
+    turnIndex timeouts leaks who event past view = some 0 ↔
+      view.application.publicView.ownTurn? who = some event ∧
+        ∀ entry ∈ past, entry.beforeView.application.publicView.ownTurn? who ≠ some event := by
+  unfold turnIndex
+  split
   · rename_i turn
-    have counted := Option.some.inj first
-    rw [List.countP_eq_zero] at counted
-    exact ⟨turn, fun entry member equal => counted entry member (decide_eq_true equal)⟩
-  · cases first
+    simp only [true_and, Option.some.injEq, List.countP_eq_zero, decide_eq_true_eq, turn]
+  · rename_i notTurn
+    simp only [notTurn, false_and, reduceCtorEq]
 
 /-- On a first-turn timing, the deciding event's policy mixture reduces at every
 transcript to the policy for slot zero. -/
@@ -158,7 +158,7 @@ theorem turnPolicy_first {bound : graph.EventId → Nat} {turns : Nat}
       reference who
       past view =
       referenceOpportunity timeouts leaks bound reference who event past view := by
-  rw [firstTurnPolicy_at_turn owned (turnIndex_first first).1]
+  rw [firstTurnPolicy_at_turn owned (turnIndex_eq_zero_iff.mp first).1]
   exact (app).turnScheduledPolicy_selected _ (0 : Fin (turns + 1)) _ _ past view first
 
 /-- Clients using first-turn timing remain silent at later turns for the same event. -/

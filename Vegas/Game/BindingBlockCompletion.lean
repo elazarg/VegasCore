@@ -50,23 +50,6 @@ private def BindingCalled (setup : Setup (Player := Player) (L := L))
   ∃ entry ∈ execution.logs owner, ∃ message,
     FreshCall (serviceTimeouts setup deps duration) leaks owner event bound entry message
 
-private theorem first_of_never
-    (execution : (serviceApplication setup deps duration leaks).Execution)
-    (owner : Player) (event : (serviceGraph setup deps).EventId)
-    (turn : execution.application.publicView.ownTurn? owner = some event)
-    (never : ∀ entry ∈ execution.logs owner,
-      entry.beforeView.application.publicView.ownTurn? owner ≠ some event) :
-    turnIndex (serviceTimeouts setup deps duration) leaks owner event (execution.logs owner)
-      (execution.observe (serviceApplication setup deps duration leaks) owner) = some 0 := by
-  change (if execution.application.publicView.ownTurn? owner = some event then
-    some ((execution.logs owner).countP fun entry =>
-      decide (entry.beforeView.application.publicView.ownTurn? owner = some event)) else none) =
-        some 0
-  simp only [turn, ↓reduceIte, Option.some.injEq]
-  rw [List.countP_eq_zero]
-  intro entry member
-  simpa only [Bool.not_eq_true, decide_eq_false_iff_not] using never entry member
-
 private theorem bindingCalled_round {event : (serviceGraph setup deps).EventId}
     (unique : (serviceGraph setup deps).OwnerSolitary event) {horizon : Nat}
     {scheduler : (serviceApplication setup deps duration leaks).Scheduler}
@@ -144,7 +127,10 @@ private theorem bindingCalled_round {event : (serviceGraph setup deps).EventId}
     exact ready
   have activeBefore := execution.application.active_of_ready_owned facts.quiescent readyBefore
     owned
-  have first := first_of_never middle owner event turnNow never
+  have first := (turnIndex_eq_zero_iff (timeouts := serviceTimeouts setup deps duration)
+    (leaks := leaks) (past := middle.logs owner)
+      (view := middle.observe (serviceApplication setup deps duration leaks)
+      owner)).mpr ⟨turnNow, never⟩
   have firstBefore : turnIndex (serviceTimeouts setup deps duration)
     leaks owner event (execution.logs owner)
       (middle.observe app owner) = some 0 := by
@@ -340,8 +326,10 @@ theorem fixedBinding_withinDeadline_runRounds {horizon remaining count : Nat}
   · have never : ∀ entry ∈ next.logs owner,
         entry.beforeView.application.publicView.ownTurn? owner ≠ some event :=
       fun entry present equal => turned ⟨entry, present, equal⟩
-    have first := first_of_never next owner event
-      (next.application.ownTurn?_of_ready unique ready owned) never
+    have first := (turnIndex_eq_zero_iff (timeouts := serviceTimeouts setup deps duration)
+      (leaks := leaks) (past := next.logs owner)
+      (view := next.observe (serviceApplication setup deps duration leaks)
+        owner)).mpr ⟨next.application.ownTurn?_of_ready unique ready owned, never⟩
     exact (firstTurn_inclusionFits unique contract timely nextTrace answeredNext owned ready
       first).withinDeadline
 
