@@ -40,21 +40,29 @@ theorem fairOpening_admissible (who : Bool) :
     (bound := fun _ => 2) covered (candidateValues_initial (setup := setup) inputValues)
     candidateCapacity (firstTurnTiming setup horizon) _ who
 
+private theorem fairOpening_payments (who : Bool) (alternative : app.Policy) :
+    ∃ profile : BehavioralProfile program, profile who = (coins) who ∧
+      (app.roundsFrom initial wire (Function.update fairOpeningClients (!who) alternative)
+        horizon).map (fun e => pay (app.finished e)) = (setup.run profile).map
+          (exclusionTerminalUtility setup (fun _ => ()) sourceUtility (fun _ => 0)) := by
+  obtain ⟨policy, law⟩ := asyncClientDeviation_settlement setup rt leaks contract
+    specification.timely (fun _ => ()) sourceUtility (fun _ => 0) horizon (coins) (!who) alternative
+  have honest : (Function.update (coins) (!who) policy) who = (coins) who :=
+    Function.update_of_ne (by cases who <;> decide) _ _
+  exact ⟨_, honest, law⟩
+
 /-- A single physical client secures 100 against any packet policy of its opponent. -/
 theorem fairOpening_security (who : Bool) (alternative : app.Policy) :
     100 ≤ expect (app.roundsFrom initial wire
       (Function.update fairOpeningClients (!who) alternative) horizon)
       (fun e => pay (app.finished e) who) := by
-  obtain ⟨policy, law⟩ := asyncClientDeviation_settlement setup rt leaks contract
-    specification.timely (fun _ => ()) sourceUtility (fun _ => 0) horizon (coins) (!who) alternative
-  have honest : (Function.update (coins) (!who) policy) who = (coins) who :=
-    Function.update_of_ne (by cases who <;> decide) _ _
+  obtain ⟨profile, honest, law⟩ := fairOpening_payments who alternative
   have lower := fair_bit_security _ who honest
   have expected := congrArg (fun dist : PMF (Bool → ℝ) => expect dist (fun value => value who)) law
   simp only [expect_map, Function.comp_def] at expected
   exact lower.trans_eq expected.symm
 
-private theorem pot_ceiling (s : app.ProtocolState) : pay s even + pay s odd ≤ 200 := by
+theorem pot_ceiling (s : app.ProtocolState) : pay s even + pay s odd ≤ 200 := by
   have readout (who : Bool) := physicalService.zeroExit_eq_readout (fun _ => ()) sourceUtility s who
   change ∀ who, pay s who = (sourceReadout setup rt leaks s).elim 0 (fun terminal =>
     exclusionTerminalUtility setup (fun _ => ()) sourceUtility (fun _ => 0) terminal who) at readout
@@ -77,12 +85,15 @@ private theorem pot_ceiling (s : app.ProtocolState) : pay s even + pay s odd ≤
     unfold sourceUtility
     exact_mod_cast total (outcome.2.values.get (.there .here)) (outcome.2.values.get .here)
 
-private theorem unilateral_value (profile : (who : Bool) → (ledgerModel).BehavioralPolicy who)
+/-- Either player can secure its expected share while keeping its realized payment
+at least 74 on every terminal path, against arbitrary raw opponents. -/
+theorem unilateral_security (profile : (who : Bool) → (ledgerModel).BehavioralPolicy who)
     (who : Bool) :
     let replacement := (raw).restrictPolicy initial horizon wire who (fairOpeningClients who)
     let updated := Profile.update (sig := (ledgerModel).behavioralSignature) profile who replacement
-    100 ≤ expect ((raw).run initial horizon wire updated) (fun h => pay h.state who) := by
-  intro replacement updated
+    let law := (raw).run initial horizon wire updated
+    100 ≤ expect law (fun h => pay h.state who) ∧ ∀ h ∈ law.support, 74 ≤ pay h.state who := by
+  intro replacement updated law
   let opponent := ((raw).decodeProfile initial horizon wire profile) (!who)
   let players := Function.update fairOpeningClients (!who) opponent
   have allowed (p : Bool) : (raw).Admissible initial horizon wire p (players p) := by
@@ -107,7 +118,18 @@ private theorem unilateral_value (profile : (who : Bool) → (ledgerModel).Behav
   rw [agrees] at path
   have expected := congrArg (fun law : PMF app.ProtocolState => expect law (pay · who)) path
   simp only [expect_map, Function.comp_def] at expected
-  exact (fairOpening_security who opponent).trans_eq expected.symm
+  refine ⟨(fairOpening_security who opponent).trans_eq expected.symm, ?_⟩
+  obtain ⟨source, honest, payments⟩ := fairOpening_payments who opponent
+  have mapped := congrArg (PMF.map (pay)) path
+  simp only [PMF.map_comp, Function.comp_def] at mapped
+  have joint : law.map (fun h => pay h.state) = (setup.run source).map
+      (exclusionTerminalUtility setup (fun _ => ()) sourceUtility (fun _ => 0)) :=
+    mapped.trans payments
+  intro h reached
+  have present := (PMF.mem_support_map_iff (fun k => pay k.state) law _).2 ⟨h, reached, rfl⟩
+  rw [joint] at present
+  obtain ⟨terminal, visited, payoffEq⟩ := (PMF.mem_support_map_iff ..).mp present
+  exact (fair_bit_minimum source who honest terminal visited).trans_eq (congrFun payoffEq who)
 
 /-- Every raw Nash equilibrium gives each player 100 in expectation. Every supported terminal
 history pays out the entire pot, so joint default has zero equilibrium probability. -/
@@ -125,7 +147,7 @@ theorem raw_nash_value (profile : (who : Bool) → (ledgerModel).BehavioralPolic
     have best := (isεNash_iff_expect_le_of_finite _).1 nash who
       ((raw).restrictPolicy initial horizon wire who (fairOpeningClients who))
     rw [add_zero] at best
-    exact (unilateral_value profile who).trans best
+    exact (unilateral_security profile who).1.trans best
   let pot := fun h : ((raw).protocol initial horizon wire).History => pay h.state even +
     pay h.state odd
   have bounded (h) (_ : h ∈ law.support) : pot h ≤ 200 := pot_ceiling h.state

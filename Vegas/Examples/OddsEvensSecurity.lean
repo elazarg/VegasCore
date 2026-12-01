@@ -69,16 +69,12 @@ private theorem payout_integrable (law : PMF Terminal) (who : Bool) :
     obtain ⟨lo, hi⟩ := sourceUtility_bounds (setup.parameterOutcome (fun _ => ()) terminal) who
     rwa [abs_of_nonneg lo]
 
-private theorem publish_floor (profile : BehavioralProfile program) (who : Bool)
+private theorem publish_pointwise (profile : BehavioralProfile program) (who : Bool)
     (honest : profile who = sourceBitProfile (uniformLaw Bool) (uniformLaw Bool) who)
     (e o : Binding)
-    (bound : (if who then o else e) = some (.success (proposedBit (if who then o else e)))) :
-    (protectedCash e o who : ℝ) ≤ expect (publicationRun profile e o) (payouts · who) := by
-  let law := publicationRun profile e o
-  rw [← expect_constant law (protectedCash e o who : ℝ)]
-  apply expect_mono _ (payoffIntegrable_constant ..) (payout_integrable _ who)
-  intro s reached
-  change s ∈ (publicationRun profile e o).support at reached
+    (bound : (if who then o else e) = some (.success (proposedBit (if who then o else e))))
+    (s : Terminal) (reached : s ∈ (publicationRun profile e o).support) :
+    (protectedCash e o who : ℝ) ≤ payouts s who := by
   unfold publicationRun at reached
   erw [runFrom_reveal] at reached
   obtain ⟨a, first, rest⟩ := (PMF.mem_support_bind_iff ..).mp reached
@@ -107,6 +103,16 @@ private theorem publish_floor (profile : BehavioralProfile program) (who : Bool)
     change b ∈ ((profile odd).2.2.2.1 rfl _ _).support at second
     rw [honest] at second
     exact (PMF.mem_support_pure_iff ..).mp second
+
+private theorem publish_floor (profile : BehavioralProfile program) (who : Bool)
+    (honest : profile who = sourceBitProfile (uniformLaw Bool) (uniformLaw Bool) who)
+    (e o : Binding)
+    (bound : (if who then o else e) = some (.success (proposedBit (if who then o else e)))) :
+    (protectedCash e o who : ℝ) ≤ expect (publicationRun profile e o) (payouts · who) := by
+  let law := publicationRun profile e o
+  rw [← expect_constant law (protectedCash e o who : ℝ)]
+  apply expect_mono _ (payoffIntegrable_constant ..) (payout_integrable _ who)
+  exact publish_pointwise profile who honest e o bound
 
 private def firstLaw (profile : BehavioralProfile program) : PMF Binding :=
   commitKernel profile (firstConfig.view even) (by decide)
@@ -167,6 +173,22 @@ private theorem unilateral_run (profile : BehavioralProfile program) (who : Bool
       rfl
     rw [fair, PMF.bind_map]
     rfl
+
+/-- Against every source opponent a fair opening always earns at least the losing
+successful payment, even on an individual terminal execution. -/
+theorem fair_bit_minimum (profile : BehavioralProfile program) (who : Bool)
+    (honest : profile who = sourceBitProfile (uniformLaw Bool) (uniformLaw Bool) who)
+    (s : Config Bool simpleExpr setup.program.terminalCtx)
+    (member : s ∈ (setup.run profile).support) :
+    74 ≤ exclusionTerminalUtility setup (fun _ => ()) sourceUtility (fun _ => 0) s who := by
+  obtain ⟨other, run⟩ := unilateral_run profile who honest
+  rw [run] at member
+  obtain ⟨choice, _, played⟩ := (PMF.mem_support_bind_iff ..).mp member
+  obtain ⟨bit, _, reached⟩ := (PMF.mem_support_bind_iff ..).mp played
+  let pair := ownAndOther who bit choice
+  have clean := publish_pointwise profile who honest pair.1 pair.2 (by cases who <;> rfl) s reached
+  have floor : ∀ (e o : Binding) (p : Bool), 74 ≤ protectedCash e o p := by decide
+  exact (show (74 : ℝ) ≤ protectedCash pair.1 pair.2 who by exact_mod_cast floor ..).trans clean
 
 /-- A fair private commitment followed by disclosure secures an expected 100 against
 every behavioral source policy, including missed bindings and adaptive withholding. -/
