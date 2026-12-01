@@ -1337,6 +1337,102 @@ theorem Vegas.Paper.two_player_repair_retains_draw [DecidableEq (CellTy Player L
 #guard_msgs (whitespace := lax) in
 #print axioms Vegas.Paper.two_player_repair_retains_draw
 
+section OnePacketPreservation
+
+local notation "permittedMenu" => bounds.onePacketMenu timeouts leaks
+local notation "permittedModel" => ReactiveApplication.ResponseMenu.information
+  (bounds.onePacketMenu timeouts leaks) Initial horizon scheduler
+local notation "exitBase" => exclusionBase setup timeouts parameter utility excludedPayoff leaks
+
+/-- In the restricted game the service and source hypotheses suffice to realize the
+selected assessment. This statement has no evidence service or deposit parameter. -/
+theorem Vegas.Paper.intended_onePacket_preservation
+    [Finite setup.intendedProtocol.History]
+    [(app).FiniteNature Initial scheduler]
+    (wellFormed : setup.WellFormed)
+    (prior : SequentialPriorCondition setup timeouts leaks bounds horizon scheduler)
+    {delay bound : setup.informationGraph.EventId → Nat}
+    (contract : AsyncContract timeouts leaks Initial horizon scheduler delay bound)
+    (timely : AsyncTimely timeouts delay bound)
+    (below : ∀ (h : setup.intendedProtocol.History) terminal,
+      setup.protocolReadout h.state = some terminal →
+        ∀ who, excludedPayoff who ≤ utility (setup.parameterOutcome parameter terminal) who)
+    (values : bounds.CoversOutputValues) (inputs : bounds.CoversInputValues)
+    (slots : ∀ who, bindingEventCount setup.informationGraph who < bounds.candidateCount)
+    (intended : setup.intendedModel.BehavioralAssessment)
+    (equilibrium : setup.IntendedSequentialEquilibrium parameter utility intended) :
+    ∃ native : (permittedModel).BehavioralAssessment,
+      OnePacketAssessmentFidelity setup timeouts leaks bounds horizon scheduler intended native ∧
+      native.IsSequentialEquilibrium
+        ((permittedMenu).decisionInformationAntichain Initial horizon scheduler)
+        ((permittedMenu).bounded Initial horizon scheduler).wellFoundedHistories
+        (fun who final => exitBase final.state who) ∧
+      (∀ h ∈ ((permittedMenu).run Initial horizon scheduler native.strategy).support,
+        ∀ control, h.state = some control → control.execution.application.config.defaulted = ∅) ∧
+      ((permittedMenu).run Initial horizon scheduler native.strategy).map
+          (readoutExclusion setup timeouts leaks bounds Initial horizon scheduler parameter
+            utility excludedPayoff) =
+        (setup.intendedModel.runBehavioral intended.strategy sourceFuel).map
+          (intendedReadoutExclusion setup parameter utility excludedPayoff) := by
+  obtain ⟨native, fidelity, rational, clean, law⟩ :=
+    intended_onePacket_sequentialEquilibrium_preserved parameter utility excludedPayoff
+      wellFormed prior contract.opportunity contract.inclusion contract.completes timely below
+      intended equilibrium values inputs slots
+  exact ⟨native, fidelity, (native.isSequentialEquilibrium_iff_truncated_of_bounded _ _
+    ((permittedMenu).bounded Initial horizon scheduler).wellFoundedHistories
+    ((permittedMenu).bounded Initial horizon scheduler) _).2 rational, clean, law⟩
+
+/-- info: 'Vegas.Paper.intended_onePacket_preservation' depends on axioms:
+[propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms Vegas.Paper.intended_onePacket_preservation
+
+/-- A funded audit lifts every equilibrium of the one-packet game. The joint law
+retains the normalized terminal state and each player's actual settlement. -/
+theorem Vegas.Paper.funded_onePacket_lift
+    [(app).FiniteNature Initial scheduler]
+    (service : EvidenceReportService (CountEvidence setup.informationGraph))
+    (capture delivery deposit : Player → ℝ) (nonneg : ∀ who, 0 ≤ delivery who)
+    (coverage : CountEvidenceCoverage service capture delivery)
+    (deposit_nonnegative : ∀ who, 0 ≤ deposit who)
+    (funded : ∀ (h : ((permittedMenu).protocol Initial horizon scheduler).TerminalHistory)
+      (r : ((raw).protocol Initial horizon scheduler).TerminalHistory) who,
+      exitBase r.1.state who - exitBase h.1.state who ≤ capture who * delivery who * deposit who)
+    (native : (permittedModel).BehavioralAssessment)
+    (rational : native.IsSequentialEquilibrium
+      ((permittedMenu).decisionInformationAntichain Initial horizon scheduler)
+      ((permittedMenu).bounded Initial horizon scheduler).wellFoundedHistories
+      (fun who final => exitBase final.state who)) :
+    let audit := (countAudit timeouts) leaks service.sample
+    let normalize := ((reactiveNormalization timeouts) leaks).state
+    ∃ target : (model).BehavioralAssessment,
+      bounds.ExtendsOnePacketAssessment timeouts leaks Initial horizon scheduler native target ∧
+      target.IsSequentialEquilibrium ((raw).decisionInformationAntichain Initial horizon scheduler)
+        ((raw).bounded Initial horizon scheduler).wellFoundedHistories
+        (fun who h => TerminalAudit.utility exitBase (app).stateTraffic audit deposit h.state who) ∧
+      (∀ h ∈ ((raw).run Initial horizon scheduler target.strategy).support, ∀ who,
+        TerminalAudit.charge (app).stateTraffic audit h.state who = 0) ∧
+      ((raw).run Initial horizon scheduler target.strategy).bind (fun h =>
+        (TerminalAudit.settlement exitBase (app).stateTraffic audit deposit h.state).map
+          (fun payoffs => (normalize h.state, payoffs))) =
+        ((permittedMenu).run Initial horizon scheduler native.strategy).map (fun h =>
+          (h.state, exitBase h.state)) := by
+  obtain ⟨target, extends_, sequential, clean, _, joint⟩ :=
+    bounds.onePacket_raw_sequentialEquilibrium timeouts leaks Initial horizon scheduler service
+      capture delivery nonneg coverage (exitBase)
+      (exclusionBase_normalization setup timeouts parameter utility excludedPayoff leaks)
+      deposit deposit_nonnegative funded native rational
+  exact ⟨target, extends_, (target.isSequentialEquilibrium_iff_truncated_of_bounded _ _
+    ((raw).bounded Initial horizon scheduler).wellFoundedHistories
+    ((raw).bounded Initial horizon scheduler) _).2 sequential, clean, joint⟩
+
+/-- info: 'Vegas.Paper.funded_onePacket_lift' depends on axioms:
+[propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms Vegas.Paper.funded_onePacket_lift
+
+end OnePacketPreservation
+
 variable (spec : ClientSpec setup timeouts leaks bounds horizon scheduler
     parameter utility excludedPayoff)
   (intended : setup.intendedModel.BehavioralAssessment)
