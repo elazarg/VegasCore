@@ -365,23 +365,16 @@ theorem firstTurnOnePacket_recall_consistent_of_unilateral_prefix
     (fun _ _ => ReactiveApplication.Policy.Consistent.nil) fuel history supported
   rwa [current] at valid
 
-/-- At a nonlate foreign callback on an intended unilateral prefix, the
-first-turn reference uses the canonical one-packet law. This conclusion
-does not require a native assessment or any rationality premise. -/
-theorem firstTurnOnePacket_eq_honestChoice_at_intended_unilateral_callback
+/-- A timely intended callback uses the canonical law whenever its owner followed the client. -/
+theorem firstTurnOnePacket_eq_honestChoice_of_consistent_recall
     (intended : setup.intendedModel.BehavioralAssessment)
     (covered : bounds.CoversBindingValues) (coversInputs : bounds.CoversInputValues)
     (capacity : ∀ player, bindingEventCount setup.informationGraph player < bounds.candidateCount)
     {delay bound : setup.informationGraph.EventId → Nat}
     (opportunity : Opportunity timeouts leaks initial horizon scheduler delay)
     (timely : AsyncTimely timeouts delay bound) (turns : Nat)
-    (deviator : Player) (replacement : (model).BehavioralPolicy deviator)
-    (fuel : Nat) (history : ((menu).protocol initial horizon scheduler).History)
-    (supported : history ∈ ((model).runBehavioral
-      (Profile.update (sig := (model).behavioralSignature)
-        (firstTurnOnePacketProfile (bounds := bounds) bound turns intended.strategy)
-        deviator replacement) fuel).support)
-    (who : Player) (foreign : who ≠ deviator)
+    (history : ((menu).protocol initial horizon scheduler).History)
+    (who : Player)
     {remaining : Nat} {current : (application setup timeouts leaks).Execution}
     (state : history.state = some ⟨remaining, some who, current⟩)
     (rank : Nat) (ordered : current.application.config.cut.IsPrefix rank)
@@ -389,10 +382,16 @@ theorem firstTurnOnePacket_eq_honestChoice_at_intended_unilateral_callback
     (decoded : sourceServicePrefix? setup rank current.application.config = some point)
     (intendedPoint : ProtocolState.Intended setup.program point)
     (nonlate : ¬ LateDelivery setup timeouts leaks who ((model).infoOf who history.trace)) :
+    let admission := CommitmentInterface.values setup.program
+    let source := normalizeDisclosureProfile setup.program (setup.decodeBehavioralProfile admission
+      (setup.intendedSourceProfile admission intended.strategy))
+    (serviceTurnPolicy setup setup.informationDependencies timeouts.duration leaks bound turns
+      (firstTurnTiming setup turns) source who).Consistent (current.logs who) →
     firstTurnOnePacketProfile (bounds := bounds) (horizon := horizon) (scheduler := scheduler)
       bound turns intended.strategy who ((model).infoOf who history.trace) =
       honestChoice setup timeouts leaks bounds initial horizon scheduler intended who
         ((model).infoOf who history.trace) := by
+  intro admission source consistent
   let app := application setup timeouts leaks
   let control : app.Control := ⟨remaining, some who, current⟩
   let info := some (current.logs who, current.observe app who)
@@ -422,17 +421,13 @@ theorem firstTurnOnePacket_eq_honestChoice_at_intended_unilateral_callback
   rw [observed]
   exact firstTurnOnePacketProfile_eq_honestChoice_at_first intended covered coversInputs capacity
     bound turns current trace event rank ordered point decoded intendedPoint first hasPending fits
-    (firstTurnOnePacket_recall_consistent_of_unilateral_prefix intended covered coversInputs
-      capacity bound turns deviator replacement fuel history supported control state who foreign)
+    consistent
 
-/-- On a reference deviation prefix that still decodes to intended play, a
-foreign callback agrees with the faithful assessment whenever it is idle
-or its first pending turn. Timeliness follows from the service conditions. -/
-theorem firstTurnOnePacket_agrees_at_intended_unilateral_callback
-    (wellFormed : setup.WellFormed)
-    {intended : setup.intendedModel.BehavioralAssessment} {native : (model).BehavioralAssessment}
-    (fidelity : OnePacketAssessmentFidelity setup timeouts leaks bounds horizon scheduler
-      intended native)
+/-- At a nonlate foreign callback on an intended unilateral prefix, the
+first-turn reference uses the canonical one-packet law. This conclusion
+does not require a native assessment or any rationality premise. -/
+theorem firstTurnOnePacket_eq_honestChoice_at_intended_unilateral_callback
+    (intended : setup.intendedModel.BehavioralAssessment)
     (covered : bounds.CoversBindingValues) (coversInputs : bounds.CoversInputValues)
     (capacity : ∀ player, bindingEventCount setup.informationGraph player < bounds.candidateCount)
     {delay bound : setup.informationGraph.EventId → Nat}
@@ -444,7 +439,6 @@ theorem firstTurnOnePacket_agrees_at_intended_unilateral_callback
       (Profile.update (sig := (model).behavioralSignature)
         (firstTurnOnePacketProfile (bounds := bounds) bound turns intended.strategy)
         deviator replacement) fuel).support)
-    (running : ¬ ((menu).protocol initial horizon scheduler).terminal history.state)
     (who : Player) (foreign : who ≠ deviator)
     {remaining : Nat} {current : (application setup timeouts leaks).Execution}
     (state : history.state = some ⟨remaining, some who, current⟩)
@@ -455,6 +449,30 @@ theorem firstTurnOnePacket_agrees_at_intended_unilateral_callback
     (nonlate : ¬ LateDelivery setup timeouts leaks who ((model).infoOf who history.trace)) :
     firstTurnOnePacketProfile (bounds := bounds) (horizon := horizon) (scheduler := scheduler)
       bound turns intended.strategy who ((model).infoOf who history.trace) =
+      honestChoice setup timeouts leaks bounds initial horizon scheduler intended who
+        ((model).infoOf who history.trace) := by
+  exact firstTurnOnePacket_eq_honestChoice_of_consistent_recall intended covered coversInputs
+    capacity opportunity timely turns history who state rank ordered point decoded intendedPoint
+    nonlate (firstTurnOnePacket_recall_consistent_of_unilateral_prefix intended covered coversInputs
+      capacity bound turns deviator replacement fuel history supported _ state who foreign)
+
+/-- Fidelity determines the entire active response law at a nonlate intended history. -/
+theorem OnePacketAssessmentFidelity.honestChoice_eq_of_intended
+    (wellFormed : setup.WellFormed)
+    {intended : setup.intendedModel.BehavioralAssessment} {native : (model).BehavioralAssessment}
+    (fidelity : OnePacketAssessmentFidelity setup timeouts leaks bounds horizon scheduler
+      intended native)
+    (history : ((menu).protocol initial horizon scheduler).History)
+    (running : ¬ ((menu).protocol initial horizon scheduler).terminal history.state)
+    (who : Player)
+    {remaining : Nat} {current : (application setup timeouts leaks).Execution}
+    (state : history.state = some ⟨remaining, some who, current⟩)
+    (point : ProtocolState setup.program)
+    (decodedHere : decodedPoint setup current.application.config = some point)
+    (intendedPoint : ProtocolState.Intended setup.program point)
+    (nonlate : ¬ LateDelivery setup timeouts leaks who ((model).infoOf who history.trace)) :
+    honestChoice setup timeouts leaks bounds initial horizon scheduler intended who
+        ((model).infoOf who history.trace) =
       native.strategy who ((model).infoOf who history.trace) := by
   let app := application setup timeouts leaks
   let control : app.Control := ⟨remaining, some who, current⟩
@@ -464,10 +482,6 @@ theorem firstTurnOnePacket_agrees_at_intended_unilateral_callback
   have observed : (model).infoOf who history.trace = info := by
     rw [onePacket_infoOf, state]
     simp [ReactiveApplication.observe, info, app]
-  have canonical := firstTurnOnePacket_eq_honestChoice_at_intended_unilateral_callback
-    intended covered coversInputs capacity opportunity timely turns deviator replacement fuel
-    history supported who foreign state rank ordered point decoded intendedPoint nonlate
-  have decodedHere := (decodedPoint_eq_of_isPrefix ordered).trans decoded
   by_cases pending : pendingEvent setup timeouts leaks who info = none
   · let _ := onePacket_choice_subsingleton_of_no_pending trace point decodedHere intendedPoint
       pending
@@ -505,7 +519,44 @@ theorem firstTurnOnePacket_agrees_at_intended_unilateral_callback
     · rw [siteAt]
       exact forcedAgent_of_history history forced
     · exact input.symm ▸ first
-  rw [← siteAt] at canonical ⊢
-  exact canonical.trans (fidelity.strategy sourceSite site realized).symm
+  rw [← siteAt]
+  exact (fidelity.strategy sourceSite site realized).symm
+
+/-- On a reference deviation prefix that still decodes to intended play, a
+foreign callback agrees with the faithful assessment whenever it is idle
+or its first pending turn. Timeliness follows from the service conditions. -/
+theorem firstTurnOnePacket_agrees_at_intended_unilateral_callback
+    (wellFormed : setup.WellFormed)
+    {intended : setup.intendedModel.BehavioralAssessment} {native : (model).BehavioralAssessment}
+    (fidelity : OnePacketAssessmentFidelity setup timeouts leaks bounds horizon scheduler
+      intended native)
+    (covered : bounds.CoversBindingValues) (coversInputs : bounds.CoversInputValues)
+    (capacity : ∀ player, bindingEventCount setup.informationGraph player < bounds.candidateCount)
+    {delay bound : setup.informationGraph.EventId → Nat}
+    (opportunity : Opportunity timeouts leaks initial horizon scheduler delay)
+    (timely : AsyncTimely timeouts delay bound) (turns : Nat)
+    (deviator : Player) (replacement : (model).BehavioralPolicy deviator)
+    (fuel : Nat) (history : ((menu).protocol initial horizon scheduler).History)
+    (supported : history ∈ ((model).runBehavioral
+      (Profile.update (sig := (model).behavioralSignature)
+        (firstTurnOnePacketProfile (bounds := bounds) bound turns intended.strategy)
+        deviator replacement) fuel).support)
+    (running : ¬ ((menu).protocol initial horizon scheduler).terminal history.state)
+    (who : Player) (foreign : who ≠ deviator)
+    {remaining : Nat} {current : (application setup timeouts leaks).Execution}
+    (state : history.state = some ⟨remaining, some who, current⟩)
+    (rank : Nat) (ordered : current.application.config.cut.IsPrefix rank)
+    (point : ProtocolState setup.program)
+    (decoded : sourceServicePrefix? setup rank current.application.config = some point)
+    (intendedPoint : ProtocolState.Intended setup.program point)
+    (nonlate : ¬ LateDelivery setup timeouts leaks who ((model).infoOf who history.trace)) :
+    firstTurnOnePacketProfile (bounds := bounds) (horizon := horizon) (scheduler := scheduler)
+      bound turns intended.strategy who ((model).infoOf who history.trace) =
+      native.strategy who ((model).infoOf who history.trace) := by
+  exact (firstTurnOnePacket_eq_honestChoice_at_intended_unilateral_callback intended covered
+    coversInputs capacity opportunity timely turns deviator replacement fuel history supported who
+    foreign state rank ordered point decoded intendedPoint nonlate).trans
+    (fidelity.honestChoice_eq_of_intended wellFormed history running who state point
+      ((decodedPoint_eq_of_isPrefix ordered).trans decoded) intendedPoint nonlate)
 
 end Vegas

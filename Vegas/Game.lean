@@ -10,6 +10,7 @@ public import Vegas.Game.AsyncDeviationReadout
 public import Vegas.Game.AsyncServiceDeviationBound
 public import Vegas.Game.AsyncServiceNash
 public import Vegas.Game.UnrestrictedClientNash
+public import Vegas.Game.FirstTurnOnPath
 public import Vegas.Game.AsyncServiceRawNash
 public import Vegas.Game.AsyncServiceSpec
 public import Vegas.Game.BindingWindowTransport
