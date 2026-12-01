@@ -102,6 +102,51 @@ private theorem answer_permitted (bit : Bool) (answer : Answer) :
     rw [only other h]
     exact (by decide : some bobBindEvent ≠ some bobRevealEvent)
 
+/-- Arbitrary foreign traffic leaves the two legitimate receiver packets uncharged. -/
+theorem no_charge_of_lawful_reply (q : Chance) (answer : Answer) (final : app.Execution)
+    (trace : (app.protocol initial horizon (scheduler q)).Trace (app.finished final))
+    (own : final.network.inputs.filter (fun m => m.sender == bob) =
+      [bindingMessage, answerMessage answer]) :
+    TerminalAudit.charge app.stateTraffic ((countAudit deadlines) leaks (fun x => PMF.pure x))
+      (app.finished final) bob = 0 := by
+  have inputs := app.stateTraffic_inputs initial horizon (scheduler q)
+    trace
+  change (app.stateTraffic (app.finished final)).map ReactiveApplication.TrafficRecord.envelope =
+    final.network.inputs at inputs
+  apply app.sampledTrafficAudit_sound _ _ _ _ _ bob
+  · intro observed supported
+    obtain rfl := (PMF.mem_support_pure_iff _ _).mp supported
+    exact List.Subset.refl _
+  · intro record present owned
+    change countPermits ((app.stateTraffic (app.finished final)).map
+      ReactiveApplication.TrafficRecord.envelope) record.envelope = true
+    rw [inputs]
+    change record.envelope.sender = bob at owned
+    have member := List.mem_map_of_mem (f := ReactiveApplication.TrafficRecord.envelope) present
+    rw [inputs] at member
+    have inside : record.envelope ∈ final.network.inputs.filter (fun m => m.sender == bob) :=
+      List.mem_filter.mpr ⟨member, beq_iff_eq.mpr owned⟩
+    rw [own] at inside
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at inside
+    rcases inside with packet | packet
+    · rw [packet]; apply binding_permitted
+    · rw [packet]
+      refine (countPermits_congr _ [openingMessage false, bindingMessage, answerMessage answer]
+        _ ?_).trans (answer_permitted false answer)
+      intro other
+      unfold EarlierOwnPacket
+      constructor
+      · rintro ⟨present, author, earlier⟩
+        have inOwn : other ∈ final.network.inputs.filter (fun m => m.sender == bob) :=
+          List.mem_filter.mpr ⟨present, beq_iff_eq.mpr author⟩
+        rw [own] at inOwn
+        exact ⟨List.mem_cons_of_mem _ inOwn, author, earlier⟩
+      · rintro ⟨present, author, earlier⟩
+        rcases List.mem_cons.mp present with rfl | rest
+        · exact ((by decide : alice ≠ bob) author).elim
+        · rw [← own] at rest
+          exact ⟨(List.mem_filter.mp rest).1, author, earlier⟩
+
 theorem no_receiver_charge (q : Chance) (canDrop : q.1 < 1)
     (bit : Bool) (label : Fin 3) (slot : Fin 2) (index : Fin 6) (final : app.Execution)
     (reached : final ∈ (app.runRounds (scheduler q) (replyPlayers (answerValue index)) 15
@@ -111,28 +156,9 @@ theorem no_receiver_charge (q : Chance) (canDrop : q.1 < 1)
   obtain ⟨trace⟩ := omitted_trace q canDrop bit label slot
   obtain ⟨last⟩ := menu.trace_runRounds_of_admissible initial horizon (scheduler q)
     (replyPlayers (answerValue index)) (replyPlayers_admissible q index) 0 15 _ _ trace reached
-  have inputs := app.stateTraffic_inputs initial horizon (scheduler q)
-    (menu.toRawTrace initial horizon (scheduler q) last)
-  change (app.stateTraffic (app.finished final)).map ReactiveApplication.TrafficRecord.envelope =
-    final.network.inputs at inputs
-  rw [inputs_after_reply q bit label slot _ final reached] at inputs
-  apply app.sampledTrafficAudit_sound _ _ _ _ _ bob
-  · intro observed supported
-    obtain rfl := (PMF.mem_support_pure_iff _ _).mp supported
-    exact List.Subset.refl _
-  · intro record present owned
-    change countPermits ((app.stateTraffic (app.finished final)).map
-      ReactiveApplication.TrafficRecord.envelope) record.envelope = true
-    rw [inputs]
-    have member := List.mem_map_of_mem (f := ReactiveApplication.TrafficRecord.envelope) present
-    rw [inputs] at member
-    simp only [List.mem_cons, List.not_mem_nil, or_false] at member
-    rcases member with packet | packet | packet
-    · change record.envelope.sender = bob at owned
-      rw [packet] at owned
-      exact ((show alice ≠ bob by decide) owned).elim
-    · rw [packet]; apply binding_permitted
-    · rw [packet]; apply answer_permitted
+  apply no_charge_of_lawful_reply q (answerValue index) final (menu.toRawTrace _ _ _ last)
+  rw [inputs_after_reply q bit label slot _ final reached]
+  rfl
 
 /-- The raw receiver payoff is bounded even at arbitrary undecodable states. -/
 theorem receiver_payoff_le_one (reward forfeit : ℝ) (deposit : Player → ℝ)

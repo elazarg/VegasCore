@@ -71,15 +71,16 @@ Thus even an exit payoff indexed by her initial draw cannot equal her forfeit
 payoff on all these continuations.
 [Native payoff comparison](../Vegas/Examples/LateOpeningLedgerExternality.lean).
 
-At either of these expiries Bob's two-packet reply also passes the count audit.
-His payoff is one exactly when he guesses Alice's initial bit, and zero for
-every other answer. One is an upper bound at every raw protocol state for
-nonnegative forfeit and receiver deposit. The matching guess attains this bound
-under any posterior supported on the exhibited expiries for a fixed bit.
-Every legal raw history with the same observed first-late certificate and expiry
-has that bit in its initial store. Under any continuation a missing or wrong
-guess then earns at most zero.
-[Receiver payoff](../Vegas/Examples/LateOpeningLedgerReceiver.lean) and
+After Bob observes an opening at his first callback and later sees it expire,
+every raw SE gives him payoff one at that binding information set. Every
+terminal state supported by his posterior publishes the matching bit guess.
+The site exists for each draw and every $q<1$, even if the equilibrium assigns
+the late send probability zero. For any compatible raw history, Bob can bind
+and publish the matching answer in two receipts, with zero audit charge even
+in the presence of hidden foreign traffic. The argument also needs the
+initialized bit to survive terminal decoding under arbitrary alternatives.
+[Receiver rationality](../Vegas/Examples/LateOpeningLedgerReceiverRationality.lean),
+[two receipts](../Vegas/Examples/LateOpeningLedgerReceiverService.lean), and
 [receiver information](../Vegas/Examples/LateOpeningLedgerReceiverInformation.lean).
 
 Any admissible raw profile reproducing the intended typed terminal law must
@@ -96,7 +97,7 @@ protection is therefore strictly suboptimal when $(1-q)D>R$.
 [unilateral comparison](../Vegas/Examples/LateOpeningLedgerProtected.lean).
 
 An exclusion of **every** preserving raw sequential equilibrium still requires
-a contradiction at the off-path timing and reply decisions. The finite
+the sender’s timing incentives and the receiver’s posterior after a successful late opening. The finite
 signaling-game theorem proves that contradiction for its own action and
 information sets.
 [Protected-service condition](../Vegas/Examples/LateOpeningLedgerFailureSupport.lean).
