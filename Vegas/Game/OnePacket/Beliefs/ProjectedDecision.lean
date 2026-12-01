@@ -131,26 +131,7 @@ theorem intendedHistory?_isSome_of_debtFree (wellFormed : setup.WellFormed) : �
       cases before with
       | none =>
           obtain rfl := trace_eq_start_of_none (timeouts := timeouts) prior
-          change some control ∈ ((initialDistribution setup).map fun state => some
-            (⟨horizon, none, ReactiveApplication.Execution.initial (application setup timeouts
-              leaks)
-              state⟩ : (application setup timeouts leaks).Control)).support at realizedRaw
-          obtain ⟨state, supported, same⟩ := PMF.support_map .. ▸ realizedRaw
-          cases Option.some.inj same
-          obtain ⟨initial, initialSupported, rfl⟩ := PMF.support_map .. ▸ supported
-          have legalStart : setup.intendedProtocol.Legal setup.intendedProtocol.initHistory.state
-              (actingJoint setup setup.intendedProtocol.initHistory.state none) :=
-            setup.intendedProtocol.legal_of_legalOption (fun impossible => impossible)
-              fun _ impossible => impossible
-          have reachedStart : decodedPoint setup (EventGraphRuntime.State.initial
-              (graph := setup.informationGraph) (setup.eventInputs initial)).config ∈
-              (setup.intendedProtocol.step setup.intendedProtocol.initHistory.state
-                ⟨_, legalStart⟩).support := by
-            rw [decodedPoint_initial]
-            change _ ∈ (setup.initialDistribution.map fun initial =>
-              some (ProtocolState.entry setup.program (Config.initial initial))).support
-            exact (PMF.mem_support_map_iff _ _ _).mpr ⟨initial, initialSupported, rfl⟩
-          exact extendIntended?_isSome legalStart reachedStart
+          exact advanceIntended?_initial_isSome horizon scheduler control joint realizedRaw
       | some current =>
           have freeCurrent := debtFree_of_transition (timeouts := timeouts) prior joint realizedRaw
             free
@@ -166,14 +147,6 @@ theorem intendedHistory?_isSome_of_debtFree (wellFormed : setup.WellFormed) : �
             · exact (free _ (decodedPoint_eq afterResidual) player owed).elim
           have clear := defaulted_eq_empty_of_decodedIntended
             (decodedPoint_eq afterResidual) intendedAfter
-          have priorClear : current.execution.application.config.defaulted = ∅ := by
-            apply Finset.eq_empty_iff_forall_notMem.mpr
-            intro player present
-            have later := (reactive_protocol_defaulted_mono timeouts) leaks
-              (initialDistribution setup)
-              horizon scheduler current control joint realizedRaw present
-            rw [clear] at later
-            exact Finset.notMem_empty player later
           obtain ⟨previous, previousReplay⟩ :=
             recursive current rfl freeCurrent
           change ∃ history, (intendedHistory? setup timeouts leaks bounds horizon scheduler
@@ -182,118 +155,25 @@ theorem intendedHistory?_isSome_of_debtFree (wellFormed : setup.WellFormed) : �
               control)) =
               some history
           rw [previousReplay, Option.bind_some]
-          cases acting : current.actor with
-          | some actor =>
-              rw [transition_respond (timeouts := timeouts) current acting joint,
-                PMF.mem_support_pure_iff]
-                at realizedRaw
-              cases Option.some.inj realizedRaw
-              have kept := ((reactive_respond_application timeouts) leaks current.execution
-                actor ((joint actor).getD ⟨none⟩)).1
-              refine ⟨previous, ?_⟩
-              change (match (current.execution.respond (application setup timeouts leaks) actor
-                  ((joint actor).getD ⟨none⟩)).application.config.history.drop
-                    current.execution.application.config.history.length with
-                | [] => some previous
-                | [record] => extendIntended? setup previous
-                    (record.decision.bind (decodeEventAction setup.program record.event))
-                    (decodedPoint setup (current.execution.respond (application setup timeouts
-                      leaks) actor
-                      ((joint actor).getD ⟨none⟩)).application.config)
-                | _ => none) = some previous
-              rw [kept, List.drop_length]
-          | none =>
-              obtain ⟨rank, ⟨residual⟩⟩ := protocol_sourceResidual (timeouts := timeouts)
-                (failureProfile setup.program)
-                (bounds.onePacketMenu timeouts leaks) horizon scheduler prior current rfl
-              have previousState : previous.state =
-                  decodedPoint setup current.execution.application.config :=
-                intendedHistory?_state (timeouts := timeouts) prior previousReplay
-              rcases (reactive_protocol_config_eq_or_step_of_clear timeouts) leaks
-                (initialDistribution
-                setup)
-                  horizon scheduler current control joint realizedRaw clear with
-                    same | ⟨event, ready, action, member⟩
-              · refine ⟨previous, ?_⟩
-                change (match control.execution.application.config.history.drop
-                    current.execution.application.config.history.length with
-                  | [] => some previous
-                  | [record] => extendIntended? setup previous
-                      (record.decision.bind (decodeEventAction setup.program record.event))
-                      (decodedPoint setup control.execution.application.config)
-                  | _ => none) = some previous
-                rw [same, List.drop_length]
-              · obtain ⟨value, _output, recorded⟩ :=
-                  current.execution.application.config.step_completion event ready action _ member
-                have decodedChoice :
-                    (current.execution.application.config.actualDecision event action).bind
-                        (decodeEventAction setup.program event) =
-                      decodeEventAction setup.program event action := by
-                  cases owned : setup.informationGraph.actor? event with
-                  | none =>
-                      have noChoice := decodeEventAction_owner setup.program event action
-                      rw [eventOwner?_eq_actor] at noChoice
-                      change (decodeEventAction setup.program event action).map sourceActionOwner =
-                        setup.informationGraph.actor? event at noChoice
-                      rw [owned] at noChoice
-                      have silent := Option.map_eq_none_iff.mp noChoice
-                      change (setup.informationGraph.nodes event).actor = none at owned
-                      simp only [EventGraph.Config.actualDecision,
-                        EventGraph.EventCode.actualDecision, owned, Option.bind_none, silent]
-                  | some actor =>
-                      have active : actor ∉ current.execution.application.config.defaulted := by
-                        rw [priorClear]
-                        exact Finset.notMem_empty _
-                      rw [current.execution.application.config.actualDecision_of_active event actor
-                        owned active action, Option.bind_some]
-                change ∃ history, (match control.execution.application.config.history.drop
-                    current.execution.application.config.history.length with
-                  | [] => some previous
-                  | [record] => extendIntended? setup previous
-                      (record.decision.bind (decodeEventAction setup.program record.event))
-                      (decodedPoint setup control.execution.application.config)
-                  | _ => none) = some history
-                rw [recorded, List.drop_left]
-                change ∃ history, extendIntended? setup previous
-                    ((current.execution.application.config.actualDecision event action).bind
-                      (decodeEventAction setup.program event))
-                    (decodedPoint setup control.execution.application.config) = some history
-                rw [decodedChoice]
-                obtain ⟨point, target, decodedCurrent, decodedNext, reachedPoint⟩ :=
-                  decodedPoint_step residual event ready action _ member
-                have currentState : previous.state = some point :=
-                  previousState.trans decodedCurrent
-                obtain ⟨intendedRank, ⟨intendedResidual⟩, intendedHolds⟩ :=
-                  decodedState_intended_or_owes (timeouts := timeouts) wellFormed (failureProfile
-                    setup.program)
-                    (bounds.onePacketMenu timeouts leaks) horizon scheduler prior current
-                    rfl
-                have intendedPoint : ProtocolState.Intended setup.program point := by
-                  have holds := intendedHolds _ intendedResidual.decode
-                  have samePoint := Option.some.inj
-                    ((decodedPoint_eq intendedResidual).symm.trans decodedCurrent)
-                  subst samePoint
-                  rcases holds with intended | ⟨player, owes⟩
-                  · exact intended
-                  · exact (freeCurrent _ (decodedPoint_eq intendedResidual) player owes).elim
-                have legalStep := intendedLegal_of_completion (history := previous) ready
-                  decodedCurrent currentState
-                  (choice := decodeEventAction setup.program event action) fun actor acts => by
-                    have owned : eventOwner? setup.program ⟨event.val, event.isLt⟩ =
-                        some actor := by
-                      rw [eventOwner?_eq_actor]
-                      exact acts
-                    exact ProtocolState.intendedAvailable_of_decode_not_owes setup.program
-                      event.val _ _ _ _ _ _ _ point event.isLt actor action target
-                      (decodedPoint_decode ready decodedCurrent) intendedPoint owned reachedPoint
-                      (free target decodedNext actor)
-                have reachedStep : decodedPoint setup control.execution.application.config ∈
-                    (setup.intendedProtocol.step previous.state ⟨_, legalStep⟩).support := by
-                  change _ ∈ (setup.protocolStep previous.state (actingJoint setup previous.state
-                    (decodeEventAction setup.program event action))).support
-                  rw [currentState, protocolStep_actingJoint, decodedNext]
-                  exact (PMF.mem_support_map_iff _ _ _).mpr ⟨target, reachedPoint, rfl⟩
-                exact extendIntended?_isSome legalStep reachedStep
+          have previousState := intendedHistory?_state (timeouts := timeouts) prior previousReplay
+          apply advanceIntended?_isSome_of_legalCompletion prior joint realizedRaw clear previous
+            previousState
+          intro _acting event ready action _member point target decodedCurrent decodedNext
+            reachedPoint actor acts
+          obtain ⟨_, ⟨residual⟩, holds⟩ := decodedState_intended_or_owes
+            (timeouts := timeouts) wellFormed (failureProfile setup.program)
+            (bounds.onePacketMenu timeouts leaks) horizon scheduler prior current rfl
+          have intendedPoint : ProtocolState.Intended setup.program point := by
+            have samePoint := Option.some.inj ((decodedPoint_eq residual).symm.trans decodedCurrent)
+            subst samePoint
+            rcases holds _ residual.decode with intended | ⟨player, owes⟩
+            · exact intended
+            · exact (freeCurrent _ (decodedPoint_eq residual) player owes).elim
+          exact ProtocolState.intendedAvailable_of_decode_not_owes setup.program
+            event.val _ _ _ _ _ _ _ point event.isLt actor action target
+            (decodedPoint_decode ready decodedCurrent) intendedPoint
+            ((eventOwner?_eq_actor setup.program event).trans acts) reachedPoint
+            (free target decodedNext actor)
 
 /-- **The projected view of a debt-free forced history is an intended
 decision.** For a well-formed setup, at a decision input of `who` whose view

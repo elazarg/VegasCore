@@ -507,10 +507,9 @@ theorem environmentStep_expire_due_image (remaining : Nat)
       (Sum.inr true : Option (OperationalState setup timeouts leaks) ⊕ Bool) at original
   simpa only [completed, ↓reduceIte] using original
 
-/-- **Contract rounds read off the operational state.** While a publication
-event is pending and ready, two quiescent executions with the same operational
-state give every contract command the same law of images. -/
-theorem application_image_congr (remaining : Nat)
+/-- At a ready ordinary event, the current operational state fixes the law
+of a contract command once the two due expiries agree. -/
+theorem application_image_congr_of_dueExpiry (remaining : Nat)
     (first second : (application setup timeouts leaks).Execution)
     (same : operationalState setup timeouts leaks (some ⟨remaining + 1, none, first⟩) =
       operationalState setup timeouts leaks (some ⟨remaining + 1, none, second⟩))
@@ -518,14 +517,18 @@ theorem application_image_congr (remaining : Nat)
     (ready : first.application.config.cut.Ready event)
     (firstQuiescent : ∀ event, ¬ first.application.AutomaticReady event)
     (secondQuiescent : ∀ event, ¬ second.application.AutomaticReady event)
-    {owner : Player} {payload : L.Ty}
-    {binding : EventGraph.FieldRef setup.informationGraph.layout (.binding owner payload)}
-    {checks : List (EventGraph.GuardCheck setup.informationGraph.layout payload)}
-    {outputEq : setup.informationGraph.outputLayout event = .publication payload}
-    {codeEq : cast (congrArg (EventGraph.EventCode setup.informationGraph.layout) outputEq)
-      (setup.informationGraph.nodes event) = .resolve owner payload binding checks}
-    (view : nodeView setup.informationGraph event = .resolve owner payload binding checks outputEq
-      codeEq)
+    (nonsample : ∀ payload law outputEq codeEq,
+      nodeView setup.informationGraph event ≠ .sample payload law outputEq codeEq)
+    (dueExpiry : ∀ entered,
+      first.application.activatedAt event = some entered →
+      second.application.activatedAt event = some entered →
+      timeouts.duration event ≤ first.application.clock - entered →
+      timeouts.duration event ≤ second.application.clock - entered →
+      (first.environmentStep (application setup timeouts leaks) (.application (.expire event))).map
+          (fun next => pendingImage (timeouts := timeouts) event (some ⟨remaining, none, next⟩)) =
+        (second.environmentStep (application setup timeouts leaks) (.application
+            (.expire event))).map
+          (fun next => pendingImage (timeouts := timeouts) event (some ⟨remaining, none, next⟩)))
     (command : EnvironmentCommand setup.informationGraph) :
     (first.environmentStep (application setup timeouts leaks) (.application command)).map
         (fun next => pendingImage (timeouts := timeouts) event (some ⟨remaining, none, next⟩)) =
@@ -584,9 +587,9 @@ theorem application_image_congr (remaining : Nat)
         subst sameEvent
         exact stutterBoth _
           (environmentStep_executeSample_of_nonsample timeouts _ sampled ready
-            (fun _ _ _ _ other => by rw [view] at other; cases other))
+            nonsample)
           (environmentStep_executeSample_of_nonsample timeouts _ sampled ready'
-            (fun _ _ _ _ other => by rw [view] at other; cases other))
+            nonsample)
       · exact stutterBoth _
           (environmentStep_executeSample_of_not_ready timeouts _ sampled sampledReady)
           (environmentStep_executeSample_of_not_ready timeouts _ sampled
@@ -608,11 +611,8 @@ theorem application_image_congr (remaining : Nat)
                 (by rw [← activations]; exact activated))
         | some entered =>
             by_cases due : timeouts.duration expired ≤ first.application.clock - entered
-            · rw [environmentStep_expire_due_image (timeouts := timeouts) remaining first ready
-                entered activated due view,
-                environmentStep_expire_due_image (timeouts := timeouts) remaining second ready'
-                  entered
-                  (by rw [← activations]; exact activated) (by rw [← clocks]; exact due) view]
+            · exact dueExpiry entered activated (by rw [← activations]; exact activated)
+                due (by rw [← clocks]; exact due)
             · exact stutterBoth _
                 (environmentStep_expire_of_not_due timeouts _ expired ready entered
                   activated due)
@@ -622,6 +622,39 @@ theorem application_image_congr (remaining : Nat)
           (environmentStep_expire_of_not_ready timeouts _ expired expiredReady)
           (environmentStep_expire_of_not_ready timeouts _ expired
             (fun other => expiredReady ((readyIff expired).mpr other)))
+
+/-- **Contract rounds read off the operational state.** While a publication
+event is pending and ready, two quiescent executions with the same operational
+state give every contract command the same law of images. -/
+theorem application_image_congr (remaining : Nat)
+    (first second : (application setup timeouts leaks).Execution)
+    (same : operationalState setup timeouts leaks (some ⟨remaining + 1, none, first⟩) =
+      operationalState setup timeouts leaks (some ⟨remaining + 1, none, second⟩))
+    (pending : event ∉ first.application.config.cut.completed)
+    (ready : first.application.config.cut.Ready event)
+    (firstQuiescent : ∀ event, ¬ first.application.AutomaticReady event)
+    (secondQuiescent : ∀ event, ¬ second.application.AutomaticReady event)
+    {owner : Player} {payload : L.Ty}
+    {binding : EventGraph.FieldRef setup.informationGraph.layout (.binding owner payload)}
+    {checks : List (EventGraph.GuardCheck setup.informationGraph.layout payload)}
+    {outputEq : setup.informationGraph.outputLayout event = .publication payload}
+    {codeEq : cast (congrArg (EventGraph.EventCode setup.informationGraph.layout) outputEq)
+      (setup.informationGraph.nodes event) = .resolve owner payload binding checks}
+    (view : nodeView setup.informationGraph event = .resolve owner payload binding checks outputEq
+      codeEq)
+    (command : EnvironmentCommand setup.informationGraph) :
+    (first.environmentStep (application setup timeouts leaks) (.application command)).map
+        (fun next => pendingImage (timeouts := timeouts) event (some ⟨remaining, none, next⟩)) =
+      (second.environmentStep (application setup timeouts leaks) (.application command)).map
+        (fun next => pendingImage (timeouts := timeouts) event (some ⟨remaining, none, next⟩)) := by
+  refine application_image_congr_of_dueExpiry remaining first second same pending ready
+    firstQuiescent secondQuiescent (fun _ _ _ _ other => by rw [view] at other; cases other)
+    (fun entered firstActive secondActive firstDue secondDue => ?_) command
+  have secondReady := (SameOperational.ready (timeouts := timeouts) same event).mp ready
+  rw [environmentStep_expire_due_image (timeouts := timeouts) remaining first ready entered
+      firstActive firstDue view,
+    environmentStep_expire_due_image (timeouts := timeouts) remaining second secondReady entered
+      secondActive secondDue view]
 
 /-- Late-delivery keys of views that differ only in their network part and
 receipts agree when the earlier keys agree and the network parts and receipts

@@ -3,6 +3,7 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import Vegas.Game.ServiceSettledEvidence
+public import Vegas.Game.OnePacket.Choice.CanonicalPermits
 public import Vegas.Pending.ReactiveRuntime
 public import Vegas.Pending.ReactiveCanonicalDecision
 public import Vegas.Pending.ReactiveSignedCommitments
@@ -325,6 +326,93 @@ theorem preparedFresh_history (horizon : Nat) (scheduler : (application setup ti
       rw [EventGraphRuntime.State.initial_candidate]
       simp [SlotCommitted])
     trace).2
+
+variable [Fintype Player]
+  {bounds : MessageBounds setup.informationGraph} {horizon : Nat}
+  {scheduler : (application setup timeouts leaks).Scheduler}
+
+/-- **One-packet commitments use fresh slots.** At a history of the one-packet
+game, a transmission of the one-packet menu committing an event to a prepared
+slot of the player carries no evidence, and the slot is fresh before the
+response. -/
+theorem onePacket_commitment_fresh {control : (application setup timeouts leaks).Control}
+    (trace : ((bounds.onePacketMenu timeouts leaks).protocol (initialDistribution setup) horizon
+      scheduler).Trace (some control))
+    (who : Player) (response : (application setup timeouts leaks).Action)
+    (member : response ∈ bounds.onePacketActions timeouts leaks who
+      (control.execution.logs who) (control.execution.observe (application setup timeouts leaks)
+        who))
+    (material : (application setup timeouts leaks).Submission)
+    (sends : response.transmission = some material) {event : setup.informationGraph.EventId}
+    {serial : Nat} (packet : material.call.packet = .commitment event (who, .prepared serial)) :
+    control.execution.application.candidates.lookup (who, .prepared serial) = .fresh ∧
+      material.evidence = .none := by
+  have rawTrace : ((application setup timeouts leaks).protocol (initialDistribution setup) horizon
+    scheduler).Trace
+      (some control) :=
+    (bounds.onePacketMenu timeouts leaks).toRawTrace (initialDistribution setup) horizon scheduler
+      trace
+  have recalled := (countRecall_history timeouts) leaks rawTrace
+  obtain ⟨effective, permitted⟩ := (bounds.mem_onePacketActions timeouts leaks who _ _
+    response).mp member
+  have verdict : CountPermits ((application setup timeouts leaks).outputs (control.execution.logs
+    who))
+      ((localEnvelope timeouts) leaks who (control.execution.logs who)
+        (control.execution.observe (application setup timeouts leaks) who) material) := by
+    rcases permitted with silent | ⟨other, otherSends, counted⟩
+    · rw [sends] at silent
+      cases silent
+    · rw [sends] at otherSends
+      cases Option.some.inj otherSends
+      exact (countPermits_eq_true_iff _ _).mp counted
+  have callEq : ((localEnvelope timeouts) leaks who (control.execution.logs who)
+      (control.execution.observe (application setup timeouts leaks) who) material).payload.call =
+      material.call.packet := rfl
+  have correct := verdict.2.1
+  unfold CountCallCorrect at correct
+  rw [callEq, packet] at correct
+  obtain ⟨_, evidenceNone, _, _, unused⟩ := correct
+  refine ⟨?_, ?_⟩
+  · refine ((preparedFresh_history (timeouts := timeouts) horizon scheduler rawTrace) who
+      serial).mpr ?_
+    rintro ⟨message, input, sender, committed, call⟩
+    have output : message ∈ (application setup timeouts leaks).outputs (control.execution.logs
+      who) := by
+      rw [← recalled.1 who]
+      exact List.mem_filter.mpr ⟨input, by simp [sender]⟩
+    have earlier := earlierOwnPacket_of_output rawTrace who
+      ((application setup timeouts leaks).packet ((application setup timeouts leaks).submit
+        control.execution.application who material) who (control.execution.network.known who)
+          material) message output
+    rw [← (localEnvelope_eq_of_recall timeouts) leaks control.execution recalled.1
+      recalled.2.1 who material] at earlier
+    exact unused message earlier committed call
+  · have normal := ((reactiveNormalization timeouts) leaks).menu_normal
+      (bounds.rawMenu timeouts leaks) who _ _ response effective
+    have materialNormal : material.normalizeReactive who
+        (control.execution.observe (application setup timeouts leaks) who).application
+        (ReactiveApplication.ResponseMenu.knownPackets (control.execution.logs who)
+          (control.execution.observe (application setup timeouts leaks) who)) = material := by
+      have transmitted := congrArg ReactiveApplication.Action.transmission normal
+      rcases response with ⟨transmission⟩
+      change transmission = some material at sends
+      subst sends
+      exact Option.some.inj transmitted
+    have evidence := congrArg WitnessedSubmission.evidence materialNormal
+    change EvidenceRequest.canonical (ReactiveApplication.ResponseMenu.knownPackets
+      (control.execution.logs who) (control.execution.observe (application setup timeouts leaks)
+        who))
+      (material.evidence.resolve who (material.call.candidateAfter who
+        (control.execution.observe (application setup timeouts leaks) who).application.candidates)
+        (ReactiveApplication.ResponseMenu.knownPackets (control.execution.logs who)
+          (control.execution.observe (application setup timeouts leaks) who))) = material.evidence
+      at evidence
+    rw [show material.evidence.resolve who (material.call.candidateAfter who
+        (control.execution.observe (application setup timeouts leaks) who).application.candidates)
+        (ReactiveApplication.ResponseMenu.knownPackets (control.execution.logs who)
+          (control.execution.observe (application setup timeouts leaks) who)) = none
+      from evidenceNone] at evidence
+    exact evidence.symm
 
 end Runtime
 

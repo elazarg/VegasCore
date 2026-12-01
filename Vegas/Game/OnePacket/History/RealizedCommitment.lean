@@ -83,12 +83,6 @@ theorem onePacket_commitment_realized (assessment : setup.intendedModel.Behavior
         (asIfHonestProfile setup timeouts leaks assessment who (some (control.execution.logs who,
           control.execution.observe (application setup timeouts leaks) who))
             (sourceOfValue setup event outputEq value)).toReal := by
-  have rawTrace : ((application setup timeouts leaks).protocol (initialDistribution setup) horizon
-    scheduler).Trace
-      (some control) :=
-    (bounds.onePacketMenu timeouts leaks).toRawTrace (initialDistribution setup) horizon scheduler
-      trace
-  have recalled := (countRecall_history timeouts) leaks rawTrace
   obtain ⟨named, turnNamed, _, packetEvent⟩ :=
     onePacket_content_pos (timeouts := timeouts) assessment trace who response member material sends
       _ positive
@@ -129,58 +123,11 @@ theorem onePacket_commitment_realized (assessment : setup.intendedModel.Behavior
         exact ⟨serial, by rw [show candidate = (who, .prepared serial) from Prod.ext owner slot]⟩
   have capacity := offered_commitment_capacity (timeouts := timeouts) who _ _ response effective
     material sends packet
-  -- No earlier packet of the player commits to the slot, so it is fresh.
-  have correct := verdict.2.1
-  unfold CountCallCorrect at correct
-  rw [callEq, packet] at correct
-  obtain ⟨_, evidenceNone, _, _, unused⟩ := correct
-  have freshState : control.execution.application.candidates.lookup (who, .prepared serial) =
-      .fresh := by
-    refine ((preparedFresh_history (timeouts := timeouts) horizon scheduler rawTrace) who
-      serial).mpr ?_
-    rintro ⟨message, input, sender, committed, call⟩
-    have output : message ∈ (application setup timeouts leaks).outputs (control.execution.logs
-      who) := by
-      rw [← recalled.1 who]
-      exact List.mem_filter.mpr ⟨input, by simp [sender]⟩
-    have earlier := earlierOwnPacket_of_output rawTrace who
-      ((application setup timeouts leaks).packet ((application setup timeouts leaks).submit
-        control.execution.application who material) who (control.execution.network.known who)
-          material) message output
-    rw [← (localEnvelope_eq_of_recall timeouts) leaks control.execution recalled.1
-      recalled.2.1 who material] at earlier
-    exact unused message earlier committed call
+  obtain ⟨freshState, materialEvidence⟩ :=
+    onePacket_commitment_fresh (timeouts := timeouts) trace who response member material sends
+      packet
   have fresh : (control.execution.observe (application setup timeouts leaks)
-    who).application.candidates
-      (.prepared serial) = .fresh := freshState
-  -- The submission carries no evidence and an opening.
-  have materialEvidence : material.evidence = .none := by
-    have normal := ((reactiveNormalization timeouts) leaks).menu_normal
-      (bounds.rawMenu timeouts leaks) who _ _ response effective
-    have materialNormal : material.normalizeReactive who
-        (control.execution.observe (application setup timeouts leaks) who).application
-        (ReactiveApplication.ResponseMenu.knownPackets (control.execution.logs who)
-          (control.execution.observe (application setup timeouts leaks) who)) = material := by
-      have transmitted := congrArg ReactiveApplication.Action.transmission normal
-      rcases response with ⟨transmission⟩
-      change transmission = some material at sends
-      subst sends
-      exact Option.some.inj transmitted
-    have evidence := congrArg WitnessedSubmission.evidence materialNormal
-    change EvidenceRequest.canonical (ReactiveApplication.ResponseMenu.knownPackets
-      (control.execution.logs who) (control.execution.observe (application setup timeouts leaks)
-        who))
-      (material.evidence.resolve who (material.call.candidateAfter who
-        (control.execution.observe (application setup timeouts leaks) who).application.candidates)
-        (ReactiveApplication.ResponseMenu.knownPackets (control.execution.logs who)
-          (control.execution.observe (application setup timeouts leaks) who))) = material.evidence
-      at evidence
-    rw [show material.evidence.resolve who (material.call.candidateAfter who
-        (control.execution.observe (application setup timeouts leaks) who).application.candidates)
-        (ReactiveApplication.ResponseMenu.knownPackets (control.execution.logs who)
-          (control.execution.observe (application setup timeouts leaks) who)) = none
-      from evidenceNone] at evidence
-    exact evidence.symm
+    who).application.candidates (.prepared serial) = .fresh := freshState
   -- The binding result after the response reads the opening.
   rcases material with ⟨⟨sentPacket, opening⟩, sentEvidence⟩
   change sentPacket = _ at packet

@@ -60,26 +60,26 @@ def OwnTurnRecord (profile : BehavioralProfile setup.program)
 
 variable [Fintype Player] (bounds : MessageBounds setup.informationGraph)
 
-/-- **A one-packet submission is at its owner's turn, or the owner owes.** At a
-history of the one-packet game, every transmitting one-packet response of
-`who` names an event at `who`'s turn, or `who` owes a failure at the decoded
-point. -/
-theorem onePacket_submission_atTurn {horizon : Nat}
-    {scheduler : (application setup timeouts leaks).Scheduler} (profile : BehavioralProfile
-      setup.program)
-    {rank remaining : Nat} {who : Player} {execution : (application setup timeouts leaks).Execution}
+variable {bounds} in
+open EventGraph in
+/-- A one-packet submission names the event at its sender's turn, or a completed
+event of the sender for which the sender has no packet on the ledger. -/
+theorem submission_atTurn_or_unsent {horizon remaining : Nat} {who : Player}
+    {scheduler : (application setup timeouts leaks).Scheduler}
+    {execution : (application setup timeouts leaks).Execution}
     (trace : ((application setup timeouts leaks).protocol (initialDistribution setup) horizon
       scheduler).Trace
       (some ⟨remaining, some who, execution⟩))
-    (residual : SourceResidual setup profile rank execution.application.config)
     (action : (application setup timeouts leaks).Action)
     (member : action ∈ bounds.onePacketActions timeouts leaks who (execution.logs who)
       (execution.observe (application setup timeouts leaks) who))
     (event : setup.informationGraph.EventId)
     (submitted : (submittedEvent? timeouts) leaks action = some event) :
     execution.application.publicView.ownTurn? who = some event ∨
-      DecodedHolds (ProtocolState.OwesFailure who setup.program) rank
-        execution.application.config := by
+      (event ∈ execution.application.config.cut.completed ∧
+        setup.informationGraph.actor? event = some who ∧
+        ∀ message ∈ execution.network.ledger, message.sender = who →
+          message.payload.call.event? setup.informationGraph ≠ some event) := by
   let app := application setup timeouts leaks
   rcases ((bounds.mem_onePacketActions timeouts leaks who _ _ action).mp member).2 with
     silent | ⟨material, transmits, permitted⟩
@@ -115,28 +115,21 @@ theorem onePacket_submission_atTurn {horizon : Nat}
     exact (execution.application.config.history_exact predecessor).mp
       (complete predecessor predecessorMember)
   by_cases completed : named ∈ execution.application.config.cut.completed
-  · obtain ⟨recordRank, ⟨recordResidual⟩, record⟩ :=
-      actorRecord_history (timeouts := timeouts) profile horizon scheduler trace
-    have sameRank := recordResidual.checkpoint.ordered.unique residual.checkpoint.ordered
-    subst sameRank
-    rcases record named completed who actor with
-      ⟨message, onLedger, _, messageNamed, messageSender⟩ | owed
-    · exfalso
-      obtain ⟨entry, recorded, material, _transmission, emitted, _packet⟩ :=
-        facts.provenance.ledger message onLedger
-      have recalled : message ∈ app.outputs (execution.logs who) := by
-        exact List.mem_filterMap.mpr ⟨entry, messageSender ▸ recorded, emitted⟩
-      have emitted : message ∈ execution.network.inputs := by
-        rw [← inputRecall who] at recalled
-        exact (List.mem_filter.mp recalled).1
-      have lower : message.id.2 < envelope.id.2 := by
-        have bound := facts.serials.inputs message emitted
-        change message.id.2 < execution.network.nextSerial message.sender at bound
-        rw [messageSender, serialRecall who] at bound
-        exact bound
-      exact first message ⟨recalled, messageSender.trans sender.symm, lower⟩
-        (messageNamed.trans namedEvent.symm)
-    · exact Or.inr owed
+  · refine Or.inr ⟨completed, actor, fun message onLedger messageSender messageNamed => ?_⟩
+    obtain ⟨entry, recorded, material, _transmission, emitted, _packet⟩ :=
+      facts.provenance.ledger message onLedger
+    have recalled : message ∈ app.outputs (execution.logs who) := by
+      exact List.mem_filterMap.mpr ⟨entry, messageSender ▸ recorded, emitted⟩
+    have emitted : message ∈ execution.network.inputs := by
+      rw [← inputRecall who] at recalled
+      exact (List.mem_filter.mp recalled).1
+    have lower : message.id.2 < envelope.id.2 := by
+      have bound := facts.serials.inputs message emitted
+      change message.id.2 < execution.network.nextSerial message.sender at bound
+      rw [messageSender, serialRecall who] at bound
+      exact bound
+    exact first message ⟨recalled, messageSender.trans sender.symm, lower⟩
+      (messageNamed.trans namedEvent.symm)
   · left
     have ready : execution.application.config.cut.Ready named := ⟨completed, issued⟩
     refine PublicView.ownTurn?_of_ownTurn _ who named
@@ -144,6 +137,38 @@ theorem onePacket_submission_atTurn {horizon : Nat}
         fun other otherReady _ => ?_⟩
     exact setup.informationGraph.sequentialize_ready_unique _
       ((execution.application.publicView_eventReady other).mp otherReady) ready
+
+/-- **A one-packet submission is at its owner's turn, or the owner owes.** At a
+history of the one-packet game, every transmitting one-packet response of
+`who` names an event at `who`'s turn, or `who` owes a failure at the decoded
+point. -/
+theorem onePacket_submission_atTurn {horizon : Nat}
+    {scheduler : (application setup timeouts leaks).Scheduler} (profile : BehavioralProfile
+      setup.program)
+    {rank remaining : Nat} {who : Player} {execution : (application setup timeouts leaks).Execution}
+    (trace : ((application setup timeouts leaks).protocol (initialDistribution setup) horizon
+      scheduler).Trace
+      (some ⟨remaining, some who, execution⟩))
+    (residual : SourceResidual setup profile rank execution.application.config)
+    (action : (application setup timeouts leaks).Action)
+    (member : action ∈ bounds.onePacketActions timeouts leaks who (execution.logs who)
+      (execution.observe (application setup timeouts leaks) who))
+    (event : setup.informationGraph.EventId)
+    (submitted : (submittedEvent? timeouts) leaks action = some event) :
+    execution.application.publicView.ownTurn? who = some event ∨
+      DecodedHolds (ProtocolState.OwesFailure who setup.program) rank
+        execution.application.config := by
+  rcases submission_atTurn_or_unsent (timeouts := timeouts) trace action member event submitted with
+    turn | ⟨completed, actor, unsent⟩
+  · exact Or.inl turn
+  · obtain ⟨recordRank, ⟨recordResidual⟩, record⟩ :=
+      actorRecord_history (timeouts := timeouts) profile horizon scheduler trace
+    have sameRank := recordResidual.checkpoint.ordered.unique residual.checkpoint.ordered
+    subst sameRank
+    rcases record event completed who actor with
+      ⟨message, onLedger, _, messageNamed, messageSender⟩ | owed
+    · exact (unsent message onLedger messageSender messageNamed).elim
+    · exact Or.inr owed
 
 /-- **The own-turn record holds along one-packet histories.** At every history
 of the one-packet game, under every scheduler, every own submission of a player

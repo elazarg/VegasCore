@@ -289,9 +289,6 @@ theorem application_image_congr_bind (remaining : Nat)
         (fun next => pendingImage (timeouts := timeouts) event (some ⟨remaining, none, next⟩)) =
       (second.environmentStep (application setup timeouts leaks) (.application command)).map
         (fun next => pendingImage (timeouts := timeouts) event (some ⟨remaining, none, next⟩)) := by
-  have pending := ready.1
-  have pending' : event ∉ second.application.config.cut.completed := fun completed =>
-    pending ((SameOperational.completed same event).mpr completed)
   have ready' : second.application.config.cut.Ready event :=
     (SameOperational.ready (timeouts := timeouts) same event).mp ready
   have views : first.application.publicView = second.application.publicView :=
@@ -307,92 +304,13 @@ theorem application_image_congr_bind (remaining : Nat)
       | some owner => owner ∈ first.application.config.defaulted)
     rw [defaults]
     exact eligible.2
-  have readyIff : ∀ other, first.application.config.cut.Ready other ↔
-      second.application.config.cut.Ready other := SameOperational.ready (timeouts := timeouts) same
-  have stutterBoth : ∀ command,
-      EventGraphRuntime.environmentStep timeouts first.application command =
-        PMF.pure first.application →
-      EventGraphRuntime.environmentStep timeouts second.application command =
-        PMF.pure second.application →
-      (first.environmentStep (application setup timeouts leaks) (.application command)).map
-          (fun next => pendingImage (timeouts := timeouts) event (some ⟨remaining, none, next⟩)) =
-        (second.environmentStep (application setup timeouts leaks) (.application command)).map
-          (fun next => pendingImage (timeouts := timeouts) event (some ⟨remaining, none, next⟩))
-            := by
-    intro command firstStutter secondStutter
-    rw [environmentStep_stutter_image (timeouts := timeouts) remaining first pending command
-      quiescent firstStutter,
-      environmentStep_stutter_image (timeouts := timeouts) remaining second pending' command
-        secondQuiescent secondStutter, same, views]
-  cases command with
-  | advanceClock =>
-      rw [environmentStep_contract_image (timeouts := timeouts) remaining first pending _
-          quiescent (by
-          intro next member
-          simp only [EventGraphRuntime.environmentStep, PMF.mem_support_pure_iff] at member
-          rw [member]),
-        environmentStep_contract_image (timeouts := timeouts) remaining second pending' _
-          secondQuiescent (by
-          intro next member
-          simp only [EventGraphRuntime.environmentStep, PMF.mem_support_pure_iff] at member
-          rw [member])]
-      simp only [EventGraphRuntime.environmentStep, PMF.pure_map]
-      rw [same]
-      have ticked : ({ first.application with clock := first.application.clock + 1 } :
-          EventGraphRuntime.State setup.informationGraph).publicView =
-          ({ second.application with clock := second.application.clock + 1 } :
-            EventGraphRuntime.State setup.informationGraph).publicView := by
-        change ({ first.application.publicView with
-            clock := first.application.publicView.clock + 1 } : PublicView setup.informationGraph) =
-          { second.application.publicView with clock := second.application.publicView.clock + 1 }
-        rw [views]
-      rw [ticked]
-  | executeSample sampled =>
-      by_cases sampledReady : first.application.config.cut.Ready sampled
-      · have sameEvent : sampled = event :=
-          setup.informationGraph.sequentialize_ready_unique _ sampledReady ready
-        subst sameEvent
-        exact stutterBoth _
-          (environmentStep_executeSample_of_nonsample timeouts _ sampled ready
-            (fun _ _ _ _ other => by rw [view] at other; cases other))
-          (environmentStep_executeSample_of_nonsample timeouts _ sampled ready'
-            (fun _ _ _ _ other => by rw [view] at other; cases other))
-      · exact stutterBoth _
-          (environmentStep_executeSample_of_not_ready timeouts _ sampled sampledReady)
-          (environmentStep_executeSample_of_not_ready timeouts _ sampled
-            (fun other => sampledReady ((readyIff sampled).mpr other)))
-  | expire expired =>
-      by_cases expiredReady : first.application.config.cut.Ready expired
-      · have sameEvent : expired = event :=
-          setup.informationGraph.sequentialize_ready_unique _ expiredReady ready
-        subst sameEvent
-        have activations : first.application.activatedAt = second.application.activatedAt :=
-          congrArg PublicView.activatedAt views
-        have clocks : first.application.clock = second.application.clock :=
-          congrArg PublicView.clock views
-        cases activated : first.application.activatedAt expired with
-        | none =>
-            exact stutterBoth _
-              (environmentStep_expire_of_not_activated timeouts _ expired ready activated)
-              (environmentStep_expire_of_not_activated timeouts _ expired ready'
-                (by rw [← activations]; exact activated))
-        | some entered =>
-            by_cases due : timeouts.duration expired ≤ first.application.clock - entered
-            · rw [environmentStep_expire_due_bind_image (timeouts := timeouts) remaining first ready
-                entered activated
-                  due view,
-                environmentStep_expire_due_bind_image (timeouts := timeouts) remaining second ready'
-                  entered
-                  (by rw [← activations]; exact activated) (by rw [← clocks]; exact due) view]
-            · exact stutterBoth _
-                (environmentStep_expire_of_not_due timeouts _ expired ready entered
-                  activated due)
-                (environmentStep_expire_of_not_due timeouts _ expired ready' entered
-                  (by rw [← activations]; exact activated) (by rw [← clocks]; exact due))
-      · exact stutterBoth _
-          (environmentStep_expire_of_not_ready timeouts _ expired expiredReady)
-          (environmentStep_expire_of_not_ready timeouts _ expired
-            (fun other => expiredReady ((readyIff expired).mpr other)))
+  refine application_image_congr_of_dueExpiry remaining first second same ready.1 ready quiescent
+    secondQuiescent (fun _ _ _ _ other => by rw [view] at other; cases other)
+    (fun entered firstActive secondActive firstDue secondDue => ?_) command
+  rw [environmentStep_expire_due_bind_image (timeouts := timeouts) remaining first ready entered
+      firstActive firstDue view,
+    environmentStep_expire_due_bind_image (timeouts := timeouts) remaining second ready' entered
+      secondActive secondDue view]
 
 /-- **Only the owner's commitment is accepted while a binding is ready.** -/
 theorem handle_of_binding_ready (state : EventGraphRuntime.State setup.informationGraph)

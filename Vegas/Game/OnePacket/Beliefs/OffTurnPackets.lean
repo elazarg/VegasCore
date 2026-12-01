@@ -3,7 +3,7 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import Vegas.Game.OnePacket.History.ForcedRegular
-public import Vegas.Game.SourceServiceFacts
+public import Vegas.Game.OnePacket.History.OwnSubmissions
 
 @[expose] public section
 
@@ -26,82 +26,6 @@ variable {Player : Type} [DecidableEq Player] [Fintype Player] {L : IExpr}
   {leaks : MessageNetwork.ObservationRule Player (WitnessedPacket setup.informationGraph)}
   {bounds : MessageBounds setup.informationGraph} {horizon : Nat}
   {scheduler : (application setup timeouts leaks).Scheduler}
-
-/-- A one-packet submission names the event at its sender's turn, or a completed
-event of the sender for which the sender has no packet on the ledger. -/
-private theorem submission_atTurn_or_unsent {remaining : Nat} {who : Player}
-    {execution : (application setup timeouts leaks).Execution}
-    (trace : ((application setup timeouts leaks).protocol (initialDistribution setup) horizon
-      scheduler).Trace
-      (some ⟨remaining, some who, execution⟩))
-    (action : (application setup timeouts leaks).Action)
-    (member : action ∈ bounds.onePacketActions timeouts leaks who (execution.logs who)
-      (execution.observe (application setup timeouts leaks) who))
-    (event : setup.informationGraph.EventId)
-    (submitted : (submittedEvent? timeouts) leaks action = some event) :
-    execution.application.publicView.ownTurn? who = some event ∨
-      (event ∈ execution.application.config.cut.completed ∧
-        setup.informationGraph.actor? event = some who ∧
-        ∀ message ∈ execution.network.ledger, message.sender = who →
-          message.payload.call.event? setup.informationGraph ≠ some event) := by
-  let app := application setup timeouts leaks
-  rcases ((bounds.mem_onePacketActions timeouts leaks who _ _ action).mp member).2 with
-    silent | ⟨material, transmits, permitted⟩
-  · unfold EventGraphRuntime.submittedEvent? at submitted
-    rw [silent] at submitted
-    cases submitted
-  have materialNamed : material.call.packet.event? setup.informationGraph = some event := by
-    unfold EventGraphRuntime.submittedEvent? at submitted
-    rw [transmits] at submitted
-    exact submitted
-  obtain ⟨inputRecall, serialRecall, _⟩ := (countRecall_history timeouts) leaks trace
-  have facts := legalFacts setup leaks horizon scheduler ⟨remaining, some who, execution⟩ trace
-  set envelope := (localEnvelope timeouts) leaks who (execution.logs who)
-    (execution.observe app who) material with envelopeEq
-  obtain ⟨tokenValid, correct, first⟩ := (countPermits_eq_true_iff _ _).mp permitted
-  obtain ⟨named, namedEvent, tokenEq⟩ := (WitnessedPacket.tokenValid_iff _).mp tokenValid
-  have sameEvent : named = event := by
-    have call : envelope.payload.call = material.call.packet := rfl
-    rw [call, materialNamed] at namedEvent
-    exact (Option.some.inj namedEvent).symm
-  subst sameEvent
-  have sender : envelope.sender = who := rfl
-  have actor := correct.actor namedEvent
-  rw [sender] at actor
-  have issued : ∀ predecessor ∈ setup.informationGraph.order.predecessors named,
-      predecessor ∈ execution.application.config.cut.completed := by
-    have token : execution.application.publicView.tokenFor envelope.payload.call =
-        some ⟨named⟩ := tokenEq
-    unfold PublicView.tokenFor at token
-    rw [namedEvent, Option.bind_some] at token
-    obtain ⟨_, complete⟩ := (PublicView.readinessToken?_eq_some_iff _ named ⟨named⟩).mp token
-    intro predecessor predecessorMember
-    exact (execution.application.config.history_exact predecessor).mp
-      (complete predecessor predecessorMember)
-  by_cases completed : named ∈ execution.application.config.cut.completed
-  · refine Or.inr ⟨completed, actor, fun message onLedger messageSender messageNamed => ?_⟩
-    obtain ⟨entry, recorded, material, _transmission, emitted, _packet⟩ :=
-      facts.provenance.ledger message onLedger
-    have recalled : message ∈ app.outputs (execution.logs who) := by
-      exact List.mem_filterMap.mpr ⟨entry, messageSender ▸ recorded, emitted⟩
-    have emitted : message ∈ execution.network.inputs := by
-      rw [← inputRecall who] at recalled
-      exact (List.mem_filter.mp recalled).1
-    have lower : message.id.2 < envelope.id.2 := by
-      have bound := facts.serials.inputs message emitted
-      change message.id.2 < execution.network.nextSerial message.sender at bound
-      rw [messageSender, serialRecall who] at bound
-      exact bound
-    exact first message ⟨recalled, messageSender.trans sender.symm, lower⟩
-      (messageNamed.trans namedEvent.symm)
-  · left
-    have ready : execution.application.config.cut.Ready named := ⟨completed, issued⟩
-    refine PublicView.ownTurn?_of_ownTurn _ who named
-      ⟨(execution.application.publicView_eventReady named).mpr ready, actor,
-        fun other otherReady _ => ?_⟩
-    exact setup.informationGraph.sequentialize_ready_unique _
-      ((execution.application.publicView_eventReady other).mp otherReady) ready
-
 
 private theorem submissions_at_turn_or_defaulted : ∀ {state}
     (_ : (onePacketProtocol setup timeouts leaks bounds horizon scheduler).Trace state)
