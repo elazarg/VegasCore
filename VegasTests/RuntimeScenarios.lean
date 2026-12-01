@@ -2,9 +2,9 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import Vegas.Examples.CoordinationService
-public import Vegas.Examples.OddsEvensService
-public import Vegas.Examples.OddsEvensLedgerClient
+public import Vegas.Examples.Coordination.Service
+public import Vegas.Examples.OddsEvens.Service
+public import Vegas.Examples.OddsEvens.LedgerClient
 public import Vegas.Pending.ReactiveOpeningConformance
 public import Vegas.Game.NativeExitContinuation
 public import Vegas.Pending.ReactiveCountVerdict

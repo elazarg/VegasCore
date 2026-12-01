@@ -63,8 +63,8 @@ payment examples (904 lines). Check whether each proof duplicates a live
 theorem, validates a distinct result, or belongs to an active branch.
 [Asynchronous choice](https://github.com/elazarg/VegasCore/blob/79a703e54ae3a9e3f0b5ea73d7c36b8e8c37aa61/Vegas/Game/AsyncDeviationChoice.lean) ·
 [Reveal closure](https://github.com/elazarg/VegasCore/blob/79a703e54ae3a9e3f0b5ea73d7c36b8e8c37aa61/Vegas/Game/RevealClosureSimulation.lean) ·
-[Odds–Evens posterior](../Vegas/Examples/OddsEvensClientPosterior.lean) ·
-[Native program payments](../Vegas/Examples/ProgramPaymentsRuntime.lean).
+[Odds–Evens posterior](../Vegas/Examples/OddsEvens/ClientPosterior.lean) ·
+[Native program payments](../Vegas/Examples/ProgramPayments/Runtime.lean).
 
 For each candidate, delete superseded code and its imports, keep it with a
 specific documented consumer or purpose, or move research-only material out
@@ -147,8 +147,8 @@ namespaces. Put shared runtime and incentive arguments in the owning library
 and keep instance-specific programs, scheduler parameters, and payoff
 calculations with their examples. For the native late-opening result, use the
 already checked generic belief and ancestry results in the existing proof.
-[Odds–Evens](../Vegas/Examples/OddsEvensSetup.lean) ·
-[Native late opening](../Vegas/Examples/LateOpeningLedgerSeparation.lean) ·
+[Odds–Evens](../Vegas/Examples/OddsEvens/Setup.lean) ·
+[Native late opening](../Vegas/Examples/LateOpeningLedger/Separation.lean) ·
 [Cross-site beliefs](../GameTheoryExtensions/Analysis/Protocol/CrossSiteBeliefs.lean).
 
 **Done when** each retained example family has one entry module and a
@@ -182,7 +182,7 @@ reproducible build-time regression before closing the phase.
 | Sequential compilation and client play | One-packet completion and audit lifting with equality of normalized initialized history laws. [Compiler guide](semantic-client-compiler.md) |
 | Initial-draw-dependent utility and exit | Initial-state recovery and the comparison after subtracting the exit utility. [Initial-draw exit](../Vegas/Game/InitialDrawExit.lean) |
 | Fair Odds–Evens at zero deposit | The security-law selector instantiated with the fair profile and native payoff bounds. [Selector](../GameTheoryExtensions/Analysis/Protocol/SecurityProfileSelection.lean) |
-| Native late-opening separation | The checked typed-law obstruction and its generic cross-site Bayes interface. [Native proof](../Vegas/Examples/LateOpeningLedgerSeparation.lean) |
+| Native late-opening separation | The checked typed-law obstruction and its generic cross-site Bayes interface. [Native proof](../Vegas/Examples/LateOpeningLedger/Separation.lean) |
 
 ## Branches and checkpoints
 

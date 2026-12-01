@@ -74,20 +74,20 @@ there is no public initial input. Conditioning on the common bit gives two
 deterministic priors. Each player recovers the bit from its private ledger store
 after arbitrary legal traffic. The periodic service uses full pending observation
 and the same funded audit for both components.
-[Source prior](../Vegas/Examples/CorrelatedInitialBits.lean) ·
-[Ledger reader](../Vegas/Examples/CorrelatedInitialBitsLedger.lean) ·
-[Periodic service](../Vegas/Examples/CorrelatedInitialBitsService.lean)
+[Source prior](../Vegas/Examples/CorrelatedInitialBits/Model.lean) ·
+[Ledger reader](../Vegas/Examples/CorrelatedInitialBits/Ledger.lean) ·
+[Periodic service](../Vegas/Examples/CorrelatedInitialBits/Service.lean)
 
 The example proves existence of an intended sequential equilibrium and realizes
 every supplied intended sequential equilibrium on that periodic service with its
 exact joint configuration and settled-payoff law.
-[Correlated-bit equilibrium](../Vegas/Examples/CorrelatedInitialBitsEquilibrium.lean)
+[Correlated-bit equilibrium](../Vegas/Examples/CorrelatedInitialBits/Equilibrium.lean)
 
 On a legal one-packet history the first owner passes and receives another turn
 for the same binding. The instance also fails independence given every signal
 determined by the public initial cells. Thus neither alternative of
 `SequentialPriorCondition` covers this game and service.
-[Repeated opportunity](../Vegas/Examples/CorrelatedInitialBitsRetry.lean)
+[Repeated opportunity](../Vegas/Examples/CorrelatedInitialBits/Retry.lean)
 
 ## Where the component compiler uses independence
 

@@ -10,7 +10,7 @@ The client uses contract state, ledger packets and receipts, its private game
 values, and its own submission history. Its callback applies the ledger
 projection to explicit leaked-message fields. Other players may deviate. This
 is the deployment target for the
-[explicit Odds–Evens client](../Vegas/Examples/OddsEvensLedgerClient.lean).
+[explicit Odds–Evens client](../Vegas/Examples/OddsEvens/LedgerClient.lean).
 
 ## What the honest client must remember
 
@@ -87,7 +87,7 @@ these choices exactly when `p = 1/2`. An authentic opening fixes `p` to zero or
 one and makes the opposite bit optimal. In the intended fair game, hiding the
 first bit supplies the unbiased posterior. At unusual ledger histories,
 absence of a matching certificate alone does not prove an unbiased posterior.
-The [ledger evidence theorem](../Vegas/Examples/OddsEvensClientPosterior.lean)
+The [ledger evidence theorem](../Vegas/Examples/OddsEvens/ClientPosterior.lean)
 shows that a matching read determines the stored bit on every initialized
 service history. At any Odd decision site with such a read, the posterior
 on the stored commitment is a point mass for every assessment, including
@@ -97,14 +97,14 @@ commitment. The two fixed-bit runs have identical distributions of Odd’s
 whole observation and recall, and each stores its prescribed bit. Mixing
 these runs with a fair coin leaves the bit fair conditional on every
 positive-probability observation at that stop.
-The [first ready callback theorem](../Vegas/Examples/OddsEvensReadyCommitment.lean)
+The [first ready callback theorem](../Vegas/Examples/OddsEvens/ReadyCommitment.lean)
 identifies the decision in the initialized periodic run of the handwritten clients.
 The selected command activates Odd with its second commitment ready. Every
 previous Odd callback selected no turn. Conditioning on any supported full
 view and recall after activation and before Odd responds gives probability
 one half to each of Even’s two successful commitment values.
 More generally, fix the distribution of Even’s publication across Odd’s
-choices and allow Even to fail. The [payoff criterion](../Vegas/Examples/OddsEvensCommitmentPayoff.lean)
+choices and allow Even to fail. The [payoff criterion](../Vegas/Examples/OddsEvens/CommitmentPayoff.lean)
 shows that a fair coin maximizes Odd’s base payoff over every randomized
 successful commitment exactly when the probabilities of successful true and
 successful false are equal. Failure pays Odd 200 for either choice. This also
@@ -136,7 +136,7 @@ For Odds–Evens, every supported client response belongs to the concrete
 bounded menu at every legal decision compatible with that player's own prior
 responses. Choosing silence after an incompatible own response gives a total
 admissible policy. Both statements allow opponents to deviate within the menu.
-See the [client admissibility proofs](../Vegas/Examples/OddsEvensClientAdmissibility.lean).
+See the [client admissibility proofs](../Vegas/Examples/OddsEvens/ClientAdmissibility.lean).
 
 The desired compiler interface supplies an explicit client for each intended
 equilibrium, and a consistent sequential-equilibrium assessment agreeing with
@@ -169,28 +169,28 @@ recipient commits, even when the ledger has not yet disclosed it. The
 protected-inclusion premise covers permitted traffic, so it does not by itself
 force a forbidden revealing packet onto the ledger before that decision.
 
-The [executable Odds–Evens decision](../Vegas/Examples/OddsEvensExecutableClient.lean)
+The [executable Odds–Evens decision](../Vegas/Examples/OddsEvens/ExecutableClient.lean)
 takes a decoded turn, an optional authenticated bit and a coin. Feeding it a
 fair coin and encoding its decision gives exactly the candidate’s packet law
-at every callback and recall. An [executable raw decoder](../Vegas/Examples/OddsEvensClientInput.lean)
+at every callback and recall. An [executable raw decoder](../Vegas/Examples/OddsEvens/ClientInput.lean)
 reads these inputs from the actual typed callback and own recall, with
 pointwise equality to the model decoder on every input. For the allocator, a
 [bounded search](../Vegas/Pending/BoundedCanonicalSlot.lean) using a player's
 recall length agrees with the canonical slot at every initialized service
-history. The [executable callback](../Vegas/Examples/OddsEvensClientOutput.lean)
+history. The [executable callback](../Vegas/Examples/OddsEvens/ClientOutput.lean)
 returns the complete raw packet action from the typed view, own recall and a
 coin. This includes forwarding an available opening certificate and remaining
 silent after an earlier submission. Its fair-coin distribution equals the
 prescribed action distribution at every initialized history.
 
-The [execution theorem](../Vegas/Examples/OddsEvensClientExecution.lean) allows
+The [execution theorem](../Vegas/Examples/OddsEvens/ClientExecution.lean) allows
 either or both players to install this callback. For every scheduler, number
 of rounds and choice of the remaining players’ policies, the complete
 execution distribution agrees with the corresponding run of the prescribed
 clients. This includes packets, receipts, private recall and the application
 state at intermediate rounds.
 
-When both handwritten clients are used, [the honest-prefix theorem](../Vegas/Examples/OddsEvensHonestCommitment.lean)
+When both handwritten clients are used, [the honest-prefix theorem](../Vegas/Examples/OddsEvens/HonestCommitment.lean)
 shows that the ledger contains no matching certificate before the second
 commitment finishes, for any scheduler. At Odd’s unsent commitment the
 candidate therefore uses a fair coin. Sequential rationality,

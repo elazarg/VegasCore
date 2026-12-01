@@ -32,7 +32,7 @@ theorems for ideal authenticated commitment interfaces and specified services.
 They do not themselves implement signatures, cryptography or an EVM backend.
 
 The [open-problems guide](docs/sequential-se-open-problems.md) states the exact
-boundaries and the next questions. The [two-player instance](Vegas/Examples/OddsEvensService.lean)
+boundaries and the next questions. The [two-player instance](Vegas/Examples/OddsEvens/Service.lean)
 uses the [shared periodic service](Vegas/Pending/PeriodicServiceCompletion.lean), whose
 clock, opportunity, receipt and completion proofs exercise actual runtime
 service premises.
@@ -42,19 +42,19 @@ positive latency with imperfect evidence capture and delivery on the same
 forced-exit runtime. Its fair source equilibrium, exact joint law, expected
 payoff of 100 per player, and funding scope are checked.
 
-The [concurrent Odds–Evens application](Vegas/Examples/OddsEvensConcurrentNative.lean)
+The [concurrent Odds–Evens application](Vegas/Examples/OddsEvens/ConcurrentNative.lean)
 uses the combined binding/reveal relaxation, full pending observation and the
 same periodic builder. Its compiled clients preserve fair Nash play and the
 complete configuration/payoff law against arbitrary native policies.
-The [bounded private-values auction](Vegas/Examples/BoundedPrivateValueAuctionSequential.lean)
+The [bounded private-values auction](Vegas/Examples/Auction/BoundedPrivateValueAuctionSequential.lean)
 has a truthful intended sequential equilibrium for every prior. Its
-[concrete ledger compilation](Vegas/Examples/BoundedAuctionService.lean) uses
+[concrete ledger compilation](Vegas/Examples/Auction/BoundedAuctionService.lean) uses
 independent uniform values, full pending observation for players and a funded
 finite raw interface, preserving the full law and expected utility 8/7 per bidder.
 Its [periodic builder](Vegas/Pending/PeriodicServiceDelivery.lean) processes the
 packets delivered at each block cutoff. The calendar schedules client wake-ups
 separately from inclusion. A
-[fixed public builder](Vegas/Examples/BoundedAuctionRoster.lean) gives each ready
+[fixed public builder](Vegas/Examples/Auction/BoundedAuctionRoster.lean) gives each ready
 event a single submission opportunity and realizes truthful play for every joint
 valuation prior.
 

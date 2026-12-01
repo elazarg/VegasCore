@@ -5,7 +5,7 @@ module
 public import Vegas.Pending.ReactiveRuntime
 public import Interaction.ReactiveMessageReadout
 public import Interaction.ReactiveLedgerPolicy
-public import Vegas.Examples.PrivateValueAuction
+public import Vegas.Examples.Auction.PrivateValueAuction
 public import Vegas.Compile.EventGraphAssembly
 public import GameTheory.Math.Probability.Uniform
 public import GameTheory.Math.Probability.FiniteUniform

@@ -2,8 +2,8 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import Vegas.Examples.CoordinationService
-public import Vegas.Examples.OddsEvensSilentDefault
+public import Vegas.Examples.Coordination.Service
+public import Vegas.Examples.OddsEvens.SilentDefault
 
 @[expose] public section
 

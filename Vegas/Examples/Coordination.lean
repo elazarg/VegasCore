@@ -1,0 +1,6 @@
+module
+
+/- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
+
+public import Vegas.Examples.Coordination.Disclosure
+public import Vegas.Examples.Coordination.Service

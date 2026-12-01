@@ -110,7 +110,7 @@ The actual [periodic service](../Vegas/Pending/PeriodicServiceCompletion.lean)
 supplies the raw-history contract for any graph with two players and at most
 four owned events, under arbitrary dependencies, input laws and pending
 observations. It uses deadlines six, reaction bounds three and inclusion bounds
-two. [OddsEvensService](../Vegas/Examples/OddsEvensService.lean) specializes this
+two. [OddsEvensService](../Vegas/Examples/OddsEvens/Service.lean) specializes this
 shared service to the source-ordered game and its empty pending observations.
 [PeriodicServiceDelivery](../Vegas/Pending/PeriodicServiceDelivery.lean)
 implements the calendar using a builder queue delivered at the clock advance.
@@ -134,7 +134,7 @@ rejected calls and their receipt and state effects.
 recipient archive from the emission trace and supplies a clock-dependent
 activation branch. [Ledger delivery](../Vegas/Pending/TimedDelivery.lean)
 relates these local views to readiness credentials and sender count reports.
-The [Odds–Evens instance](../Vegas/Examples/OddsEvensTimedDelivery.lean) checks
+The [Odds–Evens instance](../Vegas/Examples/OddsEvens/TimedDelivery.lean) checks
 the opening barrier on arbitrary legal raw prefixes.
 The pending observation rule reads an
 [observation context](../Interaction/MessageNetwork.lean): the pending pool,
@@ -300,7 +300,7 @@ compare actual bounded clients with source and canonical graph execution.
 The [operational refinement](../Vegas/Pending/GraphRefinement.lean) covers
 arbitrary raw responses and schedulers, with completion conditional on service.
 
-The [Odds–Evens raw instance](../Vegas/Examples/OddsEvensRawEquilibrium.lean)
+The [Odds–Evens raw instance](../Vegas/Examples/OddsEvens/RawEquilibrium.lean)
 consumes the forced-exit theorem and the
 [imperfect-evidence adapter](../Vegas/Pending/ThinnedCountCollection.lean).
 The [instance guide](sequential-se-instances.md) describes their exact scope.
@@ -372,27 +372,38 @@ these interfaces with the source specification.
 
 ## Standalone checked consumers
 
+The [example index](../Vegas/Examples.lean) exposes entry modules for
+[Odds–Evens](../Vegas/Examples/OddsEvens.lean),
+[coordination](../Vegas/Examples/Coordination.lean),
+[correlated initial bits](../Vegas/Examples/CorrelatedInitialBits.lean),
+[late opening](../Vegas/Examples/LateOpeningLedger.lean),
+[auctions](../Vegas/Examples/Auction.lean), and
+[native payments](../Vegas/Examples/ProgramPayments.lean).
+The venue and Odds–Evens examples share the two-binding source graph,
+periodic service and compiler interfaces. Their individual utilities and
+source equilibrium arguments supply the game-specific parts.
+
 The test and example umbrellas are deliberate build roots. A standalone module's
 checked assertions consume the production APIs even when no other module imports
 its declarations. These standalone examples each protect a concrete behavior:
 
 | Example | Checked behavior |
 | --- | --- |
-| [BoundedPaymentAuction](../Vegas/Examples/BoundedPaymentAuction.lean) | Executable bounded-auction transfers retain a profitable conditional-withholding misreport, so truth telling is not dominant for any integer withholding charge. |
-| [BoundedPrivateValueAuctionSequential](../Vegas/Examples/BoundedPrivateValueAuctionSequential.lean) | Truthful bidding has a consistent intended sequential equilibrium and exact full configuration/payoff law for every prior over bounded private values. |
-| [BoundedAuctionRoster](../Vegas/Examples/BoundedAuctionRoster.lean) | One fixed public single-opportunity builder realizes the truthful sequential equilibrium and exact joint configuration/surplus law under every joint valuation prior. |
-| [BoundedAuctionService](../Vegas/Examples/BoundedAuctionService.lean) | One concrete compiled auction assessment retains sequential equilibrium, source-decision fidelity, clean raw and physical play, actual cash and expected utility 8/7 under full pending observation. |
+| [BoundedPaymentAuction](../Vegas/Examples/Auction/BoundedPaymentAuction.lean) | Executable bounded-auction transfers retain a profitable conditional-withholding misreport, so truth telling is not dominant for any integer withholding charge. |
+| [BoundedPrivateValueAuctionSequential](../Vegas/Examples/Auction/BoundedPrivateValueAuctionSequential.lean) | Truthful bidding has a consistent intended sequential equilibrium and exact full configuration/payoff law for every prior over bounded private values. |
+| [BoundedAuctionRoster](../Vegas/Examples/Auction/BoundedAuctionRoster.lean) | One fixed public single-opportunity builder realizes the truthful sequential equilibrium and exact joint configuration/surplus law under every joint valuation prior. |
+| [BoundedAuctionService](../Vegas/Examples/Auction/BoundedAuctionService.lean) | One concrete compiled auction assessment retains sequential equilibrium, source-decision fidelity, clean raw and physical play, actual cash and expected utility 8/7 under full pending observation. |
 | [CommitTimingInformationSource](../Vegas/Examples/CommitTimingInformationSource.lean) | Alice's honest expected value is one half because her first commitment cannot observe Bob's retained private bit. |
 | [ConcurrentRevealOrderDistribution](../Vegas/Examples/ConcurrentRevealOrderDistribution.lean) | The actual raw callbacks at independent reveals yield different terminal store laws under two reveal orders. |
-| [OddsEvensConcurrentNative](../Vegas/Examples/OddsEvensConcurrentNative.lean) | Actual concurrent bindings and reveals preserve the compiled fair Nash equilibrium and full configuration/payoff law under a checked periodic builder and full pending observation. |
-| [CorrelatedInitialBitsInformation](../Vegas/Examples/CorrelatedInitialBitsInformation.lean) | Actual private views identify the shared-bit component of an information fiber and support the conditional Bayes-belief transport. |
-| [CorrelatedInitialBitsEquilibrium](../Vegas/Examples/CorrelatedInitialBitsEquilibrium.lean) | Existence of intended sequential equilibrium and preservation of every supplied equilibrium on the periodic ledger with a common private bit. |
+| [OddsEvensConcurrentNative](../Vegas/Examples/OddsEvens/ConcurrentNative.lean) | Actual concurrent bindings and reveals preserve the compiled fair Nash equilibrium and full configuration/payoff law under a checked periodic builder and full pending observation. |
+| [CorrelatedInitialBitsInformation](../Vegas/Examples/CorrelatedInitialBits/Information.lean) | Actual private views identify the shared-bit component of an information fiber and support the conditional Bayes-belief transport. |
+| [CorrelatedInitialBitsEquilibrium](../Vegas/Examples/CorrelatedInitialBits/Equilibrium.lean) | Existence of intended sequential equilibrium and preservation of every supplied equilibrium on the periodic ledger with a common private bit. |
 | [LateLeak.CalibratedPenaltyPreservation](../Vegas/Examples/LateLeak/CalibratedPenaltyPreservation.lean) | The finite late-leak game admits a preserving sequential equilibrium under the calibrated cost bounds, including a forfeit-only construction. |
 | [LateLeak.ObservableOutcomeSeparation](../Vegas/Examples/LateLeak/ObservableOutcomeSeparation.lean) | Profitable deferral creates a positive total-variation gap in the observable result law of the finite late-leak game. |
 | [LateLeak.SettleLatePreservation](../Vegas/Examples/LateLeak/SettleLatePreservation.lean) | A sufficiently high inclusion probability prevents preservation in the finite settle-late game despite arbitrary prescribed forfeit and charge margins. |
-| [LateOpeningRuntimeSourceContinuation](../Vegas/Examples/LateOpeningRuntimeSourceContinuation.lean) | The intended source continuation draws Bob's answer from his policy at the observed bit and retains the single private initial draw in its terminal law. |
-| [ProgramPaymentsNativeRepresentation](../Vegas/Examples/ProgramPaymentsNativeRepresentation.lean) | Equal graph configurations can have different native handle observations and acceptance behavior; the actual execution cannot factor through graph configuration alone. |
-| [ProgramPaymentsRuntime](../Vegas/Examples/ProgramPaymentsRuntime.lean) | The concrete bounded runtime has the specified Nash choices and exact joint typed-state, default-history and cash settlement law. |
+| [LateOpeningRuntimeSourceContinuation](../Vegas/Examples/LateOpeningLedger/SourceContinuation.lean) | The intended source continuation draws Bob's answer from his policy at the observed bit and retains the single private initial draw in its terminal law. |
+| [ProgramPaymentsNativeRepresentation](../Vegas/Examples/ProgramPayments/NativeRepresentation.lean) | Equal graph configurations can have different native handle observations and acceptance behavior; the actual execution cannot factor through graph configuration alone. |
+| [ProgramPaymentsRuntime](../Vegas/Examples/ProgramPayments/Runtime.lean) | The concrete bounded runtime has the specified Nash choices and exact joint typed-state, default-history and cash settlement law. |
 
 The separate Lean-native validator parses and elaborates Paper in an isolated import
 driver. It checks proof-valued declarations, ordinary command scope, and actual

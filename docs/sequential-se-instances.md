@@ -2,20 +2,20 @@
 
 ## Odds–Evens
 
-The source has two Boolean commitments followed by two reveals. [The setup](../Vegas/Examples/OddsEvensSetup.lean)
+The source has two Boolean commitments followed by two reveals. [The setup](../Vegas/Examples/OddsEvens/Setup.lean)
 computes the paper's five settlement cases: matching bits pay (126,74), differing
 bits pay (74,126), one failed reveal pays (0,200) or (200,0), and two failures pay
 (0,0). Utilities are the declared payouts; initial stake deductions, execution
 fees and actual asset transfer are separate refinements.
 
-[The fair source assessment](../Vegas/Examples/OddsEvensFairProfile.lean) chooses
+[The fair source assessment](../Vegas/Examples/OddsEvens/FairProfile.lean) chooses
 independent uniform bits and performs the intended reveals. Its actual source
 information sets, consistent Bayes beliefs and sequential rationality are
-checked in [the value proof](../Vegas/Examples/OddsEvensFairValue.lean). Every
+checked in [the value proof](../Vegas/Examples/OddsEvens/FairValue.lean). Every
 unilateral intended policy has expected payout 100 against the fair opponent.
-[The law proof](../Vegas/Examples/OddsEvensFairDistribution.lean) identifies the complete
+[The law proof](../Vegas/Examples/OddsEvens/FairDistribution.lean) identifies the complete
 typed terminal/payoff distribution and derives expected payout 100 for each
-player. [The full-source extension](../Vegas/Examples/OddsEvensFullSource.lean) supplies
+player. [The full-source extension](../Vegas/Examples/OddsEvens/FullSource.lean) supplies
 a sequential equilibrium of the ordinary source menus, where failed commitments
 and withheld reveals are legal, with the same joint law. It uses the existing
 zero payout for an owner whose reveal fails, without an added forfeit. It
@@ -23,7 +23,7 @@ establishes existence of this extension, not preservation of every full-source S
 
 ## Actual service
 
-[The service](../Vegas/Examples/OddsEvensService.lean) runs the ordinary
+[The service](../Vegas/Examples/OddsEvens/Service.lean) runs the ordinary
 forced-exit application. Public omission or failed publication permanently
 excludes its owner. Each event has duration six, with reaction and inclusion
 bounds three and two.
@@ -67,7 +67,7 @@ for either Odds–Evens player. The corresponding minimum for the venue game is
 player also has a raw history in which only its opening succeeds and it earns
 the entire survivor payment, 200 or 20 respectively. The fair Odds–Evens raw
 equilibrium itself exists at deposit zero. [Exact funding minima](../Vegas/Examples/TwoBindingFunding.lean)
-and [fair zero-deposit equilibrium](../Vegas/Examples/OddsEvensZeroDeposit.lean).
+and [fair zero-deposit equilibrium](../Vegas/Examples/OddsEvens/ZeroDeposit.lean).
 
 Capture remains an evidence-service model; it is not derived from a real
 network or identified with the ledger. Malformed authenticated traffic may
@@ -76,7 +76,7 @@ question in the [open-problems guide](sequential-se-open-problems.md) remains.
 
 ## End-to-end scope
 
-[The raw equilibrium](../Vegas/Examples/OddsEvensRawEquilibrium.lean)
+[The raw equilibrium](../Vegas/Examples/OddsEvens/RawEquilibrium.lean)
 combines the source assessment, actual service and imperfect audit funding.
 Every intended source SE has a raw-runtime SE preserving its readout/payoff
 joint law, with nobody excluded or charged on the supported paths. The runtime
@@ -91,23 +91,23 @@ hypotheses require their own argument.
 
 ## Bounded private-values auction
 
-The [auction](../Vegas/Examples/BoundedPrivateValueAuction.lean) stores values
+The [auction](../Vegas/Examples/Auction/BoundedPrivateValueAuction.lean) stores values
 from zero through six in owner-private initial cells and computes second-price
 cash receipts, with ties favoring Alice and a six-unit failure charge.
-Its [truthful intended assessment](../Vegas/Examples/BoundedPrivateValueAuctionSequential.lean)
+Its [truthful intended assessment](../Vegas/Examples/Auction/BoundedPrivateValueAuctionSequential.lean)
 is a sequential equilibrium for every joint prior over those values.
 On any timely single-opportunity service satisfying the auction's finite branching
 and funded audit conditions, the raw equilibrium preserves the joint law of the
 truthful terminal configuration and bidder surpluses under that same prior.
 
-One [explicit public builder](../Vegas/Examples/BoundedAuctionRoster.lean) works
+One [explicit public builder](../Vegas/Examples/Auction/BoundedAuctionRoster.lean) works
 for every joint prior. Its 22-command calendar offers the owner of each ready
 event a single turn. A block whose tagged event is obsolete offers no turn.
 Protected inclusion costs zero clock ticks, all pending envelopes are visible,
 and deposits of 48 fund the audit. The compiled truthful assessment preserves
 the joint law of terminal configurations and bidder surpluses.
 
-The [periodic ledger instance](../Vegas/Examples/BoundedAuctionService.lean)
+The [periodic ledger instance](../Vegas/Examples/Auction/BoundedAuctionService.lean)
 specializes to independent uniform values and exposes every fresh foreign
 pending message. It uses the shared periodic service, exit utility minus six,
 and deposits of 48. After half-rate batch capture the
@@ -123,7 +123,7 @@ expected utility is 8/7. Adding 100 to all terminal utilities, including each
 bidder's exit utility, preserves the deposit of 48. The guaranteed expected
 charge is 12. Measuring the spread against an interval required to contain
 zero and the shifted exit utility of 94 would incorrectly rule out this
-certificate. [Shifted auction](../Vegas/Examples/BoundedAuctionService.lean)
+certificate. [Shifted auction](../Vegas/Examples/Auction/BoundedAuctionService.lean)
 
 Useful refinements are an operational evidence-capture producer, a more
 selective service satisfying the same all-history contract, and selective
@@ -138,13 +138,13 @@ instruction pays one for a failed publication and zero for success. The standard
 per-failed-reveal forfeit makes opening optimal against every randomized source
 policy exactly when the forfeit is at least one.
 
-[The venue game](../Vegas/Examples/CoordinationService.lean) uses the same two
+[The venue game](../Vegas/Examples/Coordination/Service.lean) uses the same two
 Boolean bindings as Odds–Evens with the public payouts of [Coordination.vg](https://github.com/elazarg/vegas/blob/fc688a6/examples/Coordination.vg).
 Alice chooses opera with probability 5/6 and Bob with probability 1/6.
 This fully mixed intended assessment is sequential. Either lone survivor
 receives 20. Quarter coverage and deposits of 80 fund the periodic ledger.
 
-In [the two-stage disclosure game](../Vegas/Examples/CoordinationDisclosure.lean)
+In [the two-stage disclosure game](../Vegas/Examples/Coordination/Disclosure.lean)
 the receiver sees silence or a certificate for the bound venue. Ignoring
 certificates supports the silent mixed Nash profile at zero charge. A receiver
 who sees certified opera earns four by matching and one by playing the other
@@ -165,9 +165,9 @@ open. The native game includes locked bindings, exits and further callbacks.
 [Initialized certificate](https://github.com/elazarg/VegasCore/blob/e160837e210a4d10bf514b8d4a46cacd6cef57b9/Vegas/Examples/CoordinationCertifiedBinding.lean)
 and [native incentive bound](https://github.com/elazarg/VegasCore/blob/e160837e210a4d10bf514b8d4a46cacd6cef57b9/Vegas/Examples/CoordinationDisclosureIncentive.lean).
 
-[Unaudited Odds–Evens](../Vegas/Examples/OddsEvensUnaudited.lean) has a one-packet
+[Unaudited Odds–Evens](../Vegas/Examples/OddsEvens/Unaudited.lean) has a one-packet
 sequential equilibrium realizing the exact fair joint law. The [first-turn physical
-clients](../Vegas/Examples/OddsEvensUnauditedNash.lean) realize that same law at
+clients](../Vegas/Examples/OddsEvens/UnauditedNash.lean) realize that same law at
 zero deposit and are Nash against every physical packet policy. The proof uses
 [unaudited Nash preservation under zero exit](../Vegas/Game/UnauditedIntendedNash.lean).
 A private fair binding followed by disclosure secures 100 against every source
@@ -177,16 +177,16 @@ original two-slot raw menu. Total settlement is at most 200. Thus **every**
 zero-deposit raw Nash or sequential equilibrium gives each player 100 in
 expectation and distributes all 200 on every supported terminal history.
 Joint silence is feasible and pays zero to both, so joint default is excluded
-by incentives. [Source security](../Vegas/Examples/OddsEvensSecurity.lean),
-[raw equilibrium value](../Vegas/Examples/OddsEvensLedgerValue.lean), and
-[reachable settlements](../Vegas/Examples/OddsEvensSilentDefault.lean).
+by incentives. [Source security](../Vegas/Examples/OddsEvens/Security.lean),
+[raw equilibrium value](../Vegas/Examples/OddsEvens/LedgerValue.lean), and
+[reachable settlements](../Vegas/Examples/OddsEvens/SilentDefault.lean).
 
 Some zero-deposit raw sequential equilibrium has exactly the initialized
 ledger history law of the fair first-turn clients. Both openings succeed and
 each of the four ordered bit pairs has probability one quarter. The result
 retains the complete typed source configuration jointly with both payments.
 The probabilities of $(126,74)$ and $(74,126)$ are each one half.
-[Fair raw sequential equilibrium](../Vegas/Examples/OddsEvensZeroDeposit.lean).
+[Fair raw sequential equilibrium](../Vegas/Examples/OddsEvens/ZeroDeposit.lean).
 
 The selection argument applies to any finite-history two-player game with
 decision recall in which two given strategies each secure their player's share
@@ -230,7 +230,7 @@ fit two rounds. In Odds–Evens a binding-to-reveal edge also rules out one
 round, so the exact depths are four and two. The count measures precedence;
 builder deadlines, inclusion delays and block times require service parameters.
 [General round bounds](../Vegas/EventGraph/DependencyRounds.lean) and
-[concrete depths](../Vegas/Examples/OddsEvensRounds.lean)
+[concrete depths](../Vegas/Examples/OddsEvens/Rounds.lean)
 
 To measure the proof development, run `scripts/proof-inventory.py` and follow
 the transitive imports of `Paper` in the generated module inventory. In the `Vegas.*` modules

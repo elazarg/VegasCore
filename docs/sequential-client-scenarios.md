@@ -57,7 +57,7 @@ certificate for a different candidate supplies different information.
 
 ## A diagnostic ledger-reading policy
 
-[The client](../Vegas/Examples/OddsEvensLedgerClient.lean) sends each ordinary
+[The client](../Vegas/Examples/OddsEvens/LedgerClient.lean) sends each ordinary
 packet once, requests its valid opening when ready, continues after the
 opponent's exclusion, and stops after its own exclusion. At Odd's commitment it
 reads authentic ledger certificates for Even's accepted handle. A matching

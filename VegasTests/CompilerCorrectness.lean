@@ -4,7 +4,7 @@ module
 
 public import Vegas.Game.CompilerCorrectness
 public import Vegas.Game.SourceProtocolNash
-public import Vegas.Examples.ProgramPaymentsRuntimeService
+public import Vegas.Examples.ProgramPayments.RuntimeService
 
 @[expose] public section
 

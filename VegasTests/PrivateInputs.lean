@@ -4,7 +4,7 @@ module
 
 public import Vegas.Source.PrivateInputs
 public import Vegas.Pending.EventApplication
-public import Vegas.Examples.PrivateValueAuction
+public import Vegas.Examples.Auction.PrivateValueAuction
 public import Vegas.Compile.EventGraphAssembly
 
 @[expose] public section

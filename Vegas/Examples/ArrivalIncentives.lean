@@ -2,7 +2,7 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import Vegas.Examples.OddsEvensTimedDelivery
+public import Vegas.Examples.OddsEvens.TimedDelivery
 public import GameTheory.Core.Equilibrium
 public import GameTheoryExtensions.Analysis.Protocol.OutcomeImplementation
 public import GameTheoryExtensions.Analysis.SignalRefinement
