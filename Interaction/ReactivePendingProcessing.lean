@@ -20,6 +20,12 @@ def pendingHeadCommand (view : app.EnvironmentView) : app.Command :=
   | none => .wait
   | some message => .include message.id
 
+/-- Queue processing never schedules a player callback. -/
+@[simp] theorem pendingHeadCommand_actor (view : app.EnvironmentView) :
+    (app.pendingHeadCommand view).actor? app = none := by
+  unfold pendingHeadCommand
+  split <;> rfl
+
 /-- One physical queue-processing step, including its scheduler recall. -/
 def processPendingHead (execution : app.Execution) : app.Execution :=
   let command := app.pendingHeadCommand (execution.observeEnvironment app)

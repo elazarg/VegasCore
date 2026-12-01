@@ -118,6 +118,18 @@ The builder processes the delivered queue in order during the next block.
 Client wake-ups depend only on the calendar. The proof transfers the periodic
 service contract along arbitrary raw histories. The bounded auction uses this
 delivery-based scheduler.
+The queue step and its no-callback property belong to
+[Interaction](../Interaction/ReactivePendingProcessing.lean). The periodic
+[calendar](../Vegas/Pending/PeriodicService.lean),
+[clock](../Vegas/Pending/PeriodicServiceClock.lean),
+[opportunity](../Vegas/Pending/PeriodicServiceOpportunity.lean),
+[receipt](../Vegas/Pending/PeriodicServiceReceipts.lean), and
+[completion](../Vegas/Pending/PeriodicServiceCompletion.lean) proofs share that
+step. The receipt records inclusion and its verdict. The
+[handler](../Vegas/Pending/EventApplication.lean) owns authentication,
+readiness, and successful acceptance. The
+[runtime scenarios](../VegasTests/RuntimeScenarios.lean) exercise accepted and
+rejected calls and their receipt and state effects.
 [Timed delivery](../Interaction/TimedDelivery.lean) projects an authenticated
 recipient archive from the emission trace and supplies a clock-dependent
 activation branch. [Ledger delivery](../Vegas/Pending/TimedDelivery.lean)

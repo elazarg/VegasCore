@@ -138,8 +138,7 @@ private theorem processingQueue_step (control : (app).Control) (next : (app).Exe
       rw [← head] at dispatched
       have inactive : selected.actor? app = none := by
         rw [head]
-        unfold pendingHeadCommand
-        split <;> rfl
+        exact (app).pendingHeadCommand_actor _
       have same : (app).dispatch (fun _ => (app).silentPolicy) selected execution =
           execution.environmentStep app selected := by
         simp only [ReactiveApplication.dispatch, inactive]
@@ -148,8 +147,7 @@ private theorem processingQueue_step (control : (app).Control) (next : (app).Exe
       exact (PMF.mem_support_pure_iff _ _).mp moved
     refine ⟨?_, ?_⟩
     · rw [head]
-      unfold pendingHeadCommand
-      split <;> rfl
+      exact (app).pendingHeadCommand_actor _
     · rw [recalled, deliveredQueue_next_slot _ _ inside, agrees, reached,
         (app).processPendingHead_pending]
 
