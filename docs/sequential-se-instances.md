@@ -125,7 +125,7 @@ branching observation.
 
 ## The price of withholding and disclosure
 
-In [the withholding program](../VegasTests/Disclosure.lean), the sole payment
+In [the withholding program](../Vegas/Examples/WithholdingForfeit.lean), the sole payment
 instruction pays one for a failed publication and zero for success. The standard
 per-failed-reveal forfeit makes opening optimal against every randomized source
 policy exactly when the forfeit is at least one.
@@ -188,8 +188,8 @@ builder deadlines, inclusion delays and block times require service parameters.
 
 To measure the proof development, run `scripts/proof-inventory.py` and follow
 the transitive imports of `Paper` in the generated module inventory. In the `Vegas.*` modules
-this reaches 913 modules and 5,705 lexically recognized proof bodies. Of these,
-476 modules are in `Vegas.Game` and 59 are worked examples. The supporting
+this reaches 914 modules and 5,708 lexically recognized proof bodies. Of these,
+476 modules are in `Vegas.Game` and 60 are worked examples. The supporting
 `Interaction.*` and `GameTheoryExtensions.*` layers contribute 102 and 73
 modules. These counts include reusable results in imported modules. They
 measure module-level proof scope, not the minimal kernel dependencies of

@@ -27,6 +27,7 @@ public import Vegas.Game.InitialDrawExit
 public import Vegas.Game.ClientCompiler
 public import Vegas.Game.ClientAssessmentFidelity
 public import Vegas.Game.PaymentPreservation
+public import Vegas.Examples.WithholdingForfeit
 public import Vegas.Examples.CoordinationService
 public import Vegas.Examples.OddsEvensRounds
 public import Vegas.Examples.OddsEvensUnauditedNash
@@ -2431,6 +2432,20 @@ theorem Vegas.Paper.zero_drop_deferral :
 #print axioms Vegas.Paper.zero_drop_deferral
 
 end DeferralObstruction
+
+open Vegas.Examples.WithholdingForfeit in
+/-- In the one-reveal refusal game, opening is optimal against every randomized
+policy precisely when the per-failed-reveal forfeit covers the executable payment. -/
+theorem Vegas.Paper.opening_optimal_iff (forfeit : ℝ) :
+    (∀ policy, expect (refusalLaw policy) (refusalReward forfeit) ≤
+      expect (refusalLaw (BehavioralPolicy.forceDisclose refusalPays withholdRefusal))
+        (refusalReward forfeit)) ↔ 1 ≤ forfeit :=
+  Vegas.Examples.WithholdingForfeit.opening_optimal_iff forfeit
+
+/-- info: 'Vegas.Paper.opening_optimal_iff' depends on axioms:
+[propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms Vegas.Paper.opening_optimal_iff
 
 open Vegas.Examples.CoordinationDisclosure in
 /-- Ordinary Nash allows ignored certificates. Optimal replies to certified opera prevent

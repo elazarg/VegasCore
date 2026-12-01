@@ -62,5 +62,6 @@ public import Vegas.Examples.ProgramPayments
 public import Vegas.Examples.ProgramPaymentsNativeRepresentation
 public import Vegas.Examples.ProgramPaymentsRuntime
 public import Vegas.Examples.ProgramPaymentsRuntimeService
+public import Vegas.Examples.WithholdingForfeit
 
 @[expose] public section
