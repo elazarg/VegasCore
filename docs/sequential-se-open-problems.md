@@ -86,10 +86,12 @@ initialized bit to survive terminal decoding under arbitrary alternatives.
 After a successful late opening at either timing, each label guess earns Bob
 exactly its probability under his raw posterior. If the posterior excludes one
 of the three labels, some guess earns at least one half. Safe pays at most two
-fifths. Every raw SE at that site must then put positive probability on a
-decoded answer other than Safe. Both successful observation sites are reachable
-for every positive inclusion probability.
-[Posterior and label guesses](../Vegas/Examples/LateOpeningLedgerLabelGuess.lean).
+fifths. If a label has posterior mass $m$, Bob's posterior probability
+of publishing a correct label guess is at least $(5m-2)/3$. Ruling out one
+label therefore gives a correct-guess probability of at least one sixth.
+Both successful observation sites are reachable for every positive inclusion
+probability. [Label guesses](../Vegas/Examples/LateOpeningLedgerLabelGuess.lean)
+and [correct-guess probability](../Vegas/Examples/LateOpeningLedgerPosteriorBound.lean).
 
 Any admissible raw profile reproducing the intended typed terminal law must
 complete Alice's publication at the protected service on every supported path.
@@ -99,10 +101,22 @@ nonnegative sender deposit. For each fixed $q<1$, the finite choice
 $D=R/(1-q)+1$ makes this bound strictly negative.
 A single sender policy reads her own initial candidate and publishes immediately.
 It guarantees successful publication and nonnegative payoff against every
-admissible receiver policy. On each initial draw, a strategy that surely misses
-protection is therefore strictly suboptimal when $(1-q)D>R$.
-[Forfeit bound](../Vegas/Examples/LateOpeningLedgerForfeit.lean) and
-[unilateral comparison](../Vegas/Examples/LateOpeningLedgerProtected.lean).
+admissible receiver policy. Whenever $(1-q)D>R$, **every** raw sequential equilibrium completes Alice's
+publication event in the protected first two commands, on every supported
+execution of every private draw. A supported first response must attain
+the sender's conditional equilibrium value. A response that misses
+protection has strictly lower value than immediate opening.
+[Forfeit bound](../Vegas/Examples/LateOpeningLedgerForfeit.lean),
+[unilateral comparison](../Vegas/Examples/LateOpeningLedgerProtected.lean), and
+[equilibrium protection](../Vegas/Examples/LateOpeningLedgerEquilibriumProtection.lean).
+
+For the converse direction, reproducing the intended typed readout puts an upper
+bound of $R/2$ on every admissible unilateral sender deviation, separately for each
+of the six initial draws. Alice can implement a deviation on one private draw
+while retaining her prescribed policy on the other five. This argument uses
+only her existing observations and allows arbitrary receiver packet policies.
+[Conditional Nash comparisons](../Interaction/ReactiveConditionalNash.lean) and
+[the native sender bound](../Vegas/Examples/LateOpeningLedgerDrawIncentives.lean).
 
 An exclusion of **every** preserving raw sequential equilibrium still requires
 linking Alice’s timing incentives to the equilibrium posterior on successful late openings.

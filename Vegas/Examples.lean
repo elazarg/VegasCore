@@ -36,6 +36,9 @@ public import Vegas.Examples.LateOpeningLedgerDecision
 public import Vegas.Examples.LateOpeningLedgerReceipt
 public import Vegas.Examples.LateOpeningLedgerProtected
 public import Vegas.Examples.LateOpeningLedgerLabelGuess
+public import Vegas.Examples.LateOpeningLedgerPosteriorBound
+public import Vegas.Examples.LateOpeningLedgerDrawIncentives
+public import Vegas.Examples.LateOpeningLedgerEquilibriumProtection
 public import Vegas.Examples.LateOpeningSafeEquilibrium
 public import Vegas.Examples.LateOpeningRuntimeSource
 public import Vegas.Examples.LateOpeningRuntimeSourceContinuation
