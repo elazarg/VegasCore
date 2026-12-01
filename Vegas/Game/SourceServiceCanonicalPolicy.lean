@@ -17,8 +17,7 @@ public import GameTheoryExtensions.Math.Probability.Support
 /-! # Source decisions at the audit's canonical slot
 
 `Vegas.sourceServiceCanonicalPolicy` reads the source compiler's policy table at
-the player's turn exactly as `Vegas.sourceServicePolicy` does, and realizes the
-chosen action by the canonical decision
+the player's turn and realizes the chosen action by the canonical decision
 (`Vegas.EventGraphRuntime.canonicalServiceDecision`), which submits a binding at
 the slot the audit's conformance rule expects.
 
