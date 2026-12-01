@@ -26,6 +26,7 @@ public import Vegas.Game.ConditionedLedgerService
 public import Vegas.Game.ConditionedSourceBayes
 public import Vegas.Game.ConditionedSourceReach
 public import Vegas.Game.ConditionedSourceRationality
+public import Vegas.Game.InitialDrawExit
 public import Vegas.Game.ObservedComponentEquilibrium
 public import Vegas.Game.CompiledProfileRealizability
 public import Vegas.Game.CompilerCorrectness

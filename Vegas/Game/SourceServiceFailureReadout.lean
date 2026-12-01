@@ -26,7 +26,9 @@ variable {Player : Type} [DecidableEq Player]
   {profile : BehavioralProfile setup.program}
   {leaks : MessageNetwork.ObservationRule Player (WitnessedPacket setup.informationGraph)}
 
-private theorem decoded_terminal_readout
+/-- A property of decoded source prefixes holds at the source point read from a complete
+native configuration. -/
+theorem decoded_terminal_readout
     (control : (application setup timeouts leaks).Control)
     {property : ProtocolState setup.program → Prop}
     (holds : DecodedState setup timeouts leaks profile property (some control))

@@ -37,6 +37,17 @@ initial cells. Applying the fixed source initial-state and public-outcome
 readers therefore retains their joint law too; the utility's parameter reader
 does not restrict this typed-store conclusion.
 
+The [initial-draw exit theorem](../Vegas/Game/InitialDrawExit.lean) allows the
+outside option to be any function of the initial parameter and the player.
+At a given legal decision history every continuation retains its initial draw.
+The expectation of the outside option under the assessment's belief is therefore
+the same for each continuation policy, including at unreached information sets.
+The certificate uses ordinary utilities net of the outside option and zero on
+default. Its funding comparison can involve different draws on its two sides.
+The actual audit settles payoffs in the original units, and their joint law with
+the typed configuration is preserved. Exit externalities depending on another
+player's subsequent choices remain open.
+
 The returned artifact also retains the supplied intended assessment through
 [`ClientAssessmentRefinement`](../Vegas/Game/ClientSpecification.lean).
 At genuine first source decisions its strategy is the canonical intended law;
