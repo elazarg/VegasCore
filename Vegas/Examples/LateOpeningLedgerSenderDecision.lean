@@ -175,6 +175,54 @@ theorem first_late_site (q : Chance) (bit : Bool) (label : Fin 3) :
     (by change ¬ ((22 : Nat) = 0 ∧ _); simp) rfl
   exact ⟨site, seen.trans (menu.info initial horizon (scheduler q) alice trace)⟩
 
+/-- The first-timing deviation's value is the value of silence following its
+authentic send, with the original receiver playing from the resulting state. -/
+theorem early_timing_value (q : Chance) (p : Player → app.Policy) (reward forfeit : ℝ)
+    (deposit : Player → ℝ) (bit : Bool) (label : Fin 3) :
+    timingValue q p reward forfeit deposit bit label 0 =
+      expect (app.runRounds (scheduler q) (Function.update p alice app.silentPolicy) 22
+        (beforeBob bit label 0))
+        (fun e => payoff reward forfeit deposit (app.finished e) alice) := by
+  let early := Function.update p alice (latePlayers bit 0 alice)
+  have quiet : early alice [] ((initialExecution bit label).observe app alice) =
+      PMF.pure ⟨none⟩ := by
+    simp [early, latePlayers]
+  let acted (e : app.Execution) : Prop := 2 ≤ (e.logs alice).length
+  have keep : app.PolicyInvariant early acted := by
+    constructor
+    · intro e i x valid _
+      change 2 ≤ ((e.respond app i x).logs alice).length
+      rw [app.respond_recall_length]
+      exact Nat.le_add_right_of_le valid
+    · intro e next cmd valid moved
+      change 2 ≤ (next.logs alice).length
+      rw [app.environmentStep_recall e next cmd moved]
+      exact valid
+  have firstFour : app.runRounds (scheduler q) early 4 (initialExecution bit label) =
+      PMF.pure (beforeBob bit label 0) := by
+    rw [show 4 = 3 + 1 from rfl, ReactiveApplication.runRounds_add,
+      silent_prefix q early bit label quiet, PMF.pure_bind, ReactiveApplication.runRounds,
+      fixed_round q early (firstLateIdle bit label) (firstLateDecision bit label)
+        3 (.activate alice) rfl rfl (recorded_activation _)]
+    change ((early alice _ _).map _).bind PMF.pure = _
+    rw [PMF.bind_pure]
+    change ((Function.update p alice _ alice _ _).map _) = _
+    rw [Function.update_self]
+    change (PMF.pure (opening bit)).map _ = _
+    rw [PMF.pure_map]
+    rfl
+  change expect (app.runRounds (scheduler q) early (4 + 22) _) _ = _
+  rw [ReactiveApplication.runRounds_add, firstFour, PMF.pure_bind]
+  congr 1
+  apply keep.runRounds_congr
+  · intro e valid i
+    by_cases focal : i = alice
+    · subst i
+      change 2 ≤ (e.logs alice).length at valid
+      simp [early, latePlayers, show (e.logs alice).length ≠ 1 by omega]
+    · simp [early, Function.update_of_ne focal]
+  · exact le_rfl
+
 /-- At her private off-path first late turn Alice can attain either complete timing
 deviation's value. Her equilibrium continuation value is at least their maximum. -/
 theorem first_late_value_ge_timing (q : Chance) (bit : Bool) (label : Fin 3) (slot : Fin 2)

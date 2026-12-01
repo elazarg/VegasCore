@@ -3,6 +3,7 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import Vegas.Examples.LateOpeningLedgerSenderDecision
+public import Interaction.ReactiveContinuationCongruence
 
 @[expose] public section
 
@@ -132,5 +133,62 @@ theorem equilibrium_silence_after_packet (q : Chance) (reward forfeit : ℝ)
       equilibrium site past view info clean m chosen
     rw [sender_duplicate_forbidden past view bit sent later m] at legal
     cases legal
+
+/-- After the sender's authentic submission, replacing her entire remaining strategy
+by silence preserves the full execution law from every legal idle control that has
+recorded just this one sender packet. The receiver's policy is arbitrary off path. -/
+theorem equilibrium_rounds_after_packet (q : Chance) (reward forfeit : ℝ)
+    (deposit : Player → ℝ) (positive : 0 ≤ reward) (penalty : 0 ≤ forfeit)
+    (strict : reward + 2 * forfeit < deposit alice) (a : (model q).BehavioralAssessment)
+    (equilibrium : a.IsSequentialEquilibrium (menu.decisionInformationAntichain initial horizon
+      (scheduler q)) (menu.bounded initial horizon (scheduler q)).wellFoundedHistories
+      (fun who h => payoff reward forfeit deposit h.state who))
+    (bit : Bool) (remaining : Nat) (e : app.Execution)
+    (history : (menu.protocol initial horizon (scheduler q)).Trace (some ⟨remaining, none, e⟩))
+    (sent : e.network.inputs.filter (fun m => decide (m.sender = alice)) = [openingMessage bit]) :
+    let p := menu.decodeProfile initial horizon (scheduler q) a.strategy
+    app.runRounds (scheduler q) p remaining e =
+      app.runRounds (scheduler q) (Function.update p alice app.silentPolicy) remaining e := by
+  intro p
+  let other := Function.update p alice app.silentPolicy
+  have quiet : other alice = app.silentPolicy := Function.update_self ..
+  have adm (i) : menu.Admissible initial horizon (scheduler q) i (other i) := by
+    by_cases same : i = alice
+    · subst i
+      rw [quiet]
+      intro c _ _ x member
+      obtain rfl := app.mem_silentPolicy_support.mp member
+      rw [menu, MessageBounds.rawMenu, ReactiveApplication.ResponseMenu.fromSubmissions_mem]
+      trivial
+    · rw [show other i = p i from Function.update_of_ne same ..]
+      exact menu.decodeProfile_admissible initial horizon (scheduler q) a.strategy i
+  symm
+  apply menu.runRounds_congr_of_trace initial horizon (scheduler q) other p adm
+    (silent_policy_own_inputs other alice quiet [openingMessage bit]) _ remaining e history sent
+  intro n current who trace own
+  by_cases same : who = alice
+  · subst who
+    rw [quiet]
+    let h : (menu.protocol initial horizon (scheduler q)).History := ⟨_, trace⟩
+    obtain ⟨site, seen⟩ := (model q).exists_informationSite_of_active alice h
+      (by change ¬ (n = 0 ∧ (some alice : Option Player) = none); simp) rfl
+    have recalled :=  countRecall_history deadlines leaks (menu.toRawTrace _ _ _ trace)
+    have outputs := (recalled.1 alice).symm.trans own
+    have mem : openingMessage bit ∈ current.network.inputs := by
+      have included : openingMessage bit ∈ current.network.inputs.filter
+          (fun m => decide (m.sender = alice)) := by rw [own]; simp
+      exact (List.mem_filter.mp included).1
+    have later := recalled.2.2.serial_lt mem
+    rw [recalled.2.1] at later
+    symm
+    apply equilibrium_silence_after_packet q reward forfeit deposit positive penalty strict
+      a equilibrium site _ _ (seen.trans (menu.info _ _ _ alice trace)) _ bit _ later
+    · intro msg member
+      rw [outputs] at member
+      obtain rfl := List.mem_singleton.mp member
+      apply permitted_opening
+    · rw [outputs]
+      simp
+  · simp [other, Function.update_of_ne same]
 
 end Vegas.Examples.LateOpeningLedger

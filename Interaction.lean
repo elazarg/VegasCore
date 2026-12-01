@@ -92,6 +92,9 @@ public import Interaction.ReactiveRestrictedContinuation
 public import Interaction.ReactiveRoundCongruence
 public import Interaction.ReactiveRoundReachability
 public import Interaction.ReactiveRoundTrace
+public import Interaction.ReactiveContinuationCongruence
+public import Interaction.ReactivePrivateRecall
+public import Interaction.ReactiveSupportedResponse
 public import Interaction.ReactiveRounds
 public import Interaction.ReactiveServiceInvariant
 public import Interaction.ReactiveServiceRounds

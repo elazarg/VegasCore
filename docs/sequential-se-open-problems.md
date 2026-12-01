@@ -189,7 +189,11 @@ $D=1/2$. [Native small-forfeit separation](../Vegas/Examples/LateOpeningLedgerTi
 If Alice’s deposit exceeds $R+2D$, every supported transmission after protected
 silence at the first late decision has exactly the authentic bit envelope, including
 its identifier, certificate and token. After this packet she must stay silent at
-every further clean decision. [Sender packet law](../Vegas/Examples/LateOpeningLedgerSenderPacket.lean).
+every further clean decision. The resulting continuation has the same settled value
+for every private representation of the packet. Consequently every label that
+strictly prefers the second send waits with probability one at its first late callback.
+[Sender packets](../Vegas/Examples/LateOpeningLedgerSenderPacket.lean) and
+[the equilibrium waiting decision](../Vegas/Examples/LateOpeningLedgerSenderContinuation.lean).
 
 The native separation for arbitrarily large forfeits still requires showing that the two posteriors
 are incompatible with Alice’s off-path timing incentives and a common sequence

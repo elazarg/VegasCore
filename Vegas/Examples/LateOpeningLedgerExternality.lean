@@ -70,7 +70,7 @@ private theorem one_input (bit : Bool) (label : Fin 3) (slot : Fin 2) :
   rw [omitted_inputs] at present
   exact List.mem_singleton.mp present
 
-private theorem permitted_opening (bit : Bool) (traffic : List (Message Player app.Payload)) :
+theorem permitted_opening (bit : Bool) (traffic : List (Message Player app.Payload)) :
     countPermits traffic (openingMessage bit) = true := by
   rw [countPermits_eq_true_iff]
   have noEarlier (packet : Message Player app.Payload) :
