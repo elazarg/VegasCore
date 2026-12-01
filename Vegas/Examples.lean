@@ -27,6 +27,7 @@ public import Vegas.Examples.LateOpeningRuntimeSource
 public import Vegas.Examples.LateOpeningRuntimeSourceContinuation
 public import Vegas.Examples.OddsEvensEquilibrium
 public import Vegas.Examples.OddsEvensConcurrentGraph
+public import Vegas.Examples.OddsEvensRounds
 public import Vegas.Examples.OddsEvensConcurrentNative
 public import Vegas.Examples.OddsEvensFairDecode
 public import Vegas.Examples.OddsEvensFairDistribution
