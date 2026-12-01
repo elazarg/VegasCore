@@ -39,7 +39,7 @@ private theorem pending_history_empty (config : nativeGraph.Config)
     exact List.mem_cons_self
 
 /-- A raw player has no move in the three commands that omit, tick and expire. -/
-private theorem failure_after_wait (q : Chance) (players : Player → app.Policy)
+theorem failure_after_wait (q : Chance) (players : Player → app.Policy)
     (execution : app.Execution) (position : execution.environmentRecall.length = 8)
     (clock : execution.application.clock = 2)
     (ready : execution.application.config.cut.Ready aliceEvent)

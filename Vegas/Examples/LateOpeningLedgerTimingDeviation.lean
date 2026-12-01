@@ -17,7 +17,7 @@ open SourceProgram EventGraph EventGraphRuntime Interaction GameTheory GameTheor
 
 local notation "model" q => menu.information initial horizon (scheduler q)
 
-private theorem before_binding_rounds (q : Chance) (left right : Player → app.Policy)
+theorem before_binding_rounds (q : Chance) (left right : Player → app.Policy)
     (same : left alice = right alice) (n : Nat) (e : app.Execution)
     (early : e.environmentRecall.length + n ≤ 11)
     (apart : e.environmentRecall.length + n ≤ 4 ∨ 4 < e.environmentRecall.length) :
@@ -46,7 +46,7 @@ private theorem before_binding_rounds (q : Chance) (left right : Player → app.
     apply ih next <;> rw [app.round_environmentRecall_length (scheduler q) left e next reached] <;>
       omega
 
-private theorem interim_round (q : Chance) (bit : Bool) (label : Fin 3) (slot : Fin 2)
+theorem interim_round (q : Chance) (bit : Bool) (label : Fin 3) (slot : Fin 2)
     (reward forfeit : ℝ) (deposit : Player → ℝ) (penalty : 0 ≤ forfeit)
     (strict : 1 + forfeit < deposit bob) (a : (model q).BehavioralAssessment)
     (equilibrium : a.IsSequentialEquilibrium (menu.decisionInformationAntichain initial horizon

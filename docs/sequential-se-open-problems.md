@@ -195,9 +195,17 @@ strictly prefers the second send waits with probability one at its first late ca
 [Sender packets](../Vegas/Examples/LateOpeningLedgerSenderPacket.lean) and
 [the equilibrium waiting decision](../Vegas/Examples/LateOpeningLedgerSenderContinuation.lean).
 
-The native separation for arbitrarily large forfeits still requires showing that the two posteriors
-are incompatible with Alice’s off-path timing incentives and a common sequence
-of fully mixed assessments. The finite signaling game has its own proof of this step.
+When $qD>R$, withholding the last packet pays at most $R-D$, while an
+authentic send earns at least $-(1-q)D$. Under the strict deposit conditions,
+two labels of one bit then **separate with probability one** after protected
+silence. One sends at the first late turn. The other waits and sends at the
+second. This holds in every raw sequential equilibrium, including at
+$R=2$, $D=6$, $q=0.99$. [Late decisions](../Vegas/Examples/LateOpeningLedgerLastSend.lean)
+and [equilibrium timing](../Vegas/Examples/LateOpeningLedgerTimingChoice.lean).
+
+The outstanding step for arbitrarily large forfeits is the native Bayes comparison:
+a common sequence of fully mixed assessments must reconcile this separation with
+positive limiting mass on **both** labels at **both** successful receipts. The finite signaling game has its own proof of this step.
 [Protected-service condition](../Vegas/Examples/LateOpeningLedgerFailureSupport.lean).
 
 The returned artifact also retains the supplied intended assessment through

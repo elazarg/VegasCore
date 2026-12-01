@@ -49,6 +49,8 @@ public import Vegas.Examples.LateOpeningLedgerTimingPreference
 public import Vegas.Examples.LateOpeningLedgerSenderDecision
 public import Vegas.Examples.LateOpeningLedgerSenderPacket
 public import Vegas.Examples.LateOpeningLedgerSenderContinuation
+public import Vegas.Examples.LateOpeningLedgerLastSend
+public import Vegas.Examples.LateOpeningLedgerTimingChoice
 public import Vegas.Examples.LateOpeningLedgerReceiverContinuation
 public import Vegas.Examples.LateOpeningLedgerReceiverSignals
 public import Vegas.Examples.LateOpeningLedgerDrawIncentives

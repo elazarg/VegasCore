@@ -17,7 +17,7 @@ open SourceProgram EventGraph EventGraphRuntime Interaction GameTheory.Protocol
 
 local notation "model" q => menu.information initial horizon (scheduler q)
 
-private theorem submitted_opening (e : app.Execution) (material : app.Submission) (bit : Bool)
+theorem submitted_opening (e : app.Execution) (material : app.Submission) (bit : Bool)
     (call : material.call.packet = .opening aliceEvent aliceCandidate ⟨.bool, bit⟩) :
     app.submit e.application alice material = e.application := by
   rcases material with ⟨⟨packet, privateValue⟩, request⟩

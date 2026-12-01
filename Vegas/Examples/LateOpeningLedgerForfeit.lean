@@ -73,7 +73,7 @@ theorem sender_failed_count (final : app.Execution)
   rw [result]
   cases publication <;> rfl
 
-private theorem sender_failure_payoff {reward forfeit : ℝ} (positive : 0 ≤ reward)
+theorem sender_failure_payoff {reward forfeit : ℝ} (positive : 0 ≤ reward)
     (deposit : Player → ℝ) (funded : 0 ≤ deposit alice) (final : app.Execution)
     (complete : final.application.config.cut.Terminal)
     (stored : final.application.config.store (.inr aliceEvent) = some .failure) :
