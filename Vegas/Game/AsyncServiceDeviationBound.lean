@@ -87,8 +87,7 @@ theorem firstTurn_deviation_bound {Parameter : Type}
         service.leaks sample) deposit
     let clients := normalizeDisclosureProfile service.setup.program
       (service.setup.decodeBehavioralProfile admission source)
-    ∃ deviation : (service.sourceModel admission).BehavioralPolicy who,
-      expect (((serviceApplication service.setup service.setup.informationDependencies
+    let law := ((serviceApplication service.setup service.setup.informationDependencies
         service.duration
         service.leaks).roundsFrom (serviceInitialDistribution service.setup
           service.setup.informationDependencies)
@@ -99,14 +98,16 @@ theorem firstTurn_deviation_bound {Parameter : Type}
               who alternative)
           service.horizon).map (serviceApplication service.setup
             service.setup.informationDependencies service.duration
-            service.leaks).finished)
-        (fun final => payoff final who) ≤
+            service.leaks).finished
+    PayoffIntegrable law (fun final => payoff final who) ∧
+    ∃ deviation : (service.sourceModel admission).BehavioralPolicy who,
+      expect law (fun final => payoff final who) ≤
       expect ((service.sourceModel admission).runBehavioral (Profile.update source who deviation)
         (instructionCount service.setup.program + 1))
         (fun final => (service.setup.protocolReadout final.state).elim 0
           (fun config => utility (service.setup.parameterOutcome parameter config) who)) := by
   let : Fintype Player := Fintype.ofFinite Player
-  intro base payoff clients
+  intro base payoff clients lawOfPlay
   classical
   let app := serviceApplication service.setup service.setup.informationDependencies
     service.duration service.leaks
@@ -188,7 +189,8 @@ theorem firstTurn_deviation_bound {Parameter : Type}
       (fun outcome => utility outcome who) decoded who policy
   have allowed : better.Admitted service.setup.program admission :=
     BehavioralPolicy.admitted_of_valueBinding service.setup.program better valueBinding admission
-  refine ⟨(service.setup.behavioralPolicyEquiv admission who) ⟨better, allowed⟩, ?_⟩
+  refine ⟨payoffIntegrable_sub baseIntegrable chargeIntegrable,
+    (service.setup.behavioralPolicyEquiv admission who) ⟨better, allowed⟩, ?_⟩
   have readout : ((service.sourceModel admission).runBehavioral (Profile.update source who
       ((service.setup.behavioralPolicyEquiv admission who) ⟨better, allowed⟩))
       (instructionCount service.setup.program + 1)).map
@@ -268,9 +270,8 @@ theorem isεNash_clientProfile {Parameter : Type}
     authentic deposit menu timing covered low (fun _ => range) within ε source
     (firstTurn_readout_distribution service.setup service.leaks service.contract service.timely
       turns _ (fun _ => BehavioralPolicy.normalizeDisclosures_authentic _ _))
-    (fun who alternative => service.firstTurn_deviation_bound admission
-      parameter utility sample deposit
-      nonnegative source who alternative) equilibrium
+    (fun who alternative => (service.firstTurn_deviation_bound admission
+      parameter utility sample deposit nonnegative source who alternative).2) equilibrium
 
 /-- **Approximate Nash correspondence under an arbitrary contract builder.**
 Under the asynchronous contract, for every authentic audit and every
@@ -419,10 +420,10 @@ theorem intended_clientProfile_isεNash {Parameter : Type}
     range sample authentic deposit menu timing covered low spread within intended source agrees
     (firstTurn_readout_distribution service.setup service.leaks service.contract service.timely
       turns _ (fun _ => BehavioralPolicy.normalizeDisclosures_authentic _ _)) ε
-    equilibrium (fun who alternative => service.firstTurn_deviation_bound
+    equilibrium (fun who alternative => (service.firstTurn_deviation_bound
       (CommitmentInterface.values service.setup.program)
       parameter (forfeitUtility service.setup.program forfeit utility)
-      sample deposit nonnegative source who alternative)
+      sample deposit nonnegative source who alternative).2)
 
 end AsyncServiceSpec
 

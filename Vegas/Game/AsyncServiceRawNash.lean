@@ -218,6 +218,63 @@ theorem firstTurnClientProfile_settlement_distribution {Parameter : Type}
   exact close.eq_of_zero
 
 
+/-- Prescribed first-turn play has the source expected payoff, including authentic settlement. -/
+theorem firstTurnClientProfile_value {Parameter : Type}
+    (parameter : State L service.setup.context → Parameter)
+    (utility : Parameter × PublicOutcome service.setup.program → Player → ℝ)
+    (sample : List (SettledEvidence service.setup service.setup.informationDependencies) →
+      PMF (List (SettledEvidence service.setup service.setup.informationDependencies)))
+    (authentic : ∀ actual observed, observed ∈ (sample actual).support → observed ⊆ actual)
+    (deposit : Player → ℝ)
+    (turns : Nat)
+    (source : Profile (service.sourceModel admission).behavioralSignature) (who : Player) :
+    let base := serviceBaseUtility service.setup service.setup.informationDependencies
+      service.duration service.leaks
+      (fun state => utility (service.setup.parameterOutcome parameter state))
+    let payoff := TerminalAudit.utility base
+      ((serviceAuditObservation (serviceTimeouts service.setup
+        service.setup.informationDependencies service.duration))
+        service.leaks)
+      (serviceSourceAudit service.setup service.setup.informationDependencies service.duration
+        service.leaks sample) deposit
+    expect (service.run service.rawMenu (service.clientProfile admission service.rawMenu
+      (firstTurnTiming service.setup turns service.setup.informationDependencies) source))
+      (fun history => payoff history.state who) =
+      expect ((service.sourceModel admission).runBehavioral source
+        (instructionCount service.setup.program + 1)) (fun history =>
+          (service.setup.protocolReadout history.state).elim 0
+            (fun final => utility (service.setup.parameterOutcome parameter final) who)) := by
+  intro base payoff
+  let auditView := (serviceAuditObservation (serviceTimeouts service.setup
+    service.setup.informationDependencies service.duration)) service.leaks
+  let audit := serviceSourceAudit service.setup service.setup.informationDependencies
+    service.duration service.leaks sample
+  have : Finite ((service.rawMenu.protocol (initialDistribution service.setup)
+      service.horizon service.scheduler).History) :=
+    service.rawMenu.finite_history _ _ _
+  have settled := congrArg (PMF.map Prod.snd)
+    (service.firstTurnClientProfile_settlement_distribution admission parameter utility sample
+      authentic deposit turns source)
+  have law : (service.run service.rawMenu
+      (service.clientProfile admission service.rawMenu
+          (firstTurnTiming service.setup turns service.setup.informationDependencies) source)).bind
+      (fun final => TerminalAudit.settlement base auditView audit deposit final.state) =
+    (service.setup.run (service.setup.decodeBehavioralProfile admission source)).map
+      (fun final => utility (service.setup.parameterOutcome parameter final)) := by
+    simp only [PMF.map_bind, PMF.map_comp, Function.comp_def,
+      show (fun p : Player → ℝ => p) = id from rfl, PMF.map_id] at settled
+    exact settled
+  have value := congrArg (fun distribution => expect distribution (fun p => p who)) law
+  rw [TerminalAudit.expect_bind_settlement _ (Set.toFinite _) _, expect_map] at value
+  have original := service.setup.runBehavioralFrom_readout admission source
+    (instructionCount service.setup.program + 1)
+    (service.setup.executionProtocol admission).initHistory le_rfl
+  have sourceValue := congrArg (fun distribution => expect distribution (fun readout =>
+    readout.elim 0 fun config => utility (service.setup.parameterOutcome parameter config)
+      who)) original
+  simp only [expect_map] at sourceValue
+  exact value.trans sourceValue.symm
+
 /-- **Exact Nash correspondence on the bounded raw ledger, for every contract
 builder.** Under the asynchronous contract, for every authentic audit and every
 nonnegative deposit, the first-turn clients of a source profile, which make
@@ -264,10 +321,6 @@ theorem isεNash_firstTurnClientProfile_iff {Parameter : Type}
   let nativePayoff : nativeForm.sig.Outcome → Player → ℝ :=
     fun final who => payoff final.state who
   let compiled := service.clientProfile admission service.rawMenu timing
-  let auditView := (serviceAuditObservation (serviceTimeouts service.setup
-    service.setup.informationDependencies service.duration)) service.leaks
-  let audit := serviceSourceAudit service.setup service.setup.informationDependencies
-    service.duration service.leaks sample
   have : Finite sourceForm.sig.Outcome := service.setup.finite_history
     (sourceService_finiteBindingTypes service.setup service.bounds service.values) admission
   have : Finite nativeForm.sig.Outcome :=
@@ -275,28 +328,9 @@ theorem isεNash_firstTurnClientProfile_iff {Parameter : Type}
       service.scheduler
   have honest (profile : Profile sourceForm.sig) (who : Player) :
       expect (nativeForm.play (compiled profile)) (nativePayoff · who) =
-        expect (sourceForm.play profile) (sourcePayoff · who) := by
-    have settled := congrArg (PMF.map Prod.snd)
-      (service.firstTurnClientProfile_settlement_distribution admission parameter utility sample
-        authentic deposit turns profile)
-    have law : (service.run service.rawMenu
-        (service.clientProfile admission service.rawMenu timing profile)).bind
-        (fun final => TerminalAudit.settlement base auditView audit deposit final.state) =
-      (service.setup.run (service.setup.decodeBehavioralProfile admission profile)).map
-        (fun final => utility (service.setup.parameterOutcome parameter final)) := by
-      simp only [PMF.map_bind, PMF.map_comp, Function.comp_def,
-        show (fun p : Player → ℝ => p) = id from rfl, PMF.map_id] at settled
-      exact settled
-    have value := congrArg (fun distribution => expect distribution (fun p => p who)) law
-    rw [TerminalAudit.expect_bind_settlement _ (Set.toFinite _) _, expect_map] at value
-    have original := service.setup.runBehavioralFrom_readout admission profile
-      (instructionCount service.setup.program + 1)
-      (service.setup.executionProtocol admission).initHistory le_rfl
-    have sourceValue := congrArg (fun distribution => expect distribution (fun readout =>
-      readout.elim 0 fun config => utility (service.setup.parameterOutcome parameter config)
-        who)) original
-    simp only [expect_map] at sourceValue
-    exact value.trans sourceValue.symm
+        expect (sourceForm.play profile) (sourcePayoff · who) :=
+    service.firstTurnClientProfile_value admission parameter utility sample authentic deposit
+      turns profile who
   change IsεNash nativeForm nativePayoff ε (compiled source) ↔
     IsεNash sourceForm sourcePayoff ε source
   constructor
@@ -328,7 +362,7 @@ theorem isεNash_firstTurnClientProfile_iff {Parameter : Type}
           timing clients who alternative service.horizon] at states
         have value := congrArg (fun distribution => expect distribution (payoff · who)) states
         rw [expect_map] at value
-        obtain ⟨original, bound⟩ := service.firstTurn_deviation_bound admission parameter utility
+        obtain ⟨_, original, bound⟩ := service.firstTurn_deviation_bound admission parameter utility
           sample deposit nonnegative source who alternative
         refine ⟨original, ?_⟩
         rw [add_zero, honest]

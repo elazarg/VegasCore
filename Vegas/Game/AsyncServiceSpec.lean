@@ -146,7 +146,8 @@ def clientProfile
         (service.setup.decodeBehavioralProfile admission
           source)) who)
 
-private theorem clientPolicy_congr {turns : Nat} (timing : TurnTiming service.setup turns
+/-- A physical service client depends only on its owner’s source strategy. -/
+theorem clientPolicy_congr {turns : Nat} (timing : TurnTiming service.setup turns
     service.setup.informationDependencies)
     (profile other : BehavioralProfile service.setup.program) (who : Player)
     (same : profile who = other who) :
