@@ -294,6 +294,17 @@ Count evidence includes a signed envelope and the signed traffic list against
 which its serial is judged. That traffic is the model's actual emission record;
 it is not automatically a publicly available ledger.
 
+For a fixed family of incentive comparisons with integrable base payoffs,
+`GameTheory.Enforcement.uniform_sound_alarm_iff` characterizes a common sound
+alarm at a specified deposit. Each gain must be at most that deposit times
+the deviating observation mass outside the shared admitted set. An actual
+evidence service must implement an observable alarm with sufficient detection.
+For early information priced through fees,
+`GameTheory.GameForm.deviation_readout_gain_le` bounds the excess gross payoff
+of a legal response by Nash error, total variation error times payoff spread,
+and the response's extra expected fee. The wager specialization is
+`Vegas.Examples.ArrivalIncentives.prediction_advantage_bound`.
+
 For any actual list with a violation by a player, coverage lower-bounds the
 probability of observing at least one violation by that player. On each
 supported observed list containing one, it lower-bounds the probability of

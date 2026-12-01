@@ -55,6 +55,41 @@ namespace GameForm
 
 variable {Player : Type*} [DecidableEq Player] {Outcome : Type*}
 
+/-- Excess gross payoff over an intended law is bounded by Nash error, the
+cost of changing the prescribed readout law, and the increase in expected fees.
+Only the prescribed and deviating plays need integrable payoffs and fees. -/
+theorem deviation_readout_gain_le (target : GameForm Player)
+    (read : target.sig.Outcome → Outcome) (gross : Outcome → Player → ℝ)
+    (fee : target.sig.Outcome → Player → ℝ) (intended : PMF Outcome)
+    (profile : Profile target.sig) (who : Player) (response : target.sig.Strategy who)
+    {error distance : ℝ} (low spread : ℝ)
+    (nash : IsεNash target (fun final i => gross (read final) i - fee final i) error profile)
+    (close : PMF.WithinTV distance ((target.play profile).map read) intended)
+    (bounded : ∀ x, x ∈ ((target.play profile).map read).support ∨ x ∈ intended.support →
+      low ≤ gross x who ∧ gross x who ≤ low + spread)
+    (integrable : ∀ law ∈ [target.play profile, target.play (Profile.update profile who response)],
+      PayoffIntegrable law (fun final => gross (read final) who) ∧
+      PayoffIntegrable law (fee · who)) :
+    let alternative := target.play (Profile.update profile who response)
+    expect (alternative.map read) (gross · who) - expect intended (gross · who) ≤
+      error + distance * spread +
+        (expect alternative (fee · who) - expect (target.play profile) (fee · who)) := by
+  intro alternative
+  obtain ⟨hg, hf⟩ := integrable (target.play profile) (by simp)
+  obtain ⟨dg, df⟩ := integrable alternative (by simp [alternative])
+  have compared := ((isεNash_iff _ _).mp nash who response).2.2
+  let net := fun final i => gross (read final) i - fee final i
+  rw [extendedExpectedUtility_eq (utility := net) (agent := who) (payoffIntegrable_sub dg df),
+    extendedExpectedUtility_eq (utility := net) (agent := who) (payoffIntegrable_sub hg hf),
+    ← EReal.coe_add,
+    EReal.coe_le_coe_iff] at compared
+  change expect alternative _ ≤ expect (target.play profile) _ + error at compared
+  rw [expect_sub dg df, expect_sub hg hf] at compared
+  have fidelity := close.expect_sub_le (gross · who) low spread bounded
+  rw [expect_map] at fidelity ⊢
+  simp only [Function.comp_def] at fidelity ⊢
+  linarith
+
 /-- The same candidate provides the exact readout law and the Nash bound. -/
 structure NashImplementation (target : GameForm Player)
     (readout : target.sig.Outcome → Outcome) (utility : Outcome → Player → ℝ)

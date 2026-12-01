@@ -94,6 +94,47 @@ theorem holds_monitoredUtility_iff (prescribed deviating : PMF Outcome) (base : 
   rw [expect_monitoredUtility deviating base observe alarm penalty deviatingIntegrable,
     expect_monitoredUtility prescribed base observe alarm penalty prescribedIntegrable]
 
+/-- For one common deposit and an arbitrary family with the same admitted
+observations, the optimal sound alarm works exactly when each gain is covered
+by its own observable mass times that deposit. -/
+theorem uniform_sound_alarm_iff {Index : Type*}
+    (prescribed deviating : Index → PMF Outcome) (base : Outcome → ℝ)
+    (observe : Outcome → Observation) (admitted : Set Observation)
+    (lawful : ∀ i, ∀ x ∈ (prescribed i).support, observe x ∈ admitted)
+    (prescribedIntegrable : ∀ i, PayoffIntegrable (prescribed i) base)
+    (deviatingIntegrable : ∀ i, PayoffIntegrable (deviating i) base)
+    (deposit : ℝ) (nonneg : 0 ≤ deposit) :
+    (∃ alarm : Observation → PMF Bool,
+      (∀ x ∈ admitted, ((alarm x) true).toReal = 0) ∧
+      ∀ i, (IncentiveComparison.mk (prescribed i) (deviating i)).Holds
+        (monitoredUtility base observe alarm deposit)) ↔
+    ∀ i, expect (deviating i) base - expect (prescribed i) base ≤
+      (((deviating i).map observe).toOuterMeasure admittedᶜ).toReal * deposit := by
+  have silent (i : Index) (alarm : Observation → PMF Bool)
+      (sound : ∀ x ∈ admitted, ((alarm x) true).toReal = 0) :
+      ((((prescribed i).map observe).bind alarm) true).toReal = 0 := by
+    apply (alarm_zero_iff _ _).mpr
+    intro observation supported
+    obtain ⟨x, hx, rfl⟩ := PMF.support_map observe (prescribed i) ▸ supported
+    exact sound _ (lawful i x hx)
+  constructor
+  · rintro ⟨alarm, sound, deters⟩ i
+    have h := (holds_monitoredUtility_iff _ _ base observe alarm deposit
+      (prescribedIntegrable i) (deviatingIntegrable i)).mp (deters i)
+    rw [silent i alarm sound, zero_mul, sub_zero] at h
+    have bound := mul_le_mul_of_nonneg_right
+      (alarm_detection_le_outside_mass ((deviating i).map observe) admitted alarm sound) nonneg
+    linarith
+  · intro bounds
+    have sound : ∀ x ∈ admitted, ((outsideAlarm admitted x) true).toReal = 0 := by
+      intro x hx
+      simp [hx]
+    refine ⟨outsideAlarm admitted, sound, fun i => ?_⟩
+    apply (holds_monitoredUtility_iff _ _ base observe _ deposit
+      (prescribedIntegrable i) (deviatingIntegrable i)).mpr
+    rw [silent i _ sound, zero_mul, sub_zero, outsideAlarm_detection]
+    linarith [bounds i]
+
 /-- For one strictly profitable comparison, a sound alarm and nonnegative
 finite sanction deter the deviation exactly when its observable law has
 positive mass outside the admitted set. The prescribed observable support
@@ -110,40 +151,24 @@ theorem exists_sound_sanction_iff (prescribed deviating : PMF Outcome) (base : O
       (IncentiveComparison.mk prescribed deviating).Holds
         (monitoredUtility base observe alarm penalty)) ↔
       0 < ((deviating.map observe).toOuterMeasure admittedᶜ).toReal := by
-  have prescribedSilent (alarm : Observation → PMF Bool)
-      (sound : ∀ observation ∈ admitted, ((alarm observation) true).toReal = 0) :
-      (((prescribed.map observe).bind alarm) true).toReal = 0 := by
-    apply (alarm_zero_iff _ _).mpr
-    intro observation supported
-    obtain ⟨outcome, member, rfl⟩ := PMF.support_map observe prescribed ▸ supported
-    exact sound _ (prescribedAdmitted outcome member)
+  let detection := ((deviating.map observe).toOuterMeasure admittedᶜ).toReal
+  let gain := expect deviating base - expect prescribed base
+  have criterion (penalty : ℝ) (nonnegative : 0 ≤ penalty) :=
+    uniform_sound_alarm_iff (fun _ : Unit => prescribed) (fun _ => deviating) base observe
+      admitted (fun _ => prescribedAdmitted) (fun _ => prescribedIntegrable)
+      (fun _ => deviatingIntegrable) penalty nonnegative
   constructor
-  · rintro ⟨alarm, penalty, _nonnegative, sound, respected⟩
-    have comparison := (holds_monitoredUtility_iff prescribed deviating base observe alarm penalty
-      prescribedIntegrable deviatingIntegrable).mp respected
-    rw [prescribedSilent alarm sound, zero_mul, sub_zero] at comparison
-    have detectionPositive : 0 < (((deviating.map observe).bind alarm) true).toReal := by
-      by_contra notPositive
-      have zero : (((deviating.map observe).bind alarm) true).toReal = 0 :=
-        le_antisymm (not_lt.mp notPositive) ENNReal.toReal_nonneg
-      rw [zero, zero_mul, sub_zero] at comparison
-      exact (not_lt_of_ge comparison) profitable
-    exact detectionPositive.trans_le (alarm_detection_le_outside_mass _ admitted alarm sound)
-  · intro positive
-    let detection := ((deviating.map observe).toOuterMeasure admittedᶜ).toReal
-    let penalty := (expect deviating base - expect prescribed base) / detection
-    have sound : ∀ observation ∈ admitted,
-        ((outsideAlarm admitted observation) true).toReal = 0 := by
-      intro observation member
-      simp [member]
-    refine ⟨outsideAlarm admitted, penalty, div_nonneg (sub_nonneg.mpr profitable.le) positive.le,
-      sound, ?_⟩
-    apply (holds_monitoredUtility_iff prescribed deviating base observe (outsideAlarm admitted)
-      penalty prescribedIntegrable deviatingIntegrable).mpr
-    rw [prescribedSilent _ sound, zero_mul, sub_zero, outsideAlarm_detection]
-    change expect deviating base - detection *
-      ((expect deviating base - expect prescribed base) / detection) ≤ expect prescribed base
-    rw [mul_div_cancel₀ _ positive.ne']
+  · rintro ⟨alarm, penalty, nonnegative, sound, respected⟩
+    have covered := (criterion penalty nonnegative).mp ⟨alarm, sound, fun _ => respected⟩ ()
+    by_contra! zero
+    have eqZero := le_antisymm zero ENNReal.toReal_nonneg
+    rw [eqZero, zero_mul] at covered
     linarith
+  · intro positive
+    have nonnegative : 0 ≤ gain / detection := div_nonneg (sub_nonneg.mpr profitable.le) positive.le
+    obtain ⟨alarm, sound, respected⟩ := (criterion _ nonnegative).mpr (fun _ => by
+      change gain ≤ detection * (gain / detection)
+      rw [mul_div_cancel₀ _ positive.ne'])
+    exact ⟨alarm, _, nonnegative, sound, respected ()⟩
 
 end GameTheory.Enforcement

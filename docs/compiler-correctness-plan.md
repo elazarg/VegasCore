@@ -49,6 +49,15 @@ uses the source-to-graph compiler theorem. Normalization preserves the original 
 joint typed-state/default distribution. The graph history comparison uses the normalized
 profile because normalization can change a player's recorded action.
 
+Against fixed compiled opponents, the
+[unilateral readout theorem](../Vegas/Game/AsyncDeviationReadout.lean)
+`Vegas.asyncClientDeviation_readout_range_eq` gives equality of the sets of
+terminal typed-cell and public-default laws attainable by one full-interface
+source replacement or one unrestricted ledger policy. Both directions use
+the same initial distribution and the timely information-graph service.
+A readout that includes traffic fees or the audit verdict requires its own
+payoff comparison.
+
 ## Equilibrium client compilation
 
 The [uniform semantic compiler](semantic-client-compiler.md) takes a fixed

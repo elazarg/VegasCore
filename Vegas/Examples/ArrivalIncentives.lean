@@ -85,6 +85,51 @@ theorem fair_value (who : Player) :
   simp only [fairReadout, fair, expect_bind_of_finite, expect_map,
     Function.comp_def, cash_second_average, expect_constant]
 
+private theorem odd_value (law : PMF (Bool × Bool)) :
+    expect law (bindingPayoff · OddsEvens.odd) =
+      74 + 52 * (law.toOuterMeasure {bits | bits.1 ≠ bits.2}).toReal := by
+  classical
+  have amounts : (bindingPayoff · OddsEvens.odd) = fun bits : Bool × Bool =>
+      (74 : ℝ) + 52 * (if bits ∈ ({bits | bits.1 ≠ bits.2} : Set (Bool × Bool)) then 1 else 0) := by
+    funext ⟨first, second⟩
+    cases first <;> cases second <;>
+      norm_num [bindingPayoff, OddsEvens.cash, OddsEvens.odd, OddsEvens.even]
+  rw [amounts, expect_add (payoffIntegrable_of_finite _ _) (payoffIntegrable_of_finite _ _),
+    expect_constant, expect_const_mul]
+  apply congrArg (fun p : ℝ => 74 + 52 * p)
+  rw [← expect_indicator law {bits | bits.1 ≠ bits.2}]
+  apply congrArg (expect law)
+  funext bits
+  by_cases unequal : bits.1 ≠ bits.2 <;> simp [unequal]
+
+/-- A legal response with a predictive advantage forces a tradeoff between Nash
+error, distance from the fair wager law, and the increase in expected fees.
+Each term is evaluated against the same prescribed profile. -/
+theorem prediction_advantage_bound
+    (target : GameForm Player) [Finite target.sig.Outcome]
+    (read : target.sig.Outcome → Bool × Bool) (fee : target.sig.Outcome → Player → ℝ)
+    (profile : Profile target.sig) (response : target.sig.Strategy OddsEvens.odd)
+    {error distance advantage extraFee : ℝ}
+    (nash : IsεNash target (fun result who => bindingPayoff (read result) who - fee result who)
+      error profile)
+    (close : PMF.WithinTV distance ((target.play profile).map read) fairReadout)
+    (predicts : 1 / 2 + advantage ≤ (((target.play
+      (Profile.update profile OddsEvens.odd response)).map read).toOuterMeasure
+        {bits | bits.1 ≠ bits.2}).toReal)
+    (cost : expect (target.play (Profile.update profile OddsEvens.odd response))
+        (fee · OddsEvens.odd)
+      - expect (target.play profile) (fee · OddsEvens.odd) ≤ extraFee) :
+    52 * advantage ≤ error + 52 * distance + extraFee := by
+  have compared := target.deviation_readout_gain_le read bindingPayoff fee fairReadout profile
+    OddsEvens.odd response 74 52 nash close (by
+      rintro ⟨x, y⟩ _
+      cases x <;> cases y <;>
+        norm_num [bindingPayoff, OddsEvens.cash, OddsEvens.odd, OddsEvens.even])
+    (fun law _ => ⟨payoffIntegrable_of_finite law _, payoffIntegrable_of_finite law _⟩)
+  dsimp only at compared
+  rw [fair_value, odd_value] at compared
+  linarith
+
 /-- With the callback before either delivery, the fair profile is Nash. -/
 theorem fair_nash_before_delivery :
     IsNash (bindingForm 0) (euPreference bindingPayoff) fair := by

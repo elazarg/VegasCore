@@ -891,6 +891,40 @@ theorem Vegas.Paper.sourceService_deviation_preserves_state_and_defaults [Fintyp
 #guard_msgs (whitespace := lax) in
 #print axioms Vegas.Paper.sourceService_deviation_preserves_state_and_defaults
 
+/-- On the information graph, the full source interface and the native ledger
+offer exactly the same laws of terminal typed cells and public defaults to a
+single deviator facing compiled opponents. -/
+theorem Vegas.Paper.unilateral_readout_range_eq
+    (setup : Setup (Player := Player) (L := L))
+    (timeouts : EventTimeouts setup.informationGraph)
+    (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket setup.informationGraph))
+    {horizon turns : Nat} (scheduler : (application setup timeouts leaks).Scheduler)
+    (delay bound : setup.informationGraph.EventId → Nat)
+    (contract : AsyncContract timeouts leaks (initialDistribution setup) horizon scheduler delay
+      bound)
+    (timely : AsyncTimely timeouts delay bound)
+    (original : BehavioralProfile setup.program) (who : Player) :
+    let clients := fun profile => serviceClientPolicy setup setup.informationDependencies
+      timeouts.duration leaks bound turns (firstTurnTiming setup turns)
+      (normalizeDisclosureProfile setup.program profile)
+    let app := application setup timeouts leaks
+    let target := fun (deviation : app.Policy) =>
+      (app.roundsFrom (initialDistribution setup) scheduler
+        (Function.update (clients original) who deviation) horizon).map fun execution =>
+          (sourceReadout setup timeouts leaks (app.finished execution)).map
+            (fun final => (final.state, final.defaults))
+    let source := fun (replacement : BehavioralPolicy who setup.program) =>
+      (setup.run (Function.update original who replacement)).map
+        (fun final => some (final.state, final.defaults))
+    Set.range target = Set.range source :=
+  Vegas.asyncClientDeviation_readout_range_eq setup timeouts leaks scheduler delay bound contract
+    timely original who
+
+/-- info: 'Vegas.Paper.unilateral_readout_range_eq' depends on axioms:
+[propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms Vegas.Paper.unilateral_readout_range_eq
+
 end OrdinaryCompiler
 
 end SourceAndGraph
@@ -2160,6 +2194,33 @@ theorem Vegas.Paper.actionable_signal_no_fair_implementation
 #guard_msgs (whitespace := lax) in
 #print axioms Vegas.Paper.actionable_signal_no_fair_implementation
 
+open Vegas.Examples Vegas.Examples.ArrivalIncentives in
+/-- A legal response with a predictive advantage forces a tradeoff between Nash
+error, distance from the fair wager law, and the increase in expected fees.
+Each term is evaluated against the same prescribed profile. -/
+theorem Vegas.Paper.prediction_advantage_bound
+    (target : GameForm Player) [Finite target.sig.Outcome]
+    (read : target.sig.Outcome → Bool × Bool) (fee : target.sig.Outcome → Player → ℝ)
+    (profile : Profile target.sig) (response : target.sig.Strategy OddsEvens.odd)
+    {error distance advantage extraFee : ℝ}
+    (nash : IsεNash target (fun result who => bindingPayoff (read result) who - fee result who)
+      error profile)
+    (close : PMF.WithinTV distance ((target.play profile).map read) fairReadout)
+    (predicts : 1 / 2 + advantage ≤ (((target.play
+      (Profile.update profile OddsEvens.odd response)).map read).toOuterMeasure
+        {bits | bits.1 ≠ bits.2}).toReal)
+    (cost : expect (target.play (Profile.update profile OddsEvens.odd response))
+        (fee · OddsEvens.odd)
+      - expect (target.play profile) (fee · OddsEvens.odd) ≤ extraFee) :
+    52 * advantage ≤ error + 52 * distance + extraFee :=
+  Vegas.Examples.ArrivalIncentives.prediction_advantage_bound target read fee profile response
+    nash close predicts cost
+
+/-- info: 'Vegas.Paper.prediction_advantage_bound' depends on axioms:
+[propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms Vegas.Paper.prediction_advantage_bound
+
 /-- A sound alarm with a finite sanction deters one profitable deviation exactly
 when the deviation's observable law has positive mass outside the uncharged set. -/
 theorem Vegas.Paper.sound_sanction_iff {Outcome Observation : Type*}
@@ -2181,6 +2242,30 @@ theorem Vegas.Paper.sound_sanction_iff {Outcome Observation : Type*}
 [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms Vegas.Paper.sound_sanction_iff
+
+/-- For one common deposit and an arbitrary family with the same admitted
+observations, the optimal sound alarm works exactly when each gain is covered
+by its own observable mass times that deposit. -/
+theorem Vegas.Paper.uniform_sound_alarm_iff {Outcome Observation Index : Type*}
+    (prescribed deviating : Index → PMF Outcome) (base : Outcome → ℝ)
+    (observe : Outcome → Observation) (admitted : Set Observation)
+    (lawful : ∀ i, ∀ x ∈ (prescribed i).support, observe x ∈ admitted)
+    (integrableP : ∀ i, PayoffIntegrable (prescribed i) base)
+    (integrableD : ∀ i, PayoffIntegrable (deviating i) base)
+    (deposit : ℝ) (nonneg : 0 ≤ deposit) :
+    (∃ alarm : Observation → PMF Bool,
+      (∀ x ∈ admitted, ((alarm x) true).toReal = 0) ∧
+      ∀ i, (IncentiveComparison.mk (prescribed i) (deviating i)).Holds
+        (Enforcement.monitoredUtility base observe alarm deposit)) ↔
+    ∀ i, expect (deviating i) base - expect (prescribed i) base ≤
+      (((deviating i).map observe).toOuterMeasure admittedᶜ).toReal * deposit :=
+  Enforcement.uniform_sound_alarm_iff prescribed deviating base observe admitted lawful
+    integrableP integrableD deposit nonneg
+
+/-- info: 'Vegas.Paper.uniform_sound_alarm_iff' depends on axioms:
+[propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms Vegas.Paper.uniform_sound_alarm_iff
 
 open GameTheory.Protocol GameTheory.Protocol.InformationModel in
 /-- With a shared payoff, if a sender can always bring an informed recipient to a

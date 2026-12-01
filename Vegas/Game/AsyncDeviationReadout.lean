@@ -3,6 +3,7 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import Vegas.Game.AsyncDeviationDistribution
+public import Vegas.Game.SourceServiceFirstTurnCompletion
 public import Vegas.Source.BehavioralPrefixReadout
 public import Vegas.Source.DisclosureBehavioral
 
@@ -157,5 +158,61 @@ theorem asyncClientDeviation_prefix_and_readout_distributions_eq [Fintype Player
     have normalized := congrArg (PMF.map some) normalization
     simp only [PMF.map_comp, Function.comp_def, Option.map_some] at projected normalized
     exact projected.trans normalized
+
+/-- On the information graph, the full source interface and the native ledger
+offer exactly the same laws of terminal typed cells and public defaults to a
+single deviator facing compiled opponents. -/
+theorem asyncClientDeviation_readout_range_eq
+    (setup : Setup (Player := Player) (L := L))
+    (timeouts : EventTimeouts setup.informationGraph)
+    (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket setup.informationGraph))
+    {horizon turns : Nat} (scheduler : (application setup timeouts leaks).Scheduler)
+    (delay bound : setup.informationGraph.EventId → Nat)
+    (contract : AsyncContract timeouts leaks (initialDistribution setup) horizon scheduler delay
+      bound)
+    (timely : AsyncTimely timeouts delay bound)
+    (original : BehavioralProfile setup.program) (who : Player) :
+    let clients := fun profile => serviceClientPolicy setup setup.informationDependencies
+      timeouts.duration leaks bound turns (firstTurnTiming setup turns)
+      (normalizeDisclosureProfile setup.program profile)
+    let app := application setup timeouts leaks
+    let target := fun (deviation : app.Policy) =>
+      (app.roundsFrom (initialDistribution setup) scheduler
+        (Function.update (clients original) who deviation) horizon).map fun execution =>
+          (sourceReadout setup timeouts leaks (app.finished execution)).map
+            (fun final => (final.state, final.defaults))
+    let source := fun (replacement : BehavioralPolicy who setup.program) =>
+      (setup.run (Function.update original who replacement)).map
+        (fun final => some (final.state, final.defaults))
+    Set.range target = Set.range source := by
+  intro clients app target source
+  apply Set.Subset.antisymm
+  · rintro _ ⟨deviation, rfl⟩
+    obtain ⟨replacement, matched⟩ := asyncClientDeviation_readout_distribution
+      setup leaks contract timely turns original who deviation
+    exact ⟨replacement, matched.symm⟩
+  · rintro _ ⟨replacement, rfl⟩
+    let changed := Function.update original who replacement
+    refine ⟨clients changed who, ?_⟩
+    have update : Function.update (clients original) who (clients changed who) =
+        clients changed := by
+      funext other
+      by_cases same : other = who
+      · subst other
+        simp
+      · rw [Function.update_of_ne same]
+        unfold clients serviceClientPolicy EventGraphRuntime.clientPolicy
+          EventGraphRuntime.turnPolicy
+          EventGraphRuntime.turnFamily EventGraphRuntime.referenceOpportunity
+          EventGraphRuntime.referencePolicy compileEventProfile
+        have eqAt : normalizeDisclosureProfile setup.program original other =
+            normalizeDisclosureProfile setup.program changed other := by
+          simp only [normalizeDisclosureProfile, normalizeDisclosureProfileFrom, changed,
+            Function.update_of_ne same]
+        rw [eqAt]
+    dsimp only [target]
+    rw [update]
+    exact sourceServiceClientPolicy_source_observation_distribution_eq (turns := turns)
+      timeouts leaks scheduler delay bound changed contract timely id
 
 end Vegas
