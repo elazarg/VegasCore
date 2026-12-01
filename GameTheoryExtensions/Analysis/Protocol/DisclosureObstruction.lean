@@ -35,16 +35,17 @@ structure ObservedPayoffChoice (ends : E.WellFoundedHistories)
 /-- Sequential rationality forces the recipient to obtain at least the
 available reward, regardless of its assessment's beliefs at that site. -/
 theorem ObservedPayoffChoice.reward_le (ends : E.WellFoundedHistories)
-    (payoff : E.History → ℝ) (bound : ℝ) (bounded : ∀ history, |payoff history| ≤ bound)
-    (assessment : M.BehavioralAssessment)
-    (rational : assessment.IsSequentiallyRational ends (fun _ => payoff))
-    {who : Player} {site : M.InformationSite who} {reward : ℝ}
-    (observed : ObservedPayoffChoice M ends payoff reward who site) :
+    (utility : Player → E.History → ℝ) (assessment : M.BehavioralAssessment)
+    (rational : assessment.IsSequentiallyRational ends utility)
+    {who : Player} (bound : ℝ) (bounded : ∀ history, |utility who history| ≤ bound)
+    {site : M.InformationSite who} {reward : ℝ}
+    (observed : ObservedPayoffChoice M ends (utility who) reward who site) :
     reward ≤ expect (assessment.strategy who site.1) observed.score := by
   classical
+  let payoff := utility who
   let replacement := (assessment.strategy who).withLaw site.1 (PMF.pure observed.choice)
   have holds := (M.isSequentiallyRational_iff_holds ends id assessment
-    (fun history _ => payoff history)).mp rational who (site, replacement)
+    (fun history player => utility player history)).mp rational who (site, replacement)
   have integrable (law : PMF E.History) := payoffIntegrable_of_bounded law payoff bounded
   have optimum := (IncentiveComparison.holds_iff_of_integrable _ _
     (integrable _) (integrable _)).mp holds
@@ -67,6 +68,84 @@ theorem ObservedPayoffChoice.reward_le (ends : E.WellFoundedHistories)
     BehavioralPolicy.withLaw_self _ _ _, expect_pure, observed.chosen] at optimum
   exact optimum
 
+/-- A reachable certified reply can force a sender gain even when the two players have
+different payoffs. Only the reached disclosure continuations must transfer the recipient's
+guarantee to a lower bound for the sender, including any expected disclosure charge. -/
+theorem no_sequential_implementation_of_informed_response
+    {Outcome : Type*} [Finite Outcome] (readout : E.History → Outcome)
+    (utility : Outcome → Player → ℝ) (bound : ℝ)
+    (bounded : ∀ result who, |utility result who| ≤ bound)
+    (memory : M.DecisionRecall) {fuel : Nat} (horizon : E.BoundedHorizon fuel)
+    (sender recipient : Player) (distinct : recipient ≠ sender)
+    (intended : PMF Outcome) (senderFloor recipientReward : ℝ)
+    (advantage : expect intended (utility · sender) < senderFloor)
+    (beforeReply : Nat)
+    (disclose : ∀ profile : Profile M.behavioralSignature,
+      ∃ replacement : M.BehavioralPolicy sender,
+        ∀ history ∈ PMF.support (M.runBehavioral (Profile.update profile sender replacement)
+            beforeReply),
+          ∃ site : M.InformationSite recipient,
+            M.infoOf recipient history.trace = site.1 ∧
+            Nonempty (ObservedPayoffChoice M horizon.wellFoundedHistories
+              (fun h => utility (readout h) recipient) recipientReward recipient site) ∧
+            (let continuation := M.runBehavioralTerminalFrom horizon.wellFoundedHistories
+                (Profile.update profile sender replacement) history
+             recipientReward ≤ expect continuation (fun h => utility (readout h) recipient) →
+               senderFloor ≤ expect continuation (fun h => utility (readout h) sender))) :
+    IsEmpty (M.SequentialImplementation horizon.wellFoundedHistories readout memory
+      utility intended) := by
+  classical
+  let : Fintype Outcome := Fintype.ofFinite Outcome
+  constructor
+  intro implementation
+  let ends := horizon.wellFoundedHistories
+  let assessment := implementation.assessment
+  let payoff := fun who h => utility (readout h) who
+  have rational : assessment.IsSequentiallyRational ends payoff :=
+    implementation.equilibrium.1
+  have consistent := implementation.equilibrium.2
+  obtain ⟨replacement, informed⟩ := disclose assessment.strategy
+  let deviated := Profile.update (sig := M.behavioralSignature)
+    assessment.strategy sender replacement
+  have reachedReward :
+      senderFloor ≤ expect (M.runBehavioralTerminalFrom ends deviated E.initHistory)
+        (payoff sender) := by
+    have longer : E.BoundedHorizon (beforeReply + fuel) :=
+      fun state trace length => horizon state trace (by omega)
+    rw [M.runBehavioralTerminalFrom_eq_runBehavioralFrom_of_bounded ends longer,
+      M.runBehavioralFrom_add]
+    apply expect_bind_ge_constant_on_support _ _ _ senderFloor
+      (payoffIntegrable_of_bounded _ _ (fun history => bounded (readout history) sender))
+    intro history supported
+    obtain ⟨site, exactView, ⟨observed⟩, senderGain⟩ := informed history supported
+    rw [← M.runBehavioralTerminalFrom_eq_runBehavioralFrom_of_bounded ends horizon]
+    apply senderGain
+    have conditionalValue : expect (M.runBehavioralTerminalFrom ends deviated history)
+        (payoff recipient) =
+        expect (deviated recipient site.1) observed.score :=
+      observed.value deviated ⟨history, exactView⟩
+    change recipientReward ≤
+      expect (M.runBehavioralTerminalFrom ends deviated history) (payoff recipient)
+    rw [conditionalValue, show deviated recipient = assessment.strategy recipient from
+      Profile.update_of_ne _ _ distinct]
+    exact observed.reward_le M ends payoff assessment rational bound
+      (fun history => bounded (readout history) recipient)
+  have bayes := BehavioralAssessment.IsSequentiallyConsistent.isBayesConsistent_of_pointwise
+    M _ consistent
+  have every := (M.isSequentiallyRational_iff_holds ends readout assessment
+    utility).mp rational
+  have root := M.holds_root_of_assessment ends readout assessment memory bayes
+    utility every sender replacement
+  have h := (IncentiveComparison.holds_iff_of_integrable _ _
+    (payoffIntegrable_of_finite _ _) (payoffIntegrable_of_finite _ _)).mp root
+  change expect ((M.runBehavioralTerminalFrom ends deviated E.initHistory).map readout)
+      (utility · sender) ≤
+    expect ((M.runBehavioralTerminalFrom ends assessment.strategy E.initHistory).map readout)
+      (utility · sender) at h
+  rw [show (M.runBehavioralTerminalFrom ends assessment.strategy E.initHistory).map readout =
+    intended from implementation.outcome_eq, expect_map] at h
+  exact advantage.not_ge (reachedReward.trans h)
+
 /-- With a shared payoff, if a sender can always reach an informed recipient
 decision that guarantees a higher reward than the intended law, no
 sequential equilibrium implements that law. This allows arbitrary legal
@@ -88,51 +167,13 @@ theorem no_sequential_implementation_of_disclosure
               reward recipient site)) :
     IsEmpty (M.SequentialImplementation horizon.wellFoundedHistories readout memory
       (fun result _ => utility result) intended) := by
-  classical
-  let : Fintype Outcome := Fintype.ofFinite Outcome
-  constructor
-  intro implementation
-  let ends := horizon.wellFoundedHistories
-  let assessment := implementation.assessment
-  let payoff := utility ∘ readout
-  have rational : assessment.IsSequentiallyRational ends (fun _ => payoff) :=
-    implementation.equilibrium.1
-  have consistent := implementation.equilibrium.2
-  obtain ⟨replacement, informed⟩ := disclose assessment.strategy
-  let deviated := Profile.update (sig := M.behavioralSignature)
-    assessment.strategy sender replacement
-  have reachedReward :
-      reward ≤ expect (M.runBehavioralTerminalFrom ends deviated E.initHistory) payoff := by
-    have longer : E.BoundedHorizon (beforeReply + fuel) :=
-      fun state trace length => horizon state trace (by omega)
-    rw [M.runBehavioralTerminalFrom_eq_runBehavioralFrom_of_bounded ends longer,
-      M.runBehavioralFrom_add]
-    apply expect_bind_ge_constant_on_support _ _ _ reward
-      (payoffIntegrable_of_bounded _ _ (fun history => bounded (readout history)))
-    intro history supported
-    obtain ⟨site, exactView, ⟨observed⟩⟩ := informed history supported
-    rw [← M.runBehavioralTerminalFrom_eq_runBehavioralFrom_of_bounded ends horizon]
-    have conditionalValue : expect (M.runBehavioralTerminalFrom ends deviated history) payoff =
-        expect (deviated recipient site.1) observed.score :=
-      observed.value deviated ⟨history, exactView⟩
-    change reward ≤ expect (M.runBehavioralTerminalFrom ends deviated history) payoff
-    rw [conditionalValue, show deviated recipient = assessment.strategy recipient from
-      Profile.update_of_ne _ _ distinct]
-    exact observed.reward_le M ends payoff bound (fun history => bounded (readout history))
-      assessment rational
-  have bayes := BehavioralAssessment.IsSequentiallyConsistent.isBayesConsistent_of_pointwise
-    M _ consistent
-  have every := (M.isSequentiallyRational_iff_holds ends readout assessment
-    (fun result _ => utility result)).mp rational
-  have root := M.holds_root_of_assessment ends readout assessment memory bayes
-    (fun result _ => utility result) every sender replacement
-  have h := (IncentiveComparison.holds_iff_of_integrable _ _
-    (payoffIntegrable_of_finite _ _) (payoffIntegrable_of_finite _ _)).mp root
-  change expect ((M.runBehavioralTerminalFrom ends deviated E.initHistory).map readout) utility ≤
-    expect ((M.runBehavioralTerminalFrom ends assessment.strategy E.initHistory).map readout)
-      utility at h
-  rw [show (M.runBehavioralTerminalFrom ends assessment.strategy E.initHistory).map readout =
-    intended from implementation.outcome_eq, expect_map] at h
-  exact advantage.not_ge (reachedReward.trans h)
+  apply M.no_sequential_implementation_of_informed_response readout (fun result _ => utility result)
+    bound (fun result _ => bounded result) memory horizon sender recipient distinct intended
+    reward reward advantage beforeReply
+  intro profile
+  obtain ⟨replacement, informed⟩ := disclose profile
+  refine ⟨replacement, fun h reached => ?_⟩
+  obtain ⟨site, seen, observed⟩ := informed h reached
+  exact ⟨site, seen, observed, id⟩
 
 end GameTheory.Protocol.InformationModel

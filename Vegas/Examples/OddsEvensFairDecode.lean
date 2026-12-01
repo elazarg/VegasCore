@@ -134,8 +134,9 @@ theorem second_commit_bitDistribution (profile : ∀ who, setup.intendedModel.Be
   rw [second_commit_decoded, secondBitDistribution, PMF.map_comp]
   exact map_congr_on_support _ (fun choice _ => (second_binding_success choice).symm)
 
-theorem firstBitDistribution_uniform : firstBitDistribution uniformProfile = uniformLaw Bool := by
-  rw [firstBitDistribution, uniformProfile, PMF.map_comp]
+theorem firstBitDistribution_bitProfile (law : Player → PMF Bool) :
+    firstBitDistribution (bitProfile law) = law even := by
+  rw [firstBitDistribution, bitProfile, PMF.map_comp]
   have simplified : (fun bit =>
       ((OwnAction.binding (L := simpleExpr) even 0 .bool
         (intendedBitChoice bit even firstInfo).1).getD .failure).getD false) = id := by
@@ -143,11 +144,12 @@ theorem firstBitDistribution_uniform : firstBitDistribution uniformProfile = uni
     rw [show (intendedBitChoice bit even firstInfo).1 =
       some (.commit even 0 .bool (some (.success bit))) from rfl, OwnAction.binding_commit]
     rfl
-  exact (congrArg (fun action : Bool → Bool => (uniformLaw Bool).map action)
+  exact (congrArg (fun action : Bool → Bool => (law even).map action)
     simplified).trans (PMF.map_id _)
 
-theorem secondBitDistribution_uniform : secondBitDistribution uniformProfile = uniformLaw Bool := by
-  rw [secondBitDistribution, uniformProfile, PMF.map_comp]
+theorem secondBitDistribution_bitProfile (law : Player → PMF Bool) :
+    secondBitDistribution (bitProfile law) = law odd := by
+  rw [secondBitDistribution, bitProfile, PMF.map_comp]
   have simplified : (fun bit =>
       ((OwnAction.binding (L := simpleExpr) odd 1 .bool
         (intendedBitChoice bit odd secondInfo).1).getD .failure).getD false) = id := by
@@ -155,7 +157,12 @@ theorem secondBitDistribution_uniform : secondBitDistribution uniformProfile = u
     rw [show (intendedBitChoice bit odd secondInfo).1 =
       some (.commit odd 1 .bool (some (.success bit))) from rfl, OwnAction.binding_commit]
     rfl
-  exact (congrArg (fun action : Bool → Bool => (uniformLaw Bool).map action)
+  exact (congrArg (fun action : Bool → Bool => (law odd).map action)
     simplified).trans (PMF.map_id _)
+theorem firstBitDistribution_uniform : firstBitDistribution uniformProfile = uniformLaw Bool :=
+  firstBitDistribution_bitProfile _
+
+theorem secondBitDistribution_uniform : secondBitDistribution uniformProfile = uniformLaw Bool :=
+  secondBitDistribution_bitProfile _
 
 end Vegas.Examples.OddsEvens

@@ -20,6 +20,7 @@ public import Vegas.Examples.CorrelatedInitialBitsLedger
 public import Vegas.Examples.CorrelatedInitialBitsRetry
 public import Vegas.Examples.CorrelatedInitialBitsService
 public import Vegas.Examples.CoordinationDisclosure
+public import Vegas.Examples.CoordinationService
 public import Vegas.Examples.MontyHall
 public import Vegas.Examples.LateLeak
 public import Vegas.Examples.LateOpeningRuntimeSource
@@ -50,6 +51,7 @@ public import Vegas.Examples.OddsEvensOnPathPosterior
 public import Vegas.Examples.OddsEvensReadyCommitment
 public import Vegas.Examples.OddsEvensHonestCommitment
 public import Vegas.Examples.OddsEvensRawEquilibrium
+public import Vegas.Examples.OddsEvensUnaudited
 public import Vegas.Examples.OddsEvensService
 public import Vegas.Examples.OddsEvensSetup
 public import Vegas.Examples.OddsEvensTimedDelivery

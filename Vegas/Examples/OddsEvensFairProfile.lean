@@ -93,20 +93,22 @@ theorem intendedBitChoice_surjective (who : Player) (view : setup.ProtocolView w
       ProtocolView.actor, ProtocolView.intendedAvailable, intendedBitAction, even, odd,
       Set.mem_ofPred_eq, Set.mem_singleton_iff, Set.mem_empty_iff_false])
 
-def uniformProfile : ∀ who, setup.intendedModel.BehavioralPolicy who :=
-  fun who view => (uniformLaw Bool).map (fun bit => intendedBitChoice bit who view)
+def bitProfile (law : Player → PMF Bool) : ∀ who, setup.intendedModel.BehavioralPolicy who :=
+  fun who view => (law who).map (fun bit => intendedBitChoice bit who view)
+
+def uniformProfile := bitProfile (fun _ => uniformLaw Bool)
 
 theorem uniformProfile_map_val (who : Player) (view : setup.ProtocolView who) :
     (uniformProfile who view).map Subtype.val =
       (uniformLaw Bool).map (fun bit => intendedBitAction bit who view) := by
-  rw [uniformProfile, PMF.map_comp]
+  rw [uniformProfile, bitProfile, PMF.map_comp]
   rfl
 
 theorem uniformProfile_fullSupport (who : Player) (view : setup.ProtocolView who)
     (choice : setup.intendedModel.Choice who view) :
     choice ∈ (uniformProfile who view).support := by
   obtain ⟨bit, rfl⟩ := intendedBitChoice_surjective who view choice
-  rw [uniformProfile, PMF.support_map]
+  rw [uniformProfile, bitProfile, PMF.support_map]
   exact ⟨bit, mem_support_uniformLaw bit, rfl⟩
 
 def uniformAssessment : setup.intendedModel.BehavioralAssessment :=
