@@ -30,7 +30,7 @@ public import Vegas.Game.PaymentPreservation
 public import Vegas.Examples.WithholdingForfeit
 public import Vegas.Examples.CoordinationService
 public import Vegas.Examples.OddsEvensRounds
-public import Vegas.Examples.OddsEvensUnauditedNash
+public import Vegas.Examples.OddsEvensZeroDeposit
 public import Vegas.Examples.OddsEvensRawEquilibrium
 public import Vegas.Examples.OddsEvensConcurrentNative
 public import Vegas.Examples.BoundedAuctionService
@@ -2036,19 +2036,41 @@ local notation "base" => exclusionBase OddsEvens.setup rt (fun _ => ())
 local notation "unauditedJointReadout" => readoutExclusion OddsEvens.setup rt leaks OddsEvens.bounds
   initial horizon builder (fun _ => ()) OddsEvens.sourceUtility (fun _ => 0)
 
-/-- Without audit transfers the raw game admits a sequential equilibrium. Finite-game
-existence does not select which joint law occurs in that equilibrium. -/
-theorem Vegas.Paper.unaudited_raw_equilibrium_exists :
+/-- Some raw sequential equilibrium realizes the complete ledger history law of the fair
+first-turn clients and hence their joint law of typed outcomes and payments. -/
+theorem Vegas.Paper.fair_zero_deposit_raw_equilibrium :
     ∃ assessment : ((raw).information initial horizon builder).BehavioralAssessment,
       assessment.IsSequentialEquilibrium ((raw).decisionInformationAntichain initial horizon
         builder) ((raw).bounded initial horizon builder).wellFoundedHistories
-        (fun who h => base h.state who) :=
-  OddsEvensRaw.unaudited_raw_equilibrium_exists
+        (fun who h => base h.state who) ∧
+      (raw).run initial horizon builder assessment.strategy = (raw).run initial horizon builder
+        (fun i => (raw).restrictPolicy initial horizon builder i
+          (OddsEvensRaw.fairOpeningClients i)) ∧
+      ((raw).run initial horizon builder assessment.strategy).map
+        (fun h => (sourceReadout OddsEvens.setup rt leaks h.state, base h.state)) =
+          OddsEvens.uniformJointDistribution :=
+  OddsEvensRaw.exists_fair_zero_deposit_raw_sequential_equilibrium
 
-/-- info: 'Vegas.Paper.unaudited_raw_equilibrium_exists' depends on axioms:
+/-- info: 'Vegas.Paper.fair_zero_deposit_raw_equilibrium' depends on axioms:
 [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
-#print axioms Vegas.Paper.unaudited_raw_equilibrium_exists
+#print axioms Vegas.Paper.fair_zero_deposit_raw_equilibrium
+
+/-- Every unaudited raw Nash equilibrium gives each player their security value and
+distributes the full pot on every supported history. -/
+theorem Vegas.Paper.unaudited_raw_nash_value
+    (profile : (who : Bool) → ((raw).information initial horizon builder).BehavioralPolicy who)
+    (nash : IsεNash (((raw).information initial horizon builder).toBehavioralGameForm
+      (2 * horizon + 1)) (fun h who => base h.state who) 0 profile) :
+    let law := (raw).run initial horizon builder profile
+    (∀ who, expect law (fun h => base h.state who) = 100) ∧
+      ∀ h ∈ law.support, base h.state OddsEvens.even + base h.state OddsEvens.odd = 200 :=
+  OddsEvensRaw.raw_nash_value profile nash
+
+/-- info: 'Vegas.Paper.unaudited_raw_nash_value' depends on axioms:
+[propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms Vegas.Paper.unaudited_raw_nash_value
 
 /-- In the one-packet game an equilibrium without transfers realizes the fair joint law. -/
 theorem Vegas.Paper.fair_unaudited_onePacket_equilibrium :

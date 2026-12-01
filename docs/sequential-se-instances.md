@@ -216,9 +216,9 @@ builder deadlines, inclusion delays and block times require service parameters.
 
 To measure the proof development, run `scripts/proof-inventory.py` and follow
 the transitive imports of `Paper` in the generated module inventory. In the `Vegas.*` modules
-this reaches 914 modules and 5,708 lexically recognized proof bodies. Of these,
-476 modules are in `Vegas.Game` and 60 are worked examples. The supporting
-`Interaction.*` and `GameTheoryExtensions.*` layers contribute 102 and 73
+this reaches 919 modules and 5,736 lexically recognized proof bodies. Of these,
+477 modules are in `Vegas.Game` and 64 are worked examples. The supporting
+`Interaction.*` and `GameTheoryExtensions.*` layers contribute 102 and 77
 modules. These counts include reusable results in imported modules. They
 measure module-level proof scope, not the minimal kernel dependencies of
 individual theorems.
