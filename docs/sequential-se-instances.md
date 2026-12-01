@@ -154,7 +154,11 @@ zero deposit and are Nash against every physical packet policy. The proof uses
 [unaudited Nash preservation under zero exit](../Vegas/Game/UnauditedIntendedNash.lean).
 Finite-game existence
 gives a sequential equilibrium in the zero-deposit raw game. Whether a raw
-sequential equilibrium realizes that same law at zero remains open. The successful
+sequential equilibrium realizes that same law at zero remains open. The physical game
+has a 200-unit pot on every fair play. When both clients remain silent, both
+bindings expire and settlement pays zero to both on every supported execution.
+A constant-sum argument would need to exclude that outcome in equilibrium.
+[Reachable settlements](../Vegas/Examples/OddsEvensSilentDefault.lean). The successful
 payoffs 74 and 126 already force an expected charge of at least 52 in the
 uniform funding certificate.
 
