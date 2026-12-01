@@ -186,6 +186,11 @@ if it expires after Bob saw it. Her expected payoff strictly exceeds $R/2$.
 This counterexample already uses a positive forfeit, for instance $R=2$ and
 $D=1/2$. [Native small-forfeit separation](../Vegas/Examples/LateOpeningLedgerTimingPreference.lean)
 
+If Alice’s deposit exceeds $R+2D$, every supported transmission after protected
+silence at the first late decision has exactly the authentic bit envelope, including
+its identifier, certificate and token. After this packet she must stay silent at
+every further clean decision. [Sender packet law](../Vegas/Examples/LateOpeningLedgerSenderPacket.lean).
+
 The native separation for arbitrarily large forfeits still requires showing that the two posteriors
 are incompatible with Alice’s off-path timing incentives and a common sequence
 of fully mixed assessments. The finite signaling game has its own proof of this step.
