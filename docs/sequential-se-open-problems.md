@@ -76,10 +76,20 @@ His payoff is one exactly when he guesses Alice's initial bit, and zero for
 every other answer. One is an upper bound at every raw protocol state for
 nonnegative forfeit and receiver deposit. The matching guess attains this bound
 under any posterior supported on the exhibited expiries for a fixed bit.
-[Receiver payoff](../Vegas/Examples/LateOpeningLedgerReceiver.lean).
+Every legal raw history with the same observed first-late certificate and expiry
+has that bit in its initial store. Under any continuation a missing or wrong
+guess then earns at most zero.
+[Receiver payoff](../Vegas/Examples/LateOpeningLedgerReceiver.lean) and
+[receiver information](../Vegas/Examples/LateOpeningLedgerReceiverInformation.lean).
 
 Any admissible raw profile reproducing the intended typed terminal law must
 complete Alice's publication at the protected service on every supported path.
+After a missed protected publication, every admissible continuation has expected
+Alice payoff at most $R-(1-q)D$ for reward $R$, nonnegative forfeit $D$, and
+nonnegative sender deposit. For each fixed $q<1$, the finite choice
+$D=R/(1-q)+1$ makes this bound strictly negative.
+[Forfeit bound](../Vegas/Examples/LateOpeningLedgerForfeit.lean).
+
 An exclusion of **every** preserving raw sequential equilibrium still requires
 a contradiction at the off-path timing and reply decisions. The finite
 signaling-game theorem proves that contradiction for its own action and

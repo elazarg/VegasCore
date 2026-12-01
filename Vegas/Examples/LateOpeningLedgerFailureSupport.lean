@@ -87,16 +87,18 @@ private theorem failure_after_wait (q : Chance) (players : Player → app.Policy
   · apply EventGraph.Config.Step.path_store_of_some physical.drain_graph_steps
     exact ticked.application.config.complete_output_same aliceEvent ready false .failure
 
-/-- At the lottery, every reachable raw state with Alice's event still pending admits
-a terminal failure under every continuation policy, including policies with additional packets. -/
-theorem pending_lottery_forces_failure_support (q : Chance) (canDrop : q.1 < 1)
-    (control : app.Control)
+/-- At every pending lottery state the wait component has mass `1 - q` and settles
+Alice's publication as a failure under every subsequent policy. -/
+theorem pending_lottery_decomposition (q : Chance) (control : app.Control)
     (trace : (app.protocol initial horizon (scheduler q)).Trace (some control))
     (position : control.execution.environmentRecall.length = 8)
     (pending : aliceEvent ∉ control.execution.application.config.cut.completed)
     (players : Player → app.Policy) :
-    ∃ final ∈ (app.runRounds (scheduler q) players control.remaining control.execution).support,
-      final.application.config.store (.inr aliceEvent) = some .failure := by
+    ∃ offered omitted : PMF app.Execution,
+      app.runRounds (scheduler q) players control.remaining control.execution =
+        mix q.1 q.2.1 q.2.2 offered omitted ∧
+      ∀ final ∈ omitted.support, final.application.config.store (.inr aliceEvent) =
+        some .failure := by
   let e := control.execution
   have cursor : e.environmentRecall.length = 8 := position
   have count : control.remaining = 18 := by
@@ -114,26 +116,42 @@ theorem pending_lottery_forces_failure_support (q : Chance) (canDrop : q.1 < 1)
     rw [show e.application.clock = _ from clock_history q control trace, cursor]
     decide
   obtain ⟨expired, steps, stored⟩ := failure_after_wait q players e cursor clk ready entered
-  let waited := recorded e .wait e.application
-  have first : waited ∈ (app.round (scheduler q) players e).support := by
-    rw [ReactiveApplication.round, PMF.support_bind]
-    apply Set.mem_iUnion₂.mpr
-    refine ⟨.wait, ?_, ?_⟩
-    · change (.wait : app.Command) ∈
-        (LateOpeningLedger.command q e.environmentRecall.length _).support
-      rw [cursor]
-      exact mem_support_mix_right q.1 q.2.1 q.2.2 canDrop (by simp)
-    · rw [ReactiveApplication.dispatch, recorded_wait, PMF.pure_bind]
-      exact (PMF.mem_support_pure_iff _ _).mpr rfl
-  obtain ⟨final, reached⟩ := (app.runRounds (scheduler q) players 15 expired).support_nonempty
-  refine ⟨final, ?_, EventGraph.Config.Step.path_store_of_some
-    (reactive_runRounds_graph_steps deadlines leaks (scheduler q) players 15 expired final reached)
-    _ _ stored⟩
-  rw [count, ReactiveApplication.runRounds, PMF.support_bind]
-  apply Set.mem_iUnion₂.mpr
-  refine ⟨waited, first, ?_⟩
-  rw [show 17 = 2 + 15 from rfl, ReactiveApplication.runRounds_add, steps, PMF.pure_bind]
-  exact reached
+  let view := e.observeEnvironment app
+  let offered := (app.dispatch players (includeLatest alice view) e).bind
+    (app.runRounds (scheduler q) players 17)
+  refine ⟨offered, app.runRounds (scheduler q) players 15 expired, ?_, ?_⟩
+  · rw [count, ReactiveApplication.runRounds, ReactiveApplication.round]
+    change (((command q e.environmentRecall.length view).bind _).bind _) = _
+    rw [cursor]
+    change (((mix q.1 q.2.1 q.2.2 (PMF.pure (includeLatest alice view)) (PMF.pure .wait)).bind
+      _).bind _) = _
+    rw [mix_bind, PMF.pure_bind, PMF.pure_bind, mix_bind]
+    apply congrArg (mix q.1 q.2.1 q.2.2 offered)
+    change ((e.environmentStep app .wait).bind _).bind _ = _
+    rw [recorded_wait, PMF.pure_bind]
+    change (PMF.pure _).bind _ = _
+    rw [PMF.pure_bind, show 17 = 2 + 15 from rfl, ReactiveApplication.runRounds_add, steps,
+      PMF.pure_bind]
+  · intro final reached
+    exact EventGraph.Config.Step.path_store_of_some
+      (reactive_runRounds_graph_steps deadlines leaks (scheduler q) players 15 expired final
+        reached) _ _ stored
+
+/-- At the lottery, every reachable raw state with Alice's event still pending admits
+a terminal failure under every continuation policy, including policies with additional packets. -/
+theorem pending_lottery_forces_failure_support (q : Chance) (canDrop : q.1 < 1)
+    (control : app.Control)
+    (trace : (app.protocol initial horizon (scheduler q)).Trace (some control))
+    (position : control.execution.environmentRecall.length = 8)
+    (pending : aliceEvent ∉ control.execution.application.config.cut.completed)
+    (players : Player → app.Policy) :
+    ∃ final ∈ (app.runRounds (scheduler q) players control.remaining control.execution).support,
+      final.application.config.store (.inr aliceEvent) = some .failure := by
+  obtain ⟨offered, omitted, law, fail⟩ :=
+    pending_lottery_decomposition q control trace position pending players
+  obtain ⟨final, supported⟩ := omitted.support_nonempty
+  rw [law]
+  exact ⟨final, mem_support_mix_right _ _ _ canDrop supported, fail final supported⟩
 
 /-- Necessary for any intended-law implementation, even before imposing rationality.
 If terminal failure has zero probability, every supported prefix already completed Alice's
@@ -238,7 +256,7 @@ private theorem interim_round_config (q : Chance) (players : Player → app.Poli
         rw [bob_handler_rejects _ _ author pending]
         rfl
 
-private theorem interim_pending (q : Chance) (players : Player → app.Policy) (count : Nat)
+theorem interim_pending (q : Chance) (players : Player → app.Policy) (count : Nat)
     (before after : app.Execution) (start : 2 ≤ before.environmentRecall.length)
     (stop : before.environmentRecall.length + count ≤ 8)
     (pending : aliceEvent ∉ before.application.config.cut.completed)
