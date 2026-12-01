@@ -70,7 +70,8 @@ public import Vegas.Examples.OddsEvensReadyCommitment
 public import Vegas.Examples.OddsEvensHonestCommitment
 public import Vegas.Examples.OddsEvensRawEquilibrium
 public import Vegas.Examples.OddsEvensUnaudited
-public import Vegas.Examples.OddsEvensUnauditedNash
+public import Vegas.Examples.OddsEvensSettlementSelection
+public import Vegas.Examples.OddsEvensZeroDeposit
 public import Vegas.Examples.OddsEvensService
 public import Vegas.Examples.OddsEvensSetup
 public import Vegas.Examples.OddsEvensTimedDelivery

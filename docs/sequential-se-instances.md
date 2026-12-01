@@ -152,9 +152,37 @@ sequential equilibrium realizing the exact fair joint law. The [first-turn physi
 clients](../Vegas/Examples/OddsEvensUnauditedNash.lean) realize that same law at
 zero deposit and are Nash against every physical packet policy. The proof uses
 [unaudited Nash preservation under zero exit](../Vegas/Game/UnauditedIntendedNash.lean).
-Finite-game existence
-gives a sequential equilibrium in the zero-deposit raw game. Whether a raw
-sequential equilibrium realizes that same law at zero remains open. The successful
+A private fair binding followed by disclosure secures 100 against every source
+opponent, including one who withholds after seeing the other opening. The same
+physical client secures 100 against arbitrary packet policies and fits the
+original two-slot raw menu. Total settlement is at most 200. Thus **every**
+zero-deposit raw Nash or sequential equilibrium gives each player 100 in
+expectation and distributes all 200 on every supported terminal history.
+Joint silence is feasible and pays zero to both, so joint default is excluded
+by incentives. [Source security](../Vegas/Examples/OddsEvensSecurity.lean),
+[raw equilibrium value](../Vegas/Examples/OddsEvensLedgerValue.lean), and
+[reachable settlements](../Vegas/Examples/OddsEvensSilentDefault.lean).
+
+Some zero-deposit raw sequential equilibrium has exactly the initialized
+ledger history law of the fair first-turn clients. Both openings succeed and
+each of the four ordered bit pairs has probability one quarter. The result
+retains the complete typed source configuration jointly with both payments.
+The probabilities of $(126,74)$ and $(74,126)$ are each one half.
+[Fair raw sequential equilibrium](../Vegas/Examples/OddsEvensZeroDeposit.lean).
+
+The selection argument applies to any finite-history two-player game with
+decision recall in which two given strategies each secure their player's share
+of a common surplus ceiling. Perturb the terminal payoffs by a small multiple
+of the change in each history's probability when one player switches to its
+security strategy. At equilibrium the two security comparisons and the surplus
+ceiling force the sum of squared probability differences to vanish. Factoring
+history probabilities by player gives the joint law of the two specified
+strategies. As the perturbation vanishes, a limit assessment retains that law
+and is sequentially rational for the original payoffs.
+[Security strategy selection](../GameTheoryExtensions/Analysis/Protocol/SecurityProfileSelection.lean)
+and [equilibrium with profile-dependent rewards](../GameTheoryExtensions/Analysis/Protocol/ProfileDependentEquilibrium.lean).
+
+The successful
 payoffs 74 and 126 already force an expected charge of at least 52 in the
 uniform funding certificate.
 
@@ -188,9 +216,9 @@ builder deadlines, inclusion delays and block times require service parameters.
 
 To measure the proof development, run `scripts/proof-inventory.py` and follow
 the transitive imports of `Paper` in the generated module inventory. In the `Vegas.*` modules
-this reaches 914 modules and 5,708 lexically recognized proof bodies. Of these,
-476 modules are in `Vegas.Game` and 60 are worked examples. The supporting
-`Interaction.*` and `GameTheoryExtensions.*` layers contribute 102 and 73
+this reaches 919 modules and 5,736 lexically recognized proof bodies. Of these,
+477 modules are in `Vegas.Game` and 64 are worked examples. The supporting
+`Interaction.*` and `GameTheoryExtensions.*` layers contribute 102 and 77
 modules. These counts include reusable results in imported modules. They
 measure module-level proof scope, not the minimal kernel dependencies of
 individual theorems.

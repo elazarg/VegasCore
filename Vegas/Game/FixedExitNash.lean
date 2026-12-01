@@ -158,25 +158,27 @@ def firstTurnOnePacketProfile
     (normalizeDisclosureProfile setup.program (setup.decodeBehavioralProfile admission source))
   fun who => (OnePacket).restrictPolicy Initial horizon scheduler who (players who)
 
-/-- A covered turn-counted client submits only canonical packets at turns
-for which it has no recorded submission. These packets pass the one-packet
-filter on every legal one-packet history. The local budget is per owner. -/
-theorem onePacketMenu_admits_client
+/-- Even on a raw history with arbitrary foreign messages, a first-turn or deferred
+client uses only one-packet responses if its own candidate budget covers its bindings. -/
+theorem client_response_onePacket_of_raw_history
     (covered : bounds.CoversBindingValues)
     (initialCovered : ∀ state ∈ (Initial).support, bounds.CandidateValues state)
     (capacity : ∀ who, bindingEventCount setup.informationGraph who < bounds.candidateCount)
     {bound : setup.informationGraph.EventId → Nat} {turns : Nat}
     (timing : TurnTiming setup turns setup.informationDependencies)
-    (profile : BehavioralProfile setup.program) (who : Player) :
-    (OnePacket).Admissible Initial horizon scheduler who
-      (serviceClientPolicy setup setup.informationDependencies timeouts.duration leaks bound
-        turns timing profile who) := by
-  intro control trace active response supported
+    (profile : BehavioralProfile setup.program) (who : Player)
+    (control : (application setup timeouts leaks).Control)
+    (rawTrace : ((bounds.rawMenu timeouts leaks).protocol Initial horizon scheduler).Trace
+      (some control)) (active : control.actor = some who)
+    (response : (application setup timeouts leaks).Action)
+    (supported : response ∈ (serviceClientPolicy setup setup.informationDependencies
+      timeouts.duration leaks bound turns timing profile who (control.execution.logs who)
+      (control.execution.observe (application setup timeouts leaks) who)).support) :
+    response ∈ (OnePacket).actions who (control.execution.logs who)
+      (control.execution.observe (application setup timeouts leaks) who) := by
   let app := application setup timeouts leaks
   let policy := serviceTurnPolicy setup setup.informationDependencies
     timeouts.duration leaks bound turns timing profile who
-  have rawTrace := (bounds.onePacketMenu_in_raw timeouts leaks).trace
-    Initial horizon scheduler trace
   by_cases consistent : policy.Consistent (control.execution.logs who)
   · change response ∈ ((policy.recover (app.silentPolicy))
       (control.execution.logs who) (control.execution.observe app who)).support at supported
@@ -205,16 +207,52 @@ theorem onePacketMenu_admits_client
           canonicalFreshSlot_canonical who (control.execution.application.playerView who) fresh
         have counted := (bindingCount_le_bindingEventCount control.execution.application
           who).trans_lt (capacity who)
-        exact canonical_mem_onePacket_of_pending bounds trace who event turn unsent choice
-          (sourceServiceCanonicalDecision_canonical_of_counted_slot bounds covered initialCovered
-            who control.execution actorTrace counted selected event turn fits.withinDeadline
-            unsent choice)
+        have canonical := sourceServiceCanonicalDecision_canonical_of_counted_slot bounds covered
+          initialCovered who control.execution actorTrace counted selected event turn
+          fits.withinDeadline unsent choice
+        exact bounds.canonical_mem_onePacket timeouts leaks who _ _ _ canonical
+          fun material sent => canonicalServiceDecision_countPermits physical who event
+            turn unsent choice material sent
   · change response ∈ ((policy.recover (app.silentPolicy))
       (control.execution.logs who) (control.execution.observe app who)).support at supported
     rw [ReactiveApplication.Policy.recover_eq_recovery _ _ _ _ consistent] at supported
     have silent : response = ⟨none⟩ := (PMF.mem_support_pure_iff _ _).mp supported
     rw [silent]
     exact bounds.silence_onePacket timeouts leaks who _ _
+
+/-- A covered turn-counted client submits only canonical packets at turns
+for which it has no recorded submission. These packets pass the one-packet
+filter on every legal one-packet history. The local budget is per owner. -/
+theorem onePacketMenu_admits_client
+    (covered : bounds.CoversBindingValues)
+    (initialCovered : ∀ state ∈ (Initial).support, bounds.CandidateValues state)
+    (capacity : ∀ who, bindingEventCount setup.informationGraph who < bounds.candidateCount)
+    {bound : setup.informationGraph.EventId → Nat} {turns : Nat}
+    (timing : TurnTiming setup turns setup.informationDependencies)
+    (profile : BehavioralProfile setup.program) (who : Player) :
+    (OnePacket).Admissible Initial horizon scheduler who
+      (serviceClientPolicy setup setup.informationDependencies timeouts.duration leaks bound
+        turns timing profile who) := by
+  intro control trace active response supported
+  exact client_response_onePacket_of_raw_history covered initialCovered capacity timing profile
+    who control ((bounds.onePacketMenu_in_raw timeouts leaks).trace Initial horizon scheduler
+      trace) active response supported
+
+/-- The original raw menu also admits the client under a per-owner binding count. -/
+theorem rawMenu_admits_client_of_bindingCount
+    (covered : bounds.CoversBindingValues)
+    (initialCovered : ∀ state ∈ (Initial).support, bounds.CandidateValues state)
+    (capacity : ∀ who, bindingEventCount setup.informationGraph who < bounds.candidateCount)
+    {bound : setup.informationGraph.EventId → Nat} {turns : Nat}
+    (timing : TurnTiming setup turns setup.informationDependencies)
+    (profile : BehavioralProfile setup.program) (who : Player) :
+    (bounds.rawMenu timeouts leaks).Admissible Initial horizon scheduler who
+      (serviceClientPolicy setup setup.informationDependencies timeouts.duration leaks bound
+        turns timing profile who) := by
+  intro control trace active response supported
+  exact bounds.onePacketMenu_in_raw timeouts leaks who _ _
+    (client_response_onePacket_of_raw_history covered initialCovered capacity timing profile
+      who control trace active response supported)
 
 /-- Widening the prepared-slot catalogue includes every old raw response and
 leaves the physical application and its observations unchanged. -/
