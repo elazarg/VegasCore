@@ -1173,6 +1173,30 @@ section Equilibrium
 variable {utility : Parameter × PublicOutcome setup.program → Player → ℝ}
   {excludedPayoff : Player → ℝ}
 
+/-- Changing each player's utility origin preserves the payoff difference used to fund the audit. -/
+theorem Vegas.Paper.funding_gap_add_constant
+    (completes : CompletesPlay timeouts leaks Initial horizon scheduler)
+    (constant : Player → ℝ)
+    (compliant : ((bounds.onePacketMenu timeouts leaks).protocol Initial horizon scheduler).History)
+    (deviating : ((raw).protocol Initial horizon scheduler).History)
+    (hc : ((bounds.onePacketMenu timeouts leaks).protocol Initial horizon scheduler).terminal
+      compliant.state)
+    (hd : ((raw).protocol Initial horizon scheduler).terminal deviating.state) (who : Player) :
+    let shifted := exclusionBase setup timeouts parameter (fun outcome i => utility outcome i +
+      constant i) (fun i => excludedPayoff i + constant i) leaks
+    let original := exclusionBase setup timeouts parameter utility excludedPayoff leaks
+    shifted deviating.state who - shifted compliant.state who =
+      original deviating.state who - original compliant.state who := by
+  dsimp only
+  rw [ClientSpec.terminal_base_add_constant completes constant _ deviating hd who,
+    ClientSpec.terminal_base_add_constant completes constant _ compliant hc who]
+  ring
+
+/-- info: 'Vegas.Paper.funding_gap_add_constant' depends on axioms:
+[propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms Vegas.Paper.funding_gap_add_constant
+
 /-- In a two-player responder repair, the other player's matching observation
 ensures that the original initial draw still supplies every initial cell. -/
 theorem Vegas.Paper.two_player_repair_retains_draw [DecidableEq (CellTy Player L)]
