@@ -159,19 +159,29 @@ original two-slot raw menu. Total settlement is at most 200. Thus **every**
 zero-deposit raw Nash or sequential equilibrium gives each player 100 in
 expectation and distributes all 200 on every supported terminal history.
 Joint silence is feasible and pays zero to both, so joint default is excluded
-by incentives. Some raw SE completes both openings without default and gives the exact fair
-joint monetary law, paying $(126,74)$ or $(74,126)$ with probability one half
-each. The proof adds a vanishing charge for receiving less than the 74 each
-player can secure on every path. Both players can avoid that charge while
-securing 100, so equilibrium exhausts the pot and pays no charge. A limit is
-sequential for the original payoffs and retains successful publication.
-This identifies the probability of equal bits. The probability of each
-individual bit pair in a selected raw SE is still open.
-[Default-free settlement](../Vegas/Examples/OddsEvensSettlementSelection.lean) and
-[selection by security strategies](../GameTheoryExtensions/Analysis/Protocol/SecureOutcomeSelection.lean).
-[Source security](../Vegas/Examples/OddsEvensSecurity.lean),
+by incentives. [Source security](../Vegas/Examples/OddsEvensSecurity.lean),
 [raw equilibrium value](../Vegas/Examples/OddsEvensLedgerValue.lean), and
 [reachable settlements](../Vegas/Examples/OddsEvensSilentDefault.lean).
+
+Some zero-deposit raw sequential equilibrium has exactly the initialized
+ledger history law of the fair first-turn clients. Both openings succeed and
+each of the four ordered bit pairs has probability one quarter. The result
+retains the complete typed source configuration jointly with both payments.
+The probabilities of $(126,74)$ and $(74,126)$ are each one half.
+[Fair raw sequential equilibrium](../Vegas/Examples/OddsEvensZeroDeposit.lean).
+
+The selection argument applies to any finite-history two-player game with
+decision recall in which two given strategies each secure their player's share
+of a common surplus ceiling. Perturb the terminal payoffs by a small multiple
+of the change in each history's probability when one player switches to its
+security strategy. At equilibrium the two security comparisons and the surplus
+ceiling force the sum of squared probability differences to vanish. Factoring
+history probabilities by player gives the joint law of the two specified
+strategies. As the perturbation vanishes, a limit assessment retains that law
+and is sequentially rational for the original payoffs.
+[Security strategy selection](../GameTheoryExtensions/Analysis/Protocol/SecurityProfileSelection.lean)
+and [equilibrium with profile-dependent rewards](../GameTheoryExtensions/Analysis/Protocol/ProfileDependentEquilibrium.lean).
+
 The successful
 payoffs 74 and 126 already force an expected charge of at least 52 in the
 uniform funding certificate.

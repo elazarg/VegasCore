@@ -31,6 +31,8 @@ public import GameTheoryExtensions.Analysis.Protocol.ReachBounds
 public import GameTheoryExtensions.Analysis.Protocol.ReadoutLimit
 public import GameTheoryExtensions.Analysis.Protocol.RetainedDeviation
 public import GameTheoryExtensions.Analysis.Protocol.SequentialFromNash
+public import GameTheoryExtensions.Analysis.Protocol.ProfileDependentEquilibrium
+public import GameTheoryExtensions.Analysis.Protocol.SecurityProfileSelection
 public import GameTheoryExtensions.Analysis.Protocol.SecureOutcomeSelection
 public import GameTheoryExtensions.Analysis.Protocol.BoundedSequentialIncentives
 public import GameTheoryExtensions.Analysis.Protocol.DisclosureObstruction
