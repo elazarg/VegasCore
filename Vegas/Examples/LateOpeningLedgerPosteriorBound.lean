@@ -22,7 +22,7 @@ def correctLabelGuess : Set app.ProtocolState := {s | ∃ source answer,
   bobResult (publicOutcome program source) = .success answer ∧
   answer.val = ((setup.parameterOutcome parameter source).1.2.val : ℤ) + 1}
 
-private theorem terminal_publication (q : Chance) (e : app.Execution)
+theorem terminal_publication (q : Chance) (e : app.Execution)
     (bit : Bool) (label : Fin 3) (slot : Fin 2)
     (view : e.observe app bob = (afterExpiry bit label slot true).observe app bob)
     (players : Player → app.Policy) (n : ℕ) (final : app.Execution)

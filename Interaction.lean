@@ -13,6 +13,7 @@ public import Interaction.MessageNetworkCounters
 public import Interaction.MessageNetworkIdentity
 public import Interaction.MessageNetworkInvariant
 public import Interaction.MessageNetworkObservation
+public import Interaction.MessageNetworkOwner
 public import Interaction.MessagePool
 public import Interaction.MessagePublication
 public import Interaction.MessageRetention

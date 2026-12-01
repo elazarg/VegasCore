@@ -129,6 +129,17 @@ for these fields. This comparison includes pending envelopes that Bob may never 
 [Receiver information and Bayes support](../Vegas/Examples/LateOpeningLedgerReceiverSignals.lean)
 and [receiver continuations](../Vegas/Examples/LateOpeningLedgerReceiverContinuation.lean).
 
+At either late receipt, the law of Bob's terminal public answer is identical
+across all histories giving him the same decision record. Alice's hidden
+pending packets and private state can differ. At a successful receipt,
+if any label has posterior probability greater than $2/5$, every supported
+terminal answer names a most likely label, even from a history with zero
+posterior probability. At an observed expiry, every compatible history yields
+the matching bit guess. These conclusions concern the answer he publishes
+after binding and opening on the native ledger.
+[Receiver privacy](../Vegas/Examples/LateOpeningLedgerReceiverPrivacy.lean) and
+[optimal replies](../Vegas/Examples/LateOpeningLedgerOptimalGuess.lean).
+
 An exclusion of **every** preserving raw sequential equilibrium still requires
 linking Alice’s timing incentives to the equilibrium posterior on successful late openings.
 In particular, the label-exclusion premise above still needs a native proof. The finite

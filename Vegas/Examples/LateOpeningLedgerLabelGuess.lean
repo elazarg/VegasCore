@@ -24,7 +24,7 @@ def executionLabel (e : app.Execution) : Fin 3 :=
 def stateLabel (state : app.ProtocolState) : Fin 3 :=
   state.elim 0 fun c => executionLabel c.execution
 
-private theorem terminal_label (q : Chance) (players : Player → app.Policy)
+theorem terminal_label (q : Chance) (players : Player → app.Policy)
     (count : Nat) (e final : app.Execution)
     (reached : final ∈ (app.runRounds (scheduler q) players count e).support)
     (source : SourceProgram.Config Player simpleExpr program.terminalCtx)
