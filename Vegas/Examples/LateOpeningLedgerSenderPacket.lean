@@ -143,12 +143,13 @@ theorem equilibrium_rounds_after_packet (q : Chance) (reward forfeit : ℝ)
     (equilibrium : a.IsSequentialEquilibrium (menu.decisionInformationAntichain initial horizon
       (scheduler q)) (menu.bounded initial horizon (scheduler q)).wellFoundedHistories
       (fun who h => payoff reward forfeit deposit h.state who))
-    (bit : Bool) (remaining : Nat) (e : app.Execution)
-    (history : (menu.protocol initial horizon (scheduler q)).Trace (some ⟨remaining, none, e⟩))
+    (bit : Bool) (reserve count : Nat) (e : app.Execution)
+    (history : (menu.protocol initial horizon (scheduler q)).Trace
+      (some ⟨reserve + count, none, e⟩))
     (sent : e.network.inputs.filter (fun m => decide (m.sender = alice)) = [openingMessage bit]) :
     let p := menu.decodeProfile initial horizon (scheduler q) a.strategy
-    app.runRounds (scheduler q) p remaining e =
-      app.runRounds (scheduler q) (Function.update p alice app.silentPolicy) remaining e := by
+    app.runRounds (scheduler q) p count e =
+      app.runRounds (scheduler q) (Function.update p alice app.silentPolicy) count e := by
   intro p
   let other := Function.update p alice app.silentPolicy
   have quiet : other alice = app.silentPolicy := Function.update_self ..
@@ -164,7 +165,7 @@ theorem equilibrium_rounds_after_packet (q : Chance) (reward forfeit : ℝ)
       exact menu.decodeProfile_admissible initial horizon (scheduler q) a.strategy i
   symm
   apply menu.runRounds_congr_of_trace initial horizon (scheduler q) other p adm
-    (silent_policy_own_inputs other alice quiet [openingMessage bit]) _ remaining e history sent
+    (silent_policy_own_inputs other alice quiet [openingMessage bit]) _ reserve count e history sent
   intro n current who trace own
   by_cases same : who = alice
   · subst who

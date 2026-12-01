@@ -175,6 +175,33 @@ theorem first_late_site (q : Chance) (bit : Bool) (label : Fin 3) :
     (by change ¬ ((22 : Nat) = 0 ∧ _); simp) rfl
   exact ⟨site, seen.trans (menu.info initial horizon (scheduler q) alice trace)⟩
 
+theorem early_rounds_after_send (q : Chance) (p : Player → app.Policy)
+    (bit : Bool) (label : Fin 3) (count : Nat) :
+    app.runRounds (scheduler q) (Function.update p alice (latePlayers bit 0 alice)) count
+        (beforeBob bit label 0) =
+      app.runRounds (scheduler q) (Function.update p alice app.silentPolicy) count
+        (beforeBob bit label 0) := by
+  let early := Function.update p alice (latePlayers bit 0 alice)
+  let acted (e : app.Execution) : Prop := 2 ≤ (e.logs alice).length
+  have keep : app.PolicyInvariant early acted := by
+    constructor
+    · intro e i x valid _
+      change 2 ≤ ((e.respond app i x).logs alice).length
+      rw [app.respond_recall_length]
+      exact Nat.le_add_right_of_le valid
+    · intro e next cmd valid moved
+      change 2 ≤ (next.logs alice).length
+      rw [app.environmentStep_recall e next cmd moved]
+      exact valid
+  apply keep.runRounds_congr
+  · intro e valid i
+    by_cases focal : i = alice
+    · subst i
+      change 2 ≤ (e.logs alice).length at valid
+      simp [early, latePlayers, show (e.logs alice).length ≠ 1 by omega]
+    · simp [early, Function.update_of_ne focal]
+  · exact le_rfl
+
 /-- The first-timing deviation's value is the value of silence following its
 authentic send, with the original receiver playing from the resulting state. -/
 theorem early_timing_value (q : Chance) (p : Player → app.Policy) (reward forfeit : ℝ)
@@ -187,17 +214,6 @@ theorem early_timing_value (q : Chance) (p : Player → app.Policy) (reward forf
   have quiet : early alice [] ((initialExecution bit label).observe app alice) =
       PMF.pure ⟨none⟩ := by
     simp [early, latePlayers]
-  let acted (e : app.Execution) : Prop := 2 ≤ (e.logs alice).length
-  have keep : app.PolicyInvariant early acted := by
-    constructor
-    · intro e i x valid _
-      change 2 ≤ ((e.respond app i x).logs alice).length
-      rw [app.respond_recall_length]
-      exact Nat.le_add_right_of_le valid
-    · intro e next cmd valid moved
-      change 2 ≤ (next.logs alice).length
-      rw [app.environmentStep_recall e next cmd moved]
-      exact valid
   have firstFour : app.runRounds (scheduler q) early 4 (initialExecution bit label) =
       PMF.pure (beforeBob bit label 0) := by
     rw [show 4 = 3 + 1 from rfl, ReactiveApplication.runRounds_add,
@@ -214,14 +230,7 @@ theorem early_timing_value (q : Chance) (p : Player → app.Policy) (reward forf
   change expect (app.runRounds (scheduler q) early (4 + 22) _) _ = _
   rw [ReactiveApplication.runRounds_add, firstFour, PMF.pure_bind]
   congr 1
-  apply keep.runRounds_congr
-  · intro e valid i
-    by_cases focal : i = alice
-    · subst i
-      change 2 ≤ (e.logs alice).length at valid
-      simp [early, latePlayers, show (e.logs alice).length ≠ 1 by omega]
-    · simp [early, Function.update_of_ne focal]
-  · exact le_rfl
+  exact early_rounds_after_send q p bit label 22
 
 /-- At her private off-path first late turn Alice can attain either complete timing
 deviation's value. Her equilibrium continuation value is at least their maximum. -/

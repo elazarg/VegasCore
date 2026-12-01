@@ -76,6 +76,7 @@ public import Interaction.ReactivePublication
 public import Interaction.ReactiveRawRoundTrace
 public import Interaction.ReactiveRecall
 public import Interaction.ReactiveRecallEntries
+public import Interaction.ReactiveRecallAncestry
 public import Interaction.ReactiveRecallInvariant
 public import Interaction.ReactiveReceiptIdentity
 public import Interaction.ReactiveReceipts
@@ -91,6 +92,7 @@ public import Interaction.ReactiveResponseNormalization
 public import Interaction.ReactiveRestrictedContinuation
 public import Interaction.ReactiveRoundCongruence
 public import Interaction.ReactiveRoundReachability
+public import Interaction.ReactiveRoundPaths
 public import Interaction.ReactiveRoundTrace
 public import Interaction.ReactiveContinuationCongruence
 public import Interaction.ReactivePrivateRecall

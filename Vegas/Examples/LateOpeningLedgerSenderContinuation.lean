@@ -24,21 +24,22 @@ theorem submitted_opening (e : app.Execution) (material : app.Submission) (bit :
   cases call
   rfl
 
-/-- Every supported first late send, even with a different private raw representation,
-has the full settled continuation value of the canonical early timing deviation. -/
-theorem first_late_submission_value (q : Chance) (reward forfeit : ℝ) (deposit : Player → ℝ)
+/-- Every prefix following a supported first send agrees with the canonical packet
+after hiding the sender’s private submission record. -/
+theorem first_late_submission_rounds (q : Chance) (reward forfeit : ℝ) (deposit : Player → ℝ)
     (positive : 0 ≤ reward) (penalty : 0 ≤ forfeit) (strict : reward + 2 * forfeit < deposit alice)
     (a : (model q).BehavioralAssessment)
     (equilibrium : a.IsSequentialEquilibrium (menu.decisionInformationAntichain initial horizon
       (scheduler q)) (menu.bounded initial horizon (scheduler q)).wellFoundedHistories
       (fun who h => payoff reward forfeit deposit h.state who))
-    (bit : Bool) (label : Fin 3) (material : app.Submission) :
+    (bit : Bool) (label : Fin 3) (material : app.Submission) (count : Nat) (fits : count ≤ 22) :
     let e := firstLateDecision bit label
     let p := menu.decodeProfile initial horizon (scheduler q) a.strategy
     ⟨some material⟩ ∈ (p alice (e.logs alice) (e.observe app alice)).support →
-      expect (app.runRounds (scheduler q) p 22 (e.respond app alice ⟨some material⟩))
-        (fun final => payoff reward forfeit deposit (app.finished final) alice) =
-      timingValue q p reward forfeit deposit bit label 0 := by
+      ((app.runRounds (scheduler q) p count (e.respond app alice ⟨some material⟩)).map
+        (ReactiveApplication.Execution.hideRecall app alice)) =
+      ((app.runRounds (scheduler q) (Function.update p alice app.silentPolicy) count
+        (beforeBob bit label 0)).map (ReactiveApplication.Execution.hideRecall app alice)) := by
   intro e p chosen
   let canonical := disclosureSubmission (.opening aliceEvent aliceCandidate ⟨.bool, bit⟩)
   let quiet := Function.update p alice app.silentPolicy
@@ -64,20 +65,44 @@ theorem first_late_submission_value (q : Chance) (reward forfeit : ℝ) (deposit
     rw [emitted]
     rfl
   have stop := equilibrium_rounds_after_packet q reward forfeit deposit positive penalty strict a
-    equilibrium bit 22 next after (by rw [stored]; rfl)
-  rw [early_timing_value, stop]
+    equilibrium bit (22 - count) count next (by simpa [Nat.sub_add_cancel fits] using after)
+      (by rw [stored]; rfl)
+  rw [stop]
   let hide := ReactiveApplication.Execution.hideRecall app alice
   have eq : hide next = hide (beforeBob bit label 0) := by
     apply ReactiveApplication.Execution.hideRecall_respond_eq app e alice material canonical submit
     change app.packet (app.submit e.application alice material) alice (e.network.known alice)
       material = app.packet e.application alice [] canonical
     exact payload.trans (firstLate_opening_packet bit label).symm
-  have same := app.runRounds_congr_of_unused_recall (scheduler q) quiet alice
-    (by intro past view; simp [quiet]) 22 _ _ eq
+  exact app.runRounds_congr_of_unused_recall (scheduler q) quiet alice
+    (by intro past view; simp [quiet]) count _ _ eq
+
+/-- Every supported first late send, even with a different private raw representation,
+has the full settled continuation value of the canonical early timing deviation. -/
+theorem first_late_submission_value (q : Chance) (reward forfeit : ℝ) (deposit : Player → ℝ)
+    (positive : 0 ≤ reward) (penalty : 0 ≤ forfeit) (strict : reward + 2 * forfeit < deposit alice)
+    (a : (model q).BehavioralAssessment)
+    (equilibrium : a.IsSequentialEquilibrium (menu.decisionInformationAntichain initial horizon
+      (scheduler q)) (menu.bounded initial horizon (scheduler q)).wellFoundedHistories
+      (fun who h => payoff reward forfeit deposit h.state who))
+    (bit : Bool) (label : Fin 3) (material : app.Submission) :
+    let e := firstLateDecision bit label
+    let p := menu.decodeProfile initial horizon (scheduler q) a.strategy
+    ⟨some material⟩ ∈ (p alice (e.logs alice) (e.observe app alice)).support →
+      expect (app.runRounds (scheduler q) p 22 (e.respond app alice ⟨some material⟩))
+        (fun final => payoff reward forfeit deposit (app.finished final) alice) =
+      timingValue q p reward forfeit deposit bit label 0 := by
+  intro e p chosen
+  let quiet := Function.update p alice app.silentPolicy
+  let hide := ReactiveApplication.Execution.hideRecall app alice
+  let next := e.respond app alice ⟨some material⟩
+  have same := first_late_submission_rounds q reward forfeit deposit positive penalty strict a
+    equilibrium bit label material 22 le_rfl chosen
+  rw [early_timing_value]
   let val := fun z : app.Execution => payoff reward forfeit deposit (app.finished z) alice
   have means := congrArg (fun law => expect law val) same
   have paid (z : app.Execution) : val (hide z) = val z := rfl
-  change expect ((app.runRounds (scheduler q) quiet 22 next).map hide) val =
+  change expect ((app.runRounds (scheduler q) p 22 next).map hide) val =
     expect ((app.runRounds (scheduler q) quiet 22 (beforeBob bit label 0)).map hide) val at means
   simpa only [expect_map, Function.comp_def, paid] using means
 

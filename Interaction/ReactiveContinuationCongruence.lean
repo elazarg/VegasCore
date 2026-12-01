@@ -27,8 +27,8 @@ theorem runRounds_congr_of_trace (players other : Principal → app.Policy)
     (agree : ∀ n e who, (menu.protocol initial horizon scheduler).Trace (some ⟨n, some who, e⟩) →
       predicate e → players who (e.logs who) (e.observe app who) =
         other who (e.logs who) (e.observe app who))
-    (n : Nat) (e : app.Execution)
-    (history : (menu.protocol initial horizon scheduler).Trace (some ⟨n, none, e⟩))
+    (reserve n : Nat) (e : app.Execution)
+    (history : (menu.protocol initial horizon scheduler).Trace (some ⟨reserve + n, none, e⟩))
     (valid : predicate e) :
     app.runRounds scheduler players n e = app.runRounds scheduler other n e := by
   induction n generalizing e with
@@ -44,16 +44,16 @@ theorem runRounds_congr_of_trace (players other : Principal → app.Policy)
       cases actor : cmd.actor? app with
       | none => rfl
       | some who =>
-        obtain ⟨trace⟩ := menu.trace_environment initial horizon scheduler n e next cmd
+        obtain ⟨trace⟩ := menu.trace_environment initial horizon scheduler (reserve + n) e next cmd
           history chosen moved
         rw [actor] at trace
         exact congrArg (fun law => law.map (next.respond app who))
-          (agree n next who trace (inv.environment e next cmd valid moved))
+          (agree (reserve + n) next who trace (inv.environment e next cmd valid moved))
     simp only [runRounds, ← step]
     apply bind_congr_on_support _
     intro next reached
     obtain ⟨past⟩ := menu.trace_round_of_admissible initial horizon scheduler players allowed
-      n e next history reached
+      (reserve + n) e next history reached
     obtain ⟨cmd, _, moved⟩ := (PMF.mem_support_bind_iff ..).1 reached
     exact ih next past (inv.dispatch cmd e next valid moved)
 

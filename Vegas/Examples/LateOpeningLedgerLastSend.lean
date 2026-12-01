@@ -16,12 +16,12 @@ open SourceProgram EventGraph EventGraphRuntime Interaction GameTheory.Protocol
 local notation "model" q => menu.information initial horizon (scheduler q)
 private abbrev second (b : Bool) (l : Fin 3) := secondLateDecision b l 1 false
 
-private def beforeSecond (bit : Bool) (label : Fin 3) : app.Execution :=
+def beforeSecond (bit : Bool) (label : Fin 3) : app.Execution :=
   let seen := bobObserved bit label 1 false
   let w := recorded seen .wait seen.application
   recorded w (.application .advanceClock) {w.application with clock := w.application.clock + 1}
 
-private theorem quiet_rounds (q : Chance) (p : Player → app.Policy) (bit : Bool) (label : Fin 3)
+theorem quiet_rounds (q : Chance) (p : Player → app.Policy) (bit : Bool) (label : Fin 3)
     (quiet : app.round (scheduler q) p (beforeBob bit label 1) =
       PMF.pure (bobObserved bit label 1 false)) :
     app.runRounds (scheduler q) p 3 (beforeBob bit label 1) =
@@ -136,21 +136,22 @@ private theorem late_timing_after_send (q : Chance) (reward forfeit : ℝ) (depo
     receiver_only_rounds q changed p (Function.update_of_ne (by decide : bob ≠ alice) ..)
       18 _ (by change 7 < 8; decide)]
 
-/-- Each supported transmission at the second late callback, following two silences,
-attains exactly the later timing value, including its loss of the forfeit on expiry. -/
-theorem last_submission_value (q : Chance) (reward forfeit : ℝ) (deposit : Player → ℝ)
+/-- After the last transmission, every receiver-visible continuation law agrees
+with the canonical submission for any private representation of its packet. -/
+theorem last_submission_rounds (q : Chance) (reward forfeit : ℝ) (deposit : Player → ℝ)
     (positive : 0 ≤ reward) (penalty : 0 ≤ forfeit) (fund : reward + 2 * forfeit < deposit alice)
-    (strict : 1 + forfeit < deposit bob) (a : (model q).BehavioralAssessment)
+    (a : (model q).BehavioralAssessment)
     (equilibrium : a.IsSequentialEquilibrium (menu.decisionInformationAntichain initial horizon
       (scheduler q)) (menu.bounded initial horizon (scheduler q)).wellFoundedHistories
       (fun who h => payoff reward forfeit deposit h.state who))
-    (bit : Bool) (label : Fin 3) (material : app.Submission) :
+    (bit : Bool) (label : Fin 3) (material : app.Submission) (n : Nat) :
     let p := menu.decodeProfile initial horizon (scheduler q) a.strategy
     let e := secondLateDecision bit label 1 false
     ⟨some material⟩ ∈ (p alice (e.logs alice) (e.observe app alice)).support →
-      expect (app.runRounds (scheduler q) p 18 (e.respond app alice ⟨some material⟩))
-        (fun z => payoff reward forfeit deposit (app.finished z) alice) =
-          timingValue q p reward forfeit deposit bit label 1 := by
+      ((app.runRounds (scheduler q) p n (e.respond app alice ⟨some material⟩)).map
+        (ReactiveApplication.Execution.hideRecall app alice)) =
+      ((app.runRounds (scheduler q) p n (beforeLottery bit label 1 false)).map
+        (ReactiveApplication.Execution.hideRecall app alice)) := by
   intro p e chosen
   obtain ⟨trace⟩ := last_trace q bit label
   let h : (menu.protocol initial horizon (scheduler q)).History := ⟨_, trace⟩
@@ -176,18 +177,41 @@ theorem last_submission_value (q : Chance) (reward forfeit : ℝ) (deposit : Pla
     change app.packet (app.submit e.application alice material) alice (e.network.known alice)
       material = app.packet e.application alice [] canonical
     exact payload.trans (secondLate_opening_packet bit label false).symm
-  rw [late_timing_after_send q reward forfeit deposit penalty strict a equilibrium bit label]
-  change expect (app.runRounds (scheduler q) p 18 next) _ = expect (app.runRounds _ p 18 other) _
+  change ((app.runRounds (scheduler q) p n next).map hide) =
+    ((app.runRounds (scheduler q) p n other).map hide)
   have keep : p bob = quiet bob := (Function.update_of_ne (by decide : bob ≠ alice) ..).symm
-  rw [receiver_only_rounds q p quiet keep 18 next (by change 7 < 8; decide),
-    receiver_only_rounds q p quiet keep 18 other (by change 7 < 8; decide)]
+  rw [receiver_only_rounds q p quiet keep n next (by change 7 < 8; decide),
+    receiver_only_rounds q p quiet keep n other (by change 7 < 8; decide)]
+  exact app.runRounds_congr_of_unused_recall (scheduler q) quiet alice
+    (by intro past view; simp [quiet]) n _ _ same
+
+/-- Each supported transmission at the second late callback, following two silences,
+attains exactly the later timing value, including its loss of the forfeit on expiry. -/
+theorem last_submission_value (q : Chance) (reward forfeit : ℝ) (deposit : Player → ℝ)
+    (positive : 0 ≤ reward) (penalty : 0 ≤ forfeit) (fund : reward + 2 * forfeit < deposit alice)
+    (strict : 1 + forfeit < deposit bob) (a : (model q).BehavioralAssessment)
+    (equilibrium : a.IsSequentialEquilibrium (menu.decisionInformationAntichain initial horizon
+      (scheduler q)) (menu.bounded initial horizon (scheduler q)).wellFoundedHistories
+      (fun who h => payoff reward forfeit deposit h.state who))
+    (bit : Bool) (label : Fin 3) (material : app.Submission) :
+    let p := menu.decodeProfile initial horizon (scheduler q) a.strategy
+    let e := secondLateDecision bit label 1 false
+    ⟨some material⟩ ∈ (p alice (e.logs alice) (e.observe app alice)).support →
+      expect (app.runRounds (scheduler q) p 18 (e.respond app alice ⟨some material⟩))
+        (fun z => payoff reward forfeit deposit (app.finished z) alice) =
+          timingValue q p reward forfeit deposit bit label 1 := by
+  intro p e chosen
+  let next := e.respond app alice ⟨some material⟩
+  let other := beforeLottery bit label 1 false
+  let hide := ReactiveApplication.Execution.hideRecall app alice
+  have sameLaw := last_submission_rounds q reward forfeit deposit positive penalty fund a
+    equilibrium bit label material 18 chosen
+  rw [late_timing_after_send q reward forfeit deposit penalty strict a equilibrium bit label]
   let val := fun z : app.Execution => payoff reward forfeit deposit (app.finished z) alice
-  have sameLaw := app.runRounds_congr_of_unused_recall (scheduler q) quiet alice
-    (by intro past view; simp [quiet]) 18 _ _ same
   have means := congrArg (fun law => expect law val) sameLaw
   have paid (z : app.Execution) : val (hide z) = val z := rfl
-  change expect ((app.runRounds (scheduler q) quiet 18 next).map hide) val =
-    expect ((app.runRounds (scheduler q) quiet 18 other).map hide) val at means
+  change expect ((app.runRounds (scheduler q) p 18 next).map hide) val =
+    expect ((app.runRounds (scheduler q) p 18 other).map hide) val at means
   simpa only [expect_map, Function.comp_def, paid] using means
 
 /-- Passing all three callbacks leaves the lottery with an empty pool. Every
