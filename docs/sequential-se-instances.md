@@ -164,8 +164,14 @@ disclosed venue. Every successful later opening by Alice publishes that venue.
 In every raw Nash profile preserving the intended typed law, the probability that this deviation pays at least 16 before audit is at
 most $(7/2+d/4)/16$ for Alice's deposit $d$. At zero deposit this is $7/32$.
 A continuation that guarantees at least 16 therefore requires $d\ge50$.
-Whether every sequentially rational receiver permits such a guarantee remains
-open. The native game includes locked bindings, exits and further callbacks.
+A fixed-venue client can secure its chosen publication and avoid default against
+every physical opponent. After certified opera, let $p$ and $r$ be Alice's
+probabilities of opening when Bob uses the matching and mismatching clients,
+respectively, against the same Alice continuation. Bob's expected gross
+payoffs are exactly $20-16p$ and $20-19r$. Matching is strictly preferable
+exactly when $16p<19r$. These initialized comparisons leave open whether every
+sequentially rational receiver at the disclosure information set allows Alice to
+secure 16. [Receiver settlement and comparison](../Vegas/Examples/CoordinationMatchingClient.lean).
 [Initialized certificate](../Vegas/Examples/CoordinationCertifiedBinding.lean),
 [receipt and binding knowledge](../Vegas/Examples/CoordinationBindingReceipt.lean), and [native incentive bound](../Vegas/Examples/CoordinationDisclosureIncentive.lean).
 

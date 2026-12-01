@@ -22,7 +22,7 @@ public import Vegas.Examples.CorrelatedInitialBitsService
 public import Vegas.Examples.CoordinationDisclosure
 public import Vegas.Examples.CoordinationService
 public import Vegas.Examples.CoordinationCertifiedBinding
-public import Vegas.Examples.CoordinationBindingReceipt
+public import Vegas.Examples.CoordinationMatchingClient
 public import Vegas.Examples.TwoBindingFunding
 public import Vegas.Examples.MontyHall
 public import Vegas.Examples.LateLeak
