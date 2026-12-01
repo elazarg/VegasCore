@@ -72,6 +72,17 @@ private theorem bob_base (reward forfeit : ℝ) (penalty : 0 ≤ forfeit) (s : a
     constructor <;> linarith [gross.1, gross.2, mul_nonneg penalty
       (Nat.cast_nonneg (α := ℝ) (failedReveals program bob outcome.2))]
 
+theorem receiver_payoff_abs_bound (reward forfeit : ℝ) (deposit : Player → ℝ)
+    (penalty : 0 ≤ forfeit) (funded : 0 ≤ deposit bob) (s : app.ProtocolState) :
+    |payoff reward forfeit deposit s bob| ≤ 1 + forfeit + deposit bob := by
+  obtain ⟨lower, upper⟩ := bob_base reward forfeit penalty s
+  let rate := TerminalAudit.charge app.stateTraffic
+    ((countAudit deadlines) leaks (fun items => PMF.pure items)) s bob
+  have charge : rate ∈ Set.Icc 0 1 := TerminalAudit.charge_mem_Icc _ _ _ _
+  have cost := mul_le_mul_of_nonneg_right charge.2 funded
+  change |base reward forfeit s bob - rate * deposit bob| ≤ _
+  exact abs_le.mpr ⟨by linarith, by linarith [mul_nonneg charge.1 funded]⟩
+
 /-- Before the first receipt Bob has no usable credential. A perfect audit costing
 more than one plus his single forfeit makes silence his only supported raw response. -/
 theorem equilibrium_interim_silence (q : Chance) (reward forfeit : ℝ) (deposit : Player → ℝ)

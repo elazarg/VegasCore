@@ -4,6 +4,7 @@ module
 
 public import Vegas.Examples.LateOpeningLedgerReceiverPrivacy
 public import Vegas.Examples.LateOpeningLedgerPosteriorBound
+public import GameTheoryExtensions.Math.Probability.PosteriorReward
 
 @[expose] public section
 
@@ -48,7 +49,7 @@ private theorem score_upper (q : Chance) (bit : Bool) (representative : Fin 3) (
   | none => exact (bounded ..).1
   | some source =>
     apply le_trans (sub_le_self _ (mul_nonneg penalty (Nat.cast_nonneg _)))
-    have opened := terminal_publication q before bit representative slot view players 15 final
+    have opened := terminal_publication q before bit representative slot true view players 15 final
       visited source read
     have label := terminal_label q players 15 before final visited source read
     rw [publicAnswer_of_decode final source read, atSite]
@@ -113,39 +114,12 @@ theorem optimal_answer_after_success (q : Chance) (bit : Bool) (representative :
     by_contra bad
     rw [expect_of_not_payoffIntegrable bad] at lower
     linarith
-  let joint := bindPairLaw belief runs
-  have integrable := (payoffIntegrable_map_iff Prod.snd joint value).mp
-    (by rwa [bindPairLaw_map_snd])
-  let gross := fun pair : (model q).InformationHistory bob site.1 × app.ProtocolState =>
-    score (tag pair.1) (publicAnswer pair.2)
-  have limit (u : (model q).InformationHistory bob site.1 × app.ProtocolState) : |gross u| ≤ 1 :=
-    (abs_of_nonneg (bounded ..).1).trans_le (bounded ..).2
-  have comparison : expect (belief.bind runs) value ≤ expect joint gross := by
-    rw [← bindPairLaw_map_snd, expect_map]
-    apply expect_mono _ integrable (payoffIntegrable_of_bounded _ _ limit)
-    rintro ⟨k, z⟩ member
-    obtain ⟨k', _, mapped⟩ := (PMF.mem_support_bind_iff ..).mp member
-    obtain ⟨z', member', eq⟩ := (PMF.mem_support_map_iff ..).mp mapped
-    cases eq
-    exact score_upper q bit representative slot site info k plays z member' reward forfeit
-      deposit penalty funded
-  have factor : expect joint gross = expect replies mean := by
-    rw [show joint = belief.bind (fun k => (runs k).map fun z => (k, z)) from rfl,
-      expect_bind_tower_bounded _ _ _ limit]
-    simp only [expect_map, Function.comp_def, gross]
-    have replace (k) : expect (runs k) (fun z => score (tag k) (publicAnswer z)) =
-        expect replies (score (tag k)) := by
-      change expect (runs k) (score (tag k) ∘ publicAnswer) = _
-      rw [← expect_map]
-      exact congrArg (fun law => expect law (score (tag k)))
-        (receipt_answer_law_eq q plays bit representative slot true site info k h)
-    simp only [replace]
-    change expect belief (fun k => expect replies (score (tag k))) = _
-    calc
-      _ = expect labels (fun l => expect replies (score l)) :=
-        (expect_map tag belief (fun l => expect replies (score l))).symm
-      _ = _ := expect_comm labels replies score (payoffIntegrable_of_bounded _ _
-        (fun pair => (abs_of_nonneg (bounded ..).1).trans_le (bounded ..).2))
+  have comparison : expect (belief.bind runs) value ≤ expect replies mean :=
+    expect_le_common_response_reward belief runs tag publicAnswer replies
+      (fun k _ => receipt_answer_law_eq q plays bit representative slot true site info k h)
+      value good score (fun l x => (abs_of_nonneg (bounded l x).1).trans_le (bounded l x).2)
+      (fun k _ z hz => score_upper q bit representative slot site info k plays z hz reward
+        forfeit deposit penalty funded)
   have analyze (x : PublicationResult Answer) :
       (∃ actual l, x = .success actual ∧ actual.val = ((l : Fin 3).val : Int) + 1 ∧
         mean x = (labels l).toReal) ∨ mean x ≤ 2 / 5 := by
@@ -168,7 +142,7 @@ theorem optimal_answer_after_success (q : Chance) (bit : Bool) (representative :
     (fun x => expect_abs_le_of_bounded (by norm_num) (fun l =>
       (abs_of_nonneg (bounded l x).1).trans_le (bounded l x).2))
   have eq := expect_eq_const_of_le_on_support replies mean _ intMean ceiling
-    ((expect_le_const _ _ intMean _ ceiling).antisymm (lower.trans (comparison.trans_eq factor)))
+    ((expect_le_const _ _ intMean _ ceiling).antisymm (lower.trans comparison))
   have chosen := eq (publicAnswer s) ((PMF.mem_support_map_iff ..).2 ⟨s, reached, rfl⟩)
   rcases analyze (publicAnswer s) with ⟨actual, l, ack, named, mass⟩ | impossible
   · exact ⟨actual, l, ack, named, fun k => (top k).trans_eq (chosen.symm.trans mass)⟩

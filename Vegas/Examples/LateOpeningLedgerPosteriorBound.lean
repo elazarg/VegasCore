@@ -23,23 +23,25 @@ def correctLabelGuess : Set app.ProtocolState := {s | ∃ source answer,
   answer.val = ((setup.parameterOutcome parameter source).1.2.val : ℤ) + 1}
 
 theorem terminal_publication (q : Chance) (e : app.Execution)
-    (bit : Bool) (label : Fin 3) (slot : Fin 2)
-    (view : e.observe app bob = (afterExpiry bit label slot true).observe app bob)
+    (bit : Bool) (label : Fin 3) (slot : Fin 2) (published : Bool)
+    (view : e.observe app bob = (afterExpiry bit label slot published).observe app bob)
     (players : Player → app.Policy) (n : ℕ) (final : app.Execution)
     (visited : final ∈ (app.runRounds (scheduler q) players n e).support)
     (source : SourceProgram.Config Player simpleExpr program.terminalCtx)
     (decoded : sourceReadout setup deadlines leaks (app.finished final) = some source) :
-    aliceResult (publicOutcome program source) = .success bit := by
+    aliceResult (publicOutcome program source) =
+      (if published then .success bit else .failure) := by
   have read := congrArg (fun v : app.PlayerView =>
     v.application.publicView.observation.store (.inr aliceEvent)) view
   change nativeGraph.publicStore e.application.config.store (.inr aliceEvent) =
-    nativeGraph.publicStore (afterExpiry bit label slot true).application.config.store
+    nativeGraph.publicStore (afterExpiry bit label slot published).application.config.store
       (.inr aliceEvent) at read
   rw [nativeGraph.publicStore_of_public _ _ (by decide),
     nativeGraph.publicStore_of_public _ _ (by decide)] at read
   have kept := Config.Step.path_store_of_some
     (reactive_runRounds_graph_steps deadlines leaks (scheduler q) players n e final visited)
-    (.inr aliceEvent) (.success bit) (read.trans (expiry_publication bit label slot true))
+    (.inr aliceEvent) (if published then .success bit else .failure)
+    (read.trans (expiry_publication bit label slot published))
   change serviceSourceReadout _ _ _ _ (some _) = _ at decoded
   rw [serviceSourceReadout_eq_decode, decodeConfig?] at decoded
   obtain ⟨cells, stored, rfl⟩ := Option.map_eq_some_iff.mp decoded
@@ -97,7 +99,7 @@ theorem equilibrium_correct_guess_probability (q : Chance) (bit : Bool) (represe
     | none => norm_num
     | some source =>
       apply le_trans (sub_le_self _ (mul_nonneg penalty (Nat.cast_nonneg _)))
-      have opened := terminal_publication q before bit representative slot view players 15
+      have opened := terminal_publication q before bit representative slot true view players 15
         final visited source decoded
       change aliceResult (setup.parameterOutcome parameter source).2 = .success bit at opened
       unfold grossUtility

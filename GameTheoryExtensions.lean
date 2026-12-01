@@ -67,6 +67,7 @@ public import GameTheoryExtensions.Math.Probability.ExpectationContraction
 public import GameTheoryExtensions.Math.Probability.NearDecorrelation
 public import GameTheoryExtensions.Math.Probability.ObservedChoice
 public import GameTheoryExtensions.Math.Probability.OptionalDomination
+public import GameTheoryExtensions.Math.Probability.PosteriorReward
 public import GameTheoryExtensions.Math.Probability.ProductDecorrelation
 public import GameTheoryExtensions.Math.Probability.ProductTransport
 public import GameTheoryExtensions.Math.Probability.SiteDraw

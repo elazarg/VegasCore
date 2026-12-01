@@ -162,6 +162,19 @@ at least $-D$ on expiry, beating her intended payoff $R/2$.
 The proof includes the audit and the ensuing rounds of binding and opening.
 [Posterior bounds](../Vegas/Examples/LateOpeningLedgerPreservingPosterior.lean).
 
+For either send time and lottery outcome, every supported public answer maximizes
+Bob's posterior reward over all six answers. After success he uses only Safe or
+a label guess. After expiry he guesses a bit, including when he saw no pending
+opening. These conclusions cover every history compatible with his receipt.
+[Native receiver decision](../Vegas/Examples/LateOpeningLedgerReceiverDecision.lean)
+
+For $R>0$, $0<q<1$ and Bob's deposit above $1+D$, there is a bit for which
+one private label strictly prefers the first late send and another strictly
+prefers the second. These are comparisons of Alice's settled utilities from
+actual unilateral policies against the same native equilibrium receiver.
+The result does not assume preservation of the intended outcome.
+[Native timing preferences](../Vegas/Examples/LateOpeningLedgerTimingPreference.lean)
+
 The native separation still requires showing that the two bounded posteriors
 are incompatible with Alice’s off-path timing incentives and a common sequence
 of fully mixed assessments. The finite signaling game has its own proof of this step.

@@ -39,7 +39,7 @@ private theorem canonical_trace (q : Chance) (offers : 0 < q.1) (drops : q.1 < 1
   · exact mem_support_mix_right _ _ _ drops (by simp)
   · exact mem_support_mix_left _ _ _ offers (by simp)
 
-private theorem canonical_settlement (q : Chance) (offers : 0 < q.1) (drops : q.1 < 1)
+theorem canonical_settlement (q : Chance) (offers : 0 < q.1) (drops : q.1 < 1)
     (bit : Bool) (label : Fin 3) (slot : Fin 2) (ok : Bool)
     (p : Player → app.Policy) (allowed : ∀ i, menu.Admissible initial horizon (scheduler q) i (p i))
     (reward forfeit : ℝ) (deposit : Player → ℝ) (final : app.Execution)
