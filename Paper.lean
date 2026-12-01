@@ -38,6 +38,8 @@ public import Vegas.Examples.OddsEvensFullSource
 public import Vegas.Examples.CommitRevealAuction
 public import Vegas.Examples.ConcurrentRevealOrderDistribution
 public import Vegas.Examples.LateLeak
+public import Vegas.Examples.LateOpeningLedgerReceipt
+public import Vegas.Examples.LateOpeningLedgerSeparation
 public import Vegas.Examples.ArrivalIncentives
 public import GameTheoryExtensions.Analysis.ObservableEnforcement
 public import GameTheoryExtensions.Analysis.Protocol.DisclosureObstruction
@@ -2550,6 +2552,123 @@ theorem Vegas.Paper.zero_drop_deferral :
 #print axioms Vegas.Paper.zero_drop_deferral
 
 end DeferralObstruction
+
+section LateOpeningLedgerSeparation
+open Vegas.Examples.LateOpeningLedger Vegas.Examples.LateOpeningRuntimeSource
+
+/-- Sequential equilibrium of the native late-opening ledger at a late-inclusion rate,
+for the forfeited source payoff with a perfect count audit charging traffic deposits. -/
+def Vegas.Paper.lateLedgerSequential (q : Chance) (reward forfeit : ℝ) (deposit : Fin 2 → ℝ)
+    (assessment : (menu.information initial horizon (scheduler q)).BehavioralAssessment) :
+    Prop :=
+  assessment.IsSequentialEquilibrium (menu.decisionInformationAntichain initial horizon
+    (scheduler q)) (menu.bounded initial horizon (scheduler q)).wellFoundedHistories
+    (fun who h => payoff reward forfeit deposit h.state who)
+
+/-- The late-opening builder meets the timeliness contract: owner turns, protected
+inclusion of a first-turn packet, and completion, with bounds below every deadline. -/
+theorem Vegas.Paper.lateLedger_service_contract (q : Chance) :
+    AsyncContract deadlines leaks initial horizon (scheduler q) delay inclusionBound ∧
+      AsyncTimely deadlines delay inclusionBound :=
+  ⟨Vegas.Examples.LateOpeningLedger.service_contract q,
+    Vegas.Examples.LateOpeningLedger.service_timely⟩
+
+/-- info: 'Vegas.Paper.lateLedger_service_contract' depends on axioms:
+[propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms Vegas.Paper.lateLedger_service_contract
+
+/-- Every inclusion rate, reward, forfeit and deposit admits a sequential equilibrium
+of the raw late-opening ledger. -/
+theorem Vegas.Paper.lateLedger_equilibrium_exists (q : Chance) (reward forfeit : ℝ)
+    (deposit : Fin 2 → ℝ) :
+    ∃ assessment : (menu.information initial horizon (scheduler q)).BehavioralAssessment,
+      Vegas.Paper.lateLedgerSequential q reward forfeit deposit assessment := by
+  exact Vegas.Examples.LateOpeningLedger.equilibrium_exists q reward forfeit deposit
+
+/-- info: 'Vegas.Paper.lateLedger_equilibrium_exists' depends on axioms:
+[propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms Vegas.Paper.lateLedger_equilibrium_exists
+
+/-- Every intended sequential equilibrium publishes Alice's bit and gives Bob's safe answer. -/
+theorem Vegas.Paper.lateLedger_intended_safe (reward : ℝ)
+    (source : setup.intendedModel.BehavioralAssessment)
+    (selected : setup.IntendedSequentialEquilibrium parameter (grossUtility reward) source) :
+    (setup.intendedModel.runBehavioralTerminalFrom setup.intended_bounded.wellFoundedHistories
+      source.strategy setup.intendedProtocol.initHistory).map
+        (fun h => setup.protocolReadout h.state) =
+      prior.map (fun draw => some (finalConfig draw.1 draw.2 true safe true)) :=
+  Vegas.Examples.LateOpeningRuntimeSource.intended_safe_readout reward source selected
+
+/-- info: 'Vegas.Paper.lateLedger_intended_safe' depends on axioms:
+[propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms Vegas.Paper.lateLedger_intended_safe
+
+/-- At reward 2, forfeit 6 and 99 percent late inclusion, with strictly funded traffic
+deposits, no raw sequential equilibrium has the typed readout of any intended one. -/
+theorem Vegas.Paper.lateLedger_triple_forfeit_excludes_intended (deposit : Fin 2 → ℝ)
+    (fund : 14 < deposit alice) (strict : 7 < deposit bob)
+    (source : setup.intendedModel.BehavioralAssessment)
+    (selected : setup.IntendedSequentialEquilibrium parameter (grossUtility 2) source) :
+    let q : Chance := ⟨99/100, by constructor <;> norm_num⟩
+    ∀ a : (menu.information initial horizon (scheduler q)).BehavioralAssessment,
+      Vegas.Paper.lateLedgerSequential q 2 6 deposit a →
+      (app.roundsFrom initial (scheduler q)
+        (menu.decodeProfile initial horizon (scheduler q) a.strategy) horizon).map
+        (fun e => sourceReadout setup deadlines leaks (app.finished e)) ≠
+      (setup.intendedModel.runBehavioralTerminalFrom setup.intended_bounded.wellFoundedHistories
+        source.strategy setup.intendedProtocol.initHistory).map (fun h => setup.protocolReadout
+          h.state) := by
+  exact Vegas.Examples.LateOpeningLedger.triple_forfeit_excludes_intended deposit fund strict
+    source selected
+
+/-- info: 'Vegas.Paper.lateLedger_triple_forfeit_excludes_intended' depends on axioms:
+[propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms Vegas.Paper.lateLedger_triple_forfeit_excludes_intended
+
+/-- For each forfeit above a positive reward, some late-inclusion rate below one defeats
+the intended readout in every raw sequential equilibrium, for all strictly funded deposits. -/
+theorem Vegas.Paper.lateLedger_late_service_defeats_forfeit (reward forfeit : ℝ)
+    (positive : 0 < reward) (large : reward < forfeit) :
+    ∃ q : Chance, 0 < q.1 ∧ q.1 < 1 ∧ ∀ deposit : Fin 2 → ℝ,
+      reward + 2 * forfeit < deposit alice → 1 + forfeit < deposit bob →
+      ∀ a : (menu.information initial horizon (scheduler q)).BehavioralAssessment,
+        Vegas.Paper.lateLedgerSequential q reward forfeit deposit a →
+        (app.roundsFrom initial (scheduler q)
+          (menu.decodeProfile initial horizon (scheduler q) a.strategy) horizon).map
+          (fun e => sourceReadout setup deadlines leaks (app.finished e)) ≠
+            prior.map fun d => some (finalConfig d.1 d.2 true safe true) := by
+  exact Vegas.Examples.LateOpeningLedger.some_late_service_defeats_forfeit reward forfeit
+    positive large
+
+/-- info: 'Vegas.Paper.lateLedger_late_service_defeats_forfeit' depends on axioms:
+[propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms Vegas.Paper.lateLedger_late_service_defeats_forfeit
+
+/-- No fixed nonnegative forfeit keeps the intended readout on every late-opening ledger
+with reward 2 or 1/2; the rate and reward are chosen before deposits and assessment. -/
+theorem Vegas.Paper.lateLedger_no_uniform_forfeit (forfeit : ℝ) (nonnegative : 0 ≤ forfeit) :
+    ∃ (reward : ℝ) (q : Chance), (reward = 2 ∨ reward = 1 / 2) ∧ 0 < q.1 ∧ q.1 < 1 ∧
+      ∀ deposit : Fin 2 → ℝ, reward + 2 * forfeit < deposit alice →
+        1 + forfeit < deposit bob →
+      ∀ a : (menu.information initial horizon (scheduler q)).BehavioralAssessment,
+        Vegas.Paper.lateLedgerSequential q reward forfeit deposit a →
+        (app.roundsFrom initial (scheduler q)
+          (menu.decodeProfile initial horizon (scheduler q) a.strategy) horizon).map
+          (fun e => sourceReadout setup deadlines leaks (app.finished e)) ≠
+            prior.map fun d => some (finalConfig d.1 d.2 true safe true) := by
+  exact Vegas.Examples.LateOpeningLedger.no_uniform_native_forfeit forfeit nonnegative
+
+/-- info: 'Vegas.Paper.lateLedger_no_uniform_forfeit' depends on axioms:
+[propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms Vegas.Paper.lateLedger_no_uniform_forfeit
+
+end LateOpeningLedgerSeparation
 
 open Vegas.Examples.WithholdingForfeit in
 /-- In the one-reveal refusal game, opening is optimal against every randomized
