@@ -34,7 +34,7 @@ public import Vegas.Examples.LateOpeningLedgerCompletion
 public import Vegas.Examples.LateOpeningLedgerOpportunity
 public import Vegas.Examples.LateOpeningLedgerDecision
 public import Vegas.Examples.LateOpeningLedgerReceipt
-public import Vegas.Examples.LateOpeningLedgerForfeit
+public import Vegas.Examples.LateOpeningLedgerProtected
 public import Vegas.Examples.LateOpeningLedgerReceiverInformation
 public import Vegas.Examples.LateOpeningSafeEquilibrium
 public import Vegas.Examples.LateOpeningRuntimeSource

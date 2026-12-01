@@ -79,22 +79,16 @@ private theorem permitted_opening (bit : Bool) (traffic : List (Message Player a
   change certifiedOpening (openingMessage bit).payload = true ∧ _
   exact ⟨(certifiedOpening_iff _).mpr ⟨_, _, _, _, rfl⟩, rfl, rfl, rfl⟩
 
-theorem no_sender_charge (q : Chance) (canDrop : q.1 < 1)
-    (bit : Bool) (label : Fin 3) (slot : Fin 2) (index : Fin 6) (final : app.Execution)
-    (reached : final ∈ (app.runRounds (scheduler q) (replyPlayers (answerValue index)) 15
-      (afterExpiry bit label slot false)).support) :
+theorem no_charge_of_single_opening (q : Chance) (bit : Bool) (final : app.Execution)
+    (last : (app.protocol initial horizon (scheduler q)).Trace (app.finished final))
+    (only : ∀ packet ∈ final.network.inputs, packet.sender = alice → packet = openingMessage bit) :
     TerminalAudit.charge app.stateTraffic
       ((countAudit deadlines) leaks (fun actual => PMF.pure actual))
       (app.finished final) alice = 0 := by
-  obtain ⟨trace⟩ := omitted_trace q canDrop bit label slot
-  obtain ⟨last⟩ := menu.trace_runRounds_of_admissible initial horizon (scheduler q)
-    (replyPlayers (answerValue index)) (replyPlayers_admissible q index) 0 15 _ _ trace reached
   have inputs := app.stateTraffic_inputs initial horizon (scheduler q)
-    (menu.toRawTrace initial horizon (scheduler q) last)
+    last
   change (app.stateTraffic (app.finished final)).map ReactiveApplication.TrafficRecord.envelope =
     final.network.inputs at inputs
-  have only := (singleOpening_preserved (answerValue index) bit).runRounds (scheduler q) 15
-    _ _ (one_input bit label slot) reached
   apply app.sampledTrafficAudit_sound _ _ _ _ _ alice
   · intro observed supported
     obtain rfl := (PMF.mem_support_pure_iff _ _).mp supported
@@ -105,6 +99,20 @@ theorem no_sender_charge (q : Chance) (canDrop : q.1 < 1)
     rw [inputs] at member
     rw [only record.envelope member owned]
     exact permitted_opening bit _
+
+theorem no_sender_charge (q : Chance) (canDrop : q.1 < 1)
+    (bit : Bool) (label : Fin 3) (slot : Fin 2) (index : Fin 6) (final : app.Execution)
+    (reached : final ∈ (app.runRounds (scheduler q) (replyPlayers (answerValue index)) 15
+      (afterExpiry bit label slot false)).support) :
+    TerminalAudit.charge app.stateTraffic
+      ((countAudit deadlines) leaks (fun actual => PMF.pure actual))
+      (app.finished final) alice = 0 := by
+  obtain ⟨trace⟩ := omitted_trace q canDrop bit label slot
+  obtain ⟨last⟩ := menu.trace_runRounds_of_admissible initial horizon (scheduler q)
+    (replyPlayers (answerValue index)) (replyPlayers_admissible q index) 0 15 _ _ trace reached
+  exact no_charge_of_single_opening q bit final (menu.toRawTrace _ _ _ last)
+    ((singleOpening_preserved (answerValue index) bit).runRounds (scheduler q) 15
+      _ _ (one_input bit label slot) reached)
 
 /-- From the same reachable default, Bob has two admissible continuations.
 Their terminal Alice payoffs differ by the reward for every forfeit and audit deposit. -/

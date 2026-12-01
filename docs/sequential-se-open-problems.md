@@ -88,7 +88,12 @@ After a missed protected publication, every admissible continuation has expected
 Alice payoff at most $R-(1-q)D$ for reward $R$, nonnegative forfeit $D$, and
 nonnegative sender deposit. For each fixed $q<1$, the finite choice
 $D=R/(1-q)+1$ makes this bound strictly negative.
-[Forfeit bound](../Vegas/Examples/LateOpeningLedgerForfeit.lean).
+A single sender policy reads her own initial candidate and publishes immediately.
+It guarantees successful publication and nonnegative payoff against every
+admissible receiver policy. On each initial draw, a strategy that surely misses
+protection is therefore strictly suboptimal when $(1-q)D>R$.
+[Forfeit bound](../Vegas/Examples/LateOpeningLedgerForfeit.lean) and
+[unilateral comparison](../Vegas/Examples/LateOpeningLedgerProtected.lean).
 
 An exclusion of **every** preserving raw sequential equilibrium still requires
 a contradiction at the off-path timing and reply decisions. The finite

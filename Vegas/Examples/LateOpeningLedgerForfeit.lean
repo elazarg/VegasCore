@@ -44,6 +44,35 @@ private theorem sender_payoff_bounds {reward forfeit : ℝ} (positive : 0 ≤ re
     norm_num only [Nat.cast_ofNat] at upper
     constructor <;> linarith [cost.1, cost.2, limits.1, limits.2]
 
+theorem sender_payoff_abs_bound {reward forfeit : ℝ} (positive : 0 ≤ reward)
+    (penalty : 0 ≤ forfeit) (deposit : Player → ℝ) (funded : 0 ≤ deposit alice)
+    (state : app.ProtocolState) :
+    |payoff reward forfeit deposit state alice| ≤ reward + 2 * forfeit + deposit alice := by
+  obtain ⟨lower, upper⟩ := sender_payoff_bounds positive penalty deposit funded state
+  exact abs_le.mpr ⟨by linarith, by linarith⟩
+
+theorem sender_failed_count (final : app.Execution)
+    (source : SourceProgram.Config Player simpleExpr program.terminalCtx)
+    (read : sourceReadout setup deadlines leaks (app.finished final) = some source)
+    (publication : PublicationResult Bool)
+    (stored : final.application.config.store (.inr aliceEvent) = some publication) :
+    failedReveals program alice (publicOutcome program source) =
+      if publication.isSuccess then 0 else 1 := by
+  change serviceSourceReadout _ _ _ _ (some _) = _ at read
+  rw [serviceSourceReadout_eq_decode, decodeConfig?] at read
+  obtain ⟨cells, decoded, rfl⟩ := Option.map_eq_some_iff.mp read
+  have image := decodeState?_agrees (terminalRefs program) final.application.config.store _
+    decoded alicePublication
+  change final.application.config.store (.inr aliceEvent) = some (cells.get alicePublication)
+    at image
+  have result := Option.some.inj (image.symm.trans stored)
+  unfold failedReveals
+  change (List.filter _ [_, _]).length = _
+  rw [List.filter_cons, List.filter_cons, List.filter_nil]
+  change (if !(cells.get alicePublication).isSuccess then [_] else []).length = _
+  rw [result]
+  cases publication <;> rfl
+
 private theorem sender_failure_payoff {reward forfeit : ℝ} (positive : 0 ≤ reward)
     (deposit : Player → ℝ) (funded : 0 ≤ deposit alice) (final : app.Execution)
     (complete : final.application.config.cut.Terminal)
@@ -58,21 +87,8 @@ private theorem sender_failure_payoff {reward forfeit : ℝ} (positive : 0 ≤ r
   rw [read]
   let outcome := setup.parameterOutcome parameter source
   change grossUtility reward outcome alice - forfeit * (failedReveals program alice outcome.2) ≤ _
-  have count : failedReveals program alice outcome.2 = 1 := by
-    change serviceSourceReadout _ _ _ _ (some _) = _ at read
-    rw [serviceSourceReadout_eq_decode, decodeConfig?] at read
-    obtain ⟨cells, decoded, rfl⟩ := Option.map_eq_some_iff.mp read
-    have image := decodeState?_agrees (terminalRefs program) final.application.config.store _
-      decoded alicePublication
-    change final.application.config.store (.inr aliceEvent) =
-      some (cells.get alicePublication) at image
-    have failed := Option.some.inj (image.symm.trans stored)
-    unfold failedReveals
-    change (List.filter _ [_, _]).length = 1
-    rw [List.filter_cons, List.filter_cons, List.filter_nil]
-    change (if !(cells.get alicePublication).isSuccess then [_] else []).length = 1
-    rw [failed]
-    rfl
+  have count : failedReveals program alice outcome.2 = 1 :=
+    sender_failed_count final source read .failure stored
   rw [count, Nat.cast_one, mul_one]
   exact sub_le_sub_right (alice_gross_bounds positive outcome).2 _
 
@@ -94,12 +110,9 @@ theorem pending_lottery_payoff_le (q : Chance) (canDrop : q.1 < 1)
     (menu.toRawTrace _ _ _ trace) cursor pending players
   change app.runRounds (scheduler q) players 18 e = _ at law
   let value := fun final => payoff reward forfeit deposit (app.finished final) alice
-  have integrable (p : PMF app.Execution) : PayoffIntegrable p value := by
-    apply payoffIntegrable_of_bounded _ _ (C := reward + 2 * forfeit + deposit alice)
-    intro final
-    have limits := sender_payoff_bounds positive penalty deposit funded (app.finished final)
-    exact abs_le.mpr ⟨by dsimp [value]; linarith [limits.1],
-      by dsimp [value]; linarith [limits.2]⟩
+  have integrable (p : PMF app.Execution) : PayoffIntegrable p value :=
+    payoffIntegrable_of_bounded _ _ fun final =>
+      sender_payoff_abs_bound positive penalty deposit funded (app.finished final)
   have left := expect_le_const offered value (integrable offered) reward fun final _ =>
     (sender_payoff_bounds positive penalty deposit funded (app.finished final)).2
   have right := expect_le_const omitted value (integrable omitted) (reward - forfeit)
@@ -133,11 +146,8 @@ theorem missed_protected_payoff_le (q : Chance) (canDrop : q.1 < 1)
       reward - (1 - q.1) * forfeit := by
   let value := fun final => payoff reward forfeit deposit (app.finished final) alice
   let C := reward + 2 * forfeit + deposit alice
-  have bound (final : app.Execution) : |value final| ≤ C := by
-    obtain ⟨lower, upper⟩ := sender_payoff_bounds positive penalty deposit funded
-      (app.finished final)
-    dsimp [value, C]
-    exact abs_le.mpr ⟨by linarith, by linarith⟩
+  have bound (final : app.Execution) : |value final| ≤ C :=
+    sender_payoff_abs_bound positive penalty deposit funded (app.finished final)
   have cursor : early.environmentRecall.length = 2 := by
     have budget := command_budget q _ (menu.toRawTrace _ _ _ trace)
     change 24 + early.environmentRecall.length = 26 at budget
