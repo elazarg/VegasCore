@@ -2,6 +2,7 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
+public import GameTheoryExtensions.Math.Probability.JointSupport
 public import GameTheory.Math.Probability.ConditionalObservation
 public import Vegas.Game.SampleReadout
 public import Vegas.Game.GraphForfeit
@@ -48,10 +49,7 @@ def representativeSampleTail
       dsimp only at fresh distribution next programEq value ⊢
       cases programEq
       simpa only [Nat.add_zero] using aligned.graphSuffix.rankEq ⟨0, by simp [eventCount]⟩
-    let ready : origin.cut.Ready (embedding.event index) := by
-      have ordered := frame.checkpoint.ordered
-      rw [← atRank] at ordered
-      exact ordered.ready (embedding.event index).isLt
+    let ready : origin.cut.Ready (embedding.event index) := frame.checkpoint.ready_at_rank atRank
     SourceResidual setup profile (rank + 1)
       (origin.complete (embedding.event index) ready
         (cast (congrArg EventGraph.EventField.Action outputEq.symm) PUnit.unit)
@@ -70,10 +68,7 @@ def representativeSampleTail
     simpa [index, outputLayout, eventCount] using embedding.layout_eq index
   have atRank : (embedding.event index).val = rank := by
     simpa only [index, Nat.add_zero] using aligned.graphSuffix.rankEq index
-  have ready : origin.cut.Ready (embedding.event index) := by
-    have ordered := checkpoint.ordered
-    rw [← atRank] at ordered
-    exact ordered.ready (embedding.event index).isLt
+  have ready : origin.cut.Ready (embedding.event index) := checkpoint.ready_at_rank atRank
   have decoded : decodeEventAction setup.program (embedding.event index)
       (cast (congrArg EventGraph.EventField.Action outputEq.symm) PUnit.unit) =
         none := by
@@ -183,10 +178,7 @@ private theorem sample_source_successor
     (embedding.layout_eq index).trans rfl
   have atRank : event.val = rank := by
     simpa only [event, index, Nat.add_zero] using aligned.graphSuffix.rankEq index
-  have ready : ghost.cut.Ready event := by
-    have ordered := checkpoint.ordered
-    rw [← atRank] at ordered
-    exact ordered.ready event.isLt
+  have ready : ghost.cut.Ready event := checkpoint.ready_at_rank atRank
   have decoded : decodeEventAction setup.program event
       (cast (congrArg EventField.Action outputEq.symm) PUnit.unit) = none := by
     simpa [index, event, outputEq, decodeEventAction] using aligned.actionEq index
@@ -542,21 +534,15 @@ theorem nativeSourceContinuation_sample [Finite Player]
     sampleSuccessor name (source sample.1) (pick sample.2)
   let nextGhost := fun sample : Seed × app.Execution => afterGhost (ghost sample.1) (pick sample.2)
   have support (sample : Seed × app.Execution) (present : sample ∈ staged.support) :
-      sample.1 ∈ prior.support ∧ sample.2 ∈ (phase sample.1).support := by
-    obtain ⟨seed, supported, selected⟩ := (PMF.mem_support_bind_iff _ _ _).mp present
-    obtain ⟨final, reached, same⟩ := (PMF.mem_support_map_iff _ _ _).mp selected
-    cases same
-    exact ⟨supported, reached⟩
+      sample.1 ∈ prior.support ∧ sample.2 ∈ (phase sample.1).support :=
+    (mem_support_bindPairLaw prior phase sample).mp present
   have ready (seed : Seed) (present : seed ∈ prior.support) :
       (execution seed).application.config.cut.Ready event := by
     have ordered := (boundary seed present).ordered
     rw [← atRank] at ordered
     exact ordered.ready event.isLt
   have ghostReady (seed : Seed) (present : seed ∈ prior.support) :
-      (ghost seed).cut.Ready event := by
-    have ordered := (checkpoints seed present).ordered
-    rw [← atRank] at ordered
-    exact ordered.ready event.isLt
+      (ghost seed).cut.Ready event := (checkpoints seed present).ready_at_rank atRank
   have clear (seed : Seed) (present : seed ∈ prior.support) :
       (execution seed).application.config.defaulted = ∅ := by
     let residual := residualAt frame (source seed) (revelations seed present)

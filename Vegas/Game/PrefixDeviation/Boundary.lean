@@ -20,6 +20,17 @@ open SourceProgram EventGraph EventGraphRuntime Interaction GameTheory.Math.Prob
 
 variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
 
+/-- A source boundary makes the event at its recorded rank ready. -/
+theorem SourceCheckpoint.ready_at_rank
+    {setup : Setup (Player := Player) (L := L)} {Γ : SourceCtx Player L}
+    {source : Config Player L Γ} {refs : ContextRefs setup.informationGraph.layout Γ}
+    {rank : Nat} {origin : setup.informationGraph.Config}
+    (checkpoint : SourceCheckpoint setup source refs rank origin)
+    {event : setup.informationGraph.EventId} (atRank : event.val = rank) :
+    origin.cut.Ready event := by
+  cases atRank
+  exact checkpoint.ordered.ready event.isLt
+
 def nativeSourceContinuation
     (setup : Setup (Player := Player) (L := L)) (deps : setup.dataflowGraph.Dependencies)
     (duration : (serviceGraph setup deps).EventId → Nat)

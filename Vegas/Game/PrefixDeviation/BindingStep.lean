@@ -2,6 +2,7 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
+public import GameTheoryExtensions.Math.Probability.JointSupport
 public import Vegas.EventGraph.PrefixDeviation
 public import Vegas.Game.BindingBlockCompletion
 public import Vegas.Game.IntendedPrefixContinuation
@@ -439,10 +440,7 @@ private theorem foreign_binding_source_successor
     (embedding.layout_eq index).trans rfl
   have atRank : event.val = rank := by
     simpa only [event, index, Nat.add_zero] using aligned.graphSuffix.rankEq index
-  have ready : ghost.cut.Ready event := by
-    have current : ghost.cut.Ready ⟨rank, atRank ▸ event.isLt⟩ :=
-      checkpoint.ordered.ready (atRank ▸ event.isLt)
-    exact (show event = ⟨rank, atRank ▸ event.isLt⟩ from Fin.ext atRank).symm ▸ current
+  have ready : ghost.cut.Ready event := checkpoint.ready_at_rank atRank
   let after := ghost.complete event ready
     (cast (congrArg EventField.Action binding.symm) (some result))
     (cast (congrArg EventField.Value binding.symm) result)
@@ -1095,10 +1093,7 @@ private theorem owned_binding_source_successor
     (embedding.layout_eq index).trans rfl
   have atRank : event.val = rank := by
     simpa only [event, index, Nat.add_zero] using aligned.graphSuffix.rankEq index
-  have ready : ghost.cut.Ready event := by
-    have current : ghost.cut.Ready ⟨rank, atRank ▸ event.isLt⟩ :=
-      checkpoint.ordered.ready (atRank ▸ event.isLt)
-    exact (show event = ⟨rank, atRank ▸ event.isLt⟩ from Fin.ext atRank).symm ▸ current
+  have ready : ghost.cut.Ready event := checkpoint.ready_at_rank atRank
   let after := ghost.complete event ready
     (cast (congrArg EventField.Action binding.symm) (some result))
     (cast (congrArg EventField.Value binding.symm) result)
@@ -1775,13 +1770,8 @@ private theorem nativeBindingContinuation_owned_good
       old point ∈ prior.support ∧ final point ∈ (phase (old point)).support ∧
         (readChoice (final point)).isSome = true ∧ debtFree (nextSource point.1) = true := by
     obtain ⟨picked, stageSupport⟩ := mem_support_fiberPosterior present point.2
-    obtain ⟨seed, seedSupport, rest⟩ := (PMF.mem_support_bind_iff _ _ _).mp stageSupport
-    obtain ⟨ending, endingSupport, same⟩ := (PMF.mem_support_map_iff _ _ _).mp rest
-    have sameSeed : seed = old point := congrArg Prod.fst same
-    have sameFinal : ending = final point := congrArg Prod.snd same
-    refine ⟨sameSeed ▸ seedSupport, ?_, (Bool.and_eq_true_iff.mp picked).1,
-      (Bool.and_eq_true_iff.mp picked).2⟩
-    simpa only [sameSeed, sameFinal] using endingSupport
+    have h := (mem_support_bindPairLaw prior phase point.1).mp stageSupport
+    exact ⟨h.1, h.2, (Bool.and_eq_true_iff.mp picked).1, (Bool.and_eq_true_iff.mp picked).2⟩
   let result := fun point : {point : Seed × app.Execution // point ∈ selected.support} =>
     (readChoice (final point)).getD .failure
   have resultEq (point : {point : Seed × app.Execution // point ∈ selected.support}) :

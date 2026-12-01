@@ -2,6 +2,7 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
+public import GameTheoryExtensions.Math.Probability.JointSupport
 public import GameTheory.Math.Probability.ExpectationConditioning
 public import Vegas.Game.IntendedPrefixContinuation
 public import Vegas.Game.NativeForfeitContinuation
@@ -47,10 +48,7 @@ private def representativeRevealTail
       dsimp only at fresh selected unresolved next programEq ⊢
       cases programEq
       simpa only [Nat.add_zero] using aligned.graphSuffix.rankEq ⟨0, by simp [eventCount]⟩
-    let ready : origin.cut.Ready (embedding.event index) := by
-      have ordered := frame.checkpoint.ordered
-      rw [← atRank] at ordered
-      exact ordered.ready (embedding.event index).isLt
+    let ready : origin.cut.Ready (embedding.event index) := frame.checkpoint.ready_at_rank atRank
     SourceResidual setup profile (rank + 1)
       (origin.complete (embedding.event index) ready
         (cast (congrArg EventGraph.EventField.Action outputEq.symm) true)
@@ -69,10 +67,7 @@ private def representativeRevealTail
     simpa [index, outputLayout, eventCount] using embedding.layout_eq index
   have atRank : (embedding.event index).val = rank := by
     simpa only [index, Nat.add_zero] using aligned.graphSuffix.rankEq index
-  have ready : origin.cut.Ready (embedding.event index) := by
-    have ordered := checkpoint.ordered
-    rw [← atRank] at ordered
-    exact ordered.ready (embedding.event index).isLt
+  have ready : origin.cut.Ready (embedding.event index) := checkpoint.ready_at_rank atRank
   have decoded : decodeEventAction setup.program (embedding.event index)
       (cast (congrArg EventGraph.EventField.Action outputEq.symm) true) =
         some (.reveal owner name true) := by
@@ -242,10 +237,7 @@ private theorem exists_reveal_prefix_source_frame
             simp only [eventCount]
             omega
           · intro source revelations registry ghost checkpoint inputs reachable history historyAt
-            have ready : ghost.cut.Ready event := by
-              have ordered := checkpoint.ordered
-              rw [← atRank] at ordered
-              exact ordered.ready event.isLt
+            have ready : ghost.cut.Ready event := checkpoint.ready_at_rank atRank
             let actual := residualAt frame source revelations registry ghost checkpoint
             have atGhost : history.state = sourceServicePrefix? setup rank ghost :=
               historyAt.trans actual.decode.symm
@@ -835,10 +827,7 @@ private theorem native_publication_expected_continuation
   have acceptedSeed (entry : Seed × app.Execution) (supported : entry ∈ accepted.support) :
       entry.1 ∈ prior.support := by
     obtain ⟨_survived, stagedSupport⟩ := mem_support_fiberPosterior present supported
-    obtain ⟨seed, seedSupport, finalSupport⟩ := (PMF.mem_support_bind_iff _ _ _).mp stagedSupport
-    obtain ⟨final, _reached, same⟩ := (PMF.mem_support_map_iff _ _ _).mp finalSupport
-    cases same
-    exact seedSupport
+    exact ((mem_support_bindPairLaw prior phase entry).mp stagedSupport).1
   exact outer tailCovered accepted
     (fun entry => (advance (source entry.1)).1) (fun entry => (advance (source entry.1)).2)
     (fun entry supported => metadata entry.1 (acceptedSeed entry supported))

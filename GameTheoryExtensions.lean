@@ -65,6 +65,7 @@ public import GameTheoryExtensions.Math.Probability.CounterpartBounds
 public import GameTheoryExtensions.Math.Probability.Domination
 public import GameTheoryExtensions.Math.Probability.Expectation
 public import GameTheoryExtensions.Math.Probability.ExpectationContraction
+public import GameTheoryExtensions.Math.Probability.JointSupport
 public import GameTheoryExtensions.Math.Probability.NearDecorrelation
 public import GameTheoryExtensions.Math.Probability.ObservedChoice
 public import GameTheoryExtensions.Math.Probability.OptionalDomination

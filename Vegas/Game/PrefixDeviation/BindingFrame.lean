@@ -7,6 +7,7 @@ public import Vegas.Compile.PrescribedProfile
 public import Vegas.EventGraph.BindingChain
 public import Vegas.EventGraph.DeviationContinuation
 public import Vegas.Game.BindingBlockOpacity
+public import Vegas.Game.PrefixDeviation.Boundary
 public import Vegas.Pending.FocalTraffic
 public import Vegas.Game.SourceBindingFiber
 public import Vegas.Game.SourceStateKernel
@@ -1109,10 +1110,7 @@ def representativeCommitTail
       dsimp only at fresh guard next programEq ⊢
       cases programEq
       simpa only [Nat.add_zero] using aligned.graphSuffix.rankEq ⟨0, by simp [eventCount]⟩
-    let ready : origin.cut.Ready (embedding.event index) := by
-      have ordered := frame.checkpoint.ordered
-      rw [← atRank] at ordered
-      exact ordered.ready (embedding.event index).isLt
+    let ready : origin.cut.Ready (embedding.event index) := frame.checkpoint.ready_at_rank atRank
     SourceResidual setup profile (rank + 1)
       (origin.complete (embedding.event index) ready
         (cast (congrArg EventGraph.EventField.Action outputEq.symm)
@@ -1131,10 +1129,7 @@ def representativeCommitTail
     simpa [index, outputLayout, eventCount] using embedding.layout_eq index
   have atRank : (embedding.event index).val = rank := by
     simpa only [index, Nat.add_zero] using aligned.graphSuffix.rankEq index
-  have ready : origin.cut.Ready (embedding.event index) := by
-    have ordered := checkpoint.ordered
-    rw [← atRank] at ordered
-    exact ordered.ready (embedding.event index).isLt
+  have ready : origin.cut.Ready (embedding.event index) := checkpoint.ready_at_rank atRank
   let choice : Option (PublicationResult (L.Val payload)) := some .failure
   have decoded : decodeEventAction setup.program (embedding.event index)
       (cast (congrArg EventGraph.EventField.Action outputEq.symm) choice) =
