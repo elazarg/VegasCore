@@ -11,6 +11,27 @@ The compiler composes source-to-graph compilation, native equilibrium completion
 decoding. The [ledger realization](../Interaction/ReactiveLedgerAssessment.lean)
 supplies the information and continuation bridge for ledger-reading clients.
 
+## Reading Theorem 5.3 in Lean
+
+Start with the designer's chosen intended sequential equilibrium. In the
+one-packet game, each player can send one permitted packet for an event or
+remain silent. Under the source, service and exit assumptions, the selected
+equilibrium extends to this game with its typed outcome and payoff law. The
+first-turn clients and this assessment give the same distribution on complete
+play from initialization.
+
+The audit enters in the second step. Whenever its detection probability
+times the deposit covers the possible gain from forbidden traffic, every
+one-packet sequential equilibrium extends to the bounded raw game. The
+extension has zero audit charges on its supported histories. After normalizing
+alternative packet representations, those histories have the same law as the
+first-turn clients for the selected equilibrium. At unreached decisions Lean
+supplies a sequentially rational continuation and consistent beliefs.
+
+The exact statements are `Vegas.Paper.intended_onePacket_preservation`,
+`Vegas.Paper.funded_onePacket_lift`, and `Vegas.Paper.firstTurn_history_laws`.
+[Guarded theorem statements](../Paper.lean).
+
 ## Input and output
 
 Complete reactive execution uses `Interaction.ReactiveApplication.ResponseMenu.run`
