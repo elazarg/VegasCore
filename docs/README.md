@@ -6,6 +6,7 @@ The maintained development centers on checked non-concurrent SE preservation.
 * [Two-player instance, imperfect audit and funding](sequential-se-instances.md).
 * [Correlated priors and the common-signal preservation theorem](sequential-correlated-prior-analysis.md).
 * [Module ownership and reuse](module-architecture.md).
+* [Repository cleanup plan](repository-cleanup.md).
 * [Event dependencies, information order and actor service](event-graph-dependencies.md).
 * [Concurrent commitments: graph and native Nash preservation](concurrent-commitment-preservation.md).
 * [Source semantics](source-semantics.md).
