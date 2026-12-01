@@ -7,6 +7,8 @@ public import Vegas.Examples.LateOpeningLedgerPaths
 public import Vegas.Pending.ReactiveGraphSteps
 public import Vegas.EventGraph.PrefixRestriction
 public import Interaction.ReactiveRoundTrace
+public import Vegas.Examples.LateOpeningSafeEquilibrium
+public import Vegas.Compile.EventGraphParameterReadout
 
 @[expose] public section
 
@@ -158,5 +160,158 @@ theorem success_forces_completion_before_lottery (q : Chance) (canDrop : q.1 < 1
     (ReactiveApplication.Execution.initial app seed)).support
   rw [ReactiveApplication.runRounds_add]
   exact (PMF.mem_support_bind_iff _ _ _).mpr ⟨execution, prefixSupport, continued⟩
+
+private theorem bob_handler_rejects (state : app.State) (packet : Message Player app.Payload)
+    (sender : packet.sender = bob) (pending : aliceEvent ∉ state.config.cut.completed) :
+    app.handle state packet = none := by
+  cases result : app.handle state packet with
+  | none => rfl
+  | some next =>
+    obtain ⟨_, native, accepted, _⟩ := reactiveApplication_handle_eq_some deadlines leaks
+      state next packet result
+    obtain ⟨event, named, ready, _, _⟩ := handle_config_mem_step deadlines _ _ _ accepted
+    have owned := handle_sender_actor deadlines _ native _ accepted event named
+    change nativeGraph.actor? event = some packet.sender at owned
+    rw [sender] at owned
+    change Fin 3 at event
+    fin_cases event
+    · exact (show (some alice : Option Player) ≠ some bob by decide) owned |>.elim
+    · exact (pending (ready.2 (by decide : aliceEvent ∈
+        nativeGraph.order.predecessors bobBindEvent))).elim
+    · exact (pending (ready.2 (by decide : aliceEvent ∈
+        nativeGraph.order.predecessors bobRevealEvent))).elim
+
+private theorem interim_round_config (q : Chance) (players : Player → app.Policy)
+    (before after : app.Execution) (start : 2 ≤ before.environmentRecall.length)
+    (stop : before.environmentRecall.length < 8)
+    (pending : aliceEvent ∉ before.application.config.cut.completed)
+    (run : after ∈ (app.round (scheduler q) players before).support) :
+    after.application.config = before.application.config := by
+  obtain ⟨cmd, chosen, dispatched⟩ := (PMF.mem_support_bind_iff _ _ _).mp run
+  obtain ⟨mid, moved, resumed⟩ := (PMF.mem_support_bind_iff _ _ _).mp dispatched
+  have keep : after.application.config = mid.application.config := by
+    cases a : cmd.actor? app with
+    | none =>
+      rw [a] at resumed
+      cases (PMF.mem_support_pure_iff _ _).mp resumed
+      rfl
+    | some who =>
+      rw [a] at resumed
+      obtain ⟨action, _, rfl⟩ := PMF.support_map .. ▸ resumed
+      exact (reactive_respond_application deadlines leaks mid who action).1
+  apply keep.trans
+  have casesCmd : cmd = .application .advanceClock ∨ (∃ who, cmd = .activate who) ∨
+      cmd = includeLatest bob (before.observeEnvironment app) := by
+    change cmd ∈ (LateOpeningLedger.command q before.environmentRecall.length _).support at chosen
+    generalize before.environmentRecall.length = position at start stop chosen
+    interval_cases position <;> obtain rfl := (PMF.mem_support_pure_iff _ _).mp chosen
+    all_goals first | exact Or.inl rfl | exact Or.inr (Or.inr rfl) |
+      exact Or.inr (Or.inl ⟨_, rfl⟩)
+  rcases casesCmd with rfl | ⟨who, rfl⟩ | rfl
+  · have clear : before.application.config.defaulted = ∅ := by
+      unfold EventGraph.Config.defaulted EventGraph.Config.defaults
+      rw [pending_history_empty _ pending]
+      rfl
+    rw [recorded_clock before clear] at moved
+    cases (PMF.mem_support_pure_iff _ _).mp moved
+    rfl
+  · rw [ReactiveApplication.Execution.activation_samples, PMF.support_map] at moved
+    obtain ⟨_, _, rfl⟩ := moved
+    rfl
+  · unfold includeLatest at moved
+    split at moved
+    · rw [recorded_wait] at moved
+      cases (PMF.mem_support_pure_iff _ _).mp moved
+      rfl
+    · rename_i chosenMessage found
+      have sender : chosenMessage.sender = bob := by simpa using List.find?_some found
+      simp only [ReactiveApplication.Execution.environmentStep, PMF.pure_map] at moved
+      cases (PMF.mem_support_pure_iff _ _).mp moved
+      change (before.includePending app chosenMessage.id).application.config = _
+      unfold ReactiveApplication.Execution.includePending MessageNetwork.includePending
+      cases located : before.network.lookup chosenMessage.id with
+      | none => rfl
+      | some original =>
+        have equal : original.id = chosenMessage.id := by simpa using List.find?_some located
+        have author : original.sender = bob := (congrArg Prod.fst equal).trans sender
+        change ((app.handle before.application original).getD before.application).config = _
+        rw [bob_handler_rejects _ _ author pending]
+        rfl
+
+private theorem interim_pending (q : Chance) (players : Player → app.Policy) (count : Nat)
+    (before after : app.Execution) (start : 2 ≤ before.environmentRecall.length)
+    (stop : before.environmentRecall.length + count ≤ 8)
+    (pending : aliceEvent ∉ before.application.config.cut.completed)
+    (run : after ∈ (app.runRounds (scheduler q) players count before).support) :
+    aliceEvent ∉ after.application.config.cut.completed := by
+  induction count generalizing before with
+  | zero => cases (PMF.mem_support_pure_iff _ _).mp run; exact pending
+  | succ count ih =>
+    obtain ⟨mid, step, rest⟩ := (PMF.mem_support_bind_iff _ _ _).mp run
+    have cursor := app.round_environmentRecall_length (scheduler q) players before mid step
+    have config := interim_round_config q players before mid start (by omega) pending step
+    exact ih mid (by omega) (by omega) (config.symm ▸ pending) rest
+
+/-- Any raw profile with the intended sure publication must obtain that publication
+in the protected service, before the first late callback, on every supported path. -/
+theorem success_requires_protected_service (q : Chance) (canDrop : q.1 < 1)
+    (players : Player → app.Policy) (allowed : ∀ who, menu.Admissible initial horizon
+      (scheduler q) who (players who))
+    (noFailure : ∀ final ∈ (app.roundsFrom initial (scheduler q) players horizon).support,
+      final.application.config.store (.inr aliceEvent) ≠ some .failure)
+    (early : app.Execution)
+    (reached : early ∈ (app.roundsFrom initial (scheduler q) players 2).support) :
+    aliceEvent ∈ early.application.config.cut.completed := by
+  by_contra pending
+  obtain ⟨seed, source, prefixRun⟩ := (PMF.mem_support_bind_iff _ _ _).mp reached
+  have cursor : early.environmentRecall.length = 2 :=
+    app.runRounds_environmentRecall_length (scheduler q) players 2 _ early prefixRun
+  obtain ⟨later, continuation⟩ := (app.runRounds (scheduler q) players 6 early).support_nonempty
+  apply interim_pending q players 6 early later (by omega) (by omega) pending continuation
+  apply success_forces_completion_before_lottery q canDrop players allowed noFailure later
+  refine (PMF.mem_support_bind_iff _ _ _).mpr ⟨seed, source, ?_⟩
+  change later ∈ (app.runRounds (scheduler q) players (2 + 6)
+    (ReactiveApplication.Execution.initial app seed)).support
+  rw [ReactiveApplication.runRounds_add]
+  exact (PMF.mem_support_bind_iff _ _ _).mpr ⟨early, prefixRun, continuation⟩
+
+private theorem safe_readout_publishes (final : app.Execution) (bit : Bool) (label : Fin 3)
+    (read : sourceReadout setup deadlines leaks (app.finished final) =
+      some (finalConfig bit label true safe true)) :
+    final.application.config.store (.inr aliceEvent) = some (.success bit) := by
+  change serviceSourceReadout _ _ _ _ (some _) = _ at read
+  rw [serviceSourceReadout_eq_decode, decodeConfig?] at read
+  obtain ⟨cells, decoded, config⟩ := Option.map_eq_some_iff.mp read
+  have same := congrArg SourceProgram.Config.state config
+  change cells = (finalConfig bit label true safe true).state at same
+  subst cells
+  exact decodeState?_agrees (terminalRefs program) final.application.config.store _ decoded
+    alicePublication
+
+/-- This necessary condition applies to every intended SE and every admissible raw profile
+that reproduces its typed terminal law. -/
+theorem intended_law_requires_protected_service (q : Chance) (canDrop : q.1 < 1)
+    (reward : ℝ) (intended : setup.intendedModel.BehavioralAssessment)
+    (equilibrium : setup.IntendedSequentialEquilibrium parameter (grossUtility reward) intended)
+    (players : Player → app.Policy) (allowed : ∀ who, menu.Admissible initial horizon
+      (scheduler q) who (players who))
+    (matchesSource : (app.roundsFrom initial (scheduler q) players horizon).map
+        (fun final => sourceReadout setup deadlines leaks (app.finished final)) =
+      (setup.intendedModel.runBehavioralTerminalFrom setup.intended_bounded.wellFoundedHistories
+        intended.strategy setup.intendedProtocol.initHistory).map
+        (fun h => setup.protocolReadout h.state))
+    (early : app.Execution)
+    (reached : early ∈ (app.roundsFrom initial (scheduler q) players 2).support) :
+    aliceEvent ∈ early.application.config.cut.completed := by
+  apply success_requires_protected_service q canDrop players allowed _ early reached
+  intro final supported
+  have read : sourceReadout setup deadlines leaks (app.finished final) ∈
+      ((app.roundsFrom initial (scheduler q) players horizon).map
+        (fun e => sourceReadout setup deadlines leaks (app.finished e))).support :=
+    (PMF.mem_support_map_iff _ _ _).mpr ⟨final, supported, rfl⟩
+  rw [matchesSource, intended_safe_readout reward intended equilibrium, PMF.support_map] at read
+  obtain ⟨draw, _, source⟩ := read
+  rw [safe_readout_publishes final draw.1 draw.2 source.symm]
+  simp
 
 end Vegas.Examples.LateOpeningLedger

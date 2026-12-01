@@ -51,8 +51,33 @@ across components. The outside option may still vary within each component.
 In the [private-value auction](../Vegas/Examples/BoundedAuctionService.lean),
 a default costs six plus the bidder's initial valuation. Net payoffs lie
 in $[0,18]$, so one-quarter coverage and a deposit of 72 suffice
-for truthful bidding. Exit externalities depending on another player's
-subsequent choices remain open.
+for truthful bidding.
+
+The [three-instruction late-opening ledger](../Vegas/Examples/LateOpeningLedger.lean)
+has a [certified asynchronous service](../Vegas/Examples/LateOpeningLedgerReceipt.lean)
+and a sequential equilibrium for every inclusion probability and every fixed
+forfeit. Every [intended sequential equilibrium](../Vegas/Examples/LateOpeningSafeEquilibrium.lean)
+gives Bob the safe answer. In the ledger, sending at the first late turn lets Bob
+remember Alice's certified bit on both acceptance and expiry. Sending at the
+second late turn gives the same publication lottery with an empty pending-message
+observation at his earlier callback.
+[Joint native law](../Vegas/Examples/LateOpeningLedgerExpiry.lean).
+
+For any positive omission probability, consider the same reachable expiry and
+the same initial draw with label zero. Bob can bind and publish either bit guess.
+Guessing one gives Alice exactly the reward more than guessing zero, for every
+forfeit and audit deposit. Her single lawful packet incurs zero audit charge.
+Thus even an exit payoff indexed by her initial draw cannot equal her forfeit
+payoff on all these continuations.
+[Native payoff comparison](../Vegas/Examples/LateOpeningLedgerExternality.lean).
+
+Any admissible raw profile reproducing the intended typed terminal law must
+complete Alice's publication at the protected service on every supported path.
+An exclusion of **every** preserving raw sequential equilibrium still requires
+a contradiction at the off-path timing and reply decisions. The finite
+signaling-game theorem proves that contradiction for its own action and
+information sets.
+[Protected-service condition](../Vegas/Examples/LateOpeningLedgerFailureSupport.lean).
 
 The returned artifact also retains the supplied intended assessment through
 [`ClientAssessmentRefinement`](../Vegas/Game/ClientSpecification.lean).
