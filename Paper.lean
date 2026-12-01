@@ -29,7 +29,7 @@ public import Vegas.Game.ClientAssessmentFidelity
 public import Vegas.Game.PaymentPreservation
 public import Vegas.Examples.CoordinationService
 public import Vegas.Examples.OddsEvensRounds
-public import Vegas.Examples.OddsEvensUnaudited
+public import Vegas.Examples.OddsEvensUnauditedNash
 public import Vegas.Examples.OddsEvensRawEquilibrium
 public import Vegas.Examples.OddsEvensConcurrentNative
 public import Vegas.Examples.BoundedAuctionService
@@ -1967,6 +1967,20 @@ theorem Vegas.Paper.fair_unaudited_onePacket_equilibrium :
 [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms Vegas.Paper.fair_unaudited_onePacket_equilibrium
+
+/-- The zero-deposit physical game realizes the fair joint law in Nash equilibrium. -/
+theorem Vegas.Paper.fair_unaudited_physical_nash :
+    ∃ profile : Profile OddsEvensRaw.physicalService.physicalGame.sig,
+      IsεNash OddsEvensRaw.physicalService.physicalGame (base) 0 profile ∧
+      (OddsEvensRaw.physicalService.physicalGame.play profile).map
+        (fun final => (sourceReadout OddsEvens.setup rt leaks final, base final)) =
+        OddsEvens.uniformJointDistribution :=
+  OddsEvensRaw.fair_unaudited_physical_nash
+
+/-- info: 'Vegas.Paper.fair_unaudited_physical_nash' depends on axioms:
+[propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms Vegas.Paper.fair_unaudited_physical_nash
 
 /-- Even the two successful fair payoff rows rule out a zero uniform funding gap.
 This lower bound is about the certificate, independently of actual incentives to disclose. -/

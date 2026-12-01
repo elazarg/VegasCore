@@ -148,7 +148,11 @@ A lower bound on deposits for all equilibria of the periodic ledger requires
 control of continuation play after this signal, including exits.
 
 [Unaudited Odds–Evens](../Vegas/Examples/OddsEvensUnaudited.lean) has a one-packet
-sequential equilibrium realizing the exact fair joint law. Finite-game existence
+sequential equilibrium realizing the exact fair joint law. The [first-turn physical
+clients](../Vegas/Examples/OddsEvensUnauditedNash.lean) realize that same law at
+zero deposit and are Nash against every physical packet policy. The proof uses
+[unaudited Nash preservation under zero exit](../Vegas/Game/UnauditedIntendedNash.lean).
+Finite-game existence
 gives a sequential equilibrium in the zero-deposit raw game. Whether a raw
 sequential equilibrium realizes that same law at zero remains open. The successful
 payoffs 74 and 126 already force an expected charge of at least 52 in the
@@ -184,8 +188,8 @@ builder deadlines, inclusion delays and block times require service parameters.
 
 To measure the proof development, run `scripts/proof-inventory.py` and follow
 the transitive imports of `Paper` in the generated module inventory. In the `Vegas.*` modules
-this reaches 911 modules and 5,700 lexically recognized proof bodies. Of these,
-475 modules are in `Vegas.Game` and 58 are worked examples. The supporting
+this reaches 913 modules and 5,705 lexically recognized proof bodies. Of these,
+476 modules are in `Vegas.Game` and 59 are worked examples. The supporting
 `Interaction.*` and `GameTheoryExtensions.*` layers contribute 102 and 73
 modules. These counts include reusable results in imported modules. They
 measure module-level proof scope, not the minimal kernel dependencies of
