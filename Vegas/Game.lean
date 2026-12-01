@@ -3,7 +3,6 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import Vegas.Game.AsyncClientObservables
-public import Vegas.Game.AsyncDeviationChoice
 public import Vegas.Game.AsyncDeviationForeign
 public import Vegas.Game.AsyncDeviationDistribution
 public import Vegas.Game.AsyncDeviationReadout
@@ -360,7 +359,6 @@ public import Vegas.Game.OnePacketUnintendedValue
 public import Vegas.Game.RevealService
 public import Vegas.Game.RevealServiceCalendarState
 public import Vegas.Game.RevealServicePayoffs
-public import Vegas.Game.RevealServiceRosterPolicy
 public import Vegas.Game.ServiceHonestDistribution
 public import Vegas.Game.ServiceInformation
 public import Vegas.Game.ServiceObservation
@@ -426,12 +424,9 @@ public import Vegas.Game.SequentialCompilation
 public import Vegas.Game.SequentialPrior
 public import Vegas.Game.IntendedSourceProfile
 public import Vegas.Game.RevealServiceRankedReadout
-public import Vegas.Game.RevealServiceReference
 public import Vegas.Game.RevealServiceTimely
 public import Vegas.Game.RevealServiceSoleSegment
 public import Vegas.Game.RevealServiceHonestDistribution
-public import Vegas.Game.RevealServiceOutcomeDistribution
-public import Vegas.Game.DeviationSimulation
 public import Vegas.Game.OwnedPhaseJoint
 public import Vegas.Game.LastOwnedPhase
 public import Vegas.Game.LastChancePhase
@@ -439,8 +434,6 @@ public import Vegas.Game.ReferenceForeignTraffic
 public import Vegas.Game.LastForeignPhase
 public import Vegas.Game.RevealBlockTraffic
 public import Vegas.Game.RevealServiceEffectiveTimely
-public import Vegas.Game.RevealServiceEffectiveHonestDistribution
-public import Vegas.Game.RevealServiceEffectiveOutcomeDistribution
 public import Vegas.Game.RevealBlockRecords
 public import Vegas.Game.RevealBlockEndpoint
 public import Vegas.Game.RevealBlockCoupling
@@ -453,8 +446,6 @@ public import Vegas.Game.RevealBlockStart
 public import Vegas.Game.RevealBlockPhase
 public import Vegas.Game.RevealPhasing
 public import Vegas.Game.RevealPhaseBoundary
-public import Vegas.Game.RevealDeviationSimulation
-public import Vegas.Game.RevealDeviationDistribution
 public import Vegas.Game.RevealTurnRecall
 public import Vegas.Game.RevealRunCoupling
 public import Vegas.Game.RevealRunClosure
@@ -466,10 +457,7 @@ public import Vegas.Game.RevealRunTarget
 public import Vegas.Game.RevealRunTargetPhase
 public import Vegas.Game.RevealClosureBoundary
 public import Vegas.Game.FactorTransfer
-public import Vegas.Game.DeviationSplit
 public import Vegas.Game.RevealRunPoint
-public import Vegas.Game.RevealClosureSolitary
-public import Vegas.Game.RevealClosureSimulation
 
 public import Vegas.Game.SourceReplayDebt
 public import Vegas.Game.BindingSourceObservation
@@ -477,15 +465,12 @@ public import Vegas.Game.NativeBindingRecord
 public import Vegas.Game.SourceBindingFiber
 public import Vegas.Game.BindingBlockOpacity
 public import Vegas.Game.NativeSlotPolicies
-public import Vegas.Game.NativeFirstTurnSampling
 public import Vegas.Game.BindingPrefixSampling
 public import Vegas.Game.NativeBindingTableSampling
-public import Vegas.Game.BindingSourceCheckpoint
 public import Vegas.Game.BindingBlockCompletion
 public import Vegas.Game.PrefixClientOutcomeDistribution
 public import Vegas.Game.IntendedPrefixContinuation
 public import Vegas.Game.PublicationSurvival
-public import Vegas.Game.BindingSourceFill
 
 public import Vegas.Game.NativeForfeitContinuation
 

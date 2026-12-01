@@ -61,8 +61,8 @@ Start with `AsyncDeviationChoice` (1,823 lines, imported directly only by
 Odds–Evens client and posterior modules (3,657 lines), and the two program
 payment examples (904 lines). Check whether each proof duplicates a live
 theorem, validates a distinct result, or belongs to an active branch.
-[Asynchronous choice](../Vegas/Game/AsyncDeviationChoice.lean) ·
-[Reveal closure](../Vegas/Game/RevealClosureSimulation.lean) ·
+[Asynchronous choice](https://github.com/elazarg/VegasCore/blob/79a703e54ae3a9e3f0b5ea73d7c36b8e8c37aa61/Vegas/Game/AsyncDeviationChoice.lean) ·
+[Reveal closure](https://github.com/elazarg/VegasCore/blob/79a703e54ae3a9e3f0b5ea73d7c36b8e8c37aa61/Vegas/Game/RevealClosureSimulation.lean) ·
 [Odds–Evens posterior](../Vegas/Examples/OddsEvensClientPosterior.lean) ·
 [Native program payments](../Vegas/Examples/ProgramPaymentsRuntime.lean).
 

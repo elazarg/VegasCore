@@ -30,11 +30,9 @@ public import Vegas.Compile.EventGraphSuffix
 public import Vegas.Compile.OpeningSafety
 public import Vegas.Compile.PublicationPolicy
 public import Vegas.Compile.PrescribedProfile
-public import Vegas.Compile.ConcurrentRevealGraph
 public import Vegas.Compile.RevealFailureReadout
 public import Vegas.Compile.BindingReveal
 
-public import Vegas.Compile.EventGraphReplay
 public import Vegas.Compile.BindingFailure
 
 @[expose] public section

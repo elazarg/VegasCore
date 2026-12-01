@@ -8,7 +8,6 @@ public import Vegas.Pending.CallSettlement
 public import Vegas.Pending.CanonicalAcceptance
 public import Vegas.Pending.CanonicalSlots
 public import Vegas.Pending.CanonicalTransmission
-public import Vegas.Pending.ChanceDecisionSimulation
 public import Vegas.Pending.ChancePhaseTraffic
 public import Vegas.Pending.EffectiveAction
 public import Vegas.Pending.EventCompletionStopping

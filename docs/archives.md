@@ -41,3 +41,16 @@ The Overleaf `main` branch carries the non-concurrent manuscript that
 corresponds to this core. A comment at the top of its main LaTeX file names the
 VegasCore commit it describes. The broader manuscript that stated the concurrent
 theorem is Overleaf commit `82bf748` and the local archive bundles.
+
+## Standalone proof developments
+
+The concurrent reveal closure and deviation simulation have a self-contained
+[concurrent Nash branch](https://github.com/elazarg/VegasCore/tree/e8187abb16d1511888c872f9f79dd9d4c52c93c3).
+The [standalone sequential and graph adapters](https://github.com/elazarg/VegasCore/tree/79a703e54ae3a9e3f0b5ea73d7c36b8e8c37aa61/Vegas)
+include the asynchronous continuation-choice, binding checkpoint, and
+chance-decision proofs. The maintained prefix-deviation and readout interfaces
+are documented in [module ownership](module-architecture.md).
+
+The [periodic venue disclosure branch](https://github.com/elazarg/VegasCore/tree/e160837e210a4d10bf514b8d4a46cacd6cef57b9)
+contains the native certificate and incentive bounds and records the remaining
+Lean obligations.
