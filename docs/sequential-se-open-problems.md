@@ -203,14 +203,23 @@ second. This holds in every raw sequential equilibrium, including at
 $R=2$, $D=6$, $q=0.99$. [Late decisions](../Vegas/Examples/LateOpeningLedgerLastSend.lean)
 and [equilibrium timing](../Vegas/Examples/LateOpeningLedgerTimingChoice.lean).
 
-The outstanding step for arbitrarily large forfeits is the native Bayes comparison:
-a common sequence of fully mixed assessments must reconcile this separation with
-positive limiting mass on **both** labels at **both** successful receipts. The [cross-site Bayes identity](../GameTheoryExtensions/Analysis/Protocol/CrossSiteBeliefs.lean)
-factors conditional reach through arbitrary ancestral histories, even when their
-equilibrium reach is zero. Its [native specialization](../Vegas/Examples/LateOpeningLedgerCrossSite.lean)
-gives a positive crossed continuation whenever the two matching paths are supported.
-From every first-late history at which the sender waits, the [receiver's recall](../Vegas/Examples/LateOpeningLedgerReceiptReach.lean) rules out the first successful receipt at every continuation depth. Both [matching paths](../Vegas/Examples/LateOpeningLedgerMatchingReceipt.lean) have strictly positive conditional probability from every corresponding first-late physical decision. The remaining obligation is to locate these ancestors on arbitrary raw histories in the receiver’s information sets.
-[Protected-service condition](../Vegas/Examples/LateOpeningLedgerFailureSupport.lean).
+**No fixed forfeit works uniformly on the native ledger.** With reward 2, forfeit 6,
+and inclusion probability 0.99, every raw sequential equilibrium has a different
+typed outcome law from every intended sequential equilibrium whenever Alice’s deposit
+exceeds 14 and Bob’s exceeds 7. Both games admit sequential equilibria.
+For every fixed $D>R>0$, the same reward and program admit a failing rate $q<1$.
+Across the two rewards $2$ and $1/2$, every nonnegative $D$ fails for some rate,
+even if the deposits are chosen after the rate. [Native separation and quantifiers](../Vegas/Examples/LateOpeningLedgerSeparation.lean).
+
+The two successful receipts each require positive posterior mass on both separating
+labels. The [cross-site Bayes identity](../GameTheoryExtensions/Analysis/Protocol/CrossSiteBeliefs.lean)
+factors their probabilities through the actual earlier sender histories, even
+when those histories have zero equilibrium reach. Every receipt history has a
+[first-late ancestor](../Vegas/Examples/LateOpeningLedgerReceiptAncestry.lean) with
+the actual bit and label. Both [matching continuations](../Vegas/Examples/LateOpeningLedgerMatchingReceipt.lean)
+have positive conditional probability, while [Bob’s recall](../Vegas/Examples/LateOpeningLedgerReceiptReach.lean)
+rules out the crossed path from a waiting sender to a receipt with a visible pending
+packet. The two required positive posteriors contradict consistency of the assessment.
 
 The returned artifact also retains the supplied intended assessment through
 [`ClientAssessmentRefinement`](../Vegas/Game/ClientSpecification.lean).

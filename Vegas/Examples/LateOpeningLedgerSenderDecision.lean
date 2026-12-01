@@ -16,7 +16,7 @@ open SourceProgram EventGraph EventGraphRuntime Interaction GameTheory GameTheor
 
 local notation "model" q => menu.information initial horizon (scheduler q)
 
-private def firstLateIdle (bit : Bool) (label : Fin 3) : app.Execution :=
+def firstLateIdle (bit : Bool) (label : Fin 3) : app.Execution :=
   let e := protectedSilent bit label
   let w := recorded e .wait e.application
   recorded w (.application .advanceClock) {w.application with clock := w.application.clock + 1}
