@@ -118,6 +118,17 @@ only her existing observations and allows arbitrary receiver packet policies.
 [Conditional Nash comparisons](../Interaction/ReactiveConditionalNash.lean) and
 [the native sender bound](../Vegas/Examples/LateOpeningLedgerDrawIncentives.lean).
 
+The three labels give Bob identical decision records at each canonical late receipt.
+After an unseen, dropped second send his record is also identical for both bits.
+Every completely mixed Bayes assessment assigns positive probability to each label
+at either successful receipt. A missing label in a limiting posterior must therefore
+come from the relative rates of trembles. After Alice's last callback only Bob's
+policy can affect the continuation. After her event closes, two executions with equal
+networks, receipts, scheduler records, Bob logs and Bob views have the same future law
+for these fields. This comparison includes pending envelopes that Bob may never see.
+[Receiver information and Bayes support](../Vegas/Examples/LateOpeningLedgerReceiverSignals.lean)
+and [receiver continuations](../Vegas/Examples/LateOpeningLedgerReceiverContinuation.lean).
+
 An exclusion of **every** preserving raw sequential equilibrium still requires
 linking Alice’s timing incentives to the equilibrium posterior on successful late openings.
 In particular, the label-exclusion premise above still needs a native proof. The finite

@@ -123,7 +123,9 @@ theorem receiver_history_origin (q : Chance) (bit : Bool) (label : Fin 3)
 private theorem receiver_site_at_eleven (q : Chance) (e : app.Execution)
     (idle : (menu.protocol initial horizon (scheduler q)).Trace (some ⟨15, none, e⟩))
     (clock : e.application.clock ≠ 1) :
-    ∃ site : (model q).InformationSite bob, site.1 = some (e.logs bob, e.observe app bob) := by
+    ∃ site : (model q).InformationSite bob, site.1 = some (e.logs bob, e.observe app bob) ∧
+      ∃ h : (model q).InformationHistory bob site.1,
+        h.1.state = some ⟨14, some bob, recorded e (.activate bob) e.application⟩ := by
   let callback := recorded e (.activate bob) e.application
   have total := command_budget q _ (menu.toRawTrace _ _ _ idle)
   change 15 + e.environmentRecall.length = 26 at total
@@ -140,7 +142,7 @@ private theorem receiver_site_at_eleven (q : Chance) (e : app.Execution)
   let h : (menu.protocol initial horizon (scheduler q)).History := ⟨_, trace⟩
   obtain ⟨site, same⟩ := (model q).exists_informationSite_of_active bob h
     (by change ¬ ((14 : Nat) = 0 ∧ _); simp) rfl
-  refine ⟨site, same.trans ?_⟩
+  refine ⟨site, same.trans ?_, ⟨h, same.symm⟩, rfl⟩
   exact menu.info initial horizon (scheduler q) bob trace
 
 /-- Every fallible service has this decision site for each initial bit and label,
@@ -150,18 +152,21 @@ theorem observed_expiry_site (q : Chance) (canDrop : q.1 < 1) (bit : Bool) (labe
       site.1 = some ([bobObservationRecord bit label true],
         (afterExpiry bit label 0 false).observe app bob) := by
   obtain ⟨idle⟩ := omitted_trace q canDrop bit label 0
-  obtain ⟨site, info⟩ := receiver_site_at_eleven q (afterExpiry bit label 0 false) idle
+  obtain ⟨site, info, _⟩ := receiver_site_at_eleven q (afterExpiry bit label 0 false) idle
     (by change 3 ≠ 1; decide)
   rw [expiry_bob_log] at info
   exact ⟨site, info⟩
 
 /-- Successful late publication gives a genuine answer site for each timing, whenever
 the builder offers inclusion with positive probability. -/
-theorem successful_publication_site (q : Chance) (offers : 0 < q.1) (bit : Bool) (label : Fin 3)
+theorem successful_publication_history (q : Chance) (offers : 0 < q.1) (bit : Bool) (label : Fin 3)
     (slot : Fin 2) :
     ∃ site : (model q).InformationSite bob,
       site.1 = some ([bobObservationRecord bit label (slot == 0)],
-        (afterExpiry bit label slot true).observe app bob) := by
+        (afterExpiry bit label slot true).observe app bob) ∧
+      ∃ h : (model q).InformationHistory bob site.1,
+        h.1.state = some ⟨14, some bob, recorded (afterExpiry bit label slot true)
+          (.activate bob) (afterExpiry bit label slot true).application⟩ := by
   obtain ⟨initialTrace⟩ := menu.trace_initial initial horizon (scheduler q)
     (initialPhysical bit label) (initialPhysical_supported bit label)
   have visited : afterExpiry bit label slot true ∈ (app.runRounds (scheduler q)
@@ -172,9 +177,9 @@ theorem successful_publication_site (q : Chance) (offers : 0 < q.1) (bit : Bool)
     (latePlayers bit slot) (latePlayers_admissible q bit slot) 15 11 _ _ initialTrace visited
   have clock : (afterExpiry bit label slot true).application.clock = 3 := by
     rw [expiry_physical]; rfl
-  obtain ⟨site, info⟩ := receiver_site_at_eleven q _ idle (by rw [clock]; decide)
+  obtain ⟨site, info, reached⟩ := receiver_site_at_eleven q _ idle (by rw [clock]; decide)
   rw [expiry_bob_log] at info
-  exact ⟨site, info⟩
+  exact ⟨site, info, reached⟩
 
 /-- Whenever Bob saw the certified bit and then saw expiry, any raw sequential equilibrium
 achieves payoff one at his binding information set. Every supported terminal reply under his

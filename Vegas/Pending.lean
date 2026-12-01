@@ -22,6 +22,7 @@ public import Vegas.Pending.FirstTurnSimulation
 public import Vegas.Pending.FixedOpportunity
 public import Vegas.Pending.FocalCompletionTraffic
 public import Vegas.Pending.FocalTraffic
+public import Vegas.Pending.FocalContinuation
 public import Vegas.Pending.ForeignBindingObservation
 public import Vegas.Pending.ForeignBindingTraffic
 public import Vegas.Pending.ForeignTraffic

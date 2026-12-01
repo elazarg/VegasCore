@@ -27,7 +27,7 @@ def DecisionSlot (who : Player) (execution : app.Execution) : Prop :=
       (execution.environmentRecall.length = 14 ∧
         bobBindEvent ∈ execution.application.publicView.observation.completionOrder)))
 
-private theorem activation_position (q : Chance)
+theorem activation_position (q : Chance)
     (position : Nat) (view : app.EnvironmentView) (who : Player)
     (selected : (.activate who : app.Command) ∈
       (LateOpeningLedger.command q position view).support) :
