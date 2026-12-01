@@ -250,7 +250,8 @@ of the existing behavioral strategy interface.
 For the information graph, the
 [physical deviation law](../Vegas/Game/AsyncDeviationReadout.lean)
 backtranslates every raw unilateral policy against first-turn clients to one
-behavioral source policy with the same typed-state/public-default law. The
+behavioral source policy with the same typed-state/public-default law. Compiling the
+changed source policy gives the reverse inclusion, so both sets of laws coincide. The
 [compiler opening-safety lemma](../Vegas/Compile/OpeningSafety.lean) proves
 that the compiled opponents satisfy the graph simulation hypothesis on every
 reachable ready configuration. The [source deviation law](../Vegas/Game/AsyncDeviationDistribution.lean)
@@ -274,6 +275,8 @@ this same runtime and preserve the complete source configuration and payoff law.
 
 Start with [sequential preservation](../Vegas/Game/SequentialCompilation.lean),
 [observed-component preservation](../Vegas/Game/ObservedComponentEquilibrium.lean),
+[initial-draw outside options](../Vegas/Game/InitialDrawExit.lean) and their
+[shared-signal implementation](../Vegas/Game/SharedSignalInitialExit.lean),
 [monetary preservation](../Vegas/Game/PaymentPreservation.lean) and
 the [one-packet raw extension](../Vegas/Game/OnePacketExtension.lean).
 Their imports identify the actual proof adapters. The

@@ -45,8 +45,14 @@ the same for each continuation policy, including at unreached information sets.
 The certificate uses ordinary utilities net of the outside option and zero on
 default. Its funding comparison can involve different draws on its two sides.
 The actual audit settles payoffs in the original units, and their joint law with
-the typed configuration is preserved. Exit externalities depending on another
-player's subsequent choices remain open.
+the typed configuration is preserved. The [shared-signal theorem](../Vegas/Game/SharedSignalInitialExit.lean)
+checks funding within each supported signal component and uses one audit and deposit
+across components. The outside option may still vary within each component.
+In the [private-value auction](../Vegas/Examples/BoundedAuctionService.lean),
+a default costs six plus the bidder's initial valuation. Net payoffs lie
+in $[0,18]$, so one-quarter coverage and a deposit of 72 suffice
+for truthful bidding. Exit externalities depending on another player's
+subsequent choices remain open.
 
 The returned artifact also retains the supplied intended assessment through
 [`ClientAssessmentRefinement`](../Vegas/Game/ClientSpecification.lean).

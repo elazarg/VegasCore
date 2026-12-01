@@ -35,6 +35,7 @@ public import Vegas.Examples.LateLeak
 public import Vegas.Examples.ArrivalIncentives
 public import GameTheoryExtensions.Analysis.ObservableEnforcement
 public import GameTheoryExtensions.Analysis.Protocol.DisclosureObstruction
+public import Vegas.Game.SharedSignalInitialExit
 public import Vegas.Game.ObservedComponentEquilibrium
 public import Vegas.Game.ConditionedAssessmentFidelity
 public import Vegas.Examples.BoundedAuctionRoster
@@ -1530,6 +1531,54 @@ local notation "sharedAssessment" =>
   Setup.compiledComponentAssessment signal supported sharedFibers spec intended equilibrium
     baseKey sharedReader common.native
 
+open Vegas.SourceProgram.Setup in
+/-- A shared signal selects the compiler component. The outside option may still vary with
+unobserved initial data within that component. The ledger uses one actual audit and deposit. -/
+theorem Vegas.Paper.sharedSignal_sequentialEquilibrium_initialExit
+    (outside : Parameter → Player → ℝ)
+    (common : setup.SharesInitialSignal signal)
+    (supported : ∀ key, key ∈ (setup.initialDistribution.map signal).support)
+    (spec : ∀ key, ClientSpec (setup.conditionInitial signal key) timeouts leaks bounds horizon
+      scheduler parameter (netOfInitialExit utility outside) (fun _ => 0))
+    (baseKey : Signal)
+    (audit : ∀ key, (spec key).evidenceService = (spec baseKey).evidenceService)
+    (deposits : ∀ key, (spec key).deposit = (spec baseKey).deposit)
+    (intended : setup.intendedModel.BehavioralAssessment)
+    (equilibrium : setup.IntendedSequentialEquilibrium parameter utility intended) :
+    let base := initialExitBase (timeouts := timeouts) (leaks := leaks) parameter utility outside
+    let alarm := (countAudit timeouts) leaks (spec baseKey).evidenceService.sample
+    ∃ A : ((raw).information fullInitial horizon scheduler).BehavioralAssessment,
+      A.IsSequentialEquilibrium ((raw).decisionInformationAntichain fullInitial horizon scheduler)
+        ((raw).bounded fullInitial horizon scheduler).wellFoundedHistories
+        (fun who h => TerminalAudit.utility base (application setup timeouts leaks).stateTraffic
+          alarm (spec baseKey).deposit h.state who) ∧
+      (((raw).run fullInitial horizon scheduler A.strategy).bind fun h =>
+        (TerminalAudit.settlement base (application setup timeouts leaks).stateTraffic alarm
+          (spec baseKey).deposit h.state).map
+          fun payoffs => (sourceReadout setup timeouts leaks h.state, payoffs)) =
+        (setup.intendedModel.runBehavioral intended.strategy
+          (instructionCount setup.program + 1)).map (fun final =>
+            let readout := setup.protocolReadout final.state
+            (readout, fun who => readout.elim 0
+              (fun result => utility (setup.parameterOutcome parameter result) who))) ∧
+      (∀ h ∈ ((raw).run fullInitial horizon scheduler A.strategy).support,
+        (∀ control, h.state = some control → control.execution.application.config.defaulted = ∅) ∧
+        ∀ who, TerminalAudit.charge (application setup timeouts leaks).stateTraffic alarm
+          h.state who = 0) ∧
+      ∀ who (source : setup.intendedModel.InformationSite who),
+        ∃ site : ((raw).information fullInitial horizon scheduler).InformationSite who,
+          (A.belief who site).map
+            (componentReplay supported (callbackSignal (setup := setup) (timeouts := timeouts)
+              (leaks := leaks) baseKey (nativeInitialSignal signal)) common.native site) =
+            (intended.belief who source).map (fun h => some h.1) :=
+  common.preservesSequentialEquilibrium_initialExit supported spec baseKey audit deposits
+    intended equilibrium
+
+/-- info: 'Vegas.Paper.sharedSignal_sequentialEquilibrium_initialExit' depends on axioms:
+[propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms Vegas.Paper.sharedSignal_sequentialEquilibrium_initialExit
+
 /-- If every player recovers the same signal from its own initial observation, and
 each positive-probability conditional game meets the sequential compiler's
 hypotheses under one service, audit and deposit, the compiled assessment is a
@@ -1938,6 +1987,33 @@ theorem Vegas.Paper.privateValueAuction_native_equilibrium :
 [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms Vegas.Paper.privateValueAuction_native_equilibrium
+
+/-- Truthful bidding has a ledger equilibrium with the valuation-dependent default cost.
+Its actual audited settlement has the truthful joint law in the auction's original units. -/
+theorem Vegas.Paper.privateValueAuction_valuationExit_equilibrium :
+    let base := initialExitBase (setup := game) (timeouts := auctionTimeouts)
+      (leaks := leaks) values utility valuationExit
+    let audit := (countAudit auctionTimeouts) leaks
+      valuationExitSpecification.evidenceService.sample
+    ∃ compiled : ClientCompilation valuationExitSpecification (truthfulAssessment uniformPrior),
+      compiled.assessment.IsSequentialEquilibrium
+        (raw.decisionInformationAntichain auctionInitial horizon scheduler)
+        (raw.bounded auctionInitial horizon scheduler).wellFoundedHistories
+        (fun who h => TerminalAudit.utility base app.stateTraffic audit (fun _ => 72) h.state who) ∧
+      ((raw.run auctionInitial horizon scheduler compiled.assessment.strategy).bind fun h =>
+        (TerminalAudit.settlement base app.stateTraffic audit (fun _ => 72) h.state).map
+          fun payoffs => (sourceReadout game auctionTimeouts leaks h.state, payoffs)) =
+        (game.intendedModel.runBehavioral (truthfulAssessment uniformPrior).strategy
+          (instructionCount program + 1)).map (fun h =>
+            let readout := game.protocolReadout h.state
+            (readout, fun who => readout.elim 0
+              (fun result => utility (game.parameterOutcome values result) who))) :=
+  Vegas.Examples.BoundedAuctionService.truthful_valuationExit_equilibrium
+
+/-- info: 'Vegas.Paper.privateValueAuction_valuationExit_equilibrium' depends on axioms:
+[propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms Vegas.Paper.privateValueAuction_valuationExit_equilibrium
 
 end PrivateValueAuctionNative
 

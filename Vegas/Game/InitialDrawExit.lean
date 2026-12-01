@@ -24,15 +24,17 @@ open SourceProgram GameTheory GameTheory.Protocol GameTheory.Protocol.ExecutionP
   GameTheory.Protocol.InformationModel GameTheory.Math.Probability GameTheory.Enforcement
   Interaction EventGraphRuntime
 
+/-- Ordinary utility in excess of the outside option set by the initial parameter. -/
+def netOfInitialExit {Parameter Outcome Player : Type*}
+    (utility : Parameter × Outcome → Player → ℝ) (exit : Parameter → Player → ℝ)
+    (outcome : Parameter × Outcome) (who : Player) : ℝ :=
+  utility outcome who - exit outcome.1 who
+
 variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
   {setup : Setup (Player := Player) (L := L)}
   {Parameter : Type} (parameter : State L setup.context → Parameter)
   (utility : Parameter × PublicOutcome setup.program → Player → ℝ)
   (exit : Parameter → Player → ℝ)
-
-/-- Removing the outside option of the initial draw gives zero utility on exit. -/
-def netOfInitialExit (outcome : Parameter × PublicOutcome setup.program) (who : Player) : ℝ :=
-  utility outcome who - exit outcome.1 who
 
 private theorem intended_equilibrium_netOfInitialExit [Finite Player]
     [Finite setup.intendedProtocol.History]

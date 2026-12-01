@@ -7,6 +7,7 @@ public import Vegas.Examples.BoundedPrivateValueAuctionSequential
 public import Vegas.Pending.PeriodicServiceDelivery
 public import Vegas.Pending.CountReportSelection
 public import Interaction.MessageNetworkObservation
+public import Vegas.Game.InitialDrawExit
 public import Vegas.Game.ClientFunding
 public import Vegas.Game.ClientCompiler
 public import Vegas.Game.PaymentPreservation
@@ -164,6 +165,58 @@ def compilation : ClientCompilation specification (truthfulAssessment uniformPri
 abbrev raw := bounds.rawMenu timeouts leaks
 
 abbrev model := raw.information initialDistribution horizon scheduler
+
+/-- A bidder incurs a default cost of six plus its private initial valuation. -/
+def valuationExit (types : Player → Bid) (who : Player) : ℝ := -6 - (types who).val
+
+/-- Bounds on every terminal payoff relative to this bidder’s own outside option. -/
+theorem netValuationExit_bounds (outcome : (Player → Bid) × PublicOutcome program)
+    (who : Player) : 0 ≤ netOfInitialExit utility valuationExit outcome who ∧
+      netOfInitialExit utility valuationExit outcome who ≤ 18 := by
+  have value : (0 : ℝ) ≤ (outcome.1 who).val ∧ ((outcome.1 who).val : ℝ) ≤ 6 := by
+    exact_mod_cast (outcome.1 who).property
+  obtain ⟨lo, hi⟩ := utility_bounds outcome who
+  unfold netOfInitialExit valuationExit
+  constructor <;> linarith [value.1, value.2]
+
+/-- At one-quarter coverage, a deposit of 72 funds the normalized payoff range [0, 18]. -/
+def valuationExitSpecification : ClientSpec game timeouts leaks bounds horizon scheduler
+    values (netOfInitialExit utility valuationExit) (fun _ => 0) where
+  __ := specification
+  exitBelow := fun _ terminal _ who => (netValuationExit_bounds _ who).1
+  deposit := fun _ => 72
+  deposit_nonnegative := fun _ => by norm_num
+  funded compliant deviating who := by
+    have compared := ClientSpec.basePayoffGap_le_of_readoutBounds
+      (setup := game) (timeouts := timeouts) (parameter := values)
+      (utility := netOfInitialExit utility valuationExit) (excludedPayoff := fun _ => 0)
+      (leaks := leaks) (fun _ => 0) (fun _ => 18) (fun _ i => netValuationExit_bounds _ i)
+      compliant.1.state deviating.1.state who
+    change _ ≤ halfRate.val * halfRate.val * 72
+    norm_num [halfRate] at compared ⊢
+    exact compared
+
+/-- Truthful bidding has a ledger equilibrium with the valuation-dependent default cost.
+Its actual audited settlement has the truthful joint law in the auction's original units. -/
+theorem truthful_valuationExit_equilibrium :
+    let base := initialExitBase (setup := game) (timeouts := timeouts) (leaks := leaks)
+      values utility valuationExit
+    let audit := (countAudit timeouts) leaks valuationExitSpecification.evidenceService.sample
+    ∃ compiled : ClientCompilation valuationExitSpecification (truthfulAssessment uniformPrior),
+      compiled.assessment.IsSequentialEquilibrium
+        (raw.decisionInformationAntichain initialDistribution horizon scheduler)
+        (raw.bounded initialDistribution horizon scheduler).wellFoundedHistories
+        (fun who h => TerminalAudit.utility base app.stateTraffic audit (fun _ => 72) h.state who) ∧
+      ((raw.run initialDistribution horizon scheduler compiled.assessment.strategy).bind fun h =>
+        (TerminalAudit.settlement base app.stateTraffic audit (fun _ => 72) h.state).map
+          fun payoffs => (sourceReadout game timeouts leaks h.state, payoffs)) =
+        (game.intendedModel.runBehavioral (truthfulAssessment uniformPrior).strategy
+          (instructionCount program + 1)).map (fun h =>
+            let readout := game.protocolReadout h.state
+            (readout, fun who => readout.elim 0
+              (fun result => utility (game.parameterOutcome values result) who))) :=
+  intended_raw_sequentialEquilibrium_initialExit (setup := game) values utility valuationExit
+    valuationExitSpecification _ (truthfulAssessment_equilibrium uniformPrior)
 
 def jointDistribution :
     PMF (Option (Config Player simpleExpr program.terminalCtx) × (Player → ℝ)) :=
