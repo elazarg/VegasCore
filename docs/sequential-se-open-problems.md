@@ -209,8 +209,7 @@ positive limiting mass on **both** labels at **both** successful receipts. The [
 factors conditional reach through arbitrary ancestral histories, even when their
 equilibrium reach is zero. Its [native specialization](../Vegas/Examples/LateOpeningLedgerCrossSite.lean)
 gives a positive crossed continuation whenever the two matching paths are supported.
-Identifying the required ancestral histories and path supports for all raw receipt
-representations is the remaining operational obligation.
+From every first-late history at which the sender waits, the [receiver's recall](../Vegas/Examples/LateOpeningLedgerReceiptReach.lean) rules out the first successful receipt at every continuation depth. The remaining operational obligations are to locate the relevant ancestors of arbitrary raw receipt histories and to realize the two matching continuations from those ancestors.
 [Protected-service condition](../Vegas/Examples/LateOpeningLedgerFailureSupport.lean).
 
 The returned artifact also retains the supplied intended assessment through

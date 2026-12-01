@@ -56,7 +56,7 @@ private theorem last_trace (q : Chance) (bit : Bool) (label : Fin 3) :
   · rw [recorded_activation]
     exact (PMF.mem_support_pure_iff ..).2 rfl
 
-private theorem equilibrium_interim_wait (q : Chance) (bit : Bool) (label : Fin 3)
+theorem equilibrium_interim_wait (q : Chance) (bit : Bool) (label : Fin 3)
     (reward forfeit : ℝ) (deposit : Player → ℝ) (penalty : 0 ≤ forfeit)
     (strict : 1 + forfeit < deposit bob) (a : (model q).BehavioralAssessment)
     (equilibrium : a.IsSequentialEquilibrium (menu.decisionInformationAntichain initial horizon
