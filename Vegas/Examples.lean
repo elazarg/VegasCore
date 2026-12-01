@@ -19,6 +19,8 @@ public import Vegas.Examples.CorrelatedInitialBitsInformation
 public import Vegas.Examples.CorrelatedInitialBitsLedger
 public import Vegas.Examples.CorrelatedInitialBitsRetry
 public import Vegas.Examples.CorrelatedInitialBitsService
+public import Vegas.Examples.CoordinationDisclosure
+public import Vegas.Examples.MontyHall
 public import Vegas.Examples.LateLeak
 public import Vegas.Examples.LateOpeningRuntimeSource
 public import Vegas.Examples.LateOpeningRuntimeSourceContinuation
