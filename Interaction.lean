@@ -68,6 +68,7 @@ public import Interaction.ReactiveOwnPlay
 public import Interaction.ReactiveOwnerSelection
 public import Interaction.ReactivePacketEvidence
 public import Interaction.ReactivePendingProcessing
+public import Interaction.ReactivePendingResult
 public import Interaction.ReactivePolicy
 public import Interaction.ReactivePolicyInvariant
 public import Interaction.ReactivePolicyMixture

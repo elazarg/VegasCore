@@ -4,6 +4,7 @@ module
 
 public import Vegas.Examples.Coordination.DisclosureIncentive
 public import Vegas.Examples.OddsEvens.ClientPosterior
+public import Interaction.ReactivePendingResult
 
 @[expose] public section
 
@@ -97,12 +98,12 @@ theorem disclosed_binding_receipt (bit : Bool) (p : Player → app.Policy) (e : 
     (by rw [application]; exact congrArg PublicView.activatedAt publicEq)
     (by rw [application]; rfl) bit result (some ⟨opera, ⟨.bool, bit⟩⟩)
   change app.handle current.application (bindingMessage bit) = some next at accepted
-  have found : current.network.lookup (bindingMessage bit).id = some (bindingMessage bit) := by
-    simp [MessageNetwork.lookup, pending]
-  have after : (app.processPendingHead current).application = next := by
-    simp only [ReactiveApplication.processPendingHead, pending, List.head?_cons,
-      ReactiveApplication.Execution.includePending, MessageNetwork.includePending, found, accepted,
-      Option.getD_some]
+  have processed := app.processPendingBatch_result current [] (bindingMessage bit) suffix
+    pending (by simp)
+  rw [accepted] at processed
+  change (app.processPendingHead current).application = next ∧
+    ((even, 0), true) ∈ (app.processPendingHead current).receipts at processed
+  obtain ⟨after, recorded⟩ := processed
   change (app.processPendingHead current).application.config.outputs _ = _ ∧ _
   refine ⟨after ▸ stored, after ▸ ready, ?_, ?_, after ▸ handle⟩
   · rw [app.processPendingHead_ledger, pending, network]
@@ -110,10 +111,7 @@ theorem disclosed_binding_receipt (bit : Bool) (p : Player → app.Policy) (e : 
     rw [app.respond_ledger]
     change sent.network.ledger ++ [_] = _
     rw [clear]; rfl
-  · change _ ∈ (app.processPendingHead current).receipts
-    simp only [ReactiveApplication.processPendingHead, pending, List.head?_cons,
-      ReactiveApplication.Execution.includePending, MessageNetwork.includePending, found, accepted]
-    exact List.mem_append_right _ List.mem_cons_self
+  · exact recorded
 
 /-- At every legal information history, the public certificate for the accepted
 handle determines the immutable binding. This includes histories that have zero

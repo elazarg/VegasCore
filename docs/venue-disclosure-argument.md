@@ -106,7 +106,7 @@ opening until the last useful reveal callback, exactly as for Alice.
 
 A legal replacement binds opera immediately with a feasible candidate and
 opens that candidate at the next useful reveal opportunity, or just opens it
-if already bound. The policy selects the handle from the player's own view
+if already bound. It stays silent at every other callback through termination. The policy selects the handle from the player's own view
 and own recall. Every Alice continuation using her assessed law after the certified binding publishes
 opera by the first argument. At a Bob binding site her reveal is still
 not yet ready. At a Bob reveal site reached in the argument,
@@ -166,13 +166,14 @@ invariants, outcome payoffs and the initialized certificate.
 
 ## Lean application
 
-The remaining operational lemma should compare a legal callback, its
-submitted envelope, and the next processing block for a solitary owned
-event. It should state when the handler must accept the envelope, and which
-candidate slots can change if it rejects. The readiness and receipt lemmas
-already give the calendar and the absence of older pending packets. A proof
-of that lemma should use the actual application transition and the authorized
-sender check. It can serve both venue bindings and publications.
+At an owner's callback every earlier submission from that owner has left the
+queue. A processing block therefore contains at most one packet per sender.
+At a solitary event, foreign packets ahead of the owner's call leave its
+handler result unchanged. An acceptable call for an unfinished event that
+is still within its deadline at the start of the block receives a positive
+receipt and produces the native update at its queue position.
+[Callback recall](../Vegas/Pending/PeriodicCallbackRecall.lean) and
+[block acceptance](../Vegas/Pending/PeriodicServiceAcceptance.lean).
 
 The two feasibility invariants then supply the boundary cases to the generic
 support theorem. The exact sunk-charge law turns the gross payoff gaps into
