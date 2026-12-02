@@ -6,6 +6,7 @@ public import Vegas.Game.OnePacket.Incentives.CompletionPoint
 public import Vegas.Game.OnePacket.Incentives.ComparisonContinuationValue
 public import Vegas.Game.OnePacket.Incentives.LateLumping
 public import Vegas.Game.OnePacket.Incentives.SuccessorBoundary
+public import GameTheoryExtensions.Math.Probability.ExpectationContraction
 
 @[expose] public section
 
@@ -224,34 +225,13 @@ theorem local_phase_value_sub_le_of_boundary_values
         exact near.trans (mul_le_mul_of_nonneg_left (by exact_mod_cast depth) coefficientNonneg)
   rw [splitLaw, expect_bind_tower_bounded _ _ _ payoffBounded]
   change |expect phaseLaw later - expect phaseLaw potential| ≤ _
-  rw [← expect_sub (payoffIntegrable_of_bounded _ _ laterBounded)
-    (payoffIntegrable_of_bounded _ _ potentialBounded)]
-  let gap := fun final => later final - potential final
-  have gapIntegrable : PayoffIntegrable phaseLaw gap :=
-    payoffIntegrable_sub (payoffIntegrable_of_bounded _ _ laterBounded)
-      (payoffIntegrable_of_bounded _ _ potentialBounded)
-  have upper := expect_le_add_event_gap phaseLaw bad (fun _ => error) gap (2 * payoffBound)
-    (payoffIntegrable_constant _ _) gapIntegrable
+  exact abs_expect_sub_le_of_event_gap phaseLaw bad later potential
+    (payoffIntegrable_of_bounded _ _ laterBounded)
+    (payoffIntegrable_of_bounded _ _ potentialBounded)
     (fun final member outside => by
-      have := (abs_le.mp (pointwise final member)).2
-      rw [ite_eq_right outside, add_zero] at this
-      exact this)
+      simpa only [ite_eq_right outside, add_zero] using pointwise final member)
     (fun final member inside => by
-      have := (abs_le.mp (pointwise final member)).2
-      simpa only [ite_eq_left inside] using this)
-  have lower := expect_le_add_event_gap phaseLaw bad (fun _ => error) (fun final => -gap final)
-    (2 * payoffBound) (payoffIntegrable_constant _ _) (payoffIntegrable_neg gapIntegrable)
-    (fun final member outside => by
-      have := (abs_le.mp (pointwise final member)).1
-      rw [ite_eq_right outside, add_zero] at this
-      linarith)
-    (fun final member inside => by
-      have := (abs_le.mp (pointwise final member)).1
-      rw [ite_eq_left inside] at this
-      linarith)
-  rw [expect_constant] at upper lower
-  rw [expect_neg] at lower
-  exact abs_le.mpr ⟨by linarith, upper⟩
+      simpa only [ite_eq_left inside] using pointwise final member)
 
 
 open Classical in

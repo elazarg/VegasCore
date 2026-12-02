@@ -129,16 +129,6 @@ theorem terminal_value_sub_stopped_le_foreign_default
       dsimp only [continued]
       rw [InformationModel.runBehavioralTerminalFrom,
         (E).randomizedBackwardLaw_of_terminal (history := final) ended, expect_pure]
-  have upper := expect_le_add_event_gap law foreign value continued (2 * payoffBound)
-    valueIntegrable continuedIntegrable
-    (fun final supported outsideEvent => (outside final supported outsideEvent).le)
-    (fun final _ _ => by
-      linarith [(abs_le.mp (continuedBounded final)).2, (abs_le.mp (valueBounded final)).1])
-  have lower := expect_le_add_event_gap law foreign continued value (2 * payoffBound)
-    continuedIntegrable valueIntegrable
-    (fun final supported outsideEvent => (outside final supported outsideEvent).symm.le)
-    (fun final _ _ => by
-      linarith [(abs_le.mp (valueBounded final)).2, (abs_le.mp (continuedBounded final)).1])
   have decomposition :
       expect ((N).runBehavioralTerminalFrom certificate players start) payoff =
         expect law continued := by
@@ -148,7 +138,15 @@ theorem terminal_value_sub_stopped_le_foreign_default
   change |expect ((N).runBehavioralTerminalFrom certificate players start) payoff -
     expect law value| ≤ (2 * payoffBound) * (law.toOuterMeasure foreign).toReal
   rw [decomposition]
-  exact abs_le.mpr ⟨by linarith, by linarith⟩
+  simpa only [zero_add] using
+    (abs_expect_sub_le_of_event_gap law foreign continued value continuedIntegrable valueIntegrable
+      (bound := 0) (extra := 2 * payoffBound)
+      (fun final supported outsideEvent => by
+        rw [outside final supported outsideEvent, sub_self, abs_zero])
+      (fun final _ _ => by
+        rw [zero_add]
+        exact (abs_sub _ _).trans (by
+          linarith [continuedBounded final, valueBounded final])))
 
 section Assembled
 

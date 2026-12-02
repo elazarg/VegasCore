@@ -2,7 +2,7 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import GameTheory.Math.Probability.ExpectationAlgebra
+public import GameTheory.Math.Probability.Bounds
 
 @[expose] public section
 
@@ -46,5 +46,26 @@ theorem abs_expect_sub_le_of_bound {Outcome : Type*} (law : PMF Outcome)
   (abs_expect_sub_le_expect_abs_sub law first second firstIntegrable secondIntegrable).trans
     (expect_le_const law _ (payoffIntegrable_of_bounded_on_support law _
       (fun outcome supported => by simpa only [abs_abs] using near outcome supported)) bound near)
+
+/-- An excess absolute error confined to an event contributes at most its
+size times the probability of that event. -/
+theorem abs_expect_sub_le_of_event_gap {Outcome : Type*} (law : PMF Outcome)
+    (event : Set Outcome) (first second : Outcome → ℝ)
+    (firstIntegrable : PayoffIntegrable law first)
+    (secondIntegrable : PayoffIntegrable law second) {bound extra : ℝ}
+    (outside : ∀ outcome ∈ law.support, outcome ∉ event →
+      |first outcome - second outcome| ≤ bound)
+    (inside : ∀ outcome ∈ law.support, outcome ∈ event →
+      |first outcome - second outcome| ≤ bound + extra) :
+    |expect law first - expect law second| ≤ bound + extra * (law.toOuterMeasure event).toReal := by
+  have integrable : PayoffIntegrable law (fun outcome => |first outcome - second outcome|) := by
+    simpa only [PayoffIntegrable, abs_abs] using
+      payoffIntegrable_sub firstIntegrable secondIntegrable
+  refine (abs_expect_sub_le_expect_abs_sub law first second firstIntegrable secondIntegrable).trans
+    ?_
+  simpa only [expect_constant] using
+    expect_le_add_event_gap law event (fun _ => bound)
+      (fun outcome => |first outcome - second outcome|) extra
+      (payoffIntegrable_constant _ _) integrable outside inside
 
 end GameTheory.Math.Probability
