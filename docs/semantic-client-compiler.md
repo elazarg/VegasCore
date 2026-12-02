@@ -245,6 +245,45 @@ consistency witness. Finite bounded-menu histories supply integrability. This
 does not mix different equilibria or assert that compiling different utilities
 selects a common completion.
 
+## Necessary funding for the compiler
+
+Fix the game's certified runtime, observable packets, and evidence service.
+Let a compiler choose any nonnegative deposits and any native sequential
+assessment for each input and selected source equilibrium. Require only the
+exact distribution of the source's complete typed outcome. An obstruction
+under this requirement also applies when the compiler promises the stronger
+joint outcome and settlement guarantee. [Compiler contract and projection](../Vegas/Game/CompilerDeposit.lean).
+
+For an individual input, let a player replace its entire physical policy by
+any admissible alternative. Write $G$ for the deviating gross expected payoff
+minus the selected source expected payoff, $d$ for that player's deposit, and
+$p_1,p_0$ for its audit probabilities under deviation and incumbent play.
+Then $G \le (p_1-p_0)d+\varepsilon$ for an $\varepsilon$-Nash implementation.
+In particular, a strictly profitable disclosure with no increase in expected
+audit probability rules out exact implementation by that profile. The result
+allows source utility to depend on the initial draw and uses both audit
+probabilities even when equilibrium traffic is charged. For the compiled
+clients the incumbent probability is zero, so the deviator’s own expected
+audit payment covers its entire gross gain.
+[Native deviation comparison](../Vegas/Game/CompilerDeviationFunding.lean).
+
+For a uniform guarantee, let $B(D)$ cap a player's actual deposit whenever its
+input specification certifies a sufficient deposit $D$. Clients, assessments,
+and actual deposits may depend on the entire input and the chosen source
+equilibrium. Every such guarantee satisfies $B(D) \ge 5D/8$ for **each**
+$D>0$. No fixed finite cap suffices across games with unrestricted payoff
+scales. The existing compiler attains $B(D)=D$. These bounds leave open the
+optimal uniform fraction between $5/8$ and $1$.
+[Uniform bounds](../Vegas/Examples/Coordination/CompilerBudget.lean).
+
+The lower bound lifts any input with a necessary deposit through a positive
+change of payoff units. Both the source assessment and the native incentive
+comparisons transport, including the exit payoff and audit payment. The
+[venue input](venue-disclosure-argument.md) supplies a witness requiring 50
+out of 80. Scaling by $D/80$ puts the witness at any specified positive $D$.
+The pointwise conclusion needs no regularity or monotonicity of $B$.
+[Scaling and obstruction transport](../Vegas/Game/CompilerDeposit.lean).
+
 ## Ledger observation scope
 
 `Interaction.MessageNetwork.ObservationRule.DeliversNothing` states that every

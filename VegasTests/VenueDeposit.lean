@@ -2,7 +2,7 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import Vegas.Examples.Coordination.DepositBound
+public import Vegas.Examples.Coordination.CompilerBudget
 
 @[expose] public section
 
@@ -41,5 +41,12 @@ theorem zero_sender_excludes_selected_law (receiver : ℝ) (funded : 0 ≤ recei
     (fun who => if who = even then 0 else receiver)
     (fun who => by split <;> first | exact le_rfl | exact funded) a equilibrium preserves
   norm_num at impossible
+
+/-- A budget can agree with the certified amount at all small stakes and still
+fail the uniform compiler requirement at a higher stake. -/
+example : ¬ UniformCompilerBudget (fun d => min d 1000) := by
+  intro guarantee
+  have tooSmall := guarantee.five_eighths_le 2000 (by norm_num)
+  norm_num at tooSmall
 
 end VegasTests.VenueDeposit

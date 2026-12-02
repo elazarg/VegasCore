@@ -4,7 +4,7 @@ module
 
 public import Vegas.Examples.Coordination.CertifiedBinding
 public import Vegas.Examples.OddsEvens.UnauditedNash
-public import Interaction.ReactiveMenuRationality
+public import Vegas.Game.CompilerDeviationFunding
 
 @[expose] public section
 
@@ -72,76 +72,34 @@ theorem disclosure_gross_bound (deposit : Player → ℝ)
   let plays := discloseAtFirst true background
   let net := TerminalAudit.utility (base) app.stateTraffic (audit) deposit
   have covered (i) : (raw).Admissible initial horizon wire i (background i) := by
-    by_cases eq : i = even
-    · subst i
-      simpa only [background, Function.update_self] using admitted
-    · simpa only [background, Function.update_of_ne eq] using
+    by_cases same : i = even
+    · subst i; simpa only [background, Function.update_self] using admitted
+    · simpa only [background, Function.update_of_ne same] using
         (raw).decodeProfile_admissible initial horizon wire profile i
-  let selected := (raw).restrictPolicy initial horizon wire even (plays even)
-  let updated := Profile.update (sig := (model).behavioralSignature) profile even selected
-  have restriction :
-      (fun i => (raw).restrictPolicy initial horizon wire i (plays i)) = updated := by
-    funext i
-    by_cases eq : i = even
-    · subst i
-      exact (Profile.update_same (sig := (model).behavioralSignature) ..).symm
-    · have same : plays i = p i := by
-        funext past view
-        simp only [plays, discloseAtFirst, eq, false_and, ↓reduceIte, background,
-          Function.update_of_ne eq]
-      rw [same, show updated i = profile i from Profile.update_of_ne _ _ eq]
-      exact (raw).restrict_decode_embedPolicy initial horizon wire i (profile i)
-  have physical := (raw).run_restrict_eq_roundsFrom initial horizon wire plays
-    (disclose_admitted true background covered)
-  change ((raw).run initial horizon wire _).map (fun h => h.state) = _ at physical
-  rw [restriction] at physical
-  have projected := congrArg (fun law : PMF app.ProtocolState => expect law (net · even)) physical
-  simp only [expect_map, Function.comp_def] at projected
-  let game := (model).toBehavioralGameForm (2 * horizon + 1)
-  have : Finite game.sig.Outcome := (raw).finite_history initial horizon wire
-  change IsεNash game _ 0 profile at nash
-  have best := (isεNash_iff_expect_le_of_finite _).1 nash even selected
-  rw [add_zero] at best
-  change expect ((raw).run initial horizon wire updated) (fun h => net h.state even) ≤ _ at best
-  rw [projected] at best
-  have amount : expect run (fun e => net (app.finished e) even) =
-      expect run (fun e => base (app.finished e) even) - deposit even / 4 := by
-    let gross := fun e => base (app.finished e) even
-    calc
-      _ = expect run (fun e => gross e - deposit even / 4) := by
-        apply expect_congr_on_support
-        intro e visited
-        change gross e - _ * deposit even = _
-        rw [disclosure_terminal_charge true background e visited]
-        ring
-      _ = _ := by
-        rw [expect_sub (payoffIntegrable_of_bounded run gross (C := 20) fun e =>
-          (abs_of_nonneg (native_payment_mem ..).1).trans_le (native_payment_mem ..).2)
-          (payoffIntegrable_constant ..),
-          expect_constant]
-  change expect run (fun e => net (app.finished e) even) ≤ _ at best
-  rw [amount] at best
-  exact sub_le_iff_le_add.mp best
-
-private theorem net_le_readout (deposit : Player → ℝ) (funded : 0 ≤ deposit even)
-    (s : app.ProtocolState) :
-    TerminalAudit.utility (base) app.stateTraffic (audit) deposit s even ≤
-      (sourceReadout setup rt leaks s).elim 0 (fun t =>
-        utility (setup.parameterOutcome (fun _ => ()) t) even) := by
-  apply le_trans (sub_le_self _ (mul_nonneg (TerminalAudit.charge_mem_Icc _ _ _ _).1 funded))
-  have read := OddsEvensRaw.physicalService.zeroExit_eq_readout (fun _ => ()) utility s even
-  change base s even = (sourceReadout setup rt leaks s).elim 0
-    (fun t => exclusionTerminalUtility setup (fun _ => ()) utility (fun _ => 0) t even) at read
-  rw [read]
-  cases sourceReadout setup rt leaks s with
-  | none => rfl
-  | some t =>
-    simp only [Option.elim_some]
-    by_cases stop : even ∈ t.defaulted
-    · rw [exclusionTerminalUtility_of_defaulted setup (fun _ => ()) utility (fun _ => 0) stop]
-      exact (bounds_utility _ even).1
-    · exact (exclusionTerminalUtility_of_not_defaulted setup (fun _ => ()) utility
-        (fun _ => 0) stop).le
+  have law : Function.update p even (plays even) = plays := by
+    funext i past view
+    by_cases same : i = even
+    · subst i; rw [Function.update_self]
+    · simp [plays, discloseAtFirst, same, background]
+  let := specification.finiteNature
+  have upper := native_deviation_gross_le profile audit deposit 0 nash even (plays even)
+    (disclose_admitted true background covered even)
+  change expect (app.finish initial horizon wire (Function.update p even (plays even)) none) _ ≤
+    _ + _ * expect (app.finish initial horizon wire (Function.update p even (plays even)) none) _ +
+    0 at upper
+  have finish : app.finish initial horizon wire plays none = run.map app.finished := by
+    simp only [run, ReactiveApplication.finish, ReactiveApplication.roundsFrom, PMF.map_bind]
+    rfl
+  rw [law, finish, expect_map, expect_map, add_zero] at upper
+  have charged : expect run (fun e => TerminalAudit.charge app.stateTraffic audit
+      (app.finished e) even) = 1 / 4 := by
+    rw [expect_congr_on_support (fun e member =>
+      disclosure_terminal_charge true background e member),
+      expect_constant]
+  dsimp only [Function.comp_def] at upper
+  rw [charged] at upper
+  simp only [OddsEvensService.initial, application, div_eq_mul_inv, one_mul] at upper ⊢
+  exact upper
 
 /-- Matching the selected typed outcome caps the sender's net equilibrium payoff even if
 the runtime incurs audit charges on path. -/
@@ -153,14 +111,12 @@ theorem preserving_sender_payoff_le (deposit : Player → ℝ) (funded : 0 ≤ d
         (fun h => setup.protocolReadout h.state)) :
     expect ((raw).run initial horizon wire profile) (fun h =>
       TerminalAudit.utility (base) app.stateTraffic (audit) deposit h.state even) ≤ 7 / 2 := by
-  let f := fun c : Option (Config Player simpleExpr program.terminalCtx) =>
-    c.elim 0 (fun t => utility (setup.parameterOutcome (fun _ => ()) t) even)
-  have mean := congrArg (fun law => expect law f) preserves
-  simp only [expect_map, Function.comp_def] at mean
   let : Finite ((raw).protocol initial horizon wire).History := (raw).finite_history ..
-  exact (expect_mono (fun h _ => net_le_readout deposit funded h.state)
-    (payoffIntegrable_of_finite ..) (payoffIntegrable_of_finite ..)).trans_eq
-      (mean.trans (intended_expected_payoff even))
+  have gross := expected_base_eq_of_source_law (parameter := fun _ => ())
+    (utility := utility) (excludedPayoff := fun _ => 0) wellFormed assessment profile preserves even
+  refine (expect_mono (fun h _ => ?_) (payoffIntegrable_of_finite ..)
+    (payoffIntegrable_of_finite ..)).trans_eq (gross.trans (intended_expected_payoff even))
+  exact sub_le_self _ (mul_nonneg (TerminalAudit.charge_mem_Icc ..).1 funded)
 
 /-- In any raw Nash profile reproducing the intended typed readout, the certified-opera
 deviation can yield gross proceeds of sixteen or more with probability at most

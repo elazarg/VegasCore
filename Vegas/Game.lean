@@ -62,6 +62,8 @@ public import Vegas.Game.ProgramPaymentNash
 public import Vegas.Game.ProgramPayoffs
 public import Vegas.Game.ClientSpecification
 public import Vegas.Game.ClientCompiler
+public import Vegas.Game.CompilerDeposit
+public import Vegas.Game.CompilerDeviationFunding
 public import Vegas.Game.ClientFunding
 public import Vegas.Game.ClientObservables
 public import Vegas.Game.NativeExitContinuation

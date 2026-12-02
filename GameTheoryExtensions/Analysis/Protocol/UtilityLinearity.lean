@@ -127,4 +127,21 @@ theorem isSequentiallyRationalWith_of_fixed_difference
     (fun _ _ => payoffIntegrable_of_finite _ _)).1 (rational who site) alternative allowed
   exact (value alternative).trans_le ((add_le_add_left compared _).trans_eq (value _).symm)
 
+/-- Changing each player's payoff units by a nonnegative factor preserves the
+same strategies and beliefs at every information set. -/
+theorem isSequentialEquilibrium_of_scale [E.FiniteMovers] [DecidableEq ι] [Finite E.History]
+    {assessment : M.BehavioralAssessment} {antichain : M.DecisionInformationAntichain}
+    {ends : E.WellFoundedHistories} {payoff changed : ι → E.History → ℝ}
+    (equilibrium : assessment.IsSequentialEquilibrium antichain ends payoff)
+    (scale : ι → ℝ) (positive : ∀ i, 0 ≤ scale i)
+    (units : ∀ i h, changed i h = scale i * payoff i h) :
+    assessment.IsSequentialEquilibrium antichain ends changed := by
+  have linear := assessment.isSequentialEquilibriumFor_nonnegative_linear antichain
+    (M.runBehavioralTerminalFrom ends) payoff payoff scale (fun _ => 0) positive
+    (fun _ => le_rfl) equilibrium equilibrium
+  have eq : changed = fun i h => scale i * payoff i h + 0 * payoff i h := by
+    funext i h; simp [units]
+  rw [eq]
+  exact linear
+
 end GameTheory.Protocol.InformationModel.BehavioralAssessment

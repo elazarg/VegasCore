@@ -74,3 +74,8 @@ deviation incurs a charge of $\theta d_A$. Here $(U,V,\theta)=(16,7/2,1/4)$.
 The necessity theorem leaves open whether the endpoint 50 suffices. The
 existing uniform funding construction gives a sufficient deposit of 80.
 [Venue service](../Vegas/Examples/Coordination/Service.lean).
+
+The venue also gives a worst-case input for the [uniform compiler funding
+theorem](semantic-client-compiler.md#necessary-funding-for-the-compiler).
+At every positive certified deposit level $D$, a uniform compiler budget
+must allow at least $5D/8$ for the sender.
