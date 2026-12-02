@@ -5,8 +5,7 @@ module
 public import Vegas.Examples.ProgramPayments.RuntimeService
 public import Vegas.Game.ProgramPaymentAsyncNash
 public import Vegas.Game.SourceProtocolNash
-public import Vegas.Pending.ExclusionAcceptedOutput
-public import Vegas.Pending.ExclusionEvidence
+public import Vegas.Pending.PairedPublication
 public import Vegas.Pending.ReactiveAssociationEvidence
 public import Vegas.Compile.EventGraphParameterReadout
 
@@ -133,13 +132,6 @@ private theorem not_defaulted_of_readout_success (bonus : Int)
     rw [PMF.map_comp]
     rfl
   rw [← initialized] at trace
-  have valid := reactive_history_invariant nativeTimeouts (leaks bonus) inputs
-    (service bonus).horizon (service bonus).scheduler trace
-  obtain ⟨_, _, invariant⟩ := valid
-  have bindings := reactiveBindingInvariant_history nativeTimeouts (leaks bonus) inputs
-    (service bonus).horizon (service bonus).scheduler trace
-  have failures := ExclusionEvidence.history nativeTimeouts (leaks bonus) inputs
-    (service bonus).horizon (service bonus).scheduler trace
   have defaults := serviceSourceReadout_defaults (setup bonus) (setup bonus).informationDependencies
     (service bonus).duration (leaks bonus) control terminal read
   rw [serviceSourceReadout_eq_decode, decodeConfig?] at read
@@ -161,23 +153,12 @@ private theorem not_defaulted_of_readout_success (bonus : Int)
     refine ⟨?_, ?_⟩
     swap
     rfl
-  have bound := invariant.reachable.publication_binding (publicationEvent bonus) .alice .bool
-    binding checks rfl code true publication
-  have bindingSuccess := outputSucceeded_of_ref _ (bindingEvent bonus) binding rfl bound
-    (by intro impossible; cases impossible)
-  have publicationSuccess := outputSucceeded_of_ref _ (publicationEvent bonus)
-    (⟨.inr (publicationEvent bonus), rfl⟩ :
-      FieldRef ((setup bonus).informationGraph).layout (.publication .bool)) rfl publication
-    (by intro impossible; cases impossible)
-  intro inactive
-  have nativeInactive : Player.alice ∈ control.execution.application.config.defaulted := by
-    change Player.alice ∈ terminal.defaults.defaulted at inactive
-    rw [defaults] at inactive
-    exact inactive
-  obtain ⟨event, _, failed⟩ := (failures.defaulted_zero .alice).mp nativeInactive
-  fin_cases event
-  · exact bindingSuccess.not_publicFailure bindings failed
-  · exact publicationSuccess.not_publicFailure bindings failed
+  change Player.alice ∉ terminal.defaults.defaulted
+  rw [defaults]
+  exact active_of_paired_publication (timeouts := nativeTimeouts) (leaks := leaks bonus)
+    control trace .alice (bindingEvent bonus) (publicationEvent bonus)
+    (by intro event _; fin_cases event <;> first | exact Or.inl rfl | exact Or.inr rfl)
+    .bool binding rfl checks rfl code true publication
 
 private theorem transfers_eq_publicTransfers_of_readout (bonus : Int)
     (control : (serviceApplication (setup bonus) (setup bonus).informationDependencies (service

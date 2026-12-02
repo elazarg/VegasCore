@@ -6,6 +6,7 @@ public import Vegas.Pending.PeriodicServiceAcceptance
 public import Vegas.Pending.PublicFailureEvidence
 public import Vegas.Pending.AcceptedCallReadout
 public import Interaction.ReactiveOwnerSelection
+public import Vegas.Pending.RecordedNativeCall
 
 @[expose] public section
 
@@ -38,7 +39,7 @@ private theorem accounted_environment (remaining : Nat) (execution : (app).Execu
     (actor : graph.actor? event = some owner)
     (entry : (app).PlayerEntry) (recorded : entry ∈ execution.logs owner)
     (message : Message Player (app).Payload)
-    (call : FreshCall rt leaks owner event (fun _ => 1) entry message)
+    (call : TimelyCall (timeouts := rt) (leaks := leaks) owner event (fun _ => 1) entry message)
     (before : Accounted event message execution)
     (command : (app).Command) (next : (app).Execution)
     (moved : next ∈ (execution.environmentStep (app) command).support) :
@@ -51,7 +52,7 @@ private theorem accounted_environment (remaining : Nat) (execution : (app).Execu
       CompletionStep.completed_mono_path
         (completionPath_reactive_environmentStep rt leaks _ _ _ moved) done⟩
   have facts := legalFacts rt leaks inputLaw horizon _ _ trace
-  obtain ⟨_, order, together, kept, changed⟩ :=
+  obtain ⟨_, order, _, kept, _⟩ :=
     facts.eventStable owner entry recorded event call.ready unfinished
   have now := ready_of_eventReady_extends order call.ready unfinished
   have within : execution.application.WithinDeadline rt event := by
@@ -79,12 +80,10 @@ private theorem accounted_environment (remaining : Nat) (execution : (app).Execu
       have member := List.mem_of_find?_eq_some found
       by_cases hit : picked = message
       · subst picked
-        obtain ⟨native, handled⟩ := freshServiceAcceptable_accepted_of_extends _ _ _ _
-          call.conforming event solitary.ownerSolitary call.addressed order together changed
-          unfinished within (facts.evidence.pending message pending) facts.quiescent facts.binding
+        obtain ⟨token, native, handled⟩ := call.accepted inputLaw horizon schedule _
+          trace recorded solitary.ownerSolitary pending unfinished within
         have processed : (app).handle execution.application message = some native.drain := by
-          rw [reactiveApplication_handle_of_tokenValid _ _ _ _
-            (freshServiceAcceptable.tokenValid _ call.conforming), handled, Option.map_some]
+          rw [reactiveApplication_handle_of_tokenValid _ _ _ _ token, handled, Option.map_some]
         have same : message.id = id := by
           simpa using List.find?_some found
         obtain ⟨named, identified, ready, action, step⟩ := handle_config_mem_step rt _ _ _ handled
@@ -129,7 +128,7 @@ private theorem accounted_history {state} (trace : ((app).protocol startLaw hori
     state) (owner : Player) (event : graph.EventId) (solitary : graph.Solitary event)
     (actor : graph.actor? event = some owner) :
     state.elim True fun c => ∀ entry ∈ c.execution.logs owner, ∀ message,
-      FreshCall rt leaks owner event (fun _ => 1) entry message →
+      TimelyCall (timeouts := rt) (leaks := leaks) owner event (fun _ => 1) entry message →
       Accounted event message c.execution := by
   induction trace with
   | start => trivial
@@ -191,7 +190,7 @@ theorem accepted_call_of_completed (control : (app).Control)
     (actor : graph.actor? event = some owner)
     (entry : (app).PlayerEntry) (recorded : entry ∈ control.execution.logs owner)
     (message : Message Player (app).Payload)
-    (call : FreshCall rt leaks owner event (fun _ => 1) entry message)
+    (call : TimelyCall (timeouts := rt) (leaks := leaks) owner event (fun _ => 1) entry message)
     (complete : event ∈ control.execution.application.config.cut.completed) :
     AcceptedCall rt message control.execution :=
   ((accounted_history trace owner event solitary actor entry recorded message call).resolve_right
@@ -205,7 +204,7 @@ theorem timely_call_accepted (control : (app).Control)
     (actor : graph.actor? event = some owner)
     (entry : (app).PlayerEntry) (recorded : entry ∈ control.execution.logs owner)
     (message : Message Player (app).Payload)
-    (call : FreshCall rt leaks owner event (fun _ => 1) entry message)
+    (call : TimelyCall (timeouts := rt) (leaks := leaks) owner event (fun _ => 1) entry message)
     (processed : (entry.beforeView.application.publicView.clock + 1) * width + packetBudget ≤
       control.execution.environmentRecall.length) :
     AcceptedCall rt message control.execution ∧

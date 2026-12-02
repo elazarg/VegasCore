@@ -47,7 +47,7 @@ private theorem graphPath {before after : State graph}
     · exact same ▸ ih
     · exact ih.tail ⟨event, ready, action, moved⟩
 
-private theorem acceptedHandle {before after : State graph}
+theorem CompletionStep.accepted_of_path {before after : State graph}
     (path : Relation.ReflTransGen CompletionStep before after) {field : graph.Field}
     {candidate : Handle graph} (installed : before.accepted field = some candidate) :
     after.accepted field = some candidate := by
@@ -106,7 +106,7 @@ theorem AcceptedCall.opening_handle {message : Message Player (app).Payload}
     (handle_opening_iff timeouts state native message.id event candidate raw).mp handled
   rw [nodeView_eq_resolve layout code] at node
   cases node
-  apply acceptedHandle later
+  apply CompletionStep.accepted_of_path later
   rw [(handle_resolution_tables timeouts state native _ (by intros; simp) handled).1]
   exact installed
 
@@ -139,7 +139,7 @@ theorem AcceptedCall.opening_of_resolve {message : Message Player (app).Payload}
     rw [nodeView_eq_resolve layout code] at node
     cases node
     refine ⟨candidate, value, typed ▸ rfl, ?_, ?_⟩
-    · apply acceptedHandle later
+    · apply CompletionStep.accepted_of_path later
       rw [(handle_resolution_tables timeouts state native _ (by intros; simp) handled).1]
       exact installed
     · have steps := graphPath (later.head (completionStep_handle timeouts state native _ handled))

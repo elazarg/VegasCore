@@ -4,6 +4,7 @@ module
 
 public import Vegas.Examples.OddsEvens.Service
 public import Vegas.Pending.PeriodicLastCallback
+public import Vegas.Pending.PairedPublication
 
 @[expose] public section
 
@@ -21,13 +22,42 @@ def publicationEvent (who : Player) : compiled.EventId :=
 theorem publicationLayout (who : Player) :
     compiled.outputLayout (publicationEvent who) = .publication .bool := by cases who <;> rfl
 
-def venueBinding (who : Player) : FieldRef compiled.layout (.binding who .bool) :=
-  ⟨.inr ⟨if who then 1 else 0, by cases who <;> decide⟩, by cases who <;> rfl⟩
+def bindingEvent (who : Player) : compiled.EventId :=
+  ⟨if who then 1 else 0, by cases who <;> decide⟩
 
-private def venueChecks (who : Player) : List (GuardCheck compiled.layout .bool) :=
+def venueBinding (who : Player) : FieldRef compiled.layout (.binding who .bool) :=
+  ⟨.inr (bindingEvent who), by cases who <;> rfl⟩
+
+def venueChecks (who : Player) : List (GuardCheck compiled.layout .bool) :=
   match cast (congrArg (EventCode compiled.layout) (publicationLayout who))
       (compiled.nodes (publicationEvent who)) with
   | .resolve _ _ _ checks => checks
+
+theorem publicationCode (who : Player) :
+    cast (congrArg (EventCode compiled.layout) (publicationLayout who))
+      (compiled.nodes (publicationEvent who)) = EventCode.resolve (layout := compiled.layout) who
+        BaseTy.bool (venueBinding who)
+        (venueChecks who) := by cases who <;> rfl
+
+/-- A successful publication precludes default by its owner in every raw
+history of the two-venue program. -/
+theorem active_of_publication (c : app.Control)
+    (trace : (app.protocol initial horizon scheduler).Trace (some c))
+    (who : Player) (bit : Bool)
+    (published : c.execution.application.config.outputs (publicationEvent who) =
+      some (cast (congrArg EventField.Value (publicationLayout who).symm) (.success bit))) :
+    who ∉ c.execution.application.config.defaulted := by
+  have initEq : initial = (setup.initialDistribution.map setup.eventInputs).map
+      (State.initial (graph := compiled)) :=
+    serviceInitialDistribution_eq_inputs (deps := setup.informationDependencies) setup
+  rw [initEq] at trace
+  apply active_of_paired_publication (timeouts := OddsEvensService.timeouts) (leaks := leaks)
+    c trace who (bindingEvent who) (publicationEvent who) _ .bool (venueBinding who) rfl
+    (venueChecks who) (publicationLayout who) (publicationCode who) bit
+  · cases who <;> exact published
+  · intro event owned
+    fin_cases event <;> cases who <;>
+      first | exact Or.inl rfl | exact Or.inr rfl | cases owned
 
 /-- At every terminal raw history, a timely acceptable opening at the owner's
 publication event fixes its Boolean result. The owner and opponent may have sent
@@ -38,8 +68,8 @@ theorem timely_publication (c : app.Control)
     (who : Player) (bit : Bool) (candidate : Handle compiled)
     (entry : app.PlayerEntry) (recorded : entry ∈ c.execution.logs who)
     (message : Message Player app.Payload)
-    (call : FreshCall OddsEvensService.timeouts leaks who (publicationEvent who)
-      (fun _ => 1) entry message)
+    (call : TimelyCall (timeouts := OddsEvensService.timeouts) (leaks := leaks) who
+      (publicationEvent who) (fun _ => 1) entry message)
     (opening : message.payload.call = .opening (publicationEvent who) candidate ⟨.bool, bit⟩) :
     c.execution.application.config.outputs (publicationEvent who) =
       some (cast (congrArg EventField.Value (publicationLayout who).symm) (.success bit)) := by
@@ -53,7 +83,7 @@ theorem timely_publication (c : app.Control)
     trace who (publicationEvent who) (sequentialize_solitary _ _) owned entry recorded message call
     (Finset.eq_univ_iff_forall.mp done _)
   apply applied.opening_output _ _ _ who _ bit opening (venueBinding who) (venueChecks who)
-      (publicationLayout who) (by cases who <;> rfl)
+      (publicationLayout who) (publicationCode who)
   intro store stored
   unfold EventCode.resolveOutput?
   rw [stored]
@@ -89,5 +119,63 @@ theorem final_opening_of_survival (c : app.Control)
     named who .bool (venueBinding who) (venueChecks who) (publicationLayout who)
     (by cases who <;> rfl)
   exact ⟨msg, candidate, bit, emitted, token, opening, associated, stored⟩
+
+/-- The final timely response at an openable venue is decisive. The owner's
+survival is equivalent to its sending the right call with the readiness token.
+The wire evidence and all later policies are arbitrary. -/
+theorem survives_iff_final_opening (c : app.Control)
+    (trace : (app.protocol initial horizon scheduler).Trace (some c))
+    (terminal : (app.protocol initial horizon scheduler).terminal (some c))
+    (who : Player) (candidate : Handle compiled) (bit : Bool) (owned : candidate.1 = who)
+    (entry : app.PlayerEntry) (recorded : entry ∈ c.execution.logs who)
+    (ready : entry.beforeView.application.publicView.EventReady (publicationEvent who))
+    (associated : entry.beforeView.application.publicView.accepted (venueBinding who).field =
+      some candidate)
+    (known : entry.beforeView.application.candidates candidate.2 = .openable ⟨.bool, bit⟩)
+    (entered : Nat) (stamp : entry.beforeView.application.publicView.activatedAt
+      (publicationEvent who) = some entered)
+    (last : entry.beforeView.application.publicView.clock =
+      PeriodicService.lastTimelyCycle (entered + 6)) :
+    who ∉ c.execution.application.config.defaulted ↔
+      ∃ message, entry.emitted = some message ∧
+        message.payload.call = .opening (publicationEvent who) candidate ⟨.bool, bit⟩ ∧
+        message.payload.token = some ⟨publicationEvent who⟩ := by
+  constructor
+  · intro active
+    obtain ⟨msg, other, value, emitted, valid, call, installed, stored⟩ :=
+      final_opening_of_survival c trace terminal who entry recorded ready entered stamp last active
+    have kept := recalled_handle initial horizon scheduler c trace who entry recorded
+      (venueBinding who).field candidate associated
+    obtain rfl := Option.some.inj (installed.symm.trans kept)
+    have authentic := recalled_opening_fact initial horizon scheduler c trace who entry recorded
+      ⟨other, ⟨.bool, bit⟩⟩ owned known
+    have initEq : initial = (setup.initialDistribution.map setup.eventInputs).map
+        (State.initial (graph := compiled)) :=
+      serviceInitialDistribution_eq_inputs (deps := setup.informationDependencies) setup
+    rw [initEq] at trace
+    have facts := EventGraphRuntime.legalFacts OddsEvensService.timeouts leaks _ horizon scheduler
+      c trace
+    have fixed := facts.binding.opening_stored (venueBinding who) other bit installed authentic
+    obtain rfl := PublicationResult.success.inj (Option.some.inj (stored.symm.trans fixed))
+    obtain ⟨event, named, token⟩ := (WitnessedPacket.tokenValid_iff _).mp valid
+    rw [call] at named
+    exact ⟨msg, emitted, call, Option.some.inj named ▸ token⟩
+  · rintro ⟨msg, emitted, call, token⟩
+    have mem : msg ∈ app.outputs (c.execution.logs who) := List.mem_filterMap.mpr
+      ⟨entry, recorded, emitted⟩
+    rw [← app.history_inputRecall initial horizon scheduler trace who] at mem
+    have authored : msg.sender = who := by simpa using (List.mem_filter.mp mem).2
+    have fits : entry.beforeView.application.publicView.InclusionFitsDeadline
+        OddsEvensService.timeouts (fun _ => 1) (publicationEvent who) := by
+      unfold PublicView.InclusionFitsDeadline
+      rw [stamp, last]
+      change PeriodicService.lastTimelyCycle (entered + 6) - entered + 1 < 6
+      unfold PeriodicService.lastTimelyCycle
+      omega
+    apply active_of_publication c trace who bit
+    apply timely_publication c trace terminal who bit candidate entry recorded msg _ call
+    exact TimelyCall.of_opening emitted authored ready fits candidate .bool bit (venueBinding who)
+      (venueChecks who) (publicationLayout who) (publicationCode who) call token owned
+      associated known
 
 end Vegas.Examples.CoordinationService

@@ -3,6 +3,7 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import Vegas.Game.OnePacket.History.Extension
+public import Interaction.ReactiveCommittedRecall
 public import Interaction.ReactivePolicyInvariant
 public import Interaction.ReactiveMenuRationality
 public import GameTheory.Analysis.Protocol.SupportedChoices
@@ -44,26 +45,6 @@ theorem silent_policy_own_inputs (players : Player → (app).Policy) (who : Play
   · intro e next cmd before moved
     rw [(app).environmentStep_inputs e next cmd moved]
     exact before
-
-private theorem info_control (m : (app).ResponseMenu) (initial : PMF (app).State) (horizon : Nat)
-    (scheduler : (app).Scheduler) (who : Player)
-    (site : (m.information initial horizon scheduler).InformationSite who)
-    (past : List (app).PlayerEntry) (view : (app).PlayerView)
-    (seen : site.1 = some (past, view))
-    (h : (m.information initial horizon scheduler).InformationHistory who site.1) :
-    ∃ remaining e, h.1.state = some ⟨remaining, some who, e⟩ ∧
-      e.logs who = past ∧ e.observe (app) who = view := by
-  obtain ⟨c, state, active⟩ := (app).control_of_active initial horizon scheduler
-    (m.toRawHistory _ _ _ h.1) who (InformationModel.InformationSite.active _ site h)
-  change h.1.state = some c at state
-  obtain ⟨n, actor, e⟩ := c
-  change actor = some who at active
-  subst actor
-  have info := h.2.trans seen
-  change (m.signals _ _ _).infoOf who h.1.trace = _ at info
-  rw [m.info, state, ReactiveApplication.observe, ite_eq_left rfl] at info
-  exact ⟨n, e, state, congrArg Prod.fst (Option.some.inj info),
-    congrArg Prod.snd (Option.some.inj info)⟩
 
 /-- From a clean own record silence avoids all count charges, whatever the other
 players submit. A strictly funded forbidden packet is therefore absent from every
@@ -109,7 +90,7 @@ theorem forbidden_choice_not_supported [Finite Player] (m : (app).ResponseMenu)
     (rational who site) (fun _ => payoffIntegrable_of_finite _ _) choice alt
     (high - observation who * delivery who * deposit who) low (by linarith)
   · intro h
-    obtain ⟨n, e, state, past', view'⟩ := info_control m initial horizon scheduler who site
+    obtain ⟨n, e, state, past', view'⟩ := m.information_control initial horizon scheduler who site
       past view seen h
     let run := model.runBehavioralTerminalFrom certificate (Profile.update
       (sig := model.behavioralSignature) assessment.strategy who
@@ -127,7 +108,7 @@ theorem forbidden_choice_not_supported [Finite Player] (m : (app).ResponseMenu)
       expect_mul_const]
     linarith [mul_le_mul_of_nonneg_right prob positive]
   · intro h
-    obtain ⟨n, e, state, log, _⟩ := info_control m initial horizon scheduler who site
+    obtain ⟨n, e, state, log, _⟩ := m.information_control initial horizon scheduler who site
       past view seen h
     let updated := Function.update players who quiet
     let run := model.runBehavioralTerminalFrom certificate (Profile.update

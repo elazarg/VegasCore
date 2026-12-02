@@ -110,6 +110,8 @@ public import Interaction.ReactiveTrafficAudit
 public import Interaction.ReactiveTrafficContinuation
 public import Interaction.ReactiveTrafficState
 public import Interaction.ReactivePrefixInvariant
+public import Interaction.ReactiveCommittedRecall
+public import Interaction.ReactiveObservedInvariant
 public import Interaction.ScheduledOpening
 public import Interaction.ThinnedEvidenceService
 public import Interaction.TimedDelivery

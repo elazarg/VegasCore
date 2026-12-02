@@ -4,8 +4,10 @@ The argument gives a deposit lower bound for the periodic raw game. The
 initialized receipt, binding knowledge, saturation of Alice's charge, and
 fixed-client payoff identities have Lean proofs. Lean also checks settlement of a timely acceptable call and identifies the
 response that must have succeeded if its owner survived the final callback.
-The remaining step is to establish the two players’ continuation incentives
-on their entire information sets.
+At the final openable callback after a certified commitment, sequential
+rationality excludes every response that misses the sender’s opening, on the
+entire information set. Extending this local result through expiry and proving
+the receiver’s matching incentive are separate obligations.
 [Receipt and binding knowledge](../Vegas/Examples/Coordination/BindingReceipt.lean) ·
 [Fixed-client payoffs](../Vegas/Examples/Coordination/MatchingClient.lean).
 
@@ -185,6 +187,11 @@ At cycle 3 the least fresh serial is at most one.
 [Final callback](../Vegas/Pending/PeriodicLastCallback.lean) ·
 [Venue openings](../Vegas/Examples/Coordination/Opening.lean) ·
 [Fresh serial bound](../Vegas/Pending/PeriodicCandidateSupply.lean).
+
+The [native payoff identity](../Vegas/Examples/Coordination/Settlement.lean)
+applies on every terminal raw history. The [final decision theorem](../Vegas/Examples/Coordination/FinalDecision.lean)
+uses the exact sunk charge and the actual accepted private opening to exclude
+all missed responses, including at sites with zero assessment probability.
 
 To finish the Lean proof, the two feasibility invariants must supply the boundary cases to the generic
 support theorem. The exact sunk-charge law turns the gross payoff gaps into
