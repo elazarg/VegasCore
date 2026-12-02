@@ -53,10 +53,12 @@ open Classical in
 /-- At a postcertificate site where Bob can repair his binding, every terminal
 continuation from a positive-belief history under his assessed play publishes
 opera. The entire site, including the comparison policy, can be off path. -/
-theorem ReceiverWindow.optimal (deposit : Player → ℝ) (funded : 0 ≤ deposit odd)
+theorem ReceiverWindow.optimal
+    {gross : app.ProtocolState → Player → ℝ} (opening : SenderOpeningPayoff gross)
+    (receiver : ∀ s, gross s odd = base s odd) (deposit : Player → ℝ) (funded : 0 ≤ deposit odd)
     (a : (model).BehavioralAssessment) (rational : a.IsSequentiallyRational
       (bound).wellFoundedHistories
-      (fun i h => TerminalAudit.utility (base) app.stateTraffic (audit) deposit h.state i))
+      (fun i h => TerminalAudit.utility gross app.stateTraffic (audit) deposit h.state i))
     (site : (model).InformationSite odd) (past : List app.PlayerEntry) (view : app.PlayerView)
     (seen : site.1 = some (past, view)) (window : ReceiverWindow past view)
     (h : (model).InformationHistory odd site.1) (believed : h ∈ (a.belief odd site).support)
@@ -67,7 +69,7 @@ theorem ReceiverWindow.optimal (deposit : Player → ℝ) (funded : 0 ≤ deposi
   classical
   let p := (raw).decodeProfile initial horizon scheduler a.strategy
   let net := fun i (s : app.ProtocolState) =>
-    TerminalAudit.utility (base) app.stateTraffic (audit) deposit s i
+    TerminalAudit.utility gross app.stateTraffic (audit) deposit s i
   let sink : ℝ := if app.outputs past = [] then 0 else deposit odd / 4
   let top : ℝ := 4 - sink
   let law (q : Player → app.Policy) := (a.belief odd site).bind fun j =>
@@ -118,12 +120,14 @@ theorem ReceiverWindow.optimal (deposit : Player → ℝ) (funded : 0 ≤ deposi
         exact (Nat.lt_irrefl _) earlier
       simp only [q, Function.update_self, repair, matchVenue, ite_eq_right different]) out rest
     have sender : q even = p even := Function.update_of_ne (by decide : even ≠ odd) ..
-    obtain ⟨b, outEq, amount, limit, _⟩ := localWindow.continuation legal deposit a rational q
+    obtain ⟨b, outEq, amount, limit, _⟩ := localWindow.continuation legal opening deposit a
+      rational q
       covered sender _ (by simp [q, repair, matchVenue, log]) out rest
     have output : out.application.config.outputs (publicationEvent odd) =
         some (.success true) := actual.1
     cases Option.some.inj (outEq.symm.trans output)
-    change _ ≤ base _ odd - _ * deposit odd
+    change _ ≤ gross _ odd - _ * deposit odd
+    rw [receiver]
     rw [amount]
     have four : publicationCash (.success true) (.success true) odd = 4 := by
       norm_num [publicationCash, CoordinationDisclosure.cash, odd]
@@ -143,10 +147,12 @@ theorem ReceiverWindow.optimal (deposit : Player → ℝ) (funded : 0 ≤ deposi
     obtain ⟨x, answer, out, rest, rfl⟩ := finish_cases p k origin s chosen
     have localWindow : ReceiverWindow (origin.logs odd) (origin.observe app odd) :=
       look ▸ log ▸ window
-    obtain ⟨b, outEq, amount, _, dirty⟩ := localWindow.continuation (state ▸ j.1.trace) deposit a
+    obtain ⟨b, outEq, amount, _, dirty⟩ := localWindow.continuation (state ▸ j.1.trace) opening
+      deposit a
       rational p admissible rfl x answer out rest
     refine ⟨out, b, rfl, outEq, ?_⟩
-    change base _ odd - _ * deposit odd ≤ _
+    change gross _ odd - _ * deposit odd ≤ _
+    rw [receiver]
     rw [amount]
     by_cases empty : app.outputs past = []
     · simp only [sink, ite_eq_left empty, sub_zero]
@@ -157,8 +163,9 @@ theorem ReceiverWindow.optimal (deposit : Player → ℝ) (funded : 0 ≤ deposi
   have integrable (q : Player → app.Policy) : PayoffIntegrable (law q) (net odd) := by
     apply payoffIntegrable_of_bounded (C := 20 + |deposit odd|)
     intro s
-    exact TerminalAudit.utility_abs_le _ _ _ _ _ _
-      ((abs_of_nonneg (native_payment_mem ..).1).trans_le (native_payment_mem ..).2)
+    apply TerminalAudit.utility_abs_le
+    rw [receiver]
+    exact (abs_of_nonneg (native_payment_mem ..).1).trans_le (native_payment_mem ..).2
   have best := (raw).sequentiallyRational_finish initial horizon scheduler a p admissible
     (fun j i => congrFun ((raw).restrict_decode_embedPolicy initial horizon scheduler i
       (a.strategy i)) _) net

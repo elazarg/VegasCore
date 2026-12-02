@@ -46,7 +46,12 @@ theorem zero_sender_excludes_selected_law (receiver : ℝ) (funded : 0 ≤ recei
 fail the uniform compiler requirement at a higher stake. -/
 example : ¬ UniformCompilerBudget (fun d => min d 1000) := by
   intro guarantee
-  have tooSmall := guarantee.five_eighths_le 2000 (by norm_num)
+  have tooSmall := guarantee.certified_le 2000 (by norm_num)
   norm_num at tooSmall
+
+/-- A one-per-mille discount also fails when applied uniformly. -/
+example : ¬ UniformCompilerBudget (fun d => (999 / 1000 : ℝ) * d) := by
+  rw [uniformCompilerFraction_iff]
+  norm_num
 
 end VegasTests.VenueDeposit

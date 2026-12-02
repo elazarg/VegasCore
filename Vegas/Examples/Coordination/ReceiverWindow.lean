@@ -56,9 +56,10 @@ gross payoff then depends only on his own final publication. -/
 theorem ReceiverWindow.continuation {n : Nat} {e : app.Execution}
     (window : ReceiverWindow (e.logs odd) (e.observe app odd))
     (atTurn : ((raw).protocol initial horizon scheduler).Trace (some ⟨n, some odd, e⟩))
+    {gross : app.ProtocolState → Player → ℝ} (opening : SenderOpeningPayoff gross)
     (deposit : Player → ℝ) (a : (model).BehavioralAssessment)
     (rational : a.IsSequentiallyRational (bound).wellFoundedHistories
-      (fun i h => TerminalAudit.utility (base) app.stateTraffic (audit) deposit h.state i))
+      (fun i h => TerminalAudit.utility gross app.stateTraffic (audit) deposit h.state i))
     (p : Player → app.Policy) (admitted : ∀ i, (raw).Admissible initial horizon scheduler i (p i))
     (sender : p even = (raw).decodeProfile initial horizon scheduler a.strategy even)
     (x : app.Action) (chosen : x ∈ (p odd (e.logs odd) (e.observe app odd)).support)
@@ -79,7 +80,7 @@ theorem ReceiverWindow.continuation {n : Nat} {e : app.Execution}
     (fun impossible => (by decide : odd ≠ even) impossible |>.elim)
   obtain ⟨legal⟩ := (raw).trace_respond initial horizon scheduler n e odd x atTurn
     (admitted odd c atTurn rfl x chosen)
-  have certified := CertifiedSender.continue deposit a rational p admitted
+  have certified := CertifiedSender.continue opening deposit a rational p admitted
     (fun past view _ => congrFun (congrFun sender past) view) 0 n _ final
     (by simpa only [Nat.zero_add] using legal) kept reached
   obtain ⟨later⟩ := (raw).trace_runRounds_of_admissible initial horizon scheduler p admitted

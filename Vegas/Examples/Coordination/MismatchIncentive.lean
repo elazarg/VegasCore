@@ -69,7 +69,8 @@ theorem preserving_requires_mismatch_mass (deposit : Player → ℝ) (funded : 0
       ∃ b : PublicationResult Bool,
         e.application.config.outputs (publicationEvent odd) = some b ∧
         gross e = publicationCash (.success true) b even := by
-    have sender := disclosed_sender_publishes true deposit a equilibrium.1 p admitted rfl e member
+    have sender := disclosed_sender_publishes true venueOpeningPayoff deposit a equilibrium.1 p
+      admitted rfl e member
     have path (k : Nat) (bounded : k ≤ horizon) (inside :
         e ∈ (app.roundsFrom initial scheduler (discloseAtFirst true p) k).support) :=
       app.raw_trace_roundsFrom initial horizon scheduler (discloseAtFirst true p) k bounded e inside

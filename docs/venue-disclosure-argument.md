@@ -75,7 +75,9 @@ The necessity theorem leaves open whether the endpoint 50 suffices. The
 existing uniform funding construction gives a sufficient deposit of 80.
 [Venue service](../Vegas/Examples/Coordination/Service.lean).
 
-The venue also gives a worst-case input for the [uniform compiler funding
-theorem](semantic-client-compiler.md#necessary-funding-for-the-compiler).
-At every positive certified deposit level $D$, a uniform compiler budget
-must allow at least $5D/8$ for the sender.
+Varying Alice's payoff and Bob's source mixing probability gives a family
+requiring at least $80(1-t)^2$ out of the certified 80. Ratios arbitrarily
+close to one suffice to rule out every uniform discount. The exact threshold
+for the original 50-to-80 example remains a separate question.
+[Rare-opera family](../Vegas/Examples/Coordination/RareOperaDeposit.lean) ·
+[Sharp compiler theorem](semantic-client-compiler.md#necessary-funding-for-the-compiler).

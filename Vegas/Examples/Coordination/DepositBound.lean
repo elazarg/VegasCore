@@ -2,7 +2,7 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import Vegas.Examples.Coordination.MismatchIncentive
+public import GameTheoryExtensions.Analysis.Protocol.SequentialFromNash
 public import Vegas.Examples.Coordination.ReceiverActivation
 public import Vegas.Examples.Coordination.ReceiverOptimality
 public import Vegas.Examples.Coordination.ForcedDisclosure
@@ -30,11 +30,13 @@ local notation "audit" => (countAudit rt) leaks OddsEvensRaw.evidenceService.sam
 
 /-- Every supported response to Alice's certified disclosure publishes opera
 under a sequential assessment with a nonnegative receiver deposit. -/
-theorem disclosure_induces_matching (deposit : Player → ℝ) (funded : 0 ≤ deposit odd)
+theorem disclosure_induces_matching
+    {gross : app.ProtocolState → Player → ℝ} (opening : SenderOpeningPayoff gross)
+    (receiver : ∀ s, gross s odd = base s odd) (deposit : Player → ℝ) (funded : 0 ≤ deposit odd)
     (a : (model).BehavioralAssessment)
     (equilibrium : a.IsSequentialEquilibrium (recall).decisionInformationAntichain
       (bound).wellFoundedHistories
-      (fun i h => TerminalAudit.utility (base) app.stateTraffic (audit) deposit h.state i))
+      (fun i h => TerminalAudit.utility gross app.stateTraffic (audit) deposit h.state i))
     (final : app.Execution) (run : final ∈ (app.roundsFrom initial scheduler
       (discloseAtFirst true ((raw).decodeProfile initial horizon scheduler a.strategy))
       horizon).support) :
@@ -96,13 +98,102 @@ theorem disclosure_induces_matching (deposit : Player → ℝ) (funded : 0 ≤ d
   have continued := disclosed_later p true 1993 (busy.respond app odd x) rememberedAfter
   dsimp only [p] at continued
   rw [continued] at later
-  apply window.optimal deposit funded a equilibrium.1 site _ _ seen hidden believed
+  apply window.optimal opening receiver deposit funded a equilibrium.1 site _ _ seen hidden believed
   change app.finished final ∈ (app.finish initial horizon scheduler p h.state).support
   rw [atH]
   dsimp only [p]
   apply (PMF.mem_support_map_iff ..).2
   refine ⟨final, (PMF.mem_support_bind_iff ..).2 ⟨busy.respond app odd x, ?_, later⟩, rfl⟩
   exact (PMF.mem_support_map_iff ..).2 ⟨x, plays, rfl⟩
+
+/-- For any publication table with positive sender survival and the venue
+receiver preferences, the disclosure secures the opera-match payoff. Its
+advantage over the selected source law must fit within the quarter audit. -/
+theorem certified_match_gain_le_charge
+    (cash : PublicationResult Bool → PublicationResult Bool → Player → ℝ)
+    (noPay : ∀ a b i, (if i then b else a) = .failure → cash a b i = 0)
+    (opening : SenderOpeningPayoff
+      (exclusionBase setup rt (fun _ => ()) (publicationUtility cash) (fun _ => 0) leaks))
+    (receiver : ∀ s, exclusionBase setup rt (fun _ => ()) (publicationUtility cash)
+      (fun _ => 0) leaks s odd = base s odd)
+    (intended : setup.intendedModel.BehavioralAssessment) (deposit : Player → ℝ)
+    (funded : ∀ i, 0 ≤ deposit i) (a : (model).BehavioralAssessment)
+    (equilibrium : a.IsSequentialEquilibrium (recall).decisionInformationAntichain
+      (bound).wellFoundedHistories (fun i h => TerminalAudit.utility
+        (exclusionBase setup rt (fun _ => ()) (publicationUtility cash) (fun _ => 0) leaks)
+        app.stateTraffic (audit) deposit h.state i))
+    (preserves : ((raw).run initial horizon scheduler a.strategy).map
+      (fun h => sourceReadout setup rt leaks h.state) =
+      (setup.intendedModel.runBehavioral intended.strategy (instructionCount program + 1)).map
+        (fun h => setup.protocolReadout h.state)) :
+    cash (.success true) (.success true) even -
+      expect (setup.intendedModel.runBehavioral intended.strategy (instructionCount program + 1))
+        (publicationReward cash · even) ≤ deposit even / 4 := by
+  classical
+  let := specification.finiteNature
+  let : Finite ((raw).protocol initial horizon scheduler).History := (raw).finite_history ..
+  let gross := exclusionBase setup rt (fun _ => ()) (publicationUtility cash) (fun _ => 0) leaks
+  let payoff := fun (h : ((raw).protocol initial horizon scheduler).History) i =>
+    TerminalAudit.utility gross app.stateTraffic (audit) deposit h.state i
+  have trunc := (a.isSequentialEquilibrium_iff_truncated_of_bounded (model)
+    (recall).decisionInformationAntichain (bound).wellFoundedHistories (bound)
+    (fun i h => payoff h i)).mp equilibrium
+  have nash := ((a.isSequentialEquilibriumFor_iff_nash_and_unreached (model) (recall)
+    (bound) payoff).mp trunc).2.1
+  let p := (raw).decodeProfile initial horizon scheduler a.strategy
+  let q := discloseAtFirst true p
+  let run := app.roundsFrom initial scheduler q horizon
+  let bill := fun s => TerminalAudit.charge app.stateTraffic (audit) s even
+  have admitted := (raw).decodeProfile_admissible initial horizon scheduler a.strategy
+  have update : Function.update p even (q even) = q := by
+    funext i past view
+    by_cases h : i = even
+    · subst i; rw [Function.update_self]
+    · simp [q, discloseAtFirst, h]
+  have physical : app.finish initial horizon scheduler (Function.update p even (q even)) none =
+      run.map app.finished := by
+    rw [update]
+    simp only [run, ReactiveApplication.finish, ReactiveApplication.roundsFrom, PMF.map_bind]
+  have compared := native_deviation_gain_le_audit wellFormed intended a.strategy
+    (audit) deposit 0 ((isNash_iff_isεNash_zero _ _).mp nash) preserves even (q even)
+    (disclose_admitted true p admitted even)
+  let mean := expect (setup.intendedModel.runBehavioral intended.strategy
+    (instructionCount program + 1)) (publicationReward cash · even)
+  let prior := expect ((raw).run initial horizon scheduler a.strategy) (fun h => bill h.state)
+  change expect (app.finish initial horizon scheduler (Function.update p even (q even)) none)
+    (fun s => gross s even) - mean ≤
+    (expect (app.finish initial horizon scheduler (Function.update p even (q even)) none) bill -
+      prior) * deposit even + 0 at compared
+  rw [physical, expect_map, expect_map, add_zero] at compared
+  have payment (e : app.Execution) (reached : e ∈ run.support) :
+      gross (app.finished e) even = cash (.success true) (.success true) even := by
+    dsimp only [run, q] at reached
+    have sender := disclosed_sender_publishes true opening deposit a equilibrium.1 p admitted rfl
+      e reached
+    dsimp only [p] at reached
+    have matched := disclosure_induces_matching opening receiver deposit (funded odd) a equilibrium
+      e reached
+    have trace (k : Nat) (bounded : k ≤ horizon)
+        (inside : e ∈ (app.roundsFrom initial scheduler (discloseAtFirst true
+          ((raw).decodeProfile initial horizon scheduler a.strategy)) k).support) :=
+      app.raw_trace_roundsFrom initial horizon scheduler _ k bounded e inside
+    obtain ⟨legal⟩ := trace horizon le_rfl reached
+    rw [Nat.sub_self] at legal
+    obtain ⟨x, y, first, second, paid⟩ := publication_settlement cash noPay _ legal ⟨rfl, rfl⟩
+    cases Option.some.inj (first.symm.trans sender)
+    cases Option.some.inj (second.symm.trans matched)
+    exact paid even
+  have paid : expect run (fun e => gross (app.finished e) even) =
+      cash (.success true) (.success true) even := by
+    rw [expect_congr_on_support payment, expect_constant]
+  have charged : expect run (fun e => bill (app.finished e)) = 1/4 := by
+    rw [expect_congr_on_support (fun e member => disclosure_terminal_charge true p e member),
+      expect_constant]
+  have nonnegative : 0 ≤ prior := expect_nonneg _ _ fun _ _ => (TerminalAudit.charge_mem_Icc ..).1
+  dsimp only [Function.comp_def] at compared
+  rw [paid, charged] at compared
+  change _ - mean ≤ _
+  nlinarith [mul_nonneg nonnegative (funded even)]
 
 /-- Any native raw sequential equilibrium with nonnegative nominal deposits
 that preserves the selected typed outcome law requires Alice to post at least
@@ -117,23 +208,12 @@ theorem sender_deposit_ge_of_preserving (deposit : Player → ℝ) (funded : ∀
       (setup.intendedModel.runBehavioral assessment.strategy (instructionCount program + 1)).map
         (fun h => setup.protocolReadout h.state)) :
     50 ≤ deposit even := by
-  let q := discloseAtFirst true ((raw).decodeProfile initial horizon scheduler a.strategy)
-  let run := app.roundsFrom initial scheduler q horizon
-  let contrary := {e : app.Execution |
-    e.application.config.outputs (publicationEvent odd) = some (.success false)}
-  have lower := preserving_requires_mismatch_mass deposit (funded even) a equilibrium preserves
-  have zero : run.toOuterMeasure contrary = 0 := by
-    apply (PMF.toOuterMeasure_apply_eq_zero_iff ..).2
-    apply Set.disjoint_left.mpr
-    intro e reached wrong
-    dsimp only [run, q] at reached
-    have right := disclosure_induces_matching deposit (funded odd) a equilibrium e reached
-    change e.application.config.outputs (publicationEvent odd) = some (.success false) at wrong
-    rw [right] at wrong
-    cases wrong
-  dsimp only [run, q, contrary] at zero
-  dsimp only at lower
-  rw [zero, ENNReal.toReal_zero] at lower
+  have gain := certified_match_gain_le_charge publicationCash publicationCash_default
+    venueOpeningPayoff (fun _ => rfl) assessment deposit funded a equilibrium preserves
+  have mean := intended_expected_payoff even
+  change expect _ (publicationReward publicationCash · even) = 7 / 2 at mean
+  rw [mean] at gain
+  change 16 - 7 / 2 ≤ deposit even / 4 at gain
   linarith
 
 end Vegas.Examples.CoordinationService

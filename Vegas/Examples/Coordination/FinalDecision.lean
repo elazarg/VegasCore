@@ -87,9 +87,10 @@ that misses Alice's last available opening. The conclusion covers information
 sets of zero assessment probability and every nominal deposit. -/
 theorem final_disclosure_choice {bit : Bool} {view : app.PlayerView}
     (opens : FinalOpening even (even, .prepared 0) bit view)
+    {gross : app.ProtocolState → Player → ℝ} (opening : SenderOpeningPayoff gross)
     (deposit : Player → ℝ) (assessment : (model).BehavioralAssessment)
     (rational : assessment.IsSequentiallyRational (bound).wellFoundedHistories
-      (fun i h => TerminalAudit.utility (base) app.stateTraffic (audit) deposit h.state i))
+      (fun i h => TerminalAudit.utility gross app.stateTraffic (audit) deposit h.state i))
     (site : (model).InformationSite even) (past : List app.PlayerEntry)
     (observed : site.1 = some (past, view)) (certified : bindingMessage bit ∈ app.outputs past)
     (choice : (model).Choice even site.1) (x : app.Action) (acts : choice.1 = some x)
@@ -108,7 +109,7 @@ theorem final_disclosure_choice {bit : Bool} {view : app.PlayerView}
     rw [observed]
     exact ⟨response, permitted, rfl⟩⟩
   let payoff := fun h : ((raw).protocol initial horizon scheduler).History =>
-    TerminalAudit.utility (base) app.stateTraffic (audit) deposit h.state even
+    TerminalAudit.utility gross app.stateTraffic (audit) deposit h.state even
   let charge := deposit even / 4
   have compare (action : (model).Choice even site.1) (physical : app.Action)
       (chosen : action.1 = some physical) (h : (model).InformationHistory even site.1)
@@ -116,14 +117,14 @@ theorem final_disclosure_choice {bit : Bool} {view : app.PlayerView}
       (played : final ∈ ((model).runBehavioralTerminalFrom (bound).wellFoundedHistories
         (Profile.update (sig := (model).behavioralSignature) assessment.strategy even
           ((assessment.strategy even).commit site.1 action)) h.1).support) :
-      (SendsOpening even candidate bit physical → 1 - charge ≤ payoff final) ∧
+      (SendsOpening even candidate bit physical → opening.floor - charge ≤ payoff final) ∧
       (¬ SendsOpening even candidate bit physical → payoff final = -charge) := by
     obtain ⟨c, state, terminal, kept, live⟩ :=
       opens.after_choice assessment.strategy site past observed action physical chosen h final
         played
     have trace := state ▸ (raw).toRawTrace initial horizon scheduler final.trace
     have billed := certified_binding_charge bit c trace (kept certified)
-    have amount : payoff final = base (some c) even - charge := by
+    have amount : payoff final = gross (some c) even - charge := by
       dsimp only [payoff, TerminalAudit.utility]
       rw [state, billed]
       dsimp only [charge]
@@ -131,16 +132,16 @@ theorem final_disclosure_choice {bit : Bool} {view : app.PlayerView}
     rw [amount]
     constructor
     · intro sends
-      exact sub_le_sub_right (positive_payment_of_active c trace terminal even (live.mpr sends)) _
+      exact sub_le_sub_right (opening.active c trace terminal (live.mpr sends)) _
     · intro loses
       have inactive := Classical.not_not.mp (fun alive => loses (live.mp alive))
-      rw [exclusionBase_of_defaulted setup rt (fun _ => ()) utility (fun _ => 0) leaks c even
+      rw [opening.defaulted c
         inactive, zero_sub]
   let gap : UniformContinuationGap assessment (bound).wellFoundedHistories payoff site choice := {
     alternative := (assessment.strategy even).commit site.1 good
-    lower := 1 - charge
+    lower := opening.floor - charge
     upper := -charge
-    strict := by linarith
+    strict := by linarith [opening.positive]
     choice_le := fun h final played => ((compare choice x acts h final played).2 misses).le
     alternative_ge := fun h final played =>
       (compare good response rfl h final played).1 ⟨material, rfl, rfl⟩ }

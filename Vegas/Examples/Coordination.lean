@@ -16,4 +16,6 @@ public import Vegas.Examples.Coordination.CertificateExposure
 public import Vegas.Examples.Coordination.ForcedDisclosure
 public import Vegas.Examples.Coordination.ReceiverActivation
 public import Vegas.Examples.Coordination.DepositBound
+public import Vegas.Examples.Coordination.RareOpera
+public import Vegas.Examples.Coordination.RareOperaDeposit
 public import Vegas.Examples.Coordination.CompilerBudget

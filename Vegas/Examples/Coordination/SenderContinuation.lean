@@ -93,9 +93,10 @@ theorem certifiedSender_before_receiver (bit : Bool) (c : app.Control)
 continuation keeps all final opening responses successful against every
 admissible receiver policy. -/
 theorem CertifiedSender.continue {bit : Bool}
+    {gross : app.ProtocolState → Player → ℝ} (opening : SenderOpeningPayoff gross)
     (deposit : Player → ℝ) (assessment : (model).BehavioralAssessment)
     (rational : assessment.IsSequentiallyRational (bound).wellFoundedHistories
-      (fun i h => TerminalAudit.utility (base) app.stateTraffic (audit) deposit h.state i))
+      (fun i h => TerminalAudit.utility gross app.stateTraffic (audit) deposit h.state i))
     (players : Player → app.Policy)
     (admitted : ∀ i, (raw).Admissible initial horizon scheduler i (players i))
     (follows : ∀ past view, bindingMessage bit ∈ app.outputs past →
@@ -119,16 +120,19 @@ theorem CertifiedSender.continue {bit : Bool}
   by_contra misses
   have opens : FinalOpening even candidate bit (e.observe app even) :=
     ⟨rfl, last.1, kept.associated, kept.authentic, last.2⟩
-  exact final_disclosure_choice opens deposit assessment rational site (e.logs even) seen kept.sent
+  exact final_disclosure_choice opens opening deposit assessment rational site (e.logs even) seen
+    kept.sent
     choice x acts misses positive
 
 /-- With any admissible receiver continuation, the certified initial deviation
 followed by Alice's sequentially rational strategy surely publishes the
 disclosed bit. This permits every nominal deposit and every receiver policy. -/
-theorem disclosed_sender_publishes (bit : Bool) (deposit : Player → ℝ)
+theorem disclosed_sender_publishes (bit : Bool)
+    {gross : app.ProtocolState → Player → ℝ} (opening : SenderOpeningPayoff gross)
+    (deposit : Player → ℝ)
     (assessment : (model).BehavioralAssessment)
     (rational : assessment.IsSequentiallyRational (bound).wellFoundedHistories
-      (fun i h => TerminalAudit.utility (base) app.stateTraffic (audit) deposit h.state i))
+      (fun i h => TerminalAudit.utility gross app.stateTraffic (audit) deposit h.state i))
     (p : Player → app.Policy) (admitted : ∀ who,
       (raw).Admissible initial horizon scheduler who (p who))
     (sender : p even = (raw).decodeProfile initial horizon scheduler assessment.strategy even)
@@ -173,7 +177,7 @@ theorem disclosed_sender_publishes (bit : Bool) (deposit : Player → ℝ)
     intro past view certified
     have nonempty : past ≠ [] := by rintro rfl; cases certified
     simp [players, discloseAtFirst, nonempty, sender]
-  have kept := CertifiedSender.continue deposit assessment rational players covered follows
+  have kept := CertifiedSender.continue opening deposit assessment rational players covered follows
     0 2129 before final legal start (by
       dsimp only [players]
       exact rest)

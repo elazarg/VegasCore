@@ -270,19 +270,29 @@ audit payment covers its entire gross gain.
 For a uniform guarantee, let $B(D)$ cap a player's actual deposit whenever its
 input specification certifies a sufficient deposit $D$. Clients, assessments,
 and actual deposits may depend on the entire input and the chosen source
-equilibrium. Every such guarantee satisfies $B(D) \ge 5D/8$ for **each**
-$D>0$. No fixed finite cap suffices across games with unrestricted payoff
-scales. The existing compiler attains $B(D)=D$. These bounds leave open the
-optimal uniform fraction between $5/8$ and $1$.
-[Uniform bounds](../Vegas/Examples/Coordination/CompilerBudget.lean).
+equilibrium. Such a budget works **if and only if** $B(D) \ge D$ at every
+$D\ge0$. In particular, the optimal uniform fraction is **1**, attained by
+the existing compiler. A single discount at a positive price level already
+breaks the guarantee. [Exact budget characterization](../Vegas/Examples/Coordination/CompilerBudget.lean).
 
-The lower bound lifts any input with a necessary deposit through a positive
-change of payoff units. Both the source assessment and the native incentive
-comparisons transport, including the exit payoff and audit payment. The
-[venue input](venue-disclosure-argument.md) supplies a witness requiring 50
-out of 80. Scaling by $D/80$ puts the witness at any specified positive $D$.
-The pointwise conclusion needs no regularity or monotonicity of $B$.
-[Scaling and obstruction transport](../Vegas/Game/CompilerDeposit.lean).
+For the lower bound, fix $0<t<1$. Alice receives 20 if Bob publishes opera,
+and $20t$ if he publishes the other venue, provided she publishes successfully.
+Bob retains his original venue preferences. The selected source equilibrium
+is fully mixed. Alice's mixture makes Bob indifferent, and Bob chooses opera
+with probability $t$, giving Alice $20t(2-t)$ in expectation.
+[Source games and funding certificates](../Vegas/Examples/Coordination/RareOpera.lean).
+
+After a certified opera disclosure, Alice strictly prefers opening to default
+even at the lowest surviving payoff $20t$. Bob observes the certificate and
+strictly prefers matching. The deviation therefore earns Alice 20 before the
+quarter audit. Root optimality gives $20-d_A/4\le20t(2-t)$, hence
+$d_A\ge80(1-t)^2$. The certified deposit is 80 for every $t$. Rescaling the
+payoffs by $D/80$ gives the same ratio at any prescribed $D>0$. Taking $t$
+arbitrarily small forces $B(D)\ge D$ at that particular price, without a
+continuity assumption on $B$. The positive gap used to prove opening holds
+for each member of the family.
+[Native lower bound](../Vegas/Examples/Coordination/RareOperaDeposit.lean) ·
+[Scaling of compiler inputs](../Vegas/Game/CompilerDeposit.lean).
 
 ## Ledger observation scope
 
