@@ -135,72 +135,34 @@ structure PeriodInvariant (assessment : setup.intendedModel.BehavioralAssessment
   quiet : (∀ event, control.execution.application.config.cut.Ready event →
     ∀ sender, setup.informationGraph.actor? event = some sender → sender = who) → unsettled = 1
 
-/-- The period invariant transfers to a state with the same inputs and
-configuration whose contract state keeps every fixed meaning. -/
+/-- The period invariant transfers across an unchanged configuration and
+foreign-input membership when fixed candidate meanings are preserved. -/
 theorem PeriodInvariant.transport {assessment : setup.intendedModel.BehavioralAssessment}
     {who : Player} {control next : (application setup timeouts leaks).Control} {unsettled : ℝ}
     (invariant : PeriodInvariant setup timeouts assessment who control unsettled)
-    (inputs : next.execution.network.inputs = control.execution.network.inputs)
+    (inputs : ∀ message, message.sender ≠ who →
+      (message ∈ next.execution.network.inputs ↔ message ∈ control.execution.network.inputs))
     (config : next.execution.application.config = control.execution.application.config)
     (kept : KeepsFixedCandidates control.execution.application next.execution.application) :
     PeriodInvariant setup timeouts assessment who next unsettled where
-  named message member := by
-    rw [inputs] at member
+  named message member other := by
     rw [config]
-    exact invariant.named message member
-  unique first firstMember second secondMember := by
-    rw [inputs] at firstMember secondMember
-    exact invariant.unique first firstMember second secondMember
+    exact invariant.named message ((inputs message other).mp member) other
+  unique first firstMember second secondMember other same :=
+    invariant.unique first ((inputs first other).mp firstMember) second
+      ((inputs second (same ▸ other)).mp secondMember) other same
   settled event ready sender acts other := by
     rw [config] at ready
     rcases invariant.settled event ready sender acts other with ⟨one, none⟩ |
-      ⟨message, member,
-        sent, named, content⟩
-    · exact Or.inl ⟨one, fun message member => by rw [inputs] at member; exact none message member⟩
-    · obtain ⟨state, keep, fixed, eq⟩ := content
-      refine Or.inr ⟨message, by rw [inputs]; exact member, sent, named, state,
+      ⟨message, member, sent, named, state, keep, fixed, eq⟩
+    · exact Or.inl ⟨one, fun message member sent =>
+        none message ((inputs message (sent ▸ other)).mp member) sent⟩
+    · refine Or.inr ⟨message, (inputs message (sent ▸ other)).mpr member, sent, named, state,
         keepsFixedCandidates_trans keep kept, fixed, ?_⟩
       rw [config]
       exact eq
   quiet only := invariant.quiet fun event ready => only
     event (by rw [config]; exact ready)
-
-/-- The period invariant survives an emission of `who` itself. -/
-theorem PeriodInvariant.emitOwn {assessment : setup.intendedModel.BehavioralAssessment}
-    {who : Player} {control next : (application setup timeouts leaks).Control} {unsettled : ℝ}
-    (invariant : PeriodInvariant setup timeouts assessment who control unsettled)
-    (envelope : Message Player (application setup timeouts leaks).Payload) (own : envelope.sender =
-      who)
-    (inputs : next.execution.network.inputs = control.execution.network.inputs ++ [envelope])
-    (config : next.execution.application.config = control.execution.application.config)
-    (kept : KeepsFixedCandidates control.execution.application next.execution.application) :
-    PeriodInvariant setup timeouts assessment who next unsettled := by
-  have old : ∀ message ∈ next.execution.network.inputs, message.sender ≠ who →
-      message ∈ control.execution.network.inputs := fun message member other => by
-    rw [inputs, List.mem_append, List.mem_singleton] at member
-    rcases member with present | rfl
-    · exact present
-    · exact (other own).elim
-  refine ⟨fun message member other => ?_, fun first firstMember second secondMember other
-      same => ?_, fun event ready sender acts different => ?_, fun only => ?_⟩
-  · rw [config]
-    exact invariant.named message (old message member other) other
-  · exact invariant.unique first (old first firstMember other) second
-      (old second secondMember (same ▸ other)) other same
-  · rw [config] at ready
-    rcases invariant.settled event ready sender acts different with ⟨one,
-      none⟩ |
-        ⟨message, member, sent, named, content⟩
-    · refine Or.inl ⟨one, fun message member from_ => ?_⟩
-      exact none message (old message member (from_ ▸ different)) from_
-    · obtain ⟨state, keep, fixed, eq⟩ := content
-      refine Or.inr ⟨message, by rw [inputs]; exact List.mem_append_left _ member, sent, named,
-        state, keepsFixedCandidates_trans keep kept, fixed, ?_⟩
-      rw [config]
-      exact eq
-  · exact invariant.quiet fun event ready => only event (by
-      rw [config]
-      exact ready)
 
 variable [Fintype Player] {bounds : MessageBounds setup.informationGraph} {horizon : Nat}
   {scheduler : (application setup timeouts leaks).Scheduler}
@@ -282,54 +244,25 @@ theorem periodInvariant (assessment : setup.intendedModel.BehavioralAssessment) 
                     localLegal.2
               have configEq := ((reactive_respond_application timeouts) leaks
                 current.execution actor response).1
+              simp only [unsettledContent, unsettledStep, acting, picked, Option.getD_some]
               rcases response with ⟨transmission⟩
               cases transmission with
               | none =>
-                  have stepEq : unsettledStep setup timeouts leaks assessment who
-                      (unsettledContent setup timeouts leaks bounds horizon scheduler assessment
-                        who prior)
-                      (some current) joint (some { current with
-                        actor := none
-                        execution := current.execution.respond (application setup timeouts leaks)
-                          actor
-                          ((joint actor).getD ⟨none⟩) }) =
-                      unsettledContent setup timeouts leaks bounds horizon scheduler assessment who
-                        prior := by
-                    simp only [unsettledStep, acting, picked, Option.getD_some, contentFactor]
-                    split_ifs <;> ring
-                  change PeriodInvariant setup timeouts assessment who _ (unsettledStep setup
-                    timeouts leaks
-                    assessment who _ (some current) joint _)
-                  rw [stepEq]
-                  exact earlier.transport rfl configEq keep
+                  simp only [contentFactor, mul_one, ite_self]
+                  exact earlier.transport (fun _ _ => Iff.rfl) configEq keep
               | some material =>
+                  let envelope : Message Player (application setup timeouts leaks).Payload :=
+                    sentEnvelope timeouts leaks current.execution actor material
                   have inputsEq : (current.execution.respond (application setup timeouts leaks)
-                    actor
-                      ⟨some material⟩).network.inputs = current.execution.network.inputs ++
-                        [⟨(actor, current.execution.network.nextSerial actor),
-                          (application setup timeouts leaks).packet ((application setup timeouts
-                            leaks).submit
-                            current.execution.application actor material) actor
-                            (current.execution.network.known actor) material⟩] := rfl
+                      actor ⟨some material⟩).network.inputs =
+                      current.execution.network.inputs ++ [envelope] := rfl
                   by_cases own : actor = who
                   · subst own
-                    have stepEq : unsettledStep setup timeouts leaks assessment actor
-                        (unsettledContent setup timeouts leaks bounds horizon scheduler assessment
-                          actor
-                          prior) (some current) joint (some { current with
-                          actor := none
-                          execution := current.execution.respond (application setup timeouts leaks)
-                            actor
-                            ((joint actor).getD ⟨none⟩) }) =
-                        unsettledContent setup timeouts leaks bounds horizon scheduler assessment
-                          actor
-                          prior := by
-                      simp only [unsettledStep, acting, ↓reduceIte]
-                    change PeriodInvariant setup timeouts assessment actor _ (unsettledStep setup
-                      timeouts leaks
-                      assessment actor _ (some current) joint _)
-                    rw [stepEq]
-                    exact earlier.emitOwn _ rfl inputsEq configEq keep
+                    simp only [↓reduceIte]
+                    refine earlier.transport ?_ configEq keep
+                    intro message other
+                    rw [inputsEq, List.mem_append, List.mem_singleton]
+                    exact or_iff_left (fun same => other (congrArg Message.sender same))
                   · obtain ⟨event, ready, named, acts⟩ :=
                       onePacket_named_of_forcedObserver (timeouts := timeouts) bounds
                         horizon scheduler who prior forcedBefore actor own member
@@ -340,29 +273,7 @@ theorem periodInvariant (assessment : setup.intendedModel.BehavioralAssessment) 
                     rcases earlier.settled event ready actor acts own with
                       ⟨one, nothing⟩ |
                         ⟨message, present, sender, messageNamed, _⟩
-                    · have stepEq : unsettledStep setup timeouts leaks assessment who
-                          (unsettledContent setup timeouts leaks bounds horizon scheduler
-                            assessment who
-                            prior) (some current) joint (some { current with
-                            actor := none
-                            execution := current.execution.respond (application setup timeouts
-                              leaks)
-                              actor ((joint actor).getD ⟨none⟩) }) =
-                          contentFactor setup timeouts leaks assessment actor current.execution
-                            (current.execution.respond (application setup timeouts leaks) actor
-                              ⟨some material⟩) ⟨some material⟩ := by
-                        simp only [unsettledStep, acting, own, ↓reduceIte, picked,
-                          Option.getD_some, one, one_mul]
-                      change PeriodInvariant setup timeouts assessment who _ (unsettledStep setup
-                        timeouts leaks
-                        assessment who _ (some current) joint _)
-                      rw [stepEq]
-                      set envelope : Message Player (application setup timeouts leaks).Payload :=
-                        ⟨(actor, current.execution.network.nextSerial actor),
-                          (application setup timeouts leaks).packet ((application setup timeouts
-                            leaks).submit
-                            current.execution.application actor material) actor
-                            (current.execution.network.known actor) material⟩ with envelopeEq
+                    · simp only [ite_eq_right own, one, one_mul]
                       have envelopeCall : envelope.payload.call = material.call.packet := rfl
                       have envelopeSender : envelope.sender = actor := rfl
                       have envelopeNamed : envelope.payload.call.event? setup.informationGraph =
@@ -471,18 +382,9 @@ theorem periodInvariant (assessment : setup.intendedModel.BehavioralAssessment) 
                 have dropped : control.execution.application.config.history.drop
                     current.execution.application.config.history.length = [] := by
                   rw [same, List.drop_length]
-                have stepEq : unsettledStep setup timeouts leaks assessment who
-                    (unsettledContent setup timeouts leaks bounds horizon scheduler assessment
-                      who prior)
-                    (some current) joint (some control) =
-                    unsettledContent setup timeouts leaks bounds horizon scheduler assessment who
-                      prior := by
-                  simp only [unsettledStep, acting, dropped, List.any_nil, Bool.false_eq_true,
-                    ↓reduceIte]
-                change PeriodInvariant setup timeouts assessment who _ (unsettledStep setup timeouts
-                  leaks assessment who _ (some current) joint _)
-                rw [stepEq]
-                exact earlier.transport inputsEq same keep
+                simp only [unsettledContent, unsettledStep, acting, dropped, List.any_nil,
+                  Bool.false_eq_true, ↓reduceIte]
+                exact earlier.transport (fun _ _ => by rw [inputsEq]) same keep
               · obtain ⟨event, ready, action, member⟩ := moved
                 obtain ⟨value, _, historyEq⟩ :=
                   current.execution.application.config.step_completion event ready action
@@ -513,17 +415,11 @@ theorem periodInvariant (assessment : setup.intendedModel.BehavioralAssessment) 
                 change PeriodInvariant setup timeouts assessment who _ (unsettledStep setup timeouts
                   leaks assessment who _ (some current) joint _)
                 rw [one]
-                have completedMono : middle.cut.completed ⊆
-                    control.execution.application.config.cut.completed := by
-                  intro event completed
-                  apply (control.execution.application.config.history_exact event).mp
-                  rw [← kept, List.map_append]
-                  exact List.mem_append_left _ ((middle.history_exact event).mpr completed)
                 have completedNow : ∀ x, x ∈ current.execution.application.config.cut.completed ∨
                     current.execution.application.config.cut.Ready x →
                     x ∈ control.execution.application.config.cut.completed := by
                   intro x status
-                  apply completedMono
+                  apply EventGraph.Config.Step.path_completed_mono rest
                   rw [current.execution.application.config.step_cut event ready action _ member,
                     EventOrder.Cut.mem_complete]
                   rcases status with done | otherReady
