@@ -101,6 +101,7 @@ theorem certificate_firstActivation_lateOwnerShape
     LateUnsent setup timeouts leaks who event execution.application.config
       (execution.logs who ++ [respondEntry timeouts leaks execution who response])
       (some ⟨laterRemaining, some who, reached⟩))
+  unfold LateOwnerChoiceLaw
   rw [Profile.update_same]
   -- The later recall is longer than the site's, so the decision is not the site's.
   have notSite : (some (reached.logs who, reached.observe (application setup timeouts leaks) who) :
@@ -169,6 +170,7 @@ theorem certificate_firstActivation_lateOwnerShapeFrom
   intro later laterRemaining reached state holds sameView extended
   by_cases sameRecall : reached.logs who = execution.logs who
   · -- The site itself: the installed late option or silence.
+    unfold LateOwnerChoiceLaw
     rw [Profile.update_same]
     have same : (some (reached.logs who, reached.observe (application setup timeouts leaks) who) :
         (application setup timeouts leaks).Info) = site.1 := by

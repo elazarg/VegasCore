@@ -103,32 +103,11 @@ theorem lateBinding_badMass
     intro stop
     simp only [bad, lateBadStop]
     split <;> norm_num
-  have committed : ∀ (history : (menu.protocol (initialDistribution setup) horizon
-    scheduler).History)
-      (later : Nat) (reached : (application setup timeouts leaks).Execution),
-      history.state = some ⟨later, some who, reached⟩ →
-      LateUnsent setup timeouts leaks who event execution.application.config (execution.logs who)
-        history.state →
-      (reached.logs who = execution.logs who →
-        reached.observe (application setup timeouts leaks) who =
-          execution.observe (application setup timeouts leaks) who) →
-      (reached.logs who ≠ execution.logs who → ∃ response,
-        execution.logs who ++ [respondEntry timeouts leaks execution who response] <+:
-          reached.logs who) →
-      ∀ slot < bounds.candidateCount,
-        countPermits ((application setup timeouts leaks).outputs (reached.logs who))
-          (slotEnvelope setup timeouts leaks who (reached.logs who)
-            (reached.observe (application setup timeouts leaks) who) event slot) = true →
-        ∃ factor : ℝ, ∀ choice ∈ (asIfHonestProfile setup timeouts leaks assessment who
-            (some (reached.logs who, reached.observe (application setup timeouts leaks)
-              who))).support,
-          ∀ next : (menu.protocol (initialDistribution setup) horizon scheduler).History,
-            next.state = some ⟨later, none, reached.respond (application setup timeouts leaks) who
-              (slotResponse setup timeouts leaks who (reached.logs who)
-                (reached.observe (application setup timeouts leaks) who) event slot choice)⟩ →
-            |expect (model.runBehavioralUntil certificate installed
-                (LateStopped setup timeouts leaks bounds horizon scheduler rank) next) bad -
-              factor * (fun _ : Option (OwnAction Player L) => (0 : ℝ)) choice| ≤ 0 := by
+  have committed : LateSlotContinuationFactors setup timeouts leaks bounds horizon scheduler
+      assessment who event execution
+      (fun next => expect (model.runBehavioralUntil certificate installed
+        (LateStopped setup timeouts leaks bounds horizon scheduler rank) next) bad)
+      (fun _ => 0) 0 := by
     intro history later reached state holds _ _ slot below permitted
     have sameConfig : reached.application.config = execution.application.config := by
       have unsent := holds
@@ -191,6 +170,7 @@ theorem lateBinding_badMass
         rw [ite_eq_left ⟨targetIntended, (freshIff final).mpr notFailed⟩ ..] at pointEq
         rw [pointEq] at pointNone
         cases pointNone
+    dsimp only
     rw [expect_congr_on_support (g := fun _ => 0) zero, expect_constant]
     simp
   have main := lateBinding_exitBound (timeouts := timeouts) covers capacity assessment positive

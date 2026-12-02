@@ -249,37 +249,15 @@ theorem lateBinding_successFree
     {fresh : (application setup timeouts leaks).Control → Prop}
     (freshIff : ∀ control, fresh control ↔
       ¬ StoreEventFailed control.execution.application.config.store event) :
-    ∀ (history : ((bounds.onePacketMenu timeouts leaks).protocol
-        (initialDistribution setup) horizon scheduler).History) (later : Nat)
-        (reached : (application setup timeouts leaks).Execution),
-      history.state = some ⟨later, some who, reached⟩ →
-      LateUnsent setup timeouts leaks who event execution.application.config (execution.logs who)
-        history.state →
-      (reached.logs who = execution.logs who →
-        reached.observe (application setup timeouts leaks) who =
-          execution.observe (application setup timeouts leaks) who) →
-      (reached.logs who ≠ execution.logs who → ∃ response,
-        execution.logs who ++ [respondEntry timeouts leaks execution who response] <+:
-          reached.logs who) →
-      ∀ slot < bounds.candidateCount,
-        countPermits ((application setup timeouts leaks).outputs (reached.logs who))
-          (slotEnvelope setup timeouts leaks who (reached.logs who)
-            (reached.observe (application setup timeouts leaks) who) event slot) = true →
-        ∃ factor : ℝ, ∀ choice ∈ (asIfHonestProfile setup timeouts leaks assessment who
-            (some (reached.logs who, reached.observe (application setup timeouts leaks)
-              who))).support,
-          ∀ next : ((bounds.onePacketMenu timeouts leaks).protocol (initialDistribution setup)
-              horizon scheduler).History,
-            next.state = some ⟨later, none, reached.respond (application setup timeouts leaks) who
-              (slotResponse setup timeouts leaks who (reached.logs who)
-                (reached.observe (application setup timeouts leaks) who) event slot choice)⟩ →
-            |expect ((onePacketModel setup timeouts leaks bounds (initialDistribution setup) horizon
-                scheduler).runBehavioralUntil
-                ((bounds.onePacketMenu timeouts leaks).bounded (initialDistribution setup) horizon
-                  scheduler).wellFoundedHistories installed
-                (LateStopped setup timeouts leaks bounds horizon scheduler rank) next)
-                (completionIndicator setup timeouts leaks bounds horizon scheduler rank fresh) -
-              factor| ≤ (2 * horizon + 1 : ℕ) * δ := by
+    LateSlotContinuationFactors setup timeouts leaks bounds horizon scheduler
+      assessment who event execution
+      (fun next => expect ((onePacketModel setup timeouts leaks bounds (initialDistribution setup)
+          horizon scheduler).runBehavioralUntil
+          ((bounds.onePacketMenu timeouts leaks).bounded (initialDistribution setup) horizon
+            scheduler).wellFoundedHistories installed
+          (LateStopped setup timeouts leaks bounds horizon scheduler rank) next)
+        (completionIndicator setup timeouts leaks bounds horizon scheduler rank fresh))
+      (fun _ => 1) ((2 * horizon + 1 : ℕ) * δ) := by
   intro history later reached state holds sameView extended slot below permitted
   let menu := bounds.onePacketMenu timeouts leaks
   let model := menu.information (initialDistribution setup) horizon scheduler
@@ -481,7 +459,8 @@ theorem lateBinding_successFree
     option next
     keptNext
   rw [imageNext, ← failedEq, ← samePlay] at lumped
-  rw [massEq]
+  dsimp only
+  rw [massEq, mul_one]
   calc _ = |expect ((fun law => law.bind (lumping.kernel key option))^[2 *
     horizon + 1]
         (PMF.pure (imageOfBinding committed))) (lumping.failure key) -
@@ -546,43 +525,19 @@ theorem certificate_lateSuccessFree (sequence : ℕ → setup.intendedModel.Beha
       final.execution.application.config = execution.application.config →
       event ∈ final.execution.application.config.cut.completed)
     (intendedPoint : ProtocolState.Intended setup.program point) :
-    ∀ (later : ((bounds.onePacketMenu timeouts leaks).protocol
-        (initialDistribution setup) horizon scheduler).History) (laterRemaining : Nat)
-        (reached : (application setup timeouts leaks).Execution),
-      later.state = some ⟨laterRemaining, some who, reached⟩ →
-      LateUnsent setup timeouts leaks who event execution.application.config (execution.logs who)
-        later.state →
-      (reached.logs who = execution.logs who →
-        reached.observe (application setup timeouts leaks) who =
-          execution.observe (application setup timeouts leaks) who) →
-      (reached.logs who ≠ execution.logs who → ∃ response,
-        execution.logs who ++ [respondEntry timeouts leaks execution who response] <+:
-          reached.logs who) →
-      ∀ slot < bounds.candidateCount,
-        countPermits ((application setup timeouts leaks).outputs (reached.logs who))
-          (slotEnvelope setup timeouts leaks who (reached.logs who)
-            (reached.observe (application setup timeouts leaks) who) event slot) = true →
-        ∃ factor : ℝ, ∀ choice ∈ (asIfHonestProfile setup timeouts leaks (sequence n) who
-            (some (reached.logs who, reached.observe (application setup timeouts leaks)
-              who))).support,
-          ∀ next : ((bounds.onePacketMenu timeouts leaks).protocol (initialDistribution setup)
-              horizon scheduler).History,
-            next.state = some ⟨laterRemaining, none, reached.respond (application setup timeouts
-              leaks)
-              who (slotResponse setup timeouts leaks who (reached.logs who)
-                (reached.observe (application setup timeouts leaks) who) event slot choice)⟩ →
-            |expect ((onePacketN).runBehavioralUntil
-                ((bounds.onePacketMenu timeouts leaks).bounded (initialDistribution setup) horizon
-                  scheduler).wellFoundedHistories
-                (Profile.update (sig := (onePacketN).behavioralSignature)
-                  (targetSequence n).strategy who
-                  (((targetSequence n).strategy who).withLaw site.1 law))
-                (LateStopped setup timeouts leaks bounds horizon scheduler (siteRank (timeouts :=
-                  timeouts) site.1)) next)
-                (completionIndicator setup timeouts leaks bounds horizon scheduler (siteRank
-                  (timeouts := timeouts) site.1)
-                  (siteFresh (timeouts := timeouts) who site.1)) - factor| ≤
-              (2 * horizon + 1 : ℕ) * (scale n ^ 3 + scale n ^ 3) := by
+    LateSlotContinuationFactors setup timeouts leaks bounds horizon scheduler
+      (sequence n) who event execution
+      (fun next => expect ((onePacketN).runBehavioralUntil
+          ((bounds.onePacketMenu timeouts leaks).bounded (initialDistribution setup) horizon
+            scheduler).wellFoundedHistories
+          (Profile.update (sig := (onePacketN).behavioralSignature)
+            (targetSequence n).strategy who
+            (((targetSequence n).strategy who).withLaw site.1 law))
+          (LateStopped setup timeouts leaks bounds horizon scheduler
+            (siteRank (timeouts := timeouts) site.1)) next)
+        (completionIndicator setup timeouts leaks bounds horizon scheduler
+          (siteRank (timeouts := timeouts) site.1) (siteFresh (timeouts := timeouts) who site.1)))
+      (fun _ => 1) ((2 * horizon + 1 : ℕ) * (scale n ^ 3 + scale n ^ 3)) := by
   have rawTrace : ((application setup timeouts leaks).protocol (initialDistribution setup) horizon
     scheduler).Trace
       (some ⟨remaining, some who, execution⟩) :=
