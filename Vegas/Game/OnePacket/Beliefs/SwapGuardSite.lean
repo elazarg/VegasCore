@@ -145,6 +145,58 @@ theorem bindingCellsAgree_of_replay (wellFormed : setup.WellFormed)
     exact revealedCellsAgree_of_observe wellFormed firstState secondState who sameView
       (decodedPoint_revealedInto decoded completed outputEq codeEq)
 
+/-- At the end of a native trace, allowed inputs and agreement on the
+commitments read by ready or completed reveals establish the swap guard. -/
+theorem swapGuardState_of_allowed_inputs
+    {control : (application setup timeouts leaks).Control}
+    (trace : (onePacketProtocol setup timeouts leaks bounds horizon scheduler).Trace (some control))
+    (allowed : control.execution.application.config.inputs ∈
+      swapAllowed (HiddenSwap.ofPairs (betweenPairs publicAgree succeed)
+        (betweenHandlePairs setup p q control.execution.application.accepted)))
+    (agree : ∀ event, (control.execution.application.config.cut.Ready event ∨
+        event ∈ control.execution.application.config.cut.completed) →
+      ∀ owner payload binding checks outputEq codeEq,
+        nodeView setup.informationGraph event = .resolve owner payload binding checks outputEq
+          codeEq →
+          ProtocolState.cell? setup.program p (fieldCell setup binding.field).1
+              (.commitment owner payload) =
+            ProtocolState.cell? setup.program q (fieldCell setup binding.field).1
+              (.commitment owner payload))
+    {table : AcceptedHandles setup.informationGraph}
+    (tableEq : control.execution.application.accepted = table) :
+    SwapGuardState setup timeouts (HiddenSwap.ofPairs (betweenPairs publicAgree succeed)
+        (betweenHandlePairs setup p q table))
+      (swapAllowed (HiddenSwap.ofPairs (betweenPairs publicAgree succeed)
+        (betweenHandlePairs setup p q table))) (some control) := by
+  subst tableEq
+  have injective := acceptedInjective_of_trace (timeouts := timeouts) bounds trace
+  refine ⟨allowed, fun event candidate accepted =>
+    bindCompatible_betweenHandlePairs injective accepted, fun event active =>
+    revealFixed_between injective _ (fun _ _ held => held) event (agree event active),
+    fun player recalled member submission sent => ?_, HiddenSwap.expired_ofPairs _ _ _⟩
+  cases owned : submission.evidence with
+  | none | forward => trivial
+  | owned fact =>
+      change EventGraph.pairSwap (betweenHandlePairs setup p q
+        control.execution.application.accepted fact.handle) fact.raw = fact.raw
+      obtain ⟨event, owner, payload, binding, checks, outputEq, codeEq, view, active,
+        onlyField⟩ := certificate_field (timeouts := timeouts) bounds trace player recalled member
+          submission sent
+          fact owned
+      by_cases found : ∃ field, control.execution.application.accepted field =
+          some fact.handle
+      · obtain ⟨field, accepted⟩ := found
+        cases onlyField field accepted
+        obtain ⟨name, _, _, cell⟩ := fieldCell_resolveBinding outputEq codeEq
+        have same := agree event active owner payload binding checks outputEq codeEq view
+        rw [cell] at same
+        rw [betweenHandlePairs_of_accepted injective accepted, cell,
+          commitmentRawPair_eq_none_of_agree same]
+        rfl
+      · unfold betweenHandlePairs
+        simp only [found, ↓reduceDIte]
+        rfl
+
 /-- **The swap guard at the end of a replayed history.** Along a native history
 replaying an intended history that ends at `p`, the swap between `p` and a point
 `q` that `who` observes alike, at the table of handles accepted at the end, is
@@ -169,42 +221,16 @@ theorem swapGuardState_of_replay (wellFormed : setup.WellFormed)
         (betweenHandlePairs setup p q table))
       (swapAllowed (HiddenSwap.ofPairs (betweenPairs publicAgree succeed)
         (betweenHandlePairs setup p q table))) (some control) := by
-  subst tableEq
-  have injective := acceptedInjective_of_trace (timeouts := timeouts) bounds trace
-  have agree := fun event active owner payload binding checks outputEq codeEq view =>
-    bindingCellsAgree_of_replay (timeouts := timeouts) (event := event) (owner := owner) (payload :=
-      payload)
-      (binding := binding) (checks := checks) (outputEq := outputEq) (codeEq := codeEq)
-      wellFormed firstState secondState who sameView trace replayed readyOwn active view
-  refine ⟨?_, fun event candidate accepted =>
-    bindCompatible_betweenHandlePairs injective accepted, fun event active =>
-    revealFixed_between injective _ (fun _ _ held => held) event (agree event active),
-    fun player recalled member submission sent => ?_, HiddenSwap.expired_ofPairs _ _ _⟩
+  refine swapGuardState_of_allowed_inputs (timeouts := timeouts) trace ?_ ?_ tableEq
   · exact inputs_mem_swapAllowed (timeouts := timeouts) firstState secondState _
-      (initialHandlesCompatible_betweenHandlePairs injective
+      (initialHandlesCompatible_betweenHandlePairs
+        (acceptedInjective_of_trace (timeouts := timeouts) bounds trace)
         (fun _ _ _ layoutEq => accepted_initial_of_trace (timeouts := timeouts) trace layoutEq))
       trace replayed
-  · cases owned : submission.evidence with
-    | none | forward => trivial
-    | owned fact =>
-        change EventGraph.pairSwap (betweenHandlePairs setup p q
-          control.execution.application.accepted fact.handle) fact.raw = fact.raw
-        obtain ⟨event, owner, payload, binding, checks, outputEq, codeEq, view, active,
-          onlyField⟩ := certificate_field (timeouts := timeouts) bounds trace player recalled member
-            submission sent
-            fact owned
-        by_cases found : ∃ field, control.execution.application.accepted field =
-            some fact.handle
-        · obtain ⟨field, accepted⟩ := found
-          cases onlyField field accepted
-          obtain ⟨name, _, _, cell⟩ := fieldCell_resolveBinding outputEq codeEq
-          have same := agree event active owner payload binding checks outputEq codeEq view
-          rw [cell] at same
-          rw [betweenHandlePairs_of_accepted injective accepted, cell,
-            commitmentRawPair_eq_none_of_agree same]
-          rfl
-        · unfold betweenHandlePairs
-          simp only [found, ↓reduceDIte]
-          rfl
+  · intro event active owner payload binding checks outputEq codeEq view
+    exact bindingCellsAgree_of_replay (timeouts := timeouts) (event := event) (owner := owner)
+      (payload := payload) (binding := binding) (checks := checks) (outputEq := outputEq)
+      (codeEq := codeEq) wellFormed firstState secondState who sameView trace replayed readyOwn
+      active view
 
 end Vegas

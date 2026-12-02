@@ -222,6 +222,33 @@ theorem replay_initialCellsAt {state}
             exact ⟨next, nextEq.symm, initialCellsAt_step nextReached found⟩
           · cases advanced
 
+omit [Fintype Player] in
+/-- A swap between the cells of two supported draws carries the initial inputs
+of the first draw to allowed inputs. -/
+theorem inputs_mem_swapAllowed_of_cells
+    {p q : ProtocolState setup.program} {initial other : State L setup.context}
+    (member : initial ∈ setup.initialDistribution.support)
+    (otherMember : other ∈ setup.initialDistribution.support)
+    (found : InitialCellsAt initial p) (otherFound : InitialCellsAt other q)
+    {publicAgree : PublicCellsAgree setup p q} {succeed : CommitmentCellsSucceed setup p q}
+    (handlePairs : Handle setup.informationGraph → Option (Raw L × Raw L))
+    (compatible : (HiddenSwap.ofPairs (betweenPairs publicAgree succeed)
+      handlePairs).InitialHandlesCompatible) :
+    setup.eventInputs initial ∈
+      swapAllowed (HiddenSwap.ofPairs (betweenPairs publicAgree succeed) handlePairs) := by
+  have drawnMember : ∀ draw ∈ setup.initialDistribution.support,
+      EventGraphRuntime.State.initial (graph := setup.informationGraph) (setup.eventInputs draw) ∈
+        (initialDistribution setup).support := fun draw drawMember => by
+    rw [initialDistribution, serviceInitialDistribution, PMF.support_map]
+    exact ⟨draw, drawMember, rfl⟩
+  refine ⟨_, drawnMember initial member, rfl, ?_⟩
+  rw [State.swap_initial _ compatible]
+  have swapped : (HiddenSwap.ofPairs (betweenPairs publicAgree succeed) handlePairs).inputs
+      (setup.eventInputs initial) = setup.eventInputs other :=
+    funext (inputs_betweenPairs found otherFound)
+  rw [swapped]
+  exact drawnMember other otherMember
+
 /-- **The inputs of a native history replaying an intended history are allowed**
 by the swap between the end of that history and the end of any other intended
 history, when the initial handles are compatible with the swap. -/
@@ -242,18 +269,8 @@ theorem inputs_mem_swapAllowed {first second : setup.intendedProtocol.History}
   rw [firstState] at pointEq
   cases pointEq
   obtain ⟨other, otherMember, otherFound⟩ := exists_initialCellsAt second.trace secondState
-  have drawnMember : ∀ draw ∈ setup.initialDistribution.support,
-      EventGraphRuntime.State.initial (graph := setup.informationGraph) (setup.eventInputs draw) ∈
-        (initialDistribution setup).support := fun draw drawMember => by
-    rw [initialDistribution, serviceInitialDistribution, PMF.support_map]
-    exact ⟨draw, drawMember, rfl⟩
-  refine ⟨_, drawnMember initial member, inputsEq.symm, ?_⟩
-  rw [State.swap_initial _ compatible]
-  have swapped : (HiddenSwap.ofPairs (betweenPairs publicAgree succeed) handlePairs).inputs
-      (setup.eventInputs initial) = setup.eventInputs other :=
-    funext (inputs_betweenPairs found otherFound)
-  rw [swapped]
-  exact drawnMember other otherMember
+  rw [inputsEq]
+  exact inputs_mem_swapAllowed_of_cells member otherMember found otherFound handlePairs compatible
 
 end Replay
 

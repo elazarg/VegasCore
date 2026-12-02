@@ -203,18 +203,8 @@ theorem inputs_mem_swapAllowed_of_drawn
   rw [decodedP, Option.some.injEq] at pointEq
   subst pointEq
   obtain ⟨other, otherMember, otherFound⟩ := drawn
-  have drawnMember : ∀ draw ∈ setup.initialDistribution.support,
-      EventGraphRuntime.State.initial (graph := setup.informationGraph) (setup.eventInputs draw) ∈
-        (initialDistribution setup).support := fun draw drawMember => by
-    rw [initialDistribution, serviceInitialDistribution, PMF.support_map]
-    exact ⟨draw, drawMember, rfl⟩
-  refine ⟨_, drawnMember initial member, inputsEq.symm, ?_⟩
-  rw [State.swap_initial _ compatible]
-  have swapped : (HiddenSwap.ofPairs (betweenPairs publicAgree succeed) handlePairs).inputs
-      (setup.eventInputs initial) = setup.eventInputs other :=
-    funext (inputs_betweenPairs found otherFound)
-  rw [swapped]
-  exact drawnMember other otherMember
+  rw [inputsEq]
+  exact inputs_mem_swapAllowed_of_cells member otherMember found otherFound handlePairs compatible
 
 /-- **Ready or completed reveals read agreeing commitments.** At the end of a
 native history whose decoded point `p` a player `who` observes like the state
@@ -316,38 +306,12 @@ theorem swapGuardState_of_agree
         (betweenHandlePairs setup p q table))
       (swapAllowed (HiddenSwap.ofPairs (betweenPairs publicAgree succeed)
         (betweenHandlePairs setup p q table))) (some control) := by
-  subst tableEq
-  have injective := acceptedInjective_of_trace (timeouts := timeouts) bounds trace
-  refine ⟨?_, fun event candidate accepted =>
-    bindCompatible_betweenHandlePairs injective accepted, fun event active =>
-    revealFixed_between injective _ (fun _ _ held => held) event (agree event active),
-    fun player recalled member submission sent => ?_, HiddenSwap.expired_ofPairs _ _ _⟩
-  · exact inputs_mem_swapAllowed_of_drawn (timeouts := timeouts) drawn _
-      (initialHandlesCompatible_betweenHandlePairs injective
-        (fun _ _ _ layoutEq => accepted_initial_of_trace (timeouts := timeouts) trace layoutEq))
-      trace decodedP
-  · cases owned : submission.evidence with
-    | none | forward => trivial
-    | owned fact =>
-        change EventGraph.pairSwap (betweenHandlePairs setup p q
-          control.execution.application.accepted fact.handle) fact.raw = fact.raw
-        obtain ⟨event, owner, payload, binding, checks, outputEq, codeEq, view, active,
-          onlyField⟩ := certificate_field (timeouts := timeouts) bounds trace player recalled member
-            submission sent
-            fact owned
-        by_cases found : ∃ field, control.execution.application.accepted field =
-            some fact.handle
-        · obtain ⟨field, accepted⟩ := found
-          cases onlyField field accepted
-          obtain ⟨name, _, _, cell⟩ := fieldCell_resolveBinding outputEq codeEq
-          have same := agree event active owner payload binding checks outputEq codeEq view
-          rw [cell] at same
-          rw [betweenHandlePairs_of_accepted injective accepted, cell,
-            commitmentRawPair_eq_none_of_agree same]
-          rfl
-        · unfold betweenHandlePairs
-          simp only [found, ↓reduceDIte]
-          rfl
+  apply swapGuardState_of_allowed_inputs (timeouts := timeouts) trace _ agree tableEq
+  exact inputs_mem_swapAllowed_of_drawn (timeouts := timeouts) drawn _
+    (initialHandlesCompatible_betweenHandlePairs
+      (acceptedInjective_of_trace (timeouts := timeouts) bounds trace)
+      (fun _ _ _ layoutEq => accepted_initial_of_trace (timeouts := timeouts) trace layoutEq))
+    trace decodedP
 
 /-- **The swap guard toward an intended history.** At the end of a native
 history whose decoded point `p` a player `who` observes like the state `q` of an
