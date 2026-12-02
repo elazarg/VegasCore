@@ -251,31 +251,6 @@ variable {Player : Type} [DecidableEq Player] [Fintype Player]
   {bounds : MessageBounds setup.informationGraph} {horizon : Nat}
   {scheduler : (application setup timeouts leaks).Scheduler}
 
-/-- A genuine counted terminal at an intended unchanged source prefix has
-completed every source event. -/
-theorem terminal_completed_of_decodedIntended
-    (terminalCompletes : ∀ control : (application setup timeouts leaks).Control,
-      (onePacketProtocol setup timeouts leaks bounds horizon scheduler).Trace (some control) →
-      control.execution.application.config.defaulted = ∅ →
-      (application setup timeouts leaks).terminal (some control) →
-      control.execution.application.config.cut.Terminal)
-    {rank : Nat} {sent : setup.informationGraph.Config} (ordered : sent.cut.IsPrefix rank)
-    {point : ProtocolState setup.program}
-    (decoded : sourceServicePrefix? setup rank sent = some point)
-    (intended : ProtocolState.Intended setup.program point)
-    (event : setup.informationGraph.EventId) (final : (application setup timeouts leaks).Control)
-    (trace : (onePacketProtocol setup timeouts leaks bounds horizon scheduler).Trace (some final))
-    (ended : (application setup timeouts leaks).terminal (some final))
-    (same : final.execution.application.config = sent) :
-    event ∈ final.execution.application.config.cut.completed := by
-  have finalDecoded : decodedPoint setup final.execution.application.config = some point := by
-    rw [decodedPoint_eq_of_isPrefix (show
-      final.execution.application.config.cut.IsPrefix rank by rw [same]; exact ordered), same]
-    exact decoded
-  have clear := defaulted_eq_empty_of_decodedIntended finalDecoded intended
-  rw [terminalCompletes final trace clear ended]
-  exact Finset.mem_univ _
-
 section
 
 local notation "onePacketN" =>
@@ -506,18 +481,9 @@ theorem pendingBinding_sourceValue
     ?_ profile point _ _ kernel badBound parameter utility excludedPayoff who readoutBounded
     excludedBounded
   intro final supported
-  obtain ⟨anchor, state, action, primary, primaryStep, drained⟩ :=
-    lateStop_primary_drain certificate installed ordered ready
-      (terminal_completed_of_decodedIntended terminalCompletes ordered decoded intendedPoint event)
-      history.1 current rfl final supported
-  have primaryDone : event ∈ primary.config.cut.completed := by
-    rw [execution.application.config.step_cut event ready action _ primaryStep,
-      EventOrder.Cut.mem_complete]
-    exact Or.inl rfl
-  refine ⟨anchor, state, ?_⟩
-  rw [drained]
-  exact EventGraph.Config.Step.path_completed_mono primary.drain_graph_steps primaryDone
-
+  exact lateStop_completed certificate installed ordered ready
+    (terminal_completed_of_decodedIntended terminalCompletes ordered decoded intendedPoint event)
+    history.1 current rfl final supported
 
 theorem committed_sourceKernel
     (terminalCompletes : ∀ control : (application setup timeouts leaks).Control,
@@ -828,18 +794,11 @@ theorem committed_sourceValue
             (fun _ => excludedPayoff who) final =
         (1 - failure final) * targetValue + failure final * excludedPayoff who := by
     intro final supported
-    obtain ⟨anchor, state, action, primary, primaryStep, drained⟩ :=
-      lateStop_primary_drain certificate installed ordered ready
+    obtain ⟨anchor, state, completed⟩ :=
+      lateStop_completed certificate installed ordered ready
         (terminal_completed_of_decodedIntended terminalCompletes ordered decoded pointIntended
           event)
         history.1 current rfl final supported
-    have primaryDone : event ∈ primary.config.cut.completed := by
-      rw [execution.application.config.step_cut event ready action _ primaryStep,
-        EventOrder.Cut.mem_complete]
-      exact Or.inl rfl
-    have completed : event ∈ anchor.execution.application.config.cut.completed := by
-      rw [drained]
-      exact EventGraph.Config.Step.path_completed_mono primary.drain_graph_steps primaryDone
     rw [completionValue_eq_elim setup timeouts leaks bounds horizon scheduler parameter utility
       excludedPayoff
       profile (siteRank (timeouts := timeouts) site.1) (siteFresh (timeouts := timeouts) who site.1)

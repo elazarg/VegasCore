@@ -271,6 +271,80 @@ theorem lateStop_primary_drain
         exact terminalCompleted final (finalState ▸ stop.trace) ended same)
   · exact stepped
 
+/-- Every supported first-completion stop has completed the ready event. -/
+theorem lateStop_completed
+    (certificate : ((bounds.onePacketMenu timeouts leaks).protocol (initialDistribution setup)
+      horizon scheduler).WellFoundedHistories)
+    (players : ∀ player, ((bounds.onePacketMenu timeouts leaks).information
+      (initialDistribution setup) horizon scheduler).BehavioralPolicy player)
+    {sent : setup.informationGraph.Config} {rank : Nat} (ordered : sent.cut.IsPrefix rank)
+    {event : setup.informationGraph.EventId} (ready : sent.cut.Ready event)
+    (terminalCompleted : ∀ (final : (application setup timeouts leaks).Control),
+      ((bounds.onePacketMenu timeouts leaks).protocol (initialDistribution setup) horizon
+        scheduler).Trace (some final) →
+      (application setup timeouts leaks).terminal (some final) →
+      final.execution.application.config = sent →
+      event ∈ final.execution.application.config.cut.completed)
+    (start : ((bounds.onePacketMenu timeouts leaks).protocol (initialDistribution setup) horizon
+      scheduler).History) {control : (application setup timeouts leaks).Control}
+    (current : start.state = some control)
+    (atSent : control.execution.application.config = sent) :
+    ∀ stop ∈ (((bounds.onePacketMenu timeouts leaks).information (initialDistribution setup)
+        horizon scheduler).runBehavioralUntil certificate players
+        (LateStopped setup timeouts leaks bounds horizon scheduler rank) start).support,
+      ∃ final, stop.state = some final ∧
+        event ∈ final.execution.application.config.cut.completed := by
+  intro stop supported
+  obtain ⟨final, state, action, primary, sampled, drained⟩ :=
+    lateStop_primary_drain certificate players ordered ready terminalCompleted start current
+      atSent stop supported
+  refine ⟨final, state, ?_⟩
+  rw [drained]
+  apply EventGraph.Config.Step.path_completed_mono primary.drain_graph_steps
+  rw [sent.step_cut event ready action primary.config sampled, EventOrder.Cut.mem_complete]
+  exact Or.inl rfl
+
+/-- At an unchanged default-free configuration, terminal play has completed
+every event when the scheduler completes default-free terminals. -/
+theorem terminal_completed_of_clear
+    (terminalCompletes : ∀ control : (application setup timeouts leaks).Control,
+      ((bounds.onePacketMenu timeouts leaks).protocol (initialDistribution setup) horizon
+        scheduler).Trace (some control) →
+      control.execution.application.config.defaulted = ∅ →
+      (application setup timeouts leaks).terminal (some control) →
+      control.execution.application.config.cut.Terminal)
+    {sent : setup.informationGraph.Config} (clear : sent.defaulted = ∅)
+    (event : setup.informationGraph.EventId) (final : (application setup timeouts leaks).Control)
+    (trace : ((bounds.onePacketMenu timeouts leaks).protocol (initialDistribution setup) horizon
+      scheduler).Trace (some final))
+    (ended : (application setup timeouts leaks).terminal (some final))
+    (same : final.execution.application.config = sent) :
+    event ∈ final.execution.application.config.cut.completed := by
+  rw [terminalCompletes final trace (by rw [same]; exact clear) ended]
+  exact Finset.mem_univ _
+
+/-- A genuine counted terminal at an intended unchanged source prefix has
+completed every source event. -/
+theorem terminal_completed_of_decodedIntended
+    (terminalCompletes : ∀ control : (application setup timeouts leaks).Control,
+      ((bounds.onePacketMenu timeouts leaks).protocol (initialDistribution setup) horizon
+        scheduler).Trace (some control) →
+      control.execution.application.config.defaulted = ∅ →
+      (application setup timeouts leaks).terminal (some control) →
+      control.execution.application.config.cut.Terminal)
+    {rank : Nat} {sent : setup.informationGraph.Config} (ordered : sent.cut.IsPrefix rank)
+    {point : ProtocolState setup.program}
+    (decoded : sourceServicePrefix? setup rank sent = some point)
+    (intended : ProtocolState.Intended setup.program point)
+    (event : setup.informationGraph.EventId) (final : (application setup timeouts leaks).Control)
+    (trace : ((bounds.onePacketMenu timeouts leaks).protocol (initialDistribution setup) horizon
+      scheduler).Trace (some final))
+    (ended : (application setup timeouts leaks).terminal (some final))
+    (same : final.execution.application.config = sent) :
+    event ∈ final.execution.application.config.cut.completed :=
+  terminal_completed_of_clear terminalCompletes (defaulted_eq_empty_of_decodedIntended
+    ((decodedPoint_eq_of_isPrefix ordered).trans decoded) intended) event final trace ended same
+
 end CompletionStops
 
 section Success

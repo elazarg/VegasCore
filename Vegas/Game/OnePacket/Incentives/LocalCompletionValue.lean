@@ -117,19 +117,9 @@ theorem local_completion_value_sub_le_of_boundary_values
         (LateStopped setup timeouts leaks bounds horizon scheduler rank) history).support := by
       rw [phaseEq]
       exact supported
-    obtain ⟨anchor, state, action, primary, sampled, drained⟩ :=
-      lateStop_primary_drain (timeouts := timeouts) certificate installed ordered ready
-        (fun last trace ended same => by
-          have lastClear : last.execution.application.config.defaulted = ∅ := by
-            rw [same]
-            exact clear
-          rw [terminalCompletes last trace lastClear ended]
-          exact Finset.mem_univ _) history current rfl final lateMember
-    refine ⟨anchor, state, ?_⟩
-    rw [drained]
-    apply EventGraph.Config.Step.path_completed_mono primary.drain_graph_steps
-    rw [execution.application.config.step_cut event ready action primary.config sampled]
-    exact (EventOrder.Cut.mem_complete _ event ready event).mpr (Or.inl rfl)
+    exact lateStop_completed certificate installed ordered ready
+      (terminal_completed_of_clear terminalCompletes clear event)
+      history current rfl final lateMember
   have badMass := completionPoint_badMass_eq_lateBadStop phaseLaw rank key event decided fresh
     completed
   have comparison := local_phase_value_sub_le_of_boundary_values setup timeouts leaks bounds

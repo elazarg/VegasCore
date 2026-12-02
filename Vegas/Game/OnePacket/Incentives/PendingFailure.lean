@@ -133,19 +133,9 @@ theorem pending_failure_terminal_eq_stopped [Finite (E).History]
       (LateStopped setup timeouts leaks bounds horizon scheduler rank) start).support := by
     rw [phaseEq]
     exact supported
-  obtain ⟨anchor, state, action, primary, sampled, drained⟩ := lateStop_primary_drain
-    certificate players ordered ready
-      (fun last trace ended same => by
-        have lastClear : last.execution.application.config.defaulted = ∅ := by
-          rw [same]
-          exact clear
-        rw [terminalCompletes last trace lastClear ended]
-        exact Finset.mem_univ _) start current rfl final lateMember
-  have completed : event ∈ anchor.execution.application.config.cut.completed := by
-    rw [drained]
-    apply EventGraph.Config.Step.path_completed_mono primary.drain_graph_steps
-    rw [control.execution.application.config.step_cut event ready action primary.config sampled]
-    exact (EventOrder.Cut.mem_complete _ event ready event).mpr (Or.inl rfl)
+  obtain ⟨anchor, state, completed⟩ := lateStop_completed certificate players ordered ready
+    (terminal_completed_of_clear terminalCompletes clear event)
+    start current rfl final lateMember
   exact completed_decisionFailure_terminal_expect (timeouts := timeouts) certificate players final
     state key event decided
     completed

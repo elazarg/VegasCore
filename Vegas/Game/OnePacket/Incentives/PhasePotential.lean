@@ -191,22 +191,9 @@ theorem disclosure_sourceValue
     phase (siteRank (timeouts := timeouts) site.1) key event decided (siteFresh (timeouts :=
       timeouts)
       who site.1) freshIff target
-    (fun final supported => by
-      obtain ⟨anchor, state, action, primary, sampled, drained⟩ :=
-        lateStop_primary_drain (timeouts := timeouts) certificate installed ordered ready
-          (fun last trace ended same => by
-            have lastDecoded : decodedPoint setup last.execution.application.config =
-                some point := by
-              rw [same]
-              exact (decodedPoint_eq_of_isPrefix ordered).trans decoded
-            have clear := defaulted_eq_empty_of_decodedIntended lastDecoded intendedPoint
-            rw [terminalCompletes last trace clear ended]
-            exact Finset.mem_univ _) history.1 current rfl final supported
-      refine ⟨anchor, state, ?_⟩
-      rw [drained]
-      apply EventGraph.Config.Step.path_completed_mono primary.drain_graph_steps
-      rw [execution.application.config.step_cut event ready action primary.config sampled]
-      exact (EventOrder.Cut.mem_complete _ event ready event).mpr (Or.inl rfl))
+    (lateStop_completed (timeouts := timeouts) certificate installed ordered ready
+      (terminal_completed_of_decodedIntended terminalCompletes ordered decoded intendedPoint event)
+      history.1 current rfl)
     stops parameter utility excludedPayoff profile who
   have targetValue : sourcePointValue setup parameter utility excludedPayoff profile who target =
       sourcePointValue setup parameter utility excludedPayoff profile who point := by
