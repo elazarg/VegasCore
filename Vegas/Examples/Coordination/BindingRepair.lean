@@ -42,7 +42,7 @@ theorem finishVenue_admitted (who : Player) (serial : Nat) (small : serial < 2) 
   · rw [MessageBounds.rawMenu, ReactiveApplication.ResponseMenu.fromSubmissions_mem]
     trivial
 
-private theorem bind_admitted (who : Player) (serial : Nat) (small : serial < 2)
+theorem venue_binding_mem (who : Player) (serial : Nat) (small : serial < 2)
     (bit : Bool) (past : List app.PlayerEntry) (view : app.PlayerView) :
     reactiveBinding rt leaks who (bindingEvent who) .bool (.success bit) serial ∈
       (raw).actions who past view := by
@@ -119,7 +119,7 @@ theorem repair_secures_publication (who : Player) (bit : Bool) (n : Nat) (e : ap
     (entry ∈ current.logs who ∧ OpenedAtLast who handle bit current) ∧
       (app.outputs (e.logs who) = [] → CleanRepair who boundMessage (current.logs who))
   have bounded : serial < 2 := small.trans_lt capacity
-  have allowed := bind_admitted who serial bounded bit (e.logs who) (e.observe app who)
+  have allowed := venue_binding_mem who serial bounded bit (e.logs who) (e.observe app who)
   refine ⟨serial, bounded, selected, allowed, ?_⟩
   intro p admitted follows final reached
   have legalNext := (raw).trace_respond initial horizon scheduler n e who bind atTurn allowed

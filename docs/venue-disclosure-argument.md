@@ -222,15 +222,20 @@ arbitrary earlier own submissions. [Native repair](../Vegas/Examples/Coordinatio
 If the owner enters with empty outgoing traffic, the repair pays zero audit
 charge. Its only possible messages are a permitted binding and its matching,
 certified opening. At another callback where the reveal is still ready, a prior
-successful opening would already have settled. The receiver comparison must
-identify whether the pre-receipt transmission has already saturated his charge
-and apply sequential optimality at his observed site.
-For an argument at the first postreceipt site, positive conditional reach
-from a common ancestor implies positive belief even if the ancestor has
-zero equilibrium probability. Applying this route requires identifying the
-ancestor from the receiver's observation. At a fresh slot with an empty
-forwarding history, the self-certified commitment identifies the exact
-private native submission. [Certificate inversion](../Vegas/Pending/CertifiedBindingReadout.lean).
-The history-level implication remains to be established.
-[Belief support](../GameTheoryExtensions/Analysis/Protocol/CrossSiteBeliefs.lean). The [root incentive bound](../Vegas/Examples/Coordination/DisclosureIncentive.lean)
-then applies once Alice's assessed-receiver deviation earns at least sixteen.
+successful opening would already have settled. At the receiver's binding window, the repair attains the maximum payoff less
+his sunk audit charge. Sequential rationality therefore forces him to publish
+opera on every continuation of every positive-belief history at that site.
+[Receiver optimality](../Vegas/Examples/Coordination/ReceiverOptimality.lean).
+
+At cycle three, a posted certificate identifies the sender's entire first
+action. Every receiver history reached with positive probability after forcing
+that action has positive assessed belief. The proof cancels the likelihood of
+the common first action in fully mixed perturbations, even when its limiting
+probability is zero. [Observed first actions](../GameTheoryExtensions/Analysis/Protocol/ObservedFirstAction.lean).
+[Native certificate exposure](../Vegas/Examples/Coordination/CertificateExposure.lean).
+
+To obtain the deposit bound from these implications, the native calendar
+must put every forced execution in the receiver window. The root deviation
+law must also be connected to the continuation from the corresponding
+positive-belief history.
+[Root incentive comparison](../Vegas/Examples/Coordination/MismatchIncentive.lean).

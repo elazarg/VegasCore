@@ -27,6 +27,7 @@ public import GameTheoryExtensions.Analysis.Protocol.PassageRestrictionExtension
 public import GameTheoryExtensions.Analysis.Protocol.Perturbation
 public import GameTheoryExtensions.Analysis.Protocol.ProjectedBeliefTransport
 public import GameTheoryExtensions.Analysis.Protocol.ProportionalBeliefTransport
+public import GameTheoryExtensions.Analysis.Protocol.ObservedFirstAction
 public import GameTheoryExtensions.Analysis.Protocol.CrossSiteBeliefs
 public import GameTheoryExtensions.Analysis.Protocol.ReachBounds
 public import GameTheoryExtensions.Analysis.Protocol.ReadoutLimit

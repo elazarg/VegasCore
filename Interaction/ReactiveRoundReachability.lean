@@ -77,7 +77,7 @@ private theorem round_recall_subset
       rw [← recalled]
       exact app.respond_recall_mono middle owner who response
 
-private theorem runRounds_recall_subset
+theorem runRounds_recall_subset
     (scheduler : app.Scheduler) (players : Principal → app.Policy)
     (count : Nat) (before after : app.Execution)
     (reached : after ∈ (app.runRounds scheduler players count before).support)

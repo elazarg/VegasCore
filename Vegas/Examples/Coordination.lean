@@ -11,3 +11,5 @@ public import Vegas.Examples.Coordination.FinalDecision
 public import Vegas.Examples.Coordination.SenderContinuation
 public import Vegas.Examples.Coordination.BindingRepair
 public import Vegas.Examples.Coordination.MismatchIncentive
+public import Vegas.Examples.Coordination.ReceiverOptimality
+public import Vegas.Examples.Coordination.CertificateExposure

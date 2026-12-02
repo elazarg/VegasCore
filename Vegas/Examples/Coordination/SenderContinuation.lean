@@ -46,7 +46,7 @@ private theorem CertifiedSender.environment {bit : Bool} {e next : app.Execution
   intro entry member
   exact opened entry (same ▸ member)
 
-private theorem CertifiedSender.respond {bit : Bool} {e : app.Execution} {who : Player}
+theorem CertifiedSender.respond {bit : Bool} {e : app.Execution} {who : Player}
     {x : app.Action} (before : CertifiedSender bit e)
     (opens : who = even → LastReady even (e.observe app even) → SendsOpening even candidate bit x) :
     CertifiedSender bit (e.respond app who x) := by
