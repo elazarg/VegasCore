@@ -296,58 +296,6 @@ omit [Fintype Player] [(application setup timeouts leaks).FiniteNature
   [∀ who, DecidableEq ((onePacketModel setup timeouts leaks bounds
     (initialDistribution setup) horizon
     scheduler).InfoState who)] in
-/-- The control step appends to the recall of an acting player one entry taken at
-its current view, and keeps every other player's recall. -/
-theorem controlStep_recall_entry (players : Player → (application setup timeouts leaks).Policy)
-    (control : (application setup timeouts leaks).Control) {next : (application setup timeouts
-      leaks).ProtocolState}
-    (member : next ∈ ((application setup timeouts leaks).controlStep
-      (initialDistribution setup) horizon
-      scheduler
-      players (some control)).support) (who : Player) :
-    ∃ control', next = some control' ∧
-      (control.actor = some who → ∃ entry : (application setup timeouts leaks).PlayerEntry,
-        entry.beforeView = control.execution.observe (application setup timeouts leaks) who ∧
-          control'.execution.logs who = control.execution.logs who ++ [entry]) ∧
-      (control.actor ≠ some who →
-        control'.execution.logs who = control.execution.logs who) := by
-  rcases control with ⟨remaining, actor, execution⟩
-  unfold ReactiveApplication.controlStep at member
-  cases actor with
-  | none =>
-      have idle : (none : Option Player) ≠ some who := fun same => by cases same
-      cases remaining with
-      | zero =>
-          exact ⟨_, (PMF.mem_support_pure_iff _ _).mp member, fun acting => (idle acting).elim,
-            fun _ => rfl⟩
-      | succ remaining =>
-          obtain ⟨command, _, moved⟩ := Set.mem_iUnion₂.mp (PMF.support_bind .. ▸ member)
-          obtain ⟨next', supported, rfl⟩ := PMF.support_map .. ▸ moved
-          exact ⟨_, rfl, fun acting => (idle acting).elim, fun _ => congrFun
-            ((application setup timeouts leaks).environmentStep_recall execution next' command
-              supported)
-            who⟩
-  | some actor =>
-      simp only [ReactiveApplication.actor, Option.bind_some] at member
-      rw [PMF.mem_support_bind_iff] at member
-      obtain ⟨action, _, reached⟩ := member
-      refine ⟨_, (PMF.mem_support_pure_iff _ _).mp reached, ?_, ?_⟩
-      · intro acting
-        cases Option.some.inj acting
-        simp only [↓reduceIte, Option.getD_some, ReactiveApplication.Execution.respond]
-        rcases action with ⟨_ | _⟩ <;> exact ⟨_, rfl, rfl⟩
-      · intro idle
-        have different : who ≠ actor := fun same => idle (by rw [same])
-        simp only [↓reduceIte, Option.getD_some]
-        exact (application setup timeouts leaks).respond_recall_other execution actor who
-          different _
-
-omit [Fintype Player] [(application setup timeouts leaks).FiniteNature
-    (initialDistribution setup) scheduler]
-  [Finite setup.intendedProtocol.History]
-  [∀ who, DecidableEq ((onePacketModel setup timeouts leaks bounds
-    (initialDistribution setup) horizon
-    scheduler).InfoState who)] in
 /-- **The activation stays tracked along play.** A control step from a state
 consistent with a site keeps the activation of its pending event tracked: the
 first entry past the site's recall is taken at the site's own view. -/
@@ -361,43 +309,25 @@ theorem activationTracked_step (players : Player → (application setup timeouts
       (initialDistribution setup) horizon
       scheduler
       players state).support) :
-    ActivationTracked setup timeouts leaks who info next := by
-  rcases tracked with late | activated
-  · exact Or.inl late
-  right
+    SiteConsistent (timeouts := timeouts) who info next ∧
+      ActivationTracked setup timeouts leaks who info next := by
   cases state with
   | none => exact consistent.elim
   | some control =>
-      obtain ⟨control', rfl, acted, idle⟩ := controlStep_recall_entry setup timeouts leaks horizon
-        scheduler players control member who
+      obtain ⟨control', rfl, first, later, retained, origin⟩ :=
+        SiteConsistent.advance (timeouts := timeouts) players who info control consistent member
+      refine ⟨Or.inr ⟨first, later, retained⟩, ?_⟩
+      rcases tracked with late | activated
+      · exact Or.inl late
+      right
       intro other otherEq entry rest recallEq event pending
-      have same := Option.some.inj otherEq
-      subst same
-      rcases consistent with ⟨isSome, atSite⟩ | ⟨first, earlier, longer⟩
-      · have acting : control.actor = some who := by
-          by_contra notActing
-          simp only [ReactiveApplication.observe, notActing, ↓reduceIte] at atSite
-          rw [← atSite] at isSome
-          cases isSome
-        obtain ⟨added, before, appended⟩ := acted acting
-        simp only [ReactiveApplication.observe, acting, ↓reduceIte] at atSite
-        subst atSite
-        rw [appended] at recallEq
-        change control.execution.logs who ++ [added] =
-          control.execution.logs who ++ entry :: rest at recallEq
-        obtain ⟨rfl, -⟩ := List.cons.inj (List.append_cancel_left recallEq)
-        unfold ActivatedAt
-        rw [before]
+      cases Option.some.inj otherEq
+      rw [retained] at recallEq
+      obtain ⟨rfl, -⟩ := List.cons.inj (List.append_cancel_left recallEq)
+      rcases origin with atSite | ⟨earlier, longer⟩
+      · rw [atSite] at pending
         exact (pendingEvent_spec (timeouts := timeouts) (setup := setup) pending).1
-      · have activatedFirst := activated _ rfl first earlier longer event pending
-        by_cases acting : control.actor = some who
-        · obtain ⟨added, _, appended⟩ := acted acting
-          rw [appended, longer, List.append_assoc, List.cons_append] at recallEq
-          obtain ⟨rfl, -⟩ := List.cons.inj (List.append_cancel_left recallEq)
-          exact activatedFirst
-        · rw [idle acting, longer] at recallEq
-          obtain ⟨rfl, -⟩ := List.cons.inj (List.append_cancel_left recallEq)
-          exact activatedFirst
+      · exact activated control rfl first earlier longer event pending
 
 omit [(application setup timeouts leaks).FiniteNature (initialDistribution setup) scheduler]
   [Finite setup.intendedProtocol.History]
@@ -829,16 +759,15 @@ def certificateLumping (sequence : ℕ → setup.intendedModel.BehavioralAssessm
           scheduler
           history)⟩)
     (fun site _ _ state through next member => by
-      refine ⟨?_, activationTracked_step setup timeouts leaks horizon scheduler _ who site.1
-        through.1.1
-        through.2 member⟩
+      obtain ⟨consistent, tracked⟩ := activationTracked_step setup timeouts leaks horizon
+        scheduler _ who site.1 through.1.1 through.2 member
+      refine ⟨⟨consistent, ?_⟩, tracked⟩
       cases state with
       | none => exact through.1.1.elim
       | some control =>
-          exact ⟨siteConsistent_step (timeouts := timeouts) _ who site.1 through.1.1 member, fun
-            event siteTurn =>
+          exact fun event siteTurn =>
             debtClear_step setup timeouts leaks horizon scheduler _ who event
-              (through.1.2 event siteTurn) member⟩)
+              (through.1.2 event siteTurn) member)
     (fun site relevant key siteKey option => ownerStepClose_of_openingDistribution
       (timeouts := timeouts)
       bounds _ key option _

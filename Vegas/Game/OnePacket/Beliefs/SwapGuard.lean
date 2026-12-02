@@ -179,6 +179,68 @@ theorem commitmentRawPair_eq_none_of_agree {name : VarId} {owner : Player} {payl
   | none => rfl
   | some value => cases value <;> simp
 
+section Fixes
+
+variable {publicAgree : PublicCellsAgree setup first second}
+  {succeed : CommitmentCellsSucceed setup first second}
+
+/-- A field a player sees has no pair between two points agreeing on the cells
+the player sees. -/
+private theorem betweenPairs_of_visible {who : Player}
+    (visibleAgree : ∀ name {kind : CellTy Player L}, (cellField kind).VisibleTo who →
+      ProtocolState.cell? setup.program first name kind =
+        ProtocolState.cell? setup.program second name kind)
+    {field : setup.informationGraph.Field} (visible : setup.informationGraph.fieldVisibleTo who
+      field) :
+    (betweenPairs publicAgree succeed).pair field = none := by
+  have seen : (cellField (fieldCell setup field).2).VisibleTo who :=
+    (layout_fieldCell setup field) ▸ visible
+  exact betweenPair_eq_none_of_agree (field := field) rfl (visibleAgree _ seen)
+
+/-- **The swap between two points agreeing on the cells a player sees fixes the
+player** when every accepted handle belongs to the owner of its field. -/
+theorem fixes_between_of_visible {who : Player}
+    (visibleAgree : ∀ name {kind : CellTy Player L}, (cellField kind).VisibleTo who →
+      ProtocolState.cell? setup.program first name kind =
+        ProtocolState.cell? setup.program second name kind)
+    {table : AcceptedHandles setup.informationGraph}
+    (owned : ∀ field handle, table field = some handle →
+      ∃ payload, setup.informationGraph.layout field = .binding handle.1 payload) :
+    (HiddenSwap.ofPairs (betweenPairs publicAgree succeed)
+      (betweenHandlePairs setup first second table)).Fixes who := by
+  refine ⟨fun field visible => ?_, fun event acting => ?_, fun slot => ?_⟩
+  · change EventGraph.pairSwap ((betweenPairs publicAgree succeed).pair field) = id
+    rw [betweenPairs_of_visible visibleAgree visible]
+    rfl
+  · change (betweenPairs publicAgree succeed).action event = id
+    unfold EventGraph.SwapPairs.action
+    cases nodeView setup.informationGraph event with
+    | resolve | sample => rfl
+    | bind owner payload outputEq codeEq =>
+        rw [nodeView_bind_actor outputEq codeEq] at acting
+        cases Option.some.inj acting
+        have visible : setup.informationGraph.fieldVisibleTo who (.inr event) := by
+          change (setup.informationGraph.outputLayout event).VisibleTo who
+          rw [outputEq]
+          rfl
+        rw [betweenPairs_of_visible visibleAgree visible]
+        funext original
+        simp [EventGraph.pairSwap]
+  · change EventGraph.pairSwap (betweenHandlePairs setup first second table (who, slot)) = id
+    unfold betweenHandlePairs
+    split_ifs with found
+    · obtain ⟨payload, layoutEq⟩ := owned _ _ found.choose_spec
+      have kind := cellField_eq_binding
+        ((layout_fieldCell setup found.choose).symm.trans layoutEq)
+      have cell : fieldCell setup found.choose =
+          ((fieldCell setup found.choose).1, .commitment who payload) := Prod.ext rfl kind
+      rw [cell, commitmentRawPair_eq_none_of_agree
+        (visibleAgree _ (show (cellField (CellTy.commitment who payload)).VisibleTo who from rfl))]
+      rfl
+    · rfl
+
+end Fixes
+
 /-- **The swap between two points fixes every reveal of a binding they agree on.** -/
 theorem revealFixed_between {table : AcceptedHandles setup.informationGraph}
     (injective : AcceptedInjective table) (state : EventGraphRuntime.State setup.informationGraph)

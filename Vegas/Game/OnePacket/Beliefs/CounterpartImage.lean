@@ -134,8 +134,8 @@ theorem counterpart_of_witness (wellFormed : setup.WellFormed)
   have bounded := bounded_betweenHandlePairs (p := p) (q := w) (betweenPairs publicAgree succeed)
     current.execution.application.accepted covered
   have fixes : swap.Fixes who :=
-    fixes_between sameView (fun _ _ accepted => accepted_owner_of_trace (timeouts := timeouts) trace
-      accepted)
+    fixes_between_of_visible (visibleCellsAgree_of_observe sameView)
+      (fun _ _ accepted => accepted_owner_of_trace (timeouts := timeouts) trace accepted)
   let symmetry := onePacketSwapSymmetry (timeouts := timeouts) bounds
     (initialDistribution setup) horizon
     scheduler swap

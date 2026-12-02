@@ -40,6 +40,7 @@ public import Interaction.ReactiveDecisionInformation
 public import Interaction.ReactiveDecisionPredecessor
 public import Interaction.ReactiveEnvironmentStep
 public import Interaction.ReactiveEvaluation
+public import Interaction.ReactiveControlRecall
 public import Interaction.ReactiveFiniteAssessment
 public import Interaction.ReactiveHistory
 public import Interaction.ReactiveImplementation

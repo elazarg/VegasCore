@@ -337,10 +337,10 @@ theorem siteImage_info
     intro field handle accepted
     rw [← viewEq] at accepted
     exact accepted_owner_of_trace (timeouts := timeouts) trace accepted
-  have fixes := fixes_between (publicAgree := publicCellsAgree_of_observe
+  have fixes := fixes_between_of_visible (publicAgree := publicCellsAgree_of_observe
     (sameView_of_site xState yState))
     (succeed := commitmentCellsSucceed_of_intended wellFormed xState yState)
-    (sameView_of_site xState yState) owned
+    (visibleCellsAgree_of_observe (sameView_of_site xState yState)) owned
   exact (infoOf_mapTrace_of_fixes (timeouts := timeouts) _ _ _
     (EventGraph.ValueSwap.ofPairs_expiryFixed _) fixes ⟨some control, trace⟩ guarded
     (info.trans decision)).trans decision.symm

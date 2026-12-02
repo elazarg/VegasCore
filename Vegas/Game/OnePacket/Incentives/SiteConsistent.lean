@@ -3,6 +3,7 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import Vegas.Game.OnePacket.Incentives.OpeningDistribution
+public import Interaction.ReactiveControlRecall
 
 @[expose] public section
 
@@ -12,7 +13,7 @@ A profile that installs a law at one information state of the owner differs
 from the assessment's strategy only there. Play from that site visits states at
 which the owner either is at the site itself or has recalled past it
 (`Vegas.SiteConsistent`); every control step keeps such states
-(`Vegas.siteConsistent_step`), and the site's histories start in them
+(`Vegas.SiteConsistent.advance`), and the site's histories start in them
 (`Vegas.siteConsistent_of_history`). At such a state, an owner activation with
 the site's late-delivery key is the site itself (`Vegas.siteConsistent_key`).
 -/
@@ -37,7 +38,7 @@ def infoRecall : (application setup timeouts leaks).Info → List (application s
   | some (past, _) => past
 
 /-- **Consistent with a site.** The owner acts at the site's information, or its
-recall strictly longer the site's recall. -/
+recall is strictly longer than the site's recall. -/
 def SiteConsistent (who : Player) (info : (application setup timeouts leaks).Info) :
     (application setup timeouts leaks).ProtocolState → Prop
   | none => False
@@ -46,86 +47,42 @@ def SiteConsistent (who : Player) (info : (application setup timeouts leaks).Inf
       ∃ entry rest, control.execution.logs who = infoRecall (timeouts := timeouts) info ++ entry
         :: rest
 
-/-- The control step appends one entry to the recall of an acting player and
-keeps every other player's recall. -/
-theorem controlStep_recall {horizon : Nat} {scheduler : (application setup timeouts
-  leaks).Scheduler}
-    (players : Player → (application setup timeouts leaks).Policy)
-    (control : (application setup timeouts leaks).Control) {next : (application setup timeouts
-      leaks).ProtocolState}
-    (member : next ∈ ((application setup timeouts leaks).controlStep
-      (initialDistribution setup) horizon
-      scheduler
-      players (some control)).support) (who : Player) :
-    ∃ control', next = some control' ∧
-      (control.actor = some who → ∃ entry, control'.execution.logs who =
-        control.execution.logs who ++ [entry]) ∧
-      (control.actor ≠ some who →
-        control'.execution.logs who = control.execution.logs who) := by
-  rcases control with ⟨remaining, actor, execution⟩
-  unfold ReactiveApplication.controlStep at member
-  cases actor with
-  | none =>
-      have idle : (none : Option Player) ≠ some who := fun same => by cases same
-      cases remaining with
-      | zero =>
-          exact ⟨_, (PMF.mem_support_pure_iff _ _).mp member, fun acting => (idle acting).elim,
-            fun _ => rfl⟩
-      | succ remaining =>
-          obtain ⟨command, _, moved⟩ := Set.mem_iUnion₂.mp (PMF.support_bind .. ▸ member)
-          obtain ⟨next', supported, rfl⟩ := PMF.support_map .. ▸ moved
-          exact ⟨_, rfl, fun acting => (idle acting).elim, fun _ => congrFun
-            ((application setup timeouts leaks).environmentStep_recall execution next' command
-              supported)
-            who⟩
-  | some actor =>
-      simp only [ReactiveApplication.actor, Option.bind_some] at member
-      rw [PMF.mem_support_bind_iff] at member
-      obtain ⟨action, _, reached⟩ := member
-      refine ⟨_, (PMF.mem_support_pure_iff _ _).mp reached, ?_, ?_⟩
-      · intro acting
-        cases Option.some.inj acting
-        simp only [↓reduceIte, Option.getD_some, ReactiveApplication.Execution.respond]
-        rcases action with ⟨_ | _⟩ <;> exact ⟨_, rfl⟩
-      · intro idle
-        have different : who ≠ actor := fun same => idle (by rw [same])
-        simp only [↓reduceIte, Option.getD_some]
-        exact (application setup timeouts leaks).respond_recall_other execution actor who
-          different _
-
-/-- **Site consistency is kept by every control step.** -/
-theorem siteConsistent_step {horizon : Nat} {scheduler : (application setup timeouts
-  leaks).Scheduler}
+/-- A step from a site or its later recall has a first entry past the site's
+recall. That entry comes from the site's view or was already present. -/
+theorem SiteConsistent.advance {horizon : Nat}
+    {scheduler : (application setup timeouts leaks).Scheduler}
     (players : Player → (application setup timeouts leaks).Policy) (who : Player)
-    (info : (application setup timeouts leaks).Info) {state : (application setup timeouts
-      leaks).ProtocolState}
-    (consistent : SiteConsistent (timeouts := timeouts) who info state) {next : (application setup
-      timeouts leaks).ProtocolState}
+    (info : (application setup timeouts leaks).Info)
+    (control : (application setup timeouts leaks).Control)
+    (consistent : SiteConsistent (timeouts := timeouts) who info (some control))
+    {next : (application setup timeouts leaks).ProtocolState}
     (member : next ∈ ((application setup timeouts leaks).controlStep
-      (initialDistribution setup) horizon
-      scheduler
-      players state).support) :
-    SiteConsistent (timeouts := timeouts) who info next := by
-  cases state with
-  | none => exact consistent.elim
-  | some control =>
-      obtain ⟨control', rfl, acted, idle⟩ := controlStep_recall (timeouts := timeouts) players
-        control member who
-      right
-      rcases consistent with ⟨isSome, atSite⟩ | ⟨entry, rest, longer⟩
-      · have acting : control.actor = some who := by
-          by_contra notActing
-          simp only [ReactiveApplication.observe, notActing, ↓reduceIte] at atSite
-          rw [← atSite] at isSome
-          cases isSome
-        obtain ⟨added, appended⟩ := acted acting
-        simp only [ReactiveApplication.observe, acting, ↓reduceIte] at atSite
-        rw [← atSite]
-        exact ⟨added, [], appended⟩
-      · by_cases acting : control.actor = some who
-        · obtain ⟨added, appended⟩ := acted acting
-          exact ⟨entry, rest ++ [added], by rw [appended, longer]; simp⟩
-        · exact ⟨entry, rest, by rw [idle acting, longer]⟩
+      (initialDistribution setup) horizon scheduler players (some control)).support) :
+    ∃ control', next = some control' ∧ ∃ first rest,
+      control'.execution.logs who = infoRecall (timeouts := timeouts) info ++ first :: rest ∧
+      (info = some (control.execution.logs who, first.beforeView) ∨
+        ∃ earlier, control.execution.logs who =
+          infoRecall (timeouts := timeouts) info ++ first :: earlier) := by
+  obtain ⟨control', rfl, acted, idle⟩ := (application setup timeouts leaks).controlStep_recall
+    (initialDistribution setup) horizon scheduler players control member who
+  refine ⟨control', rfl, ?_⟩
+  rcases consistent with ⟨observed, atSite⟩ | ⟨first, earlier, longer⟩
+  · have acting : control.actor = some who := by
+      by_contra notActing
+      simp only [ReactiveApplication.observe, notActing, ↓reduceIte] at atSite
+      rw [← atSite] at observed
+      cases observed
+    obtain ⟨first, before, appended⟩ := acted acting
+    simp only [ReactiveApplication.observe, acting, ↓reduceIte] at atSite
+    refine ⟨first, [], ?_, Or.inl ?_⟩
+    · rw [← atSite]
+      exact appended
+    · rw [before]
+      exact atSite.symm
+  · by_cases acting : control.actor = some who
+    · obtain ⟨added, _, appended⟩ := acted acting
+      exact ⟨first, earlier ++ [added], by rw [appended, longer]; simp, Or.inr ⟨earlier, longer⟩⟩
+    · exact ⟨first, earlier, (idle acting).trans longer, Or.inr ⟨earlier, longer⟩⟩
 
 variable [Fintype Player] {bounds : MessageBounds setup.informationGraph} {horizon : Nat}
   {scheduler : (application setup timeouts leaks).Scheduler}
