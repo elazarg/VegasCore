@@ -29,6 +29,7 @@ public import Vegas.Game.ClientAssessmentFidelity
 public import Vegas.Game.PaymentPreservation
 public import Vegas.Examples.WithholdingForfeit
 public import Vegas.Examples.Coordination.Service
+public import Vegas.Examples.Coordination.CompilerBudget
 public import Vegas.Examples.OddsEvens.Rounds
 public import Vegas.Examples.OddsEvens.ZeroDeposit
 public import Vegas.Examples.OddsEvens.RawEquilibrium
@@ -2726,6 +2727,64 @@ theorem Vegas.Paper.coordination_source_and_funded_service :
 [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms Vegas.Paper.coordination_source_and_funded_service
+
+open Vegas.Examples.CoordinationService in
+/-- On the full venue ledger, deposits admitting a native sequential equilibrium with the
+intended typed outcome distribution give Alice at least fifty, whatever Bob posts. -/
+theorem Vegas.Paper.coordination_sender_deposit_floor
+    (deposit : Vegas.Examples.OddsEvens.Player → ℝ)
+    (nonnegative : ∀ i : Vegas.Examples.OddsEvens.Player, 0 ≤ deposit i)
+    (implements : specification.ImplementsAtDeposit assessment deposit) :
+    50 ≤ deposit Vegas.Examples.OddsEvens.even := by
+  obtain ⟨a, equilibrium, preserves⟩ := implements
+  exact sender_deposit_ge_of_preserving deposit nonnegative a equilibrium preserves
+
+/-- info: 'Vegas.Paper.coordination_sender_deposit_floor' depends on axioms:
+[propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms Vegas.Paper.coordination_sender_deposit_floor
+
+/-- A rule bounding each player's deposit by a function of its certified deposit works
+for every certified input and every selected intended sequential equilibrium exactly
+when it never falls below the certified deposit. -/
+theorem Vegas.Paper.uniformCompilerBudget_iff (budget : ℝ → ℝ) :
+    UniformCompilerBudget budget ↔ ∀ d : ℝ, 0 ≤ d → d ≤ budget d :=
+  Vegas.uniformCompilerBudget_iff budget
+
+/-- info: 'Vegas.Paper.uniformCompilerBudget_iff' depends on axioms:
+[propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms Vegas.Paper.uniformCompilerBudget_iff
+
+open Vegas.Examples.CoordinationService in
+/-- In the venue game where Alice is paid according to Bob's venue alone, the selected
+source equilibrium is fully mixed and pays Alice twenty times t times two minus t, the
+certified deposit is eighty at quarter coverage, and preserving the typed outcome
+distribution needs Alice to post at least eighty times the square of one minus t. -/
+theorem Vegas.Paper.rareOpera_funding_witness (t : Set.Ioo (0 : ℝ) 1) :
+    Vegas.Examples.OddsEvens.setup.IntendedSequentialEquilibrium (fun _ => ())
+        (publicationUtility (rareOperaCash t)) (rareOperaAssessment t) ∧
+      (∀ (i : Vegas.Examples.OddsEvens.Player) (bit : Bool), bit ∈ (rareOperaLaw t i).support) ∧
+      expect (Vegas.Examples.OddsEvens.setup.intendedModel.runBehavioral
+          (rareOperaAssessment t).strategy
+          (Vegas.Examples.OddsEvens.program.instructionCount + 1))
+          (publicationReward (rareOperaCash t) · Vegas.Examples.OddsEvens.even) =
+        20 * t.val * (2 - t.val) ∧
+      (∀ who : Vegas.Examples.OddsEvens.Player, (rareOperaSpec t).deposit who = 80 ∧
+        (rareOperaSpec t).observationRate who * (rareOperaSpec t).deliveryRate who = 1 / 4) ∧
+      ∀ deposit : Vegas.Examples.OddsEvens.Player → ℝ,
+        (∀ i : Vegas.Examples.OddsEvens.Player, 0 ≤ deposit i) →
+        (rareOperaSpec t).ImplementsAtDeposit (rareOperaAssessment t) deposit →
+          80 * (1 - t.val) ^ 2 ≤ deposit Vegas.Examples.OddsEvens.even := by
+  refine ⟨rareOpera_source_sequential t, rareOpera_supported t, rareOpera_sender_mean t,
+    fun _ => ⟨rfl, ?_⟩, rareOpera_deposit_le t⟩
+  change Vegas.Examples.OddsEvensRaw.halfRate.val * Vegas.Examples.OddsEvensRaw.halfRate.val = _
+  norm_num [Vegas.Examples.OddsEvensRaw.halfRate]
+
+/-- info: 'Vegas.Paper.rareOpera_funding_witness' depends on axioms:
+[propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms Vegas.Paper.rareOpera_funding_witness
 
 end ConcreteInstances
 
