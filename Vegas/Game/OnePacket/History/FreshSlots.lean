@@ -219,65 +219,15 @@ theorem environment_lookup_prepared (execution next : (application setup timeout
     (owner : Player) (serial : Nat) :
     next.application.candidates.lookup (owner, .prepared serial) =
       execution.application.candidates.lookup (owner, .prepared serial) := by
-  cases command with
-  | activate who =>
-      unfold ReactiveApplication.Execution.environmentStep at reached
-      rw [PMF.support_map] at reached
-      obtain ⟨updated, supported, rfl⟩ := reached
-      rw [PMF.support_map] at supported
-      obtain ⟨_, _, rfl⟩ := supported
-      rfl
-  | wait =>
-      unfold ReactiveApplication.Execution.environmentStep at reached
-      rw [PMF.support_map] at reached
-      obtain ⟨updated, supported, rfl⟩ := reached
-      cases (PMF.mem_support_pure_iff _ _).mp supported
-      rfl
-  | application command =>
-      obtain ⟨updated, supported, rfl⟩ := PMF.support_map .. ▸ reached
-      obtain ⟨state, changed, rfl⟩ := PMF.support_map .. ▸ supported
-      rw [(reactiveApplication_environment_tables timeouts leaks execution.application state
-        command changed).2]
-  | «include» id =>
-      unfold ReactiveApplication.Execution.environmentStep at reached
-      rw [PMF.support_map] at reached
-      obtain ⟨updated, supported, rfl⟩ := reached
-      cases (PMF.mem_support_pure_iff _ _).mp supported
-      change (execution.includePending (application setup timeouts leaks)
-        id).application.candidates.lookup _ = _
-      cases found : execution.network.lookup id with
-      | none =>
-          simp only [ReactiveApplication.Execution.includePending, MessageNetwork.includePending,
-            found]
-      | some message =>
-          obtain ⟨identified, present, _⟩ := includePending_found execution.network id message found
-          cases accepted : (application setup timeouts leaks).handle execution.application message
-            with
-          | none =>
-              simp only [ReactiveApplication.Execution.includePending,
-                MessageNetwork.includePending, found, accepted, Option.getD_none]
-          | some after =>
-              have applicationEq :
-                  (execution.includePending (application setup timeouts leaks) id).application =
-                    after := by
-                simp only [ReactiveApplication.Execution.includePending,
-                  MessageNetwork.includePending, found, accepted, Option.getD_some]
-              rw [applicationEq]
-              rcases reactiveHandle_tables_cases timeouts leaks execution.application after
-                  message accepted with
-                ⟨event, handle, packet, frozen, _accepted, handleOwner⟩ | ⟨_accepted, same⟩
-              · rw [frozen]
-                by_cases same : (owner, (Slot.prepared serial : CandidateSlot
-                  setup.informationGraph)) =
-                    handle
-                · subst same
-                  apply CommitmentCandidates.lookup_freeze_eq_of_not_fresh
-                  intro isFresh
-                  apply (fresh owner serial).mp isFresh
-                  exact ⟨message, facts.carried.pending message present, handleOwner.symm,
-                    event, packet⟩
-                · exact CommitmentCandidates.lookup_freeze_other _ _ _ same
-              · rw [same]
+  apply environment_lookup_of_freeze timeouts leaks execution next command reached
+  intro message present event handle packet handleOwner
+  by_cases same : (owner, (Slot.prepared serial : CandidateSlot setup.informationGraph)) = handle
+  · subst same
+    apply CommitmentCandidates.lookup_freeze_eq_of_not_fresh
+    intro isFresh
+    exact (fresh owner serial).mp isFresh
+      ⟨message, facts.carried.pending message present, handleOwner.symm, event, packet⟩
+  · exact CommitmentCandidates.lookup_freeze_other _ _ _ same
 
 /-- Prepared freshness, with the settled facts it rests on. -/
 def FreshFacts (execution : (application setup timeouts leaks).Execution) : Prop :=

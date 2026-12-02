@@ -179,74 +179,17 @@ theorem environment_lookup_initial (execution next : (application setup timeouts
     (player : Player) (input : setup.informationGraph.InputId) :
     next.application.candidates.lookup (player, .initial input) =
       execution.application.candidates.lookup (player, .initial input) := by
-  cases command with
-  | activate who =>
-      unfold ReactiveApplication.Execution.environmentStep at reached
-      rw [PMF.support_map] at reached
-      obtain ⟨updated, supported, rfl⟩ := reached
-      rw [PMF.support_map] at supported
-      obtain ⟨_, _, rfl⟩ := supported
-      rfl
-  | wait =>
-      unfold ReactiveApplication.Execution.environmentStep at reached
-      rw [PMF.support_map] at reached
-      obtain ⟨updated, supported, rfl⟩ := reached
-      cases (PMF.mem_support_pure_iff _ _).mp supported
-      rfl
-  | application command =>
-      obtain ⟨updated, supported, rfl⟩ := PMF.support_map .. ▸ reached
-      obtain ⟨state, changed, rfl⟩ := PMF.support_map .. ▸ supported
-      rw [(reactiveApplication_environment_tables timeouts leaks execution.application state
-        command changed).2]
-  | «include» id =>
-      unfold ReactiveApplication.Execution.environmentStep at reached
-      rw [PMF.support_map] at reached
-      obtain ⟨updated, supported, rfl⟩ := reached
-      cases (PMF.mem_support_pure_iff _ _).mp supported
-      change (execution.includePending (application setup timeouts leaks)
-        id).application.candidates.lookup _ = _
-      cases found : execution.network.lookup id with
-      | none =>
-          simp only [ReactiveApplication.Execution.includePending, MessageNetwork.includePending,
-            found]
-      | some message =>
-          obtain ⟨_, present, _⟩ := includePending_found execution.network id message found
-          cases accepted : (application setup timeouts leaks).handle execution.application message
-            with
-          | none =>
-              simp only [ReactiveApplication.Execution.includePending,
-                MessageNetwork.includePending, found, accepted, Option.getD_none]
-          | some after =>
-              have applicationEq :
-                  (execution.includePending (application setup timeouts leaks) id).application =
-                    after := by
-                simp only [ReactiveApplication.Execution.includePending,
-                  MessageNetwork.includePending, found, accepted, Option.getD_some]
-              rw [applicationEq]
-              obtain ⟨native, call, drained⟩ := reactiveHandle_call accepted
-              rw [← drained, native.drain_tables.2.1]
-              cases packet : message.payload.call with
-              | malformed raw =>
-                  rw [packet] at call
-                  simp [handle] at call
-              | opening event handle raw =>
-                  rw [packet] at call
-                  rw [(handle_resolution_tables timeouts _ _ _
-                    (fun _ _ same => by cases same) call).2]
-              | commitment event handle =>
-                  rw [packet] at call
-                  obtain ⟨frozen, _, _⟩ :=
-                    handle_commitment_tables timeouts _ _ _ event handle call
-                  rw [frozen]
-                  have input' := facts.carried.pending message present
-                  have correct := ((countPermits_eq_true_iff _ _).mp (clean.2 message input')).2.1
-                  unfold CountCallCorrect at correct
-                  rw [packet] at correct
-                  obtain ⟨_, _, _, ⟨serial, prepared⟩, _⟩ := correct
-                  apply CommitmentCandidates.lookup_freeze_other
-                  intro same
-                  rw [← same] at prepared
-                  cases prepared
+  apply environment_lookup_of_freeze timeouts leaks execution next command reached
+  intro message present event handle packet _handleOwner
+  have input' := facts.carried.pending message present
+  have correct := ((countPermits_eq_true_iff _ _).mp (clean.2 message input')).2.1
+  unfold CountCallCorrect at correct
+  rw [packet] at correct
+  obtain ⟨_, _, _, ⟨serial, prepared⟩, _⟩ := correct
+  apply CommitmentCandidates.lookup_freeze_other
+  intro same
+  rw [← same] at prepared
+  cases prepared
 
 /-- **Initial handles carry their inputs** along every history of the one-packet
 game. -/
@@ -422,52 +365,6 @@ theorem freshExact_of_trace {control : (application setup timeouts leaks).Contro
     obtain ⟨present, sender⟩ := List.mem_filter.mp member
     exact ⟨message, present, by simpa using sender, event, call⟩
 
-/-- A one-packet commitment names a slot that is fresh before the response. -/
-theorem onePacket_commitment_slotFresh {control : (application setup timeouts leaks).Control}
-    (trace : (onePacketProtocol setup timeouts leaks bounds horizon scheduler).Trace (some control))
-    (who : Player) (response : (application setup timeouts leaks).Action)
-    (member : response ∈ bounds.onePacketActions timeouts leaks who
-      (control.execution.logs who) (control.execution.observe (application setup timeouts leaks)
-        who))
-    (material : (application setup timeouts leaks).Submission)
-    (sends : response.transmission = some material) {event : setup.informationGraph.EventId}
-    {serial : Nat} (packet : material.call.packet = .commitment event (who, .prepared serial)) :
-    control.execution.application.candidates.lookup (who, .prepared serial) = .fresh := by
-  have rawTrace : ((application setup timeouts leaks).protocol (initialDistribution setup) horizon
-    scheduler).Trace
-      (some control) :=
-    (bounds.onePacketMenu timeouts leaks).toRawTrace (initialDistribution setup) horizon scheduler
-      trace
-  have recalled := (countRecall_history timeouts) leaks rawTrace
-  obtain ⟨_, permitted⟩ := (bounds.mem_onePacketActions timeouts leaks who _ _
-    response).mp member
-  have verdict : CountPermits ((application setup timeouts leaks).outputs (control.execution.logs
-    who))
-      ((localEnvelope timeouts) leaks who (control.execution.logs who)
-        (control.execution.observe (application setup timeouts leaks) who) material) := by
-    rcases permitted with silent | ⟨other, otherSends, counted⟩
-    · rw [sends] at silent
-      cases silent
-    · rw [sends] at otherSends
-      cases Option.some.inj otherSends
-      exact (countPermits_eq_true_iff _ _).mp counted
-  have callEq : ((localEnvelope timeouts) leaks who (control.execution.logs who)
-      (control.execution.observe (application setup timeouts leaks) who) material).payload.call =
-      material.call.packet := rfl
-  have correct := verdict.2.1
-  unfold CountCallCorrect at correct
-  rw [callEq, packet] at correct
-  obtain ⟨_, _, _, _, unused⟩ := correct
-  refine (freshExact_of_trace (timeouts := timeouts) trace who serial).mpr ?_
-  rintro ⟨message, output, committed, call⟩
-  have earlier := earlierOwnPacket_of_output rawTrace who
-    ((application setup timeouts leaks).packet ((application setup timeouts leaks).submit
-      control.execution.application who material) who (control.execution.network.known who)
-        material) message output
-  rw [← (localEnvelope_eq_of_recall timeouts) leaks control.execution recalled.1
-    recalled.2.1 who material] at earlier
-  exact unused message earlier committed call
-
 /-- **A response is recorded.** The entry a one-packet response appends to the
 responder's recall is recorded at the state after the response. -/
 theorem recordedResponse_respond {control : (application setup timeouts leaks).Control}
@@ -534,8 +431,8 @@ theorem recordedResponse_respond {control : (application setup timeouts leaks).C
         | commitment event handle =>
             obtain ⟨serial, rfl⟩ := onePacket_commitment_handle (timeouts := timeouts) member rfl
               packet
-            have fresh := onePacket_commitment_slotFresh (timeouts := timeouts) trace who _ member
-              material rfl packet
+            have fresh := (onePacket_commitment_fresh (timeouts := timeouts) trace who _ member
+              material rfl packet).1
             unfold PreparationRecorded
             rw [packet]
             refine ⟨serial, rfl, ?_⟩

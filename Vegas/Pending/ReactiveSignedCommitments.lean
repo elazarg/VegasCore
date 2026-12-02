@@ -110,6 +110,70 @@ theorem reactiveHandle_tables_cases (state next : State graph)
   · exact Or.inr ⟨native.drain_tables.1.trans handles,
       native.drain_tables.2.1.trans candidates⟩
 
+/-- Environment steps preserve a candidate lookup when each pending
+commitment's freeze preserves that lookup. -/
+theorem environment_lookup_of_freeze
+    (execution next : (reactiveApplication timeouts leaks).Execution)
+    (command : (reactiveApplication timeouts leaks).Command)
+    (reached : next ∈ (execution.environmentStep (reactiveApplication timeouts leaks)
+      command).support)
+    (key : Handle graph)
+    (keep : ∀ message ∈ execution.network.pending, ∀ event handle,
+      message.payload.call = .commitment event handle → handle.1 = message.id.1 →
+      (execution.application.candidates.freeze handle).lookup key =
+        execution.application.candidates.lookup key) :
+    next.application.candidates.lookup key = execution.application.candidates.lookup key := by
+  cases command with
+  | activate who =>
+      unfold ReactiveApplication.Execution.environmentStep at reached
+      rw [PMF.support_map] at reached
+      obtain ⟨updated, supported, rfl⟩ := reached
+      rw [PMF.support_map] at supported
+      obtain ⟨_, _, rfl⟩ := supported
+      rfl
+  | wait =>
+      unfold ReactiveApplication.Execution.environmentStep at reached
+      rw [PMF.support_map] at reached
+      obtain ⟨updated, supported, rfl⟩ := reached
+      cases (PMF.mem_support_pure_iff _ _).mp supported
+      rfl
+  | application command =>
+      obtain ⟨updated, supported, rfl⟩ := PMF.support_map .. ▸ reached
+      obtain ⟨state, changed, rfl⟩ := PMF.support_map .. ▸ supported
+      rw [(reactiveApplication_environment_tables timeouts leaks execution.application state
+        command changed).2]
+  | «include» id =>
+      unfold ReactiveApplication.Execution.environmentStep at reached
+      rw [PMF.support_map] at reached
+      obtain ⟨updated, supported, rfl⟩ := reached
+      cases (PMF.mem_support_pure_iff _ _).mp supported
+      change (execution.includePending (reactiveApplication timeouts leaks)
+        id).application.candidates.lookup _ = _
+      cases found : execution.network.lookup id with
+      | none =>
+          simp only [ReactiveApplication.Execution.includePending, MessageNetwork.includePending,
+            found]
+      | some message =>
+          have present : message ∈ execution.network.pending := List.mem_of_find?_eq_some found
+          cases accepted : (reactiveApplication timeouts leaks).handle execution.application message
+            with
+          | none =>
+              simp only [ReactiveApplication.Execution.includePending,
+                MessageNetwork.includePending, found, accepted, Option.getD_none]
+          | some after =>
+              have applicationEq :
+                  (execution.includePending (reactiveApplication timeouts leaks) id).application =
+                    after := by
+                simp only [ReactiveApplication.Execution.includePending,
+                  MessageNetwork.includePending, found, accepted, Option.getD_some]
+              rw [applicationEq]
+              rcases reactiveHandle_tables_cases timeouts leaks execution.application after
+                  message accepted with
+                ⟨event, handle, packet, frozen, _accepted, handleOwner⟩ | ⟨_accepted, same⟩
+              · rw [frozen]
+                exact keep message present event handle packet handleOwner
+              · rw [same]
+
 /-- **Fixed candidates stay fixed** under every runtime operation. -/
 theorem fixesCandidates_step :
     ((reactiveApplication timeouts) leaks).StepRelation FixesCandidates where
