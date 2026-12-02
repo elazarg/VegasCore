@@ -219,7 +219,12 @@ for the final useful reveal and publishes that value on every supported
 terminal execution. This holds from any represented timely binding callback
 with room in the raw menu, against every admissible opponent and after
 arbitrary earlier own submissions. [Native repair](../Vegas/Examples/Coordination/BindingRepair.lean).
-Its expected charge must still be compared to the assessed continuation's charge.
+If the owner enters with empty outgoing traffic, the repair pays zero audit
+charge. Its only possible messages are a permitted binding and its matching,
+certified opening. At another callback where the reveal is still ready, a prior
+successful opening would already have settled. The receiver comparison must
+identify whether the pre-receipt transmission has already saturated his charge
+and apply sequential optimality at his observed site.
 For an argument at the first postreceipt site, positive conditional reach
 from a common ancestor implies positive belief even if the ancestor has
 zero equilibrium probability. Applying this route requires identifying the

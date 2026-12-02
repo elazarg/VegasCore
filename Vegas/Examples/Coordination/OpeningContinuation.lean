@@ -51,6 +51,39 @@ def OpenedAtLast (who : Player) (handle : Handle compiled) (bit : Bool)
         msg.payload.call = .opening (publicationEvent who) handle ⟨.bool, bit⟩ ∧
         msg.payload.token = some ⟨publicationEvent who⟩
 
+/-- At another callback with the reveal still ready, no successful final
+response can already appear in the owner's recall. The prior packet would
+have settled before this callback. -/
+theorem OpenedAtLast.no_prior (who : Player) (handle : Handle compiled) (bit : Bool)
+    (c : app.Control) (trace : (app.protocol initial horizon scheduler).Trace (some c))
+    (acting : c.actor = some who) (opened : OpenedAtLast who handle bit c.execution)
+    (ready : c.execution.application.publicView.EventReady (publicationEvent who))
+    (entry : app.PlayerEntry) (member : entry ∈ c.execution.logs who)
+    (last : LastReady who entry.beforeView) : False := by
+  obtain ⟨origin, msg, sent, packet, tag⟩ := opened entry member last
+  have input : msg ∈ app.outputs (c.execution.logs who) :=
+    List.mem_filterMap.mpr ⟨entry, member, sent⟩
+  rw [← app.history_inputRecall initial horizon scheduler trace who] at input
+  have authored : msg.sender = who := by simpa using (List.mem_filter.mp input).2
+  obtain ⟨entered, stamp, clock⟩ := last.2
+  have fits : entry.beforeView.application.publicView.InclusionFitsDeadline rt
+      (fun _ => 1) (publicationEvent who) := by
+    unfold PublicView.InclusionFitsDeadline
+    rw [stamp, clock]
+    change PeriodicService.lastTimelyCycle (entered + 6) - entered + 1 < 6
+    unfold PeriodicService.lastTimelyCycle
+    omega
+  have call := TimelyCall.of_opening (timeouts := rt) (leaks := leaks) sent authored last.1 fits
+    handle .bool bit (venueBinding who) (venueChecks who) (publicationLayout who)
+    (publicationCode who) packet tag origin.owned origin.associated origin.known
+  have initEq : initial = PeriodicService.initial compiled leaks
+      (setup.initialDistribution.map setup.eventInputs) :=
+    serviceInitialDistribution_eq_inputs (deps := setup.informationDependencies) setup
+  have settled := PeriodicService.accepted_call_at_owner_callback (roster := Equiv.refl Bool)
+    c (initEq ▸ trace) who acting (publicationEvent who) (sequentialize_solitary _ _)
+    (by cases who <;> rfl) entry member msg call
+  exact ((c.execution.application.publicView_eventReady _).mp ready).1 settled.2
+
 /-- The paired binding and the last useful opening rule preclude default,
 including when the opponent defaulted earlier. -/
 theorem active_of_last_responses (c : app.Control)
