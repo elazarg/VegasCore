@@ -191,70 +191,21 @@ theorem disclosureResolves_along (wellFormed : setup.WellFormed) {who : Player}
     (isPrefix : TracePrefix prior trace) {r : Player} (different : r ≠ who) :
     DisclosureResolves setup timeouts leaks r (control.execution.logs r)
       (control.execution.observe (application setup timeouts leaks) r) := by
-  intro event pending owner payload binding checks outputEq codeEq node
-  obtain ⟨turn, _, owned, _⟩ := pendingEvent_spec (timeouts := timeouts) (setup := setup) pending
-  have ownerEq : owner = r :=
-    Option.some.inj ((nodeView_resolve_actor outputEq codeEq).symm.trans owned)
-  subst ownerEq
-  have rawTrace : ((application setup timeouts leaks).protocol (initialDistribution setup) horizon
-    scheduler).Trace
-      (some control) :=
-    (bounds.onePacketMenu timeouts leaks).toRawTrace (initialDistribution setup) horizon scheduler
-      prior
-  have facts := legalFacts setup leaks horizon scheduler control rawTrace
-  have ready : control.execution.application.config.cut.Ready event :=
-    (control.execution.application.publicView_eventReady event).mp
-      (PublicView.ownTurn?_spec _ owner event turn).1
-  have active := control.execution.application.active_of_ready_owned facts.quiescent ready owned
-  have fieldsAvailable : ∀ field ∈ insert binding.field (EventGraph.GuardCheck.listReadFields
-      checks), (control.execution.application.config.store field).isSome = true := by
-    intro field member
-    apply control.execution.application.config.read_available ready
-    rw [← EventGraph.EventCode.readFields_cast outputEq (setup.informationGraph.nodes event),
-      codeEq]
-    exact member
-  have available : (EventGraph.EventCode.resolveOutput? binding checks true
-      control.execution.application.config.store).isSome = true :=
-    EventGraph.EventCode.resolveOutput?_isSome binding checks true _ fieldsAvailable
-  obtain ⟨result, resolved⟩ := Option.isSome_iff_exists.mp available
-  have discloses : (cast (congrArg EventGraph.EventField.Action outputEq)
-      (cast (congrArg EventGraph.EventField.Action outputEq.symm) true) : Bool) = true := by
-    simp
-  cases result with
-  | success value =>
-      have stored := EventGraph.EventCode.binding_success_of_resolve_success binding checks true
-        control.execution.application.config.store value resolved
-      obtain ⟨candidate, accepted, candidateOwner, _verified, _packet⟩ :=
-        EventGraphRuntime.reactiveResolutionPacket_provenance timeouts leaks
-          control.execution.application facts.binding owner event payload binding checks outputEq
-          _ active discloses value stored
-      apply (canonicalServiceDecision_openable timeouts) leaks owner
-        (control.execution.logs owner)
-        (control.execution.observe (application setup timeouts leaks) owner) event owner payload
-          binding checks outputEq codeEq node active value _ candidate accepted candidateOwner
-      change binding.get? (setup.informationGraph.playerStore owner
-        control.execution.application.config.store) = _
-      rw [EventGraph.FieldRef.get?_playerStore binding owner _ rfl, stored]
-  | failure =>
-      exfalso
-      have failing : ∀ disclose, EventGraph.EventCode.resolveOutput? binding checks disclose
-          control.execution.application.config.store = some .failure := by
-        intro disclose
-        cases disclose
-        · exact EventGraph.EventCode.resolveOutput?_false_eq_failure binding checks _
-            fieldsAvailable
-        · exact resolved
-      rcases revealFailed_along (timeouts := timeouts) (outputEq := outputEq) (codeEq := codeEq)
-        prior ready failing
-        isPrefix current rfl with same | ⟨point, decoded, failed⟩
-      · have readyNow : current.execution.application.config.cut.Ready event := same ▸ ready
-        exact different (readyOwn event readyNow owner payload binding checks outputEq codeEq
-          node)
-      · rw [decodedP, Option.some.injEq] at decoded
-        subst decoded
-        exact (forcedPoint_of_intended owner
-          (intended_of_history wellFormed second.trace w secondState)).1
-          ((ProtocolState.revealFailed_iff_of_observe_eq owner who setup.program _ _
-            sameView).mp failed)
+  have rawTrace := (bounds.onePacketMenu timeouts leaks).toRawTrace
+    (initialDistribution setup) horizon scheduler prior
+  apply disclosureResolves_of_no_failing_reveal rawTrace r
+  intro event payload binding checks outputEq codeEq node ready _active failing
+  rcases revealFailed_along (timeouts := timeouts) (outputEq := outputEq) (codeEq := codeEq)
+    prior ready failing
+    isPrefix current rfl with same | ⟨point, decoded, failed⟩
+  · have readyNow : current.execution.application.config.cut.Ready event := same ▸ ready
+    exact different (readyOwn event readyNow r payload binding checks outputEq codeEq
+      node)
+  · rw [decodedP, Option.some.injEq] at decoded
+    subst decoded
+    exact (forcedPoint_of_intended r
+      (intended_of_history wellFormed second.trace w secondState)).1
+      ((ProtocolState.revealFailed_iff_of_observe_eq r who setup.program _ _
+        sameView).mp failed)
 
 end Vegas
