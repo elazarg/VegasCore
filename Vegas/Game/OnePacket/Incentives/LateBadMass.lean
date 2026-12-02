@@ -153,39 +153,9 @@ theorem lateBinding_badMass
     have foundEq : found = rank :=
       EventOrder.Cut.IsPrefix.unique residualFound.checkpoint.ordered orderedHere
     have residual := foundEq ▸ residualFound
-    cases choice with
-    | none => simp at encoded
-    | some source =>
-    have encodedSource : encodeEventAction? setup.program event source = some action := encoded
-    have decodeEq := decodeEventAction_encodeEventAction?_eq_some setup.program event source
-      action encodedSource
-    have owned : setup.informationGraph.actor? event = some who := nodeView_bind_actor outputEq
-      codeEq
-    have pointDecoded : decodedPoint setup reached.application.config = some point :=
-      (decodedPoint_eq_of_isPrefix orderedHere).trans decodedHere
-    have acts : ∀ player, ProtocolView.actor player setup.program
-        (ProtocolState.observe player setup.program point) = some who := fun player =>
-      (decodedPoint_actor_of_history player
-        (menu.toRawTrace (initialDistribution setup) horizon scheduler traceHere) readyHere
-          pointDecoded).trans owned
-    obtain ⟨stepTarget, stepEq⟩ := ProtocolState.step_eq_pure_of_actor who who setup.program
-      point (fun _ => some source) (acts who)
-    have stepEq' : ProtocolState.step setup.program point
-        (fun _ => decodeEventAction setup.program event action) = PMF.pure stepTarget := by
-      rw [decodeEq]
-      exact stepEq
-    obtain ⟨intended, _, same⟩ := (mem_support_asIfHonestProfile_observe setup timeouts leaks
-      assessment
-      who reached rank orderedHere point decodedHere (reached.logs who) _).mp member
-    have legal := intended.2
-    change ProtocolView.intendedMenu who setup.program
-      (ProtocolState.observe who setup.program point) intended.1 at legal
-    rw [same] at legal
-    have targetIntended : ProtocolState.Intended setup.program stepTarget := by
-      refine ProtocolState.intended_step_of_actors setup.program point _ stepTarget intendedPoint
-        (fun player active => ?_) (by rw [stepEq]; exact (PMF.mem_support_pure_iff _ _).mpr rfl)
-      cases (acts player).symm.trans active
-      exact ⟨source, rfl, legal.2⟩
+    obtain ⟨stepTarget, _stepEq, stepEq', targetIntended⟩ :=
+      asIfHonest_owned_step_pure (timeouts := timeouts) assessment readyHere orderedHere decodedHere
+        intendedPoint (nodeView_bind_actor outputEq codeEq) member encoded
     have invariantNext : OpenableCommitmentInvariant setup timeouts leaks bounds horizon scheduler
       who
         entry message event (who, .prepared slot) outputEq committedValue

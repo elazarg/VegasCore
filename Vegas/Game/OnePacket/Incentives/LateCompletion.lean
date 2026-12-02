@@ -3,6 +3,8 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import Vegas.Game.OnePacket.Incentives.OpenableCommitment
+public import Vegas.Game.OnePacket.Choice.PrescribedSupport
+public import Vegas.Game.OnePacket.History.DecodedActor
 
 @[expose] public section
 
@@ -287,6 +289,54 @@ theorem expect_centeredCompletion_of_openableCommitment
         some_
   · simp only [centeredCompletion, completionIndicator, none_, Option.elim_none, mul_zero]
   · simp only [centeredCompletion, completionIndicator, some_, Option.elim_some, mul_one]
+
+omit [Fintype Player] in
+/-- An encoded choice from the as-if-honest law at an owned event has one
+intended successor. The source choice and the decoded graph action give the
+same step. -/
+theorem asIfHonest_owned_step_pure
+    (assessment : setup.intendedModel.BehavioralAssessment)
+    {who : Player} {event : setup.informationGraph.EventId}
+    {execution : (application setup timeouts leaks).Execution}
+    {rank : Nat} {point : ProtocolState setup.program}
+    (ready : execution.application.config.cut.Ready event)
+    (ordered : execution.application.config.cut.IsPrefix rank)
+    (decoded : sourceServicePrefix? setup rank execution.application.config = some point)
+    (intendedPoint : ProtocolState.Intended setup.program point)
+    (owned : setup.informationGraph.actor? event = some who)
+    {choice : Option (OwnAction Player L)} {action : setup.informationGraph.Action event}
+    (member : choice ∈ (asIfHonestProfile setup timeouts leaks assessment who
+      (some (execution.logs who, execution.observe (application setup timeouts leaks)
+        who))).support)
+    (encoded : choice.bind (encodeEventAction? setup.program event) = some action) :
+    ∃ target, ProtocolState.step setup.program point (fun _ => choice) = PMF.pure target ∧
+      ProtocolState.step setup.program point
+        (fun _ => decodeEventAction setup.program event action) = PMF.pure target ∧
+      ProtocolState.Intended setup.program target := by
+  cases choice with
+  | none => cases encoded
+  | some source =>
+      have encodedSource : encodeEventAction? setup.program event source = some action := encoded
+      have decodeEq := decodeEventAction_encodeEventAction?_eq_some setup.program event source
+        action encodedSource
+      have pointDecoded := (decodedPoint_eq_of_isPrefix ordered).trans decoded
+      have clear := defaulted_eq_empty_of_decodedIntended pointDecoded intendedPoint
+      have acts (player : Player) : ProtocolView.actor player setup.program
+          (ProtocolState.observe player setup.program point) = some who :=
+        (decodedPoint_actor player ready pointDecoded).trans (by simp [owned, clear])
+      obtain ⟨target, stepEq⟩ := ProtocolState.step_eq_pure_of_actor who who setup.program point
+        (fun _ => some source) (acts who)
+      obtain ⟨intended, _, same⟩ := (mem_support_asIfHonestProfile_observe setup timeouts leaks
+        assessment who execution rank ordered point decoded (execution.logs who) _).mp member
+      have legal := intended.2
+      change ProtocolView.intendedMenu who setup.program
+        (ProtocolState.observe who setup.program point) intended.1 at legal
+      rw [same] at legal
+      refine ⟨target, stepEq, by rw [decodeEq]; exact stepEq, ?_⟩
+      refine ProtocolState.intended_step_of_actors setup.program point _ target intendedPoint
+        (fun player active => ?_) (by rw [stepEq]; exact (PMF.mem_support_pure_iff _ _).mpr rfl)
+      cases (acts player).symm.trans active
+      exact ⟨source, rfl, legal.2⟩
 
 variable (setup timeouts leaks) in
 /-- **The owner has not sent.** The configuration is `sent`, the recall of

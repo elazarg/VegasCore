@@ -954,37 +954,20 @@ theorem lateBinding_CompletionPointApproximation
     have foundEq : found = rank :=
       EventOrder.Cut.IsPrefix.unique residualFound.checkpoint.ordered orderedHere
     have residual := foundEq ▸ residualFound
-    cases choice with
-    | none => simp at encoded
-    | some source =>
-    have encodedSource : encodeEventAction? setup.program event source = some action := encoded
-    have decodeEq := decodeEventAction_encodeEventAction?_eq_some setup.program event source
-      action encodedSource
-    have owned : setup.informationGraph.actor? event = some who := nodeView_bind_actor outputEq
-      codeEq
-    have pointDecoded : decodedPoint setup reached.application.config = some point :=
-      (decodedPoint_eq residual).trans (residual.decode.symm.trans decodedHere)
-    have acts := (decodedPoint_actor_of_history who
-      (menu.toRawTrace (initialDistribution setup) horizon scheduler traceHere) readyHere
-        pointDecoded).trans
-        owned
-    obtain ⟨target, stepEq⟩ := ProtocolState.step_eq_pure_of_actor who who setup.program point
-      (fun _ => some source) acts
-    have stepEq' : ProtocolState.step setup.program point
-        (fun _ => decodeEventAction setup.program event action) = PMF.pure target := by
-      rw [decodeEq]
-      exact stepEq
+    obtain ⟨target, stepEq, stepEq', _targetIntended⟩ :=
+      asIfHonest_owned_step_pure (timeouts := timeouts) assessment readyHere orderedHere decodedHere
+        intendedPoint (nodeView_bind_actor outputEq codeEq) member encoded
     have valueAt := expect_centeredCompletion_of_openableCommitment (timeouts := timeouts)
       certificate
       installed codeEq successful residual decodedHere
       (fun final trace ended same => terminalCompleted final trace ended
         (same.trans sameConfig)) stepEq' failedStale next
       (by rw [nextState]; exact invariant) value center
-    have centeredEq : centered (some source) = value target - center := by
+    have centeredEq : centered choice = value target - center := by
       simp only [centered, stepEq, expect_pure]
     simp only [payoff]
     rw [valueAt, centeredEq]
-    have closeness := near (some source) member next nextState
+    have closeness := near choice member next nextState
     have targetBounded : |value target - center| ≤ 2 * bound := by
       calc |value target - center| ≤ |value target| + |center| := abs_sub _ _
         _ ≤ 2 * bound := by linarith [valueBounded target]
