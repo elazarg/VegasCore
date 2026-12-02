@@ -285,17 +285,9 @@ theorem assembled_pending_value_affine
   intro nextRank start anchor state boundary target atRank targetIntended
   have baseBounded : ∀ final : (NP).History,
       |exclusionBase setup timeouts parameter utility excludedPayoff leaks final.state who| ≤
-        payoffBound := by
-    intro final
-    cases final.state with
-    | none => simpa only [exclusionBase, abs_zero] using boundNonneg
-    | some control =>
-        change |if who ∈ control.execution.application.config.defaulted then excludedPayoff who
-          else exclusionReadoutUtility setup parameter utility excludedPayoff
-            (sourceReadout setup timeouts leaks (some control)) who| ≤ payoffBound
-        split
-        · exact excludedBounded
-        · exact readoutBounded _
+        payoffBound :=
+    fun final => abs_exclusionBase_le setup timeouts parameter utility excludedPayoff leaks
+      final.state who excludedBounded readoutBounded
   exact assembled_stopped_boundary_value_sub_le setup timeouts leaks bounds horizon scheduler
     wellFormed covers capacity sequence scale positive le_one weights targetSequence assembled n
     opportunity inclusion timely completes certificate nextRank start anchor state boundary target

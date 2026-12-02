@@ -371,16 +371,8 @@ theorem unintendedCommitment_stopped_value
     dsimp only [payoff]
     split
     · exact excludedBounded
-    · cases final.state with
-      | none =>
-          simpa only [exclusionBase, abs_zero] using (abs_nonneg _).trans excludedBounded
-      | some control =>
-          change |if who ∈ control.execution.application.config.defaulted then excludedPayoff who
-            else exclusionReadoutUtility setup parameter utility excludedPayoff
-              (sourceReadout setup timeouts leaks (some control)) who| ≤ payoffBound
-          split
-          · exact excludedBounded
-          · exact readoutBounded _
+    · exact abs_exclusionBase_le setup timeouts parameter utility excludedPayoff leaks
+        final.state who excludedBounded readoutBounded
   have valueEq : expect ((N).runBehavioralUntil certificate installed stopped history.1) payoff =
       excludedPayoff who := by
     rw [debtStopped_eq_bind_eventPhase (timeouts := timeouts) certificate installed who history.1 _
@@ -457,16 +449,8 @@ theorem unintendedCommitment_value_sub_le
     dsimp only [payoff]
     split
     · exact excludedBounded
-    · cases final.state with
-      | none =>
-          simpa only [exclusionBase, abs_zero] using (abs_nonneg _).trans excludedBounded
-      | some control =>
-          change |if who ∈ control.execution.application.config.defaulted then excludedPayoff who
-            else exclusionReadoutUtility setup parameter utility excludedPayoff
-              (sourceReadout setup timeouts leaks (some control)) who| ≤ payoffBound
-          split
-          · exact excludedBounded
-          · exact readoutBounded _
+    · exact abs_exclusionBase_le setup timeouts parameter utility excludedPayoff leaks
+        final.state who excludedBounded readoutBounded
   have boundNonneg : 0 ≤ payoffBound := (abs_nonneg _).trans excludedBounded
   have rows : ∀ history ∈ (assessment.belief who site).support,
       |result history - excludedPayoff who| ≤ 2 * payoffBound *

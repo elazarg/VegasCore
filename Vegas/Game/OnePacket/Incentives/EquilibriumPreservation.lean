@@ -121,17 +121,9 @@ private theorem exists_onePacket_locallyOptimal_assessment
       lower_le le_upper
   have payoffBounded : ∀ who (final : (E).History),
       |exclusionBase setup timeouts parameter utility excludedPayoff leaks final.state who| ≤
-        payoffBound := by
-    intro who final
-    cases current : final.state with
-    | none => simpa only [exclusionBase, abs_zero] using nonnegative
-    | some control =>
-        change |if who ∈ control.execution.application.config.defaulted then excludedPayoff who
-          else exclusionReadoutUtility setup parameter utility excludedPayoff
-            (sourceReadout setup timeouts leaks (some control)) who| ≤ payoffBound
-        split
-        · exact excludedBounded who
-        · exact readoutBounded who _
+        payoffBound :=
+    fun who final => abs_exclusionBase_le setup timeouts parameter utility excludedPayoff leaks
+      final.state who (excludedBounded who) (readoutBounded who)
   obtain ⟨nonlateError, nonlateLimit, nonlateComparisons⟩ :=
     OnePacketComparison.assembled_nonlate_local_comparisons setup timeouts leaks bounds horizon
       scheduler wellFormed priors covers coversInputs capacity sourceSequence

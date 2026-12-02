@@ -315,15 +315,7 @@ theorem assembled_local_phase_value_sub_le
     wellFormed covers capacity sequence scale positive le_one weights targetSequence assembled n
     opportunity inclusion timely completes certificate nextRank start anchor state boundary target
     atRank targetIntended parameter utility excludedPayoff who boundNonneg
-    (fun final => by
-      cases final.state with
-      | none => simpa only [exclusionBase, abs_zero] using boundNonneg
-      | some control =>
-          change |if who ∈ control.execution.application.config.defaulted then excludedPayoff who
-            else exclusionReadoutUtility setup parameter utility excludedPayoff
-              (sourceReadout setup timeouts leaks (some control)) who| ≤ payoffBound
-          split
-          · exact excludedBounded
-          · exact readoutBounded _) excludedBounded
+    (fun final => abs_exclusionBase_le setup timeouts parameter utility excludedPayoff leaks
+      final.state who excludedBounded readoutBounded) excludedBounded
 
 end Vegas.OnePacketComparison
