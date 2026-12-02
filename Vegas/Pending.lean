@@ -51,6 +51,7 @@ public import Vegas.Pending.PeriodicServiceReceipts
 public import Vegas.Pending.PeriodicServicePending
 public import Vegas.Pending.PeriodicCandidateSupply
 public import Vegas.Pending.PeriodicLastCallback
+public import Vegas.Pending.PairedCountVerdict
 public import Vegas.Pending.PairedPublication
 public import Vegas.Pending.PeriodicBinding
 public import Vegas.Pending.PeriodicExpiryRecall

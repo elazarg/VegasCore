@@ -34,7 +34,7 @@ theorem compiled_unaudited_nash :
   exact OddsEvensRaw.physicalService.intended_unaudited_physicalNash (fun _ => ()) utility
     wellFormed specification.exitBelow assessment.strategy horizon 0 equilibrium
 
-private theorem limits (s : app.ProtocolState) (who : Bool) : base s who ∈ Set.Icc 0 20 := by
+theorem native_payment_mem (s : app.ProtocolState) (who : Bool) : base s who ∈ Set.Icc 0 20 := by
   have read := OddsEvensRaw.physicalService.zeroExit_eq_readout (fun _ => ()) utility s who
   change base s who = (sourceReadout setup rt leaks s).elim 0
     (fun t => exclusionTerminalUtility setup (fun _ => ()) utility (fun _ => 0) t who) at read
@@ -116,7 +116,8 @@ theorem disclosure_gross_bound (deposit : Player → ℝ)
         ring
       _ = _ := by
         rw [expect_sub (payoffIntegrable_of_bounded run gross (C := 20) fun e =>
-          (abs_of_nonneg (limits ..).1).trans_le (limits ..).2) (payoffIntegrable_constant ..),
+          (abs_of_nonneg (native_payment_mem ..).1).trans_le (native_payment_mem ..).2)
+          (payoffIntegrable_constant ..),
           expect_constant]
   change expect run (fun e => net (app.finished e) even) ≤ _ at best
   rw [amount] at best
@@ -185,7 +186,8 @@ theorem disclosure_high_payment_probability (deposit : Player → ℝ)
   have cap := disclosure_gross_bound deposit profile nash continuation admitted
   have mass := markov_inequality run (fun e => base (app.finished e) even)
     (threshold := 16) (by norm_num) (payoffIntegrable_of_bounded _ _ (C := 20) fun e =>
-      (abs_of_nonneg (limits ..).1).trans_le (limits ..).2) (fun e _ => (limits ..).1)
+      (abs_of_nonneg (native_payment_mem ..).1).trans_le (native_payment_mem ..).2)
+    (fun e _ => (native_payment_mem ..).1)
   have intended := preserving_sender_payoff_le deposit funded profile preserves
   exact mass.trans (div_le_div_of_nonneg_right
     (cap.trans (add_le_add_left intended _)) (by norm_num))
@@ -224,7 +226,7 @@ theorem deposit_ge_of_sure_opera_payment (deposit : Player → ℝ)
   have lower := expect_mono (μ := law) (f := fun _ => (16 : ℝ))
     (g := fun e => base (app.finished e) even) sure (payoffIntegrable_constant ..)
     (payoffIntegrable_of_bounded _ _ (C := 20) fun e =>
-      (abs_of_nonneg (limits ..).1).trans_le (limits ..).2)
+      (abs_of_nonneg (native_payment_mem ..).1).trans_le (native_payment_mem ..).2)
   rw [expect_constant] at lower
   linarith
 

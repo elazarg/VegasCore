@@ -10,3 +10,4 @@ public import Vegas.Examples.Coordination.Settlement
 public import Vegas.Examples.Coordination.FinalDecision
 public import Vegas.Examples.Coordination.SenderContinuation
 public import Vegas.Examples.Coordination.BindingRepair
+public import Vegas.Examples.Coordination.MismatchIncentive

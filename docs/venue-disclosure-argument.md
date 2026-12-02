@@ -201,6 +201,14 @@ accepted handle while Bob's binding is incomplete. An expired event leaves a
 record of its last timely callback, where the local decision theorem excludes
 a missed opening. [Expiry recall](../Vegas/Pending/PeriodicExpiryRecall.lean).
 
+For a preserving native sequential equilibrium, after Alice's opera
+certificate Bob must publish the contrary venue with probability at least
+$(50-d_A)/60$. On a contrary publication Alice earns one. Every other
+outcome gives her at least sixteen, including twenty if Bob defaults. The
+expectation gap and the exact charge give the stated bound. At zero deposit
+this requires a mismatch probability of at least $5/6$.
+[Native mismatch bound](../Vegas/Examples/Coordination/MismatchIncentive.lean).
+
 The receiver obligation is to prove matching under Bob's assessed policy,
 including when he transmitted before Alice received her binding receipt.
 His fixed client recovers to silence after such a transmission. At cycle 3 a fresh serial is at most one. On
