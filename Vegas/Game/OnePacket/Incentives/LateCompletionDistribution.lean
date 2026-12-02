@@ -409,91 +409,52 @@ theorem lateBinding_exitBound
           (application setup timeouts leaks).ProtocolState)
       let step := model.runBehavioralFrom installed 1 history
       let exit := fun next => if inside next then 0 else later' next
-      -- The exit value reads only the state.
-      let statePayoff : (application setup timeouts leaks).ProtocolState → ℝ := fun reachedState =>
-        if found : ∃ other : (menu.protocol (initialDistribution setup) horizon scheduler).History,
-            other.state = reachedState then payoff found.choose else 0
-      have payoffAt : ∀ stop, payoff stop = statePayoff stop.state := by
-        intro stop
-        have found : ∃ other : (menu.protocol (initialDistribution setup) horizon
-          scheduler).History,
-            other.state = stop.state := ⟨stop, rfl⟩
-        simp only [statePayoff, found, ↓reduceDIte]
-        exact payoffState _ _ found.choose_spec.symm
-      have statePayoffBounded : ∀ reachedState, |statePayoff reachedState| ≤ bound := by
-        intro reachedState
-        simp only [statePayoff]
-        split
-        · exact payoffBounded _
-        · rw [abs_zero]
-          exact boundNonneg
+      obtain ⟨statePayoff, _, payoffAt⟩ := menu.exists_bounded_state_value
+        (initialDistribution setup) horizon scheduler payoff boundNonneg payoffBounded
+        (fun {_ _} same => payoffState _ _ same)
       have laterState : ∀ first second : (menu.protocol (initialDistribution setup) horizon
           scheduler).History, first.state = second.state → later' first = later' second := by
         intro first second same
+        have projected := menu.runBehavioralUntil_map_state_eq_of_state_eq
+          (initialDistribution setup) horizon scheduler installed certificate stopped
+          (fun x y same => by simp only [stopped, LateStopped, same]) first second same
         simp only [later']
-        rw [expect_congr_on_support (g := fun stop => statePayoff stop.state)
-            (fun stop _ => payoffAt stop),
+        rw [expect_congr_on_support (g := statePayoff ∘ History.state)
+            (fun stop _ => (payoffAt stop).symm),
           expect_congr_on_support (μ := model.runBehavioralUntil certificate installed stopped
-            second) (g := fun stop => statePayoff stop.state) (fun stop _ => payoffAt stop)]
-        exact menu.expect_runBehavioralUntil_eq_of_state_eq
-          (initialDistribution setup) horizon scheduler
-          installed certificate stopped (fun x y same => by
-            simp only [stopped, LateStopped, same]) statePayoff statePayoffBounded first second
-          same
-      have exitState : ∀ first second : (menu.protocol (initialDistribution setup) horizon
-          scheduler).History, first.state = second.state → exit first = exit second := by
-        intro first second same
-        simp only [exit, inside, same, laterState first second same]
-      let readOff : (application setup timeouts leaks).ProtocolState → ℝ := fun reachedState =>
-        if found : ∃ next ∈ step.support, next.state = reachedState then exit found.choose else 0
-      have readOffEq : ∀ next ∈ step.support, readOff next.state = exit next := by
-        intro next member
-        have found : ∃ other ∈ step.support, other.state = next.state := ⟨next, member, rfl⟩
-        simp only [readOff, found, ↓reduceDIte]
-        exact exitState _ _ found.choose_spec.2
+            second) (g := statePayoff ∘ History.state) (fun stop _ => (payoffAt stop).symm),
+          ← expect_map, ← expect_map, projected]
       have exitBounded : ∀ next, |exit next| ≤ bound := by
         intro next
         simp only [exit]
         split
-        · rw [abs_zero]
-          exact boundNonneg
+        · simpa only [abs_zero] using boundNonneg
         · exact laterBounded next
-      have readOffBounded : ∀ reachedState, |readOff reachedState| ≤ bound := by
-        intro reachedState
-        simp only [readOff]
-        split
-        · exact exitBounded _
-        · rw [abs_zero]
-          exact boundNonneg
-      -- The exit as an expectation over the owner's choices.
-      have stepStates := menu.run_one_response (initialDistribution setup) horizon scheduler
-        installed
-        history who later reached state
+      obtain ⟨readOff, readOffBounded, readOffEq⟩ := menu.exists_bounded_state_value
+        (initialDistribution setup) horizon scheduler exit boundNonneg exitBounded
+        (fun {first second} same => by
+          simp only [exit, inside, same, laterState first second same])
+      have stepStates : step.map History.state = (installed who info).map
+          (respondState ∘ choiceResponse (timeouts := timeouts)) := by
+        dsimp only [step]
+        rw [menu.run_one_response (initialDistribution setup) horizon scheduler installed
+          history who later reached state]
+        unfold ReactiveApplication.ResponseMenu.decodeProfile ReactiveApplication.decodePolicy
+          ReactiveApplication.ResponseMenu.embedPolicy
+        rw [PMF.map_comp, PMF.map_comp]
+        rfl
       have expectEq : expect step exit = expect (installed who info)
           (fun choice => readOff (respondState (choiceResponse (timeouts := timeouts) choice)))
             := by
         rw [expect_congr_on_support (g := readOff ∘ History.state)
-          (fun next member => (readOffEq next member).symm), ← expect_map]
-        change expect ((model.runBehavioralFrom installed 1 history).map History.state) readOff = _
-        rw [stepStates, expect_map]
-        unfold ReactiveApplication.ResponseMenu.decodeProfile ReactiveApplication.decodePolicy
-          ReactiveApplication.ResponseMenu.embedPolicy
-        rw [PMF.map_comp, expect_map]
+          (fun next _ => (readOffEq next).symm), ← expect_map, stepStates, expect_map]
         rfl
-      -- A choice the owner can draw reaches a successor.
       have drawn : ∀ choice ∈ (installed who info).support, ∃ next ∈ step.support,
           next.state = respondState (choiceResponse (timeouts := timeouts) choice) := by
         intro choice member
-        have inStates : respondState (choiceResponse (timeouts := timeouts) choice) ∈
-            (step.map History.state).support := by
-          change _ ∈ ((model.runBehavioralFrom installed 1 history).map History.state).support
-          rw [stepStates]
-          unfold ReactiveApplication.ResponseMenu.decodeProfile ReactiveApplication.decodePolicy
-            ReactiveApplication.ResponseMenu.embedPolicy
-          rw [PMF.map_comp, PMF.map_comp, PMF.mem_support_map_iff]
-          exact ⟨choice, member, rfl⟩
-        obtain ⟨next, nextMember, nextState⟩ := (PMF.mem_support_map_iff _ _ _).mp inStates
-        exact ⟨next, nextMember, nextState⟩
+        apply (PMF.mem_support_map_iff _ _ _).mp
+        rw [stepStates, PMF.mem_support_map_iff]
+        exact ⟨choice, member, rfl⟩
       -- Silence keeps the owner unsent.
       have silentInside : ∀ next : (menu.protocol (initialDistribution setup) horizon
         scheduler).History,
@@ -575,10 +536,10 @@ theorem lateBinding_exitBound
               choice =>
           drawn choice (by rw [lawEq]; exact fullSupport choice)
         have silent : readOff (respondState ⟨none⟩) = 0 := by
-          obtain ⟨next, member, nextState⟩ := reachable (silenceChoice setup timeouts leaks bounds
+          obtain ⟨next, _, nextState⟩ := reachable (silenceChoice setup timeouts leaks bounds
             (initialDistribution setup) horizon scheduler who info)
           rw [silenceAction] at nextState
-          rw [← nextState, readOffEq next member]
+          rw [← nextState, readOffEq next]
           exact silentZero next nextState
         have capacityEq : max 1 bounds.candidateCount = bounds.candidateCount :=
           max_eq_right capacity
@@ -620,7 +581,7 @@ theorem lateBinding_exitBound
                   (reached.observe (application setup timeouts leaks) who) event slot choice := by
               simp only [choiceResponse, responseChoice, info, inMenu, ↓reduceDIte,
                 Option.getD_some]
-            obtain ⟨next, nextMember, nextState⟩ := reachable (responseChoice setup timeouts leaks
+            obtain ⟨next, _, nextState⟩ := reachable (responseChoice setup timeouts leaks
               bounds
               (initialDistribution setup) horizon scheduler who info
                 (slotResponse setup timeouts leaks who
@@ -628,7 +589,7 @@ theorem lateBinding_exitBound
                   slot
                 choice))
             rw [responded] at nextState
-            rw [responded, ← nextState, readOffEq next nextMember]
+            rw [responded, ← nextState, readOffEq next]
             obtain ⟨action, encoded, values⟩ := covered
             obtain ⟨value, successful, _⟩ := values who payload outputEq codeEq node
             obtain ⟨material, transmits, envelope⟩ := slotResponse_transmission setup timeouts
@@ -690,12 +651,12 @@ theorem lateBinding_exitBound
           optionsBelow sending
       · -- Silence.
         rw [silenceEq, expect_pure, silenceAction]
-        obtain ⟨next, member, nextState⟩ := drawn (silenceChoice setup timeouts leaks bounds
+        obtain ⟨next, _, nextState⟩ := drawn (silenceChoice setup timeouts leaks bounds
           (initialDistribution setup) horizon scheduler who info) (by
             rw [silenceEq]
             exact (PMF.mem_support_pure_iff _ _).mpr rfl)
         rw [silenceAction] at nextState
-        rw [← nextState, readOffEq next member, silentZero next nextState, abs_zero]
+        rw [← nextState, readOffEq next, silentZero next nextState, abs_zero]
         exact κNonneg
     · -- Steps of others keep the owner unsent or fail the event.
       have zero : ∀ next ∈ (model.runBehavioralFrom installed 1 history).support,
