@@ -279,7 +279,9 @@ private theorem pending_waiting_call_rejected
       have sender : message.sender = owner := Option.some.inj (authored.symm.trans owned)
       exact (safe message pending sender named).elim
 
-private theorem native_waiting_config (timeouts : EventTimeouts graph)
+/-- A native environment operation preserves the graph configuration of a quiescent
+state with a solitary owned event still inside its deadline. -/
+theorem native_waiting_config (timeouts : EventTimeouts graph)
     (state next : EventGraphRuntime.State graph)
     (operation : EnvironmentCommand graph)
     (event : graph.EventId) (solitary :

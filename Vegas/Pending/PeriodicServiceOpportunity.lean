@@ -254,9 +254,11 @@ theorem recorded_offers_invariant (inputs : graph.Inputs) :
         exact (cursor_arithmetic cycle (ownerSlot (roster := roster) owner) (ownerSlot_bounds
           owner)).1
 
-theorem opportunity :
-    Opportunity deadlines leaks startLaw horizon schedule (fun _ => 3) := by
-  intro control trace event owner entered acting ready activated elapsed
+/-- All periodic offers during the current activation episode occur in actual
+environment recall at their advertised clocks. -/
+theorem recorded_offers_history (control : (app).Control)
+    (trace : ((app).protocol startLaw horizon schedule).Trace (some control)) :
+    RecordedOffers (roster := roster) control.execution := by
   have invariant : (app).ServiceInvariant schedule (fun execution =>
       ∃ inputs, ClockAligned inputs 0 execution ∧ RecordedOffers (roster := roster) execution) := {
     respond := by
@@ -280,17 +282,23 @@ theorem opportunity :
     · intro event owner entered cycle _ _ _ _ impossible
       change _ < 0 at impossible
       omega) trace
-  obtain ⟨inputs, aligned, offers⟩ := state
+  exact state.choose_spec.2
+
+/-- Every elapsed odd cycle strictly after activation offered the ready event
+to its owner, including the final cycle permitting timely inclusion. -/
+theorem recorded_offer_of_elapsed (control : (app).Control)
+    (trace : ((app).protocol startLaw horizon schedule).Trace (some control))
+    (event : graph.EventId) (owner : Player) (entered cycle : Nat)
+    (acting : graph.actor? event = some owner)
+    (activated : control.execution.application.activatedAt event = some entered)
+    (older : entered < cycle) (odd : cycle % 2 = 1)
+    (beforeClock : cycle < control.execution.application.clock) :
+    ∃ entry ∈ control.execution.environmentRecall, entry.command = .activate owner ∧
+      entry.beforeView.application.activatedAt event = some entered ∧
+      entry.beforeView.application.EventReady event ∧
+      entry.beforeView.application.clock = cycle := by
   have divided : control.execution.application.clock =
-      control.execution.environmentRecall.length / width := by
-    simpa only [Nat.zero_add] using aligned.clock
-  let cycle := if (entered + 1) % 2 = 1 then entered + 1 else entered + 2
-  have odd : cycle % 2 = 1 := by dsimp [cycle]; split_ifs <;> omega
-  have older : entered < cycle := by dsimp [cycle]; split_ifs <;> omega
-  have beforeClock : cycle < control.execution.application.clock := by
-    change entered + 3 < control.execution.application.clock at elapsed
-    dsimp [cycle]
-    split_ifs <;> omega
+      control.execution.environmentRecall.length / width := clock_history control trace
   have earlier : cycle * width + ownerSlot (roster := roster) owner <
     control.execution.environmentRecall.length := by
     have slotBound := ownerSlot_bounds (roster := roster) owner
@@ -303,8 +311,22 @@ theorem opportunity :
       rw [Nat.add_mul, Nat.one_mul]
       omega
     omega
+  exact recorded_offers_history control trace event owner entered cycle acting activated
+    older odd earlier
+
+theorem opportunity :
+    Opportunity deadlines leaks startLaw horizon schedule (fun _ => 3) := by
+  intro control trace event owner entered acting ready activated elapsed
+  let cycle := if (entered + 1) % 2 = 1 then entered + 1 else entered + 2
+  have odd : cycle % 2 = 1 := by dsimp [cycle]; split_ifs <;> omega
+  have older : entered < cycle := by dsimp [cycle]; split_ifs <;> omega
+  have beforeClock : cycle < control.execution.application.clock := by
+    change entered + 3 < control.execution.application.clock at elapsed
+    dsimp [cycle]
+    split_ifs <;> omega
   obtain ⟨entry, member, chosen, stamp, wasReady, _⟩ :=
-    offers event owner entered cycle acting activated older odd earlier
+    recorded_offer_of_elapsed control trace event owner entered cycle acting activated older odd
+      beforeClock
   exact ⟨entry, member, chosen, stamp, wasReady⟩
 
 

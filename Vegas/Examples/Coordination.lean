@@ -5,3 +5,4 @@ module
 public import Vegas.Examples.Coordination.Disclosure
 public import Vegas.Examples.Coordination.Service
 public import Vegas.Examples.Coordination.MatchingClient
+public import Vegas.Examples.Coordination.Opening

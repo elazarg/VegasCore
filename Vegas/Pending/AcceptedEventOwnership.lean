@@ -63,4 +63,26 @@ theorem handle_event_actor (timeouts : EventTimeouts graph) (state after : State
       · simp [handle, packet, ready, timely] at accepted
     · simp [handle, packet, ready] at accepted
 
+/-- While every ready event belongs to `who` or to chance, a packet authored by
+any other player is rejected. -/
+theorem handle_foreign_sender_none {timeouts : EventTimeouts graph} {who : Player}
+    (state : EventGraphRuntime.State graph)
+    (focal : ∀ event, state.config.cut.Ready event →
+      graph.actor? event = none ∨
+        graph.actor? event = some who)
+    (message : Message Player (Payload graph)) (other : message.sender ≠ who) :
+    handle timeouts state message = none := by
+  cases accepted : handle timeouts state message with
+  | none => rfl
+  | some next =>
+      exfalso
+      obtain ⟨named, namedEq, namedReady, _, _⟩ :=
+        handle_config_mem_step timeouts _ _ _ accepted
+      have sender := handle_sender_actor timeouts _ _ _ accepted named
+        namedEq
+      rcases focal named namedReady with none | owned
+      · rw [none] at sender
+        cases sender
+      · exact other (Option.some.inj (sender.symm.trans owned))
+
 end Vegas.EventGraphRuntime

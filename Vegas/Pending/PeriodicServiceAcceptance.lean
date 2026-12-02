@@ -4,7 +4,7 @@ module
 
 public import Vegas.Pending.PeriodicCallbackRecall
 public import Vegas.Pending.ExecutionFacts
-public import Vegas.EventGraph.SolitaryEvent
+public import Vegas.Pending.AcceptedEventOwnership
 public import Interaction.ReactivePendingResult
 
 @[expose] public section
@@ -28,14 +28,9 @@ theorem reactiveHandle_none_of_foreign_sender (timeouts : EventTimeouts graph)
     (owned : ∀ event, state.config.cut.Ready event →
       graph.actor? event = some owner)
     (message : Message Player (WitnessedPacket graph)) (foreign : message.sender ≠ owner) :
-    (reactiveApplication timeouts leaks).handle state message = none := by
-  cases result : (reactiveApplication timeouts leaks).handle state message with
-  | none => rfl
-  | some next =>
-    obtain ⟨native, raw, _⟩ := reactiveHandle_call result
-    obtain ⟨event, named, ready, _, _⟩ := handle_config_mem_step timeouts _ native _ raw
-    have actor := handle_sender_actor timeouts _ native _ raw event named
-    exact (foreign (Option.some.inj (actor.symm.trans (owned event ready)))).elim
+    (reactiveApplication timeouts leaks).handle state message = none :=
+  reactiveHandle_none (leaks := leaks) (handle_foreign_sender_none state
+    (fun event ready => Or.inr (owned event ready)) ⟨message.id, message.payload.call⟩ foreign)
 
 namespace PeriodicService
 

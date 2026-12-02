@@ -5,6 +5,7 @@ module
 public import Vegas.Pending.PeriodicServicePending
 public import Vegas.Pending.PeriodicServiceOpportunity
 public import Interaction.ReactiveProvenance
+public import Vegas.Pending.ExecutionFacts
 
 @[expose] public section
 
@@ -85,6 +86,118 @@ theorem recalled_clock_lt_at_callback (control : (app).Control)
   rw [active, cursor] at before
   rw [clock]
   change _ * 71 + _ + 1 + 1 ≤ cycle * 71 + _ + 1 at before
+  omega
+
+/-- When the periodic builder selects an inclusion command, a pending packet
+comes from precisely the previous cycle, even if the handler rejects it. -/
+theorem processing_clock_of_emission (control : (app).Control)
+    (trace : ((app).protocol startLaw horizon schedule).Trace (some control))
+    (id : MessageId Player) (selected : (.include id) ∈
+      (schedule control.execution.environmentRecall
+        (control.execution.observeEnvironment (app))).support)
+    (who : Player) (entry : (app).PlayerEntry) (recorded : entry ∈ control.execution.logs who)
+    (message : Message Player (app).Payload) (emitted : entry.emitted = some message)
+    (pending : message ∈ control.execution.network.pending) :
+    control.execution.application.clock = entry.beforeView.application.publicView.clock + 1 := by
+  let cursor := control.execution.environmentRecall.length
+  have block : cursor % width < packetBudget := by
+    by_contra outside
+    have eq := (PMF.mem_support_pure_iff ..).mp selected
+    change (.include id : (app).Command) = command graph roster leaks cursor _ at eq
+    simp only [command, ite_eq_right outside, calendarCommand] at eq
+    split_ifs at eq
+  have before := recallBefore_history trace who entry recorded
+  have age := pending_before_block_end control trace who entry recorded message emitted pending
+  have slot : packetBudget ≤ ownerSlot (roster := roster) who := by
+    unfold ownerSlot
+    split <;> decide
+  rw [clock_history control trace]
+  change cursor / 71 = _ + 1
+  change cursor % 71 < 64 at block
+  change 64 ≤ _ at slot
+  change _ * 71 + ownerSlot (roster := roster) who + 1 + _ ≤ cursor at before
+  change cursor < (_ + 1) * 71 + 64 at age
+  omega
+
+/-- An owner's recalled decision can be identified by its clock alone, even
+when the player has sent indistinguishable packets several times. -/
+theorem recalled_clocks_nodup (control : (app).Control)
+    (trace : ((app).protocol startLaw horizon schedule).Trace (some control)) (owner : Player) :
+    ((control.execution.logs owner).map
+      (fun e => e.beforeView.application.publicView.clock)).Nodup := by
+  let stamp := fun e : (app).PlayerEntry => e.beforeView.application.publicView.clock
+  have all {state} (path : ((app).protocol startLaw horizon schedule).Trace state) :
+      state.elim True fun c => ((c.execution.logs owner).map stamp).Nodup := by
+    induction path with
+    | start => trivial
+    | @extend source target prior joint legal reached ih =>
+      change target ∈ ((app).transition startLaw horizon schedule source joint).support at reached
+      cases source with
+      | none =>
+        obtain ⟨_, _, rfl⟩ := (PMF.mem_support_map_iff ..).mp reached
+        exact List.nodup_nil
+      | some c =>
+        rcases c with ⟨remaining, actor, execution⟩
+        change ((execution.logs owner).map stamp).Nodup at ih
+        cases actor with
+        | some called =>
+          cases (PMF.mem_support_pure_iff ..).mp reached
+          change (((execution.respond (app) called _).logs owner).map stamp).Nodup
+          by_cases same : owner = called
+          · subst called
+            obtain ⟨emitted, entries, _⟩ := respond_recall_self (timeouts graph) leaks execution
+              owner ((joint owner).getD ⟨none⟩)
+            rw [entries, List.map_append, List.nodup_append_comm]
+            apply List.nodup_cons.mpr
+            refine ⟨?_, ih⟩
+            rintro inside
+            obtain ⟨earlier, member, eq⟩ := List.mem_map.mp inside
+            exact (recalled_clock_lt_at_callback _ prior owner rfl earlier member).ne eq
+          · rwa [(app).respond_recall_other _ _ _ same]
+        | none =>
+          cases remaining with
+          | zero => exact (legal.1 ⟨rfl, rfl⟩).elim
+          | succ remaining =>
+            obtain ⟨cmd, _, moved⟩ := (PMF.mem_support_bind_iff ..).mp reached
+            obtain ⟨next, observed, rfl⟩ := (PMF.mem_support_map_iff ..).mp moved
+            change ((next.logs owner).map stamp).Nodup
+            rwa [(app).environmentStep_recall _ _ _ observed]
+  exact all trace
+
+/-- At the inclusion of a packet for an event still ready at its last useful
+callback, its uniquely identified submission must be that callback's response. -/
+theorem emission_eq_at_last_callback (control : (app).Control)
+    (trace : ((app).protocol startLaw horizon schedule).Trace (some control))
+    (id : MessageId Player) (chosen : (.include id) ∈
+      (schedule control.execution.environmentRecall
+        (control.execution.observeEnvironment (app))).support)
+    (who : Player) (last sent : (app).PlayerEntry)
+    (recorded : last ∈ control.execution.logs who) (submitted : sent ∈ control.execution.logs who)
+    (message : Message Player (app).Payload) (emitted : sent.emitted = some message)
+    (pending : message ∈ control.execution.network.pending)
+    (deadline : Nat) (lastCycle : last.beforeView.application.publicView.clock =
+      lastTimelyCycle deadline) (timely : control.execution.application.clock < deadline) :
+    sent = last := by
+  have inclusion := processing_clock_of_emission control trace id chosen who sent submitted
+    message emitted pending
+  obtain ⟨origin, ⟨legal⟩, active, viewed⟩ :=
+    (app).recorded_response_prefix startLaw horizon schedule control trace who sent submitted
+  obtain ⟨cycle, odd, clock, _⟩ := active_callback origin legal who active
+  have sentClock : sent.beforeView.application.publicView.clock = cycle := viewed ▸ clock
+  have earlier := recallBefore_history trace who last recorded
+  have here := clock_history control trace
+  have order : last.beforeView.application.publicView.clock ≤
+      control.execution.application.clock := by
+    change _ * 71 + _ + 1 + _ ≤ control.execution.environmentRecall.length at earlier
+    change control.execution.application.clock = control.execution.environmentRecall.length / 71
+      at here
+    omega
+  apply List.inj_on_of_nodup_map (recalled_clocks_nodup control trace who) submitted recorded
+  rw [sentClock, lastCycle]
+  rw [sentClock] at inclusion
+  rw [lastCycle] at order
+  have bound := ((callback_timely_iff deadline cycle odd).mp (inclusion ▸ timely)).1
+  have parity := lastTimelyCycle_odd deadline
   omega
 
 /-- A periodic callback begins with no pending message from its owner, even when

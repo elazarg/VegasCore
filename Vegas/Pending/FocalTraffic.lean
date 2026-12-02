@@ -2,6 +2,7 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
+public import Vegas.Pending.AcceptedEventOwnership
 public import Vegas.Pending.ReactiveOwnerWindow
 public import Vegas.Pending.ReactiveSampleLikelihood
 public import Vegas.Pending.ReactiveGraphSteps
@@ -24,7 +25,7 @@ traffic round by round, for every dependency choice and deadline:
   (`Vegas.application_environmentStep_traffic_congr`): clocks and expiry read
   the public view, and public chance reads public data;
 * while every ready event belongs to the deviator or to chance, a packet of any
-  other player is rejected (`Vegas.handle_foreign_sender_none`);
+  other player is rejected (`Vegas.EventGraphRuntime.handle_foreign_sender_none`);
 * in the phase of an event ready alone that belongs to the deviator or to
   chance, the deviator's traffic at the end of the phase has a law that
   depends on the execution only through its traffic at the start
@@ -149,28 +150,6 @@ theorem environmentStep_application_of_pure
   change (((environmentStep timeouts execution.application command).map
       State.drain).map fun state => { execution with application := state }).map _ = _
   rw [unchanged, PMF.pure_map, PMF.pure_map, PMF.pure_map]
-
-/-- While every ready event belongs to `who` or to chance, a packet authored by
-any other player is rejected. -/
-theorem handle_foreign_sender_none {who : Player}
-    (state : EventGraphRuntime.State graph)
-    (focal : ∀ event, state.config.cut.Ready event →
-      graph.actor? event = none ∨
-        graph.actor? event = some who)
-    (message : Message Player (Payload graph)) (other : message.sender ≠ who) :
-    handle timeouts state message = none := by
-  cases accepted : handle timeouts state message with
-  | none => rfl
-  | some next =>
-      exfalso
-      obtain ⟨named, namedEq, namedReady, _, _⟩ :=
-        handle_config_mem_step timeouts _ _ _ accepted
-      have sender := handle_sender_actor timeouts _ _ _ accepted named
-        namedEq
-      rcases focal named namedReady with none | owned
-      · rw [none] at sender
-        cases sender
-      · exact other (Option.some.inj (sender.symm.trans owned))
 
 /-- Including a pending packet keeps equal deviator traffic when the handler
 treats that packet alike for the deviator on both sides. -/

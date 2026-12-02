@@ -346,6 +346,18 @@ private theorem expired_eq_completeFailure (timeouts : EventTimeouts graph)
         actor payload binding checks outputEq codeEq node, PMF.mem_support_pure_iff] at reached
       simpa only [State.completeFailure, node] using reached
 
+/-- If expiry completes its addressed owned event, the owner has defaulted. -/
+theorem defaulted_of_expiry_completion (timeouts : EventTimeouts graph)
+    (before after : State graph) (event : graph.EventId) (owner : Player)
+    (actor : graph.actor? event = some owner)
+    (moved : after ∈ (EventGraphRuntime.environmentStep timeouts before (.expire event)).support)
+    (unfinished : event ∉ before.config.cut.completed) (done : event ∈ after.config.cut.completed) :
+    owner ∈ after.config.defaulted := by
+  obtain ⟨ready, rfl⟩ := expired_eq_completeFailure timeouts before after event moved
+    (fun same => unfinished (same ▸ done)) owner actor
+  rw [completeFailure_defaulted before event ready owner actor]
+  exact Finset.mem_insert_self _ _
+
 /-- Native chance, clocks and expiry preserve exact public failure provenance. -/
 theorem environmentStep (valid : ExclusionEvidence low inherited state)
     (timeouts : EventTimeouts graph) (command : EnvironmentCommand graph) (next : State graph)

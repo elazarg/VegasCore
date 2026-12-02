@@ -2,8 +2,10 @@
 
 The argument gives a deposit lower bound for the periodic raw game. The
 initialized receipt, binding knowledge, saturation of Alice's charge, and
-fixed-client payoff identities have Lean proofs. The full result also needs
-the all-history acceptance and continuation invariants specified below.
+fixed-client payoff identities have Lean proofs. Lean also checks settlement of a timely acceptable call and identifies the
+response that must have succeeded if its owner survived the final callback.
+The remaining step is to establish the two players’ continuation incentives
+on their entire information sets.
 [Receipt and binding knowledge](../Vegas/Examples/Coordination/BindingReceipt.lean) ·
 [Fixed-client payoffs](../Vegas/Examples/Coordination/MatchingClient.lean).
 
@@ -175,7 +177,16 @@ receipt and produces the native update at its queue position.
 [Callback recall](../Vegas/Pending/PeriodicCallbackRecall.lean) and
 [block acceptance](../Vegas/Pending/PeriodicServiceAcceptance.lean).
 
-The two feasibility invariants then supply the boundary cases to the generic
+The [settlement theorem](../Vegas/Pending/PeriodicCallSettlement.lean) covers
+retries after arbitrary earlier traffic. A due event has a recorded final
+timely response, and survival identifies its applied envelope. For either
+venue reveal that envelope must open the retained handle to the bound Boolean.
+At cycle 3 the least fresh serial is at most one.
+[Final callback](../Vegas/Pending/PeriodicLastCallback.lean) ·
+[Venue openings](../Vegas/Examples/Coordination/Opening.lean) ·
+[Fresh serial bound](../Vegas/Pending/PeriodicCandidateSupply.lean).
+
+To finish the Lean proof, the two feasibility invariants must supply the boundary cases to the generic
 support theorem. The exact sunk-charge law turns the gross payoff gaps into
 net payoff gaps at each site. Finally the initialized Alice deviation and
 the general root incentive bound compare its supported terminal payoffs with

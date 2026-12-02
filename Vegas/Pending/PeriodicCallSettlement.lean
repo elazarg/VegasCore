@@ -1,0 +1,219 @@
+module
+
+/- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
+
+public import Vegas.Pending.PeriodicServiceAcceptance
+public import Vegas.Pending.PublicFailureEvidence
+public import Vegas.Pending.AcceptedCallReadout
+public import Interaction.ReactiveOwnerSelection
+
+@[expose] public section
+
+/-! # Settlement after a timely periodic callback under arbitrary subsequent play -/
+
+noncomputable section
+
+namespace Vegas.EventGraphRuntime.PeriodicService
+
+open Interaction EventGraph
+
+variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
+  {graph : Vegas.EventGraph Player L} {roster : Bool ≃ Player}
+  {leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph)}
+  {inputLaw : PMF graph.Inputs}
+
+local notation "rt" => timeouts graph
+local notation "app" => reactiveApplication rt leaks
+local notation "startLaw" => initial graph leaks inputLaw
+local notation "schedule" => scheduler graph roster leaks
+
+private def Accounted (event : graph.EventId) (message : Message Player (app).Payload)
+    (execution : (app).Execution) : Prop :=
+  (AcceptedCall rt message execution ∧ event ∈ execution.application.config.cut.completed) ∨
+    (message ∈ execution.network.pending ∧ event ∉ execution.application.config.cut.completed)
+
+private theorem accounted_environment (remaining : Nat) (execution : (app).Execution)
+    (trace : ((app).protocol startLaw horizon schedule).Trace (some ⟨remaining, none, execution⟩))
+    (owner : Player) (event : graph.EventId) (solitary : graph.Solitary event)
+    (actor : graph.actor? event = some owner)
+    (entry : (app).PlayerEntry) (recorded : entry ∈ execution.logs owner)
+    (message : Message Player (app).Payload)
+    (call : FreshCall rt leaks owner event (fun _ => 1) entry message)
+    (before : Accounted event message execution)
+    (command : (app).Command) (next : (app).Execution)
+    (moved : next ∈ (execution.environmentStep (app) command).support) :
+    Accounted event message next := by
+  rcases before with ⟨receipt, done⟩ | ⟨pending, unfinished⟩
+  · obtain ⟨state, native, handled, path⟩ := receipt.2
+    exact Or.inl ⟨⟨((app).environmentStep_receipts_prefix _ _ _ moved).subset receipt.1,
+      state, native, handled, path.trans
+        (completionPath_reactive_environmentStep rt leaks _ _ _ moved)⟩,
+      CompletionStep.completed_mono_path
+        (completionPath_reactive_environmentStep rt leaks _ _ _ moved) done⟩
+  have facts := legalFacts rt leaks inputLaw horizon _ _ trace
+  obtain ⟨_, order, together, kept, changed⟩ :=
+    facts.eventStable owner entry recorded event call.ready unfinished
+  have now := ready_of_eventReady_extends order call.ready unfinished
+  have within : execution.application.WithinDeadline rt event := by
+    obtain ⟨entered, activated, room⟩ := call.fits.exists
+    unfold State.WithinDeadline
+    rw [kept owner actor entered activated]
+    have age := pending_before_block_end _ trace owner entry recorded message call.emitted pending
+    have clock := clock_history _ trace
+    change execution.environmentRecall.length <
+      (entry.beforeView.application.publicView.clock + 1) * 71 + 64 at age
+    change execution.application.clock = execution.environmentRecall.length / 71 at clock
+    change _ + 1 < _ at room
+    omega
+  apply (app).environmentStep_cases execution next command moved
+    (predicate := fun _ e => Accounted event message e)
+  · exact Or.inr ⟨pending, unfinished⟩
+  · exact fun _ _ _ => Or.inr ⟨pending, unfinished⟩
+  · intro id
+    change Accounted event message (execution.includePending (app) id)
+    cases found : execution.network.lookup id with
+    | none =>
+      simpa only [Accounted, ReactiveApplication.Execution.includePending,
+        MessageNetwork.includePending, found] using Or.inr (a := (_ ∧ _)) ⟨pending, unfinished⟩
+    | some picked =>
+      have member := List.mem_of_find?_eq_some found
+      by_cases hit : picked = message
+      · subst picked
+        obtain ⟨native, handled⟩ := freshServiceAcceptable_accepted_of_extends _ _ _ _
+          call.conforming event solitary.ownerSolitary call.addressed order together changed
+          unfinished within (facts.evidence.pending message pending) facts.quiescent facts.binding
+        have processed : (app).handle execution.application message = some native.drain := by
+          rw [reactiveApplication_handle_of_tokenValid _ _ _ _
+            (freshServiceAcceptable.tokenValid _ call.conforming), handled, Option.map_some]
+        have same : message.id = id := by
+          simpa using List.find?_some found
+        obtain ⟨named, identified, ready, action, step⟩ := handle_config_mem_step rt _ _ _ handled
+        obtain rfl := Option.some.inj (identified.symm.trans call.addressed)
+        apply Or.inl
+        constructor
+        · constructor
+          · simp only [ReactiveApplication.Execution.includePending, MessageNetwork.includePending,
+              found, processed, Option.isSome_some]
+            exact List.mem_append_right _ (List.mem_singleton.mpr (by rw [same]))
+          · exact ⟨_, native, handled, by
+              simpa only [ReactiveApplication.Execution.includePending,
+                MessageNetwork.includePending,
+                found, processed, Option.getD_some] using native.drain_completionPath⟩
+        simp only [ReactiveApplication.Execution.includePending, MessageNetwork.includePending,
+          found, processed, Option.getD_some, Option.isSome_some]
+        apply CompletionStep.completed_mono_path native.drain_completionPath
+        rw [execution.application.config.step_cut named ready action _ step]
+        exact Finset.mem_insert_self _ _
+      · have distinct := (app).pending_senders_nodup _ _ _
+          (fun c path who active => pending_sender_ne_at_callback c path who active) trace
+        have other : picked.sender ≠ owner := fun eq => hit
+          (List.inj_on_of_nodup_map distinct member pending (eq.trans call.authored.symm))
+        have rejected := reactiveHandle_none_of_foreign_sender (leaks := leaks) rt
+          execution.application owner (fun query h => solitary _ h now ▸ actor) picked other
+        have still := MessagePool.mem_removeFirst_or_found id _ message pending
+        have retained := still.resolve_right fun same =>
+          hit (Option.some.inj (found.symm.trans same))
+        apply Or.inr
+        simpa only [ReactiveApplication.Execution.includePending, MessageNetwork.includePending,
+          found, rejected, Option.getD_none] using And.intro retained unfinished
+  · intro operation state reached
+    obtain ⟨native, moved, rfl⟩ := (PMF.mem_support_map_iff ..).mp reached
+    have equal := native_waiting_config rt execution.application native operation event solitary
+      now owner actor within facts.quiescent moved
+    exact Or.inr ⟨pending, equal ▸ unfinished⟩
+
+/-- At every initialized history, a timely acceptable call is either waiting for
+inclusion at its still unfinished event or already accepted at a completed event.
+Earlier failed submissions to the same event do not impede a retry. -/
+private theorem accounted_history {state} (trace : ((app).protocol startLaw horizon schedule).Trace
+    state) (owner : Player) (event : graph.EventId) (solitary : graph.Solitary event)
+    (actor : graph.actor? event = some owner) :
+    state.elim True fun c => ∀ entry ∈ c.execution.logs owner, ∀ message,
+      FreshCall rt leaks owner event (fun _ => 1) entry message →
+      Accounted event message c.execution := by
+  induction trace with
+  | start => trivial
+  | @extend source target prior joint legal reached ih =>
+    change target ∈ ((app).transition startLaw horizon schedule source joint).support at reached
+    cases source with
+    | none =>
+      obtain ⟨_, _, rfl⟩ := (PMF.mem_support_map_iff ..).mp reached
+      intro entry member
+      cases member
+    | some c =>
+      rcases c with ⟨remaining, active, execution⟩
+      cases active with
+      | some who =>
+        cases (PMF.mem_support_pure_iff ..).mp reached
+        let action := (joint who).getD ⟨none⟩
+        intro entry member message call
+        have config := (reactive_respond_application rt leaks execution who action).1
+        by_cases old : entry ∈ execution.logs owner
+        · rcases ih entry old message call with ⟨seen, done⟩ | ⟨waiting, unfinished⟩
+          · exact Or.inl ⟨seen.mono rt (by rw [(app).respond_receipts])
+              ((reactiveApplication_completionPath rt leaks).respond execution who action),
+              config ▸ done⟩
+          · exact Or.inr ⟨(app).respond_pending_mono execution who action waiting,
+              config ▸ unfinished⟩
+        · obtain ⟨rfl, view⟩ := ((app).respond_entry_origin execution who owner action entry
+            member).resolve_left old
+          apply Or.inr
+          refine ⟨?_, config ▸ ?_⟩
+          · change entry ∈ (execution.respond (app) owner action).logs owner at member
+            change message ∈ (execution.respond (app) owner action).network.pending
+            generalize action = response at member ⊢
+            rcases response with ⟨_ | material⟩ <;>
+              simp only [ReactiveApplication.Execution.respond, ↓reduceIte, List.mem_append,
+                List.mem_singleton, old, false_or] at member
+            · subst entry; cases call.emitted
+            · subst entry
+              have same := Option.some.inj call.emitted
+              exact List.mem_append_right _ (List.mem_singleton.mpr same.symm)
+          · have ready := call.ready
+            rw [view] at ready
+            exact ((execution.application.publicView_eventReady event).mp ready).1
+      | none =>
+        cases remaining with
+        | zero => exact (legal.1 ⟨rfl, rfl⟩).elim
+        | succ remaining =>
+          obtain ⟨cmd, _, moved⟩ := (PMF.mem_support_bind_iff ..).mp reached
+          obtain ⟨next, observed, rfl⟩ := (PMF.mem_support_map_iff ..).mp moved
+          intro entry recorded message call
+          rw [(app).environmentStep_recall execution next cmd observed] at recorded
+          exact accounted_environment _ _ prior owner event solitary actor entry recorded message
+            call (ih entry recorded message call) cmd next observed
+
+/-- Completion of a timely acceptable call's event identifies its successful
+handler invocation, even if the owner made earlier unsuccessful attempts. -/
+theorem accepted_call_of_completed (control : (app).Control)
+    (trace : ((app).protocol startLaw horizon schedule).Trace (some control))
+    (owner : Player) (event : graph.EventId) (solitary : graph.Solitary event)
+    (actor : graph.actor? event = some owner)
+    (entry : (app).PlayerEntry) (recorded : entry ∈ control.execution.logs owner)
+    (message : Message Player (app).Payload)
+    (call : FreshCall rt leaks owner event (fun _ => 1) entry message)
+    (complete : event ∈ control.execution.application.config.cut.completed) :
+    AcceptedCall rt message control.execution :=
+  ((accounted_history trace owner event solitary actor entry recorded message call).resolve_right
+    fun waiting => waiting.2 complete).1
+
+/-- Once the next block has had room to process all submissions, a timely
+acceptable call has a positive receipt and its event has actually completed. -/
+theorem timely_call_accepted (control : (app).Control)
+    (trace : ((app).protocol startLaw horizon schedule).Trace (some control))
+    (owner : Player) (event : graph.EventId) (solitary : graph.Solitary event)
+    (actor : graph.actor? event = some owner)
+    (entry : (app).PlayerEntry) (recorded : entry ∈ control.execution.logs owner)
+    (message : Message Player (app).Payload)
+    (call : FreshCall rt leaks owner event (fun _ => 1) entry message)
+    (processed : (entry.beforeView.application.publicView.clock + 1) * width + packetBudget ≤
+      control.execution.environmentRecall.length) :
+    AcceptedCall rt message control.execution ∧
+      event ∈ control.execution.application.config.cut.completed := by
+  have result := accounted_history trace owner event solitary actor entry recorded message call
+  refine result.resolve_right
+    fun ⟨pending, _⟩ => ?_
+  exact (Nat.not_lt_of_ge processed)
+    (pending_before_block_end control trace owner entry recorded message call.emitted pending)
+
+end Vegas.EventGraphRuntime.PeriodicService

@@ -49,7 +49,8 @@ public import Vegas.Pending.PeriodicServiceCapacity
 public import Vegas.Pending.PeriodicServiceOpportunity
 public import Vegas.Pending.PeriodicServiceReceipts
 public import Vegas.Pending.PeriodicServicePending
-public import Vegas.Pending.PeriodicServiceAcceptance
+public import Vegas.Pending.PeriodicCandidateSupply
+public import Vegas.Pending.PeriodicLastCallback
 public import Vegas.Pending.PeriodicServiceCompletion
 public import Vegas.Pending.PeriodicServiceDelivery
 
