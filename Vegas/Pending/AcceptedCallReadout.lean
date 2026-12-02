@@ -59,6 +59,21 @@ theorem CompletionStep.accepted_of_path {before after : State graph}
     · by_contra wrong
       cases (changes field (fun eq => wrong (eq.trans ih))).1.symm.trans ih
 
+/-- A commitment installs its named handle at the binding. Every later
+completion step retains that association. -/
+theorem AcceptedCall.binding_handle {message : Message Player (app).Payload}
+    {execution : (app).Execution} (applied : AcceptedCall timeouts message execution)
+    (event : graph.EventId) (candidate : Handle graph)
+    (call : message.payload.call = .commitment event candidate) :
+    execution.application.accepted (.inr event) = some candidate := by
+  obtain ⟨_, state, native, handled, later⟩ := applied
+  rw [call] at handled
+  obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, installed⟩ :=
+    (handle_commitment_iff timeouts state native message.id event candidate).mp handled
+  apply CompletionStep.accepted_of_path later
+  rw [installed]
+  exact Function.update_self ..
+
 /-- For a publication whose checks allow every successful binding, an accepted
 opening reads back exactly the typed value in its packet at every later state. -/
 theorem AcceptedCall.opening_output {message : Message Player (app).Payload}

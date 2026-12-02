@@ -193,8 +193,17 @@ applies on every terminal raw history. The [final decision theorem](../Vegas/Exa
 uses the exact sunk charge and the actual accepted private opening to exclude
 all missed responses, including at sites with zero assessment probability.
 
-To finish the Lean proof, the two feasibility invariants must supply the boundary cases to the generic
-support theorem. The exact sunk-charge law turns the gross payoff gaps into
-net payoff gaps at each site. Finally the initialized Alice deviation and
-the general root incentive bound compare its supported terminal payoffs with
-the intended law. [Existing root incentive bound](../Vegas/Examples/Coordination/DisclosureIncentive.lean).
+The [sender continuation theorem](../Vegas/Examples/Coordination/SenderContinuation.lean)
+proves that Alice publishes her certified bit on every supported execution when
+she resumes her assessed policy. Bob may use any admissible raw policy. The
+proof works from any represented prefix carrying the certificate and the
+accepted handle while Bob's binding is incomplete. An expired event leaves a
+record of its last timely callback, where the local decision theorem excludes
+a missed opening. [Expiry recall](../Vegas/Pending/PeriodicExpiryRecall.lean).
+
+The receiver obligation is to prove matching under Bob's assessed policy,
+including when he transmitted before Alice received her binding receipt.
+His fixed client recovers to silence after such a transmission. A repair at
+cycle 3 can use an available slot, and must establish the terminal publication
+and audit charge from that prefix. The [root incentive bound](../Vegas/Examples/Coordination/DisclosureIncentive.lean)
+then applies once Alice's assessed-receiver deviation earns at least sixteen.

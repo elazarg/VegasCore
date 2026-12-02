@@ -8,3 +8,4 @@ public import Vegas.Examples.Coordination.MatchingClient
 public import Vegas.Examples.Coordination.Opening
 public import Vegas.Examples.Coordination.Settlement
 public import Vegas.Examples.Coordination.FinalDecision
+public import Vegas.Examples.Coordination.SenderContinuation

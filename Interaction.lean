@@ -112,6 +112,7 @@ public import Interaction.ReactiveTrafficState
 public import Interaction.ReactivePrefixInvariant
 public import Interaction.ReactiveCommittedRecall
 public import Interaction.ReactiveObservedInvariant
+public import Interaction.ReactiveLegalContinuation
 public import Interaction.ScheduledOpening
 public import Interaction.ThinnedEvidenceService
 public import Interaction.TimedDelivery

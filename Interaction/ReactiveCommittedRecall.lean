@@ -41,6 +41,33 @@ theorem information_control (who : Principal)
   exact ⟨n, e, state, congrArg Prod.fst (Option.some.inj info),
     congrArg Prod.snd (Option.some.inj info)⟩
 
+omit [Finite Principal] in
+/-- A supported decoded response at a legal callback comes from an assessed
+choice at the actual information site, including off the profile's path. -/
+theorem decoded_choice_at_callback (profile : ∀ i, (model).BehavioralPolicy i)
+    (who : Principal) (n : Nat) (e : app.Execution)
+    (trace : (menu.protocol initial horizon scheduler).Trace (some ⟨n, some who, e⟩))
+    (x : app.Action) (chosen : x ∈ (menu.decodeProfile initial horizon scheduler profile who
+      (e.logs who) (e.observe app who)).support) :
+    ∃ (site : (model).InformationSite who), site.1 = some (e.logs who, e.observe app who) ∧
+      ∃ choice ∈ (profile who site.1).support, choice.1 = some x := by
+  let info := some (e.logs who, e.observe app who)
+  change x ∈ (app.decodePolicy (menu.embedPolicy initial horizon scheduler who (profile who))
+    (e.logs who) (e.observe app who)).support at chosen
+  rw [decodePolicy, embedPolicy, PMF.map_comp] at chosen
+  obtain ⟨c, supported, act⟩ := (PMF.mem_support_map_iff ..).mp chosen
+  change c.1.getD ⟨none⟩ = x at act
+  obtain ⟨other, legal, eq⟩ := c.2
+  rw [eq, Option.getD_some] at act
+  subst other
+  have actual : (model).IsDecisionInfo who info := by
+    refine ⟨⟨⟨_, trace⟩, ?_⟩, ?_, x, x, legal, rfl⟩
+    · exact (menu.info initial horizon scheduler who trace).trans (ite_eq_left rfl)
+    · intro stopped
+      have impossible : some who = none := stopped.2
+      cases impossible
+  exact ⟨⟨info, actual⟩, rfl, c, supported, eq⟩
+
 open Classical in
 private theorem commit_response_at (profile : ∀ i, (model).BehavioralPolicy i)
     (h : (menu.protocol initial horizon scheduler).History) (who : Principal)
