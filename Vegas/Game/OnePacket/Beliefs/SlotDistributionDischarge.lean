@@ -505,36 +505,22 @@ theorem certificate_slotDistribution_at (sequence : ℕ → setup.intendedModel.
   obtain ⟨honestMass, lateMass, silenceMass, slotMass⟩ := onePacket_step_masses (timeouts :=
     timeouts) (sequence n)
     covers capacity trace actor canonical response member positive choice chosen
-  -- The keys before and after the response.
-  have responseEq : stepResponse (timeouts := timeouts) bounds (keyWeights setup timeouts leaks
-    bounds horizon scheduler
-      (weights n)) (scale n) (operationalState setup timeouts leaks (some control))
+  let responded := control.execution.respond (application setup timeouts leaks) actor response
+  let beforeKey := LateKey.ofView setup timeouts leaks actor (control.execution.logs actor)
+    (control.execution.observe (application setup timeouts leaks) actor)
+  let afterKey := LateKey.ofView setup timeouts leaks actor (responded.logs actor)
+    (responded.observe (application setup timeouts leaks) actor)
+  let lateWeights := keyWeights setup timeouts leaks bounds horizon scheduler (weights n)
+    (some beforeKey)
+  let content := contentFactor setup timeouts leaks (sequence n) actor control.execution responded
+    response
+  let mainFactor' := mainFactor bounds lateWeights beforeKey afterKey
+  have responseEq : stepResponse (timeouts := timeouts) bounds
+      (keyWeights setup timeouts leaks bounds horizon scheduler (weights n)) (scale n)
+      (operationalState setup timeouts leaks (some control))
       (operationalState setup timeouts leaks (some next)) =
-      slotCombination (scale n)
-        (mainFactor bounds (keyWeights setup timeouts leaks bounds horizon
-          scheduler (weights n)
-          (some (LateKey.ofView setup timeouts leaks actor (control.execution.logs actor)
-            (control.execution.observe (application setup timeouts leaks) actor))))
-          (LateKey.ofView setup timeouts leaks actor (control.execution.logs actor)
-            (control.execution.observe (application setup timeouts leaks) actor))
-          (LateKey.ofView setup timeouts leaks actor
-            ((control.execution.respond (application setup timeouts leaks) actor response).logs
-              actor)
-            ((control.execution.respond (application setup timeouts leaks) actor response).observe
-              (application setup timeouts leaks) actor)))
-        (silenceFactor (LateKey.ofView setup timeouts leaks actor
-          ((control.execution.respond (application setup timeouts leaks) actor response).logs
-            actor)
-          ((control.execution.respond (application setup timeouts leaks) actor response).observe
-            (application setup timeouts leaks) actor)))
-        (slotTierFactor bounds
-          (LateKey.ofView setup timeouts leaks actor (control.execution.logs actor)
-            (control.execution.observe (application setup timeouts leaks) actor))
-          (LateKey.ofView setup timeouts leaks actor
-            ((control.execution.respond (application setup timeouts leaks) actor response).logs
-              actor)
-            ((control.execution.respond (application setup timeouts leaks) actor response).observe
-              (application setup timeouts leaks) actor))) := by
+      slotCombination (scale n) mainFactor' (silenceFactor afterKey)
+        (slotTierFactor bounds beforeKey afterKey) := by
     unfold stepResponse operationalState
     dsimp only
     rw [acting]
@@ -545,31 +531,13 @@ theorem certificate_slotDistribution_at (sequence : ℕ → setup.intendedModel.
   have profileEq := certificateProfile_eq_slotTrembled_at_forced sequence scale scale_pos
     scale_le_one weights n _ played forced clear
   dsimp only at profileEq
-  have contentNonneg : 0 ≤ contentFactor setup timeouts leaks (sequence n) actor control.execution
-      (control.execution.respond (application setup timeouts leaks) actor response) response :=
-    positive.le
   have slotsPos : 0 < (trembleSlots setup bounds).card :=
     (trembleSlots_nonempty setup bounds).card_pos
-  -- The cube of the scale stays within the error for every nonnegative main factor.
-  have cube : ∀ main, 0 ≤ main → scale n ^ 3 ≤ slotError (scale n) (floor n)
-      (trembleSlots setup bounds).card * (contentFactor setup timeouts leaks (sequence n) actor
-        control.execution (control.execution.respond (application setup timeouts leaks) actor
-          response)
-        response * slotCombination (scale n) main
-          (silenceFactor (LateKey.ofView setup timeouts leaks actor
-            ((control.execution.respond (application setup timeouts leaks) actor response).logs
-              actor)
-            ((control.execution.respond (application setup timeouts leaks) actor response).observe
-              (application setup timeouts leaks) actor)))
-          (slotTierFactor bounds
-            (LateKey.ofView setup timeouts leaks actor (control.execution.logs actor)
-              (control.execution.observe (application setup timeouts leaks) actor))
-            (LateKey.ofView setup timeouts leaks actor
-              ((control.execution.respond (application setup timeouts leaks) actor response).logs
-                actor)
-              ((control.execution.respond (application setup timeouts leaks) actor response).observe
-                (application setup timeouts leaks) actor)))) := by
-    intro main mainNonneg
+  have cube : scale n ^ 3 ≤ slotError (scale n) (floor n) (trembleSlots setup bounds).card *
+      (content * slotCombination (scale n) mainFactor' (silenceFactor afterKey)
+        (slotTierFactor bounds beforeKey afterKey)) := by
+    have mainNonneg : 0 ≤ mainFactor' :=
+      (mainFactor_mem (timeouts := timeouts) bounds _ _ _).1
     rw [← mul_assoc]
     cases sends : response.transmission with
     | none =>
@@ -578,16 +546,9 @@ theorem certificate_slotDistribution_at (sequence : ℕ → setup.intendedModel.
           change transmission = none at sends
           rw [sends]
         subst silent
-        have contentOne : contentFactor setup timeouts leaks (sequence n) actor control.execution
-            (control.execution.respond (application setup timeouts leaks) actor ⟨none⟩) ⟨none⟩ = 1
-              := rfl
-        have silenceOne : silenceFactor (LateKey.ofView setup timeouts leaks
-          actor
-            ((control.execution.respond (application setup timeouts leaks) actor ⟨none⟩).logs
-              actor)
-            ((control.execution.respond (application setup timeouts leaks) actor ⟨none⟩).observe
-              (application setup timeouts leaks) actor)) = 1 := by
-          unfold silenceFactor
+        have contentOne : content = 1 := rfl
+        have silenceOne : silenceFactor afterKey = 1 := by
+          unfold silenceFactor afterKey responded
           rw [LateKey.respond_lastEmitted]
           rfl
         rw [contentOne, silenceOne]
@@ -595,39 +556,21 @@ theorem certificate_slotDistribution_at (sequence : ℕ → setup.intendedModel.
           zero_le_one (slotTierFactor_mem (timeouts := timeouts) bounds _ _).1 (Or.inr rfl)
     | some material =>
         obtain ⟨event, turn, unsent, _⟩ := onePacket_content_pos (timeouts := timeouts) (sequence n)
-          trace actor
-          response member material sends _ positive
-        have pending : (LateKey.ofView setup timeouts leaks actor (control.execution.logs actor)
-            (control.execution.observe (application setup timeouts leaks) actor)).pending =
-              some event := by
+          trace actor response member material sends _ positive
+        have pending : beforeKey.pending = some event := by
+          unfold beforeKey
           rw [LateKey.ofView_pending rawTrace actor]
           exact pendingEvent_of_spec (timeouts := timeouts) (setup := setup) (leaks := leaks)
             (view := control.execution.observe (application setup timeouts leaks) actor) turn unsent
-        have lastSome : (LateKey.ofView setup timeouts leaks actor
-            ((control.execution.respond (application setup timeouts leaks) actor response).logs
-              actor)
-            ((control.execution.respond (application setup timeouts leaks) actor response).observe
-              (application setup timeouts leaks) actor)).lastEmitted ≠ none :=
-                by
+        have lastSome : afterKey.lastEmitted ≠ none := by
+          unfold afterKey responded
           rw [LateKey.respond_lastEmitted, sends]
           exact Option.some_ne_none _
-        have silenceZero : silenceFactor (LateKey.ofView setup timeouts leaks
-          actor
-            ((control.execution.respond (application setup timeouts leaks) actor response).logs
-              actor)
-            ((control.execution.respond (application setup timeouts leaks) actor response).observe
-              (application setup timeouts leaks) actor)) = 0 := by
+        have silenceZero : silenceFactor afterKey = 0 := by
           unfold silenceFactor
           simp [lastSome]
-        have uniform : 1 / ((trembleSlots setup bounds).card : ℝ) ≤ slotTierFactor (timeouts :=
-          timeouts) bounds
-            (LateKey.ofView setup timeouts leaks actor (control.execution.logs actor)
-              (control.execution.observe (application setup timeouts leaks) actor))
-            (LateKey.ofView setup timeouts leaks actor
-              ((control.execution.respond (application setup timeouts leaks) actor response).logs
-                actor)
-              ((control.execution.respond (application setup timeouts leaks) actor response).observe
-                (application setup timeouts leaks) actor)) := by
+        have uniform : 1 / ((trembleSlots setup bounds).card : ℝ) ≤
+            slotTierFactor bounds beforeKey afterKey := by
           have owned := (PublicView.ownTurn?_spec _ actor event turn).2
           cases node : nodeView setup.informationGraph event with
           | sample payload law outputEq codeEq =>
@@ -637,13 +580,7 @@ theorem certificate_slotDistribution_at (sequence : ℕ → setup.intendedModel.
           | bind owner payload outputEq codeEq =>
               rw [slotTierFactor_of_bind (timeouts := timeouts) bounds pending node]
               unfold pendingBindingSlotFactor
-              cases last : (LateKey.ofView setup timeouts leaks actor
-                  ((control.execution.respond (application setup timeouts leaks) actor
-                    response).logs
-                    actor)
-                  ((control.execution.respond (application setup timeouts leaks) actor
-                    response).observe
-                    (application setup timeouts leaks) actor)).lastEmitted with
+              cases last : afterKey.lastEmitted with
               | none => exact absurd last lastSome
               | some _ => exact le_rfl
           | resolve owner payload binding checks outputEq codeEq =>
@@ -656,87 +593,38 @@ theorem certificate_slotDistribution_at (sequence : ℕ → setup.intendedModel.
         exact cube_le_slotError_of_slot_ge (scale_pos n).le (small n) (floor_pos n)
           (floored (by rw [sends]; exact Option.some_ne_none _)) slotsPos mainNonneg
           (silenceFactor_mem (timeouts := timeouts) _).1 uniform
+  have errorBound : scale n ^ 3 ≤ slotError (scale n) (floor n)
+      (trembleSlots setup bounds).card * (content *
+        stepResponse (timeouts := timeouts) bounds
+          (keyWeights setup timeouts leaks bounds horizon scheduler (weights n)) (scale n)
+          (operationalState setup timeouts leaks (some control))
+          (operationalState setup timeouts leaks (some next))) := by
+    rw [responseEq]
+    exact cube
   by_cases isLate : LateDelivery setup timeouts leaks actor (some (control.execution.logs actor,
       control.execution.observe (application setup timeouts leaks) actor))
   · rw [ite_eq_left isLate, lateKey_some] at profileEq
-    have mainEq : mainFactor bounds (keyWeights setup timeouts leaks bounds
-      horizon scheduler (weights n)
-        (some (LateKey.ofView setup timeouts leaks actor (control.execution.logs actor)
-          (control.execution.observe (application setup timeouts leaks) actor))))
-        (LateKey.ofView setup timeouts leaks actor (control.execution.logs actor)
-          (control.execution.observe (application setup timeouts leaks) actor))
-        (LateKey.ofView setup timeouts leaks actor
-          ((control.execution.respond (application setup timeouts leaks) actor response).logs
-            actor)
-          ((control.execution.respond (application setup timeouts leaks) actor response).observe
-            (application setup timeouts leaks) actor)) =
-        ∑ option, ((keyWeights setup timeouts leaks bounds horizon scheduler (weights n)
-          (some (LateKey.ofView setup timeouts leaks actor (control.execution.logs actor)
-            (control.execution.observe (application setup timeouts leaks) actor)))) option).toReal *
-          lateOptionFactor bounds
-            (LateKey.ofView setup timeouts leaks actor (control.execution.logs actor)
-              (control.execution.observe (application setup timeouts leaks) actor))
-            (LateKey.ofView setup timeouts leaks actor
-              ((control.execution.respond (application setup timeouts leaks) actor response).logs
-                actor)
-              ((control.execution.respond (application setup timeouts leaks) actor response).observe
-                (application setup timeouts leaks) actor)) option := by
-      unfold mainFactor
-      simp only [keyLate.mpr isLate, ↓reduceIte]
-    refine ⟨_, _, _, mainFactor bounds
-      (keyWeights setup timeouts leaks bounds horizon scheduler (weights n)
-        (some (LateKey.ofView setup timeouts leaks actor (control.execution.logs actor)
-          (control.execution.observe (application setup timeouts leaks) actor))))
-      (LateKey.ofView setup timeouts leaks actor (control.execution.logs actor)
-        (control.execution.observe (application setup timeouts leaks) actor))
-      (LateKey.ofView setup timeouts leaks actor
-        ((control.execution.respond (application setup timeouts leaks) actor response).logs actor)
-        ((control.execution.respond (application setup timeouts leaks) actor response).observe
-          (application setup timeouts leaks) actor)), _, _, profileEq, ?_, silenceMass, slotMass,
-      responseEq.symm, ?_⟩
-    · rw [bind_lateOption_toReal, mainEq, Finset.mul_sum]
-      refine Finset.sum_congr rfl fun option _ => ?_
-      rw [lateMass option]
-      ring
-    · rw [responseEq]
-      exact cube _ (mainFactor_mem (timeouts := timeouts) bounds _ _ _).1
+    have mainEq : mainFactor' = ∑ option, (lateWeights option).toReal *
+        lateOptionFactor bounds beforeKey afterKey option := by
+      unfold mainFactor' mainFactor
+      exact ite_eq_left (keyLate.mpr isLate)
+    refine ⟨_, _, _, mainFactor', _, _, profileEq, ?_, silenceMass, slotMass, responseEq.symm,
+      errorBound⟩
+    rw [bind_lateOption_toReal, mainEq, Finset.mul_sum]
+    refine Finset.sum_congr rfl fun option _ => ?_
+    rw [lateMass option]
+    change (lateWeights option).toReal * (content * lateOptionFactor bounds beforeKey afterKey
+      option) = content * ((lateWeights option).toReal * lateOptionFactor bounds beforeKey
+      afterKey option)
+    ring
   · rw [ite_eq_right isLate] at profileEq
-    have mainEq : mainFactor bounds (keyWeights setup timeouts leaks bounds
-      horizon scheduler (weights n)
-        (some (LateKey.ofView setup timeouts leaks actor (control.execution.logs actor)
-          (control.execution.observe (application setup timeouts leaks) actor))))
-        (LateKey.ofView setup timeouts leaks actor (control.execution.logs actor)
-          (control.execution.observe (application setup timeouts leaks) actor))
-        (LateKey.ofView setup timeouts leaks actor
-          ((control.execution.respond (application setup timeouts leaks) actor response).logs
-            actor)
-          ((control.execution.respond (application setup timeouts leaks) actor response).observe
-            (application setup timeouts leaks) actor)) =
-        honestFactor
-          (LateKey.ofView setup timeouts leaks actor (control.execution.logs actor)
-            (control.execution.observe (application setup timeouts leaks) actor))
-          (LateKey.ofView setup timeouts leaks actor
-            ((control.execution.respond (application setup timeouts leaks) actor response).logs
-              actor)
-            ((control.execution.respond (application setup timeouts leaks) actor response).observe
-              (application setup timeouts leaks) actor)) := by
-      unfold mainFactor
-      exact ite_eq_right_iff.mpr fun late => absurd (keyLate.mp late) isLate
-    refine ⟨_, _, _, mainFactor bounds
-      (keyWeights setup timeouts leaks bounds horizon scheduler (weights n)
-        (some (LateKey.ofView setup timeouts leaks actor (control.execution.logs actor)
-          (control.execution.observe (application setup timeouts leaks) actor))))
-      (LateKey.ofView setup timeouts leaks actor (control.execution.logs actor)
-        (control.execution.observe (application setup timeouts leaks) actor))
-      (LateKey.ofView setup timeouts leaks actor
-        ((control.execution.respond (application setup timeouts leaks) actor response).logs actor)
-        ((control.execution.respond (application setup timeouts leaks) actor response).observe
-          (application setup timeouts leaks) actor)), _, _, profileEq, ?_, silenceMass, slotMass,
-      responseEq.symm, ?_⟩
-    · rw [mainEq]
-      exact honestMass
-    · rw [responseEq]
-      exact cube _ (mainFactor_mem (timeouts := timeouts) bounds _ _ _).1
+    have mainEq : mainFactor' = honestFactor beforeKey afterKey := by
+      unfold mainFactor' mainFactor
+      exact ite_eq_right fun late => isLate (keyLate.mp late)
+    refine ⟨_, _, _, mainFactor', _, _, profileEq, ?_, silenceMass, slotMass, responseEq.symm,
+      errorBound⟩
+    rw [mainEq]
+    exact honestMass
 
 /-- **The slot law of the certificate's profile.** At every response step of
 the one-packet game by a forced player other than the observer, from a state
