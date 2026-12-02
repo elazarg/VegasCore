@@ -141,8 +141,6 @@ theorem certificate_strategyShape (sequence : ℕ → setup.intendedModel.Behavi
       horizon scheduler who (some (execution.logs who,
         execution.observe (application setup timeouts leaks) who)) :=
     observed ▸ forcedAgent_of_history (timeouts := timeouts) history forcedState
-  let agent : (onePacketN).InformationAgent (onePacketN).playedInformation :=
-    ⟨who, ⟨_, played⟩⟩
   have readyOwned : setup.informationGraph.actor? event = some who := by
     obtain ⟨entry, _member, recalled⟩ := activated
     exact (PublicView.ownTurn?_spec _ who event recalled).2
@@ -154,72 +152,25 @@ theorem certificate_strategyShape (sequence : ℕ → setup.intendedModel.Behavi
   obtain ⟨rank, point, ordered, decoded, forcedPoint⟩ := current ▸ forcedState
   have clear := defaulted_eq_empty_of_decodedForced
     ((decodedPoint_eq_of_isPrefix ordered).trans decoded) forcedPoint active
-  have notFree : ¬ FreeAgent setup timeouts leaks bounds (initialDistribution setup)
-      horizon scheduler agent :=
-    fun unforced => unforced ⟨⟨_, _, rfl, clear⟩, forced⟩
-  have atAgent := (onePacketN).agentBehavior_at (onePacketN).playedInformation
-    (onePacketFallback setup timeouts leaks bounds horizon scheduler)
-    (fun agent => (weights n (onePacketPool setup timeouts leaks bounds (initialDistribution setup)
-      horizon scheduler
-      agent)).bind
-      (freeKeyedComponent
-        (onePacketUnforced setup timeouts leaks bounds horizon scheduler scale scale_pos
-          scale_le_one n)
-        (onePacketPrescribed setup timeouts leaks bounds horizon scheduler sequence scale scale_pos
-          scale_le_one n)
-        (onePacketLate setup timeouts leaks bounds horizon scheduler sequence scale scale_pos
-          scale_le_one (slots := slots) n) agent)) agent
-  obtain ⟨entry, member, activatedAt⟩ := activated
-  have owned : setup.informationGraph.actor? event = some who :=
-    (PublicView.ownTurn?_spec _ who event activatedAt).2
+  have clearInput : (ClearInput timeouts) leaks (some (execution.logs who,
+      execution.observe (application setup timeouts leaks) who)) := ⟨_, _, rfl, clear⟩
+  have profile := certificateProfile_eq_slotTrembled_at_forced sequence scale scale_pos scale_le_one
+    weights n _ played forced clearInput
+  dsimp only at profile
+  have assembledProfile :
+      (targetSequence n).strategy =
+        certificateProfile setup timeouts leaks bounds horizon scheduler sequence scale scale_pos
+          scale_le_one weights n := assembled n
   have turn : execution.application.publicView.ownTurn? who = some event :=
-    ownTurn?_of_ready setup execution.application ready owned
+    ownTurn?_of_ready setup execution.application ready readyOwned
+  rw [assembledProfile]
   constructor
   · intro unrecorded
     have late : LateDelivery setup timeouts leaks who (some (execution.logs who,
         execution.observe (application setup timeouts leaks) who)) :=
-      ⟨_, _, event, rfl, pendingEvent_of_spec (timeouts := timeouts) turn unrecorded, entry, member,
-        activatedAt⟩
-    have keyed : ownedKeyed (FreeAgent setup timeouts leaks bounds (initialDistribution setup)
-      horizon scheduler)
-        (LateDeliveryAgent setup timeouts leaks bounds (initialDistribution setup) horizon
-          scheduler)
-          agent :=
-      ⟨late, notFree⟩
-    have weightsEq : keyWeights setup timeouts leaks bounds horizon scheduler (weights n)
-        (some (LateKey.ofView setup timeouts leaks who (execution.logs who)
-          (execution.observe (application setup timeouts leaks) who))) =
-        weights n (.inr (some ⟨agentLateKey setup timeouts leaks bounds
-          (initialDistribution setup) horizon
-          scheduler agent, ⟨agent, keyed⟩, rfl⟩)) := by
-      have present : some (LateKey.ofView setup timeouts leaks who (execution.logs who)
-          (execution.observe (application setup timeouts leaks) who)) ∈ Set.range
-            fun agent : {agent : (onePacketN).InformationAgent (onePacketN).playedInformation //
-              ownedKeyed (FreeAgent setup timeouts leaks bounds (initialDistribution setup) horizon
-                scheduler)
-                (LateDeliveryAgent setup timeouts leaks bounds
-                  (initialDistribution setup) horizon scheduler)
-                  agent} =>
-            agentLateKey setup timeouts leaks bounds (initialDistribution setup) horizon scheduler
-              agent.1 :=
-        ⟨⟨agent, keyed⟩, rfl⟩
-      unfold keyWeights
-      rw [dite_eq_left_of_eq_true (eq_true present)]
-      rfl
-    have mixture := freeKeyedMixture_of_keyed (key := agentLateKey setup timeouts leaks bounds
-      (initialDistribution setup) horizon scheduler) (weights n)
-      (onePacketUnforced setup timeouts leaks bounds horizon scheduler scale scale_pos scale_le_one
-        n)
-      (onePacketPrescribed setup timeouts leaks bounds horizon scheduler sequence scale scale_pos
-        scale_le_one n)
-      (onePacketLate setup timeouts leaks bounds horizon scheduler sequence scale scale_pos
-        scale_le_one (slots := slots) n) notFree keyed
-    rw [assembled n]
-    change (onePacketN).agentBehavior _ _ _ agent.1 agent.2.1 = _
-    rw [atAgent, mixture, weightsEq]
-    exact bind_lateComponent setup timeouts leaks bounds (initialDistribution setup) horizon
-      scheduler
-      (sequence n) _ (scale n) (scale_pos n).le (scale_le_one n) who _
+      ⟨_, _, event, rfl, pendingEvent_of_spec (timeouts := timeouts) turn unrecorded, activated⟩
+    rw [ite_eq_left late, lateKey_some] at profile
+    exact profile
   · intro recorded
     have notLate : ¬ LateDelivery setup timeouts leaks who (some (execution.logs who,
         execution.observe (application setup timeouts leaks) who)) := by
@@ -230,25 +181,8 @@ theorem certificate_strategyShape (sequence : ℕ → setup.intendedModel.Behavi
       subst sameEvent
       rw [recorded] at unrecorded
       cases unrecorded
-    have unkeyed : ¬ ownedKeyed (FreeAgent setup timeouts leaks bounds (initialDistribution setup)
-      horizon scheduler)
-        (LateDeliveryAgent setup timeouts leaks bounds (initialDistribution setup) horizon
-          scheduler)
-          agent :=
-      fun keyed => notLate keyed.1
-    have mixture := freeKeyedMixture_of_not_keyed (key := agentLateKey setup timeouts leaks bounds
-      (initialDistribution setup) horizon scheduler) (weights n)
-      (onePacketUnforced setup timeouts leaks bounds horizon scheduler scale scale_pos scale_le_one
-        n)
-      (onePacketPrescribed setup timeouts leaks bounds horizon scheduler sequence scale scale_pos
-        scale_le_one n)
-      (onePacketLate setup timeouts leaks bounds horizon scheduler sequence scale scale_pos
-        scale_le_one (slots := slots) n) notFree unkeyed
-    refine ⟨_, Or.inl rfl, ?_⟩
-    rw [assembled n]
-    change (onePacketN).agentBehavior _ _ _ agent.1 agent.2.1 = _
-    rw [atAgent, mixture]
-    rfl
+    rw [ite_eq_right notLate] at profile
+    exact ⟨_, Or.inl rfl, profile⟩
 
 /-- **The owner's debt is clear at an event.** The event has completed, or it is
 ready and the owner owes no failure at the decoded point. -/

@@ -282,6 +282,100 @@ private theorem bind_lateOption_toReal {slots : Nat} {α : Type}
     ENNReal.mul_ne_top (PMF.apply_ne_top _ _) (PMF.apply_ne_top _ _)]
   simp only [ENNReal.toReal_mul]
 
+open Classical in
+/-- The certificate plays the slot-trembled law at a clear forced agent.
+Its main law uses the pool weights at a late delivery and the honest choice
+at any other information state. -/
+theorem certificateProfile_eq_slotTrembled_at_forced
+    (sequence : ℕ → setup.intendedModel.BehavioralAssessment)
+    (scale : ℕ → ℝ) (scale_pos : ∀ n, 0 < scale n) (scale_le_one : ∀ n, scale n ≤ 1)
+    {slots : Nat}
+    (weights : ℕ → ∀ p, PMF (OnePacketPart setup timeouts leaks bounds
+      (initialDistribution setup) horizon
+      scheduler slots p))
+    (n : ℕ) {actor : Player} (info : (application setup timeouts leaks).Info)
+    (played : info ∈ (onePacketN).playedInformation actor)
+    (forced : forcedAgent (timeouts := timeouts) (bounds.onePacketMenu timeouts leaks)
+      (initialDistribution
+      setup) horizon
+      scheduler actor info)
+    (clear : (ClearInput timeouts) leaks info) :
+    let main := if LateDelivery setup timeouts leaks actor info then
+      (keyWeights setup timeouts leaks bounds horizon scheduler (weights n)
+        (lateKey setup timeouts leaks actor info)).bind
+        (lateChoice setup timeouts leaks bounds (initialDistribution setup) horizon scheduler
+          (sequence n) actor info)
+      else honestChoice setup timeouts leaks bounds (initialDistribution setup) horizon scheduler
+        (sequence n) actor info
+    certificateProfile setup timeouts leaks bounds horizon scheduler sequence scale scale_pos
+        scale_le_one weights n actor info =
+      slotTrembledChoice setup timeouts leaks bounds (initialDistribution setup) horizon scheduler
+        (scale n) (scale_pos n).le (scale_le_one n) actor info main
+        (PMF.pure (silenceChoice setup timeouts leaks bounds (initialDistribution setup) horizon
+          scheduler actor info))
+        (slotChoice setup timeouts leaks bounds (initialDistribution setup) horizon scheduler
+          (sequence n) actor info) := by
+  dsimp only
+  let agent : (onePacketN).InformationAgent (onePacketN).playedInformation :=
+    ⟨actor, ⟨info, played⟩⟩
+  have notFree : ¬ FreeAgent setup timeouts leaks bounds (initialDistribution setup) horizon
+    scheduler agent
+    :=
+    fun unforced => unforced ⟨clear, forced⟩
+  have atAgent := (onePacketN).agentBehavior_at (onePacketN).playedInformation
+    (onePacketFallback setup timeouts leaks bounds horizon scheduler)
+    (fun agent => (weights n (onePacketPool setup timeouts leaks bounds
+      (initialDistribution setup) horizon
+      scheduler
+      agent)).bind
+      (freeKeyedComponent
+        (onePacketUnforced setup timeouts leaks bounds horizon scheduler scale scale_pos
+          scale_le_one n)
+        (onePacketPrescribed setup timeouts leaks bounds horizon scheduler sequence scale scale_pos
+          scale_le_one n)
+        (onePacketLate setup timeouts leaks bounds horizon scheduler sequence scale scale_pos
+          scale_le_one (slots := slots) n) agent)) agent
+  by_cases late : LateDelivery setup timeouts leaks actor info
+  · have keyed : ownedKeyed (FreeAgent setup timeouts leaks bounds (initialDistribution setup)
+        horizon scheduler)
+        (LateDeliveryAgent setup timeouts leaks bounds (initialDistribution setup) horizon
+          scheduler) agent := ⟨late, notFree⟩
+    have keyPresent : lateKey setup timeouts leaks actor info ∈
+        Set.range (fun agent : {candidate : (onePacketN).InformationAgent
+          (onePacketN).playedInformation // ownedKeyed
+            (FreeAgent setup timeouts leaks bounds (initialDistribution setup) horizon scheduler)
+            (LateDeliveryAgent setup timeouts leaks bounds (initialDistribution setup)
+              horizon scheduler) candidate} =>
+          agentLateKey setup timeouts leaks bounds (initialDistribution setup) horizon scheduler
+            agent.1) := ⟨⟨agent, keyed⟩, rfl⟩
+    have mixture := freeKeyedMixture_of_keyed (key := agentLateKey setup timeouts leaks bounds
+      (initialDistribution setup) horizon scheduler) (weights n)
+      (onePacketUnforced setup timeouts leaks bounds horizon scheduler scale scale_pos scale_le_one
+        n)
+      (onePacketPrescribed setup timeouts leaks bounds horizon scheduler sequence scale scale_pos
+        scale_le_one n)
+      (onePacketLate setup timeouts leaks bounds horizon scheduler sequence scale scale_pos
+        scale_le_one (slots := slots) n) notFree keyed
+    change (onePacketN).agentBehavior _ _ _ agent.1 agent.2.1 = _
+    rw [atAgent, mixture, ite_eq_left late, keyWeights, dite_eq_left keyPresent]
+    exact bind_lateComponent setup timeouts leaks bounds (initialDistribution setup) horizon
+      scheduler (sequence n) _ (scale n) (scale_pos n).le (scale_le_one n) actor info
+  · have unkeyed : ¬ ownedKeyed (FreeAgent setup timeouts leaks bounds (initialDistribution setup)
+        horizon scheduler)
+        (LateDeliveryAgent setup timeouts leaks bounds (initialDistribution setup) horizon
+          scheduler) agent := fun keyed => late keyed.1
+    have mixture := freeKeyedMixture_of_not_keyed (key := agentLateKey setup timeouts leaks bounds
+      (initialDistribution setup) horizon scheduler) (weights n)
+      (onePacketUnforced setup timeouts leaks bounds horizon scheduler scale scale_pos scale_le_one
+        n)
+      (onePacketPrescribed setup timeouts leaks bounds horizon scheduler sequence scale scale_pos
+        scale_le_one n)
+      (onePacketLate setup timeouts leaks bounds horizon scheduler sequence scale scale_pos
+        scale_le_one (slots := slots) n) notFree unkeyed
+    change (onePacketN).agentBehavior _ _ _ agent.1 agent.2.1 = _
+    rw [atAgent, mixture, ite_eq_right late]
+    rfl
+
 /-- **The certificate's profile at a clear forced agent.** At a clear played information
 state of a forced agent, owing a failure or not, the certificate's profile is
 the slot-trembled choice whose main law is the honest choice, or a mixture of
@@ -319,61 +413,14 @@ theorem certificateProfile_eq_slotTrembled
           (slotChoice setup timeouts leaks bounds (initialDistribution setup) horizon scheduler
             (sequence n)
             actor info) := by
-  let agent : (onePacketN).InformationAgent (onePacketN).playedInformation :=
-    ⟨actor, ⟨info, played⟩⟩
-  have notFree : ¬ FreeAgent setup timeouts leaks bounds (initialDistribution setup) horizon
-    scheduler agent
-    :=
-    fun unforced => unforced ⟨clear, forced⟩
-  have atAgent := (onePacketN).agentBehavior_at (onePacketN).playedInformation
-    (onePacketFallback setup timeouts leaks bounds horizon scheduler)
-    (fun agent => (weights n (onePacketPool setup timeouts leaks bounds
-      (initialDistribution setup) horizon
-      scheduler
-      agent)).bind
-      (freeKeyedComponent
-        (onePacketUnforced setup timeouts leaks bounds horizon scheduler scale scale_pos
-          scale_le_one n)
-        (onePacketPrescribed setup timeouts leaks bounds horizon scheduler sequence scale scale_pos
-          scale_le_one n)
-        (onePacketLate setup timeouts leaks bounds horizon scheduler sequence scale scale_pos
-          scale_le_one (slots := slots) n) agent)) agent
-  by_cases keyed : ownedKeyed (FreeAgent setup timeouts leaks bounds
-    (initialDistribution setup) horizon
-    scheduler)
-      (LateDeliveryAgent setup timeouts leaks bounds (initialDistribution setup) horizon scheduler)
-        agent
-  · have mixture := freeKeyedMixture_of_keyed (key := agentLateKey setup timeouts leaks bounds
-      (initialDistribution setup) horizon scheduler) (weights n)
-      (onePacketUnforced setup timeouts leaks bounds horizon scheduler scale scale_pos scale_le_one
-        n)
-      (onePacketPrescribed setup timeouts leaks bounds horizon scheduler sequence scale scale_pos
-        scale_le_one n)
-      (onePacketLate setup timeouts leaks bounds horizon scheduler sequence scale scale_pos
-        scale_le_one (slots := slots) n) notFree keyed
-    let late : PMF (LateOption slots) := weights n (.inr (some ⟨agentLateKey setup timeouts leaks
-      bounds
-      (initialDistribution setup) horizon scheduler agent, ⟨agent, keyed⟩, rfl⟩))
-    refine ⟨late.bind (lateChoice setup timeouts leaks bounds
-      (initialDistribution setup) horizon scheduler
-      (sequence n) actor info), Or.inr ⟨late, rfl⟩, ?_⟩
-    change (onePacketN).agentBehavior _ _ _ agent.1 agent.2.1 = _
-    rw [atAgent, mixture]
-    exact bind_lateComponent setup timeouts leaks bounds (initialDistribution setup) horizon
-      scheduler
-      (sequence n) late (scale n) (scale_pos n).le (scale_le_one n) actor info
-  · have mixture := freeKeyedMixture_of_not_keyed (key := agentLateKey setup timeouts leaks bounds
-      (initialDistribution setup) horizon scheduler) (weights n)
-      (onePacketUnforced setup timeouts leaks bounds horizon scheduler scale scale_pos scale_le_one
-        n)
-      (onePacketPrescribed setup timeouts leaks bounds horizon scheduler sequence scale scale_pos
-        scale_le_one n)
-      (onePacketLate setup timeouts leaks bounds horizon scheduler sequence scale scale_pos
-        scale_le_one (slots := slots) n) notFree keyed
-    refine ⟨_, Or.inl rfl, ?_⟩
-    change (onePacketN).agentBehavior _ _ _ agent.1 agent.2.1 = _
-    rw [atAgent, mixture]
-    rfl
+  have profile := certificateProfile_eq_slotTrembled_at_forced sequence scale scale_pos scale_le_one
+    weights n info played forced clear
+  dsimp only at profile
+  by_cases late : LateDelivery setup timeouts leaks actor info
+  · rw [ite_eq_left late] at profile
+    exact ⟨_, Or.inr ⟨_, rfl⟩, profile⟩
+  · rw [ite_eq_right late] at profile
+    exact ⟨_, Or.inl rfl, profile⟩
 
 /-- **The slot law at a response.** At a history of the one-packet game where a
 forced player at a clear input whose disclosure is canonical responds with positive content,
@@ -495,25 +542,9 @@ theorem certificate_slotDistribution_at (sequence : ℕ → setup.intendedModel.
     rw [nextEq]
     rfl
   have keyLate := LateKey.ofView_isLate (timeouts := timeouts) rawTrace actor
-  let agent : (onePacketN).InformationAgent (onePacketN).playedInformation :=
-    ⟨actor, ⟨_, played⟩⟩
-  have notFree : ¬ FreeAgent setup timeouts leaks bounds (initialDistribution setup) horizon
-    scheduler agent
-    :=
-    fun unforced => unforced ⟨clear, forced⟩
-  have atAgent := (onePacketN).agentBehavior_at (onePacketN).playedInformation
-    (onePacketFallback setup timeouts leaks bounds horizon scheduler)
-    (fun agent => (weights n (onePacketPool setup timeouts leaks bounds
-      (initialDistribution setup) horizon
-      scheduler
-      agent)).bind
-      (freeKeyedComponent
-        (onePacketUnforced setup timeouts leaks bounds horizon scheduler scale scale_pos
-          scale_le_one n)
-        (onePacketPrescribed setup timeouts leaks bounds horizon scheduler sequence scale scale_pos
-          scale_le_one n)
-        (onePacketLate setup timeouts leaks bounds horizon scheduler sequence scale scale_pos
-          scale_le_one (slots := slots) n) agent)) agent
+  have profileEq := certificateProfile_eq_slotTrembled_at_forced sequence scale scale_pos
+    scale_le_one weights n _ played forced clear
+  dsimp only at profileEq
   have contentNonneg : 0 ≤ contentFactor setup timeouts leaks (sequence n) actor control.execution
       (control.execution.respond (application setup timeouts leaks) actor response) response :=
     positive.le
@@ -627,64 +658,7 @@ theorem certificate_slotDistribution_at (sequence : ℕ → setup.intendedModel.
           (silenceFactor_mem (timeouts := timeouts) _).1 uniform
   by_cases isLate : LateDelivery setup timeouts leaks actor (some (control.execution.logs actor,
       control.execution.observe (application setup timeouts leaks) actor))
-  · have keyed : ownedKeyed (FreeAgent setup timeouts leaks bounds
-      (initialDistribution setup) horizon
-      scheduler)
-        (LateDeliveryAgent setup timeouts leaks bounds (initialDistribution setup) horizon
-          scheduler)
-          agent :=
-      ⟨isLate, notFree⟩
-    have weightsEq : keyWeights setup timeouts leaks bounds horizon scheduler (weights n)
-        (some (LateKey.ofView setup timeouts leaks actor (control.execution.logs actor)
-          (control.execution.observe (application setup timeouts leaks) actor))) =
-        weights n (.inr (some ⟨agentLateKey setup timeouts leaks bounds
-          (initialDistribution setup) horizon
-          scheduler agent, ⟨agent, keyed⟩, rfl⟩)) := by
-      have present : some (LateKey.ofView setup timeouts leaks actor (control.execution.logs actor)
-          (control.execution.observe (application setup timeouts leaks) actor)) ∈ Set.range
-            fun agent : {agent : (onePacketN).InformationAgent (onePacketN).playedInformation //
-              ownedKeyed (FreeAgent setup timeouts leaks bounds (initialDistribution setup) horizon
-                scheduler)
-                (LateDeliveryAgent setup timeouts leaks bounds
-                  (initialDistribution setup) horizon scheduler)
-                  agent} =>
-            agentLateKey setup timeouts leaks bounds (initialDistribution setup) horizon scheduler
-              agent.1 :=
-        ⟨⟨agent, keyed⟩, rfl⟩
-      unfold keyWeights
-      rw [dite_eq_left_of_eq_true (eq_true present)]
-      rfl
-    have mixture := freeKeyedMixture_of_keyed (key := agentLateKey setup timeouts leaks bounds
-      (initialDistribution setup) horizon scheduler) (weights n)
-      (onePacketUnforced setup timeouts leaks bounds horizon scheduler scale scale_pos scale_le_one
-        n)
-      (onePacketPrescribed setup timeouts leaks bounds horizon scheduler sequence scale scale_pos
-        scale_le_one n)
-      (onePacketLate setup timeouts leaks bounds horizon scheduler sequence scale scale_pos
-        scale_le_one (slots := slots) n) notFree keyed
-    have profileEq : certificateProfile setup timeouts leaks bounds horizon scheduler sequence scale
-        scale_pos scale_le_one weights n actor (some (control.execution.logs actor,
-          control.execution.observe (application setup timeouts leaks) actor)) =
-        slotTrembledChoice setup timeouts leaks bounds (initialDistribution setup) horizon scheduler
-          (scale n)
-          (scale_pos n).le (scale_le_one n) actor _
-          ((keyWeights setup timeouts leaks bounds horizon scheduler (weights n)
-            (some (LateKey.ofView setup timeouts leaks actor (control.execution.logs actor)
-              (control.execution.observe (application setup timeouts leaks) actor)))).bind
-            (lateChoice setup timeouts leaks bounds (initialDistribution setup) horizon scheduler
-              (sequence n)
-              actor _))
-          (PMF.pure (silenceChoice setup timeouts leaks bounds
-            (initialDistribution setup) horizon scheduler
-            actor _))
-          (slotChoice setup timeouts leaks bounds (initialDistribution setup) horizon scheduler
-            (sequence n)
-            actor _) := by
-      change (onePacketN).agentBehavior _ _ _ agent.1 agent.2.1 = _
-      rw [atAgent, mixture, weightsEq]
-      exact bind_lateComponent setup timeouts leaks bounds
-        (initialDistribution setup) horizon scheduler
-        (sequence n) _ (scale n) (scale_pos n).le (scale_le_one n) actor _
+  · rw [ite_eq_left isLate, lateKey_some] at profileEq
     have mainEq : mainFactor bounds (keyWeights setup timeouts leaks bounds
       horizon scheduler (weights n)
         (some (LateKey.ofView setup timeouts leaks actor (control.execution.logs actor)
@@ -726,39 +700,7 @@ theorem certificate_slotDistribution_at (sequence : ℕ → setup.intendedModel.
       ring
     · rw [responseEq]
       exact cube _ (mainFactor_mem (timeouts := timeouts) bounds _ _ _).1
-  · have unkeyed : ¬ ownedKeyed (FreeAgent setup timeouts leaks bounds
-      (initialDistribution setup) horizon
-      scheduler)
-        (LateDeliveryAgent setup timeouts leaks bounds (initialDistribution setup) horizon
-          scheduler)
-          agent :=
-      fun keyed => isLate keyed.1
-    have mixture := freeKeyedMixture_of_not_keyed (key := agentLateKey setup timeouts leaks bounds
-      (initialDistribution setup) horizon scheduler) (weights n)
-      (onePacketUnforced setup timeouts leaks bounds horizon scheduler scale scale_pos scale_le_one
-        n)
-      (onePacketPrescribed setup timeouts leaks bounds horizon scheduler sequence scale scale_pos
-        scale_le_one n)
-      (onePacketLate setup timeouts leaks bounds horizon scheduler sequence scale scale_pos
-        scale_le_one (slots := slots) n) notFree unkeyed
-    have profileEq : certificateProfile setup timeouts leaks bounds horizon scheduler sequence scale
-        scale_pos scale_le_one weights n actor (some (control.execution.logs actor,
-          control.execution.observe (application setup timeouts leaks) actor)) =
-        slotTrembledChoice setup timeouts leaks bounds (initialDistribution setup) horizon scheduler
-          (scale n)
-          (scale_pos n).le (scale_le_one n) actor _
-          (honestChoice setup timeouts leaks bounds (initialDistribution setup) horizon scheduler
-            (sequence n)
-            actor _)
-          (PMF.pure (silenceChoice setup timeouts leaks bounds
-            (initialDistribution setup) horizon scheduler
-            actor _))
-          (slotChoice setup timeouts leaks bounds (initialDistribution setup) horizon scheduler
-            (sequence n)
-            actor _) := by
-      change (onePacketN).agentBehavior _ _ _ agent.1 agent.2.1 = _
-      rw [atAgent, mixture]
-      rfl
+  · rw [ite_eq_right isLate] at profileEq
     have mainEq : mainFactor bounds (keyWeights setup timeouts leaks bounds
       horizon scheduler (weights n)
         (some (LateKey.ofView setup timeouts leaks actor (control.execution.logs actor)
