@@ -203,7 +203,14 @@ a missed opening. [Expiry recall](../Vegas/Pending/PeriodicExpiryRecall.lean).
 
 The receiver obligation is to prove matching under Bob's assessed policy,
 including when he transmitted before Alice received her binding receipt.
-His fixed client recovers to silence after such a transmission. A repair at
-cycle 3 can use an available slot, and must establish the terminal publication
-and audit charge from that prefix. The [root incentive bound](../Vegas/Examples/Coordination/DisclosureIncentive.lean)
+His fixed client recovers to silence after such a transmission. At cycle 3 a fresh serial is at most one. On
+any solitary binding event the least fresh slot secures the chosen typed
+value at completion, even after earlier raw transmissions.
+[Binding repair](../Vegas/Pending/PeriodicBinding.lean). The repair must
+still carry that value through Bob's opening and compare the audit charge.
+For an argument at the first postreceipt site, positive conditional reach
+from a common ancestor implies positive belief even if the ancestor has
+zero equilibrium probability. Applying this route requires identifying the
+ancestor from the receiver's observation.
+[Belief support](../GameTheoryExtensions/Analysis/Protocol/CrossSiteBeliefs.lean). The [root incentive bound](../Vegas/Examples/Coordination/DisclosureIncentive.lean)
 then applies once Alice's assessed-receiver deviation earns at least sixteen.

@@ -37,6 +37,48 @@ theorem reachWeight_via_ancestor (p : ∀ i, M.BehavioralPolicy i) (root leaf : 
 variable [Finite ι]
   [∀ who (site : M.InformationSite who), Finite (M.Choice who site.1)]
 
+/-- If all histories in an information set descend from one prefix, every
+history reached with positive conditional probability from that prefix has
+positive assessed belief. The prefix itself may have zero equilibrium reach. -/
+theorem belief_support_from_common_ancestor (transitions : E.FiniteTransitions)
+    (a : M.BehavioralAssessment) (antichain : M.DecisionInformationAntichain)
+    (consistent : a.IsSequentiallyConsistent antichain) (who : ι)
+    (site : M.InformationSite who) (root : E.History)
+    (ancestry : ∀ h : M.InformationHistory who site.1, E.HistoryReaches root h.1)
+    (h : M.InformationHistory who site.1)
+    (possible : h.1 ∈ (M.runBehavioralFrom a.strategy
+      (h.1.trace.length - root.trace.length) root).support) :
+    h ∈ (a.belief who site).support := by
+  classical
+  obtain ⟨k, positive⟩ := (a.belief who site).support_nonempty
+  let step (b : M.BehavioralAssessment) (j : M.InformationHistory who site.1) :=
+    M.runBehavioralFrom b.strategy (j.1.trace.length - root.trace.length) root j.1
+  obtain ⟨seq, approx, conv⟩ := consistent
+  have identity (n : ℕ) : (seq n).belief who site k * step (seq n) h =
+      (seq n).belief who site h * step (seq n) k := by
+    obtain ⟨mixed, bayes⟩ := approx n
+    have pos := M.informationMass_pos_of_fullSupport (seq n).strategy mixed who site
+    rw [bayes who site pos, bayes who site pos,
+      M.reachWeight_via_ancestor _ root k.1 (ancestry k),
+      M.reachWeight_via_ancestor _ root h.1 (ancestry h)]
+    simp only [step, div_eq_mul_inv]
+    ring
+  have next (j : M.InformationHistory who site.1) :
+      Tendsto (fun n => (step (seq n) j).toReal) atTop (nhds (step a j).toReal) := by
+    have tend := M.runBehavioralFrom_expect_tendsto transitions (fun n => (seq n).strategy)
+      a.strategy conv.strategy (fun z => if j.1 = z then 1 else 0)
+      (j.1.trace.length - root.trace.length) root
+    simpa only [expect_ite_eq, mul_one, step] using tend
+  have left := ((conv.belief who site).toReal k).mul (next h)
+  have right := ((conv.belief who site).toReal h).mul (next k)
+  have same (n : ℕ) := congrArg ENNReal.toReal (identity n)
+  simp only [ENNReal.toReal_mul] at same
+  have equal := tendsto_nhds_unique (left.congr same) right
+  by_contra excluded
+  rw [(PMF.apply_eq_zero_iff ..).mpr excluded, ENNReal.toReal_zero, zero_mul] at equal
+  exact (mul_pos (ENNReal.toReal_pos ((PMF.mem_support_iff ..).mp positive) (PMF.apply_ne_top _ _))
+    (ENNReal.toReal_pos ((PMF.mem_support_iff ..).mp possible) (PMF.apply_ne_top _ _))).ne' equal
+
 /-- Consistent beliefs at two sites cannot both give positive mass to the crossed
 histories if each matching history is conditionally reachable and a crossed one
 is impossible. The two ancestral histories may themselves have zero equilibrium

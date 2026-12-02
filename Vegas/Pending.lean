@@ -52,6 +52,7 @@ public import Vegas.Pending.PeriodicServicePending
 public import Vegas.Pending.PeriodicCandidateSupply
 public import Vegas.Pending.PeriodicLastCallback
 public import Vegas.Pending.PairedPublication
+public import Vegas.Pending.PeriodicBinding
 public import Vegas.Pending.PeriodicExpiryRecall
 public import Vegas.Pending.PeriodicServiceCompletion
 public import Vegas.Pending.PeriodicServiceDelivery
@@ -208,6 +209,7 @@ public import Vegas.Pending.ReactiveStateInvariant
 public import Vegas.Pending.ReactiveSubmissionRecall
 public import Vegas.Pending.ReactiveUnusableBinding
 public import Vegas.Pending.ReactiveValueSwap
+public import Vegas.Pending.RecordedBinding
 public import Vegas.Pending.RecordedCall
 public import Vegas.Pending.RevealTranscript
 public import Vegas.Pending.ServicePlan
