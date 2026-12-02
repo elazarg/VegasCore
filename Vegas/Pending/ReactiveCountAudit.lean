@@ -132,6 +132,18 @@ theorem countAudit_collection (service : EvidenceReportService (CountEvidence gr
   rintro first last incl ⟨item, present, owner, bad⟩
   exact ⟨item, incl present, owner, bad⟩
 
+/-- The count audit never charges a player whose own packets are permitted. -/
+theorem countAudit_charge_zero_of_own_permitted
+    (service : EvidenceReportService (CountEvidence graph))
+    (traffic : List ((reactiveApplication timeouts) leaks).TrafficRecord) (who : Player)
+    (clean : ∀ record ∈ traffic, record.envelope.sender = who →
+      countPermits (traffic.map ReactiveApplication.TrafficRecord.envelope) record.envelope =
+        true) :
+    ((((countAudit timeouts) leaks service.sample traffic).map
+      (fun verdict => verdict who)) true).toReal = 0 :=
+  ((reactiveApplication timeouts) leaks).sampledTrafficAudit_sound _ _ _ _ traffic who
+    (fun observed supported => service.sample_authentic _ observed supported) clean
+
 /-- Traffic whose packets the count verdict all permits is charged to nobody. -/
 theorem countAudit_charge_zero (service : EvidenceReportService (CountEvidence graph))
     (traffic : List ((reactiveApplication timeouts) leaks).TrafficRecord)
@@ -141,8 +153,7 @@ theorem countAudit_charge_zero (service : EvidenceReportService (CountEvidence g
     (who : Player) :
     ((((countAudit timeouts) leaks service.sample traffic).map
       (fun verdict => verdict who)) true).toReal = 0 :=
-  ((reactiveApplication timeouts) leaks).sampledTrafficAudit_sound _ _ _ _ traffic who
-    (fun observed supported => service.sample_authentic _ observed supported)
+  countAudit_charge_zero_of_own_permitted timeouts leaks service traffic who
     (fun record present _ => clean record present)
 
 end Vegas.EventGraphRuntime

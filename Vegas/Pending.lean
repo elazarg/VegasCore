@@ -12,6 +12,7 @@ public import Vegas.Pending.ChancePhaseTraffic
 public import Vegas.Pending.EffectiveAction
 public import Vegas.Pending.EventCompletionStopping
 public import Vegas.Pending.ExecutionFacts
+public import Vegas.Pending.CertifiedBindingReadout
 public import Vegas.Pending.FirstCallback
 public import Vegas.Pending.FirstTurnAction
 public import Vegas.Pending.FirstTurnClientSimulation
@@ -47,6 +48,7 @@ public import Vegas.Pending.PeriodicServiceClock
 public import Vegas.Pending.PeriodicServiceCapacity
 public import Vegas.Pending.PeriodicServiceOpportunity
 public import Vegas.Pending.PeriodicServiceReceipts
+public import Vegas.Pending.PeriodicServicePending
 public import Vegas.Pending.PeriodicServiceCompletion
 public import Vegas.Pending.PeriodicServiceDelivery
 
@@ -208,6 +210,7 @@ public import Vegas.Pending.ServicePlan
 public import Vegas.Pending.SilentAction
 public import Vegas.Pending.SilentContinuation
 public import Vegas.Pending.ThinnedCountCollection
+public import Vegas.Pending.PersistentCountCharge
 public import Vegas.Pending.TimedDelivery
 public import Vegas.Pending.TurnClient
 public import Vegas.Pending.TurnClientActionDistribution

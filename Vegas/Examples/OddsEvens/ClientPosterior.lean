@@ -5,6 +5,7 @@ module
 public import Vegas.Examples.OddsEvens.LedgerClient
 public import Vegas.Pending.ExecutionFacts
 public import Vegas.Pending.ForeignBindingTraffic
+public import Vegas.Pending.CertifiedBindingReadout
 public import Vegas.Pending.FirstTurnAction
 public import Vegas.Pending.ConfigDrain
 public import Vegas.EventGraph.ResolutionProvenance
@@ -61,7 +62,7 @@ private theorem acceptedBit_readout (execution : app.Execution) (who : Player) (
               · simp [Raw.as?, typed] at decoded
             · contradiction
 
-private theorem stored_of_ledger_certificate (control : app.Control)
+theorem stored_of_ledger_certificate (control : app.Control)
     (trace : (app.protocol OddsEvensService.initial OddsEvensService.horizon
       OddsEvensService.scheduler).Trace (some control))
     (handle : Handle compiled) (bit : Bool)
@@ -71,20 +72,10 @@ private theorem stored_of_ledger_certificate (control : app.Control)
     (certified :
       message.payload.evidence = some (⟨handle, ⟨.bool, bit⟩⟩ : OpeningFact compiled)) :
     evenBinding.get? control.execution.application.config.store = some (.success bit) := by
-  have nativeTrace : (app.protocol
-    ((setup.initialDistribution.map setup.eventInputs).map EventGraphRuntime.State.initial)
-    OddsEvensService.horizon OddsEvensService.scheduler).Trace (some control) := by
-    rw [PMF.map_comp]
-    simpa only [OddsEvensService.initial, Vegas.initialDistribution,
-      serviceInitialDistribution, Function.comp_def] using trace
-  have facts := EventGraphRuntime.legalFacts timeouts OddsEvensService.leaks _ _ _
-    control nativeTrace
-  have certificate : (⟨handle, ⟨.bool, bit⟩⟩ : OpeningFact compiled).Holds
-      control.execution.application :=
-    facts.evidence.ledger message published _ (by
-      change _ ∈ message.payload.evidence.toList
-      simp [certified])
-  exact facts.binding.opening_stored evenBinding handle bit associated certificate
+  have facts := Vegas.legalFacts setup (deps := setup.informationDependencies)
+    OddsEvensService.leaks OddsEvensService.horizon OddsEvensService.scheduler control trace
+  exact facts.stored_of_ledger_certificate evenBinding handle bit associated message published
+    certified
 
 /-- A bit returned by the ledger reader is the actual successful commitment
 in every initialized service history, including rejected packets. -/

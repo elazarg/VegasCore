@@ -156,14 +156,25 @@ The venue research development proves that the compiled mixed clients
 are Nash against arbitrary physical packet policies at zero deposit. On the initialized periodic service Alice
 can attach an authentic certificate to her first binding at round 136. This
 charges exactly one quarter of her deposit on every continuation, even with
-further violations. In every raw Nash profile preserving the intended typed
-law, the probability that this deviation pays at least 16 before audit is at
+further violations. At round 143 the ledger records her certificate and
+successful binding and enables Bob's binding. This holds even if Bob has
+already submitted an unsolicited packet. At every legal Bob information
+history with this certificate and accepted handle, Alice is bound to the
+disclosed venue. Every successful later opening by Alice publishes that venue.
+In every raw Nash profile preserving the intended typed law, the probability that this deviation pays at least 16 before audit is at
 most $(7/2+d/4)/16$ for Alice's deposit $d$. At zero deposit this is $7/32$.
 A continuation that guarantees at least 16 therefore requires $d\ge50$.
-Whether every sequentially rational receiver permits such a guarantee remains
-open. The native game includes locked bindings, exits and further callbacks.
-[Initialized certificate](https://github.com/elazarg/VegasCore/blob/e160837e210a4d10bf514b8d4a46cacd6cef57b9/Vegas/Examples/CoordinationCertifiedBinding.lean)
-and [native incentive bound](https://github.com/elazarg/VegasCore/blob/e160837e210a4d10bf514b8d4a46cacd6cef57b9/Vegas/Examples/CoordinationDisclosureIncentive.lean).
+A fixed-venue client can secure its chosen publication and avoid default against
+every physical opponent. After certified opera, let $p$ and $r$ be Alice's
+probabilities of opening when Bob uses the matching and mismatching clients,
+respectively, against the same Alice continuation. Bob's expected gross
+payoffs are exactly $20-16p$ and $20-19r$. Matching is strictly preferable
+exactly when $16p<19r$. The periodic-service argument uses successive continuation invariants for
+Alice and Bob to derive a deposit lower bound of 50. The full all-history
+application step remains a Lean proof obligation.
+[Mathematical argument](venue-disclosure-argument.md). [Receiver settlement and comparison](../Vegas/Examples/Coordination/MatchingClient.lean).
+[Initialized certificate](../Vegas/Examples/Coordination/CertifiedBinding.lean),
+[receipt and binding knowledge](../Vegas/Examples/Coordination/BindingReceipt.lean), and [native incentive bound](../Vegas/Examples/Coordination/DisclosureIncentive.lean).
 
 [Unaudited Odds–Evens](../Vegas/Examples/OddsEvens/Unaudited.lean) has a one-packet
 sequential equilibrium realizing the exact fair joint law. The [first-turn physical

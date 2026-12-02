@@ -1,0 +1,181 @@
+# Certified disclosure on the periodic venue ledger
+
+The argument gives a deposit lower bound for the periodic raw game. The
+initialized receipt, binding knowledge, saturation of Alice's charge, and
+fixed-client payoff identities have Lean proofs. The full result also needs
+the all-history acceptance and continuation invariants specified below.
+[Receipt and binding knowledge](../Vegas/Examples/Coordination/BindingReceipt.lean) ·
+[Fixed-client payoffs](../Vegas/Examples/Coordination/MatchingClient.lean).
+
+## Sequential rationality and irreversible transitions
+
+Let an information site be visited by a policy profile that uses the assessed
+local law for player i. The other players may use arbitrary policies, and the
+actual history may have zero probability in i's assessment. If the protocol has
+decision recall, then conditioning the assessed continuation on any supported
+current choice attains the site's assessed value. Therefore, a choice whose
+whole assessed continuation pays at most L at **every** compatible history
+has zero assessed mass whenever one legal replacement policy pays at least
+H > L at every compatible history. The replacement may be a continuation
+policy that plays several later decisions. It must be the same policy for the
+whole site.
+
+Consequently, a region of histories that contains the starting history and has
+the intended terminal property is an invariant if its environment and other
+players' steps cannot leave it, and every choice by i that can leave the region
+is excluded by such a uniform comparison. Both claims are support statements.
+This uses local optimality even on paths reached only after the other player's
+deviation. The second application, for Bob, uses the first invariant, for
+Alice, under every Bob continuation.
+[Generic support invariant](../GameTheoryExtensions/Analysis/Protocol/SequentialSupportInvariant.lean).
+
+## Periodic service geometry
+
+At a callback in cycle k, every packet from earlier cycles has been processed.
+An activation creates at most one submission. The horizon has a capacity of
+at most 64 submissions and 64 processing slots per block, so every current
+packet is handled in cycle k+1 before the expiration checks and before any
+new callback. A ready event with activation clock c accepts a packet from
+this callback when k+1 < c+6. The last useful callback is the greatest odd
+k ≤ c+4. No callback after that can produce timely inclusion. An earlier
+packet with no readiness token cannot be promoted by later readiness.
+[Callback calendar](../Vegas/Pending/PeriodicServiceOpportunity.lean) ·
+[Pending-packet age](../Vegas/Pending/PeriodicServicePending.lean).
+
+In this four-event serial graph, an event can be completed before its owner
+transmits a usable call only by expiry or automatic completion of a defaulted
+owner. An event newly activated at clock c has a useful callback after c,
+even if it became ready after that cycle's callbacks. The horizon suffices
+by the completion contract. For bindings, native acceptance can fix an
+unopenable candidate, but a matching openable candidate yields the matching
+bit. For either reveal, a valid opening of the associated Boolean candidate
+succeeds because the guard is true. A wrong or unauthenticated attempt
+cannot change the successful binding, and cannot produce a failure
+publication by acceptance. It can consume its callback.
+
+For the history invariants, include a timely pending packet that will accept in
+the next block as a feasible completion. This covers the interval between
+transmission and receipt. When waiting is still feasible, the remaining
+option is a later timely callback. This makes feasibility a property at
+every transition, including expiry and intermediate queue processing.
+
+At a useful callback the owner knows the clock, readiness, accepted handle,
+the values and availability of their candidates, and their emitted packets.
+For the four-event program these observations decide whether a raw action
+finishes the event at the next block, whether it spends a prepared slot,
+and whether another useful callback remains. An already pending packet
+from the other player in the same cycle is immaterial to the current event. Its sender cannot complete the ready
+owned event, and no other owned event is ready. This point must be proved on all histories of the site.
+
+## Alice opens after disclosure
+
+The deviation replaces only Alice's first response, with the certified opera
+binding. Her actions thereafter use the assessment. Bob's first callback can
+send one unsolicited packet, but it cannot interfere with this binding.
+The receipt fixes Alice's opera handle and puts its certificate on the public
+ledger. From then on her candidates retain the authentic opening. Her only
+remaining owned event is her reveal. Bob can choose when to commit or default
+within his commitment window. Either way Alice's reveal becomes ready.
+
+After the receipt Alice's charge is exactly dA/4 at any terminal extension.
+If her reveal is still unfinished at its last useful callback, an authentic
+opera opening now guarantees a gross payment of at least 1, irrespective of
+Bob's present and later policies. Any action that misses the opening there
+causes her default and has gross payoff 0 at every compatible history. The
+uniform gap excludes all those actions. Earlier own actions either succeed or
+leave the same authentic handle for later. In particular the argument applies
+at histories reached against arbitrary Bob continuations, including histories
+that were off path under both clients.
+
+## Bob matches and opens
+
+His binding becomes ready at clock 2. His first useful callback after the
+receipt is in cycle 3, with at least one fresh prepared slot since the only
+earlier callback was in cycle 1 and one submission can register at most one
+candidate. His last useful binding callback is in cycle 5.
+[Candidate recall and fresh slots](../Vegas/Pending/ReactiveCandidateBudget.lean).
+
+Maintain that Bob has either fixed opera or can still fix it. In an unfinished
+binding at a useful callback, feasible opera means an unused fresh or matching
+openable prepared handle. Every action that irrevocably loses this option
+binds a mismatching or opaque candidate, spends the last feasible candidate
+on another call, or reaches the last callback without a matching accepted
+commitment. The first two may happen before the
+last callback. Once opera is accepted, maintain the corresponding feasible
+opening until the last useful reveal callback, exactly as for Alice.
+
+A legal replacement binds opera immediately with a feasible candidate and
+opens that candidate at the next useful reveal opportunity, or just opens it
+if already bound. The policy selects the handle from the player's own view
+and own recall. Every Alice continuation using her assessed law after the certified binding publishes
+opera by the first argument. At a Bob binding site her reveal is still
+not yet ready. At a Bob reveal site reached in the argument,
+her successful publication is already public. These facts also apply to every
+hidden history compatible with the corresponding site. The replacement
+therefore guarantees Bob's gross payoff 4. Any choice that irrevocably loses
+coordination gives at most 1 against those same Alice continuations. This
+includes the possibility that Bob never publishes and receives zero on exit.
+
+For the audit comparison, if Bob already has a forbidden packet, his expected
+charge is sunk at dB/4 in either continuation. Its existence is determined by
+his own recall and the count verdict on earlier packets by the same sender.
+[Charge from recall](../Vegas/Pending/ThinnedCountCollection.lean) ·
+[Sunk charge](../Vegas/Pending/PersistentCountCharge.lean).
+Otherwise, no earlier permitted Bob binding can have failed at a useful
+callback while the binding remains ready now. Such a packet's token,
+ownership, unused handle and timely inclusion suffice for receipt with
+acceptance, even if the handle is opaque. With a clean prefix the first
+matching binding uses a fresh slot and no evidence on the binding. For the
+reveal, the only earlier permitted Bob commitment names the accepted handle.
+A prior permitted reveal would therefore have used that handle and have
+succeeded if the reveal is still ready at the current useful callback.
+Thus the replacement's binding and opening, or just opening, add no count
+violation on a clean prefix. The alternative has net payoff at least
+4 minus the known sunk charge, while a losing action has net payoff at most
+1 minus that charge for $d_B\ge 0$. Both bounds hold on the whole information
+set. With the uniform gap, Bob retains feasibility up to each deadline,
+and both publications succeed with opera.
+
+## Contradiction and scope
+
+Alice's certified deviation matches opera under every raw sequential
+assessment. It pays $16-d_A/4$. A raw equilibrium preserving the chosen mixed
+typed outcome law gives Alice at most 7/2, since her gross expectation on that
+law is 7/2 and charges are nonnegative. Sequential equilibrium implies root
+Nash here, so no raw sequential equilibrium preserves that law for
+$0\le d_A<50$ and $d_B\ge0$. This establishes a lower bound. The uniform
+funding result at 80 is the existing sufficient condition.
+
+The same argument works whenever the sender's successful publication strictly
+beats exit whenever the receiver deviates, after successful sender publication the receiver strictly prefers a coordinated
+publication to every result with coordination lost, and the continuation repair
+can keep the same sunk charge. If the certified coordinated outcome pays the
+sender $U$, the intended net payoff is at most $V$, and one saturated violation
+is collected with probability $\theta$, preservation requires $\theta d_A\ge U-V$.
+For $\theta>0$ this is $d_A\ge(U-V)/\theta$. When $\theta=0$ and $U>V$, no finite
+deposit satisfies the comparison. The venue's numerical constraints follow
+by taking $U=16$, $V=7/2$, and $\theta=1/4$.
+
+The argument separates three reusable claims. A finite sequential assessment
+preserves a support invariant when every boundary-crossing own action admits
+a uniform continuation gap. A periodic service has a last timely callback and
+receipts every packet at the next processing block. A capped count audit is
+sunk once an own violation occurs and otherwise stays zero under count-permitted
+traffic. The venue example supplies the four-event graph, viable candidate
+invariants, outcome payoffs and the initialized certificate.
+
+## Lean application
+
+The remaining operational lemma should compare a legal callback, its
+submitted envelope, and the next processing block for a solitary owned
+event. It should state when the handler must accept the envelope, and which
+candidate slots can change if it rejects. The readiness and receipt lemmas
+already give the calendar and the absence of older pending packets. A proof
+of that lemma should use the actual application transition and the authorized
+sender check. It can serve both venue bindings and publications.
+
+The two feasibility invariants then supply the boundary cases to the generic
+support theorem. The exact sunk-charge law turns the gross payoff gaps into
+net payoff gaps at each site. Finally the initialized Alice deviation and
+the general root incentive bound compare its supported terminal payoffs with
+the intended law. [Existing root incentive bound](../Vegas/Examples/Coordination/DisclosureIncentive.lean).

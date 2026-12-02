@@ -69,12 +69,12 @@ private theorem payout_integrable (law : PMF Terminal) (who : Bool) :
     obtain ⟨lo, hi⟩ := sourceUtility_bounds (setup.parameterOutcome (fun _ => ()) terminal) who
     rwa [abs_of_nonneg lo]
 
-private theorem publish_pointwise (profile : BehavioralProfile program) (who : Bool)
-    (honest : profile who = sourceBitProfile (uniformLaw Bool) (uniformLaw Bool) who)
+private theorem publication_of_honest (coins : PMF Bool) (profile : BehavioralProfile program)
+    (who : Bool) (honest : profile who = sourceBitProfile coins coins who)
     (e o : Binding)
     (bound : (if who then o else e) = some (.success (proposedBit (if who then o else e))))
     (s : Terminal) (reached : s ∈ (publicationRun profile e o).support) :
-    (protectedCash e o who : ℝ) ≤ payouts s who := by
+    ∃ a b, s = publishedPair e o a b ∧ (if who then b else a) = true := by
   unfold publicationRun at reached
   erw [runFrom_reveal] at reached
   obtain ⟨a, first, rest⟩ := (PMF.mem_support_bind_iff ..).mp reached
@@ -82,8 +82,7 @@ private theorem publish_pointwise (profile : BehavioralProfile program) (who : B
   obtain ⟨b, second, finished⟩ := (PMF.mem_support_bind_iff ..).mp rest
   change s ∈ (PMF.pure (publishedPair e o a b)).support at finished
   obtain rfl := (PMF.mem_support_pure_iff ..).mp finished
-  rw [paid_eq]
-  apply Int.cast_le.mpr (honestOpen_floor e o a b who bound _)
+  refine ⟨a, b, rfl, ?_⟩
   cases who
   · have active : even ∉ (boundPair e o).defaulted := by
       change e = some (.success (proposedBit e)) at bound
@@ -103,6 +102,16 @@ private theorem publish_pointwise (profile : BehavioralProfile program) (who : B
     change b ∈ ((profile odd).2.2.2.1 rfl _ _).support at second
     rw [honest] at second
     exact (PMF.mem_support_pure_iff ..).mp second
+
+private theorem publish_pointwise (profile : BehavioralProfile program) (who : Bool)
+    (honest : profile who = sourceBitProfile (uniformLaw Bool) (uniformLaw Bool) who)
+    (e o : Binding)
+    (bound : (if who then o else e) = some (.success (proposedBit (if who then o else e))))
+    (s : Terminal) (reached : s ∈ (publicationRun profile e o).support) :
+    (protectedCash e o who : ℝ) ≤ payouts s who := by
+  obtain ⟨a, b, rfl, opened⟩ := publication_of_honest _ profile who honest e o bound s reached
+  rw [paid_eq]
+  exact Int.cast_le.mpr (honestOpen_floor e o a b who bound opened)
 
 private theorem publish_floor (profile : BehavioralProfile program) (who : Bool)
     (honest : profile who = sourceBitProfile (uniformLaw Bool) (uniformLaw Bool) who)
@@ -147,16 +156,16 @@ private theorem secondLaw_hidden (profile : BehavioralProfile program) (bit : Bo
 private def ownAndOther (who : Bool) (bit : Bool) (other : Binding) : Binding × Binding :=
   if who then (other, some (.success bit)) else (some (.success bit), other)
 
-private theorem unilateral_run (profile : BehavioralProfile program) (who : Bool)
-    (honest : profile who = sourceBitProfile (uniformLaw Bool) (uniformLaw Bool) who) :
+private theorem unilateral_run (coins : PMF Bool) (profile : BehavioralProfile program) (who : Bool)
+    (honest : profile who = sourceBitProfile coins coins who) :
     ∃ other : PMF Binding, setup.run profile =
-      other.bind fun choice => (uniformLaw Bool).bind fun bit =>
+      other.bind fun choice => coins.bind fun bit =>
         let pair := ownAndOther who bit choice
         publicationRun profile pair.1 pair.2 := by
   rw [run_bindings]
   cases who
   · refine ⟨secondLaw profile (some (.success false)), ?_⟩
-    have fair : firstLaw profile = (uniformLaw Bool).map (some ∘ PublicationResult.success) := by
+    have fair : firstLaw profile = coins.map (some ∘ PublicationResult.success) := by
       change ((profile even).1 rfl _ _) = _
       rw [honest]
       rfl
@@ -167,12 +176,34 @@ private theorem unilateral_run (profile : BehavioralProfile program) (who : Bool
     apply congrArg (PMF.bind (firstLaw profile))
     funext e
     have fair : secondLaw profile e =
-        (uniformLaw Bool).map (some ∘ PublicationResult.success) := by
+        coins.map (some ∘ PublicationResult.success) := by
       change ((profile odd).2.1 rfl _ _) = _
       rw [honest]
       rfl
     rw [fair, PMF.bind_map]
     rfl
+
+/-- A player who binds a fixed bit and opens it obtains that publication and
+remains active at every supported terminal, against every source opponent. -/
+theorem fixed_bit_publication (bit who : Bool) (profile : BehavioralProfile program)
+    (honest : profile who = sourceBitProfile (PMF.pure bit) (PMF.pure bit) who)
+    (s : Config Bool simpleExpr setup.program.terminalCtx)
+    (member : s ∈ (setup.run profile).support) :
+    who ∉ s.defaulted ∧
+      (if who then s.state.get .here else s.state.get (.there .here)) = .success bit := by
+  obtain ⟨other, run⟩ := unilateral_run _ profile who honest
+  rw [run] at member
+  obtain ⟨choice, _, tail⟩ := (PMF.mem_support_bind_iff ..).mp member
+  rw [PMF.pure_bind] at tail
+  let pair := ownAndOther who bit choice
+  obtain ⟨a, b, rfl, opened⟩ :=
+    publication_of_honest _ profile who honest pair.1 pair.2 (by cases who <;> rfl) s tail
+  exact (show ∀ (p v : Bool) (c : Binding) (a b : Bool), (if p then b else a) = true →
+    let pair := ownAndOther p v c
+    let final := publishedPair pair.1 pair.2 a b
+    p ∉ final.defaulted ∧
+      (if p then final.state.get .here else final.state.get (.there .here)) = .success v
+    by decide) who bit choice a b opened
 
 /-- Against every source opponent a fair opening always earns at least the losing
 successful payment, even on an individual terminal execution. -/
@@ -181,7 +212,7 @@ theorem fair_bit_minimum (profile : BehavioralProfile program) (who : Bool)
     (s : Config Bool simpleExpr setup.program.terminalCtx)
     (member : s ∈ (setup.run profile).support) :
     74 ≤ exclusionTerminalUtility setup (fun _ => ()) sourceUtility (fun _ => 0) s who := by
-  obtain ⟨other, run⟩ := unilateral_run profile who honest
+  obtain ⟨other, run⟩ := unilateral_run _ profile who honest
   rw [run] at member
   obtain ⟨choice, _, played⟩ := (PMF.mem_support_bind_iff ..).mp member
   obtain ⟨bit, _, reached⟩ := (PMF.mem_support_bind_iff ..).mp played
@@ -196,7 +227,7 @@ theorem fair_bit_security (profile : BehavioralProfile program) (who : Bool)
     (honest : profile who = sourceBitProfile (uniformLaw Bool) (uniformLaw Bool) who) :
     100 ≤ expect (setup.run profile)
       (fun s => exclusionTerminalUtility setup (fun _ => ()) sourceUtility (fun _ => 0) s who) := by
-  obtain ⟨other, run⟩ := unilateral_run profile who honest
+  obtain ⟨other, run⟩ := unilateral_run _ profile who honest
   rw [run]
   erw [expect_bind_tower _ _ _ (payout_integrable _ who), ← expect_constant other 100]
   apply expect_mono _ (payoffIntegrable_of_finite ..) (payoffIntegrable_of_finite ..)
