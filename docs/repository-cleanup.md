@@ -76,12 +76,12 @@ example of strategic chance and a checked frontend case.
 [Monty Hall proof](../Vegas/Examples/MontyHall.lean) ·
 [Frontend and instance notes](sequential-se-instances.md).
 
-Treat `CoordinationCertifiedBinding` and `CoordinationDisclosureIncentive`
-as part of the venue research chain during this review. The venue branch
-also carries later binding and matching modules and the support, pending-age,
-persistent-charge, and certificate-readout helpers. Audit their consumers on
-that branch before promoting or retiring them.
-[Venue research checkpoint](https://github.com/elazarg/VegasCore/tree/e160837e210a4d10bf514b8d4a46cacd6cef57b9).
+The periodic venue disclosure example exercises raw packet deviations, posterior
+support after an off-path certificate, and a necessary deposit for preserving
+the selected equilibrium. Its acceptance, recall, and count-charge dependencies
+have a concrete consumer in the [native deposit theorem](../Vegas/Examples/Coordination/DepositBound.lean).
+The [zero-sender regression](../VegasTests/VenueDeposit.lean) checks arbitrary receiver collateral.
+[Proof and reusable interfaces](venue-disclosure-argument.md).
 
 **Done when** every candidate from both audits has a recorded disposition,
 every kept exception has a concrete purpose or consumer, and a fresh audit
@@ -205,10 +205,6 @@ reproducible build-time regression before closing the phase.
 
 ## Separate research work
 
-- **Periodic venue disclosure.** Finish the all-history acceptance and
-  continuation invariants needed for the mathematical bound. Evaluate any
-  reusable interfaces for promotion once that proof is checked.
-  [Mathematical argument and Lean obligations](https://github.com/elazarg/VegasCore/blob/e160837e210a4d10bf514b8d4a46cacd6cef57b9/docs/venue-disclosure-argument.md).
 - **Monty Hall with more doors.** A finite-door theorem with a symmetric host
   rule is a separate research question from retaining the checked three-door
   example. [Existing example](../Vegas/Examples/MontyHall.lean).

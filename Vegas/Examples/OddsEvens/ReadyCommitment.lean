@@ -159,79 +159,63 @@ private theorem activation_round (players : Player → app.Policy)
     noDelivery, PMF.pure_map, MessageNetwork.learn_empty, ReactiveApplication.resume]
   rfl
 
-private theorem interval_run (bit : Bool) (origin : app.Execution)
-    (cursor : origin.environmentRecall.length = 143)
-    (config : origin.application.config = afterFirstCommitment bit)
-    (clock : origin.application.clock = 2)
-    (pending : origin.network.pending = []) (count : Nat) (bound : count ≤ 135) :
-    ∃ execution,
-      (∀ players : Player → app.Policy,
-        (∀ current : app.Execution, current.application.config = afterFirstCommitment bit →
-          players even (current.logs even) (current.observe app even) = PMF.pure ⟨none⟩) →
-        app.runRounds schedule players count origin = PMF.pure execution) ∧
-      execution.environmentRecall.length = 143 + count ∧
-      execution.application.config = afterFirstCommitment bit ∧
-      execution.application.clock = (if 70 ≤ count then 3 else 2) ∧
-      execution.network.pending = [] ∧ execution.logs odd = origin.logs odd := by
+/-- Between queue processing and the next activation, every policy gives the
+same execution. Only the scheduler log and the service clock change. -/
+theorem before_ready_activation (bit : Bool) (origin : app.Execution) (start : Nat)
+    (cursor : origin.environmentRecall.length = start) (lower : 143 ≤ start)
+    (before : start ≤ 212) (config : origin.application.config = afterFirstCommitment bit)
+    (clock : origin.application.clock = 2) (pending : origin.network.pending = [])
+    (count : Nat) (bound : start + count ≤ 277) :
+    ∃ e, (∀ players, app.runRounds schedule players count origin = PMF.pure e) ∧
+      e.environmentRecall.length = start + count ∧
+      e.application = {origin.application with clock := if 212 < start + count then 3 else 2} ∧
+      e.network = origin.network ∧ e.logs = origin.logs := by
   induction count with
-  | zero => exact ⟨origin, fun _ _ => rfl, cursor, config, clock, pending, rfl⟩
+  | zero =>
+    refine ⟨origin, fun _ => rfl, cursor, ?_, rfl, rfl⟩
+    simp only [Nat.add_zero, ite_eq_right (show ¬ 212 < start by omega), ← clock]
+    rfl
   | succ count ih =>
-    obtain ⟨execution, law, length, state, elapsed, empty, logs⟩ := ih (by omega)
-    obtain ⟨command, selected, kind⟩ := phase_commands execution (143 + count)
-      length empty (by omega) (by omega)
-    have step (players : Player → app.Policy) (silent :
-        ∀ current : app.Execution, current.application.config = afterFirstCommitment bit →
-          players even (current.logs even) (current.observe app even) = PMF.pure ⟨none⟩) :
-        app.runRounds schedule players (count + 1) origin = app.round schedule players execution :=
-      by
-        rw [app.runRounds_add schedule players count 1 origin, law players silent, PMF.pure_bind]
-        simp only [ReactiveApplication.runRounds, PMF.bind_pure]
-    have next_length (command : app.Command) :
-        (withSchedulerCommand execution command).environmentRecall.length = 143 + (count + 1) := by
-      rw [withSchedulerCommand_length, length]
-      omega
-    have sameClock (notTick : 143 + count ≠ 212) :
-        execution.application.clock = (if 70 ≤ count + 1 then 3 else 2) := by
-      rw [elapsed]
-      have same : (70 ≤ count) = (70 ≤ count + 1) := propext (by omega)
-      simp [same]
-    rcases kind with ⟨rfl, notTick⟩ | ⟨event, rfl, beforeTick⟩ |
-      ⟨rfl, atTick⟩ | ⟨rfl, atEven⟩
-    · refine ⟨withSchedulerCommand execution .wait, ?_, next_length _, state,
-        sameClock notTick, empty, logs⟩
-      intro players silent
-      rw [step players silent]
-      simp only [ReactiveApplication.round, selected, PMF.pure_bind, ReactiveApplication.dispatch,
-        ReactiveApplication.Execution.environmentStep, PMF.pure_map,
-        ReactiveApplication.Command.actor?, ReactiveApplication.resume]
+    obtain ⟨e, law, length, appEq, network, logs⟩ := ih (by omega)
+    have state : e.application.config = afterFirstCommitment bit := appEq ▸ config
+    have empty : e.network.pending = [] := network ▸ pending
+    obtain ⟨cmd, selected, kind⟩ := phase_commands e _ length empty (by omega) (by omega)
+    have step (players : Player → app.Policy) :
+        app.runRounds schedule players (count + 1) origin = app.round schedule players e := by
+      rw [app.runRounds_add schedule players count 1 origin, law players, PMF.pure_bind]
+      simp only [ReactiveApplication.runRounds, PMF.bind_pure]
+    have stamp (cmd : app.Command) :
+        (withSchedulerCommand e cmd).environmentRecall.length = start + (count + 1) := by
+      rw [withSchedulerCommand_length, length]; omega
+    have keep (nt : start + count ≠ 212) : e.application =
+        {origin.application with clock := if 212 < start + (count + 1) then 3 else 2} := by
+      rw [appEq]
+      by_cases t : 212 < start + count
+      · simp only [ite_eq_left t, ite_eq_left (show 212 < start + (count + 1) by omega)]
+      · simp only [ite_eq_right t, ite_eq_right (show ¬ 212 < start + (count + 1) by omega)]
+    rcases kind with ⟨rfl, nt⟩ | ⟨event, rfl, lt⟩ | ⟨rfl, tick⟩ | ⟨_, active⟩
+    · refine ⟨withSchedulerCommand e .wait, ?_, stamp _, keep nt, network, logs⟩
+      intro players
+      rw [step, ReactiveApplication.round, selected, PMF.pure_bind]
+      simp only [ReactiveApplication.dispatch, ReactiveApplication.Execution.environmentStep,
+        PMF.pure_map, PMF.pure_bind, ReactiveApplication.Command.actor?, ReactiveApplication.resume]
       rfl
-    · have now : execution.application.clock = 2 := by
-        rw [elapsed, ite_eq_right (by omega)]
-      have result := expiry_idle bit execution.application state now event
-      refine ⟨withSchedulerCommand execution (.application (.expire event)), ?_, next_length _,
-        state, sameClock (by omega), empty, logs⟩
-      intro players silent
-      rw [step players silent, environment_round _ _ _ _ selected result]
+    · have now : e.application.clock = 2 := by rw [appEq]; exact ite_eq_right (by omega)
+      refine ⟨withSchedulerCommand e (.application (.expire event)), ?_, stamp _,
+        keep (by omega), network, logs⟩
+      intro players
+      rw [step, environment_round _ _ _ _ selected (expiry_idle bit _ state now event)]
       rfl
-    · have now : execution.application.clock = 2 := by
-        rw [elapsed, ite_eq_right (by omega)]
-      have result := reactiveApplication_tick_eq_pure timeouts leakRule execution.application
-        (quiet bit execution.application state)
-      refine ⟨{ withSchedulerCommand execution (.application .advanceClock) with
-        application := {execution.application with clock := execution.application.clock + 1} },
-        ?_, next_length _, state, ?_, empty, logs⟩
-      · intro players silent
-        rw [step players silent, environment_round _ _ _ _ selected result]
-      · change execution.application.clock + 1 = _
-        rw [now, ite_eq_left (by omega)]
-    · let middle := withSchedulerCommand execution (.activate even)
-      let next := middle.respond app even ⟨none⟩
-      have remembered := app.respond_recall_other middle even odd (by decide) ⟨none⟩
-      have same : next.logs odd = origin.logs odd := remembered.trans logs
-      refine ⟨next, ?_, next_length _, state, sameClock (by omega), empty, same⟩
-      intro players silent
-      rw [step players silent, activation_round _ _ _ selected, silent execution state,
-        PMF.pure_map]
+    · have now : e.application.clock = 2 := by rw [appEq]; exact ite_eq_right (by omega)
+      let next := {withSchedulerCommand e (.application .advanceClock) with
+        application := {e.application with clock := e.application.clock + 1}}
+      refine ⟨next, ?_, stamp _, ?_, network, logs⟩
+      · intro players
+        rw [step, environment_round _ _ _ _ selected
+          (reactiveApplication_tick_eq_pure timeouts leakRule e.application (quiet bit _ state))]
+      · change {e.application with clock := e.application.clock + 1} = _
+        rw [now, appEq, ite_eq_left (show 212 < start + (count + 1) by omega)]
+    · omega
 
 abbrev quietPlayers : Player → app.Policy :=
   focalPlayers timeouts leakRule odd app.silentPolicy
@@ -255,10 +239,27 @@ theorem readyCommitmentInterval (bit : Bool) (origin : app.Execution)
       execution.application.config = afterFirstCommitment bit ∧
       execution.application.clock = 3 ∧
       execution.network.pending = [] ∧ execution.logs odd = origin.logs odd := by
-  obtain ⟨execution, law, length, state, elapsed, empty, logs⟩ :=
-    interval_run bit origin cursor config clock pending 135 le_rfl
-  exact ⟨execution, law policy (even_silent bit), law quietPlayers (fun current _ =>
-    quiet_even current), length, state, elapsed, empty, logs⟩
+  obtain ⟨e, law, length, state, net, logs⟩ := before_ready_activation bit origin 143
+    cursor le_rfl (by decide) config clock pending 134 (by decide)
+  have cfg : e.application.config = afterFirstCommitment bit := state ▸ config
+  have active : schedule e.environmentRecall (e.observeEnvironment app) =
+      PMF.pure (.activate even) := by
+    change PMF.pure (PeriodicService.command compiled (Equiv.refl Bool) leakRule
+      e.environmentRecall.length _) = _
+    rw [length]; rfl
+  let mid := withSchedulerCommand e (.activate even)
+  let next := mid.respond app even ⟨none⟩
+  have run (players : Player → app.Policy)
+      (silent : players even (e.logs even) (e.observe app even) = PMF.pure ⟨none⟩) :
+      app.runRounds schedule players 135 origin = PMF.pure next := by
+    rw [show 135 = 134 + 1 by rfl, app.runRounds_add, law, PMF.pure_bind]
+    simp only [ReactiveApplication.runRounds, PMF.bind_pure]
+    rw [activation_round _ _ _ active, silent, PMF.pure_map]
+  refine ⟨next, run policy (even_silent bit _ cfg), run quietPlayers (quiet_even _),
+    ?_, cfg, ?_, net ▸ pending, ?_⟩
+  · exact (withSchedulerCommand_length e _).trans (by rw [length])
+  · exact congrArg State.clock state
+  · exact (app.respond_recall_other mid even odd (by decide) _).trans (congrFun logs odd)
 
 private theorem interval_traffic (leftBit rightBit : Bool) (left right : app.Execution)
     (lc : left.environmentRecall.length = 143) (rc : right.environmentRecall.length = 143)
@@ -276,12 +277,14 @@ private theorem interval_traffic (leftBit rightBit : Bool) (left right : app.Exe
   | zero =>
     simpa only [ReactiveApplication.runRounds, PMF.pure_map] using congrArg PMF.pure equal
   | succ count ih =>
-    obtain ⟨next, leftLaw, _, nextState, _, _, _⟩ := interval_run
-      leftBit left lc ls lt lp count (by omega)
-    obtain ⟨other, rightLaw, _, otherState, _, _, _⟩ := interval_run
-      rightBit right rc rs rt rp count (by omega)
-    have leftPure := leftLaw quietPlayers (fun execution _ => quiet_even execution)
-    have rightPure := rightLaw quietPlayers (fun execution _ => quiet_even execution)
+    obtain ⟨next, leftLaw, _, leftState, _⟩ := before_ready_activation leftBit left 143
+      lc le_rfl (by decide) ls lt lp count (by omega)
+    obtain ⟨other, rightLaw, _, rightState, _⟩ := before_ready_activation rightBit right 143
+      rc le_rfl (by decide) rs rt rp count (by omega)
+    have nextState : next.application.config = afterFirstCommitment leftBit := leftState ▸ ls
+    have otherState : other.application.config = afterFirstCommitment rightBit := rightState ▸ rs
+    have leftPure := leftLaw quietPlayers
+    have rightPure := rightLaw quietPlayers
     have paired := ih (by omega)
     rw [leftPure, rightPure, PMF.pure_map, PMF.pure_map] at paired
     have same : bindingTraffic timeouts leakRule odd next =

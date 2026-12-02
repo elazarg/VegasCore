@@ -48,21 +48,26 @@ theorem disclose_admitted (bit : Bool) (p : Player → app.Policy)
     exact ⟨⟨by change 0 < 2; decide, mem⟩, by change 0 < 2; decide, mem⟩
   · exact allowed who c trace acting x chosen
 
+def firstSenderView : app.PlayerView :=
+  (ReactiveApplication.Execution.initial app
+    { OddsEvensLedgerClient.startingApplication with clock := 1 }).observe app even
+
 /-- Regardless of the continuation policies, the initialized periodic service has already
 recorded the authentic disclosure at the end of round 136. -/
-theorem certified_first_rounds (bit : Bool) (p : Player → app.Policy) :
-    ∃ e, app.roundsFrom initial scheduler (discloseAtFirst bit p) 136 = PMF.pure e ∧
+theorem certified_first_rounds (bit : Bool) :
+    ∃ e, (∀ players : Player → app.Policy,
+      players even [] firstSenderView = PMF.pure ⟨some (certifiedBinding bit)⟩ →
+      app.roundsFrom initial scheduler players 136 = PMF.pure e) ∧
       e.network.pending = [bindingMessage bit] ∧ e.network.inputs = [bindingMessage bit] ∧
       e.environmentRecall.length = 136 ∧ e.network.ledger = [] ∧
       e.application.config = OddsEvensLedgerClient.startingApplication.config ∧
       e.application.publicView =
         ({OddsEvensLedgerClient.startingApplication with clock := 1} : app.State).publicView ∧
-      e.application.candidates.lookup operaHandle = .openable ⟨.bool, bit⟩ := by
+      e.application.candidates.lookup operaHandle = .openable ⟨.bool, bit⟩ ∧ e.logs odd = [] ∧
+      e.logs even ≠ [] := by
   obtain ⟨before, prior, _⟩ := OddsEvensLedgerClient.periodic_first_activation
-  obtain ⟨length, state, network, _, logs⟩ :=
+  obtain ⟨length, state, network, receipts, logs⟩ :=
     OddsEvensLedgerClient.periodic_before_first_activation before prior
-  have prefixLaw := OddsEvensLedgerClient.periodic_first_activation_prior
-    (discloseAtFirst bit p) before prior
   let busy : app.Execution := {before with environmentRecall := before.environmentRecall ++
     [⟨before.observeEnvironment app, .activate even⟩]}
   let e := busy.respond app even ⟨some (certifiedBinding bit)⟩
@@ -72,16 +77,20 @@ theorem certified_first_rounds (bit : Bool) (p : Player → app.Policy) :
       before.environmentRecall.length _) = _
     rw [length]
     rfl
-  refine ⟨e, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
-  · rw [ReactiveApplication.roundsFrom_succ, prefixLaw, PMF.pure_bind,
+  refine ⟨e, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+  · intro players sends
+    rw [ReactiveApplication.roundsFrom_succ,
+      OddsEvensLedgerClient.periodic_first_activation_prior players before prior, PMF.pure_bind,
       ReactiveApplication.round, selected, PMF.pure_bind]
     have observation : app.observePending even (before.observationContext _) =
         PMF.pure (∅ : Finset (MessageId Player)) := rfl
     simp only [ReactiveApplication.dispatch, ReactiveApplication.Execution.environmentStep,
       ReactiveApplication.Command.actor?, observation, PMF.pure_map,
       MessageNetwork.learn_empty, PMF.pure_bind, ReactiveApplication.resume]
-    change ((discloseAtFirst bit p even (before.logs even) _).map _) = _
-    rw [discloseAtFirst, ite_eq_left ⟨rfl, logs _⟩, PMF.pure_map]
+    change (players even (before.logs even) (before.observe app even)).map _ = _
+    have view : before.observe app even = firstSenderView := by
+      simp only [ReactiveApplication.Execution.observe, state, network, receipts]; rfl
+    rw [logs, view, sends, PMF.pure_map]
   · simp only [e, busy, ReactiveApplication.Execution.respond, state, network]
     cases bit <;> rfl
   · simp only [e, busy, ReactiveApplication.Execution.respond, state, network]
@@ -95,6 +104,12 @@ theorem certified_first_rounds (bit : Bool) (p : Player → app.Policy) :
   · change (app.submit before.application even (certifiedBinding bit)).candidates.lookup _ = _
     rw [state]
     cases bit <;> rfl
+  · exact (app.respond_recall_other busy even odd (by decide) _).trans (logs odd)
+  · have size := app.respond_recall_length busy even even ⟨some (certifiedBinding bit)⟩
+    intro empty
+    change e.logs even = [] at empty
+    change (e.logs even).length = _ at size
+    simp [empty] at size
 
 private theorem message_forbidden (bit : Bool) (traffic : List (Message Player app.Payload)) :
     countPermits traffic (bindingMessage bit) = false := by
@@ -141,7 +156,8 @@ theorem disclosure_terminal_charge (bit : Bool) (p : Player → app.Policy)
   obtain ⟨trace⟩ := traceAt horizon le_rfl reached
   rw [Nat.sub_self] at trace
   apply certified_binding_charge bit _ trace
-  obtain ⟨e, issued, _, inputs, _⟩ := certified_first_rounds bit p
+  obtain ⟨e, issued, _, inputs, _⟩ := certified_first_rounds bit
+  specialize issued (discloseAtFirst bit p) (by simp [discloseAtFirst])
   have full : app.roundsFrom initial scheduler (discloseAtFirst bit p) horizon = _ :=
     split_periodic_rounds (discloseAtFirst bit p) 136 2136
   rw [full, issued, PMF.pure_bind] at reached

@@ -152,8 +152,8 @@ venue. The sender then earns sixteen before the charge, compared with 7/2 on
 the silent path. The sharp expected disclosure charge in this game is 25/2.
 [The handler scenario](../VegasTests/RuntimeScenarios.lean) checks the rejected
 credentialless opening, the visible certificate, and both successful continuations.
-The venue research development proves that the compiled mixed clients
-are Nash against arbitrary physical packet policies at zero deposit. On the initialized periodic service Alice
+The compiled mixed clients are Nash against arbitrary physical packet policies
+at zero deposit. On the initialized periodic service Alice
 can attach an authentic certificate to her first binding at round 136. This
 charges exactly one quarter of her deposit on every continuation, even with
 further violations. At round 143 the ledger records her certificate and
@@ -169,10 +169,13 @@ every physical opponent. After certified opera, let $p$ and $r$ be Alice's
 probabilities of opening when Bob uses the matching and mismatching clients,
 respectively, against the same Alice continuation. Bob's expected gross
 payoffs are exactly $20-16p$ and $20-19r$. Matching is strictly preferable
-exactly when $16p<19r$. The periodic-service argument uses successive continuation invariants for
-Alice and Bob to derive a deposit lower bound of 50. The full all-history
-application step remains a Lean proof obligation.
-[Mathematical argument](venue-disclosure-argument.md). [Receiver settlement and comparison](../Vegas/Examples/Coordination/MatchingClient.lean).
+exactly when $16p<19r$. In the native raw game every sequential equilibrium that
+preserves the selected typed law requires Alice's deposit to be at least 50,
+for every nonnegative Bob deposit. After Alice forces the certified binding,
+Bob's assessed continuation matches opera on every supported play.
+[Deposit lower bound](../Vegas/Examples/Coordination/DepositBound.lean) ·
+[Mathematical argument](venue-disclosure-argument.md) ·
+[Receiver payoff comparison](../Vegas/Examples/Coordination/MatchingClient.lean).
 [Initialized certificate](../Vegas/Examples/Coordination/CertifiedBinding.lean),
 [receipt and binding knowledge](../Vegas/Examples/Coordination/BindingReceipt.lean), and [native incentive bound](../Vegas/Examples/Coordination/DisclosureIncentive.lean).
 

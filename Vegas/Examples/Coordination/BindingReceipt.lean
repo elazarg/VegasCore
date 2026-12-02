@@ -5,6 +5,7 @@ module
 public import Vegas.Examples.Coordination.DisclosureIncentive
 public import Vegas.Examples.OddsEvens.ClientPosterior
 public import Interaction.ReactivePendingResult
+public import Vegas.Pending.PersistentCountCharge
 
 @[expose] public section
 
@@ -19,17 +20,30 @@ open OddsEvensLedgerClient (eventId pending_bookkeeping first_handle)
 local notation "rt" => OddsEvensService.timeouts
 local notation "opera" => ((even, Slot.prepared 0) : Handle compiled)
 
+/-- Public service state and the receiver's outstanding traffic immediately
+after inclusion of the first binding. -/
+structure BindingReceipt (bit : Bool) (e : app.Execution) : Prop where
+  stored : e.application.config.outputs (eventId 0) = some (.success bit)
+  activated : e.application.activatedAt (eventId 1) = some 2
+  ledger : e.network.ledger = [bindingMessage bit]
+  receipted : ((even, 0), true) ∈ e.receipts
+  handle : e.application.accepted (.inr (eventId 0)) = some opera
+  config : e.application.config = OddsEvensLedgerClient.afterFirstCommitment bit
+  clock : e.application.clock = 2
+  queue : e.network.pending = app.outputs (e.logs odd)
+  early : e.network.pending = [] ∨ ∃ msg, e.network.pending = [msg] ∧
+    (∀ later, app.handle later msg = none) ∧ ∀ traffic, countPermits traffic msg = false
+
 /-- For every receiver policy, even one that sends a packet at the callback
 immediately after the sender, the first processing slot fixes the disclosed
 venue and makes its authentic certificate and successful receipt public. -/
 theorem disclosed_binding_receipt (bit : Bool) (p : Player → app.Policy) (e : app.Execution)
     (reached : e ∈ (app.roundsFrom initial scheduler (discloseAtFirst bit p) 143).support) :
-    e.application.config.outputs (eventId 0) = some (.success bit) ∧
-      e.application.activatedAt (eventId 1) = some 2 ∧ e.network.ledger = [bindingMessage bit] ∧
-      ((even, 0), true) ∈ e.receipts ∧ e.application.accepted (.inr (eventId 0)) = some opera := by
+    BindingReceipt bit e := by
   let plays := discloseAtFirst bit p
-  obtain ⟨sent, first, queued, _, length, clear, config, publicView, locked⟩ :=
-    certified_first_rounds bit p
+  obtain ⟨sent, first, queued, _, length, clear, config, publicView, locked, oddLog, _⟩ :=
+    certified_first_rounds bit
+  specialize first plays (by simp [plays, discloseAtFirst])
   change e ∈ (app.roundsFrom initial scheduler plays (136 + 7)).support at reached
   unfold ReactiveApplication.roundsFrom at reached first
   rw [show (initial.bind fun s => app.runRounds scheduler plays (136 + 7)
@@ -63,7 +77,7 @@ theorem disclosed_binding_receipt (bit : Bool) (p : Player → app.Policy) (e : 
     rw [app.respond_environmentRecall]
     change (sent.environmentRecall ++ [_]).length = _
     simp [length]
-  obtain ⟨current, run, cursor, application, network, _⟩ := pending_bookkeeping origin
+  obtain ⟨current, run, cursor, application, network, priorLogs⟩ := pending_bookkeeping origin
     originLength (state.1.trans config) (congrArg PublicView.activatedAt publicEq)
     (congrArg PublicView.clock publicEq) 5 (by decide)
   change e ∈ (app.runRounds scheduler plays (5 + 1) origin).support at tail
@@ -92,7 +106,7 @@ theorem disclosed_binding_receipt (bit : Bool) (p : Player → app.Policy) (e : 
     rw [show origin.application.candidates.lookup opera = .openable ⟨.bool, bit⟩ from
       fixed.trans locked]
     rfl
-  obtain ⟨next, accepted, stored, _, ready, handle⟩ := first_handle current
+  obtain ⟨next, accepted, stored, now, ready, handle, postConfig⟩ := first_handle current
     (by rw [application]; exact state.1.trans config)
     (by rw [application]; exact congrArg PublicView.accepted publicEq)
     (by rw [application]; exact congrArg PublicView.activatedAt publicEq)
@@ -104,14 +118,45 @@ theorem disclosed_binding_receipt (bit : Bool) (p : Player → app.Policy) (e : 
   change (app.processPendingHead current).application = next ∧
     ((even, 0), true) ∈ (app.processPendingHead current).receipts at processed
   obtain ⟨after, recorded⟩ := processed
-  change (app.processPendingHead current).application.config.outputs _ = _ ∧ _
-  refine ⟨after ▸ stored, after ▸ ready, ?_, ?_, after ▸ handle⟩
+  refine ⟨after ▸ stored, after ▸ ready, ?_, ?_, after ▸ handle,
+    after ▸ postConfig, after ▸ now, ?_, ?_⟩
   · rw [app.processPendingHead_ledger, pending, network]
     change (active.respond app odd x).network.ledger ++ [_] = _
     rw [app.respond_ledger]
     change sent.network.ledger ++ [_] = _
     rw [clear]; rfl
   · exact recorded
+  · rw [app.processPendingHead_pending, app.processPendingHead_recall, network, priorLogs]
+    have beginning : active.logs odd = [] := oddLog
+    cases x with | mk packet =>
+      cases packet with
+      | none =>
+        change active.network.pending.tail = app.outputs (Function.update active.logs odd
+          (active.logs odd ++ [_]) odd)
+        rw [Function.update_self, beginning, show active.network.pending = [_] from queued]
+        rfl
+      | some m =>
+        change (active.network.pending ++ [_]).tail = app.outputs (Function.update active.logs odd
+          (active.logs odd ++ [_]) odd)
+        rw [Function.update_self, beginning, show active.network.pending = [_] from queued]
+        rfl
+  · rw [app.processPendingHead_pending, network]
+    rcases x with ⟨_ | m⟩
+    · left
+      change active.network.pending.tail = []
+      rw [show active.network.pending = [_] from queued]; rfl
+    · right
+      refine ⟨sentEnvelope rt leaks active odd m, ?_, ?_⟩
+      · change (active.network.pending ++ [_]).tail = _
+        rw [show active.network.pending = [_] from queued]; rfl
+      · have early : ∀ event, compiled.actor? event = some odd →
+            ∃ pred ∈ compiled.order.predecessors event,
+              pred ∉ active.application.publicView.observation.completionOrder := by
+          have seen : active.application.publicView = _ := publicView
+          rw [seen]
+          decide
+        exact ⟨handle_none_before_owned_events active odd early m,
+          count_forbidden_before_owned_events active odd early m⟩
 
 /-- At every legal information history, the public certificate for the accepted
 handle determines the immutable binding. This includes histories that have zero
@@ -161,7 +206,7 @@ theorem disclosed_publication (bit : Bool) (p : Player → app.Policy) (e : app.
     simp only [ReactiveApplication.runRounds_add, PMF.bind_bind]
   rw [law] at reached
   obtain ⟨atReceipt, visited, tail⟩ := (PMF.mem_support_bind_iff ..).1 reached
-  have first := (disclosed_binding_receipt bit p atReceipt visited).1
+  have first := (disclosed_binding_receipt bit p atReceipt visited).stored
   have kept := later_binding (discloseAtFirst bit p) 2129 atReceipt e bit first tail
   let ref : FieldRef compiled.layout (.binding even .bool) := ⟨.inr (eventId 0), rfl⟩
   let checks : List (GuardCheck compiled.layout .bool) :=

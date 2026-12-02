@@ -29,6 +29,7 @@ public import VegasTests.ServiceTiming
 public import VegasTests.SourceSemantics
 public import VegasTests.SourceSetup
 public import VegasTests.ValueBinding
+public import VegasTests.VenueDeposit
 
 public import VegasTests.PrivateInputs
 public import VegasTests.PendingObservationPrivacy

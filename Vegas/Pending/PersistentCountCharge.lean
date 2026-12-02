@@ -4,6 +4,7 @@ module
 
 public import Vegas.Pending.ThinnedCountCollection
 public import Vegas.Pending.RecordedCall
+public import Vegas.Pending.AcceptedEventOwnership
 
 @[expose] public section
 
@@ -22,6 +23,25 @@ variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
 
 local notation "app" => (reactiveApplication timeouts) leaks
 
+private theorem no_owned_token (e : (app).Execution) (owner : Player)
+    (early : ∀ event, graph.actor? event = some owner →
+      ∃ pred ∈ graph.order.predecessors event,
+        pred ∉ e.application.publicView.observation.completionOrder)
+    (material : (app).Submission) (event : graph.EventId)
+    (named : material.call.packet.event? graph = some event)
+    (owns : graph.actor? event = some owner)
+    (valid : (sentEnvelope timeouts leaks e owner material).payload.tokenValid = true) : False := by
+  obtain ⟨other, names, tag⟩ :=
+    (sentEnvelope timeouts leaks e owner material).payload.tokenValid_iff.mp valid
+  change material.call.packet.event? graph = some other at names
+  cases Option.some.inj (names.symm.trans named)
+  obtain ⟨pred, prior, absent⟩ := early _ owns
+  have issued := (reactiveApplication_packet_token timeouts leaks e.application owner
+    (e.network.known owner) material).symm.trans tag
+  rw [PublicView.tokenFor, named, Option.bind_some] at issued
+  exact absent (((e.application.publicView.readinessToken?_eq_some_iff _ _).mp issued).2
+    pred prior)
+
 /-- Before the prerequisites of any owned event are complete, every packet
 the player transmits fails the count verdict, even with arbitrary evidence. -/
 theorem count_forbidden_before_owned_events (e : (app).Execution) (owner : Player)
@@ -35,13 +55,22 @@ theorem count_forbidden_before_owned_events (e : (app).Execution) (owner : Playe
   intro permitted
   obtain ⟨valid, correct, _⟩ := (countPermits_eq_true_iff traffic message).mp permitted
   obtain ⟨event, named, tag⟩ := message.payload.tokenValid_iff.mp valid
-  obtain ⟨pred, prior, absent⟩ := early event (correct.actor named)
-  have issued := (reactiveApplication_packet_token timeouts leaks e.application owner
-    (e.network.known owner) material).symm.trans tag
-  change material.call.packet.event? graph = some event at named
-  rw [PublicView.tokenFor, named, Option.bind_some] at issued
-  exact absent (((e.application.publicView.readinessToken?_eq_some_iff event _).mp issued).2
-    pred prior)
+  exact no_owned_token e owner early material event named (correct.actor named) valid
+
+/-- A submission made before any owned event has its prerequisites is rejected
+even if it stays pending until the event becomes ready. -/
+theorem handle_none_before_owned_events (e : (app).Execution) (owner : Player)
+    (early : ∀ event, graph.actor? event = some owner →
+      ∃ pred ∈ graph.order.predecessors event,
+        pred ∉ e.application.publicView.observation.completionOrder)
+    (material : (app).Submission) (later : State graph) :
+    (app).handle later (sentEnvelope timeouts leaks e owner material) = none := by
+  cases found : (app).handle later (sentEnvelope timeouts leaks e owner material) with
+  | none => rfl
+  | some next =>
+    obtain ⟨valid, native, accepted, _⟩ := reactiveApplication_handle_eq_some _ _ _ _ _ found
+    obtain ⟨event, named, owns⟩ := handle_event_actor _ _ _ _ accepted
+    exact (no_owned_token e owner early material event named owns valid).elim
 
 /-- Every legal descendant of a history with a forbidden own packet pays the
 same whole-batch charge, irrespective of later own or foreign traffic. -/

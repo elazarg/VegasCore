@@ -3,6 +3,7 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import Interaction.ReactiveLocalContinuation
+public import Interaction.ReactiveRoundReachability
 
 @[expose] public section
 
@@ -85,5 +86,50 @@ theorem history_runRounds (root : (menu.protocol initial horizon scheduler).Hist
     refine ⟨n + m, last, ?_, final⟩
     rw [(menu.information initial horizon scheduler).runBehavioralFrom_add]
     exact (PMF.mem_support_bind_iff ..).2 ⟨k, first, later⟩
+
+/-- A supported physical prefix followed by an activation has a corresponding
+protocol history of positive reach under the same behavioral strategy. -/
+theorem active_history_of_rounds (count reserve : Nat) (budget : reserve + 1 + count = horizon)
+    (e next : app.Execution) (who : Principal)
+    (reached : e ∈ (app.roundsFrom initial scheduler
+      (menu.decodeProfile initial horizon scheduler profile) count).support)
+    (chosen : .activate who ∈ (scheduler e.environmentRecall (e.observeEnvironment app)).support)
+    (moved : next ∈ (e.environmentStep app (.activate who)).support) :
+    ∃ h : (menu.protocol initial horizon scheduler).History,
+      h.state = some ⟨reserve, some who, next⟩ ∧
+      0 < ((menu.information initial horizon scheduler).historyReachWeight profile h).toReal := by
+  let proto := menu.protocol initial horizon scheduler
+  let model := menu.information initial horizon scheduler
+  obtain ⟨s, initialMass, path⟩ := (PMF.mem_support_bind_iff ..).mp reached
+  have first : some (⟨horizon, none, Execution.initial app s⟩ : app.Control) ∈
+      ((model.runBehavioralFrom profile 1 proto.initHistory).map History.state).support := by
+    rw [menu.run_map_controlSteps, Function.iterate_one, PMF.pure_bind]
+    exact (PMF.mem_support_map_iff ..).2 ⟨s, initialMass, rfl⟩
+  obtain ⟨root, start, atRoot⟩ := (PMF.mem_support_map_iff ..).mp first
+  obtain ⟨k, idle, steps, atIdle⟩ := menu.history_runRounds initial horizon scheduler profile root
+    (reserve + 1) count _ e (budget.symm ▸ atRoot) path
+  obtain ⟨h, active, atH⟩ := menu.history_environment initial horizon scheduler profile idle
+    reserve e next atIdle (.activate who) chosen moved
+  change h.state = some ⟨reserve, some who, next⟩ at atH
+  refine ⟨h, atH, ?_⟩
+  have supported : h ∈
+      (model.runBehavioralFrom profile (1 + (k + 1)) proto.initHistory).support := by
+    rw [model.runBehavioralFrom_add]
+    apply (PMF.mem_support_bind_iff ..).2
+    refine ⟨root, start, ?_⟩
+    rw [model.runBehavioralFrom_add]
+    exact (PMF.mem_support_bind_iff ..).2 ⟨idle, steps, active⟩
+  have live : ¬ proto.terminal h.state := by
+    rw [atH]
+    intro stopped
+    have impossible : some who = none := stopped.2
+    cases impossible
+  have depth := (model.terminal_or_trace_length_eq_of_mem_support_runBehavioralFrom
+    profile _ _ _ supported).resolve_left live
+  change h.trace.length = 0 + _ at depth
+  rw [Nat.zero_add] at depth
+  change 0 < (model.runBehavioral profile h.trace.length h).toReal
+  rw [depth]
+  exact ENNReal.toReal_pos ((PMF.mem_support_iff ..).mp supported) (PMF.apply_ne_top _ _)
 
 end Interaction.ReactiveApplication.ResponseMenu

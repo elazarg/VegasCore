@@ -155,7 +155,7 @@ theorem disclosed_sender_publishes (bit : Bool) (deposit : Player → ℝ)
   obtain ⟨legal⟩ := (raw).trace_roundsFrom_of_admissible initial horizon scheduler players covered
     143 (by decide) before first
   have prior := (raw).toRawTrace initial horizon scheduler legal
-  obtain ⟨_, stamp, ledger, _, associated⟩ := disclosed_binding_receipt bit p before first
+  obtain ⟨_, stamp, ledger, _, associated, _⟩ := disclosed_binding_receipt bit p before first
   have start : CertifiedSender bit before := by
     apply certifiedSender_before_receiver bit _ prior
       (ledger ▸ List.mem_singleton_self _) associated

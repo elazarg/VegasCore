@@ -132,6 +132,11 @@ theorem periodic_first_odd_activation :
 def startingApplication : EventGraphRuntime.State compiled :=
   State.initial (graph := compiled) (setup.eventInputs (Env.empty (CellVal simpleExpr)))
 
+/-- The graph state after a successful first commitment. -/
+def afterFirstCommitment (bit : Bool) : compiled.Config :=
+  startingApplication.config.complete (eventId 0) (by decide)
+    (some (.success bit)) (.success bit)
+
 private theorem starting_clear (state : EventGraphRuntime.State compiled)
     (config : state.config = startingApplication.config) (event : compiled.EventId) :
     ¬ state.AutomaticReady event := by
@@ -324,7 +329,8 @@ theorem first_handle (execution : app.Execution)
       {firstPacket with payload.evidence := evidence} = some next ∧
       next.config.outputs (eventId 0) = some (PublicationResult.success bit) ∧
       next.clock = 2 ∧ next.activatedAt (eventId 1) = some 2 ∧
-      next.accepted (.inr (eventId 0)) = some (even, .prepared 0) := by
+      next.accepted (.inr (eventId 0)) = some (even, .prepared 0) ∧
+      next.config = afterFirstCommitment bit := by
   let state := execution.application
   have ready : state.config.cut.Ready (eventId 0) := by
     change _ at config
@@ -361,7 +367,8 @@ theorem first_handle (execution : app.Execution)
     ⟨(even, 0), .commitment (eventId 0) (even, .prepared 0)⟩).map State.drain = some next ∧
       next.config.outputs (eventId 0) = some (PublicationResult.success bit) ∧
       next.clock = 2 ∧ next.activatedAt (eventId 1) = some 2 ∧
-        next.accepted (.inr (eventId 0)) = some (even, .prepared 0)
+        next.accepted (.inr (eventId 0)) = some (even, .prepared 0) ∧
+          next.config = afterFirstCommitment bit
   rw [native, Option.map_some]
   refine ⟨_, rfl, ?_⟩
   have decoded : state.bindingResult (even, .prepared 0) BaseTy.bool = .success bit := result
@@ -372,7 +379,8 @@ theorem first_handle (execution : app.Execution)
     candidates := state.candidates.freeze (even, .prepared 0)}
   change admitted.drain.config.outputs (eventId 0) = _ ∧
     admitted.drain.clock = 2 ∧ admitted.drain.activatedAt (eventId 1) = some 2 ∧
-      admitted.drain.accepted (.inr (eventId 0)) = some (even, .prepared 0)
+      admitted.drain.accepted (.inr (eventId 0)) = some (even, .prepared 0) ∧
+      admitted.drain.config = afterFirstCommitment bit
   have clear : ∀ event, ¬ admitted.AutomaticReady event := by
     intro event automatic
     obtain ⟨_, _, defaulted⟩ := automatic.owned
@@ -392,7 +400,11 @@ theorem first_handle (execution : app.Execution)
     rw [original] at defaulted
     exact Finset.notMem_empty _ defaulted
   rw [admitted.drain_eq_of_clear clear]
-  refine ⟨Config.complete_output_same .., clock, ?_, by simp [admitted]⟩
+  refine ⟨Config.complete_output_same .., clock, ?_, by simp [admitted], ?_⟩
+  rotate_left
+  · change execution.application.config.complete _ _ _ _ = _
+    unfold afterFirstCommitment
+    congr 1
   have firstCut : admitted.config.cut.completed = {eventId 0} := by
     change insert (eventId 0) execution.application.config.cut.completed = _
     rw [config]

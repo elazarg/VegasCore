@@ -24,10 +24,6 @@ local notation "raw" => OddsEvens.bounds.rawMenu rt leaks
 local notation "model" =>
   ReactiveApplication.ResponseMenu.information (raw) initial horizon scheduler
 
-def firstSenderView : app.PlayerView :=
-  (ReactiveApplication.Execution.initial app
-    { OddsEvensLedgerClient.startingApplication with clock := 1 }).observe app even
-
 /-- Every legal first-cycle callback of Alice has the same private and public
 view, an empty forwarding history and an initially fresh prepared catalogue. -/
 theorem first_sender_state (c : app.Control)

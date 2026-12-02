@@ -2,7 +2,7 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import Vegas.Examples.OddsEvens.LedgerClient
+public import Vegas.Examples.OddsEvens.FirstInclusion
 public import Vegas.Pending.ExecutionFacts
 public import Vegas.Pending.ForeignBindingTraffic
 public import Vegas.Pending.CertifiedBindingReadout
@@ -314,11 +314,6 @@ theorem fixedFirstCommitmentRun_oddObservation :
   have projected := congrArg (PMF.map observeTraffic) fixedFirstCommitmentRun_traffic
   rw [PMF.map_comp, PMF.map_comp] at projected
   exact projected
-
-/-- The graph state after a successful first commitment. -/
-def afterFirstCommitment (bit : Bool) : compiled.Config :=
-  initialExecution.application.config.complete (eventId 0) (by decide)
-    (some (.success bit)) (.success bit)
 
 /-- The fixed-commitment run stops at the single successful binding step. -/
 theorem fixedFirstCommitmentRun_config (bit : Bool) (execution : app.Execution)

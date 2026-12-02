@@ -4,6 +4,7 @@ The maintained development centers on checked non-concurrent SE preservation.
 
 * [Open problems and exact theorem scope](sequential-se-open-problems.md).
 * [Two-player instance, imperfect audit and funding](sequential-se-instances.md).
+* [Certified disclosure and the necessary sender deposit](venue-disclosure-argument.md).
 * [Correlated priors and the common-signal preservation theorem](sequential-correlated-prior-analysis.md).
 * [Module ownership and reuse](module-architecture.md).
 * [Repository cleanup plan](repository-cleanup.md).

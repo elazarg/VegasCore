@@ -13,3 +13,6 @@ public import Vegas.Examples.Coordination.BindingRepair
 public import Vegas.Examples.Coordination.MismatchIncentive
 public import Vegas.Examples.Coordination.ReceiverOptimality
 public import Vegas.Examples.Coordination.CertificateExposure
+public import Vegas.Examples.Coordination.ForcedDisclosure
+public import Vegas.Examples.Coordination.ReceiverActivation
+public import Vegas.Examples.Coordination.DepositBound
