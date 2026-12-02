@@ -196,6 +196,21 @@ theorem accepted_call_of_completed (control : (app).Control)
   ((accounted_history trace owner event solitary actor entry recorded message call).resolve_right
     fun waiting => waiting.2 complete).1
 
+/-- At the next callback of the same owner, a previous timely acceptable
+call has already settled. In particular a ready event cannot have an earlier
+such call from its owner in the callback's recall. -/
+theorem accepted_call_at_owner_callback (c : (app).Control)
+    (trace : ((app).protocol startLaw horizon schedule).Trace (some c))
+    (owner : Player) (acting : c.actor = some owner) (event : graph.EventId)
+    (solitary : graph.Solitary event) (actor : graph.actor? event = some owner)
+    (entry : (app).PlayerEntry) (recorded : entry ∈ c.execution.logs owner)
+    (message : Message Player (app).Payload)
+    (call : TimelyCall (timeouts := rt) (leaks := leaks) owner event (fun _ => 1) entry message) :
+    AcceptedCall rt message c.execution ∧ event ∈ c.execution.application.config.cut.completed :=
+  (accounted_history trace owner event solitary actor entry recorded message call).resolve_right
+    fun waiting =>
+      pending_sender_ne_at_callback c trace owner acting message waiting.1 call.authored
+
 /-- Once the next block has had room to process all submissions, a timely
 acceptable call has a positive receipt and its event has actually completed. -/
 theorem timely_call_accepted (control : (app).Control)

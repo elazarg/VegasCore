@@ -206,11 +206,18 @@ including when he transmitted before Alice received her binding receipt.
 His fixed client recovers to silence after such a transmission. At cycle 3 a fresh serial is at most one. On
 any solitary binding event the least fresh slot secures the chosen typed
 value at completion, even after earlier raw transmissions.
-[Binding repair](../Vegas/Pending/PeriodicBinding.lean). The repair must
-still carry that value through Bob's opening and compare the audit charge.
+[Binding repair](../Vegas/Pending/PeriodicBinding.lean). The admitted repair then waits
+for the final useful reveal and publishes that value on every supported
+terminal execution. This holds from any represented timely binding callback
+with room in the raw menu, against every admissible opponent and after
+arbitrary earlier own submissions. [Native repair](../Vegas/Examples/Coordination/BindingRepair.lean).
+Its expected charge must still be compared to the assessed continuation's charge.
 For an argument at the first postreceipt site, positive conditional reach
 from a common ancestor implies positive belief even if the ancestor has
 zero equilibrium probability. Applying this route requires identifying the
-ancestor from the receiver's observation.
+ancestor from the receiver's observation. At a fresh slot with an empty
+forwarding history, the self-certified commitment identifies the exact
+private native submission. [Certificate inversion](../Vegas/Pending/CertifiedBindingReadout.lean).
+The history-level implication remains to be established.
 [Belief support](../GameTheoryExtensions/Analysis/Protocol/CrossSiteBeliefs.lean). The [root incentive bound](../Vegas/Examples/Coordination/DisclosureIncentive.lean)
 then applies once Alice's assessed-receiver deviation earns at least sixteen.

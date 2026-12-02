@@ -3,6 +3,7 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import Vegas.Pending.ThinnedCountCollection
+public import Vegas.Pending.RecordedCall
 
 @[expose] public section
 
@@ -20,6 +21,27 @@ variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
   {leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph)}
 
 local notation "app" => (reactiveApplication timeouts) leaks
+
+/-- Before the prerequisites of any owned event are complete, every packet
+the player transmits fails the count verdict, even with arbitrary evidence. -/
+theorem count_forbidden_before_owned_events (e : (app).Execution) (owner : Player)
+    (early : ∀ event, graph.actor? event = some owner →
+      ∃ pred ∈ graph.order.predecessors event,
+        pred ∉ e.application.publicView.observation.completionOrder)
+    (material : (app).Submission) (traffic : List (Message Player (app).Payload)) :
+    countPermits traffic (sentEnvelope timeouts leaks e owner material) = false := by
+  let message := sentEnvelope timeouts leaks e owner material
+  apply Bool.eq_false_of_not_eq_true
+  intro permitted
+  obtain ⟨valid, correct, _⟩ := (countPermits_eq_true_iff traffic message).mp permitted
+  obtain ⟨event, named, tag⟩ := message.payload.tokenValid_iff.mp valid
+  obtain ⟨pred, prior, absent⟩ := early event (correct.actor named)
+  have issued := (reactiveApplication_packet_token timeouts leaks e.application owner
+    (e.network.known owner) material).symm.trans tag
+  change material.call.packet.event? graph = some event at named
+  rw [PublicView.tokenFor, named, Option.bind_some] at issued
+  exact absent (((e.application.publicView.readinessToken?_eq_some_iff event _).mp issued).2
+    pred prior)
 
 /-- Every legal descendant of a history with a forbidden own packet pays the
 same whole-batch charge, irrespective of later own or foreign traffic. -/
