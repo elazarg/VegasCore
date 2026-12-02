@@ -10,7 +10,7 @@ public import Vegas.Game.OnePacket.History.OwnerStep
 /-! # The owner's step of the one-packet game at a pending binding
 
 A menu commitment emits the responder's next envelope with the commitment, no
-evidence, and the event's token (`Vegas.emittedEnvelope_of_commitment`). When
+evidence, and the event's token (`Vegas.emittedEnvelope_of_menu`). When
 the owner has no pending commitment to the binding, a commitment of its own to
 the binding whose candidate succeeds leads to an image read off the
 operational state and the handle: the new envelope joins the network and is
@@ -52,61 +52,6 @@ theorem commitStatuses_eq_nil_congr {event : setup.informationGraph.EventId} {ow
   | some _ => rw [status] at someEq; cases someEq
 
 variable [Fintype Player] (bounds : MessageBounds setup.informationGraph)
-
-/-- **The envelope of a menu commitment.** At a state of a one-packet history,
-a one-packet response committing to an event emits the next envelope of the
-responder carrying that commitment, no evidence, and the event's token. -/
-theorem emittedEnvelope_of_commitment {horizon : Nat}
-    {scheduler : (application setup timeouts leaks).Scheduler}
-    (history : (onePacketProtocol setup timeouts leaks bounds horizon scheduler).History)
-    {control : (application setup timeouts leaks).Control} (current : history.state = some control)
-    (who : Player) (action : (application setup timeouts leaks).Action)
-    (member : action ∈ bounds.onePacketActions timeouts leaks who
-      (control.execution.logs who) (control.execution.observe (application setup timeouts leaks)
-        who))
-    {submission : (application setup timeouts leaks).Submission}
-    (sent : action.transmission = some submission)
-    {event : setup.informationGraph.EventId} {candidate : Handle setup.informationGraph}
-    (call : submission.call.packet = .commitment event candidate) :
-    emittedEnvelope (timeouts := timeouts) control.execution who action =
-      some ⟨(who, control.execution.network.nextSerial who),
-        ⟨.commitment event candidate, none, some ⟨event⟩⟩⟩ := by
-  rcases ((bounds.mem_onePacketActions timeouts leaks who _ _ action).mp member).2 with
-    silent | ⟨material, sentMaterial, permitted⟩
-  · rw [sent] at silent
-    cases silent
-  rw [sent] at sentMaterial
-  cases sentMaterial
-  have trace : ((application setup timeouts leaks).protocol (initialDistribution setup) horizon
-    scheduler).Trace
-      (some control) :=
-    current ▸ (bounds.onePacketMenu timeouts leaks).toRawTrace (initialDistribution setup) horizon
-      scheduler history.trace
-  obtain ⟨inputRecall, serialRecall, _⟩ := (countRecall_history timeouts) leaks trace
-  have local_ := (localEnvelope_eq_of_recall timeouts) leaks control.execution inputRecall
-    serialRecall who submission
-  obtain ⟨tokenValid, correct, _⟩ := (countPermits_eq_true_iff _ _).mp permitted
-  rw [local_] at tokenValid correct
-  unfold emittedEnvelope
-  rw [sent]
-  simp only [Option.some.injEq, Message.mk.injEq, true_and]
-  set packet := (application setup timeouts leaks).packet ((application setup timeouts leaks).submit
-    control.execution.application who submission) who (control.execution.network.known who)
-    submission with packetEq
-  have packetCall : packet.call = .commitment event candidate := call
-  have evidence : packet.evidence = none := by
-    unfold CountCallCorrect at correct
-    simp only [packetCall] at correct
-    exact correct.2.1
-  obtain ⟨tokenEvent, tokenNamed, tokenEq⟩ := (WitnessedPacket.tokenValid_iff packet).mp tokenValid
-  rw [packetCall] at tokenNamed
-  cases tokenNamed
-  rcases packetShape : packet with ⟨shapeCall, shapeEvidence, shapeToken⟩
-  rw [packetShape] at packetCall evidence tokenEq
-  cases packetCall
-  cases evidence
-  cases tokenEq
-  rfl
 
 omit [Fintype Player] in
 /-- The image at a pending binding after a response. -/
@@ -186,9 +131,8 @@ theorem committed_bindingImage {horizon : Nat} {scheduler : (application setup t
         execution.respond (application setup timeouts leaks) owner action⟩) =
       committedImage (timeouts := timeouts) event owner candidate
         (operationalState setup timeouts leaks (some ⟨remaining, some owner, execution⟩)) := by
-  have emitted := emittedEnvelope_of_commitment (timeouts := timeouts) bounds history current owner
-    action member sent
-    call
+  have emitted := emittedEnvelope_of_menu (timeouts := timeouts) bounds history current owner
+    action member sent call rfl
   rw [bindingImage_respond pending, emitted]
   have packetEq : (application setup timeouts leaks).packet ((application setup timeouts
     leaks).submit

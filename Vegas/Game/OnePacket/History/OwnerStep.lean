@@ -13,7 +13,7 @@ the actor clears, the envelope joins the network, and the responder's recall
 gains its current operational view with the envelope
 (`Vegas.operationalState_respond`). A menu opening emits the responder's next
 envelope with the opening, its own certificate and the event's token
-(`Vegas.emittedEnvelope_of_opening`), so an opening of the bound value of a
+(`Vegas.emittedEnvelope_of_menu`), so an opening of the bound value of a
 ready publication event leads to an image read off the operational state: the
 handle is public and the owner's key carries the value
 (`Vegas.opensBinding_image_congr`).
@@ -163,11 +163,16 @@ def OpensBinding (execution : (application setup timeouts leaks).Execution) (eve
 
 variable [Fintype Player] (bounds : MessageBounds setup.informationGraph)
 
-/-- **The envelope of a menu opening.** At a state of a one-packet history, a
-one-packet response opening an event emits the next envelope of the responder
-carrying that opening, its own certificate, and the event's token. -/
-theorem emittedEnvelope_of_opening {horizon : Nat} {scheduler : (application setup timeouts
-  leaks).Scheduler}
+/-- The evidence carried by a correctly counted call. -/
+def EventGraphRuntime.Payload.countedEvidence {graph : Vegas.EventGraph Player L} :
+    Payload graph → Option (OpeningFact graph)
+  | .opening _ candidate raw => some ⟨candidate, raw⟩
+  | .commitment _ _ | .malformed _ => none
+
+/-- A transmitting menu response emits the named call with its readiness
+token and the evidence prescribed by the call kind. -/
+theorem emittedEnvelope_of_menu {horizon : Nat}
+    {scheduler : (application setup timeouts leaks).Scheduler}
     (history : (onePacketProtocol setup timeouts leaks bounds horizon scheduler).History)
     {control : (application setup timeouts leaks).Control} (current : history.state = some control)
     (who : Player) (action : (application setup timeouts leaks).Action)
@@ -176,12 +181,12 @@ theorem emittedEnvelope_of_opening {horizon : Nat} {scheduler : (application set
         who))
     {submission : (application setup timeouts leaks).Submission}
     (sent : action.transmission = some submission)
-    {event : setup.informationGraph.EventId} {candidate : Handle setup.informationGraph} {raw : Raw
-      L}
-    (call : submission.call.packet = .opening event candidate raw) :
+    {call : Payload setup.informationGraph} (callEq : submission.call.packet = call)
+    {event : setup.informationGraph.EventId}
+    (named : call.event? setup.informationGraph = some event) :
     emittedEnvelope (timeouts := timeouts) control.execution who action =
       some ⟨(who, control.execution.network.nextSerial who),
-        ⟨.opening event candidate raw, some ⟨candidate, raw⟩, some ⟨event⟩⟩⟩ := by
+        ⟨call, call.countedEvidence, some ⟨event⟩⟩⟩ := by
   rcases ((bounds.mem_onePacketActions timeouts leaks who _ _ action).mp member).2 with
     silent | ⟨material, sentMaterial, permitted⟩
   · rw [sent] at silent
@@ -204,22 +209,27 @@ theorem emittedEnvelope_of_opening {horizon : Nat} {scheduler : (application set
   set packet := (application setup timeouts leaks).packet ((application setup timeouts leaks).submit
     control.execution.application who submission) who (control.execution.network.known who)
     submission with packetEq
-  have packetCall : packet.call = .opening event candidate raw := call
-  have certified : certifiedOpening packet = true := by
-    unfold CountCallCorrect at correct
-    simp only [packetCall] at correct
-    exact correct.1
+  have packetCall : packet.call = call := callEq
   obtain ⟨tokenEvent, tokenNamed, tokenEq⟩ := (WitnessedPacket.tokenValid_iff packet).mp tokenValid
-  rw [packetCall] at tokenNamed
-  cases tokenNamed
-  obtain ⟨shapeEvent, shapeCandidate, shapeRaw, shapeToken, shape⟩ :=
-    (certifiedOpening_iff packet).mp certified
-  have shapeCall := congrArg WitnessedPacket.call shape
-  rw [packetCall] at shapeCall
-  cases shapeCall
-  rw [shape] at tokenEq ⊢
-  cases tokenEq
-  rfl
+  rw [packetCall, named] at tokenNamed
+  cases Option.some.inj tokenNamed
+  have evidence : packet.evidence = call.countedEvidence := by
+    unfold CountCallCorrect at correct
+    rw [packetCall] at correct
+    cases call with
+    | malformed _ => cases named
+    | commitment _ _ => exact correct.2.1
+    | opening _ _ _ =>
+        obtain ⟨_, _, _, _, shape⟩ := (certifiedOpening_iff packet).mp correct.1
+        have shapeCall := congrArg WitnessedPacket.call shape
+        rw [packetCall] at shapeCall
+        cases shapeCall
+        exact congrArg WitnessedPacket.evidence shape
+  rcases packetShape : packet with ⟨shapeCall, shapeEvidence, shapeToken⟩
+  rw [packetShape] at packetCall evidence tokenEq
+  change (⟨shapeCall, shapeEvidence, shapeToken⟩ : WitnessedPacket setup.informationGraph) = _
+  simp only [WitnessedPacket.mk.injEq]
+  exact ⟨packetCall, evidence, tokenEq⟩
 
 omit [Fintype Player] in
 /-- A key decides at most one publication event. -/
@@ -309,12 +319,10 @@ theorem opensBinding_image_congr {horizon : Nat} {scheduler : (application setup
   have networks : first.network = second.network := SameOperational.network same
   have emitted : emittedEnvelope (timeouts := timeouts) first owner firstAction =
       emittedEnvelope (timeouts := timeouts) second owner secondAction := by
-    rw [emittedEnvelope_of_opening (timeouts := timeouts) bounds firstHistory firstCurrent owner
-      firstAction firstMember
-        firstSent firstCall,
-      emittedEnvelope_of_opening (timeouts := timeouts) bounds secondHistory secondCurrent owner
-        secondAction
-        secondMember secondSent secondCall, networks]
+    rw [emittedEnvelope_of_menu (timeouts := timeouts) bounds firstHistory firstCurrent owner
+        firstAction firstMember firstSent firstCall rfl,
+      emittedEnvelope_of_menu (timeouts := timeouts) bounds secondHistory secondCurrent owner
+        secondAction secondMember secondSent secondCall rfl, networks]
   rw [pendingImage_respond (timeouts := timeouts) ready.1, pendingImage_respond (timeouts :=
     timeouts)
     ready'.1, same, emitted]
