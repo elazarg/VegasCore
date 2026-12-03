@@ -66,15 +66,6 @@ omit [DecidableEq Player] in
       Config.initial (graph := graph) inputs := rfl
 
 omit [DecidableEq Player] in
-private theorem Config.eq_of_data_eq {graph : Vegas.EventGraph Player L}
-    {left right : graph.Config} (inputs : left.inputs = right.inputs)
-    (cut : left.cut = right.cut) (outputs : left.outputs = right.outputs)
-    (history : left.history = right.history) : left = right := by
-  cases left
-  cases right
-  simp_all
-
-omit [DecidableEq Player] in
 private theorem fromSequentialReady (graph : Vegas.EventGraph Player L)
     (config : graph.sequentialize.Config) (event : graph.EventId)
     (ready : config.cut.Ready event) :
@@ -128,7 +119,7 @@ private theorem fromSequentialConfig_complete (graph : Vegas.EventGraph Player L
     unfold Config.actualDecision
     rw [fromSequentialConfig_defaulted]
     rfl
-  apply Config.eq_of_data_eq
+  apply Config.ext_fields
   · rfl
   · apply EventOrder.Cut.ext
     rfl

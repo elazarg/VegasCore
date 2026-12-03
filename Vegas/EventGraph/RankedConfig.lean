@@ -109,22 +109,13 @@ theorem defaulted_rankedConfig
   exact Iff.rfl
 
 omit [DecidableEq Player] in
-private theorem config_eq_of_data_eq {graph : Vegas.EventGraph Player L}
-    {left right : graph.Config} (inputs : left.inputs = right.inputs)
-    (cut : left.cut = right.cut) (outputs : left.outputs = right.outputs)
-    (history : left.history = right.history) : left = right := by
-  cases left
-  cases right
-  simp_all
-
-omit [DecidableEq Player] in
 /-- Rank reconstruction depends only on the store and individual completion records. -/
 theorem rankedConfig_congr {left right : graph.Config} (same : runKey left = runKey right)
     (leftTerminal : left.cut.Terminal) (rightTerminal : right.cut.Terminal) :
     rankedConfig left leftTerminal = rankedConfig right rightTerminal := by
   have store : left.store = right.store := congrArg (fun key => key.2.1) same
   have records : completionOf left = completionOf right := congrArg (fun key => key.2.2) same
-  apply config_eq_of_data_eq
+  apply Config.ext_fields
   · funext input
     exact Option.some.inj (congrFun store (.inl input))
   · rfl
@@ -166,7 +157,7 @@ theorem rankedConfig_fromSequentialConfig
   have records : ∀ completion ∈ config.history,
       completionOf config completion.event = some completion := fun completion member =>
     (completionOf_eq_some_iff config completion.event completion).mpr ⟨member, rfl⟩
-  apply config_eq_of_data_eq
+  apply Config.ext_fields
   · rfl
   · ext event
     change event ∈ Finset.univ ↔ event ∈ config.cut.completed

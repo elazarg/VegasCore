@@ -143,18 +143,6 @@ end ValueSwap
 
 namespace Config
 
-/-- Configurations with the same inputs, cut, outputs and history are equal. -/
-theorem ext_fields {left right : graph.Config} (inputs : left.inputs = right.inputs)
-    (cut : left.cut = right.cut) (outputs : left.outputs = right.outputs)
-    (history : left.history = right.history) : left = right := by
-  rcases left with ⟨_, _, _, _, _, _, _⟩
-  rcases right with ⟨_, _, _, _, _, _, _⟩
-  cases inputs
-  cases cut
-  cases outputs
-  cases history
-  rfl
-
 /-- **The swap of a configuration**: of its inputs, its outputs and the actions
 of its history. -/
 def swap (swap : graph.ValueSwap) (config : graph.Config) : graph.Config where

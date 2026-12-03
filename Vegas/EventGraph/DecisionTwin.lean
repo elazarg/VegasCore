@@ -130,19 +130,6 @@ theorem erase_effectiveAction (config : graph.Config) (event : graph.EventId)
   unfold Config.effectiveAction
   rw [erase_defaulted]
 
-omit [DecidableEq Player] in
-/-- Configurations agreeing on every field are equal. -/
-theorem ext_fields {left right : graph.Config} (inputs : left.inputs = right.inputs)
-    (cut : left.cut = right.cut) (outputs : left.outputs = right.outputs)
-    (history : left.history = right.history) : left = right := by
-  cases left
-  cases right
-  cases inputs
-  cases cut
-  cases outputs
-  cases history
-  rfl
-
 theorem erase_erase (config : graph.Config) : config.erase.erase = config.erase := by
   refine ext_fields rfl rfl rfl ?_
   rw [erase_history, erase_defaulted, erase_history, List.map_map]
