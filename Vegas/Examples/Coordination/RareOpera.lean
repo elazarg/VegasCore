@@ -59,38 +59,20 @@ private theorem rareOpera_indifferent (t : Set.Ioo (0 : ℝ) 1) (who : Player)
       (bitProfile (rareOperaLaw t)) who replacement
     expect (setup.intendedModel.runBehavioral p (instructionCount program + 1))
       (publicationReward (rareOperaCash t) · who) = rareOperaMean t who := by
-  intro p
-  rw [ordinary_publication_value _ 20 (fun o i =>
-    (abs_of_nonneg (rareOpera_utility_bounds t o i).1).trans_le (rareOpera_utility_bounds t o i).2)]
-  cases who with
-  | false =>
-    have fixed : secondBitDistribution p = rareOperaLaw t true :=
-      secondBitDistribution_bitProfile (rareOperaLaw t)
-    have inner (a : Bool) : expect (rareOperaLaw t true)
-        (fun b => rareOperaCash t (.success a) (.success b) false) = rareOperaMean t false := by
-      rw [rareOperaLaw, expect_mix _ _ _ _ _ _ (payoffIntegrable_of_finite ..)
-        (payoffIntegrable_of_finite ..), expect_pure, expect_pure]
-      dsimp [rareOperaCash, rareOperaMean]
-      ring
-    simp only [fixed, inner, expect_constant]
-  | true =>
-    have fixed : firstBitDistribution p = rareOperaLaw t false :=
-      firstBitDistribution_bitProfile (rareOperaLaw t)
-    rw [fixed, expect_comm _ _ _ (payoffIntegrable_of_finite ..)]
-    have inner (b : Bool) : expect (rareOperaLaw t false)
-        (fun a => rareOperaCash t (.success a) (.success b) true) = rareOperaMean t true := by
-      rw [rareOperaLaw, venueLaw, expect_mix _ _ _ _ _ _ (payoffIntegrable_of_finite ..)
-        (payoffIntegrable_of_finite ..), expect_pure, expect_pure]
-      cases b <;> norm_num [rareOperaCash, publicationCash, CoordinationDisclosure.cash,
-        rareOperaMean]
-    simp only [inner, expect_constant]
+  refine publication_value_of_indifferent (rareOperaCash t) 20
+    (fun o i => (abs_of_nonneg (rareOpera_utility_bounds t o i).1).trans_le
+      (rareOpera_utility_bounds t o i).2) (rareOperaLaw t) (rareOperaMean t) ?_
+    receiver_venue_value who replacement
+  intro a
+  rw [rareOperaLaw, expect_mix _ _ _ _ _ _ (payoffIntegrable_of_finite ..)
+    (payoffIntegrable_of_finite ..), expect_pure, expect_pure]
+  dsimp [rareOperaCash, rareOperaMean]
+  ring
 
 theorem rareOpera_source_sequential (t : Set.Ioo (0 : ℝ) 1) :
     setup.IntendedSequentialEquilibrium (fun _ => ()) (publicationUtility (rareOperaCash t))
       (rareOperaAssessment t) :=
-  source_sequential_of_indifferent _ 20 (by norm_num)
-    (fun o i => (abs_of_nonneg (rareOpera_utility_bounds t o i).1).trans_le
-      (rareOpera_utility_bounds t o i).2) _ (rareOpera_supported t) _ (rareOpera_indifferent t)
+  source_sequential_of_indifferent _ _ (rareOpera_supported t) _ (rareOpera_indifferent t)
 
 theorem rareOpera_sender_mean (t : Set.Ioo (0 : ℝ) 1) :
     expect (setup.intendedModel.runBehavioral (rareOperaAssessment t).strategy
@@ -102,18 +84,8 @@ theorem rareOpera_sender_mean (t : Set.Ioo (0 : ℝ) 1) :
 
 def rareOperaSpec (t : Set.Ioo (0 : ℝ) 1) : ClientSpec setup OddsEvensService.timeouts
     OddsEvensService.leaks bounds OddsEvensService.horizon OddsEvensService.scheduler
-    (fun _ => ()) (publicationUtility (rareOperaCash t)) (fun _ => 0) where
-  __ := specification
-  exitBelow _ _ _ i := (rareOpera_utility_bounds t _ i).1
-  funded compliant deviating who := by
-    have gap := ClientSpec.basePayoffGap_le_of_readoutBounds (setup := setup)
-      (timeouts := OddsEvensService.timeouts) (parameter := fun _ => ())
-      (utility := publicationUtility (rareOperaCash t)) (excludedPayoff := fun _ => 0)
-      (leaks := OddsEvensService.leaks) (fun _ => 0) (fun _ => 20)
-      (fun _ i => rareOpera_utility_bounds t _ i)
-      compliant.1.state deviating.1.state who
-    change _ ≤ OddsEvensRaw.halfRate.val * OddsEvensRaw.halfRate.val * 80
-    norm_num [OddsEvensRaw.halfRate] at gap ⊢
-    exact gap
+    (fun _ => ()) (publicationUtility (rareOperaCash t)) (fun _ => 0) :=
+  OddsEvensRaw.boundedSpecification (publicationUtility (rareOperaCash t)) 20 80
+    (by norm_num) (by norm_num) (rareOpera_utility_bounds t)
 
 end Vegas.Examples.CoordinationService

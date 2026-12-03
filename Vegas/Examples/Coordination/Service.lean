@@ -5,7 +5,6 @@ module
 public import GameTheory.Math.Probability.ExpectationCommutation
 public import Vegas.Examples.Coordination.Disclosure
 public import Vegas.Examples.OddsEvens.RawEquilibrium
-public import GameTheoryExtensions.Analysis.Protocol.BoundedSequentialIncentives
 
 @[expose] public section
 
@@ -103,36 +102,54 @@ theorem ordinary_publication_value
     intro c
     exact bounded _ _
 
-private theorem indifferent (who : Bool) (replacement : setup.intendedModel.BehavioralPolicy who) :
+/-- A fixed opponent mixture with constant pure-choice value also gives the
+same value against every intended behavioral deviation. -/
+theorem publication_value_of_indifferent
+    (cash : PublicationResult Bool → PublicationResult Bool → Player → ℝ)
+    (bound : ℝ) (bounded : ∀ o i, |publicationUtility cash o i| ≤ bound)
+    (law : Player → PMF Bool) (mean : Player → ℝ)
+    (sender : ∀ a, expect (law true) (fun b => cash (.success a) (.success b) false) =
+      mean false)
+    (receiver : ∀ b, expect (law false) (fun a => cash (.success a) (.success b) true) =
+      mean true)
+    (who : Player) (replacement : setup.intendedModel.BehavioralPolicy who) :
+    let p := Profile.update (sig := setup.intendedModel.behavioralSignature)
+      (bitProfile law) who replacement
+    expect (setup.intendedModel.runBehavioral p (instructionCount program + 1))
+      (publicationReward cash · who) = mean who := by
+  cases who with
+  | false =>
+    intro p
+    have fixed : secondBitDistribution p = law true := secondBitDistribution_bitProfile law
+    rw [ordinary_publication_value cash bound bounded, fixed]
+    simp only [sender, expect_constant]
+  | true =>
+    intro p
+    have fixed : firstBitDistribution p = law false := firstBitDistribution_bitProfile law
+    rw [ordinary_publication_value cash bound bounded, fixed,
+      expect_comm _ _ _ (payoffIntegrable_of_finite ..)]
+    simp only [receiver, expect_constant]
+
+theorem receiver_venue_value (b : Bool) :
+    expect (venueLaw false) (fun a => publicationCash (.success a) (.success b) true) = 7 / 2 := by
+  rw [venueLaw, expect_mix _ _ _ _ _ _ (payoffIntegrable_of_finite ..)
+    (payoffIntegrable_of_finite ..), expect_pure, expect_pure]
+  cases b <;> norm_num [publicationCash, CoordinationDisclosure.cash]
+
+private theorem indifferent (who : Player)
+    (replacement : setup.intendedModel.BehavioralPolicy who) :
     let p := Profile.update (sig := setup.intendedModel.behavioralSignature)
       (bitProfile venueLaw) who replacement
     expect (setup.intendedModel.runBehavioral p (instructionCount program + 1))
-      (publicationReward publicationCash · who) =
-      7 / 2 := by
-  intro p
-  rw [ordinary_publication_value publicationCash 20 (fun o i =>
-    (abs_of_nonneg (bounds_utility o i).1).trans_le (bounds_utility o i).2)]
-  simp only [publicationCash]
-  cases who with
-  | false =>
-    have fixed : secondBitDistribution p = mixedReply := secondBitDistribution_bitProfile venueLaw
-    rw [fixed]
-    have inner (a : Bool) :
-        expect mixedReply (fun b => CoordinationDisclosure.cash (⟨a, false⟩, b) false) = 7 / 2 := by
-      rw [mixedReply, expect_mix _ _ _ _ _ _ (payoffIntegrable_of_finite ..)
-        (payoffIntegrable_of_finite ..), expect_pure, expect_pure]
-      cases a <;> norm_num [CoordinationDisclosure.cash]
-    simp only [inner, expect_constant]
-  | true =>
-    have fixed : firstBitDistribution p = venueLaw false := firstBitDistribution_bitProfile venueLaw
-    rw [fixed, expect_comm _ _ _ (payoffIntegrable_of_finite ..)]
-    have inner (b : Bool) :
-        expect (venueLaw false) (fun a => CoordinationDisclosure.cash (⟨a, false⟩, b) true) =
-        7 / 2 := by
-      rw [venueLaw, expect_mix _ _ _ _ _ _ (payoffIntegrable_of_finite ..)
-        (payoffIntegrable_of_finite ..), expect_pure, expect_pure]
-      cases b <;> norm_num [CoordinationDisclosure.cash]
-    simp only [inner, expect_constant]
+      (publicationReward publicationCash · who) = 7 / 2 := by
+  refine publication_value_of_indifferent publicationCash 20
+    (fun o i => (abs_of_nonneg (bounds_utility o i).1).trans_le (bounds_utility o i).2)
+    venueLaw (fun _ => 7 / 2) ?_ receiver_venue_value who replacement
+  intro a
+  change expect mixedReply _ = _
+  rw [mixedReply, expect_mix _ _ _ _ _ _ (payoffIntegrable_of_finite ..)
+    (payoffIntegrable_of_finite ..), expect_pure, expect_pure]
+  cases a <;> norm_num [publicationCash, CoordinationDisclosure.cash]
 
 theorem intended_expected_payoff (who : Bool) :
     expect (setup.intendedModel.runBehavioral assessment.strategy (instructionCount program + 1))
@@ -146,7 +163,6 @@ theorem intended_expected_payoff (who : Bool) :
 payoff determine a sequential source assessment for the publication game. -/
 theorem source_sequential_of_indifferent
     (cash : PublicationResult Bool → PublicationResult Bool → Player → ℝ)
-    (bound : ℝ) (nonneg : 0 ≤ bound) (bounded : ∀ o i, |publicationUtility cash o i| ≤ bound)
     (law : Player → PMF Bool) (positive : ∀ who bit, bit ∈ (law who).support)
     (mean : Player → ℝ) (indiff : ∀ who (alt : setup.intendedModel.BehavioralPolicy who),
       expect (setup.intendedModel.runBehavioral (Profile.update
@@ -155,40 +171,15 @@ theorem source_sequential_of_indifferent
       (publicationReward cash · who) = mean who) :
     setup.IntendedSequentialEquilibrium (fun _ => ()) (publicationUtility cash)
       (setup.intendedModel.bayesAssessment (bitProfile law) (bitProfile_full law positive)
-        setup.intended_decision_antichain) := by
-  let full := bitProfile_full law positive
-  let a := setup.intendedModel.bayesAssessment (bitProfile law) full
-    setup.intended_decision_antichain
-  apply setup.intendedModel.sequentialEquilibrium_of_bounded_nash a
-    setup.intendedModel_decisionRecall setup.intended_bounded (publicationReward cash)
-    (fun _ => bound)
-  · intro h who
-    unfold publicationReward
-    cases setup.protocolReadout h.state with
-    | none => exact (abs_zero.trans_le nonneg)
-    | some c => exact bounded _ _
-  · apply BehavioralAssessment.IsSequentiallyConsistent.of_fullyMixed_bayes
-    · exact full
-    · exact setup.intendedModel.bayesAssessment_isBayesConsistent _ full _
-  · apply (isNash_iff_isεNash_zero _ _).2
-    let form := setup.intendedModel.toBehavioralGameForm (instructionCount program + 1)
-    let : Finite form.sig.Outcome := inferInstanceAs (Finite setup.intendedProtocol.History)
-    apply (isεNash_iff_expect_le_of_finite (form := form) (publicationReward cash)).2
-    intro who replacement
-    have baseline := indiff who (bitProfile law who)
-    simp only [Profile.update_eq_self] at baseline
-    rw [add_zero]
-    exact (indiff who replacement).le.trans baseline.ge
-  · intro who deviation zero
-    exact ((setup.intendedModel.informationMass_pos_of_fullSupport _ full who deviation.1).ne'
-      zero).elim
+        setup.intended_decision_antichain) :=
+  bayesAssessment_equilibrium_of_rootValue (bitProfile law) (bitProfile_full law positive)
+    (fun who h => publicationReward cash h who) mean indiff
 
 /-- Both venue mixtures are fully supported and every unilateral intended policy earns 7/2. -/
 theorem source_sequential :
     setup.IntendedSequentialEquilibrium (fun _ => ()) utility assessment :=
-  source_sequential_of_indifferent publicationCash 20 (by norm_num)
-    (fun o i => (abs_of_nonneg (bounds_utility o i).1).trans_le (bounds_utility o i).2)
-    venueLaw venue_supported (fun _ => 7/2) indifferent
+  source_sequential_of_indifferent publicationCash venueLaw venue_supported (fun _ => 7 / 2)
+    indifferent
 
 local notation "rt" => OddsEvensService.timeouts
 local notation "wire" => OddsEvensService.leaks
@@ -196,19 +187,8 @@ local notation "builder" => OddsEvensService.scheduler
 
 /-- With quarter coverage and payoffs in [0,20], a deposit of 80 funds the actual raw service. -/
 def specification : ClientSpec setup rt wire bounds OddsEvensService.horizon builder
-    (fun _ => ()) utility (fun _ => 0) where
-  __ := OddsEvensRaw.specification
-  exitBelow := fun _ _ _ who => (bounds_utility _ who).1
-  deposit := fun _ => 80
-  deposit_nonnegative := fun _ => by norm_num
-  funded compliant deviating who := by
-    have h := ClientSpec.basePayoffGap_le_of_readoutBounds (setup := setup) (timeouts := rt)
-      (parameter := fun _ => ()) (utility := utility) (excludedPayoff := fun _ => 0)
-      (leaks := wire) (fun _ => 0) (fun _ => 20) (fun _ who => bounds_utility _ who)
-      compliant.1.state deviating.1.state who
-    change _ ≤ OddsEvensRaw.halfRate.val * OddsEvensRaw.halfRate.val * 80
-    norm_num [OddsEvensRaw.halfRate] at h ⊢
-    exact h
+    (fun _ => ()) utility (fun _ => 0) :=
+  OddsEvensRaw.boundedSpecification utility 20 80 (by norm_num) (by norm_num) bounds_utility
 
 theorem funded_equilibrium : Nonempty (ClientCompilation specification assessment) :=
   intended_raw_sequentialEquilibrium_preserved specification assessment source_sequential
