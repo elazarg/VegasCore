@@ -289,59 +289,6 @@ theorem onePacket_irregularVanishes {sequence : ℕ → setup.intendedModel.Beha
   refine Finset.sum_congr rfl fun history _ => ?_
   split_ifs <;> simp
 
-omit [Finite setup.intendedProtocol.History]
-  [∀ who, DecidableEq ((onePacketModel setup timeouts leaks bounds
-    (initialDistribution setup) horizon
-      scheduler).InfoState who)] in
-open Classical in
-/-- **Histories outside the forced region vanish at a forced site.** Along a
-fully mixed Bayes target sequence, at a forced decision input with honest
-counterparts, the belief mass of the histories outside the forced region
-vanishes when the owner's own completions along regular histories are
-intended: such a regular history is in a forced state
-(`Vegas.forcedState_of_regular`), and irregular histories vanish
-(`Vegas.onePacket_irregularVanishes`). -/
-theorem onePacket_unforcedVanishes (wellFormed : setup.WellFormed)
-    {sequence : ℕ → setup.intendedModel.BehavioralAssessment}
-    {targetSequence : ℕ → (onePacketN).BehavioralAssessment}
-    (mixed : ∀ n, (targetSequence n).IsFullyMixed)
-    (bayes : ∀ n, BehavioralAssessment.IsBayesConsistent (onePacketN) (targetSequence n)
-      ((bounds.onePacketMenu timeouts leaks).decisionRecall
-        (initialDistribution setup) horizon scheduler).decisionInformationAntichain)
-    {who : Player} {site : (onePacketN).InformationSite who}
-    {past : List (application setup timeouts leaks).PlayerEntry}
-    {view : (application setup timeouts leaks).PlayerView}
-    (decision : site.1 = some (past, view))
-    (forced : forcedAgent (timeouts := timeouts) (bounds.onePacketMenu timeouts leaks)
-      (initialDistribution
-      setup) horizon
-      scheduler who site.1)
-    (counterparts : OnePacketCounterpartInputs setup timeouts leaks bounds horizon scheduler
-      sequence
-      targetSequence site)
-    (ownIntended : ∀ n (history : (onePacketN).InformationHistory who site.1),
-      RegularTrace setup timeouts leaks bounds horizon scheduler (sequence n) who history.1.trace →
-      OwnCompletionsIntended (timeouts := timeouts) (bounds := bounds) (horizon := horizon)
-        (scheduler := scheduler) who
-        history.1.trace) :
-    Tendsto (fun n => expect ((targetSequence n).belief who site) (fun history =>
-      if ForcedState setup timeouts leaks who history.1.state then (0 : ℝ) else 1)) atTop (nhds 0)
-        := by
-  refine squeeze_zero (fun n => expect_nonneg _ _ fun history _ => by split <;> norm_num)
-    (fun n => ?_) (onePacket_irregularVanishes setup timeouts leaks bounds horizon scheduler mixed
-      bayes
-      counterparts)
-  refine expect_mono (fun history _ => ?_) (payoffIntegrable_of_finite _ _)
-    (payoffIntegrable_of_finite _ _)
-  by_cases regular : RegularTrace setup timeouts leaks bounds horizon scheduler (sequence n) who
-    history.1.trace
-  · have inForced := forcedState_of_regular (timeouts := timeouts) wellFormed (sequence n) decision
-      forced history
-      regular (ownIntended n history regular)
-    simp only [inForced, regular, ↓reduceIte, le_refl]
-  · simp only [regular, ↓reduceIte]
-    split <;> norm_num
-
 /-- The intended site at the projected view of a site, when that view is an
 intended decision site. -/
 def projectedSite {who : Player} {info : (application setup timeouts leaks).Info}

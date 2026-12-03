@@ -190,8 +190,6 @@ theorem assembled_keyed_local_comparisons
     (priors : SequentialPriorCondition setup timeouts leaks bounds horizon scheduler)
     (sequence : ℕ → setup.intendedModel.BehavioralAssessment)
     (sourceMixed : ∀ n, (sequence n).IsFullyMixed)
-    (sourceBayes : ∀ n, BehavioralAssessment.IsBayesConsistent setup.intendedModel (sequence n)
-      setup.intended_decision_antichain)
     (scale : ℕ → ℝ) (positive : ∀ n, 0 < scale n) (le_one : ∀ n, scale n ≤ 1)
     (scaleEq : ∀ n, scale n = trembleScale
       (combinedFloor setup timeouts leaks bounds horizon scheduler (sequence n))
@@ -209,6 +207,13 @@ theorem assembled_keyed_local_comparisons
     (bayes : ∀ n, BehavioralAssessment.IsBayesConsistent (N) (targetSequence n)
       ((Menu).decisionRecall (initialDistribution setup) horizon
         scheduler).decisionInformationAntichain)
+    (scaleLimit : Tendsto scale atTop (nhds 0))
+    (irregularError : ℕ → ℝ) (irregularLimit : Tendsto irregularError atTop (nhds 0))
+    (irregular : ∀ n, IrregularBeliefBounds setup timeouts leaks bounds horizon scheduler
+      (sequence n) (targetSequence n) (irregularError n))
+    (distance : ℕ → ℝ) (distanceLimit : Tendsto distance atTop (nhds 0))
+    (posterior : ∀ n, SourcePosteriorBounds setup timeouts leaks bounds horizon scheduler
+      (sequence n) (targetSequence n) (distance n))
     {delay bound : setup.informationGraph.EventId → Nat}
     (opportunity : Opportunity timeouts leaks (initialDistribution setup) horizon scheduler delay)
     (inclusion : ProtectedInclusion timeouts leaks (initialDistribution setup) horizon scheduler
@@ -228,6 +233,9 @@ theorem assembled_keyed_local_comparisons
     (upper : Player → ℝ) (le_upper : ∀ outcome who, utility outcome who ≤ upper who)
     (readoutBounded : ∀ who readout,
       |exclusionReadoutUtility setup parameter utility excludedPayoff readout who| ≤ payoffBound)
+    (valueError : ℕ → ℝ) (valueLimit : Tendsto valueError atTop (nhds 0))
+    (comparisonValues : ∀ n, TerminalStoppedBounds setup timeouts leaks bounds horizon scheduler
+      parameter utility excludedPayoff (targetSequence n) (valueError n))
     (pooled : ∀ n (alternative : ∀ p,
         PMF (OnePacketPart setup timeouts leaks bounds (initialDistribution setup) horizon scheduler
           bounds.candidateCount p)) p,
@@ -284,28 +292,22 @@ theorem assembled_keyed_local_comparisons
                 error n := by
   let certificate := ((Menu).bounded (initialDistribution setup) horizon
     scheduler).wellFoundedHistories
-  obtain ⟨memberError, memberLimit, members⟩ := assembled_pooled_member_gain_bounds setup timeouts
-    leaks bounds horizon scheduler wellFormed priors sequence sourceMixed scale
-    positive le_one scaleEq covers coversInputs capacity slots_pos weights targetSequence
-          assembled mixed
-    bayes opportunity inclusion timely completes parameter utility excludedPayoff payoffBound
-    nonnegative payoffBounded excludedBounded readoutBounded upper le_upper below pooled
   obtain ⟨continuation, score, affineError, affineLimit, scoreUnit, affineValues⟩ :=
     assembled_keyed_component_value_bounds setup timeouts leaks bounds horizon scheduler
       wellFormed priors sequence sourceMixed scale positive le_one scaleEq covers
-      coversInputs capacity slots_pos weights targetSequence assembled mixed bayes opportunity
-          inclusion
-      timely completes parameter utility excludedPayoff payoffBound nonnegative payoffBounded
-      excludedBounded readoutBounded upper le_upper below
-  obtain ⟨valueError, valueLimit, comparisonValues⟩ :=
-    assembled_terminal_stopped_comparison_bounds setup timeouts leaks bounds horizon scheduler
-      parameter utility excludedPayoff wellFormed priors sequence sourceMixed
-      scale positive le_one scaleEq covers coversInputs capacity weights targetSequence assembled
-      mixed bayes opportunity inclusion timely completes nonnegative payoffBounded excludedBounded
+      coversInputs capacity slots_pos weights targetSequence assembled mixed bayes
+      irregularError irregularLimit irregular opportunity
+      inclusion timely completes parameter utility excludedPayoff payoffBound nonnegative
+      valueError valueLimit comparisonValues excludedBounded readoutBounded upper le_upper below
+  obtain ⟨memberError, memberLimit, members⟩ := assembled_pooled_member_gain_bounds setup timeouts
+    leaks bounds horizon scheduler sequence scale positive le_one weights targetSequence assembled
+    completes parameter utility excludedPayoff continuation score affineError affineLimit
+    affineValues pooled
   obtain ⟨nativeError, nativeLimit, nativeCommitments⟩ :=
     assembled_keyed_commitment_comparisons setup timeouts leaks bounds horizon scheduler
       wellFormed priors covers coversInputs capacity slots_pos sequence sourceMixed
-      sourceBayes scale positive le_one scaleEq weights targetSequence assembled mixed bayes
+      scale positive le_one scaleEq weights targetSequence assembled mixed bayes
+      irregularError irregularLimit irregular distance distanceLimit posterior
       (fun control trace _ => opportunity control
         ((Menu).toRawTrace (initialDistribution setup) horizon scheduler trace))
       (fun control trace _ => inclusion control
@@ -313,19 +315,6 @@ theorem assembled_keyed_local_comparisons
       (fun control trace _ ended => completes control
         ((Menu).toRawTrace (initialDistribution setup) horizon scheduler trace) ended)
       parameter utility excludedPayoff nonnegative readoutBounded excludedBounded
-  obtain ⟨irregularError, irregularLimit, irregular⟩ := irregular_belief_bounds_of_assembled
-    setup timeouts leaks bounds horizon scheduler wellFormed priors sequence
-    sourceMixed scale positive le_one scaleEq covers coversInputs capacity weights targetSequence
-    assembled mixed bayes
-  have scaleLimit : Tendsto scale atTop (nhds 0) := by
-    have identity : scale = fun n => trembleScale
-        (combinedFloor setup timeouts leaks bounds horizon scheduler (sequence n))
-        (2 * horizon + 2) n := funext scaleEq
-    rw [identity]
-    exact tendsto_trembleScale _
-      (fun n => combinedFloor_pos setup timeouts leaks bounds horizon scheduler (sequence n))
-      (fun n => combinedFloor_le_one setup timeouts leaks bounds horizon scheduler (sequence
-        n))
   let error := fun n => |nativeError n| + |memberError n| + 2 * |valueError n| +
     |affineError n| + 2 * payoffBound * |irregularError n| + 6 * scale n * payoffBound
   have errorLimit : Tendsto error atTop (nhds 0) := by
@@ -494,40 +483,9 @@ theorem assembled_keyed_local_comparisons
       | malformed raw => exact (onePacket_not_malformed (timeouts := timeouts) bounds member sends
         raw packet).elim
       | commitment named candidate =>
-          let nativeBelief := target.belief who nativeSite
-          have debtFree := siteDebtFree_of_not_owing setup timeouts leaks bounds horizon
-            scheduler
-            nativeNotOwing
-          have forced := forcedAgent_of_not_free setup timeouts leaks bounds
-            (initialDistribution setup)
-            horizon scheduler
-            nativeNotFree
-          have unforcedMass : expect nativeBelief (fun history =>
-              if ForcedState setup timeouts leaks who history.1.state then (0 : ℝ) else 1) ≤
-                |irregularError n| := by
-            have rows : ∀ history ∈ nativeBelief.support,
-                (if ForcedState setup timeouts leaks who history.1.state then (0 : ℝ) else 1) ≤
-                if RegularTrace setup timeouts leaks bounds horizon scheduler (sequence n) who
-                    history.1.trace then 0 else 1 := by
-              intro history _supported
-              by_cases regular : RegularTrace setup timeouts leaks bounds horizon scheduler
-                  (sequence n) who history.1.trace
-              · have ownIntended :=
-                  ownCompletionsIntended_of_siteNotOwes (timeouts := timeouts) wellFormed debtFree
-                    history
-                have forcing := forcedState_of_regular (timeouts := timeouts) wellFormed (sequence
-                  n) nativeAt forced
-                  history regular ownIntended
-                simp only [forcing, regular, ↓reduceIte, le_refl]
-              · simp only [regular, ↓reduceIte]
-                split <;> norm_num
-            have averaged := expect_mono rows (payoffIntegrable_of_finite _ _)
-              (payoffIntegrable_of_finite _ _)
-            have pendingHere := nativePending
-            rw [nativeAt] at pendingHere
-            have rare := irregular n who nativeSite nativeNotFree nativeNotOwing nativeAt
-              (pendingEvent_spec (timeouts := timeouts) pendingHere).1
-            exact averaged.trans (rare.trans (le_abs_self _))
+          have unforcedMass :=
+            (late_unforced_le_irregular setup timeouts leaks bounds horizon scheduler wellFormed
+              (irregular n) nativeSite nativeNotOwing nativeKeyed).trans (le_abs_self _)
           have bad := OnePacketComparison.unintendedCommitment_value_sub_le setup timeouts leaks
             bounds horizon scheduler wellFormed
             (fun control trace _ ended => completes control

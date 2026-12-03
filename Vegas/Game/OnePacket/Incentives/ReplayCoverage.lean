@@ -90,12 +90,18 @@ theorem exists_native_replay_at_sourceDecision
       (projectView setup timeouts leaks who nativeSite.1) := realization.projected ▸ sourceSite.2
   have canonicalEq : projectedSite setup timeouts leaks decision = sourceSite :=
     Subtype.ext realization.projected.symm
-  have replayLaw := assembled_limit_belief_replay_distribution setup timeouts leaks bounds horizon
-    scheduler
-    wellFormed priors sources (fun _ => full) (fun _ => referenceBayes) scale
+  obtain ⟨distance, distanceLimit, posterior⟩ := source_belief_bounds_of_assembled setup
+    timeouts leaks bounds horizon scheduler wellFormed priors sources (fun _ => full)
+    (fun _ => referenceBayes) scale positive le_one (fun _ => rfl) covers coversInputs capacity
+    weights sequence assembledNative mixed bayes
+  obtain ⟨irregularError, irregularLimit, irregular⟩ := irregular_belief_bounds_of_assembled
+    setup timeouts leaks bounds horizon scheduler wellFormed priors sources (fun _ => full) scale
     positive le_one (fun _ => rfl) covers coversInputs capacity weights sequence assembledNative
-    mixed bayes reference limit (behavioralAssessmentConvergesPointwise_const reference) index
-    increasing converges nativeSite notFree notOwing atSite turn decision
+    mixed bayes
+  have replayLaw := assembled_limit_belief_replay_distribution setup timeouts leaks bounds horizon
+    scheduler wellFormed sources sequence distance distanceLimit posterior irregularError
+    irregularLimit irregular reference limit (behavioralAssessmentConvergesPointwise_const
+      reference) index increasing converges nativeSite notFree notOwing atSite turn decision
   let sourceReplayLaw := fun site : setup.intendedModel.InformationSite who =>
     (reference.belief who site).map (fun history => some history.1)
   have displayedReplayLaw :

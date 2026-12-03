@@ -224,6 +224,34 @@ private theorem nonkeyed_componentGain_eq_zero {Outcome : Type*}
   exact localGain_self _ _ _ _ _
 
 open Classical in
+/-- Each debt-free keyed site's component values have the pool's common
+success scores and a site continuation value above exclusion. -/
+def KeyedComponentValues {Parameter : Type}
+    (parameter : State L setup.context → Parameter)
+    (utility : Parameter × PublicOutcome setup.program → Player → ℝ)
+    (excludedPayoff : Player → ℝ)
+    (assessment : (onePacketN).BehavioralAssessment)
+    (source : setup.intendedModel.BehavioralAssessment)
+    {slots : Nat} (scale : ℝ) (nonnegative : 0 ≤ scale) (le_one : scale ≤ 1)
+    (continuation : (onePacketN).InformationAgent (onePacketN).playedInformation → ℝ)
+    (score : Option (LateKey setup timeouts leaks) → LateOption slots → ℝ) (error : ℝ) : Prop :=
+    ∀ agent : (onePacketN).InformationAgent (onePacketN).playedInformation,
+      ownedKeyed (FreeAgent setup timeouts leaks bounds Initial horizon scheduler)
+        (LateDeliveryAgent setup timeouts leaks bounds Initial horizon scheduler) agent →
+      ¬ OwingAgent setup timeouts leaks bounds Initial horizon scheduler agent →
+      ∀ decision : (onePacketN).IsDecisionInfo agent.1 agent.2.1,
+        excludedPayoff agent.1 ≤ continuation agent ∧ ∀ option,
+        |localValue (2 * horizon + 1) (fun final => final.state)
+            (exclusionBase setup timeouts parameter utility excludedPayoff leaks)
+              assessment (who := agent.1)
+            ⟨agent.2.1, decision⟩
+            (lateComponent setup timeouts leaks bounds Initial horizon scheduler source scale
+              nonnegative le_one agent.1 agent.2.1 option) -
+          (excludedPayoff agent.1 + score
+            (agentLateKey setup timeouts leaks bounds Initial horizon scheduler agent) option *
+              (continuation agent - excludedPayoff agent.1))| ≤ error
+
+open Classical in
 /-- The original pooled native witness bounds every member mixture once its
 actual keyed component payoffs have a common affine score. Owing agents use
 actual native completion; the other pools use their exact algebraic laws. -/
@@ -262,21 +290,8 @@ theorem componentGain_le_of_common_values {Parameter : Type}
                 le_one agent)) else 0) ≤ 0)
     (continuation : (onePacketN).InformationAgent (onePacketN).playedInformation → ℝ)
     (score : Option (LateKey setup timeouts leaks) → LateOption slots → ℝ) (error : ℝ)
-    (values : ∀ agent : (onePacketN).InformationAgent (onePacketN).playedInformation,
-      ownedKeyed (FreeAgent setup timeouts leaks bounds Initial horizon scheduler)
-        (LateDeliveryAgent setup timeouts leaks bounds Initial horizon scheduler) agent →
-      ¬ OwingAgent setup timeouts leaks bounds Initial horizon scheduler agent →
-      ∀ decision : (onePacketN).IsDecisionInfo agent.1 agent.2.1,
-        excludedPayoff agent.1 ≤ continuation agent ∧ ∀ option,
-        |localValue (2 * horizon + 1) (fun final => final.state)
-            (exclusionBase setup timeouts parameter utility excludedPayoff leaks)
-              assessment (who := agent.1)
-            ⟨agent.2.1, decision⟩
-            (lateComponent setup timeouts leaks bounds Initial horizon scheduler source scale
-              nonnegative le_one agent.1 agent.2.1 option) -
-          (excludedPayoff agent.1 + score
-            (agentLateKey setup timeouts leaks bounds Initial horizon scheduler agent) option *
-              (continuation agent - excludedPayoff agent.1))| ≤ error) :
+    (values : KeyedComponentValues setup timeouts leaks bounds horizon scheduler parameter
+      utility excludedPayoff assessment source scale nonnegative le_one continuation score error) :
     ∀ who (site : (onePacketN).InformationSite who)
       (alternative : PMF (OnePacketPart setup timeouts leaks bounds Initial horizon scheduler slots
         (onePacketPool setup timeouts leaks bounds Initial horizon scheduler ((onePacketN).agentAt

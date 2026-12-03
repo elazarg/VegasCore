@@ -157,30 +157,67 @@ local instance stoppedComparisonHistoryFintype : Fintype (E).History :=
   (Menu).historyFintype (initialDistribution setup) horizon scheduler
 
 open Classical in
+/-- Uniform terminal-to-stopped comparison for every debt-free forced own turn
+in a native assessment. -/
+def TerminalStoppedBounds [∀ who, DecidableEq ((N).InfoState who)]
+    (assessment : (N).BehavioralAssessment) (error : ℝ) : Prop :=
+      ∀ who (site : (N).InformationSite who),
+        ¬ Vegas.FreeAgent setup timeouts leaks bounds (initialDistribution setup) horizon scheduler
+          ((N).agentAt site) →
+        ¬ Vegas.OwingAgent setup timeouts leaks bounds (initialDistribution setup) horizon scheduler
+          ((N).agentAt site) →
+        ∀ {past : List (application setup timeouts leaks).PlayerEntry}
+          {view : (application setup timeouts leaks).PlayerView}, site.1 = some (past, view) →
+        ∀ {event : setup.informationGraph.EventId},
+          view.application.publicView.ownTurn? who = some event →
+        let common := assessment.strategy
+        let certificate :=
+          ((Menu).bounded (initialDistribution setup) horizon scheduler).wellFoundedHistories
+        let stopped := fun final : (E).History => ¬ Clear final.state ∨
+          DecodedState setup timeouts leaks (failureProfile setup.program)
+            (ProtocolState.OwesFailure who setup.program) final.state
+        let payoff := fun final : (E).History => if stopped final then excludedPayoff who else
+          exclusionBase setup timeouts parameter utility excludedPayoff leaks final.state who
+        (∀ law : PMF ((N).Choice who site.1),
+          |localValue (2 * horizon + 1) (fun final => final.state)
+              (exclusionBase setup timeouts parameter utility excludedPayoff leaks)
+                assessment site law -
+            expect (assessment.belief who site) (fun history =>
+              expect ((N).runBehavioralUntil certificate
+                (Profile.update (sig := (N).behavioralSignature) common who
+                  ((common who).withLaw site.1 law)) stopped history.1) payoff)| ≤ error) ∧
+        ∀ law : PMF ((N).Choice who site.1),
+          |localGain (2 * horizon + 1) (fun final => final.state)
+              (exclusionBase setup timeouts parameter utility excludedPayoff leaks)
+                assessment site law -
+            expect (assessment.belief who site) (fun history =>
+              expect ((N).runBehavioralUntil certificate
+                (Profile.update (sig := (N).behavioralSignature) common who
+                  ((common who).withLaw site.1 law)) stopped history.1) payoff -
+                expect ((N).runBehavioralUntil certificate common stopped history.1) payoff)| ≤
+            2 * error
+
+omit [Finite setup.intendedProtocol.History] in
+open Classical in
 /-- On the supplied native assessments, every local law has the same uniform
 vanishing terminal-versus-stopped value error. The gain error is twice this
 value error. All continuations retain the supplied assembled weights. -/
 theorem assembled_terminal_stopped_comparison_bounds
     [∀ who, DecidableEq ((N).InfoState who)]
     (wellFormed : setup.WellFormed)
-    (priors : SequentialPriorCondition setup timeouts leaks bounds horizon scheduler)
     (sequence : ℕ → setup.intendedModel.BehavioralAssessment)
-    (sourceMixed : ∀ n, (sequence n).IsFullyMixed)
     (scale : ℕ → ℝ) (positive : ∀ n, 0 < scale n) (le_one : ∀ n, scale n ≤ 1)
-    (scaleEq : ∀ n, scale n = trembleScale
-      (combinedFloor setup timeouts leaks bounds horizon scheduler (sequence n))
-      (2 * horizon + 2) n)
-    (covers : bounds.CoversOutputValues) (coversInputs : bounds.CoversInputValues)
+    (scaleLimit : Tendsto scale atTop (nhds 0))
+    (covers : bounds.CoversOutputValues)
     (capacity : ∀ who, bindingEventCount setup.informationGraph who < bounds.candidateCount)
     (weights : ℕ → ∀ p, PMF (OnePacketPart setup timeouts leaks bounds (initialDistribution setup)
       horizon scheduler bounds.candidateCount p))
     (targetSequence : ℕ → (N).BehavioralAssessment)
     (assembled : OnePacketAssembled setup timeouts leaks bounds horizon scheduler sequence scale
       positive le_one weights targetSequence)
-    (mixed : ∀ n, (targetSequence n).IsFullyMixed)
-    (bayes : ∀ n, BehavioralAssessment.IsBayesConsistent (N) (targetSequence n)
-      ((Menu).decisionRecall (initialDistribution setup) horizon
-        scheduler).decisionInformationAntichain)
+    (drift : ℕ → ℝ) (driftLimit : Tendsto drift atTop (nhds 0))
+    (irregular : ∀ n, IrregularBeliefBounds setup timeouts leaks bounds horizon scheduler
+      (sequence n) (targetSequence n) (drift n))
     {delay bound : setup.informationGraph.EventId → Nat}
     (opportunity : Opportunity timeouts leaks (initialDistribution setup) horizon scheduler delay)
     (inclusion : ProtectedInclusion timeouts leaks (initialDistribution setup) horizon scheduler
@@ -193,59 +230,17 @@ theorem assembled_terminal_stopped_comparison_bounds
         payoffBound)
     (excludedBounded : ∀ who, |excludedPayoff who| ≤ payoffBound) :
     ∃ error : ℕ → ℝ, Tendsto error atTop (nhds 0) ∧
-      ∀ n who (site : (N).InformationSite who),
-        ¬ Vegas.FreeAgent setup timeouts leaks bounds (initialDistribution setup) horizon scheduler
-          ((N).agentAt site) →
-        ¬ Vegas.OwingAgent setup timeouts leaks bounds (initialDistribution setup) horizon scheduler
-          ((N).agentAt site) →
-        ∀ {past : List (application setup timeouts leaks).PlayerEntry}
-          {view : (application setup timeouts leaks).PlayerView}, site.1 = some (past, view) →
-        ∀ {event : setup.informationGraph.EventId},
-          view.application.publicView.ownTurn? who = some event →
-        let common := (targetSequence n).strategy
-        let certificate :=
-          ((Menu).bounded (initialDistribution setup) horizon scheduler).wellFoundedHistories
-        let stopped := fun final : (E).History => ¬ Clear final.state ∨
-          DecodedState setup timeouts leaks (failureProfile setup.program)
-            (ProtocolState.OwesFailure who setup.program) final.state
-        let payoff := fun final : (E).History => if stopped final then excludedPayoff who else
-          exclusionBase setup timeouts parameter utility excludedPayoff leaks final.state who
-        (∀ law : PMF ((N).Choice who site.1),
-          |localValue (2 * horizon + 1) (fun final => final.state)
-              (exclusionBase setup timeouts parameter utility excludedPayoff leaks)
-                (targetSequence n) site law -
-            expect ((targetSequence n).belief who site) (fun history =>
-              expect ((N).runBehavioralUntil certificate
-                (Profile.update (sig := (N).behavioralSignature) common who
-                  ((common who).withLaw site.1 law)) stopped history.1) payoff)| ≤ error n) ∧
-        ∀ law : PMF ((N).Choice who site.1),
-          |localGain (2 * horizon + 1) (fun final => final.state)
-              (exclusionBase setup timeouts parameter utility excludedPayoff leaks)
-                (targetSequence n) site law -
-            expect ((targetSequence n).belief who site) (fun history =>
-              expect ((N).runBehavioralUntil certificate
-                (Profile.update (sig := (N).behavioralSignature) common who
-                  ((common who).withLaw site.1 law)) stopped history.1) payoff -
-                expect ((N).runBehavioralUntil certificate common stopped history.1) payoff)| ≤
-            2 * error n := by
-  obtain ⟨drift, driftLimit, irregular⟩ := irregular_belief_bounds_of_assembled setup timeouts leaks
-    bounds horizon scheduler wellFormed priors sequence sourceMixed scale positive
-    le_one scaleEq covers coversInputs capacity weights targetSequence assembled mixed bayes
+      ∀ n, TerminalStoppedBounds setup timeouts leaks bounds horizon scheduler parameter
+        utility excludedPayoff (targetSequence n) (error n) := by
   let cost := fun n => (scale n ^ 2 + scale n) * (2 * horizon + 1)
   let error := fun n => 2 * payoffBound * (|drift n| + cost n)
-  have scaleLimit : Tendsto scale atTop (nhds 0) := by
-    have identity : scale = fun n => trembleScale
-        (combinedFloor setup timeouts leaks bounds horizon scheduler (sequence n))
-        (2 * horizon + 2) n := funext scaleEq
-    rw [identity]
-    exact tendsto_trembleScale _
-      (fun n => combinedFloor_pos setup timeouts leaks bounds horizon scheduler (sequence n))
-      (fun n => combinedFloor_le_one setup timeouts leaks bounds horizon scheduler (sequence n))
   have costLimit : Tendsto cost atTop (nhds 0) := by
     simpa [cost] using ((scaleLimit.pow 2).add scaleLimit).mul_const (2 * horizon + 1 : ℝ)
   refine ⟨error, ?_, ?_⟩
   · simpa [error] using (driftLimit.abs.add costLimit).const_mul (2 * payoffBound)
-  intro n who site notFree notOwing past view atSite event turn common certificate stopped payoff
+  intro n
+  unfold TerminalStoppedBounds
+  intro who site notFree notOwing past view atSite event turn common certificate stopped payoff
   let belief := (targetSequence n).belief who site
   let bad := fun history : (N).InformationHistory who site.1 =>
     if RegularTrace setup timeouts leaks bounds horizon scheduler (sequence n) who
