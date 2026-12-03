@@ -6,7 +6,6 @@ public import Vegas.Game.OnePacket.Incentives.CommittedContinuationValue
 public import Vegas.Game.OnePacket.Incentives.CommitDecisionFailure
 public import Vegas.Game.OnePacket.Incentives.CompletionPotential
 public import Vegas.Game.OnePacket.Incentives.CertificateLumping
-public import GameTheoryExtensions.Math.Probability.AffineDecorrelation
 
 @[expose] public section
 
@@ -140,15 +139,6 @@ theorem assembled_committed_value_sub_le
       excludedPayoff (setup.intendedOpeningProfile (sequence n).strategy) who (siteRank (timeouts
         := timeouts) site.1)
         (sourceOfValue setup event outputEq storedValue) history.1
-  let valueOf : setup.ProtocolState → ℝ := fun found => match found with
-    | none => excludedPayoff who
-    | some point => if IntendedReached setup point then
-        expect (ProtocolState.step setup.program point
-            (fun _ => sourceOfValue setup event outputEq storedValue))
-          (sourcePointValue setup parameter utility excludedPayoff
-            (setup.intendedOpeningProfile (sequence n).strategy) who) else excludedPayoff who
-  let result := fun history : (N).InformationHistory who site.1 =>
-    expect ((N).runBehavioralUntil certificate installed stopped history.1) payoff
   let lumping := certificateLumping setup timeouts leaks bounds horizon scheduler sequence scale
     positive le_one covers (by have := capacity who; omega) (le_refl _) weights
     targetSequence assembled n who
@@ -168,32 +158,6 @@ theorem assembled_committed_value_sub_le
     have := (positive n).le
     dsimp only [error]
     positivity
-  have failureUnit : ∀ history, 0 ≤ failure history ∧ failure history ≤ 1 := by
-    intro history
-    exact expect_mem_unit _ _ fun _ => by split <;> norm_num
-  have lumpedUnit : ∀ record, 0 ≤ lumped record ∧ lumped record ≤ 1 := by
-    intro record
-    exact expect_mem_unit _ _ (lumping.failure_unit key)
-  have valueBounded : ∀ found, |valueOf found| ≤ payoffBound := by
-    intro found
-    cases found with
-    | none => exact excludedBounded
-    | some point =>
-        simp only [valueOf]
-        split
-        · exact expect_abs_le_of_bounded boundNonneg
-            (fun _ => expect_abs_le_of_bounded boundNonneg readoutBounded)
-        · exact excludedBounded
-  have valueEq : ∀ history : (N).InformationHistory who site.1,
-      value history = valueOf (nativeDecodedState setup timeouts leaks history.1.state) := by
-    intro history
-    obtain ⟨remaining, execution, current, _, _, ordered⟩ :=
-      ordered_of_site setup timeouts leaks bounds horizon scheduler atSite history
-    unfold value decodedCommitValue
-    rw [current]
-    change _ = valueOf (decodedPoint setup execution.application.config)
-    rw [decodedPoint_eq_of_isPrefix ordered]
-    rfl
   have failureNear : ∀ history ∈ belief.support,
       ForcedState setup timeouts leaks who history.1.state →
       |failure history - lumped
@@ -218,72 +182,57 @@ theorem assembled_committed_value_sub_le
       rfl
     rw [lumpedEq]
     exact near
-  have payoffBounded : ∀ final, |payoff final| ≤ payoffBound := by
-    intro final
-    dsimp only [payoff]
-    split
-    · exact excludedBounded
-    · exact abs_exclusionBase_le setup timeouts parameter utility excludedPayoff leaks
-        final.state who excludedBounded readoutBounded
-  have payoffNear : ∀ history ∈ belief.support,
-      ForcedState setup timeouts leaks who history.1.state →
-      |result history - (excludedPayoff who +
-        (1 - failure history) * (value history - excludedPayoff who))| ≤ error := by
-    intro history _supported forced
-    obtain ⟨remaining, execution, current, recallEq, observeEq, ordered⟩ :=
-      ordered_of_site setup timeouts leaks bounds horizon scheduler atSite history
-    have actualAt : site.1 = some (execution.logs who,
-        execution.observe (application setup timeouts leaks) who) := by
-      simpa only [recallEq, observeEq] using atSite
-    obtain ⟨point, decoded, intendedPoint, reachedPoint⟩ :=
-      intendedReached_of_forced_debtFree (timeouts := timeouts) wellFormed site debtFree history
-        current ordered forced
-    have member : response ∈ bounds.onePacketActions timeouts leaks who
-        (execution.logs who) (execution.observe (application setup timeouts leaks) who) := by
-      obtain ⟨other, chosen, member⟩ := choice_response setup timeouts leaks bounds horizon
-        scheduler site actualAt choice
-      cases Option.some.inj (selected.symm.trans chosen)
-      exact member
-    have pendingAt := pending
-    rw [actualAt] at pendingAt
-    have rawTrace := ((Menu).toRawTrace (initialDistribution setup) horizon scheduler
-      (current ▸ history.1.trace))
-    have decided := decidedEvent_eq_of_pending setup timeouts leaks horizon scheduler
-      pendingAt
-      rawTrace rfl (by simpa only [recallEq, observeEq, atSite] using siteKey)
-    have near := assembled_commitment_value_affine setup timeouts leaks
-      bounds horizon scheduler
-      wellFormed covers capacity sequence scale positive le_one weights targetSequence assembled
-      n opportunity inclusion
-      timely completes site choice response selected history current actualAt member material
-      sends event packet pending key decided outputEq codeEq
-      (by simpa only [observeEq] using after) ordered decoded intendedPoint offered parameter
-      utility excludedPayoff boundNonneg readoutBounded excludedBounded
-    have valueHere : value history = expect (ProtocolState.step setup.program point
-        (fun _ => sourceOfValue setup event outputEq storedValue))
-        (sourcePointValue setup parameter utility excludedPayoff
-          (setup.intendedOpeningProfile (sequence n).strategy) who) := by
-      dsimp only [value, decodedCommitValue]
-      rw [current]
-      simp only [decoded, reachedPoint, ↓reduceIte]
-    rw [← valueHere] at near
-    exact near
-  have affine := abs_expect_affine_sub_le_of_decorrelated_on belief
-    (fun history => operationalRecord setup timeouts leaks bounds horizon scheduler history.1.trace)
-    (fun history => nativeDecodedState setup timeouts leaks history.1.state) decorrelated
-    failure result value lumped valueOf (excludedPayoff who)
-    (fun history => ForcedState setup timeouts leaks who history.1.state) unforcedMass
-    failureUnit lumpedUnit valueBounded valueEq excludedBounded
-    (fun _ => expect_abs_le_of_bounded boundNonneg payoffBounded)
-    pathNonneg errorNonneg failureNear payoffNear
-  have failureEq : localFailure (2 * horizon + 1) target site
-      {final | DecisionFailed (timeouts := timeouts) key final.state} law = expect belief failure :=
-        by
-    unfold localFailure
-    rw [expect_localRun]
-    rfl
-  rw [failureEq]
-  exact affine
-
+  let pointValue := fun point => expect
+    (ProtocolState.step setup.program point
+      (fun _ => sourceOfValue setup event outputEq storedValue))
+    (sourcePointValue setup parameter utility excludedPayoff
+      (setup.intendedOpeningProfile (sequence n).strategy) who)
+  apply posterior_stopped_value_affine setup timeouts leaks bounds horizon scheduler
+    site target law atSite key unforcedMass decorrelated parameter utility excludedPayoff
+    boundNonneg readoutBounded excludedBounded pointValue
+    (fun _ => expect_abs_le_of_bounded boundNonneg
+      (fun _ => expect_abs_le_of_bounded boundNonneg readoutBounded)) lumped
+    (fun _ => expect_mem_unit _ _ (lumping.failure_unit key)) errorNonneg pathNonneg failureNear
+  intro history _supported forced
+  obtain ⟨remaining, execution, current, recallEq, observeEq, ordered⟩ :=
+    ordered_of_site setup timeouts leaks bounds horizon scheduler atSite history
+  have actualAt : site.1 = some (execution.logs who,
+      execution.observe (application setup timeouts leaks) who) := by
+    simpa only [recallEq, observeEq] using atSite
+  obtain ⟨point, decoded, intendedPoint, reachedPoint⟩ :=
+    intendedReached_of_forced_debtFree (timeouts := timeouts) wellFormed site debtFree history
+      current ordered forced
+  have member : response ∈ bounds.onePacketActions timeouts leaks who
+      (execution.logs who) (execution.observe (application setup timeouts leaks) who) := by
+    obtain ⟨other, chosen, member⟩ := choice_response setup timeouts leaks bounds horizon
+      scheduler site actualAt choice
+    cases Option.some.inj (selected.symm.trans chosen)
+    exact member
+  have pendingAt := pending
+  rw [actualAt] at pendingAt
+  have rawTrace := ((Menu).toRawTrace (initialDistribution setup) horizon scheduler
+    (current ▸ history.1.trace))
+  have decided := decidedEvent_eq_of_pending setup timeouts leaks horizon scheduler
+    pendingAt
+    rawTrace rfl (by simpa only [recallEq, observeEq, atSite] using siteKey)
+  have near := assembled_commitment_value_affine setup timeouts leaks
+    bounds horizon scheduler
+    wellFormed covers capacity sequence scale positive le_one weights targetSequence assembled
+    n opportunity inclusion
+    timely completes site choice response selected history current actualAt member material
+    sends event packet pending key decided outputEq codeEq
+    (by simpa only [observeEq] using after) ordered decoded intendedPoint offered parameter
+    utility excludedPayoff boundNonneg readoutBounded excludedBounded
+  have valueHere : value history = expect (ProtocolState.step setup.program point
+      (fun _ => sourceOfValue setup event outputEq storedValue))
+      (sourcePointValue setup parameter utility excludedPayoff
+        (setup.intendedOpeningProfile (sequence n).strategy) who) := by
+    dsimp only [value, decodedCommitValue]
+    rw [current]
+    simp only [decoded, reachedPoint, ↓reduceIte]
+  change |expect ((N).runBehavioralUntil certificate installed stopped history.1) payoff -
+      (excludedPayoff who + (1 - failure history) * (value history - excludedPayoff who))| ≤ error
+  rw [valueHere]
+  exact near
 
 end Vegas

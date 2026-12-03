@@ -8,12 +8,8 @@ public import Vegas.Pending.ReactiveOpeningConformance
 
 /-! # Public guard checks for transmitted openings
 
-An audit can evaluate disclosure guards from the claimed opening and the
-authenticated public store at transmission. It needs neither the hidden
-binding nor the source strategy. Acceptance plus certified format and these
-public checks identifies exactly a successful compiled disclosure. Authentic
-openings whose deferred guards fail are observable departures, even when the
-application accepts the call and records publication failure.
+Deferred disclosure checks give the same verdict on a full store and on its
+public projection (`Vegas.EventGraph.GuardCheck.allAccepted?_publicStore`).
 -/
 
 noncomputable section
@@ -34,12 +30,3 @@ theorem GuardCheck.allAccepted?_publicStore {payload : L.Ty}
       simp only [GuardCheck.allAccepted?, check.eval?_publicStore store proposal, ih]
 
 end Vegas.EventGraph
-
-namespace Vegas.EventGraphRuntime
-
-open Interaction EventGraph
-
-variable {Player : Type} [DecidableEq Player]
-  {L : IExpr} [IExpr.ResultTypes L] {graph : Vegas.EventGraph Player L}
-
-end Vegas.EventGraphRuntime

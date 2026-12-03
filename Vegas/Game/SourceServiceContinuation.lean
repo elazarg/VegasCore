@@ -207,11 +207,3 @@ theorem SourceResidual.intendedHistory_of_legal_step
   exact ⟨history.extend legal wholeSelected, rfl⟩
 
 end Vegas
-
-namespace Vegas
-
-open SourceProgram GameTheory.Math.Probability
-
-variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
-
-end Vegas

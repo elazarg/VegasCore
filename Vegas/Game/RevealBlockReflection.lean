@@ -6,13 +6,13 @@ public import Vegas.Game.RevealBlockEndpoint
 
 @[expose] public section
 
-/-! # Reading the start of a block from its end
+/-! # Flat reveal blocks and their starting configurations
 
-At the end of a block of concurrent reveals, the deviator's normalized view
-determines its view at the start of the block and the output every honest
-reveal pending at the start would publish if opened. A block is flat: every
-predecessor of a block event precedes the block, so every block event pending
-at the start is ready, and concurrently ready events have distinct owners.
+In a flat block, every predecessor of a block event occurs before the block.
+Once all earlier events have completed, every pending block event is ready.
+The block-start invariant records earlier completions, failure outputs at
+block events, and silent completions for defaulted owners. An unfinished
+block start is inside the block.
 -/
 
 noncomputable section

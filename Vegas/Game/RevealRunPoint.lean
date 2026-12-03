@@ -12,14 +12,12 @@ public import Vegas.Game.RevealPhaseBoundary
 
 /-! # Points inside a run of reveals
 
-A point of a run of reveals from `start` to `finish` with bar `bar`: the
-execution is reached by complete rounds within the horizon, earlier events
-have completed, it lies inside the run, honest submissions are accepted, the
-deviator's reveals of the run before `bar` have completed, and from `bar` on its
-reveals are pending while it is active and recorded silently. A phase boundary
-at the start of a run is a point with bar `start`; the end of a step to the
-deviator's next reveal `target` is a point with bar `target + 1`; and the end of
-the last step is the phase boundary at `finish`.
+A run point records a supported execution within the round horizon, with
+earlier events completed and honest block submissions accepted. The focal
+player's reveals before the bar have completed. From the bar onward they
+remain pending while the player is active, and any completion is silent.
+A phase boundary at the start of a run gives a run point with the bar at the
+start.
 -/
 
 noncomputable section

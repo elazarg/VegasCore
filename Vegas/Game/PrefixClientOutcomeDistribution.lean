@@ -181,55 +181,6 @@ theorem effective_publication_block_outcomeDistribution
     origin supported bounded final reached
   exact ⟨done, law⟩
 
-omit [DecidableEq Player] in
-private theorem exists_binding_interval {graph : Vegas.EventGraph Player L}
-    (start : graph.EventId) (privateOutput : ¬ (graph.outputLayout start).IsPublic) :
-    ∃ finish, start.val < finish ∧ finish ≤ graph.order.eventCount ∧
-      (∀ event : graph.EventId, start.val ≤ event.val → event.val < finish →
-        ∃ owner payload, graph.outputLayout event = .binding owner payload) ∧
-      ∀ event : graph.EventId, event.val = finish → (graph.outputLayout event).IsPublic := by
-  classical
-  let Ending := fun finish : Nat => start.val < finish ∧ (graph.order.eventCount ≤ finish ∨
-      ∃ event : graph.EventId, event.val = finish ∧ (graph.outputLayout event).IsPublic)
-  have existsEnd : ∃ finish, Ending finish := ⟨graph.order.eventCount, start.isLt, Or.inl le_rfl⟩
-  obtain ⟨finish, ⟨after, ending⟩, minimal⟩ : ∃ finish, Ending finish ∧
-      ∀ smaller < finish, ¬ Ending smaller :=
-    ⟨Nat.find existsEnd, Nat.find_spec existsEnd, fun _ below => Nat.find_min existsEnd below⟩
-  have inside (smaller : Nat) (below : smaller < finish) (beyond : start.val < smaller) :
-      smaller < graph.order.eventCount ∧ ∀ event : graph.EventId, event.val = smaller →
-        ¬ (graph.outputLayout event).IsPublic := by
-    have notEnd := minimal smaller below
-    simp only [Ending, not_and, not_or, not_exists, not_le] at notEnd
-    obtain ⟨small, everyPrivate⟩ := notEnd beyond
-    exact ⟨small, fun event same => by simpa using everyPrivate event same⟩
-  have bounded : finish ≤ graph.order.eventCount := by
-    rcases ending with large | ⟨event, same, _⟩
-    · by_contra above
-      push Not at above
-      obtain ⟨small, _⟩ := inside graph.order.eventCount above start.isLt
-      omega
-    · have := event.isLt
-      omega
-  refine ⟨finish, after, bounded, ?_, ?_⟩
-  · intro event lower upper
-    have hidden : ¬ (graph.outputLayout event).IsPublic := by
-      rcases Nat.lt_or_ge start.val event.val with beyond | atStart
-      · exact (inside event.val upper beyond).2 event rfl
-      · have same : event = start := Fin.ext (le_antisymm atStart lower)
-        rwa [same]
-    cases actor : graph.actor? event with
-    | none => exact (hidden (EventCode.output_public_of_actor_none (graph.nodes event) actor)).elim
-    | some owner =>
-        obtain ⟨payload, binding⟩ :=
-          (EventCode.output_public_or_binding_of_actor (graph.nodes event) owner actor).resolve_left
-            hidden
-        exact ⟨owner, payload, binding⟩
-  · intro event same
-    rcases ending with large | ⟨other, otherSame, publicOutput⟩
-    · exact (Nat.not_lt.mpr large (same ▸ event.isLt)).elim
-    · have equal : event = other := Fin.ext (same.trans otherSame.symm)
-      rwa [equal]
-
 private theorem continuation_pure_of_bind {α β : Type*} (law : PMF α) (next : α → PMF β)
     (point : β) (same : law.bind next = PMF.pure point) (value : α)
     (selected : value ∈ law.support) : next value = PMF.pure point := by
@@ -387,7 +338,7 @@ private theorem honest_phase_outcomeDistribution
         (fun _ _ => rfl) solitary leading publication origin ready boundary.supported
           (boundary.untouched event le_rfl) budget
     · obtain ⟨finish, later, bounded, bindings, barrier⟩ :=
-        exists_binding_interval event publicOutput
+        exists_binding_interval_from_nonpublic event publicOutput
       change rank < finish at later
       change (∀ query : G.EventId, rank ≤ query.val → query.val < finish →
         ∃ owner payload, G.outputLayout query = .binding owner payload) at bindings

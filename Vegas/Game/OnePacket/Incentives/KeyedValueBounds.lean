@@ -6,7 +6,6 @@ public import Vegas.Game.OnePacket.Incentives.KeyedFailure
 public import Vegas.Game.OnePacket.Incentives.LateUniform
 public import Vegas.Game.OnePacket.Incentives.PendingValueAffine
 public import Vegas.Game.OnePacket.Incentives.CompletionPotential
-public import GameTheoryExtensions.Math.Probability.AffineDecorrelation
 
 @[expose] public section
 
@@ -36,189 +35,6 @@ local notation "Clear" => ReactiveApplication.stateInvariant
   (app := application setup timeouts leaks)
     (fun native : EventGraphRuntime.State setup.informationGraph =>
       EventGraph.Config.defaulted (EventGraphRuntime.State.config native) = ∅)
-
-open Classical in
-/-- The same native comparison posterior factors the pending-event failure and
-source continuation value, given the concrete forced-history affine estimate. -/
-private theorem keyed_value_sub_le_of_pending
-    [(application setup timeouts leaks).FiniteNature (initialDistribution setup) scheduler]
-    [∀ who, DecidableEq ((N).InfoState who)]
-    (covers : bounds.CoversOutputValues)
-    (capacity : ∀ player, bindingEventCount setup.informationGraph player < bounds.candidateCount)
-    (sequence : ℕ → setup.intendedModel.BehavioralAssessment)
-    (scale : ℕ → ℝ) (positive : ∀ n, 0 < scale n) (le_one : ∀ n, scale n ≤ 1)
-    (weights : ℕ → ∀ p, PMF (OnePacketPart setup timeouts leaks bounds (initialDistribution setup)
-      horizon scheduler bounds.candidateCount p))
-    (targetSequence : ℕ → (N).BehavioralAssessment)
-    (assembled : OnePacketAssembled setup timeouts leaks bounds horizon scheduler sequence scale
-      positive le_one weights targetSequence) (n
-        : ℕ)
-    {who : Player} (site : (N).InformationSite who)
-    (late : LateDelivery setup timeouts leaks who site.1)
-    (debtFree : SiteDebtFree setup timeouts leaks bounds horizon scheduler site)
-    {key : LateKey setup timeouts leaks} (siteKey : lateKey setup timeouts leaks who site.1 = some
-      key)
-    {past : List (application setup timeouts leaks).PlayerEntry}
-    {view : (application setup timeouts leaks).PlayerView} (atSite : site.1 = some (past, view))
-    {unforced gamma : ℝ}
-    (unforcedMass : expect ((targetSequence n).belief who site) (fun history =>
-        if ForcedState setup timeouts leaks who history.1.state then (0 : ℝ) else 1) ≤ unforced)
-    (decorrelated : BeliefDecorrelated ((targetSequence n).belief who site)
-      (fun history => operationalRecord setup timeouts leaks bounds horizon scheduler
-        history.1.trace)
-      (fun history => nativeDecodedState setup timeouts leaks history.1.state) gamma)
-    (option : LateOption bounds.candidateCount)
-    {Parameter : Type} (parameter : State L setup.context → Parameter)
-    (utility : Parameter × PublicOutcome setup.program → Player → ℝ)
-    (excludedPayoff : Player → ℝ) {payoffBound : ℝ} (boundNonneg : 0 ≤ payoffBound)
-    (readoutBounded : ∀ readout,
-      |exclusionReadoutUtility setup parameter utility excludedPayoff readout who| ≤ payoffBound)
-    (excludedBounded : |excludedPayoff who| ≤ payoffBound)
-    (boundaryError : ℝ) (boundaryErrorNonneg : 0 ≤ boundaryError) :
-    let target := targetSequence n
-    let common := target.strategy
-    let certificate := ((Menu).bounded (initialDistribution setup) horizon
-      scheduler).wellFoundedHistories
-    let law := onePacketLate setup timeouts leaks bounds horizon scheduler sequence scale
-      positive
-      le_one n ((N).agentAt site) option
-    let installed := Profile.update (sig := (N).behavioralSignature) common who
-      ((common who).withLaw site.1 law)
-    let stopped := fun final : (NP).History => ¬ Clear final.state ∨
-      DecodedState setup timeouts leaks (failureProfile setup.program)
-        (ProtocolState.OwesFailure who setup.program) final.state
-    let payoff := fun final : (NP).History => if stopped final then excludedPayoff who else
-      exclusionBase setup timeouts parameter utility excludedPayoff leaks final.state who
-    let error := boundaryError *
-      (2 * horizon + 1) +
-      (2 * (scale n ^ 3 + (2 * horizon + 1 : ℕ) * (scale n ^ 3 + scale n ^ 3)) *
-        (2 * horizon + 1) + scale n ^ 3 * (2 * horizon + 1)) * (2 * payoffBound) +
-      2 * payoffBound * (scale n ^ 3 * (2 * horizon + 1))
-    (∀ history : (N).InformationHistory who site.1,
-      ForcedState setup timeouts leaks who history.1.state →
-      let failure := expect (localHistoryRun (2 * horizon + 1) target site law history)
-        (fun final => if DecisionFailed (timeouts := timeouts) key final.state then (1 : ℝ) else 0)
-      let value := decodedPointValue setup timeouts leaks bounds horizon scheduler
-        parameter utility
-        excludedPayoff (setup.intendedOpeningProfile (sequence n).strategy) who (siteRank (timeouts
-          := timeouts) site.1)
-        history.1
-      |expect ((N).runBehavioralUntil certificate installed stopped history.1) payoff -
-        ((1 - failure) * value + failure * excludedPayoff who)| ≤ error) →
-    |expect (target.belief who site) (fun history =>
-        expect ((N).runBehavioralUntil certificate installed stopped history.1) payoff) -
-      (excludedPayoff who +
-        (1 - localFailure (2 * horizon + 1) target site
-          {final | DecisionFailed (timeouts := timeouts) key final.state} law) *
-          (siteValue setup timeouts leaks bounds horizon scheduler parameter utility
-            excludedPayoff
-            target (setup.intendedOpeningProfile (sequence n).strategy) site - excludedPayoff
-              who))| ≤
-      error + 2 * payoffBound * unforced +
-      4 * payoffBound * ((2 * horizon + 1 : ℕ) * (scale n ^ 3 + scale n ^ 3) + unforced) +
-      4 * payoffBound * gamma := by
-  intro target common certificate law installed stopped payoff error pendingAffine
-  let belief := target.belief who site
-  let failure := fun history : (N).InformationHistory who site.1 =>
-    expect (localHistoryRun (2 * horizon + 1) target site law history)
-      (fun final => if DecisionFailed (timeouts := timeouts) key final.state then (1 : ℝ) else 0)
-  let value := fun history : (N).InformationHistory who site.1 =>
-    decodedPointValue setup timeouts leaks bounds horizon scheduler parameter utility
-      excludedPayoff
-      (setup.intendedOpeningProfile (sequence n).strategy) who (siteRank (timeouts := timeouts)
-        site.1) history.1
-  let valueOf : setup.ProtocolState → ℝ := fun found => match found with
-    | none => excludedPayoff who
-    | some point => if IntendedReached setup point then
-        sourcePointValue setup parameter utility excludedPayoff
-          (setup.intendedOpeningProfile (sequence n).strategy) who point else excludedPayoff who
-  let result := fun history : (N).InformationHistory who site.1 =>
-    expect ((N).runBehavioralUntil certificate installed stopped history.1) payoff
-  let lumping := certificateLumping setup timeouts leaks bounds horizon scheduler sequence scale
-    positive le_one covers (by have := capacity who; omega) (le_refl _) weights
-    targetSequence assembled n who
-  let lumped := lumpedFailure setup timeouts leaks bounds horizon scheduler lumping
-    (2 * horizon + 1) key option
-  let pathError : ℝ := (2 * horizon + 1 : ℕ) * (scale n ^ 3 + scale n ^ 3)
-  have pathNonneg : 0 ≤ pathError := by
-    have := (positive n).le
-    dsimp only [pathError]
-    positivity
-  have errorNonneg : 0 ≤ error := by
-    have := boundaryErrorNonneg
-    have := (positive n).le
-    dsimp only [error]
-    positivity
-  have failureUnit : ∀ history, 0 ≤ failure history ∧ failure history ≤ 1 := by
-    intro history
-    exact expect_mem_unit _ _ fun _ => by split <;> norm_num
-  have lumpedUnit : ∀ record, 0 ≤ lumped record ∧ lumped record ≤ 1 := by
-    intro record
-    exact expect_mem_unit _ _ (lumping.failure_unit key)
-  have valueBounded : ∀ found, |valueOf found| ≤ payoffBound := by
-    intro found
-    cases found with
-    | none => exact excludedBounded
-    | some point =>
-        simp only [valueOf]
-        split
-        · exact expect_abs_le_of_bounded boundNonneg readoutBounded
-        · exact excludedBounded
-  have valueEq : ∀ history : (N).InformationHistory who site.1,
-      value history = valueOf (nativeDecodedState setup timeouts leaks history.1.state) := by
-    intro history
-    obtain ⟨remaining, execution, current, _, _, ordered⟩ :=
-      ordered_of_site setup timeouts leaks bounds horizon scheduler atSite history
-    unfold value decodedPointValue
-    rw [current]
-    change _ = valueOf (decodedPoint setup execution.application.config)
-    rw [decodedPoint_eq_of_isPrefix ordered]
-    rfl
-  have failureNear : ∀ history ∈ belief.support,
-      ForcedState setup timeouts leaks who history.1.state →
-      |failure history - lumped
-        (operationalRecord setup timeouts leaks bounds horizon scheduler history.1.trace)| ≤
-        pathError := by
-    intro history supported forced
-    have near := lumping.pathwise (2 * horizon + 1) site ⟨Or.inl late,
-      debtFree⟩ key siteKey
-      option history supported forced
-    simpa only [failure, localHistoryRun, lumped, pathError, target, law,
-      InformationModel.truncatedRunner, lumpedFailure ] using near
-  have payoffBounded : ∀ final, |payoff final| ≤ payoffBound := by
-    intro final
-    dsimp only [payoff]
-    split
-    · exact excludedBounded
-    · exact abs_exclusionBase_le setup timeouts parameter utility excludedPayoff leaks
-        final.state who excludedBounded readoutBounded
-  have payoffNear : ∀ history ∈ belief.support,
-      ForcedState setup timeouts leaks who history.1.state →
-      |result history - (excludedPayoff who +
-        (1 - failure history) * (value history - excludedPayoff who))| ≤ error := by
-    intro history _supported forced
-    have near := pendingAffine history forced
-    have centered : (excludedPayoff who +
-        (1 - failure history) * (value history - excludedPayoff who)) =
-        (1 - failure history) * value history + failure history * excludedPayoff who := by ring
-    rw [centered]
-    exact near
-  have affine := abs_expect_affine_sub_le_of_decorrelated_on belief
-    (fun history => operationalRecord setup timeouts leaks bounds horizon scheduler history.1.trace)
-    (fun history => nativeDecodedState setup timeouts leaks history.1.state) decorrelated
-    failure result value lumped valueOf (excludedPayoff who)
-    (fun history => ForcedState setup timeouts leaks who history.1.state) unforcedMass
-    failureUnit lumpedUnit valueBounded valueEq excludedBounded
-    (fun _ => expect_abs_le_of_bounded boundNonneg payoffBounded)
-    pathNonneg errorNonneg failureNear payoffNear
-  have failureEq : localFailure (2 * horizon + 1) target site
-      {final | DecisionFailed (timeouts := timeouts) key final.state} law = expect belief failure :=
-        by
-    unfold localFailure
-    rw [expect_localRun]
-    rfl
-  rw [failureEq]
-  exact affine
 
 open Classical in
 theorem assembled_keyed_value_sub_le
@@ -307,22 +123,50 @@ theorem assembled_keyed_value_sub_le
       error + 2 * payoffBound * unforced +
       4 * payoffBound * ((2 * horizon + 1 : ℕ) * (scale n ^ 3 + scale n ^ 3) + unforced) +
       4 * payoffBound * gamma := by
-  apply keyed_value_sub_le_of_pending setup timeouts leaks bounds horizon
-    scheduler covers
-    capacity sequence scale positive le_one weights targetSequence assembled n site late debtFree
-    siteKey atSite
-    unforcedMass decorrelated option parameter utility excludedPayoff boundNonneg readoutBounded
-    excludedBounded
-    (2 * payoffBound * (1 - slotRetention (scale n))) (by
-      have retention := slotRetention_le_one (positive n).le (le_one n)
-      positivity)
-  intro history forced
-  exact OnePacketComparison.assembled_pending_value_affine setup timeouts leaks bounds horizon
-    scheduler wellFormed
-    covers capacity sequence scale positive le_one weights targetSequence assembled n opportunity
-    inclusion timely completes
-    site (Or.inl late) debtFree siteKey pending atSite _ history forced (Or.inl ⟨option, rfl⟩)
-    parameter utility excludedPayoff boundNonneg readoutBounded excludedBounded
+  intro target common certificate law installed stopped payoff error
+  let lumping := certificateLumping setup timeouts leaks bounds horizon scheduler sequence scale
+    positive le_one covers (by have := capacity who; omega) (le_refl _) weights
+    targetSequence assembled n who
+  let lumped := lumpedFailure setup timeouts leaks bounds horizon scheduler lumping
+    (2 * horizon + 1) key option
+  let pathError : ℝ := (2 * horizon + 1 : ℕ) * (scale n ^ 3 + scale n ^ 3)
+  have pathNonneg : 0 ≤ pathError := by
+    have := (positive n).le
+    dsimp only [pathError]
+    positivity
+  have errorNonneg : 0 ≤ error := by
+    have retention := slotRetention_le_one (positive n).le (le_one n)
+    have := (positive n).le
+    dsimp only [error]
+    positivity
+  let value := sourcePointValue setup parameter utility excludedPayoff
+    (setup.intendedOpeningProfile (sequence n).strategy) who
+  apply posterior_stopped_value_affine setup timeouts leaks bounds horizon scheduler
+    site target law atSite key unforcedMass decorrelated parameter utility excludedPayoff
+    boundNonneg readoutBounded excludedBounded value
+    (fun _ => expect_abs_le_of_bounded boundNonneg readoutBounded) lumped
+    (fun _ => expect_mem_unit _ _ (lumping.failure_unit key)) errorNonneg pathNonneg
+  · intro history supported forced
+    have near := lumping.pathwise (2 * horizon + 1) site ⟨Or.inl late, debtFree⟩ key siteKey
+      option history supported forced
+    simpa only [localHistoryRun, lumped, pathError, target, law,
+      InformationModel.truncatedRunner, lumpedFailure] using near
+  · intro history _supported forced
+    have near := OnePacketComparison.assembled_pending_value_affine setup timeouts leaks bounds
+      horizon scheduler wellFormed covers capacity sequence scale positive le_one weights
+      targetSequence assembled n opportunity inclusion timely completes site (Or.inl late)
+      debtFree siteKey pending atSite law history forced (Or.inl ⟨option, rfl⟩)
+      parameter utility excludedPayoff boundNonneg readoutBounded excludedBounded
+    let failure := expect (localHistoryRun (2 * horizon + 1) target site law history)
+      (fun final => if DecisionFailed (timeouts := timeouts) key final.state then (1 : ℝ) else 0)
+    let continuation := decodedPointValue setup timeouts leaks bounds horizon scheduler
+      parameter utility excludedPayoff (setup.intendedOpeningProfile (sequence n).strategy)
+      who (siteRank (timeouts := timeouts) site.1) history.1
+    change |expect ((N).runBehavioralUntil certificate installed stopped history.1) payoff -
+      (excludedPayoff who + (1 - failure) * (continuation - excludedPayoff who))| ≤ error
+    rw [show excludedPayoff who + (1 - failure) * (continuation - excludedPayoff who) =
+      (1 - failure) * continuation + failure * excludedPayoff who by ring]
+    exact near
 
 open Classical in
 /-- The original common posterior has a uniformly vanishing affine keyed-value error. -/

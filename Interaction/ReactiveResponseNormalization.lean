@@ -101,8 +101,6 @@ theorem menu_mem_iff_of_closed (raw : app.ResponseMenu) (who : Principal)
   · rintro ⟨member, fixed⟩
     exact (normal.menu_mem raw who past view response).mpr ⟨response, member, fixed⟩
 
-variable [DecidableEq Principal]
-
 end SubmissionNormalization
 
 namespace ResponseMenu

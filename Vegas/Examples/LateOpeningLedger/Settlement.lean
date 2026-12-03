@@ -8,7 +8,11 @@ public import Interaction.ReactiveRoundCongruence
 
 @[expose] public section
 
-/-! # Two attainable settlements following the same omitted opening -/
+/-! # The receiver's native binding and opening policy
+
+After expiry the policy binds a selected answer and publishes it at the next
+callback. It is admissible at every raw callback history.
+-/
 
 noncomputable section
 namespace Vegas.Examples.LateOpeningLedger

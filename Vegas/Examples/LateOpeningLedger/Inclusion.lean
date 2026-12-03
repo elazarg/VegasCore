@@ -6,7 +6,11 @@ public import Vegas.Examples.LateOpeningLedger.Paths
 
 @[expose] public section
 
-/-! # Native late inclusion, expiry and remembered disclosure -/
+/-! # The native late-opening inclusion lottery
+
+The accepting branch publishes the initialized bit before its deadline.
+The other branch records a wait, leaving the opening pending.
+-/
 
 noncomputable section
 namespace Vegas.Examples.LateOpeningLedger

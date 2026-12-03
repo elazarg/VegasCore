@@ -102,10 +102,3 @@ theorem EventCode.resolveOutput?_playerStore {owner : Player} {payload : L.Ty}
   rw [GuardCheck.allAccepted?_playerStore]
 
 end Vegas.EventGraph
-
-namespace Vegas.EventGraph.EventCode
-
-variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
-  {graph : Vegas.EventGraph Player L}
-
-end Vegas.EventGraph.EventCode

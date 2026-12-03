@@ -24,14 +24,6 @@ namespace Vegas
 
 open SourceProgram
 
-variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
-
-end Vegas
-
-namespace Vegas
-
-open SourceProgram
-
 open GameTheory.Math.Probability Interaction EventGraphRuntime
 
 variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]

@@ -12,14 +12,11 @@ public import Vegas.Pending.CanonicalOutcomePublication
 
 @[expose] public section
 
-/-! # Honest publications never expire
+/-! # Canonical opening at an owned turn
 
-A first-turn client of a reference that opens every publication sends a fresh
-opening at its first turn at each ready publication whose binding holds a
-value. Before that turn the reaction contract keeps the event
-inside its protected window; after it, protected inclusion settles the call
-before the deadline. So an honest owner's ready publication is always within its
-deadline at a scheduler boundary when the event is its actor's unique ready turn.
+A publication whose binding holds a value has an effective opening action.
+At a legal native control whose public view shows the owner’s turn for that
+publication, the canonical decision for the effective opening transmits a packet.
 -/
 
 noncomputable section

@@ -316,14 +316,4 @@ def completionValue (profile : BehavioralProfile setup.program) (rank : Nat)
 
 end Success
 
-section Transport
-
-variable [Fintype Player] (bounds : MessageBounds setup.informationGraph) {horizon : Nat}
-  {scheduler : (application setup timeouts leaks).Scheduler}
-  {Parameter : Type} (parameter : State L setup.context → Parameter)
-  (utility : Parameter × PublicOutcome setup.program → Player → ℝ)
-  (excludedPayoff : Player → ℝ)
-
-end Transport
-
 end Vegas

@@ -350,12 +350,6 @@ structure InformationDiscipline (schema : graph.LogicalSchema) : Prop where
     graph.actor? earlier = some who → graph.actor? later = some who →
       earlier ∈ graph.order.predecessors later
 
-variable {graph} {schema : graph.LogicalSchema}
-
-namespace InformationDiscipline
-
-end InformationDiscipline
-
 end EventGraph
 
 end Vegas

@@ -11,16 +11,10 @@ public import GameTheoryExtensions.Math.Probability.Expectation
 
 @[expose] public section
 
-/-! # Passive observation by a watcher
+/-! # Persistence of receipt evidence
 
-A watcher is activated, samples pending packets with the passive observation
-rule, and transmits nothing. What it observes stays in its private knowledge;
-it reaches settlement as the watcher's report, which carries the signed packets
-themselves. The service includes nothing on the watcher's behalf.
-
-An observed packet stays observed under every later response and command, so a
-sampling bound at one activation is a lower bound on the packet being in the
-watcher's report at every later state.
+Once an execution contains a receipt, every subsequent response and
+every supported environment step preserve it.
 -/
 
 noncomputable section

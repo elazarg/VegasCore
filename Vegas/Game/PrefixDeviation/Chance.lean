@@ -5,7 +5,7 @@ module
 public import GameTheoryExtensions.Math.Probability.JointSupport
 public import GameTheory.Math.Probability.ConditionalObservation
 public import Vegas.EventGraph.SequentialDistribution
-public import Vegas.Game.SampleReadout
+public import Vegas.Game.RevealService
 public import Vegas.Game.GraphForfeit
 public import Vegas.Game.IntendedPrefixContinuation
 public import Vegas.Game.PrefixDeviation.Boundary
@@ -15,9 +15,43 @@ public import Vegas.Game.SourceStateKernel
 
 @[expose] public section
 
-/-! # Chance and terminal continuation bounds -/
+/-! # Chance and terminal continuation bounds
+
+The chance case reads the sampled value from the graph output and from
+the corresponding field visible in native traffic.
+-/
 
 noncomputable section
+
+namespace Vegas
+
+open SourceProgram EventGraph Interaction EventGraphRuntime
+
+variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
+
+def sampledValue {compiled : Vegas.EventGraph Player L}
+    (event : compiled.EventId) {payload : L.Ty}
+    (outputEq : compiled.outputLayout event = .publicData payload)
+    (config : compiled.Config) : L.Val payload :=
+  ((config.outputs event).map (cast (congrArg EventField.Value outputEq))).getD
+    (L.someValue payload)
+
+def sampledTrafficValue
+    (setup : Setup (Player := Player) (L := L)) {deps : setup.dataflowGraph.Dependencies}
+    {duration : (serviceGraph setup deps).EventId → Nat}
+    (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket (serviceGraph setup deps)))
+    (event : (serviceGraph setup deps).EventId) {payload : L.Ty}
+    (outputEq : (serviceGraph setup deps).outputLayout event = .publicData payload)
+    (traffic : MessageNetwork Player (serviceApplication setup deps duration leaks).Payload ×
+      List (MessageId Player × Bool) ×
+      List (serviceApplication setup deps duration leaks).EnvironmentEntry ×
+      List (serviceApplication setup deps duration leaks).PlayerEntry ×
+      PlayerView (serviceGraph setup deps) × PublicView (serviceGraph setup deps)) :
+    L.Val payload :=
+  ((traffic.2.2.2.2.2.observation.store (.inr event)).map
+    (cast (congrArg EventField.Value outputEq))).getD (L.someValue payload)
+
+end Vegas
 
 namespace Vegas
 

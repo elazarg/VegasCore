@@ -254,7 +254,9 @@ section SolitaryWaiting
 open EventGraph
 variable {timeouts leaks}
 
-private theorem pending_waiting_call_rejected
+/-- Every pending packet is rejected when the only ready event has no pending
+packet addressed to it by its owner. -/
+theorem pending_call_rejected_of_solitary
     (timeouts : EventTimeouts graph)
     (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
     (execution : ((reactiveApplication timeouts) leaks).Execution)
@@ -352,7 +354,7 @@ theorem environment_waiting_config_of_solitary
           simp only [ReactiveApplication.Execution.includePending, MessageNetwork.includePending,
             found]
       | some message =>
-          have rejected := pending_waiting_call_rejected timeouts leaks execution event solitary
+          have rejected := pending_call_rejected_of_solitary timeouts leaks execution event solitary
             ready owner owned safe message (List.mem_of_find?_eq_some found)
           simp only [ReactiveApplication.Execution.includePending, MessageNetwork.includePending,
             found, rejected, Option.getD_none]

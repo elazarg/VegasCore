@@ -8,7 +8,11 @@ public import Vegas.Game.CompilerDeviationFunding
 
 @[expose] public section
 
-/-! # Disclosure incentives on the periodic venue ledger -/
+/-! # Base payoff bounds on the periodic venue ledger
+
+The source readout and zero exit payoff bound each player's base payoff
+between zero and twenty at every native state.
+-/
 
 noncomputable section
 namespace Vegas.Examples.CoordinationService

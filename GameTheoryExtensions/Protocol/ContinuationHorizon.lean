@@ -111,12 +111,4 @@ theorem BehavioralAssessment.isSequentialEquilibrium_iff_truncated_of_bounded
       (payoff who)
   rw [BehavioralAssessment.IsSequentialEquilibrium, contexts]
 
-namespace ActionRestriction
-
-variable {E T : ExecutionProtocol Player} [E.FiniteMovers]
-  {M : InformationModel E} {N : InformationModel T}
-  (restriction : M.ActionRestriction N)
-
-end ActionRestriction
-
 end GameTheory.Protocol.InformationModel

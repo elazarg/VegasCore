@@ -223,10 +223,4 @@ theorem stateTraffic_normalization (normal : app.SubmissionNormalization)
     app.stateTraffic (normal.state state) = app.stateTraffic state := by
   cases state <;> rfl
 
-namespace ResponseMenu
-
-variable {app} (menu : app.ResponseMenu)
-
-end ResponseMenu
-
 end Interaction.ReactiveApplication

@@ -8,15 +8,13 @@ public import Vegas.EventGraph.PublicationDecision
 
 @[expose] public section
 
-/-! # Canonical key law across publication rounds
+/-! # Canonical key laws at publications
 
-While every ready event is a publication, a ledger round changes the
-configuration only by an accepted opening, which executes the `true` action, or
-by native service: clock advances, idle expiries, and automatic completion of
-defaulted owners. For a ready-independent reference that opens every active
-publication, each of these preserves the canonical key law at every supported
-successor, provided no active owner's ready publication has passed its
-deadline.
+For a ready-independent profile that always opens active publications,
+handling an accepted call in a publication-only configuration preserves
+the canonical key law. A publication step with an empty default set in
+the successor must use the profile's opening action, and likewise
+preserves that law.
 -/
 
 noncomputable section

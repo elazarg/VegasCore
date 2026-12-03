@@ -6,21 +6,11 @@ public import Vegas.Source.BindingSubmission
 
 @[expose] public section
 
-/-! # Honest play publishes what it bound
+/-! # Honest policies and successful states
 
-An honest policy binds a value at every commitment it owns and opens at every
-reveal it owns. Public omission and accepted unusable bindings are both excluded
-from an honest active commitment.
-
-Honesty alone does not make a run succeed, because a retained guard may still
-reject what was opened. The premise that it does not follows the run: at each
-reveal, at the configurations this profile can actually be in when it gets
-there. It cannot be a property of the program alone, and it cannot quantify over
-every failure-free state either — a state binding a value the guard rejects is
-failure-free, and no profile need ever produce it, so that reading would be
-false for every guard that rejects anything.
-
-Under both, no cell of a completed run records a failure.
+An honest policy binds a value at each active commitment it owns and discloses at
+its active reveals. A successful state contains a value in each commitment and
+publication cell.
 -/
 
 noncomputable section

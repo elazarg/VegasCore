@@ -334,20 +334,6 @@ end View
 
 section Native
 
-private theorem eq_pure_of_support_subset {α : Type} (law : PMF α) (a : α)
-    (only : ∀ x ∈ law.support, x = a) : law = PMF.pure a := by
-  have support : law.support = {a} := by
-    refine Set.eq_singleton_iff_unique_mem.mpr ⟨?_, only⟩
-    obtain ⟨x, member⟩ := law.support_nonempty
-    exact only x member ▸ member
-  ext x
-  by_cases same : x = a
-  · subst same
-    rw [(PMF.apply_eq_one_iff _ _).mpr support, PMF.pure_apply_self]
-  · rw [PMF.pure_apply_of_ne _ _ same, (PMF.apply_eq_zero_iff _ _).mpr (by
-      rw [support]
-      exact same)]
-
 variable {setup : Setup (Player := Player) (L := L)}
   {timeouts : EventTimeouts setup.informationGraph}
   {leaks : MessageNetwork.ObservationRule Player (WitnessedPacket setup.informationGraph)}
@@ -450,7 +436,8 @@ theorem asIfHonestProfile_eq_pure_none (assessment : setup.intendedModel.Behavio
     asIfHonestProfile setup timeouts leaks assessment who
         (some (past, execution.observe (application setup timeouts leaks) who)) = PMF.pure none
           := by
-  refine eq_pure_of_support_subset _ _ fun choice supported => ?_
+  refine pmf_eq_pure_of_support_subset_singleton _ _ fun choice supported => ?_
+  apply Set.mem_singleton_iff.mpr
   obtain ⟨intended, _, rfl⟩ := (mem_support_asIfHonestProfile_observe setup timeouts leaks
     assessment who
     execution rank ordered point decoded past _).mp supported

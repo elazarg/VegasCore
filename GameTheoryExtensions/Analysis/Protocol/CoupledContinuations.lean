@@ -7,19 +7,14 @@ public import GameTheoryExtensions.Math.Probability.Expectation
 
 @[expose] public section
 
-/-! # One-sided comparison of continuations
+/-! # Expected payoff at a stopping frontier
 
-Compare the deviator's continuation values across two executions. A proof
-may close a pair immediately with a payoff bound, or couple later histories
-with a well-founded progress argument and an expected slack budget.
-Local couplings may advance the two executions by different amounts.
+For a fixed profile and a well-founded execution, terminal expected payoff
+equals the expectation, over histories at a stopping frontier, of the
+terminal continuation payoff from each such history.
 -/
 
 noncomputable section
-
-namespace GameTheory.Math.Probability
-
-end GameTheory.Math.Probability
 
 namespace GameTheory.Protocol.InformationModel
 

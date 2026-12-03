@@ -80,9 +80,8 @@ variable (setup) {Parameter : Type} (parameter : State L setup.context → Param
   (excludedPayoff : Player → ℝ)
 
 omit [DecidableEq Player] [Fintype Player] [IExpr.ResultTypes L] in
-/-- An expectation of a payoff within `[low, high]` on the support lies in
-`[low, high]`. -/
-private theorem expect_mem_Icc {α : Type*} (law : PMF α) (payoff : α → ℝ) {low high : ℝ}
+/-- The expectation of a payoff bounded between `low` and `high` lies in the same interval. -/
+theorem expect_mem_Icc {α : Type*} (law : PMF α) (payoff : α → ℝ) {low high : ℝ}
     (within : ∀ point, low ≤ payoff point ∧ payoff point ≤ high) :
     low ≤ expect law payoff ∧ expect law payoff ≤ high := by
   have integrable : PayoffIntegrable law payoff :=

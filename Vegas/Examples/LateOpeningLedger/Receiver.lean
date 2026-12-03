@@ -6,7 +6,11 @@ public import Vegas.Examples.LateOpeningLedger.Externality
 
 @[expose] public section
 
-/-! # The receiver's attainable payoff after an omitted publication -/
+/-! # Audit exemption and a payoff ceiling for the receiver
+
+The two lawful reply packets incur no count charge. Nonnegative penalties
+and deposits bound the receiver's payoff by one at every native state.
+-/
 
 noncomputable section
 namespace Vegas.Examples.LateOpeningLedger

@@ -74,9 +74,4 @@ def receiptReadout {Player Outcome : Type*} (valuation : Outcome → Player → 
     exact utilityReadout_receiptReadout valuation realized
   rw [PMF.map_comp, inverse, PMF.map_id]
 
-namespace Enforcement.TerminalAudit
-
-variable {Player Outcome Observation : Type}
-
-end Enforcement.TerminalAudit
 end GameTheory

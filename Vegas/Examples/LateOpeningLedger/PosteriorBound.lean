@@ -7,7 +7,11 @@ public import GameTheory.Math.Probability.Bounds
 
 @[expose] public section
 
-/-! # The probability of a correct private-label guess after late acceptance -/
+/-! # Terminal readout of the sender's publication
+
+The publication seen at the receiver's expiry view persists along the
+physical continuation and agrees with the decoded source result.
+-/
 
 noncomputable section
 namespace Vegas.Examples.LateOpeningLedger

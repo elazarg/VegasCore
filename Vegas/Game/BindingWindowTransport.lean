@@ -10,15 +10,12 @@ public import Vegas.EventGraph.BindingSubmission
 
 @[expose] public section
 
-/-! # Native opacity through private-binding windows
+/-! # One-round opacity at a private binding
 
-Canonical submitting clients keep honest binding values out of public packet
-traffic. The coupling retains the deviator's complete native traffic and each
-owner's turn and submission counters, while allowing other owners' bindings
-to complete. Private inputs and behavioral kernels may vary jointly.
-
-These are local and stopped native traffic laws. They do not assert a source
-continuation law or equilibrium preservation across publication boundaries.
+Comparable binding windows give the same law of the focal player's native
+traffic and the tracked turn and submission counters after one scheduler
+round. The reference profiles on the two sides can differ. Both must submit
+bindings and use canonical slots for the nonfocal players.
 -/
 
 noncomputable section

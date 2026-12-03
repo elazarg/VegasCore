@@ -245,10 +245,6 @@ theorem defaulted_of_owesFailure_of_publicationsDefaulted (who : Player) :
 
 end ProtocolState
 
-namespace ProtocolView
-
-end ProtocolView
-
 namespace Setup
 
 /-- Every initialized source history records the public default of every failed

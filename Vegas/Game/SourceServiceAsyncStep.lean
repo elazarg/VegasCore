@@ -49,8 +49,4 @@ theorem deferral_nonneg {turns : Nat} (timing : TurnTiming setup turns deps)
 
 end Generic
 
-variable {setup leaks}
-
-variable (setup leaks)
-
 end Vegas

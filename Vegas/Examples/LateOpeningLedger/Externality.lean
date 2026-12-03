@@ -8,7 +8,12 @@ public import Interaction.ReactivePolicyInvariant
 
 @[expose] public section
 
-/-! # A forfeit leaves a native payoff externality after a single lawful omission -/
+/-! # A lawful opening packet can be omitted without a traffic charge
+
+When the native lottery can omit the late opening, the omitted branch has a
+legal trace. The audit leaves the sender uncharged whenever her only traffic
+is the certified opening packet.
+-/
 
 noncomputable section
 namespace Vegas.Examples.LateOpeningLedger

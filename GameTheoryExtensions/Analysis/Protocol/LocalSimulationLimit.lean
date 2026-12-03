@@ -14,21 +14,14 @@ public import GameTheoryExtensions.Analysis.Protocol.SequentialFromNash
 
 @[expose] public section
 
-/-! # Sequential equilibrium from local continuation comparisons
+/-! # Limiting optimality of a pure local choice
 
-Only pure local target deviations need a simulation, up to a uniformly vanishing
-gain error. A local choice can instead have gain bounded by that same error.
-This includes private response aliases at implementation-only decision sites.
-
-All comparisons use the original source assessment sequence. Intermediate
-behavioral realizations need neither be equilibria nor converge at unreachable
-information sets. One common target subsequence supplies consistent beliefs;
-decision recall then upgrades limiting local optimality to whole-policy SE by
-the one-shot deviation principle, with no common decision clock.
-
-The comparisons may be restricted to a set of copied information sites, provided
-the limit is optimal at every other site by some separate argument such as
-rational completion.
+A pure choice at a target site cannot improve the limiting assessment
+when its gain along the sequence is bounded by a vanishing error, either
+directly or after comparison with a lottery of source continuation gains.
+The lottery can vary along the sequence because rationality bounds the
+source continuation gains uniformly at the source limit. The target
+assessment may converge along a subsequence.
 -/
 
 noncomputable section

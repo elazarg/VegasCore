@@ -17,8 +17,8 @@ public import GameTheory.Math.Probability.ExpectationCommutation
 In a two-binding wager, the presence of a fixed packet at a middle clock can
 reveal the first bit before the second binding. The argument concerns every
 profile realizing the fair readout, including arbitrary contingent mixing.
-At publication the same signal can be harmless, since successful publication
-strictly dominates failure at all continuation beliefs.
+The quantitative bound relates prediction advantage to Nash error, distance
+from the fair readout, and the increase in expected fees.
 -/
 
 noncomputable section

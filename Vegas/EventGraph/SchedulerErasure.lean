@@ -497,12 +497,3 @@ theorem ReadyIndependent.runPolicies_map_runKey {profile : graph.BehavioralProfi
     independent.runPlan_map_runKey graph.canonicalScheduler _ _ initialRemaining]
 
 end Vegas.EventGraph
-
-namespace Vegas.EventGraph
-
-open GameTheory.Math.Probability
-
-variable {Player : Type} [DecidableEq Player]
-  {L : IExpr} [IExpr.ResultTypes L] {graph : Vegas.EventGraph Player L}
-
-end Vegas.EventGraph

@@ -7,15 +7,12 @@ public import Vegas.Game.RevealServiceTimely
 
 @[expose] public section
 
-/-! # The honest outcome law with concurrent reveals
+/-! # Graph paths for reveal-service rounds
 
-When only independent reveals are concurrent, honest clients of an opening,
-ready-independent reference keep the reference's outcome law at every scheduler
-boundary, under every public scheduler. A round in which every ready event is a
-publication preserves the law, because honest publications stay within their
-deadline whenever their binding holds a value. Otherwise a single solitary event
-is ready, and the run until it completes preserves the law. Induction on the
-rounds left gives the law of the whole run.
+Each supported successor of a native service round has a configuration
+reachable from the round's initial configuration by a finite graph path.
+The environment supplies the graph steps and the player's response preserves
+the configuration.
 -/
 
 noncomputable section
@@ -46,13 +43,5 @@ theorem round_config_path
   · rw [((reactive_respond_application (serviceTimeouts setup deps duration)) leaks middle who
       response).1]
     exact path
-
-section Induction
-
-variable {horizon turns : Nat} {scheduler :
-    (serviceApplication setup deps duration leaks).Scheduler}
-  {delay bound : (serviceGraph setup deps).EventId → Nat}
-
-end Induction
 
 end Vegas

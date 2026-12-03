@@ -8,6 +8,7 @@ public import Vegas.Pending.ReactiveSubmissionRecall
 public import Vegas.Pending.ReactiveCanonicalDecision
 public import Vegas.Pending.PublicFailureEvidence
 public import Vegas.Pending.EventCommandFrame
+public import Vegas.Pending.ExecutionFacts
 public import Vegas.Pending.AcceptedEventOwnership
 public import Vegas.Pending.ReactiveStateInvariant
 public import Vegas.Pending.ExclusionPolicyDistribution
@@ -188,30 +189,6 @@ private theorem respond_no_owned_pending (timeouts : EventTimeouts graph)
         · obtain rfl := List.mem_singleton.mp fresh
           exact same sender
 
-private theorem pending_call_rejected (timeouts : EventTimeouts graph)
-    (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
-    (execution : ((reactiveApplication timeouts) leaks).Execution)
-    (event : graph.EventId) (solitary :
-      graph.Solitary event)
-        (ready : execution.application.config.cut.Ready event)
-    (owner : Player) (owned : graph.actor? event = some owner)
-    (safe : ∀ message ∈ execution.network.pending, message.sender = owner →
-      message.payload.call.event? graph ≠ some event)
-    (message : Message Player (WitnessedPacket graph))
-    (pending : message ∈ execution.network.pending) :
-    ((reactiveApplication timeouts) leaks).handle execution.application message = none := by
-  apply reactiveHandle_none
-  cases handled : handle timeouts execution.application ⟨message.id, message.payload.call⟩ with
-  | none => rfl
-  | some next =>
-      obtain ⟨query, named, queryReady, _action, _moved⟩ :=
-        handle_config_mem_step timeouts execution.application next _ handled
-      have same := solitary _ queryReady ready
-      subst query
-      have authored := handle_sender_actor timeouts execution.application next _ handled event named
-      have sender : message.sender = owner := Option.some.inj (authored.symm.trans owned)
-      exact (safe message pending sender named).elim
-
 private theorem environment_silent_result (timeouts : EventTimeouts graph)
     {Result : Type*} (continuation : graph.Config → PMF Result)
     (drained : ∀ state : EventGraphRuntime.State graph,
@@ -285,9 +262,8 @@ private theorem include_silent_config (timeouts : EventTimeouts graph)
       simp only [ReactiveApplication.Execution.includePending, MessageNetwork.includePending,
         found]
   | some message =>
-      have rejected := pending_call_rejected timeouts leaks execution event solitary ready owner
-        owned safe
-        message (List.mem_of_find?_eq_some found)
+      have rejected := pending_call_rejected_of_solitary timeouts leaks execution event solitary
+        ready owner owned safe message (List.mem_of_find?_eq_some found)
       simp only [ReactiveApplication.Execution.includePending, MessageNetwork.includePending,
         found, rejected, Option.getD_none]
 

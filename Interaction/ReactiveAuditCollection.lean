@@ -85,12 +85,4 @@ theorem sampledTrafficAudit_sound {Evidence : Type}
       _ = _ := by simp only [← PMF.bind_pure_comp, Function.comp_def, PMF.bind_const]
   rw [silent, PMF.pure_apply_of_ne _ _ Bool.noConfusion, ENNReal.toReal_zero]
 
-namespace ResponseMenu
-
-variable {app} (menu : app.ResponseMenu)
-  (initial : PMF app.State) (horizon : Nat) (scheduler : app.Scheduler)
-
-variable [Fintype Principal]
-
-end ResponseMenu
 end Interaction.ReactiveApplication

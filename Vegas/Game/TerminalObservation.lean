@@ -6,11 +6,11 @@ public import Vegas.Source.InitialState
 
 @[expose] public section
 
-/-! # Common terminal observations and monetary receipt readouts
+/-! # Common terminal observations
 
-The fixed reader retains original inputs, optional typed terminal cells and
-public default history, the public result and the whole realized vector.
-Valuation inversion changes only that vector and keeps the same input reader.
+The fixed reader retains the original inputs recovered from optional terminal
+cells, the public default history, the public result and the realized payoff
+vector (`Vegas.TerminalObservation.read`).
 -/
 
 noncomputable section
@@ -41,10 +41,6 @@ def read (setup : Setup (Player := Player) (L := L))
   terminal := terminal
   publicResult := terminal.map (fun final => ⟨sourcePublicEnv final.1, final.2⟩)
   netPayoffs := netPayoffs
-
-end TerminalObservation
-
-namespace TerminalObservation
 
 end TerminalObservation
 

@@ -3,7 +3,7 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import Vegas.Pending.ReactiveBindingSchedule
-public import Vegas.Pending.ReactiveSelectionObservation
+public import Vegas.Pending.ReactiveContinuationObservation
 
 @[expose] public section
 
@@ -13,9 +13,37 @@ The owner's actual policy can depend on its entire input and response recall.
 When other players respond silently, equal complete focal traffic
 induces equal traffic laws through any finite roster. Passive samples, prepared
 private material and authentic emitted evidence are retained by this equality.
+
+Equality of player views after a common owner response supplies the
+one-response case of this comparison.
 -/
 
 noncomputable section
+
+namespace Vegas.EventGraphRuntime
+
+open Interaction
+
+variable {Player : Type} [DecidableEq Player]
+  {L : IExpr} [IExpr.ResultTypes L] {graph : Vegas.EventGraph Player L}
+  (timeouts : EventTimeouts graph)
+  (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
+
+theorem reactive_respond_playerView_congr
+    (left right : ((reactiveApplication timeouts) leaks).Execution) (who : Player)
+    (response : ((reactiveApplication timeouts) leaks).Action)
+    (views : left.application.playerView who = right.application.playerView who) :
+    (left.respond ((reactiveApplication timeouts) leaks) who response).application.playerView who =
+      (right.respond ((reactiveApplication timeouts) leaks) who response).application.playerView
+        who := by
+  rcases response with ⟨transmission⟩
+  cases transmission with
+  | none => exact views
+  | some material =>
+      exact (submit_playerView_congr timeouts) leaks left.application right.application who
+        material views
+
+end Vegas.EventGraphRuntime
 
 namespace Vegas.EventGraphRuntime
 

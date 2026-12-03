@@ -10,18 +10,12 @@ public import Vegas.Pending.TurnSubmissionDiscipline
 
 @[expose] public section
 
-/-! # Fresh submissions only at the author's own turn
+/-! # Fresh submissions at the author's own turn
 
-The prescribed responses submit fresh packets only for the event that is the
-responding player's own turn: the source decision is compiled at that event,
-and every other response is silent. This is a property of play on the support
-of the turn-counted policy, trembles included, and of the policies deciding
-one fixed action at the first turn (`Vegas.SubmitsAtTurn`).
-
-Every scheduler activation is answered within its round, so a player's recall
-contains a response for every activation the environment recorded, at the same
-public view (`Vegas.ActivationsAnswered`). Both facts hold along rounds of any
-such players under every scheduler.
+Prescribed clients submit fresh packets only for the responding player's
+own event at the current turn. This property holds on the support of the
+turn-counted policies and extends to every supported finite run under an
+arbitrary scheduler.
 -/
 
 noncomputable section

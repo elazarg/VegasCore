@@ -407,8 +407,4 @@ theorem Config.Reachable.publication_decision_of_success
           (cast (congrArg EventField.Action outputEq)) = some true
         rw [actual, Option.map_some, requested]
 
-namespace Config
-
-end Config
-
 end Vegas.EventGraph

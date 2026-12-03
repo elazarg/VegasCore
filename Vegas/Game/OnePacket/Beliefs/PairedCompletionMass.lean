@@ -12,15 +12,6 @@ public import Vegas.EventGraph.BarrierInformation
 
 noncomputable section
 
-namespace Vegas.EventGraph
-
-open GameTheory.Math.Probability
-
-variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
-  {graph : Vegas.EventGraph Player L}
-
-end Vegas.EventGraph
-
 namespace Vegas
 
 open SourceProgram Interaction EventGraphRuntime

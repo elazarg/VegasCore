@@ -12,20 +12,17 @@ public import GameTheoryExtensions.Protocol.JointDistribution
 
 @[expose] public section
 
-/-! # Intended-game preservation
+/-! # Intended-game preservation under reveal forfeits
 
-The intended game offers predicted bindings and authentic opening. Every
-sequential equilibrium extends to the source game with its authoritative
-public-default control and fixed exit utility, provided each declared exit
-payoff is below every intended terminal payoff. The extension preserves the
-intended strategy at retained sites and the joint law of typed readout and
-payoff, with no public default or failed reveal on its equilibrium paths.
+A failed reveal imposes a forfeiture. When the forfeiture covers the
+terminal payoff spread, every intended sequential equilibrium extends to
+an equilibrium of the source game. The extension retains the intended
+strategy and transports the intended beliefs at every intended site,
+including unreached sites. It preserves the joint terminal readout and
+payoff law, with no failed reveal on supported terminal histories.
 
-One departure argument proves that every terminal continuation of an extra
-action retains an owed failure. Actual trace provenance turns that debt into
-public default, so the deviator receives its declared exit payoff. The optional
-count-penalty utility also admits preservation when its forfeit dominates the
-payoff spread over terminal legal source histories.
+The departure argument uses owed failure to track the obligation created
+by an action outside the intended menu.
 -/
 
 noncomputable section

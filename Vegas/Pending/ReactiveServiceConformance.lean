@@ -7,18 +7,13 @@ public import Vegas.Pending.EventPublicState
 
 @[expose] public section
 
-/-! # Public conformance for binding and guarded disclosure phases
+/-! # Public checks for fresh service envelopes
 
-The checker reads the public view, its prior ledger and a signed envelope. It
-admits, for a ready event within its deadline, the first canonical opaque
-binding regardless of hidden opening material, and one authentic certified
-opening. It uses public readiness and ledger metadata, with no
-service cursor, so conformance does not depend on how an order serves ready events.
-Already published envelopes and the current pending envelope remain
-permitted. Serial evidence detects another fresh envelope without requiring
-the auditor to have sampled the earlier one; it counts distinct identifiers,
-so a chain that includes a published envelope again does not shift
-any author's expected serial. Public default is a source-game outcome.
+The conformance predicate checks a fresh commitment against the public
+inclusion window, canonical slot and readiness token. For an opening it
+checks public readiness, the deadline, certification, and the accepted
+handle for the binding. Every conforming fresh envelope names a publicly
+ready event owned by its sender.
 -/
 
 noncomputable section

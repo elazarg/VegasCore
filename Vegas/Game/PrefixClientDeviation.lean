@@ -2,71 +2,73 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
+public import Vegas.EventGraph.BarrierBlocks
 public import Vegas.Game.PrefixDeviation.Binding
 public import Vegas.Game.PrefixDeviation.Chance
 public import Vegas.Game.PrefixDeviation.Publication
-public import Vegas.Game.SourceServiceFactorization
+public import Vegas.Pending.ReactiveBindingLikelihood
+public import Vegas.Game.SourceServiceCheckpoint
+public import Vegas.Game.ServiceObservation
+public import GameTheory.Math.Probability.Support
 
 @[expose] public section
 
-/-! # Native deviations of prescribed source-prefix clients -/
+/-! # Native deviations of prescribed source-prefix clients
+
+At initialization, native traffic factors through the focal player's
+source view even for correlated initial inputs.
+-/
 
 noncomputable section
 
 namespace Vegas
 
-open SourceProgram EventGraph Interaction GameTheory.Math.Probability EventGraphRuntime
+open SourceProgram
 
-variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
+open GameTheory.Math.Probability Interaction EventGraphRuntime
 
-omit [DecidableEq Player] in
-private theorem exists_binding_interval {graph : Vegas.EventGraph Player L}
-    (start : graph.EventId) (privateOutput : ¬ (graph.outputLayout start).IsPublic) :
-    ∃ finish, start.val < finish ∧ finish ≤ graph.order.eventCount ∧
-      (∀ event : graph.EventId, start.val ≤ event.val → event.val < finish →
-        ∃ owner payload, graph.outputLayout event = .binding owner payload) ∧
-      ∀ event : graph.EventId, event.val = finish → (graph.outputLayout event).IsPublic := by
-  classical
-  let Ending := fun finish : Nat => start.val < finish ∧ (graph.order.eventCount ≤ finish ∨
-      ∃ event : graph.EventId, event.val = finish ∧ (graph.outputLayout event).IsPublic)
-  have existsEnd : ∃ finish, Ending finish := ⟨graph.order.eventCount, start.isLt, Or.inl le_rfl⟩
-  obtain ⟨finish, ⟨after, ending⟩, minimal⟩ : ∃ finish, Ending finish ∧
-      ∀ smaller < finish, ¬ Ending smaller :=
-    ⟨Nat.find existsEnd, Nat.find_spec existsEnd, fun _ below => Nat.find_min existsEnd below⟩
-  have inside (smaller : Nat) (below : smaller < finish) (beyond : start.val < smaller) :
-      smaller < graph.order.eventCount ∧ ∀ event : graph.EventId, event.val = smaller →
-        ¬ (graph.outputLayout event).IsPublic := by
-    have notEnd := minimal smaller below
-    simp only [Ending, not_and, not_or, not_exists, not_le] at notEnd
-    obtain ⟨small, everyPrivate⟩ := notEnd beyond
-    exact ⟨small, fun event same => by simpa using everyPrivate event same⟩
-  have bounded : finish ≤ graph.order.eventCount := by
-    rcases ending with large | ⟨event, same, _⟩
-    · by_contra above
-      push Not at above
-      obtain ⟨small, _⟩ := inside graph.order.eventCount above start.isLt
-      omega
-    · have := event.isLt
-      omega
-  refine ⟨finish, after, bounded, ?_, ?_⟩
-  · intro event lower upper
-    have hidden : ¬ (graph.outputLayout event).IsPublic := by
-      rcases Nat.lt_or_ge start.val event.val with beyond | atStart
-      · exact (inside event.val upper beyond).2 event rfl
-      · have same : event = start := Fin.ext (le_antisymm atStart lower)
-        rwa [same]
-    cases actor : graph.actor? event with
-    | none => exact (hidden (EventCode.output_public_of_actor_none (graph.nodes event) actor)).elim
-    | some owner =>
-        obtain ⟨payload, binding⟩ :=
-          (EventCode.output_public_or_binding_of_actor (graph.nodes event) owner actor).resolve_left
-            hidden
-        exact ⟨owner, payload, binding⟩
-  · intro event same
-    rcases ending with large | ⟨other, otherSame, publicOutput⟩
-    · exact (Nat.not_lt.mpr large (same ▸ event.isLt)).elim
-    · have equal : event = other := Fin.ext (same.trans otherSame.symm)
-      rwa [equal]
+variable {Player : Type} [DecidableEq Player]
+  {L : IExpr} [IExpr.ResultTypes L]
+
+/-- Equal source views give the same actual focal observation at graph initialization. -/
+private theorem source_initial_playerObservation_eq
+    (setup : Setup (Player := Player) (L := L)) {deps : setup.dataflowGraph.Dependencies}
+    (focal : Player) (left right : State L setup.context)
+    (same : (Config.initial left).view focal = (Config.initial right).view focal) :
+    (serviceGraph setup deps).playerObserve focal
+        (EventGraph.Config.initial (setup.eventInputs left)) =
+      (serviceGraph setup deps).playerObserve focal
+        (EventGraph.Config.initial (setup.eventInputs right)) := by
+  have first := SourceCheckpoint.initial (deps := deps) setup left
+  have second := SourceCheckpoint.initial (deps := deps) setup right
+  exact checkpoint_playerObservation_eq_of_order setup _ 0
+    (ContextRefs.initial_coversPrefix setup.program) focal _ _ _ _
+    EventGraph.Config.Reachable.initial EventGraph.Config.Reachable.initial
+    (by change focal ∉ (∅ : Finset Player); simp)
+    (by change focal ∉ (∅ : Finset Player); simp)
+    (by rfl) first.ordered second.ordered first.agrees second.agrees first.history
+    second.history (by rfl) (by rfl) same
+
+/-- Initial native traffic factors through the focal source view for the
+supplied initial law, without an independence assumption on private types. -/
+theorem source_initial_traffic_factorization
+    (setup : Setup (Player := Player) (L := L)) {deps : setup.dataflowGraph.Dependencies}
+    {duration : (serviceGraph setup deps).EventId → Nat}
+    (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket (serviceGraph setup deps)))
+    (focal : Player) :
+    ∃ noise : DecisionView focal setup.context → PMF _,
+      setup.initialDistribution.map (fun initial =>
+        (Config.initial initial,
+          (bindingTraffic (serviceTimeouts setup deps duration)) leaks focal
+            (ReactiveApplication.Execution.initial (serviceApplication setup deps duration leaks)
+              (EventGraphRuntime.State.initial (graph := serviceGraph setup deps)
+                (setup.eventInputs initial))))) =
+      (setup.initialDistribution.map Config.initial).bind fun source =>
+        (noise (source.view focal)).map fun extra => (source, extra) := by
+  exact initial_bindingTraffic_factorization_of_view (serviceTimeouts setup deps duration)
+    leaks focal setup.initialDistribution setup.eventInputs Config.initial
+      (fun config => config.view focal)
+    (fun left _ right _ same => source_initial_playerObservation_eq setup focal left right same)
 
 end Vegas
 
@@ -185,7 +187,7 @@ private theorem nativeSourceContinuation_of_private_blocks [Finite Player]
           rw [binding]
           exact False.elim
         obtain ⟨finish, later, within, bindings, barrier⟩ :=
-          exists_binding_interval (graph := G) event privateOutput
+          exists_binding_interval_from_nonpublic (graph := G) event privateOutput
         rw [atRank] at later bindings
         apply nativeSourceContinuation_of_binding_interval setup deps duration leaks horizon
           scheduler bound turns whole reference focal deviation nativePayoff sourcePayoff rank

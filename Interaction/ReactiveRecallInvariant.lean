@@ -92,6 +92,4 @@ theorem recorded_response_prefix
                     exact ih who entry member
   exact origin trace who entry recorded
 
-variable {Value : Type*} [Preorder Value]
-
 end Interaction.ReactiveApplication

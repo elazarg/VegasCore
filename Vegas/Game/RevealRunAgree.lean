@@ -7,15 +7,10 @@ public import Vegas.Game.RevealBlockEndpoint
 
 @[expose] public section
 
-/-! # Agreement from the deviator's view of the closure
+/-! # Visible store entries from configuration keys
 
-While the deviator records no decision on a step of a run, every step settles,
-so the closure's key stays the starting one. The closure stores the output of
-every honest reveal ready along the way, and that output says whether the
-opening is accepted and, if so, which value is opened. Outputs of reveals are
-visible to every player. So two steps whose starting closures look alike to
-the deviator keep their ready reveals accepted alike, with equal stored
-bindings when accepted or the deviator's.
+Two configurations whose keys have the same view for a player agree on
+every store field visible to that player.
 -/
 
 noncomputable section

@@ -41,20 +41,6 @@ private theorem map_congr_support {α β : Type} (law : PMF α) {f g : α → β
   · rw [agree x supported]
   · simp [(PMF.apply_eq_zero_iff law x).mpr supported]
 
-private theorem eq_pure_of_support_subset {α : Type} (law : PMF α) (a : α)
-    (only : ∀ x ∈ law.support, x = a) : law = PMF.pure a := by
-  have support : law.support = {a} := by
-    refine Set.eq_singleton_iff_unique_mem.mpr ⟨?_, only⟩
-    obtain ⟨x, member⟩ := law.support_nonempty
-    exact only x member ▸ member
-  ext x
-  by_cases same : x = a
-  · subst same
-    rw [(PMF.apply_eq_one_iff _ _).mpr support, PMF.pure_apply_self]
-  · rw [PMF.pure_apply_of_ne _ _ same, (PMF.apply_eq_zero_iff _ _).mpr (by
-      rw [support]
-      exact same)]
-
 variable [Fintype Player] (bounds : MessageBounds setup.informationGraph)
 
 variable (setup timeouts leaks) in
@@ -299,8 +285,8 @@ theorem onePacket_pendingReveal_masses (assessment : setup.intendedModel.Behavio
           unfold contentFactor at positive
           rw [sends] at positive
           exact (PMF.mem_support_iff _ _).mpr (ENNReal.toReal_pos_iff.mp positive).1.ne'
-        have pure := eq_pure_of_support_subset _ _ fun other supported =>
-          encode_injective setup event
+        have pure := pmf_eq_pure_of_support_subset_singleton _ _ fun other supported =>
+          Set.mem_singleton_iff.mpr <| encode_injective setup event
             (onePacket_honest_discloses (timeouts := timeouts) assessment trace who event turn
               outputEq other supported)
             (onePacket_honest_discloses (timeouts := timeouts) assessment trace who event turn

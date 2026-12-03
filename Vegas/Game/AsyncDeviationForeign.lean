@@ -13,12 +13,13 @@ public import Vegas.Pending.ReactiveGuardedResponse
 
 @[expose] public section
 
-/-! # Foreign source choices and native traffic
+/-! # Matching foreign binding responses
 
-An honest foreign owner decides once at its first ready callback. The focal
-player's traffic is compared through actual native rounds and automatic completion;
-public omission stays distinct from an accepted opaque binding. The comparison
-uses actual recall, initialized binding provenance and the sole native executor.
+A decided client uses its prescribed opportunity at an unrecorded first
+turn that fits the deadline and stays silent otherwise. At a solitary
+foreign binding, matching readouts and agreement on whether the fixed
+decisions submit give matching submitted events and focal binding traffic
+after the owner's response.
 -/
 
 noncomputable section

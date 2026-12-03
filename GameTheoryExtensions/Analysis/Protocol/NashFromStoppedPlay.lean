@@ -111,6 +111,4 @@ theorem expect_runBehavioralTerminalFrom_le_of_stopped_law
   · exact compare history visited halt
   · simp only [runBehavioralTerminalFrom, E.randomizedBackwardLaw_of_terminal terminal, le_refl]
 
-variable [DecidableEq Player]
-
 end GameTheory.Protocol.InformationModel

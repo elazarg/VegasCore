@@ -11,9 +11,9 @@ public import Vegas.Examples.Auction.CommitRevealAuction
 /-! # A bounded auction whose transfers are executable instructions
 
 Reports range from zero through six. The program evaluates a finite table of
-second-price transfers, including an integer withholding charge. Valuation is
-separate from cash. Conditional withholding prevents dominant truthful reporting
-for every integer charge, even though transfers are evaluated by the program.
+second-price transfers, including an integer withholding charge. Private
+valuation determines allocation value, and the program computes the cash
+component.
 -/
 
 noncomputable section

@@ -11,16 +11,6 @@ public import GameTheory.Core.MixtureSimulation
 
 noncomputable section
 
-namespace Vegas.EventGraph
-
-open GameTheory GameTheory.Math.Probability
-
-variable {Player : Type} [DecidableEq Player]
-variable {L : IExpr} [R : IExpr.ResultTypes L]
-variable {graph : Vegas.EventGraph Player L}
-
-end Vegas.EventGraph
-
 namespace Vegas.SourceProgram.Setup
 
 open GameTheory GameTheory.Math.Probability

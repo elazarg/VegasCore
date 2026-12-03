@@ -78,12 +78,4 @@ theorem not_storeEventFailed_of_outputSucceeded {graph : EventGraph Player L}
   cases Option.some.inj otherStored
   exact notFailed failed
 
-variable (setup : Setup (Player := Player) (L := L))
-
-variable (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket setup.informationGraph))
-
-variable (timeouts : EventTimeouts setup.informationGraph) [Fintype Player]
-  (bounds : MessageBounds setup.informationGraph) (horizon : Nat)
-  (scheduler : (application setup timeouts leaks).Scheduler)
-
 end Vegas

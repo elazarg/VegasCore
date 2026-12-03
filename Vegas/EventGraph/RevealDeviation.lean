@@ -7,16 +7,10 @@ public import Vegas.EventGraph.RevealRelaxedScheduling
 
 @[expose] public section
 
-/-! # Deviations against concurrent-reveal-oblivious profiles
+/-! # Unilateral updates at publications
 
-On a graph whose only concurrency is between independent reveals, fix a profile
-whose kernels ignore the observation at publications and normalize it. Let one
-player deviate to any policy that also ignores the observation at its own
-publications. That policy may still read the completion order, which a
-randomized public scheduler reveals gradually. Its law under every public
-scheduler is a mixture of canonical laws of normalized deviations: the scheduler
-is a mixture of deterministic schedulers, under each of which the completion
-order is recomputable from public data.
+A profile whose policies ignore the observation at publications retains that property
+when one player switches to another policy with the same property.
 -/
 
 noncomputable section

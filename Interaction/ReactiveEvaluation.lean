@@ -111,10 +111,4 @@ theorem run_map_state (initial : PMF app.State) (horizon : Nat) (scheduler : app
   · intro current running
     exact app.behavioral_step initial horizon scheduler players current running
 
-section Complete
-
-variable [Finite Principal]
-
-end Complete
-
 end Interaction.ReactiveApplication

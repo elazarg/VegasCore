@@ -8,17 +8,10 @@ public import GameTheory.Core.Approximate
 
 @[expose] public section
 
-/-! # Deviation bounds under every public scheduler of concurrent reveals
+/-! # Policy observations and expected payoffs at settlement
 
-Fix a graph whose only concurrency is between independent reveals, and a
-profile whose kernels ignore the observation at publications, normalized so
-that it ignores completion order. Its law of final store and completion records
-is the same under every public scheduler. Consider a payoff of one player that
-reads that final state, is never below an excluded value, and equals it once
-the player has defaulted, and suppose the player's honest kernel opens
-decisively. Then a bound on the player's payoff from every normalized
-deviation under canonical scheduling bounds its payoff from every deviation
-under every public scheduler.
+The publication condition restricts to each player. A payoff determined by a readout
+factors through it, and expected payoffs of play can be evaluated from the run.
 -/
 
 noncomputable section

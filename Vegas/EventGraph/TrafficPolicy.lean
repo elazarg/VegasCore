@@ -6,12 +6,9 @@ public import Vegas.EventGraph.CanonicalStep
 
 @[expose] public section
 
-/-! # Behavioral policies from observation-conditional traffic
+/-! # One canonical step at a prefix
 
-At each canonical prefix, native traffic may convey information already present
-in the focal player's graph observation and may supply additional randomness.
-If its conditional law depends only on that observation, a traffic-dependent
-choice can be mixed into a behavioral action at the corresponding event.
+From a numeric prefix, the canonical plan runs the next event under the reference profile.
 -/
 
 noncomputable section

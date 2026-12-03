@@ -77,6 +77,4 @@ instance informationHistoryFintype [Finite Principal] [app.FiniteNature initial 
   classical
   infer_instance
 
-variable [Fintype Principal]
-
 end Interaction.ReactiveApplication.ResponseMenu

@@ -87,12 +87,3 @@ theorem drain_canonicalDistribution {profile : graph.BehavioralProfile}
     state.config.remaining state rfl
 
 end Vegas.EventGraphRuntime.State
-
-namespace Vegas.EventGraphRuntime
-
-open EventGraph GameTheory.Math.Probability
-
-variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
-  {graph : Vegas.EventGraph Player L}
-
-end Vegas.EventGraphRuntime

@@ -8,7 +8,7 @@ public import GameTheory.Analysis.Protocol.BeliefTransport
 
 @[expose] public section
 
-/-! # Preservation under sufficiently large failure costs
+/-! # Payoff and belief bounds for deterring deferred openings
 
 Late attempts have a fixed positive probability of failure. A sufficiently
 large failure forfeit and drop charge make every deferred continuation worse

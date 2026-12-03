@@ -8,29 +8,14 @@ public import Interaction.ReactiveSubmissionSerial
 
 @[expose] public section
 
-/-! # A candidate continuation menu after locally visible service risk
+/-! # Locally visible binding service risk
 
-Own recall remembers unprotected submissions by this player and unprotected
-first binding opportunities. They include a ready binding already
-due for expiry and open the complete effective menu before the first attempt. Any response
-latches the opportunity, including silence or a packet for a foreign event.
-Each recorded before-view is tested against the recall prefix preceding it,
-so a protected pending submission stays clear.
-
-Persistent risk and the current opportunity are separate. Environment commands
-can change the current opportunity without changing own recall. When both are
-clear the menu admits the canonical responses and every first submission whose
-envelope, computed from own recall and view, passes the public send-time check,
-whatever its private material; otherwise it admits every bounded effective
-response.
-Resolution withholding does not itself trigger expansion: it is represented
-by silence and is not a binding opportunity. No trigger reads hidden execution
-state, an unsampled packet, or a watcher verdict.
-
-These are local menu and recall facts for a candidate one-escrow continuation
-design. The trigger alone does not establish a collected charge or that
-expected collection is constant across continuations. No equilibrium theorem
-is asserted here.
+A submission can carry risk if the owner's event falls outside its
+protected inclusion window. An unprotected first binding opportunity is
+tested using the public view and the recall preceding the response.
+The recall scan records whether either risk has occurred. The local
+envelope construction derives the sender and submission count from the owner
+and recall, resolves evidence, and attaches the public readiness token.
 -/
 
 noncomputable section
@@ -111,11 +96,5 @@ def localEnvelope (who : Player)
       material.evidence.resolve who (material.call.candidateAfter who view.application.candidates)
         (ReactiveApplication.ResponseMenu.knownPackets past view),
       view.application.publicView.tokenFor material.call.packet⟩⟩
-
-namespace MessageBounds
-
-variable [Fintype Player] (bounds : MessageBounds graph)
-
-end MessageBounds
 
 end Vegas.EventGraphRuntime

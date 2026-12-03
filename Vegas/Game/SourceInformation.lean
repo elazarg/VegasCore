@@ -7,25 +7,22 @@ public import Vegas.Source.ProtocolChoiceFiniteness
 public import GameTheoryExtensions.Analysis.Protocol.Bayes
 public import GameTheory.Analysis.Protocol.CounterfactualDecomposition
 public import GameTheoryExtensions.Math.Probability.Uniform
-public import Vegas.Source.RevealSequence
 public import GameTheory.Math.Probability.FiniteUniform
 
 @[expose] public section
 
 open GameTheory.Math.Probability
 
-/-! # Source decision depths and finite revelation histories
+/-! # Source decision depths and finite legal histories
 
-The source view identifies its instruction position. Thus every
-decision information set has a common depth and is a history antichain,
-without adding observations or requiring independent initial types.
+The source view identifies its instruction position, so each decision
+information set has a common depth and forms a history antichain.
 
-For reveal-only programs, a fair Boolean policy has full support at every
-source choice. In general, with finite fresh-binding alphabets, the uniform law
-over the legal choices at every information value is a fully mixed reference
-(`Vegas.SourceProgram.Setup.uniformReference`). Bounded execution then gives
-finitely many legal histories under a finitely supported setup law, even when
-the ambient type or configuration carriers are infinite.
+Finite fresh-binding alphabets give a fully mixed reference by taking the
+uniform law over legal choices at each information value
+(`Vegas.SourceProgram.Setup.uniformReference`). Bounded execution and
+finite support of the setup law then give finitely many legal histories
+even when the ambient types or configuration carriers are infinite.
 -/
 
 noncomputable section
@@ -86,10 +83,6 @@ theorem decision_antichain (setup : Setup (Player := Player) (L := L))
   omega
 
 end Setup
-
-namespace RevealOnly
-
-end RevealOnly
 
 namespace Setup
 

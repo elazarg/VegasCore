@@ -91,22 +91,6 @@ variable {Parameter : Type} (parameter : State L setup.context → Parameter)
   (utility : Parameter × PublicOutcome setup.program → Player → ℝ)
   (excludedPayoff : Player → ℝ)
 
-omit [DecidableEq Player] [Fintype Player] [IExpr.ResultTypes L] in
-/-- An expectation of a payoff within `[low, high]` on the support lies in
-`[low, high]`. -/
-private theorem expect_mem_Icc {α : Type*} (law : PMF α) (payoff : α → ℝ) {low high : ℝ}
-    (within : ∀ point, low ≤ payoff point ∧ payoff point ≤ high) :
-    low ≤ expect law payoff ∧ expect law payoff ≤ high := by
-  have integrable : PayoffIntegrable law payoff :=
-    payoffIntegrable_of_bounded law payoff (C := |low| + |high|) fun point => by
-      have := within point
-      rw [abs_le]
-      constructor <;> cases abs_cases low <;> cases abs_cases high <;> linarith
-  refine ⟨?_, expect_le_const law payoff integrable high fun point _ => (within point).2⟩
-  have lower := expect_mono (μ := law) (f := fun _ => low) (g := payoff)
-    (fun point _ => (within point).1) (payoffIntegrable_constant law low) integrable
-  rwa [expect_constant] at lower
-
 omit [(application setup timeouts leaks).FiniteNature (initialDistribution setup) scheduler]
   [∀ who, DecidableEq ((onePacketModel setup timeouts leaks bounds
     (initialDistribution setup) horizon

@@ -11,16 +11,11 @@ public import Vegas.Pending.ReactiveGraphSteps
 
 @[expose] public section
 
-/-! # The deviator's sole event, served last
+/-! # Silence until the focal event completes
 
-At a boundary where an event of the deviator is ready alone, the reference
-clients of the other players are silent until it completes. The deviator's
-choice there is read from its own completion record, and the order-free key of
-the drained configuration is a function of the key before the event and that
-choice. Conditioning the deviator's final traffic on its normalized view gives
-a kernel at that event, and a graph policy that plays this kernel there and a
-tail policy afterwards has, from the boundary, the last-served erased-key law
-of the tail after the phase, on average over every coupled prior.
+When a sole ready event belongs to the focal player or to chance, other
+players' reference clients remain silent until it completes. A player's
+decision at an event can be read from its own completion records.
 -/
 
 noncomputable section

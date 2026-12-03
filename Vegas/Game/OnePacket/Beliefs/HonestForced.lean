@@ -67,10 +67,4 @@ theorem decodedState_intended_or_owes (wellFormed : setup.WellFormed)
     (setup.initialConfig_intended wellFormed member)
     (wellFormed.guardsSatisfiable initial member))
 
-section Domination
-
-variable [Fintype Player] (bounds : MessageBounds setup.informationGraph)
-
-end Domination
-
 end Vegas

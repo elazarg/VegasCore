@@ -5,11 +5,13 @@ module
 public import Vegas.Game.OnePacket.Incentives.CompletionDistribution
 public import Vegas.Game.OnePacket.Incentives.LateBadMass
 public import Vegas.Game.OnePacket.Incentives.LateLumping
+public import Vegas.Game.OnePacket.Incentives.LateCertificate
+public import GameTheoryExtensions.Math.Probability.AffineDecorrelation
 public import Vegas.Game.OnePacket.Beliefs.LateSuccess
 
 @[expose] public section
 
-/-! # Completion potentials for actual current-event laws -/
+/-! # Completion and posterior values under native laws -/
 
 noncomputable section
 
@@ -124,5 +126,142 @@ def siteCommitValue (assessment : (onePacketN).BehavioralAssessment)
       profile who (siteRank (timeouts := timeouts) site.1) choice history.1
 
 end CommitmentValues
+
+section PosteriorValues
+
+variable (setup timeouts leaks bounds horizon scheduler)
+
+local notation "N" => onePacketModel setup timeouts leaks bounds (initialDistribution setup) horizon
+  scheduler
+local notation "NP" => ReactiveApplication.ResponseMenu.protocol
+  (bounds.onePacketMenu timeouts leaks) (initialDistribution setup) horizon scheduler
+local notation "Menu" => bounds.onePacketMenu timeouts leaks
+local notation "Clear" => ReactiveApplication.stateInvariant
+  (app := application setup timeouts leaks)
+    (fun native : EventGraphRuntime.State setup.informationGraph =>
+      EventGraph.Config.defaulted (EventGraphRuntime.State.config native) = ∅)
+
+open Classical in
+/-- Read a source value at the intended point of a site's rank, using the
+exclusion payoff when a history has no such point. -/
+def decodedContinuationValue (excluded : ℝ) (pointValue : ProtocolState setup.program → ℝ)
+    (rank : Nat) (history : (NP).History) : ℝ :=
+  match history.state with
+  | none => excluded
+  | some control =>
+      match sourceServicePrefix? setup rank control.execution.application.config with
+      | none => excluded
+      | some point => if IntendedReached setup point then pointValue point else excluded
+
+open Classical in
+/-- A common native posterior transfers conditional affine values to an affine
+site value. The failure approximation uses the operational record, while the
+source value uses the decoded point. -/
+theorem posterior_stopped_value_affine
+    [(application setup timeouts leaks).FiniteNature (initialDistribution setup) scheduler]
+    [∀ who, DecidableEq ((N).InfoState who)]
+    {who : Player} (site : (N).InformationSite who)
+    (target : (N).BehavioralAssessment) (law : PMF ((N).Choice who site.1))
+    {past : List (application setup timeouts leaks).PlayerEntry}
+    {view : (application setup timeouts leaks).PlayerView} (atSite : site.1 = some (past, view))
+    (key : LateKey setup timeouts leaks) {unforced gamma : ℝ}
+    (unforcedMass : expect (target.belief who site) (fun history =>
+        if ForcedState setup timeouts leaks who history.1.state then (0 : ℝ) else 1) ≤ unforced)
+    (decorrelated : BeliefDecorrelated (target.belief who site)
+      (fun history => operationalRecord setup timeouts leaks bounds horizon scheduler
+        history.1.trace)
+      (fun history => nativeDecodedState setup timeouts leaks history.1.state) gamma)
+    {Parameter : Type} (parameter : State L setup.context → Parameter)
+    (utility : Parameter × PublicOutcome setup.program → Player → ℝ)
+    (excludedPayoff : Player → ℝ) {payoffBound : ℝ} (boundNonneg : 0 ≤ payoffBound)
+    (readoutBounded : ∀ readout,
+      |exclusionReadoutUtility setup parameter utility excludedPayoff readout who| ≤ payoffBound)
+    (excludedBounded : |excludedPayoff who| ≤ payoffBound)
+    (pointValue : ProtocolState setup.program → ℝ)
+    (pointBounded : ∀ point, |pointValue point| ≤ payoffBound)
+    (lumped : List (Option (OperationalState setup timeouts leaks)) → ℝ)
+    (lumpedUnit : ∀ record, 0 ≤ lumped record ∧ lumped record ≤ 1)
+    {error pathError : ℝ} (errorNonneg : 0 ≤ error) (pathNonneg : 0 ≤ pathError) :
+    let belief := target.belief who site
+    let installed := Profile.update (sig := (N).behavioralSignature) target.strategy who
+      ((target.strategy who).withLaw site.1 law)
+    let certificate := ((Menu).bounded (initialDistribution setup) horizon
+      scheduler).wellFoundedHistories
+    let stopped := fun final : (NP).History => ¬ Clear final.state ∨
+      DecodedState setup timeouts leaks (failureProfile setup.program)
+        (ProtocolState.OwesFailure who setup.program) final.state
+    let payoff := fun final : (NP).History => if stopped final then excludedPayoff who else
+      exclusionBase setup timeouts parameter utility excludedPayoff leaks final.state who
+    let failure := fun history : (N).InformationHistory who site.1 =>
+      expect (localHistoryRun (2 * horizon + 1) target site law history)
+        (fun final => if DecisionFailed (timeouts := timeouts) key final.state then (1 : ℝ) else 0)
+    let value := fun history : (N).InformationHistory who site.1 =>
+      decodedContinuationValue setup timeouts leaks bounds horizon scheduler (excludedPayoff who)
+        pointValue (siteRank (timeouts := timeouts) site.1) history.1
+    let result := fun history : (N).InformationHistory who site.1 =>
+      expect ((N).runBehavioralUntil certificate installed stopped history.1) payoff
+    (∀ history ∈ belief.support, ForcedState setup timeouts leaks who history.1.state →
+      |failure history - lumped
+        (operationalRecord setup timeouts leaks bounds horizon scheduler history.1.trace)| ≤
+        pathError) →
+    (∀ history ∈ belief.support, ForcedState setup timeouts leaks who history.1.state →
+      |result history - (excludedPayoff who +
+        (1 - failure history) * (value history - excludedPayoff who))| ≤ error) →
+    |expect belief result -
+      (excludedPayoff who +
+        (1 - localFailure (2 * horizon + 1) target site
+          {final | DecisionFailed (timeouts := timeouts) key final.state} law) *
+          (expect belief value - excludedPayoff who))| ≤
+      error + 2 * payoffBound * unforced + 4 * payoffBound * (pathError + unforced) +
+      4 * payoffBound * gamma := by
+  intro belief installed certificate stopped payoff failure value result failureNear payoffNear
+  let valueOf : setup.ProtocolState → ℝ := fun found => match found with
+    | none => excludedPayoff who
+    | some point => if IntendedReached setup point then pointValue point else excludedPayoff who
+  have failureUnit : ∀ history, 0 ≤ failure history ∧ failure history ≤ 1 :=
+    fun _ => expect_mem_unit _ _ fun _ => by split <;> norm_num
+  have valueBounded : ∀ found, |valueOf found| ≤ payoffBound := by
+    intro found
+    cases found with
+    | none => exact excludedBounded
+    | some point =>
+        simp only [valueOf]
+        split
+        · exact pointBounded point
+        · exact excludedBounded
+  have valueEq : ∀ history : (N).InformationHistory who site.1,
+      value history = valueOf (nativeDecodedState setup timeouts leaks history.1.state) := by
+    intro history
+    obtain ⟨remaining, execution, current, _, _, ordered⟩ :=
+      ordered_of_site setup timeouts leaks bounds horizon scheduler atSite history
+    unfold value decodedContinuationValue
+    rw [current]
+    change _ = valueOf (decodedPoint setup execution.application.config)
+    rw [decodedPoint_eq_of_isPrefix ordered]
+  have payoffBounded : ∀ final, |payoff final| ≤ payoffBound := by
+    intro final
+    dsimp only [payoff]
+    split
+    · exact excludedBounded
+    · exact abs_exclusionBase_le setup timeouts parameter utility excludedPayoff leaks
+        final.state who excludedBounded readoutBounded
+  have affine := abs_expect_affine_sub_le_of_decorrelated_on belief
+    (fun history => operationalRecord setup timeouts leaks bounds horizon scheduler history.1.trace)
+    (fun history => nativeDecodedState setup timeouts leaks history.1.state) decorrelated
+    failure result value lumped valueOf (excludedPayoff who)
+    (fun history => ForcedState setup timeouts leaks who history.1.state) unforcedMass
+    failureUnit lumpedUnit valueBounded valueEq excludedBounded
+    (fun _ => expect_abs_le_of_bounded boundNonneg payoffBounded)
+    pathNonneg errorNonneg failureNear payoffNear
+  have failureEq : localFailure (2 * horizon + 1) target site
+      {final | DecisionFailed (timeouts := timeouts) key final.state} law = expect belief failure :=
+        by
+    unfold localFailure
+    rw [expect_localRun]
+    rfl
+  rw [failureEq]
+  exact affine
+
+end PosteriorValues
 
 end Vegas

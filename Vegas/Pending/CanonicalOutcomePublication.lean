@@ -8,14 +8,13 @@ public import Vegas.Pending.EffectiveOpening
 
 @[expose] public section
 
-/-! # Canonical outcome law across publication rounds
+/-! # Continuation laws and public defaults at publications
 
-Read the canonical run of a ready-independent reference through a readout that
-depends only on the final key and ignores the decisions of defaulted players.
-A publication round preserves this outcome law even when an active owner's
-publication expires, provided its binding failed: the expiry then publishes the
-same failure as the reference's opening and defaults the owner in the same way.
-So only publications whose binding holds a value must be inside their deadline.
+A readout determined by the final key has the same distribution whenever
+the canonical key law agrees. If an ordinary-opening continuation never
+defaults, each ready publication has an accepted opening. For protected
+foreign publications, a native public round either defaults the focal
+player or preserves a clear ordinary-opening continuation potential.
 -/
 
 noncomputable section

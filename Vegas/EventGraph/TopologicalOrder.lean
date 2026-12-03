@@ -9,12 +9,10 @@ public import Mathlib.Data.List.Perm.Basic
 
 @[expose] public section
 
-/-! # Topological event orders and adjacent swaps
+/-! # Topological event orders
 
-The event-order skeleton is independent of node code, values and player policies.
-A topological order lists every event once and places every direct predecessor
-before its event. Adjacent events can exchange positions when neither is a
-direct predecessor of the other.
+A topological order enumerates every event once and places each direct predecessor
+before its event. Its length equals the number of events.
 -/
 
 namespace Vegas.EventOrder
@@ -40,7 +38,5 @@ theorem length (topological : order.Topological events) : events.length = order.
   simpa using topological.permutation.length_eq
 
 end Topological
-
-variable {order : EventOrder}
 
 end Vegas.EventOrder

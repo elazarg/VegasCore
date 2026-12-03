@@ -23,10 +23,6 @@ open Interaction EventGraph GameTheory.Math.Probability
 variable {Player : Type}
   {L : IExpr} [IExpr.ResultTypes L] {graph : Vegas.EventGraph Player L}
 
-namespace BindingShadow
-
-end BindingShadow
-
 variable [DecidableEq Player]
 
 namespace BindingMemory.Frame
