@@ -41,10 +41,14 @@ theorem collection_probability (actual : List (CountEvidence OddsEvens.compiled)
   norm_num [halfRate] at mass
   exact mass
 
-/-- The source, service and audit certificates of the two-player runtime. -/
-def specification : Vegas.ClientSpec
-    OddsEvens.setup rt leaks Vegas.Examples.OddsEvens.bounds steps serviceScheduler
-    (fun _ => ()) Vegas.Examples.OddsEvens.sourceUtility (fun _ => 0) where
+/-- The two-binding service with zero exit payoff. The deposit covers the
+ordinary payoff range at quarter evidence coverage. -/
+def boundedSpecification
+    (utility : Unit × PublicOutcome OddsEvens.program → OddsEvens.Player → ℝ)
+    (upper stake : ℝ) (nonneg : 0 ≤ upper) (margin : upper ≤ stake / 4)
+    (bounded : ∀ o i, 0 ≤ utility o i ∧ utility o i ≤ upper) :
+    ClientSpec OddsEvens.setup rt leaks OddsEvens.bounds steps serviceScheduler
+      (fun _ => ()) utility (fun _ => 0) where
   finiteNature := by change app.FiniteNature initial serviceScheduler; infer_instance
   wellFormed := Vegas.Examples.OddsEvens.wellFormed
   prior := .independent Vegas.Examples.OddsEvens.signal Vegas.Examples.OddsEvens.independent
@@ -56,8 +60,7 @@ def specification : Vegas.ClientSpec
   completes := OddsEvensService.contract.completes
   timely := PeriodicService.timely (graph := OddsEvens.compiled)
   exitBelow := fun _ terminal _ who =>
-    (Vegas.Examples.OddsEvens.sourceUtility_bounds
-      (OddsEvens.setup.parameterOutcome (fun _ => ()) terminal) who).1
+    (bounded (OddsEvens.setup.parameterOutcome (fun _ => ()) terminal) who).1
   outputValues := Vegas.Examples.OddsEvens.outputValues
   inputValues := Vegas.Examples.OddsEvens.inputValues
   capacity := Vegas.Examples.OddsEvens.candidateCapacity
@@ -66,17 +69,24 @@ def specification : Vegas.ClientSpec
   deliveryRate := fun _ => halfRate.val
   delivery_nonnegative := fun _ => by norm_num [halfRate]
   coverage := thinnedCountEvidence_coverage halfRate halfRate
-  deposit := fun _ => 800
-  deposit_nonnegative := fun _ => by norm_num
+  deposit := fun _ => stake
+  deposit_nonnegative := fun _ => by linarith
   funded compliant deviating who := by
     have compared := ClientSpec.basePayoffGap_le_of_readoutBounds
       (setup := OddsEvens.setup) (timeouts := rt) (parameter := fun _ => ())
-      (utility := Vegas.Examples.OddsEvens.sourceUtility) (excludedPayoff := fun _ => 0)
-      (leaks := leaks) (fun _ => 0) (fun _ => 200)
-      (fun _ i => Vegas.Examples.OddsEvens.sourceUtility_bounds _ i)
+      (utility := utility) (excludedPayoff := fun _ => 0) (leaks := leaks)
+      (fun _ => 0) (fun _ => upper) (fun _ i => bounded _ i)
       compliant.1.state deviating.1.state who
-    norm_num [halfRate] at compared ⊢
-    exact compared
+    simp only [min_self, max_eq_right nonneg, sub_zero] at compared
+    change _ ≤ halfRate.val * halfRate.val * stake
+    norm_num [halfRate]
+    linarith
+
+/-- The Odds–Evens payoff range is two hundred. -/
+def specification : ClientSpec OddsEvens.setup rt leaks OddsEvens.bounds steps serviceScheduler
+    (fun _ => ()) OddsEvens.sourceUtility (fun _ => 0) :=
+  boundedSpecification OddsEvens.sourceUtility 200 800 (by norm_num) (by norm_num)
+    OddsEvens.sourceUtility_bounds
 
 /-- Every intended source equilibrium has a clean raw-runtime realization under
 the concrete two-player service and imperfect audit. -/

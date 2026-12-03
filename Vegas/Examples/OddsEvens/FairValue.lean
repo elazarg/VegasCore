@@ -215,7 +215,9 @@ is a sequential equilibrium of the actual intended source program. -/
 theorem uniformAssessment_equilibrium :
     uniformAssessment.IsSequentialEquilibrium setup.intended_decision_antichain
       setup.intended_bounded.wellFoundedHistories terminalUtility :=
-  uniformAssessment_equilibrium_of_rootValue uniform_root_value
+  bayesAssessment_equilibrium_of_rootValue uniformProfile
+    (fun who site => uniformProfile_fullSupport who site.1) terminalUtility (fun _ => 100)
+    uniform_root_value
 
 theorem uniform_expected_payoff (who : Player) :
     expect (setup.intendedModel.runBehavioral uniformProfile (instructionCount setup.program + 1))
