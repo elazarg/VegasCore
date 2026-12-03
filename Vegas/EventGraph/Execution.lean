@@ -42,6 +42,18 @@ namespace Config
 
 variable {graph : Vegas.EventGraph Player L}
 
+/-- Configurations with the same inputs, cut, outputs and history are equal. -/
+theorem ext_fields {left right : graph.Config} (inputs : left.inputs = right.inputs)
+    (cut : left.cut = right.cut) (outputs : left.outputs = right.outputs)
+    (history : left.history = right.history) : left = right := by
+  cases left
+  cases right
+  cases inputs
+  cases cut
+  cases outputs
+  cases history
+  rfl
+
 /-- Public default events are derived from the one chronological completion history. -/
 def defaults (config : graph.Config) : DefaultHistory Player :=
   EventCompletion.defaults config.history
