@@ -52,7 +52,7 @@ Documentation checks resolve active citations and Markdown paths; external
 sources pinned by full commit IDs refer to their own tree.
 
 `python scripts/report-unreached.py` reports declaration reachability from
-Paper, examples and tests. Its lexical approximations are investigation leads;
+Paper and the retained execution tests. Its lexical approximations are investigation leads;
 the build validates removals. `python scripts/proof-inventory.py --help` describes
 the declaration and proof-window inventory. `python lean-defs.py <files>`
 prints declaration surfaces without proofs.

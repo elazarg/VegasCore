@@ -38,7 +38,8 @@ public import Vegas.Examples.Auction.BoundedAuctionService
 public import Vegas.Examples.OddsEvens.FullSource
 public import Vegas.Examples.Auction.CommitRevealAuction
 public import Vegas.Examples.ConcurrentRevealOrderDistribution
-public import Vegas.Examples.LateLeak
+public import Vegas.Examples.LateLeak.CalibratedPenaltyPreservation
+public import Vegas.Examples.LateLeak.ObservableOutcomeSeparation
 public import Vegas.Examples.LateOpeningLedger.Receipt
 public import Vegas.Examples.LateOpeningLedger.Separation
 public import Vegas.Examples.ArrivalIncentives

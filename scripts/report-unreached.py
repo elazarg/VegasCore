@@ -1,8 +1,7 @@
 #!/usr/bin/env python3
-"""Report modules none of whose declarations Paper.lean, a test or an example uses.
+"""Report modules none of whose declarations Paper.lean or a retained execution test uses.
 
-From every declaration of Paper.lean, the test libraries and `Vegas.Examples`
-(which apply the theorems to concrete programs), follow the constants each
+From every declaration of Paper.lean, the execution tests, follow the constants each
 declaration uses through the project libraries. A module with declarations but
 none reached is reported with its line count. Generated names, aggregators and
 the roots themselves are skipped.
@@ -26,8 +25,7 @@ import sys
 import tempfile
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-ROOT_SOURCES = ["Paper.lean", "VegasTests", "InteractionTests", "GameTheoryExtensionsTests",
-                "Vegas/Examples"]
+ROOT_SOURCES = ["Paper.lean", "VegasTests"]
 IDENTIFIER = re.compile(
     r"(?<![\w'.!?])[^\W\d][\w'!?]*(?:\.[^\W\d][\w'!?]*)*")
 
@@ -38,21 +36,15 @@ SPEC.loader.exec_module(OPTIONS)
 
 LEAN = r'''
 import Paper
-import Vegas
-import Interaction
-import GameTheoryExtensions
 import VegasTests
-import InteractionTests
-import GameTheoryExtensionsTests
 
 open Lean Elab Command
 
 def projectPrefixes : List Name :=
-  [`Vegas, `Interaction, `GameTheoryExtensions, `Paper, `VegasTests, `InteractionTests,
-    `GameTheoryExtensionsTests]
+  [`Vegas, `Interaction, `GameTheoryExtensions, `Paper, `VegasTests]
 
 def rootPrefixes : List Name :=
-  [`Paper, `Vegas.Examples, `VegasTests, `InteractionTests, `GameTheoryExtensionsTests]
+  [`Paper, `VegasTests]
 
 def mentionsFile : System.FilePath := "MENTIONS_FILE"
 
@@ -185,7 +177,7 @@ def main() -> int:
     for lines, module, declared in rows:
         print(f"{lines:>7} lines  {declared:>4} declarations  {module}")
     print(f"{len(rows)} of {total_modules} modules with declarations are unreached from "
-          f"Paper, the tests and the examples ({sum(row[0] for row in rows):,} lines).")
+          f"Paper and the execution tests ({sum(row[0] for row in rows):,} lines).")
     return 1 if strict and rows else 0
 
 
