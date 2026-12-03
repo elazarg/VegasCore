@@ -350,6 +350,9 @@ theorem assembled_keyed_value_bounds
     (bayes : ∀ n, BehavioralAssessment.IsBayesConsistent (N) (targetSequence n)
       ((Menu).decisionRecall (initialDistribution setup) horizon
         scheduler).decisionInformationAntichain)
+    (unforcedDrift : ℕ → ℝ) (unforcedLimit : Tendsto unforcedDrift atTop (nhds 0))
+    (irregular : ∀ n, IrregularBeliefBounds setup timeouts leaks bounds horizon scheduler
+      (sequence n) (targetSequence n) (unforcedDrift n))
     {delay bound : setup.informationGraph.EventId → Nat}
     (opportunity : ∀ control : (application setup timeouts leaks).Control,
       (NP).Trace (some control) → control.execution.application.config.defaulted = ∅ →
@@ -410,11 +413,6 @@ theorem assembled_keyed_value_bounds
   have sameScale : scale = inputs.scale := funext scaleEq
   subst scale
   let target := targetSequence
-  obtain ⟨unforced, unforcedLimit, unforcedBound⟩ := inputs.lateUnforced setup timeouts leaks
-    bounds horizon
-    scheduler wellFormed
-    weights
-    target assembled mixed bayes
   obtain ⟨gamma, gammaLimit, decorrelated⟩ := inputs.lateDecorrelated setup timeouts leaks bounds
     horizon
     scheduler wellFormed sourceMixed
@@ -425,15 +423,15 @@ theorem assembled_keyed_value_bounds
       wellFormed priors sequence sourceMixed inputs.scale positive le_one
       (fun _ => rfl) covers coversInputs capacity slots_pos
       weights
-      target assembled mixed bayes
+      target assembled mixed bayes unforcedDrift unforcedLimit irregular
   let depth : ℝ := 2 * horizon + 1
   let path := fun n => depth * (inputs.scale n ^ 3 + inputs.scale n ^ 3)
   let row := fun n =>
     (2 * payoffBound * (1 * (1 - slotRetention (inputs.scale n)))) * depth +
     (2 * (inputs.scale n ^ 3 + path n) * depth + inputs.scale n ^ 3 * depth) * (2 * payoffBound) +
       2 * payoffBound * (inputs.scale n ^ 3 * depth)
-  let error := fun n => row n + 2 * payoffBound * |unforced n| +
-    4 * payoffBound * (path n + |unforced n|) + 4 * payoffBound * |gamma n| +
+  let error := fun n => row n + 2 * payoffBound * |unforcedDrift n| +
+    4 * payoffBound * (path n + |unforcedDrift n|) + 4 * payoffBound * |gamma n| +
       2 * payoffBound * |scoreError n|
   have cube := inputs.scale_vanishing.pow 3
   have retention := (tendsto_const_nhds (x := (1 : ℝ))).sub
@@ -459,7 +457,8 @@ theorem assembled_keyed_value_bounds
   have core := assembled_keyed_value_sub_le setup timeouts leaks bounds horizon scheduler
     wellFormed covers capacity sequence inputs.scale positive le_one weights targetSequence
     assembled n opportunity inclusion timely completes site keyed.1 debtFree siteKey pending
-    atSite ((unforcedBound n who site notFree notOwing keyed).trans (le_abs_self _))
+    atSite ((late_unforced_le_irregular setup timeouts leaks bounds horizon scheduler wellFormed
+    (irregular n) site notOwing keyed).trans (le_abs_self _))
     ((decorrelated n who site notFree notOwing keyed).mono (le_abs_self _)) option parameter utility
     excludedPayoff boundNonneg (readoutBounded who) (excludedBounded who)
   let failure := localFailure (2 * horizon + 1) targetAt site

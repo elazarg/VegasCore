@@ -3,6 +3,7 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import Vegas.Game.OnePacket.Incentives.LateRecords
+public import Vegas.Game.OnePacket.Beliefs.IrregularBeliefBounds
 public import Vegas.Game.OnePacket.Incentives.CertificateLumping
 
 @[expose] public section
@@ -54,7 +55,10 @@ theorem keyed_failure_bounds_of_assembled
     (mixed : ∀ n, (targetSequence n).IsFullyMixed)
     (bayes : ∀ n, BehavioralAssessment.IsBayesConsistent (N) (targetSequence n)
       ((bounds.onePacketMenu timeouts leaks).decisionRecall
-        (initialDistribution setup) horizon scheduler).decisionInformationAntichain) :
+        (initialDistribution setup) horizon scheduler).decisionInformationAntichain)
+    (unforcedDrift : ℕ → ℝ) (unforcedLimit : Tendsto unforcedDrift atTop (nhds 0))
+    (irregular : ∀ n, IrregularBeliefBounds setup timeouts leaks bounds horizon scheduler
+      (sequence n) (targetSequence n) (unforcedDrift n)) :
     ∃ (failureScore : ℕ → LateKey setup timeouts leaks → LateOption bounds.candidateCount → ℝ)
       (drift : ℕ → ℝ), Tendsto drift atTop (nhds 0) ∧
       (∀ n key option, 0 ≤ failureScore n key option ∧ failureScore n key option ≤ 1) ∧
@@ -78,8 +82,6 @@ theorem keyed_failure_bounds_of_assembled
     wellFormed priors sequence sourceMixed covers coversInputs capacity slots_pos
   have sameScale : scale = inputs.scale := funext scaleEq
   subst scale
-  obtain ⟨unforcedDrift, unforcedLimit, unforced⟩ := inputs.lateUnforced setup timeouts leaks
-    bounds horizon scheduler wellFormed weights targetSequence assembled mixed bayes
   obtain ⟨recordDrift, recordLimit, records⟩ := inputs.lateRecords_of_keyed setup timeouts leaks
     bounds horizon scheduler wellFormed priors weights targetSequence
     assembled mixed bayes
@@ -133,7 +135,8 @@ theorem keyed_failure_bounds_of_assembled
           siteDebtFree_of_not_owing setup timeouts leaks bounds horizon scheduler notOwing⟩
         key siteKey option history supported forced
       simpa only [value, localHistoryRun, failureOf, lumpedFailure, pathDrift] using near)
-  have mass := unforced n key.owner site notFree notOwing keyed
+  have mass := late_unforced_le_irregular setup timeouts leaks bounds horizon scheduler wellFormed
+      (irregular n) site notOwing keyed
   have recordNear := (records n key.owner).choose_spec site notFree notOwing
     keyed key siteKey (failureOf n key option)
     (fun record => expect_mem_unit _ _ ((lumping n key.owner).failure_unit key))

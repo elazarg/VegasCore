@@ -404,27 +404,23 @@ theorem assembled_intendedCommitment_gain_bounds
     [Finite setup.intendedProtocol.History]
     [∀ who, DecidableEq ((N).InfoState who)]
     (wellFormed : setup.WellFormed)
-    (priors : SequentialPriorCondition setup timeouts leaks bounds horizon scheduler)
-    (covers : bounds.CoversOutputValues) (coversInputs : bounds.CoversInputValues)
+    (covers : bounds.CoversOutputValues)
     (capacity : ∀ player, bindingEventCount setup.informationGraph player < bounds.candidateCount)
     (sequence : ℕ → setup.intendedModel.BehavioralAssessment)
-    (sourceMixed : ∀ n, (sequence n).IsFullyMixed)
-    (sourceBayes : ∀ n, BehavioralAssessment.IsBayesConsistent setup.intendedModel (sequence n)
-      setup.intended_decision_antichain)
     (scale : ℕ → ℝ) (positive : ∀ n, 0 < scale n) (le_one : ∀ n, scale n ≤ 1)
-    (scaleEq : ∀ n, scale n = trembleScale
-      (combinedFloor setup timeouts leaks bounds horizon scheduler (sequence n))
-      (2 * horizon + 2) n)
     (weights : ℕ → ∀ p,
       PMF (OnePacketPart setup timeouts leaks bounds (initialDistribution setup) horizon scheduler
         bounds.candidateCount p))
     (targetSequence : ℕ → (N).BehavioralAssessment)
     (assembled : OnePacketAssembled setup timeouts leaks bounds horizon scheduler sequence scale
       positive le_one weights targetSequence)
-    (mixed : ∀ n, (targetSequence n).IsFullyMixed)
-    (bayes : ∀ n, BehavioralAssessment.IsBayesConsistent (N) (targetSequence n)
-      ((bounds.onePacketMenu timeouts leaks).decisionRecall
-        (initialDistribution setup) horizon scheduler).decisionInformationAntichain)
+    (scaleLimit : Tendsto scale atTop (nhds 0))
+    (drift : ℕ → ℝ) (driftLimit : Tendsto drift atTop (nhds 0))
+    (irregular : ∀ n, IrregularBeliefBounds setup timeouts leaks bounds horizon scheduler
+      (sequence n) (targetSequence n) (drift n))
+    (distance : ℕ → ℝ) (distanceLimit : Tendsto distance atTop (nhds 0))
+    (posterior : ∀ n, SourcePosteriorBounds setup timeouts leaks bounds horizon scheduler
+      (sequence n) (targetSequence n) (distance n))
     {delay bound : setup.informationGraph.EventId → Nat}
     (opportunity : ∀ control : (application setup timeouts leaks).Control,
       (onePacketProtocol setup timeouts leaks bounds horizon scheduler).Trace (some
@@ -479,30 +475,11 @@ theorem assembled_intendedCommitment_gain_bounds
                 expect ((N).runBehavioralUntil certificate common stopped history.1) payoff) ≤
             intendedSiteGain setup parameter utility excludedPayoff (sequence n) sourceDeviation +
               error n := by
-  obtain ⟨distance, distanceLimit, posterior⟩ := source_belief_bounds_of_assembled setup
-    timeouts leaks
-    bounds horizon scheduler wellFormed priors sequence sourceMixed sourceBayes
-    scale positive
-    le_one scaleEq covers coversInputs capacity weights targetSequence assembled mixed bayes
-  obtain ⟨drift, driftLimit, irregular⟩ := irregular_belief_bounds_of_assembled setup timeouts leaks
-    bounds
-    horizon scheduler wellFormed priors sequence sourceMixed scale positive
-    le_one scaleEq
-    covers coversInputs capacity weights targetSequence assembled mixed bayes
   let retentionError := fun n => 1 - slotRetention (scale n)
   let error := fun n =>
     (2 * ((2 * payoffBound * retentionError n)) *
       (2 * horizon + 1) + 2 * payoffBound * retentionError n) +
     4 * payoffBound * drift n + 2 * payoffBound * distance n
-  have scaleLimit : Tendsto scale atTop (nhds 0) := by
-    have identity : scale = fun n => trembleScale
-        (combinedFloor setup timeouts leaks bounds horizon scheduler (sequence n))
-        (2 * horizon + 2) n := funext scaleEq
-    rw [identity]
-    exact tendsto_trembleScale _
-      (fun n => combinedFloor_pos setup timeouts leaks bounds horizon scheduler (sequence n))
-      (fun n => combinedFloor_le_one setup timeouts leaks bounds horizon scheduler
-        (sequence n))
   have retentionLimit : Tendsto retentionError atTop (nhds 0) := by
     simpa only [retentionError, sub_self] using
       (tendsto_const_nhds (x := (1 : ℝ))).sub (tendsto_slotRetention scaleLimit)

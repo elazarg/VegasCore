@@ -37,6 +37,29 @@ local instance sourceBeliefHistoryFintype : Fintype
   (bounds.onePacketMenu timeouts leaks).historyFintype (initialDistribution setup) horizon scheduler
 
 open Classical in
+/-- A uniform bound on the distance from the intended posterior after replay. -/
+def SourcePosteriorBounds (source : setup.intendedModel.BehavioralAssessment)
+    (target : (N).BehavioralAssessment) (error : ℝ) : Prop :=
+      ∀ who (site : (N).InformationSite who),
+        ¬ Vegas.FreeAgent setup timeouts leaks bounds (initialDistribution setup) horizon scheduler
+          ((N).agentAt site) →
+        ¬ Vegas.OwingAgent setup timeouts leaks bounds (initialDistribution setup) horizon scheduler
+          ((N).agentAt site) →
+        ∀ {past : List (application setup timeouts leaks).PlayerEntry}
+          {view : (application setup timeouts leaks).PlayerView} (atSite : site.1 = some (past,
+            view)),
+        ∀ {event : setup.informationGraph.EventId},
+          view.application.publicView.ownTurn? who = some event →
+        ∀ decision : setup.intendedModel.IsDecisionInfo who (projectView setup timeouts leaks who
+          site.1),
+        ∑' point,
+          |(((target.belief who site).map
+                (replayProjection setup timeouts leaks bounds horizon scheduler
+                  (projectedSite setup timeouts leaks decision) site atSite rfl)) point).toReal -
+            (source.belief who (projectedSite setup timeouts leaks decision) point).toReal| ≤
+              error
+
+open Classical in
 /-- One vanishing error bounds the source posterior discrepancy at every debt-free forced own turn
 along the supplied fully mixed Bayes assessment sequence. -/
 theorem source_belief_bounds_of_assembled
@@ -62,24 +85,8 @@ theorem source_belief_bounds_of_assembled
       ((bounds.onePacketMenu timeouts leaks).decisionRecall
         (initialDistribution setup) horizon scheduler).decisionInformationAntichain) :
     ∃ error : ℕ → ℝ, Tendsto error atTop (nhds 0) ∧
-      ∀ n who (site : (N).InformationSite who),
-        ¬ Vegas.FreeAgent setup timeouts leaks bounds (initialDistribution setup) horizon scheduler
-          ((N).agentAt site) →
-        ¬ Vegas.OwingAgent setup timeouts leaks bounds (initialDistribution setup) horizon scheduler
-          ((N).agentAt site) →
-        ∀ {past : List (application setup timeouts leaks).PlayerEntry}
-          {view : (application setup timeouts leaks).PlayerView} (atSite : site.1 = some (past,
-            view)),
-        ∀ {event : setup.informationGraph.EventId},
-          view.application.publicView.ownTurn? who = some event →
-        ∀ decision : setup.intendedModel.IsDecisionInfo who (projectView setup timeouts leaks who
-          site.1),
-        ∑' point,
-          |((((target n).belief who site).map
-                (replayProjection setup timeouts leaks bounds horizon scheduler
-                  (projectedSite setup timeouts leaks decision) site atSite rfl)) point).toReal -
-            ((sequence n).belief who (projectedSite setup timeouts leaks decision) point).toReal| ≤
-              error n := by
+      ∀ n, SourcePosteriorBounds setup timeouts leaks bounds horizon scheduler
+        (sequence n) (target n) (error n) := by
   let eligible := fun who (site : (N).InformationSite who) =>
     ¬ Vegas.FreeAgent setup timeouts leaks bounds (initialDistribution setup) horizon scheduler
           ((N).agentAt site) ∧

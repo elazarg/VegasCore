@@ -108,11 +108,6 @@ private theorem exists_onePacket_locallyOptimal_assessment
       vanishes
   have assembledNative : OnePacketAssembled setup timeouts leaks bounds horizon scheduler
       sourceSequence scale positive le_one weights sequence := assembled
-  have fidelity := onePacketAssembled_limit_fidelity setup timeouts leaks bounds horizon scheduler
-    wellFormed priors sourceSequence sourceMixed sourceBayes scale positive le_one
-    vanishes (fun _ => rfl) covers coversInputs capacity weights sequence assembledNative mixed
-    bayes intended limit sourceConverges index increasing converges opportunity inclusion completes
-    timely
   let payoffBound : ℝ := ∑ player,
     (max 0 (max (excludedPayoff player) (upperUtility player)) -
       min 0 (min (excludedPayoff player) (lowerUtility player)))
@@ -124,20 +119,43 @@ private theorem exists_onePacket_locallyOptimal_assessment
         payoffBound :=
     fun who final => abs_exclusionBase_le setup timeouts parameter utility excludedPayoff leaks
       final.state who (excludedBounded who) (readoutBounded who)
+  obtain ⟨irregularError, irregularLimit, irregular⟩ := irregular_belief_bounds_of_assembled
+    setup timeouts leaks bounds horizon scheduler wellFormed priors sourceSequence sourceMixed
+    scale positive le_one (fun _ => rfl) covers coversInputs capacity weights sequence
+    assembledNative mixed bayes
+  obtain ⟨distance, distanceLimit, posterior⟩ := source_belief_bounds_of_assembled setup
+    timeouts leaks bounds horizon scheduler wellFormed priors sourceSequence sourceMixed
+    sourceBayes scale positive le_one (fun _ => rfl) covers coversInputs capacity weights sequence
+    assembledNative mixed bayes
+  have fidelity := onePacketAssembled_limit_fidelity setup timeouts leaks bounds horizon scheduler
+    wellFormed priors sourceSequence sourceMixed sourceBayes scale positive le_one vanishes
+    covers coversInputs capacity weights sequence assembledNative distance distanceLimit posterior
+    irregularError irregularLimit irregular intended limit sourceConverges index increasing
+    converges opportunity inclusion completes timely
+  obtain ⟨valueError, valueLimit, comparisonValues⟩ :=
+    OnePacketComparison.assembled_terminal_stopped_comparison_bounds setup timeouts leaks bounds
+      horizon scheduler parameter utility excludedPayoff wellFormed sourceSequence
+      scale positive le_one vanishes covers capacity weights sequence assembledNative
+      irregularError irregularLimit irregular opportunity inclusion timely completes nonnegative
+      payoffBounded excludedBounded
   obtain ⟨nonlateError, nonlateLimit, nonlateComparisons⟩ :=
     OnePacketComparison.assembled_nonlate_local_comparisons setup timeouts leaks bounds horizon
-      scheduler wellFormed priors covers coversInputs capacity sourceSequence
-      sourceMixed sourceBayes scale positive le_one (fun _ => rfl) weights sequence assembledNative
-      mixed bayes opportunity inclusion timely completes parameter utility excludedPayoff below
-      upperUtility le_upper nonnegative readoutBounded excludedBounded payoffBounded
+      scheduler wellFormed covers capacity sourceSequence scale positive le_one weights sequence
+      assembledNative
+      vanishes irregularError irregularLimit irregular distance distanceLimit posterior opportunity
+      inclusion timely
+      completes parameter utility excludedPayoff below upperUtility le_upper nonnegative
+      readoutBounded excludedBounded valueError valueLimit comparisonValues
   obtain ⟨keyedError, keyedLimit, keyedComparisons⟩ :=
     if slotsPositive : 0 < bounds.candidateCount then
       OnePacketComparison.assembled_keyed_local_comparisons setup timeouts leaks bounds horizon
-        scheduler wellFormed priors sourceSequence sourceMixed sourceBayes scale
+        scheduler wellFormed priors sourceSequence sourceMixed scale
         positive le_one (fun _ => rfl) covers coversInputs capacity slotsPositive weights sequence
-        assembledNative mixed bayes opportunity inclusion timely parameter utility excludedPayoff
-        payoffBound nonnegative completes payoffBounded excludedBounded below upperUtility le_upper
-        readoutBounded pooled
+        assembledNative mixed bayes vanishes irregularError irregularLimit irregular
+        distance distanceLimit posterior opportunity inclusion timely parameter utility
+        excludedPayoff payoffBound nonnegative completes payoffBounded excludedBounded below
+        upperUtility le_upper
+        readoutBounded valueError valueLimit comparisonValues pooled
     else
       ⟨fun _ => 0, tendsto_const_nhds, by
         intro _ who _ _ _ _ _

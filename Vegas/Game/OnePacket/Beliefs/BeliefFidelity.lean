@@ -81,27 +81,11 @@ open Classical in
 /-- The common native limit has exactly the supplied intended posterior after replay at every
 debt-free forced own turn, including sites outside the equilibrium path. -/
 theorem assembled_limit_belief_eq
-    (wellFormed : setup.WellFormed)
-    (priors : SequentialPriorCondition setup timeouts leaks bounds horizon scheduler)
     (sequence : ℕ → setup.intendedModel.BehavioralAssessment)
-    (sourceMixed : ∀ n, (sequence n).IsFullyMixed)
-    (sourceBayes : ∀ n, BehavioralAssessment.IsBayesConsistent setup.intendedModel (sequence n)
-      setup.intended_decision_antichain)
-    (scale : ℕ → ℝ) (positive : ∀ n, 0 < scale n) (le_one : ∀ n, scale n ≤ 1)
-    (scaleEq : ∀ n, scale n = trembleScale
-      (combinedFloor setup timeouts leaks bounds horizon scheduler (sequence n))
-      (2 * horizon + 2) n)
-    (covers : bounds.CoversOutputValues) (coversInputs : bounds.CoversInputValues)
-    (capacity : ∀ who, bindingEventCount setup.informationGraph who < bounds.candidateCount)
-    (weights : ℕ → ∀ p, PMF (OnePacketPart setup timeouts leaks bounds (initialDistribution setup)
-      horizon scheduler bounds.candidateCount p))
     (target : ℕ → (N).BehavioralAssessment)
-    (assembled : OnePacketAssembled setup timeouts leaks bounds horizon scheduler sequence
-      scale positive le_one weights target)
-    (mixed : ∀ n, (target n).IsFullyMixed)
-    (bayes : ∀ n, BehavioralAssessment.IsBayesConsistent (N) (target n)
-      ((bounds.onePacketMenu timeouts leaks).decisionRecall
-        (initialDistribution setup) horizon scheduler).decisionInformationAntichain)
+    (distance : ℕ → ℝ) (distanceLimit : Tendsto distance atTop (nhds 0))
+    (posterior : ∀ n, SourcePosteriorBounds setup timeouts leaks bounds horizon scheduler
+      (sequence n) (target n) (distance n))
     (intended : setup.intendedModel.BehavioralAssessment)
     (native : (N).BehavioralAssessment)
     (sourceConverges : BehavioralAssessmentConvergesPointwise sequence intended)
@@ -125,41 +109,25 @@ theorem assembled_limit_belief_eq
         intended.belief who (projectedSite setup timeouts leaks decision) := by
   let : Fintype (setup.intendedModel.InformationHistory who
       (projectedSite setup timeouts leaks decision).1) := Fintype.ofFinite _
-  obtain ⟨error, errorConverges, errorBounds⟩ := source_belief_bounds_of_assembled setup timeouts
-    leaks bounds horizon scheduler wellFormed priors sequence sourceMixed
-    sourceBayes scale positive le_one scaleEq covers coversInputs capacity weights target assembled
-    mixed bayes
   exact projected_belief_limit_eq _ (nativeConverges.belief who site)
     (fun h => (sourceConverges.belief who (projectedSite setup timeouts leaks decision) h).comp
       increasing.tendsto_atTop)
-    (errorConverges.comp increasing.tendsto_atTop) (fun n => by
-      simpa only [tsum_fintype, Function.comp_apply] using errorBounds (index n) who site notFree
+    (distanceLimit.comp increasing.tendsto_atTop) (fun n => by
+      simpa only [tsum_fintype, Function.comp_apply] using posterior (index n) who site notFree
         notOwing atSite turn
         decision)
 
+omit [Finite setup.intendedProtocol.History] in
 open Classical in
 /-- Every supported posterior history at a debt-free forced own turn has an actual successful
 intended replay; the arbitrary branch of `replayProjection` receives no limiting belief mass. -/
 theorem assembled_limit_belief_replay_exists
     (wellFormed : setup.WellFormed)
-    (priors : SequentialPriorCondition setup timeouts leaks bounds horizon scheduler)
     (sequence : ℕ → setup.intendedModel.BehavioralAssessment)
-    (sourceMixed : ∀ n, (sequence n).IsFullyMixed)
-    (scale : ℕ → ℝ) (positive : ∀ n, 0 < scale n) (le_one : ∀ n, scale n ≤ 1)
-    (scaleEq : ∀ n, scale n = trembleScale
-      (combinedFloor setup timeouts leaks bounds horizon scheduler (sequence n))
-      (2 * horizon + 2) n)
-    (covers : bounds.CoversOutputValues) (coversInputs : bounds.CoversInputValues)
-    (capacity : ∀ who, bindingEventCount setup.informationGraph who < bounds.candidateCount)
-    (weights : ℕ → ∀ p, PMF (OnePacketPart setup timeouts leaks bounds (initialDistribution setup)
-      horizon scheduler bounds.candidateCount p))
     (target : ℕ → (N).BehavioralAssessment)
-    (assembled : OnePacketAssembled setup timeouts leaks bounds horizon scheduler sequence
-      scale positive le_one weights target)
-    (mixed : ∀ n, (target n).IsFullyMixed)
-    (bayes : ∀ n, BehavioralAssessment.IsBayesConsistent (N) (target n)
-      ((bounds.onePacketMenu timeouts leaks).decisionRecall
-        (initialDistribution setup) horizon scheduler).decisionInformationAntichain)
+    (irregularError : ℕ → ℝ) (irregularLimit : Tendsto irregularError atTop (nhds 0))
+    (irregular : ∀ n, IrregularBeliefBounds setup timeouts leaks bounds horizon scheduler
+      (sequence n) (target n) (irregularError n))
     (native : (N).BehavioralAssessment)
     (index : ℕ → ℕ) (increasing : StrictMono index)
     (nativeConverges : BehavioralAssessmentConvergesPointwise (fun n => target (index n)) native)
@@ -196,16 +164,12 @@ theorem assembled_limit_belief_replay_exists
     obtain ⟨control, current, _⟩ := state_of_decision (timeouts := timeouts) history atSite
     exact intendedHistory?_isSome (sequence n) who history.1.trace control current
       (current ▸ inForced) regular own
-  have inputs := OnePacketCounterpartInputs.ofBindingRepairs (timeouts := timeouts) wellFormed
-    priors sourceMixed positive le_one scaleEq covers coversInputs capacity
-    weights assembled mixed notFree notOwing atSite turn
-  have irregularConverges := onePacket_irregularVanishes setup timeouts leaks bounds horizon
-    scheduler mixed bayes inputs
   have badConverges : Tendsto (fun n => expect ((target n).belief who site) bad) atTop
       (nhds 0) := by
     refine squeeze_zero (fun n => expect_nonneg _ _ (fun history _ => by
       dsimp [bad]
-      split <;> norm_num)) (fun n => ?_) irregularConverges
+      split <;> norm_num)) (fun n => ?_) irregularLimit
+    refine le_trans ?_ (irregular n who site notFree notOwing atSite turn)
     refine expect_mono (fun history _ => ?_) (payoffIntegrable_of_finite _ _)
       (payoffIntegrable_of_finite _ _)
     by_cases regular : RegularTrace setup timeouts leaks bounds horizon scheduler (sequence n) who
@@ -224,26 +188,14 @@ open Classical in
 intended posterior on successful replays. In particular replay failure has zero posterior mass. -/
 theorem assembled_limit_belief_replay_distribution
     (wellFormed : setup.WellFormed)
-    (priors : SequentialPriorCondition setup timeouts leaks bounds horizon scheduler)
     (sequence : ℕ → setup.intendedModel.BehavioralAssessment)
-    (sourceMixed : ∀ n, (sequence n).IsFullyMixed)
-    (sourceBayes : ∀ n, BehavioralAssessment.IsBayesConsistent setup.intendedModel (sequence n)
-      setup.intended_decision_antichain)
-    (scale : ℕ → ℝ) (positive : ∀ n, 0 < scale n) (le_one : ∀ n, scale n ≤ 1)
-    (scaleEq : ∀ n, scale n = trembleScale
-      (combinedFloor setup timeouts leaks bounds horizon scheduler (sequence n))
-      (2 * horizon + 2) n)
-    (covers : bounds.CoversOutputValues) (coversInputs : bounds.CoversInputValues)
-    (capacity : ∀ who, bindingEventCount setup.informationGraph who < bounds.candidateCount)
-    (weights : ℕ → ∀ p, PMF (OnePacketPart setup timeouts leaks bounds (initialDistribution setup)
-      horizon scheduler bounds.candidateCount p))
     (target : ℕ → (N).BehavioralAssessment)
-    (assembled : OnePacketAssembled setup timeouts leaks bounds horizon scheduler sequence
-      scale positive le_one weights target)
-    (mixed : ∀ n, (target n).IsFullyMixed)
-    (bayes : ∀ n, BehavioralAssessment.IsBayesConsistent (N) (target n)
-      ((bounds.onePacketMenu timeouts leaks).decisionRecall
-        (initialDistribution setup) horizon scheduler).decisionInformationAntichain)
+    (distance : ℕ → ℝ) (distanceLimit : Tendsto distance atTop (nhds 0))
+    (posterior : ∀ n, SourcePosteriorBounds setup timeouts leaks bounds horizon scheduler
+      (sequence n) (target n) (distance n))
+    (irregularError : ℕ → ℝ) (irregularLimit : Tendsto irregularError atTop (nhds 0))
+    (irregular : ∀ n, IrregularBeliefBounds setup timeouts leaks bounds horizon scheduler
+      (sequence n) (target n) (irregularError n))
     (intended : setup.intendedModel.BehavioralAssessment)
     (native : (N).BehavioralAssessment)
     (sourceConverges : BehavioralAssessmentConvergesPointwise sequence intended)
@@ -267,13 +219,11 @@ theorem assembled_limit_belief_replay_distribution
     (intended.belief who (projectedSite setup timeouts leaks decision)).map
       (fun history => some history.1) := by
   have beliefEq := assembled_limit_belief_eq setup timeouts leaks bounds horizon scheduler
-    wellFormed priors sequence sourceMixed sourceBayes scale positive le_one
-    scaleEq covers coversInputs capacity weights target assembled mixed bayes intended native
-    sourceConverges index increasing nativeConverges site notFree notOwing atSite turn decision
+    sequence target distance distanceLimit posterior intended native sourceConverges index
+    increasing nativeConverges site notFree notOwing atSite turn decision
   have replayExists := assembled_limit_belief_replay_exists setup timeouts leaks bounds horizon
-    scheduler wellFormed priors sequence sourceMixed scale positive le_one scaleEq
-    covers coversInputs capacity weights target assembled mixed bayes native index increasing
-    nativeConverges site notFree notOwing atSite turn
+    scheduler wellFormed sequence target irregularError irregularLimit irregular native index
+    increasing nativeConverges site notFree notOwing atSite turn
   calc
     _ = ((native.belief who site).map
         (replayProjection setup timeouts leaks bounds horizon scheduler

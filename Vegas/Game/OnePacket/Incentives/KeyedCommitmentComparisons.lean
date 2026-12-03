@@ -82,8 +82,6 @@ theorem assembled_keyed_commitment_comparisons
     (slots_pos : 0 < bounds.candidateCount)
     (sequence : ℕ → setup.intendedModel.BehavioralAssessment)
     (sourceMixed : ∀ n, (sequence n).IsFullyMixed)
-    (sourceBayes : ∀ n, BehavioralAssessment.IsBayesConsistent setup.intendedModel (sequence n)
-      setup.intended_decision_antichain)
     (scale : ℕ → ℝ) (positive : ∀ n, 0 < scale n) (le_one : ∀ n, scale n ≤ 1)
     (scaleEq : ∀ n, scale n = trembleScale
       (combinedFloor setup timeouts leaks bounds horizon scheduler (sequence n))
@@ -97,6 +95,12 @@ theorem assembled_keyed_commitment_comparisons
     (bayes : ∀ n, BehavioralAssessment.IsBayesConsistent (N) (targetSequence n)
       ((Menu).decisionRecall (initialDistribution setup) horizon
         scheduler).decisionInformationAntichain)
+    (unforcedDrift : ℕ → ℝ) (unforcedLimit : Tendsto unforcedDrift atTop (nhds 0))
+    (irregular : ∀ n, IrregularBeliefBounds setup timeouts leaks bounds horizon scheduler
+      (sequence n) (targetSequence n) (unforcedDrift n))
+    (distance : ℕ → ℝ) (distanceLimit : Tendsto distance atTop (nhds 0))
+    (posterior : ∀ n, SourcePosteriorBounds setup timeouts leaks bounds horizon scheduler
+      (sequence n) (targetSequence n) (distance n))
     {delay bound : setup.informationGraph.EventId → Nat}
     (opportunity : ∀ control : (application setup timeouts leaks).Control,
       (onePacketProtocol setup timeouts leaks bounds horizon scheduler).Trace (some
@@ -163,22 +167,11 @@ theorem assembled_keyed_commitment_comparisons
   have sameScale : scale = inputs.scale := funext scaleEq
   subst scale
   let target := targetSequence
-  obtain ⟨unforced, unforcedLimit, unforcedBound⟩ := inputs.lateUnforced setup timeouts leaks
-    bounds horizon
-    scheduler wellFormed
-    weights
-    target assembled mixed bayes
   obtain ⟨gamma, gammaLimit, decorrelated⟩ := inputs.lateDecorrelated setup timeouts leaks bounds
     horizon
     scheduler wellFormed sourceMixed
     weights
     target assembled mixed bayes
-  obtain ⟨distance, distanceLimit, posterior⟩ := source_belief_bounds_of_assembled setup
-    timeouts leaks
-    bounds horizon scheduler wellFormed priors sequence sourceMixed sourceBayes
-    inputs.scale
-    positive le_one (fun _ => rfl) covers coversInputs capacity weights target
-    assembled mixed bayes
   let depth : ℝ := 2 * horizon + 1
   let path := fun n => depth * (inputs.scale n ^ 3 + inputs.scale n ^ 3)
   let retention := fun n =>
@@ -186,13 +179,13 @@ theorem assembled_keyed_commitment_comparisons
   let optionError := fun n => retention n +
     (2 * (inputs.scale n ^ 3 + path n) * depth + inputs.scale n ^ 3 * depth) * (2 * payoffBound) +
       2 * payoffBound * (inputs.scale n ^ 3 * depth)
-  let choiceError := fun n => retention n + 2 * payoffBound * |unforced n| +
-    4 * payoffBound * (path n + |unforced n|) + 4 * payoffBound * |gamma n|
-  let referenceError := fun n => optionError n + 2 * payoffBound * |unforced n| +
-    4 * payoffBound * (path n + |unforced n|) + 4 * payoffBound * |gamma n|
-  let failureError := fun n => 2 * path n + |unforced n| + 3 * inputs.scale n
+  let choiceError := fun n => retention n + 2 * payoffBound * |unforcedDrift n| +
+    4 * payoffBound * (path n + |unforcedDrift n|) + 4 * payoffBound * |gamma n|
+  let referenceError := fun n => optionError n + 2 * payoffBound * |unforcedDrift n| +
+    4 * payoffBound * (path n + |unforcedDrift n|) + 4 * payoffBound * |gamma n|
+  let failureError := fun n => 2 * path n + |unforcedDrift n| + 3 * inputs.scale n
   let transportError := fun n => 2 * payoffBound * |distance n| +
-    4 * payoffBound * |unforced n|
+    4 * payoffBound * |unforcedDrift n|
   let error := fun n => choiceError n + referenceError n +
     2 * payoffBound * failureError n + transportError n
   have cube := inputs.scale_vanishing.pow 3
@@ -291,7 +284,9 @@ theorem assembled_keyed_commitment_comparisons
   refine ⟨option, deviation, 1 - failure, by linarith [unit.2], by linarith [unit.1], ?_⟩
   intro common certificate stopped payoff
   have strategyEq : (target n).strategy = common := rfl
-  have unforcedMass := (unforcedBound n who site notFree notOwing keyed).trans (le_abs_self _)
+  have unforcedMass :=
+    (late_unforced_le_irregular setup timeouts leaks bounds horizon scheduler wellFormed
+      (irregular n) site notOwing keyed).trans (le_abs_self _)
   have decorrelation := (decorrelated n who site notFree notOwing keyed).mono (le_abs_self _)
   have chosenNear := assembled_committed_value_sub_le setup timeouts
     leaks bounds

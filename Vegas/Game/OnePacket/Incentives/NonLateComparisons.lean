@@ -46,27 +46,23 @@ theorem assembled_nonlate_pending_comparisons
     [Finite setup.intendedProtocol.History]
     [∀ who, DecidableEq ((N).InfoState who)]
     (wellFormed : setup.WellFormed)
-    (priors : SequentialPriorCondition setup timeouts leaks bounds horizon scheduler)
-    (covers : bounds.CoversOutputValues) (coversInputs : bounds.CoversInputValues)
+    (covers : bounds.CoversOutputValues)
     (capacity : ∀ player, bindingEventCount setup.informationGraph player < bounds.candidateCount)
     (sequence : ℕ → setup.intendedModel.BehavioralAssessment)
-    (sourceMixed : ∀ n, (sequence n).IsFullyMixed)
-    (sourceBayes : ∀ n, BehavioralAssessment.IsBayesConsistent setup.intendedModel (sequence n)
-      setup.intended_decision_antichain)
     (scale : ℕ → ℝ) (positive : ∀ n, 0 < scale n) (le_one : ∀ n, scale n ≤ 1)
-    (scaleEq : ∀ n, scale n = trembleScale
-      (combinedFloor setup timeouts leaks bounds horizon scheduler (sequence n))
-      (2 * horizon + 2) n)
     (weights : ℕ → ∀ p,
       PMF (OnePacketPart setup timeouts leaks bounds (initialDistribution setup) horizon scheduler
         bounds.candidateCount p))
     (targetSequence : ℕ → (N).BehavioralAssessment)
     (assembled : OnePacketAssembled setup timeouts leaks bounds horizon scheduler sequence scale
       positive le_one weights targetSequence)
-    (mixed : ∀ n, (targetSequence n).IsFullyMixed)
-    (bayes : ∀ n, BehavioralAssessment.IsBayesConsistent (N) (targetSequence n)
-      ((bounds.onePacketMenu timeouts leaks).decisionRecall
-        (initialDistribution setup) horizon scheduler).decisionInformationAntichain)
+    (scaleLimit : Tendsto scale atTop (nhds 0))
+    (drift : ℕ → ℝ) (driftLimit : Tendsto drift atTop (nhds 0))
+    (irregular : ∀ n, IrregularBeliefBounds setup timeouts leaks bounds horizon scheduler
+      (sequence n) (targetSequence n) (drift n))
+    (distance : ℕ → ℝ) (distanceLimit : Tendsto distance atTop (nhds 0))
+    (posterior : ∀ n, SourcePosteriorBounds setup timeouts leaks bounds horizon scheduler
+      (sequence n) (targetSequence n) (distance n))
     {delay bound : setup.informationGraph.EventId → Nat}
     (opportunity : ∀ control : (application setup timeouts leaks).Control,
       (onePacketProtocol setup timeouts leaks bounds horizon scheduler).Trace (some
@@ -126,16 +122,10 @@ theorem assembled_nonlate_pending_comparisons
     OnePacketComparison.assembled_intendedCommitment_gain_bounds setup timeouts leaks bounds
       horizon
       scheduler
-      wellFormed priors covers coversInputs capacity sequence sourceMixed
-      sourceBayes scale
-      positive le_one scaleEq weights targetSequence assembled mixed bayes opportunity inclusion
+      wellFormed covers capacity sequence scale positive le_one weights targetSequence assembled
+      scaleLimit drift driftLimit irregular distance distanceLimit posterior opportunity inclusion
       timely completes parameter utility
       excludedPayoff below upper le_upper boundNonneg readoutBounded excludedBounded
-  obtain ⟨drift, driftLimit, irregular⟩ := irregular_belief_bounds_of_assembled setup timeouts leaks
-    bounds
-    horizon scheduler wellFormed priors sequence sourceMixed scale positive
-    le_one scaleEq
-    covers coversInputs capacity weights targetSequence assembled mixed bayes
   let rowError := fun n =>
     2 * ((2 * payoffBound * (1 - slotRetention (scale n))) *
       (2 * horizon + 1)) + 2 * payoffBound * (1 - slotRetention (scale n)) +
@@ -143,15 +133,6 @@ theorem assembled_nonlate_pending_comparisons
     (2 * (scale n ^ 3 + (2 * horizon + 1 : ℕ) * (scale n ^ 3 + scale n ^ 3)) *
       (2 * horizon + 1) + scale n ^ 3 * (2 * horizon + 1)) * (2 * payoffBound)
   let error := fun n => |commitError n| + rowError n + 2 * payoffBound * |drift n|
-  have scaleLimit : Tendsto scale atTop (nhds 0) := by
-    have identity : scale = fun n => trembleScale
-        (combinedFloor setup timeouts leaks bounds horizon scheduler (sequence n))
-        (2 * horizon + 2) n := funext scaleEq
-    rw [identity]
-    exact tendsto_trembleScale _
-      (fun n => combinedFloor_pos setup timeouts leaks bounds horizon scheduler (sequence n))
-      (fun n => combinedFloor_le_one setup timeouts leaks bounds horizon scheduler
-        (sequence n))
   have retentionLimit : Tendsto (fun n => 1 - slotRetention (scale n)) atTop (nhds 0) := by
     simpa only [sub_self] using
       (tendsto_const_nhds (x := (1 : ℝ))).sub (tendsto_slotRetention scaleLimit)
@@ -384,27 +365,23 @@ theorem assembled_nonlate_local_comparisons
     [Finite setup.intendedProtocol.History]
     [∀ who, DecidableEq ((N).InfoState who)]
     (wellFormed : setup.WellFormed)
-    (priors : SequentialPriorCondition setup timeouts leaks bounds horizon scheduler)
-    (covers : bounds.CoversOutputValues) (coversInputs : bounds.CoversInputValues)
+    (covers : bounds.CoversOutputValues)
     (capacity : ∀ player, bindingEventCount setup.informationGraph player < bounds.candidateCount)
     (sequence : ℕ → setup.intendedModel.BehavioralAssessment)
-    (sourceMixed : ∀ n, (sequence n).IsFullyMixed)
-    (sourceBayes : ∀ n, BehavioralAssessment.IsBayesConsistent setup.intendedModel (sequence n)
-      setup.intended_decision_antichain)
     (scale : ℕ → ℝ) (positive : ∀ n, 0 < scale n) (le_one : ∀ n, scale n ≤ 1)
-    (scaleEq : ∀ n, scale n = trembleScale
-      (combinedFloor setup timeouts leaks bounds horizon scheduler (sequence n))
-      (2 * horizon + 2) n)
     (weights : ℕ → ∀ p,
       PMF (OnePacketPart setup timeouts leaks bounds (initialDistribution setup) horizon scheduler
         bounds.candidateCount p))
     (targetSequence : ℕ → (N).BehavioralAssessment)
     (assembled : OnePacketAssembled setup timeouts leaks bounds horizon scheduler sequence scale
       positive le_one weights targetSequence)
-    (mixed : ∀ n, (targetSequence n).IsFullyMixed)
-    (bayes : ∀ n, BehavioralAssessment.IsBayesConsistent (N) (targetSequence n)
-      ((bounds.onePacketMenu timeouts leaks).decisionRecall
-        (initialDistribution setup) horizon scheduler).decisionInformationAntichain)
+    (scaleLimit : Tendsto scale atTop (nhds 0))
+    (drift : ℕ → ℝ) (driftLimit : Tendsto drift atTop (nhds 0))
+    (irregular : ∀ n, IrregularBeliefBounds setup timeouts leaks bounds horizon scheduler
+      (sequence n) (targetSequence n) (drift n))
+    (distance : ℕ → ℝ) (distanceLimit : Tendsto distance atTop (nhds 0))
+    (posterior : ∀ n, SourcePosteriorBounds setup timeouts leaks bounds horizon scheduler
+      (sequence n) (targetSequence n) (distance n))
     {delay bound : setup.informationGraph.EventId → Nat}
     (opportunity : Opportunity timeouts leaks (initialDistribution setup) horizon scheduler delay)
     (inclusion : ProtectedInclusion timeouts leaks (initialDistribution setup) horizon scheduler
@@ -422,9 +399,9 @@ theorem assembled_nonlate_local_comparisons
     (readoutBounded : ∀ who readout,
       |exclusionReadoutUtility setup parameter utility excludedPayoff readout who| ≤ payoffBound)
     (excludedBounded : ∀ who, |excludedPayoff who| ≤ payoffBound)
-    (payoffBounded : ∀ who (final : (NP).History),
-      |exclusionBase setup timeouts parameter utility excludedPayoff leaks final.state who| ≤
-        payoffBound) :
+    (valueError : ℕ → ℝ) (valueLimit : Tendsto valueError atTop (nhds 0))
+    (comparisonValues : ∀ n, TerminalStoppedBounds setup timeouts leaks bounds horizon scheduler
+      parameter utility excludedPayoff (targetSequence n) (valueError n)) :
     ∃ error : ℕ → ℝ, Tendsto error atTop (nhds 0) ∧
       ∀ n who (site : (N).InformationSite who),
         ¬ Vegas.FreeAgent setup timeouts leaks bounds (initialDistribution setup) horizon scheduler
@@ -450,8 +427,8 @@ theorem assembled_nonlate_local_comparisons
                 error n := by
   obtain ⟨nativeError, nativeLimit, nativeComparisons⟩ :=
     assembled_nonlate_pending_comparisons setup timeouts leaks bounds horizon scheduler
-      wellFormed priors covers coversInputs capacity sequence sourceMixed
-      sourceBayes scale positive le_one scaleEq weights targetSequence assembled mixed bayes
+      wellFormed covers capacity sequence scale positive le_one weights targetSequence assembled
+      scaleLimit drift driftLimit irregular distance distanceLimit posterior
       (fun control trace _ => opportunity control
         ((Menu).toRawTrace (initialDistribution setup) horizon scheduler trace))
       (fun control trace _ => inclusion control
@@ -460,11 +437,6 @@ theorem assembled_nonlate_local_comparisons
         ((Menu).toRawTrace (initialDistribution setup) horizon scheduler trace) ended)
       parameter utility excludedPayoff below upper le_upper boundNonneg readoutBounded
       excludedBounded
-  obtain ⟨valueError, valueLimit, comparisonValues⟩ :=
-    assembled_terminal_stopped_comparison_bounds setup timeouts leaks bounds horizon scheduler
-      parameter utility excludedPayoff wellFormed priors sequence sourceMixed
-      scale positive le_one scaleEq covers coversInputs capacity weights targetSequence assembled
-      mixed bayes opportunity inclusion timely completes boundNonneg payoffBounded excludedBounded
   let error := fun n => |nativeError n| + 2 * |valueError n|
   have limit : Tendsto error atTop (nhds 0) := by
     simpa only [abs_zero, zero_mul, mul_zero, add_zero] using

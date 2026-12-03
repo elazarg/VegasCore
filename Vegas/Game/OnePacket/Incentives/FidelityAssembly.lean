@@ -50,9 +50,6 @@ theorem onePacketAssembled_limit_fidelity
       setup.intended_decision_antichain)
     (scale : ℕ → ℝ) (positive : ∀ n, 0 < scale n) (le_one : ∀ n, scale n ≤ 1)
     (vanishes : Tendsto scale atTop (nhds 0))
-    (scaleEq : ∀ n, scale n = trembleScale
-      (combinedFloor setup timeouts leaks bounds horizon scheduler (sequence n))
-      (2 * horizon + 2) n)
     (covers : bounds.CoversOutputValues) (coversInputs : bounds.CoversInputValues)
     (capacity : ∀ who, bindingEventCount setup.informationGraph who < bounds.candidateCount)
     (weights : ℕ → ∀ p, PMF (OnePacketPart setup timeouts leaks bounds (initialDistribution setup)
@@ -60,10 +57,12 @@ theorem onePacketAssembled_limit_fidelity
     (target : ℕ → (N).BehavioralAssessment)
     (assembled : OnePacketAssembled setup timeouts leaks bounds horizon scheduler sequence
       scale positive le_one weights target)
-    (mixed : ∀ n, (target n).IsFullyMixed)
-    (bayes : ∀ n, BehavioralAssessment.IsBayesConsistent (N) (target n)
-      ((bounds.onePacketMenu timeouts leaks).decisionRecall
-        (initialDistribution setup) horizon scheduler).decisionInformationAntichain)
+    (distance : ℕ → ℝ) (distanceLimit : Tendsto distance atTop (nhds 0))
+    (posterior : ∀ n, SourcePosteriorBounds setup timeouts leaks bounds horizon scheduler
+      (sequence n) (target n) (distance n))
+    (irregularError : ℕ → ℝ) (irregularLimit : Tendsto irregularError atTop (nhds 0))
+    (irregular : ∀ n, IrregularBeliefBounds setup timeouts leaks bounds horizon scheduler
+      (sequence n) (target n) (irregularError n))
     (intended : setup.intendedModel.BehavioralAssessment)
     (native : (N).BehavioralAssessment)
     (sourceConverges : BehavioralAssessmentConvergesPointwise sequence intended)
@@ -100,11 +99,9 @@ theorem onePacketAssembled_limit_fidelity
     have sourceEq : projectedSite setup timeouts leaks decision = sourceSite :=
       Subtype.ext projected.symm
     have law := assembled_limit_belief_replay_distribution setup timeouts leaks bounds horizon
-      scheduler
-      wellFormed
-      priors sequence sourceMixed sourceBayes scale positive le_one scaleEq covers
-      coversInputs capacity weights target assembled mixed bayes intended native sourceConverges
-      index increasing nativeConverges site notFree notOwing atSite turn decision
+      scheduler wellFormed sequence target distance distanceLimit posterior
+      irregularError irregularLimit irregular intended native sourceConverges index increasing
+      nativeConverges site notFree notOwing atSite turn decision
     exact law.trans (congrArg (fun source : setup.intendedModel.InformationSite who =>
       (intended.belief who source).map (fun history => some history.1)) sourceEq)
   · intro rank start anchor state boundary point decoded pointIntended
