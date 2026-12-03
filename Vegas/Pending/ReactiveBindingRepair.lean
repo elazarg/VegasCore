@@ -26,19 +26,6 @@ open Interaction GameTheory.Math.Probability
 variable {Player : Type} [DecidableEq Player]
   {L : IExpr} [IExpr.ResultTypes L] {graph : Vegas.EventGraph Player L}
 
-omit [DecidableEq Player] in
-/-- The allocator reads freshness, not the meaning of an already fixed handle. -/
-theorem reactiveFreshSlot_congr (left right : PlayerView graph)
-    (fresh : ∀ serial, left.candidates (.prepared serial) = .fresh ↔
-      right.candidates (.prepared serial) = .fresh) :
-    reactiveFreshSlot left = reactiveFreshSlot right := by
-  classical
-  have predicates : (fun serial => left.candidates (.prepared serial) = .fresh) =
-      fun serial => right.candidates (.prepared serial) = .fresh :=
-    funext fun serial => propext (fresh serial)
-  unfold reactiveFreshSlot
-  simp only [predicates]
-
 /-- Inclusion freezes a submitted candidate again; it cannot consume any new
 slot, whether the application accepts or rejects the packet. -/
 theorem reactive_include_fixed_binding_candidates (timeouts : EventTimeouts graph)

@@ -29,12 +29,6 @@ inductive CommitmentCandidate (Value : Type uValue) where
   | unopenable
   deriving DecidableEq
 
-/-- Extract an opening for proof-facing value constraints. Absence here does
-not identify fresh and unopenable candidates operationally. -/
-def CommitmentCandidate.opening? {Value : Type uValue} : CommitmentCandidate Value → Option Value
-  | .openable value => some value
-  | .fresh | .unopenable => none
-
 /-- Owner/slot-indexed meanings for commitment candidates. -/
 structure CommitmentCandidates (Principal : Type uPrincipal) (Slot : Type uSlot)
     (Value : Type uValue) where
@@ -237,15 +231,6 @@ def candidates (state : IdealCommitments Principal Slot Value) :
 @[simp] theorem candidates_lookup (state : IdealCommitments Principal Slot Value)
     (handle : CommitmentHandle Principal Slot) :
     state.candidates.lookup handle = (state.lookup handle).elim .fresh .openable := rfl
-
-/-- A prepared candidate needs no further catalog update at acceptance. -/
-theorem candidates_freeze [DecidableEq Principal] [DecidableEq Slot]
-    (state : IdealCommitments Principal Slot Value)
-    (handle : CommitmentHandle Principal Slot) (hprepared : (state.lookup handle).isSome) :
-    state.candidates.freeze handle = state.candidates := by
-  cases hlookup : state.lookup handle with
-  | none => simp [hlookup] at hprepared
-  | some value => simp [CommitmentCandidates.freeze, hlookup]
 
 end IdealCommitments
 

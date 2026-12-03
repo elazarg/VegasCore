@@ -71,47 +71,10 @@ abbrev compiled := setup.informationGraph
 def sourceUtility (result : Unit × PublicOutcome program) (who : Player) : ℝ :=
   cash (result.2.values.get (.there .here)) (result.2.values.get .here) who
 
-theorem cash_success (e o : Bool) :
-    cash (.success e) (.success o) even = (if e = o then 126 else 74) ∧
-      cash (.success e) (.success o) odd = (if e = o then 74 else 126) := by
-  cases e <;> cases o <;> decide
-
-theorem cash_failure (bit : Bool) :
-    (cash .failure (.success bit) even, cash .failure (.success bit) odd) = (0, 200) ∧
-      (cash (.success bit) .failure even, cash (.success bit) .failure odd) = (200, 0) ∧
-        (cash .failure .failure even, cash .failure .failure odd) = (0, 0) := by
-  cases bit <;> decide
-
-theorem successful_pot (e o : Bool) :
-    cash (.success e) (.success o) even + cash (.success e) (.success o) odd = 200 := by
-  cases e <;> cases o <;> decide
-
 theorem sourceUtility_bounds (result : Unit × PublicOutcome program) (who : Player) :
     0 ≤ sourceUtility result who ∧ sourceUtility result who ≤ 200 := by
   unfold sourceUtility cash
   split <;> (try split_ifs) <;> norm_num
-
-theorem eval_cashExpr {Γ : CtxSimple} (who : Player)
-    (re ro : Expr Γ (.result .bool)) (env : PlainEnv Γ) :
-    evalExpr (cashExpr who re ro) env = cash (evalExpr re env) (evalExpr ro env) who := by
-  cases who <;> cases he : evalExpr re env <;> cases ho : evalExpr ro env <;>
-    simp only [evalExpr] at he ho <;>
-    simp [cashExpr, cash, evalExpr, evalExprDeps, he, ho, even, odd,
-      PublicationResult.isFailure, PublicationResult.getD]
-
-theorem publicPayoffs_eq (outcome : PublicOutcome program) :
-    program.publicPayoffs outcome =
-      [(even, cash (outcome.values.get (.there .here)) (outcome.values.get .here) even),
-        (odd, cash (outcome.values.get (.there .here)) (outcome.values.get .here) odd)] := by
-  change [(even, evalExpr _ outcome.values), (odd, evalExpr _ outcome.values)] = _
-  rw [eval_cashExpr, eval_cashExpr]
-  rfl
-
-theorem sourceUtility_eq_programTransfer (result : Unit × PublicOutcome program)
-    (who : Player) : sourceUtility result who = program.publicTransfers result.2 who := by
-  unfold SourceProgram.publicTransfers
-  rw [publicPayoffs_eq]
-  cases who <;> simp [transferAmount, even, odd, sourceUtility]
 
 instance : setup.FiniteInitialSupport where
   support_finite := by change (PMF.pure _).support.Finite; simp

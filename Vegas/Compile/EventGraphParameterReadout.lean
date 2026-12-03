@@ -10,10 +10,8 @@ public import Vegas.Source.ValueBinding
 
 /-! # Context agreement of decoded graph states
 
-A source state decoded from a store agrees with that store
-(`Vegas.decodeState?_agrees`), and agreement through the terminal references
-restricts to the initial source environment
-(`Vegas.terminalRefsWith_initial_agrees`).
+A source state decoded from a store agrees with that store on every context
+reference (`Vegas.decodeState?_agrees`).
 -/
 
 noncomputable section
@@ -46,19 +44,5 @@ theorem decodeState?_agrees {Field : Type}
         cases ref with
         | here => exact head
         | there prior => exact ih refs.tail _ tail prior
-
-theorem terminalRefsWith_initial_agrees {Field : Type} [DecidableEq Field]
-    {layout : Field → EventGraph.EventField Player L}
-    {Γ : SourceCtx Player L} {openNames : Finset VarId}
-    (program : SourceProgram Player L Γ openNames) (refs : ContextRefs layout Γ)
-    (outputs : ∀ event, EventGraph.FieldRef layout (outputLayout program event))
-    (store : EventGraph.Store layout) (source : State L program.terminalCtx)
-    (agree : (terminalRefsWith program refs outputs).Agrees source store) :
-    refs.Agrees (initialState program source) store := by
-  induction program with
-  | ret payoffs => exact agree
-  | sample _ _ _ _ ih | commit _ _ _ _ _ ih | reveal _ _ _ _ _ _ _ ih =>
-      intro name cell ref
-      exact ih _ _ source agree (.there ref)
 
 end Vegas

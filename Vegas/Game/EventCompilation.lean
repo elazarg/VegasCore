@@ -51,24 +51,6 @@ def canonicalObservedEventSimulation {Observation : Type}
     rw [PMF.map_comp] at same
     exact same.trans (PMF.map_id _).symm
 
-/-- The compiler as an edge to the canonical graph. Its deviation certificate is
-a point mass: a canonical graph deviation *is* one backtranslated source policy,
-so nothing the compiler does needs a mixture. -/
-def canonicalEventSimulation (setup : Setup (Player := Player) (L := L)) :
-    GameForm.MixtureSimulationOn setup.gameForm setup.canonicalEventGame id
-      setup.eventPublicOutcome (fun _ _ => True) :=
-  setup.canonicalObservedEventSimulation (publicOutcome setup.program)
-
-/-- Every public scheduler has the same exact compiler edge. Its deviation
-certificate is a point mass, with no finite-alphabet or initial-law premise. -/
-def eventSimulation (setup : Setup (Player := Player) (L := L))
-    (scheduler : setup.informationGraph.PublicScheduler) :
-    GameForm.MixtureSimulationOn setup.gameForm (setup.eventGame scheduler) id
-      setup.eventPublicOutcome (fun _ _ => True) :=
-  setup.canonicalEventSimulation.trans
-    (setup.eventSchedulingSimulationOn scheduler setup.eventPublicOutcome)
-    (fun _ _ => trivial)
-
 /-- Every compiled event game has finitely supported outcome laws under finite
 fresh-binding alphabets and a finitely supported initial law. -/
 theorem eventGame_play_support_finite (setup : Setup (Player := Player) (L := L))

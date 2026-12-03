@@ -578,25 +578,4 @@ theorem intendedHistory_of_extending_step (setup : Setup (Player := Player) (L :
   obtain ⟨next, _, same⟩ := selected
   exact ⟨next, same⟩
 
-/-- Every supported extending choice at a genuine history comes from an intended choice. -/
-theorem intendedChoice_of_extending_support (setup : Setup (Player := Player) (L := L))
-    (admission : CommitmentInterface setup.program)
-    (intended : Profile setup.intendedModel.behavioralSignature)
-    (target : Profile (setup.informationModel admission).behavioralSignature)
-    (agrees : (setup.intendedRestriction admission).ExtendsProfile intended target)
-    (history : setup.intendedProtocol.History)
-    (running : ¬ setup.intendedProtocol.terminal history.state) (who : Player)
-    (choice : (setup.informationModel admission).Choice who
-      ((setup.informationModel admission).infoOf who
-        ((setup.intendedRestriction admission).history history).trace))
-    (selected : choice ∈ (target who ((setup.informationModel admission).infoOf who
-      ((setup.intendedRestriction admission).history history).trace)).support) :
-    ∃ original : setup.intendedModel.Choice who
-        (setup.intendedModel.infoOf who history.trace),
-      original ∈ (intended who (setup.intendedModel.infoOf who history.trace)).support ∧
-        (setup.intendedRestriction admission).choiceAt who history original = choice := by
-  rw [(setup.intendedRestriction admission).extends_at_history intended target agrees history
-    running who, PMF.mem_support_map_iff] at selected
-  exact selected
-
 end Vegas.SourceProgram.Setup

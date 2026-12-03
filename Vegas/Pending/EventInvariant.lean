@@ -375,17 +375,5 @@ already accepted call again, and the contract rejects it, because acceptance
 completes the addressed event and every handler branch requires that event to
 be ready. -/
 
-/-- Acceptance completes the addressed event, which was unfinished before. -/
-theorem handle_completes (timeouts : EventTimeouts graph)
-    (state next : State graph) (message : Message Player (Payload graph))
-    (accepted : handle timeouts state message = some next) :
-    ∃ event, Payload.event? graph message.payload = some event ∧
-      event ∉ state.config.cut.completed ∧ event ∈ next.config.cut.completed := by
-  obtain ⟨event, addressed, ready, action, member⟩ :=
-    handle_config_mem_step timeouts state next message accepted
-  refine ⟨event, addressed, ready.1, ?_⟩
-  rw [state.config.step_cut event ready action next.config member]
-  simp
-
 end EventGraphRuntime
 end Vegas

@@ -155,15 +155,4 @@ theorem expiry_publication (bit : Bool) (label : Fin 3) (slot : Fin 2) (included
     rw [acceptedLottery_physical]
     exact openedPhysical_bit bit label
 
-/-- The actual initialized ledger gives the same publication lottery at both late turns.
-Only sending at the first late turn discloses the bit to Bob before expiry. -/
-theorem publication_recall_distribution (q : Chance) (bit : Bool) (label : Fin 3) (slot : Fin 2) :
-    (app.runRounds (scheduler q) (latePlayers bit slot) 11 (initialExecution bit label)).map
-      (fun e => (e.application.config.store (.inr aliceEvent), e.logs bob)) =
-    mix q.1 q.2.1 q.2.2
-      (PMF.pure (some (.success bit), [bobObservationRecord bit label (slot == 0)]))
-      (PMF.pure (some .failure, [bobObservationRecord bit label (slot == 0)])) := by
-  rw [initialized_expiry, mix_map, PMF.pure_map, PMF.pure_map]
-  simp only [expiry_publication, expiry_bob_log, ↓reduceIte, Bool.false_eq_true]
-
 end Vegas.Examples.LateOpeningLedger

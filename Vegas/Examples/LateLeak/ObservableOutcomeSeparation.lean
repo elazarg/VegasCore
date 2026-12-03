@@ -194,48 +194,6 @@ theorem lateLeak_equilibrium_result_mass_gap (pays : G.DeferralPays)
   dsimp [cap] at first_weighted weighted_gap ⊢
   nlinarith
 
-/-- Total variation remains bounded away from zero after transmission timing
-is erased from the result. -/
-theorem lateLeak_equilibrium_result_totalVariation_lower_bound (pays : G.DeferralPays)
-    {A : (lateLeakModel G true).BehavioralAssessment}
-    (equilibrium : A.IsSequentialEquilibrium (lateLeak_antichain G true)
-      (lateLeak_terminates G true) (lateLeakPayoff G true))
-    {error : ℝ}
-    (close : PMF.WithinTV error (lateLeakResultDistribution G true A.strategy)
-      lateLeakIntendedResultDistribution) :
-    (3 / 20 : ℝ) *
-        (G.reward - max
-          (2 * (G.reward - (lateLeakInclusionProb G * G.reward -
-            (1 - lateLeakInclusionProb G) * (G.forfeit + G.dropCharge))))
-          (lateLeakInclusionProb G * G.reward)) ≤
-      G.reward * error := by
-  obtain ⟨bit, gap⟩ := lateLeak_equilibrium_result_mass_gap pays equilibrium
-  have atom := close.symm.apply (some ((bit, .a), true, .safe))
-  have difference := (le_abs_self _).trans atom
-  exact gap.trans (mul_le_mul_of_nonneg_left difference pays.reward_pos.le)
-
-/-- No sequential equilibrium preserves the intended joint law of initial
-parameters, success and answer, even without transmission timing. -/
-theorem lateLeak_equilibrium_result_not_preserved (pays : G.DeferralPays)
-    {A : (lateLeakModel G true).BehavioralAssessment}
-    (equilibrium : A.IsSequentialEquilibrium (lateLeak_antichain G true)
-      (lateLeak_terminates G true) (lateLeakPayoff G true)) :
-    lateLeakResultDistribution G true A.strategy ≠ lateLeakIntendedResultDistribution := by
-  intro same
-  have close : PMF.WithinTV 0 (lateLeakResultDistribution G true A.strategy)
-      lateLeakIntendedResultDistribution := by rw [same]; exact PMF.WithinTV.refl _
-  have bound := lateLeak_equilibrium_result_totalVariation_lower_bound pays equilibrium close
-  have cap_lt : max
-      (2 * (G.reward - (lateLeakInclusionProb G * G.reward -
-        (1 - lateLeakInclusionProb G) * (G.forfeit + G.dropCharge))))
-      (lateLeakInclusionProb G * G.reward) < G.reward := by
-    apply max_lt_iff.mpr
-    constructor
-    · linarith [pays.guess_beats_safe]
-    · have := mul_lt_mul_of_pos_right (lateLeakInclusionProb_lt_one G) pays.reward_pos
-      simpa using this
-  nlinarith
-
 /-- At the sample parameters every sequential equilibrium loses at least
 3/2000 of some intended successful-safe result atom after timing is erased. -/
 theorem lateLeak_sample_result_mass_gap

@@ -11,18 +11,8 @@ public import Vegas.EventGraph.PrefixRestriction
 
 /-! # Typed results of accepted calls
 
-A field value of a binding or publication kind is a failure when it records a
-failed result (`Vegas.EventGraph.EventField.IsFailure`). Every runtime operation keeps the meaning
-    of a fixed candidate
-(`Vegas.EventGraphRuntime.keepsFixedCandidates_step`) and every stored field
-(`Vegas.EventGraphRuntime.keepsStore_step`).
-
-An accepted commitment whose handle holds an openable meaning of the bound type
-writes a success to its event's output
-(`Vegas.EventGraphRuntime.handle_commitment_output_success`), and an accepted
-opening whose resolution, evaluated on the store it is included at, publishes a
-success writes that success
-(`Vegas.EventGraphRuntime.handle_opening_output_success`).
+Acceptance witnesses relate a successful packet to its event, action and typed
+output. Later steps preserve fixed candidate meanings and installed store entries.
 -/
 
 noncomputable section
@@ -64,15 +54,6 @@ theorem outputSucceeded_of_ref (store : Store graph.layout) (event : graph.Event
   subst field
   subst layoutEq
   exact ⟨value, read, succeeded⟩
-
-omit [DecidableEq Player] in
-/-- A stored success is kept by every operation that keeps stored fields. -/
-theorem OutputSucceeded.mono {before after : Store graph.layout} {event : graph.EventId}
-    (succeeded : OutputSucceeded before event)
-    (kept : ∀ field value, before field = some value → after field = some value) :
-    OutputSucceeded after event := by
-  obtain ⟨value, stored, notFailed⟩ := succeeded
-  exact ⟨value, kept _ value stored, notFailed⟩
 
 /-- `after` keeps the meaning of every candidate fixed at `before`. -/
 def KeepsFixedCandidates (before after : State graph) : Prop :=
@@ -125,86 +106,6 @@ theorem keepsStore_step : ((reactiveApplication timeouts) leaks).StepRelation Ke
     obtain ⟨native, moved, rfl⟩ := PMF.support_map .. ▸ reached
     exact native.drain_store_of_some field value
       (environmentStep_store_of_some timeouts state native command moved field value stored)
-
-/-- **An accepted commitment writes a success.** If the contract accepts a
-commitment for a binding event whose handle holds an openable meaning of the
-bound type, the event's output is that success. -/
-theorem handle_commitment_output_success (state next : State graph) (id : MessageId Player)
-    (event : graph.EventId) (candidate : Handle graph)
-    (accepted : handle timeouts state ⟨id, .commitment event candidate⟩ = some next)
-    (valid : state.BindingInvariant) (owner : Player) (payload : L.Ty)
-    (layoutEq : graph.layout (.inr event) = .binding owner payload) (value : L.Val payload)
-    (fixed : state.candidates.lookup candidate = .openable ⟨payload, value⟩) :
-    OutputSucceeded next.config.store event := by
-  obtain ⟨candidates, acceptedEq, _⟩ :=
-    handle_commitment_tables timeouts state next id event candidate accepted
-  have nextValid := handle_bindingInvariant timeouts state next _ valid accepted
-  let ref : FieldRef graph.layout (.binding owner payload) := ⟨.inr event, layoutEq⟩
-  have associated : next.accepted ref.field = some candidate := by
-    change next.accepted (.inr event) = some candidate
-    rw [acceptedEq, Function.update_self]
-  have nextFixed : next.candidates.lookup candidate = .openable ⟨payload, value⟩ := by
-    rw [candidates, state.candidates.lookup_freeze_eq_of_not_fresh candidate candidate
-      (by rw [fixed]; exact fun impossible => by cases impossible), fixed]
-  exact outputSucceeded_of_ref _ event ref rfl
-    (nextValid.opening_stored ref candidate value associated nextFixed)
-    (fun failed => by cases failed)
-
-omit [DecidableEq Player] in
-private theorem cast_some {A B : Type} (same : A = B) (value : A) :
-    cast (congrArg Option same) (some value) = some (cast same value) := by
-  cases same
-  rfl
-
-omit [DecidableEq Player] in
-private theorem cast_cast_symm {A B : Type} (same : A = B) (value : B) :
-    cast same (cast same.symm value) = value := by
-  cases same
-  rfl
-
-/-- **An accepted opening writes a success.** If the contract accepts an
-opening for a resolution whose evaluation on the current store publishes a
-success, the event's output is that success. -/
-theorem handle_opening_output_success (state next : State graph) (id : MessageId Player)
-    (event : graph.EventId) (candidate : Handle graph) (raw : Raw L)
-    (accepted : handle timeouts state ⟨id, .opening event candidate raw⟩ = some next)
-    (owner : Player) (payload : L.Ty) (binding : FieldRef graph.layout (.binding owner payload))
-    (checks : List (GuardCheck graph.layout payload))
-    (outputEq : graph.outputLayout event = .publication payload)
-    (codeEq : cast (congrArg (EventCode graph.layout) outputEq)
-      (graph.nodes event) = .resolve owner payload binding checks)
-    (node : nodeView graph event = .resolve owner payload binding checks outputEq codeEq)
-    (value : L.Val payload)
-    (resolved : EventCode.resolveOutput? binding checks true state.config.store =
-      some (.success value)) :
-    OutputSucceeded next.config.store event := by
-  have ownerActive : owner ∉ state.config.defaulted := by
-    obtain ⟨active, _ready, _timely, actor, input, ref, guards, layoutEq, nativeCode,
-      opening, result, nativeNode, sender, _rest⟩ :=
-      (handle_opening_iff timeouts state next id event candidate raw).mp accepted
-    rw [node] at nativeNode
-    cases nativeNode
-    simpa only [sender] using active
-  obtain ⟨ready, action, member, _, _, owner', payload', binding', checks', outputEq', codeEq',
-    node', actionEq⟩ := handle_opening_config_step timeouts state next id event candidate raw
-      accepted
-  rw [node] at node'
-  cases node'
-  subst actionEq
-  rw [state.config.step_eq_map_of_code event ready outputEq
-    (.resolve owner payload binding checks) codeEq true (PMF.pure (.success value))
-    (by
-      simp only [EventCode.effectiveAction, EventCode.actor, ite_eq_right ownerActive]
-      rw [EventCode.resolve_eval?, resolved]
-      rfl)] at member
-  rw [PMF.pure_map, PMF.mem_support_pure_iff] at member
-  let ref : FieldRef graph.layout (.publication payload) := ⟨.inr event, outputEq⟩
-  refine outputSucceeded_of_ref _ event ref rfl (value := .success value) ?_
-    (fun failed => by cases failed)
-  simp only [ref, FieldRef.get?]
-  change cast _ (next.config.outputs event) = _
-  rw [member, Config.complete_output_same,
-    cast_some (congrArg EventField.Value outputEq), cast_cast_symm]
 
 /-- A call's fixed meaning certifies its actual action and typed output when accepted at `sent`. -/
 def AcceptanceWitness (event : graph.EventId)
@@ -391,19 +292,6 @@ theorem AcceptanceWitness.reactive_decision
   rw [completed, Config.complete_history, recorded]
   exact List.mem_append_right _ (List.mem_singleton_self _)
 
-
-/-- A certified result is successful precisely when its typed value is not a failure. -/
-theorem AcceptanceWitness.output_success
-    {event : graph.EventId} {message : Message Player (WitnessedPacket graph)}
-    {sent : graph.Config} {action : graph.Action event} {output : (graph.outputLayout event).Value}
-    {state next : State graph}
-    (witness : AcceptanceWitness event message sent action output state)
-    (sameConfig : state.config = sent)
-    (succeeded : ¬ (graph.outputLayout event).IsFailure output)
-    (accepted : handle timeouts state ⟨message.id, message.payload.call⟩ = some next) :
-    OutputSucceeded next.config.store event :=
-  ⟨output, witness.output_eq timeouts sameConfig accepted, succeeded⟩
-
 omit [DecidableEq Player] in
 /-- A binding acceptance certificate does not depend on the source store at submission. -/
 theorem AcceptanceWitness.binding_rebase {event : graph.EventId}
@@ -435,32 +323,5 @@ theorem AcceptanceWitness.binding_action_output {event : graph.EventId}
     simp only [cast_cast, cast_eq]
   · obtain ⟨candidate, raw, actor, ty, ref, checks, outputEq, _, _, _, _, _, _⟩ := opening
     cases binding.symm.trans outputEq
-
-/-- Native acceptance records a binding's exact action and typed value through drain. -/
-theorem AcceptanceWitness.reactive_binding_record
-    (timeouts : EventTimeouts graph)
-    (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
-    {event : graph.EventId} {message : Message Player (WitnessedPacket graph)}
-    {sent : graph.Config} {action : graph.Action event}
-    {output : (graph.outputLayout event).Value} {state next : State graph}
-    {owner : Player} {payload : L.Ty}
-    (binding : graph.outputLayout event = .binding owner payload)
-    (witness : AcceptanceWitness event message sent action output state)
-    (accepted : ((reactiveApplication timeouts) leaks).handle state message = some next) :
-    completionOf next.config event =
-        some (EventGraph.completion graph event (some action) output) ∧
-      next.config.outputs event = some output := by
-  obtain ⟨_, actual, native, _, drained, completed⟩ :=
-    (witness.binding_rebase binding).reactive_complete timeouts leaks rfl accepted
-  have records : completionOf native.config event =
-      some (EventGraph.completion graph event (some action) output) := by
-    rw [completed, completionOf_complete, Function.update_self, actual]
-  have stored : native.config.store (.inr event) = some output := by
-    rw [Config.store_output, completed, Config.complete_output_same]
-  constructor
-  · rw [← drained]
-    exact Config.Step.path_completionOf_of_some native.drain_graph_steps event _ records
-  · rw [← drained]
-    exact Config.Step.path_store_of_some native.drain_graph_steps (.inr event) output stored
 
 end Vegas.EventGraphRuntime

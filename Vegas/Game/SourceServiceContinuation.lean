@@ -214,39 +214,4 @@ open SourceProgram GameTheory.Math.Probability
 
 variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
 
-/-- An owned graph completion and its supported residual source step decode to the same point. -/
-theorem SourceResidual.decode_of_actor_step
-    {setup : Setup (Player := Player) (L := L)}
-    {profile : BehavioralProfile setup.program} {rank : Nat}
-    {before : setup.informationGraph.Config}
-    (residual : SourceResidual setup profile rank before)
-    (event : setup.informationGraph.EventId) (ready : before.cut.Ready event)
-    (action : setup.informationGraph.Action event) (after : setup.informationGraph.Config)
-    (member : after ∈ (before.step event ready action).support)
-    (actor : Player) (owned : setup.informationGraph.actor? event = some actor)
-    (sourceAfter : ProtocolState residual.program)
-    (sourceSelected : sourceAfter ∈ (ProtocolState.step residual.program
-      (ProtocolState.entry residual.program residual.source)
-      (fun _ => decodeEventAction setup.program event action)).support) :
-    sourceServicePrefix? setup (rank + 1) after = some (residual.lift sourceAfter) := by
-  classical
-  obtain ⟨next, _, mass⟩ := residual.step_mass event ready action after member
-  obtain ⟨value, pure⟩ := before.step_eq_pure_of_actor event ready action actor owned
-  have afterEq : after = value := by
-    rwa [pure, PMF.mem_support_pure_iff] at member
-  let law := ProtocolState.step setup.program
-    (residual.lift (ProtocolState.entry residual.program residual.source))
-    (fun _ => decodeEventAction setup.program event action)
-  let point := next.lift (ProtocolState.entry next.program next.source)
-  have one : law point = 1 := mass.trans (by rw [pure, afterEq, PMF.pure_apply_self])
-  have singleton := (PMF.apply_eq_one_iff law point).mp one
-  have lifted : residual.lift sourceAfter ∈ law.support := by
-    change residual.lift sourceAfter ∈ (ProtocolState.step setup.program
-      (residual.lift (ProtocolState.entry residual.program residual.source))
-      (fun _ => decodeEventAction setup.program event action)).support
-    rw [residual.steps]
-    exact (PMF.mem_support_map_iff _ _ _).mpr ⟨sourceAfter, sourceSelected, rfl⟩
-  rw [singleton, Set.mem_singleton_iff] at lifted
-  exact next.decode.trans (congrArg some lifted.symm)
-
 end Vegas

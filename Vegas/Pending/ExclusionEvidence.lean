@@ -36,19 +36,6 @@ namespace ExclusionEvidence
 
 variable {low : Nat} {inherited : Finset Player} {state : State graph}
 
-/-- At a saved prefix every current default belongs to the inherited set. -/
-theorem of_rank_cut (receipts : state.ReceiptsComplete)
-    (atPrefix : ∀ event : graph.EventId, event ∈ state.config.cut.completed ↔ event.val < low)
-    (defaults : state.config.defaulted = inherited) : ExclusionEvidence low inherited state := by
-  refine ⟨receipts, fun event lower => (atPrefix event).mpr lower, fun owner => ?_⟩
-  rw [defaults]
-  constructor
-  · exact Or.inl
-  · rintro (member | ⟨event, lower, _acting, failed⟩)
-    · exact member
-    · have earlier := (atPrefix event).mp failed.completed
-      omega
-
 private theorem advance (valid : ExclusionEvidence low inherited state)
     (next : State graph) (step : CompletionStep state next)
     (newEvidence : ∀ event, event ∉ state.config.cut.completed →

@@ -30,35 +30,6 @@ variable {Player : Type} [DecidableEq Player] [Fintype Player]
   {utility : Parameter × PublicOutcome setup.program → Player → ℝ}
   {excludedPayoff : Player → ℝ}
 
-/-- Any pointwise larger deposit gives another certified specification for the
-same source, runtime and evidence service. No sign assumption on the old observation-rate
-lower bound is needed. The resulting completion may differ off path. -/
-def withDeposit (spec : ClientSpec setup timeouts leaks bounds horizon scheduler
-    parameter utility excludedPayoff) (deposit : Player → ℝ)
-    (larger : ∀ who, spec.deposit who ≤ deposit who) :
-    ClientSpec setup timeouts leaks bounds horizon scheduler
-      parameter utility excludedPayoff where
-  __ := spec
-  observationRate := fun who => max 0 (spec.observationRate who)
-  coverage := by
-    intro actual who witnessed
-    obtain ⟨observed, delivered⟩ := spec.coverage actual who witnessed
-    exact ⟨max_le ENNReal.toReal_nonneg observed, delivered⟩
-  deposit := deposit
-  deposit_nonnegative := fun who => (spec.deposit_nonnegative who).trans (larger who)
-  funded := by
-    intro compliant deviating who
-    refine (spec.funded compliant deviating who).trans ?_
-    calc
-      spec.observationRate who * spec.deliveryRate who * spec.deposit who ≤
-          max 0 (spec.observationRate who) * spec.deliveryRate who * spec.deposit who :=
-        mul_le_mul_of_nonneg_right
-          (mul_le_mul_of_nonneg_right (le_max_right _ _) (spec.delivery_nonnegative who))
-          (spec.deposit_nonnegative who)
-      _ ≤ max 0 (spec.observationRate who) * spec.deliveryRate who * deposit who :=
-        mul_le_mul_of_nonneg_left (larger who)
-          (mul_nonneg (le_max_left _ _) (spec.delivery_nonnegative who))
-
 omit [Fintype Player] in
 /-- An interval for the ordinary readout payoffs gives a sufficient bound on
 the base-payoff gain after accounting for exit and unfinished play. -/
@@ -110,26 +81,5 @@ theorem terminal_base_add_constant
       simp only [exclusionReadoutUtility, Option.elim_some, exclusionTerminalUtility,
         exclusionUtility]
       split <;> rfl
-
-/-- A change of utility origin preserves the certified deposit and audit.
-The ordinary utility and fixed exit utility receive the same shift, so their
-differences across terminal histories are preserved. -/
-def addUtilityConstant
-    (spec : ClientSpec setup timeouts leaks bounds horizon scheduler parameter utility
-      excludedPayoff) (constant : Player → ℝ) :
-    ClientSpec setup timeouts leaks bounds horizon scheduler parameter
-      (fun outcome who => utility outcome who + constant who)
-      (fun who => excludedPayoff who + constant who) :=
-  { spec with
-    exitBelow := fun history source read who =>
-      add_le_add_left (spec.exitBelow history source read who) _
-    funded := by
-      intro compliant deviating who
-      rw [terminal_base_add_constant (parameter := parameter) (utility := utility)
-          (excludedPayoff := excludedPayoff) spec.completes constant _ deviating.1 deviating.2 who,
-        terminal_base_add_constant (parameter := parameter) (utility := utility)
-          (excludedPayoff := excludedPayoff) spec.completes constant _ compliant.1 compliant.2 who,
-        add_sub_add_right_eq_sub]
-      exact spec.funded compliant deviating who }
 
 end Vegas.ClientSpec

@@ -40,9 +40,6 @@ def CompletionStep (before after : State graph) : Prop :=
       ∀ field, after.accepted field ≠ before.accepted field →
         before.accepted field = none ∧ field = .inr event
 
-theorem CompletionStep.refl (state : State graph) : CompletionStep state state :=
-  Or.inl ⟨rfl, rfl, rfl⟩
-
 /-- An accepted commitment fills a vacant output field. -/
 theorem handle_commitment_vacant (state next : State graph) (id : MessageId Player)
     (event : graph.EventId) (candidate : Handle graph)
@@ -102,7 +99,6 @@ theorem completionStep_environmentStep (state next : State graph)
       · exact Or.inr ⟨event, ready, action, stepped, activatedEq,
           fun field changed => (unchanged field changed).elim⟩
 
-
 /-- Every native completion step preserves all previously completed events. -/
 theorem CompletionStep.completed_mono {before after : State graph}
     (step : CompletionStep before after) :
@@ -113,20 +109,6 @@ theorem CompletionStep.completed_mono {before after : State graph}
   · intro query completed
     rw [before.config.step_cut event ready action _ supported, EventOrder.Cut.mem_complete]
     exact Or.inr completed
-
-/-- Accepted handles cannot change along a completion step that leaves the
-compiled configuration unchanged. -/
-theorem CompletionStep.accepted_eq_of_config_eq {before after : State graph}
-    (step : CompletionStep before after) (same : after.config = before.config) :
-    after.accepted = before.accepted := by
-  rcases step with ⟨_config, accepted, _activated⟩ |
-    ⟨event, ready, action, supported, _activated, _accepted⟩
-  · exact accepted
-  · have completed : event ∈ after.config.cut.completed := by
-      rw [before.config.step_cut event ready action _ supported, EventOrder.Cut.mem_complete]
-      exact Or.inl rfl
-    rw [same] at completed
-    exact (ready.1 completed).elim
 
 namespace State
 
@@ -141,7 +123,6 @@ def publicationFailed (state : State graph) (event : graph.EventId) : Bool :=
           | .failure => true
           | .success _ => false
   | .bind .. | .sample .. => false
-
 
 /-- Public failure means a completed binding lacking an accepted handle or a
 failed public resolution. Hidden binding values are irrelevant. -/
@@ -241,32 +222,6 @@ theorem PublicFailure.of_step_of_ne {before after : State graph}
     rw [← same, EventGraph.Config.complete_output_of_ne _ _ _ _ _ _ different]
   · by_contra changed
     exact different (Sum.inr.inj (acceptedOnly _ changed))
-
-omit [DecidableEq Player] in
-/-- Equal native public views carry the same exclusion evidence. -/
-theorem PublicFailure.of_publicView_eq {before after : State graph}
-    (same : after.publicView = before.publicView) (event : graph.EventId) :
-    after.PublicFailure event ↔ before.PublicFailure event := by
-  unfold PublicFailure
-  have omitted := congrArg (fun view : PublicView graph => view.missedBinding event) same
-  rw [omitted]
-  suffices State.publicationFailed after event =
-      State.publicationFailed before event by rw [this]
-  cases view : nodeView graph event with
-  | bind | sample => simp only [State.publicationFailed, view]
-  | resolve owner payload binding checks outputEq codeEq =>
-      have publicField : graph.fieldPublic (.inr event) := by
-        change (graph.outputLayout event).IsPublic
-        rw [outputEq]
-        trivial
-      have storeEq := congrArg (fun view : PublicView graph =>
-        view.observation.store (.inr event)) same
-      change graph.publicStore after.config.store (.inr event) =
-        graph.publicStore before.config.store (.inr event) at storeEq
-      rw [graph.publicStore_of_public _ _ publicField,
-        graph.publicStore_of_public _ _ publicField] at storeEq
-      change after.config.outputs event = before.config.outputs event at storeEq
-      simp only [State.publicationFailed, view, storeEq]
 
 theorem completed_event_eq_of_step {before after : State graph} {event : graph.EventId}
     {ready : before.config.cut.Ready event} {action : graph.Action event}
@@ -368,14 +323,6 @@ theorem CompletionStep.defaulted_mono_path {before after : State graph}
   induction path using Relation.ReflTransGen.head_induction_on with
   | refl => exact Finset.Subset.refl _
   | @head before middle moved _ ih => exact moved.defaulted_mono.trans ih
-
-/-- Receipt provenance is stable through finite native completion traces. -/
-theorem State.ReceiptsComplete.path {before after : State graph}
-    (valid : before.ReceiptsComplete)
-    (path : Relation.ReflTransGen CompletionStep before after) : after.ReceiptsComplete := by
-  induction path using Relation.ReflTransGen.head_induction_on with
-  | refl => exact valid
-  | @head before middle moved _ ih => exact ih (valid.step moved)
 
 /-- A completion trace retains the exact failure verdict of every prior completed event. -/
 theorem CompletionStep.publicFailure_iff_of_completed_path {before after : State graph}

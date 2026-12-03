@@ -49,24 +49,6 @@ theorem truthful_bob_payoff_ge (types : Player → Bid) (alternative other : Bid
     split_ifs <;> omega
   exact_mod_cast gain
 
-theorem truthful_joint_distribution (prior : PMF (Player → Bid)) :
-    ((setup prior).run truthful).map (fun terminal =>
-      (terminal, utility ((setup prior).parameterOutcome values terminal))) =
-      prior.map (fun types =>
-        (finalConfig types (types .alice) (types .bob),
-          surplus types (types .alice) (types .bob))) := by
-  rw [truthful_source_distribution, PMF.map_comp]
-  apply map_congr_on_support _
-  intro types _
-  dsimp only [Function.comp_def]
-  congr 1
-  have retained : initialState program (finalConfig types (types .alice) (types .bob)).state =
-      initial types := rfl
-  change utility (values (initialState program _), publicOutcome program _) = _
-  rw [retained, values_initial, finalConfig_public]
-  funext who
-  exact utility_successful types _ _ who
-
 private def valuationPair : (Fin 7 × Fin 7) ≃ (Player → Bid) where
   toFun pair who := match who with
     | .alice => BoundedPaymentAuction.bid pair.1
@@ -110,6 +92,5 @@ theorem truthful_joint_distribution_expected (who : Player) :
         surplus types (types .alice) (types .bob)))) (fun realized => realized.2 who) = 8 / 7 := by
   rw [expect_map]
   exact uniformPrior_expected_surplus who
-
 
 end Vegas.Examples.BoundedPrivateValueAuction

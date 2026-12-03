@@ -66,7 +66,7 @@ omit [DecidableEq Player] in
       Config.initial (graph := graph) inputs := rfl
 
 omit [DecidableEq Player] in
-private theorem fromSequentialReady (graph : Vegas.EventGraph Player L)
+theorem fromSequentialReady (graph : Vegas.EventGraph Player L)
     (config : graph.sequentialize.Config) (event : graph.EventId)
     (ready : config.cut.Ready event) :
     (graph.fromSequentialConfig config).cut.Ready event := by
@@ -107,7 +107,7 @@ private theorem fromSequential_playerObserve (graph : Vegas.EventGraph Player L)
   · rfl
   · rfl
 
-private theorem fromSequentialConfig_complete (graph : Vegas.EventGraph Player L)
+theorem fromSequentialConfig_complete (graph : Vegas.EventGraph Player L)
     (config : graph.sequentialize.Config) (event : graph.EventId)
     (ready : config.cut.Ready event) (action : graph.Action event)
     (value : (graph.outputLayout event).Value) :

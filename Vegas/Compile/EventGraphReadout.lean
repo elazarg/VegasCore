@@ -118,25 +118,6 @@ theorem decodeState?_isSome_of_available {Field : Type}
   obtain ⟨state, decoded, _⟩ := exists_decodeState_agrees refs store available
   simp [decoded]
 
-omit [DecidableEq Player] R in
-/-- Full-state decoding succeeds when every referenced field is present. -/
-theorem decodeState?_isSome_of_refs {Field : Type}
-    {layout : Field → Vegas.EventGraph.EventField Player L}
-    {Γ : SourceCtx Player L} (refs : ContextRefs layout Γ)
-    (store : Vegas.EventGraph.Store layout)
-    (available : ∀ {name cell} (ref : HasVar Γ name cell), ((refs.get ref).get? store).isSome) :
-    (decodeState? refs store).isSome := by
-  induction Γ with
-  | nil => rfl
-  | cons entry Γ ih =>
-      obtain ⟨entryName, cell⟩ := entry
-      have tail := ih refs.tail fun ref => available (.there ref)
-      have head := available (HasVar.here : HasVar ((entryName, cell) :: Γ) entryName cell)
-      rw [Option.isSome_iff_exists] at tail head
-      obtain ⟨tailState, tailEq⟩ := tail
-      obtain ⟨headValue, headEq⟩ := head
-      cases cell <;> simp_all [decodeState?, ContextRefs.tail]
-
 /-- Decode one terminal compiled configuration to its exact typed source
 state. Totality follows from terminal store availability, not from a default. -/
 def terminalState {Γ : SourceCtx Player L} {openNames : Finset VarId}
@@ -146,42 +127,6 @@ def terminalState {Γ : SourceCtx Player L} {openNames : Finset VarId}
   (decodeState? (terminalRefs program) result.1.store).get
     (decodeState?_isSome_of_available _ result.1.store
       (fun field => result.1.store_available_of_terminal result.2 field))
-
-/-- Decoding completed plays depends only on their store law, not on their
-completion order. The optional readout on the right succeeds on every play;
-the left side exposes this without introducing a payload default. -/
-theorem terminalOutcomes_map_decode
-    {Γ : SourceCtx Player L} {openNames : Finset VarId}
-    (program : SourceProgram Player L Γ openNames)
-    (scheduler : (toInformationGraph program).PublicScheduler)
-    (profile : (toInformationGraph program).BehavioralProfile)
-    (inputs : (toInformationGraph program).Inputs) :
-    (((toInformationGraph program).terminalOutcomes scheduler profile inputs).map
-        (terminalState program)).map some =
-      (((toInformationGraph program).runPolicies scheduler profile inputs).map
-        Vegas.EventGraph.Config.store).map
-          (decodeState? (terminalRefs program)) := by
-  have decodeTerminal : (some ∘ terminalState program) =
-      (decodeState? (terminalRefs program) ∘
-        Vegas.EventGraph.Config.store) ∘ Subtype.val := by
-    funext result
-    exact Option.some_get _
-  rw [PMF.map_comp, decodeTerminal, ← PMF.map_comp,
-    (toInformationGraph program).terminalOutcomes_map_val,
-    PMF.map_comp]
-
-/-- Agreement identifies the no-default terminal decoder with the simulated
-source terminal state. -/
-theorem terminalState_eq {Γ : SourceCtx Player L} {openNames : Finset VarId}
-    (program : SourceProgram Player L Γ openNames)
-    (result : {config : (toInformationGraph program).Config //
-      config.cut.Terminal})
-    (state : State L program.terminalCtx)
-    (refsAgree : (terminalRefs program).Agrees state result.1.store) :
-    terminalState program result = state := by
-  unfold terminalState
-  have decoded := decodeState?_eq_some (terminalRefs program) state result.1.store refsAgree
-  simp [decoded]
 
 /-- Under terminal context-reference agreement, the compiled graph payoff
 readout is exactly the source terminal expression evaluation. -/

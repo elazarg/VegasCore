@@ -130,12 +130,6 @@ open GameTheory GameTheory.Protocol GameTheory.Protocol.ExecutionProtocol
 
 variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
 
-/-- A failed reveal is closed under every source step. -/
-theorem revealFailed_stepClosed {setup : Setup (Player := Player) (L := L)} (who : Player) :
-    StepClosed setup (ProtocolState.RevealFailed who setup.program) :=
-  fun state joint target failed reached =>
-    ProtocolState.revealFailed_step who setup.program state joint target failed reached
-
 variable (setup : Setup (Player := Player) (L := L))
   (timeouts : EventTimeouts setup.informationGraph)
   (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket setup.informationGraph))
@@ -254,30 +248,7 @@ theorem firstActivation_or_lateDelivery {who : Player}
   · push Not at earlier
     exact Or.inl ⟨past, view, event, rfl, pending, earlier⟩
 
-/-- At a first activation or a late delivery the event is pending at the
-current view. -/
-theorem FirstActivation.pending {who : Player} {info : (application setup timeouts leaks).Info}
-    (first : FirstActivation setup timeouts leaks who info) :
-    ∃ past view event, info = some (past, view) ∧
-      view.application.publicView.ownTurn? who = some event ∧
-      view.application.publicView.EventReady event ∧ setup.informationGraph.actor? event = some who
-        ∧
-      (eventRecorded timeouts) leaks past event = false := by
-  obtain ⟨past, view, event, rfl, pending, _⟩ := first
-  exact ⟨past, view, event, rfl, pendingEvent_spec (timeouts := timeouts) pending⟩
-
-theorem LateDelivery.pending {who : Player} {info : (application setup timeouts leaks).Info}
-    (late : LateDelivery setup timeouts leaks who info) :
-    ∃ past view event, info = some (past, view) ∧
-      view.application.publicView.ownTurn? who = some event ∧
-      view.application.publicView.EventReady event ∧ setup.informationGraph.actor? event = some who
-        ∧
-      (eventRecorded timeouts) leaks past event = false := by
-  obtain ⟨past, view, event, rfl, pending, _⟩ := late
-  exact ⟨past, view, event, rfl, pendingEvent_spec (timeouts := timeouts) pending⟩
-
 end Classification
-
 
 /-- **The disclosure resolves.** At a pending reveal of a player, its canonical
 disclosure transmits. -/
@@ -292,6 +263,5 @@ def DisclosureResolves (who : Player) (past : List (application setup timeouts l
       ((canonicalServiceDecision timeouts) leaks who past view event
           (cast (congrArg EventGraph.EventField.Action outputEq.symm) true)).transmission ≠
         none
-
 
 end Vegas

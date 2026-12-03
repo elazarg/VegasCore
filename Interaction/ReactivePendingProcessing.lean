@@ -98,39 +98,6 @@ def processPendingBatch : Nat → app.Execution → app.Execution
   | 0, execution => execution
   | count + 1, execution => processPendingBatch count (app.processPendingHead execution)
 
-theorem processPendingBatch_environmentLength (count : Nat) (execution : app.Execution) :
-    (app.processPendingBatch count execution).environmentRecall.length =
-      execution.environmentRecall.length + count := by
-  induction count generalizing execution with
-  | zero => simp [processPendingBatch]
-  | succ count ih =>
-      simp only [processPendingBatch, ih, processPendingHead_environmentLength]
-      omega
-
-theorem processPendingBatch_recall (count : Nat) (execution : app.Execution) :
-    (app.processPendingBatch count execution).logs = execution.logs := by
-  induction count generalizing execution with
-  | zero => rfl
-  | succ count ih => rw [processPendingBatch, ih, processPendingHead_recall]
-
-theorem processPendingBatch_pending (count : Nat) (execution : app.Execution) :
-    (app.processPendingBatch count execution).network.pending =
-      execution.network.pending.drop count := by
-  induction count generalizing execution with
-  | zero => simp [processPendingBatch]
-  | succ count ih =>
-      rw [processPendingBatch, ih, processPendingHead_pending]
-      cases execution.network.pending <;> simp
-
-theorem processPendingBatch_ledger (count : Nat) (execution : app.Execution) :
-    (app.processPendingBatch count execution).network.ledger = execution.network.ledger ++
-      execution.network.pending.take count := by
-  induction count generalizing execution with
-  | zero => simp [processPendingBatch]
-  | succ count ih =>
-      rw [processPendingBatch, ih, processPendingHead_ledger, processPendingHead_pending]
-      cases execution.network.pending <;> simp [List.append_assoc]
-
 theorem processPendingHead_receipts_mono (execution : app.Execution) :
     execution.receipts ⊆ (app.processPendingHead execution).receipts := by
   cases pending : execution.network.pending with

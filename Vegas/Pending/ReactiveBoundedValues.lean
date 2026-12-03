@@ -40,23 +40,6 @@ theorem binding_value_covered (state : State graph) (valid : state.BindingInvari
   obtain ⟨candidate, _, _, opened⟩ := valid.success_provenance binding value stored
   exact covered candidate ⟨payload, value⟩ opened
 
-omit [DecidableEq Player] in
-theorem resolved_value_covered (state : State graph) (valid : state.BindingInvariant)
-    (covered : bounds.CandidateValues state) {owner : Player} {payload : L.Ty}
-    (binding : FieldRef graph.layout (.binding owner payload))
-    (checks : List (GuardCheck graph.layout payload)) (value : L.Val payload)
-    (resolved : EventCode.resolveOutput? binding checks true state.config.store =
-      some (.success value)) : (⟨payload, value⟩ : Raw L) ∈ bounds.values := by
-  apply bounds.binding_value_covered state valid covered binding value
-  simp only [EventCode.resolveOutput?, ↓reduceIte, Option.bind_eq_bind,
-    Option.bind_eq_some_iff] at resolved
-  obtain ⟨bound, stored, accepted, _, output⟩ := resolved
-  cases accepted with
-  | false => cases output
-  | true =>
-      have same : bound = .success value := Option.some.inj output
-      simpa only [same] using stored
-
 theorem candidateValues_submit (state : State graph) (who : Player)
     (material : Submission graph) (valid : bounds.CandidateValues state)
     (allowed : bounds.AllowsOpening material.opening) :

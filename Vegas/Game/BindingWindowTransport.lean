@@ -33,19 +33,6 @@ variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
   {duration : (serviceGraph setup deps).EventId → Nat}
   {leaks : MessageNetwork.ObservationRule Player (WitnessedPacket (serviceGraph setup deps))}
 
-theorem round_ready_of_unfinished
-    (scheduler : (serviceApplication setup deps duration leaks).Scheduler)
-    (players : Player → (serviceApplication setup deps duration leaks).Policy)
-    {before after : (serviceApplication setup deps duration leaks).Execution}
-    {event : (serviceGraph setup deps).EventId}
-    (ready : before.application.config.cut.Ready event)
-    (unfinished : event ∉ after.application.config.cut.completed)
-    (moved : after ∈ ((serviceApplication setup deps duration leaks).round scheduler players
-      before).support) : after.application.config.cut.Ready event :=
-  Config.Step.path_ready_of_not_completed
-    (reactive_round_graph_steps (serviceTimeouts setup deps duration) leaks scheduler players
-      before after moved) ready unfinished
-
 theorem binding_ready_handler_congr
     (relaxed : (serviceGraph setup deps).RevealRelaxedOrdered)
     {event : (serviceGraph setup deps).EventId} {owner : Player} {payload : L.Ty}
@@ -91,7 +78,6 @@ theorem binding_ready_handler_congr
           rw [← cuts]
           exact namedReady
         simp [handle, namedReady, rightNot]
-
 
 theorem environmentStep_pure_of_readyBinding
     (relaxed : (serviceGraph setup deps).RevealRelaxedOrdered)
@@ -151,7 +137,6 @@ theorem environmentStep_pure_of_readyBinding
     simp only [ReactiveApplication.Execution.environmentStep, servicePure, PMF.pure_map]
     rfl
 
-
 theorem reference_first_turn_action_mixture
     (bound : (serviceGraph setup deps).EventId → Nat) (turns : Nat)
     (reference : (serviceGraph setup deps).BehavioralProfile)
@@ -198,8 +183,6 @@ theorem reference_first_turn_action_mixture
     · simp only [fits, ite_false, ReactiveApplication.silentPolicy_apply]
       simp only [fixedOpportunity, unrecorded, Bool.false_eq_true, ite_false, fits,
         ReactiveApplication.silentPolicy_apply, PMF.bind_const]
-
-
 
 /-- Native focal traffic and each owner's public counters during a private-binding window. -/
 private def bindingWindowReadout (focal : Player)
@@ -291,7 +274,6 @@ private theorem bindingWindowReadout_response
     rw [app.respond_recall_other left actor owner isActor leftResponse,
       app.respond_recall_other right actor owner isActor rightResponse]
     exact counters
-
 
 private theorem reference_binding_first_invoke_congr
     {horizon leftRemaining rightRemaining turns : Nat}
@@ -402,9 +384,6 @@ private theorem reference_binding_first_invoke_congr
     (bindingWindowReadout_activation focal owner same sample) leftResponse rightResponse submitted
       traffic)
 
-
-
-
 private theorem bindingWindowReadout_environment_readyBinding
     (relaxed : (serviceGraph setup deps).RevealRelaxedOrdered)
     (focal : Player) {event : (serviceGraph setup deps).EventId}
@@ -510,7 +489,6 @@ private theorem bindingWindowReadout_silent (focal actor : Player)
         (right.respond (serviceApplication setup deps duration leaks) actor ⟨none⟩) :=
   bindingWindowReadout_response focal actor same ⟨none⟩ ⟨none⟩ rfl
     (bindingTraffic_silent _ leaks left right focal actor (congrArg Prod.fst same) ⟨none⟩ rfl)
-
 
 theorem reference_client_no_turn
     (bound : (serviceGraph setup deps).EventId → Nat) (turns : Nat)
@@ -665,115 +643,6 @@ private theorem bindingWindow_round_readout
   · intro command _ inactive
     exact bindingWindowReadout_environment_readyBinding relaxed focal outputEq same
       leftReady rightReady command inactive
-
-
-/-- Joint focal traffic through binding completion ignores the honest hidden values. -/
-private theorem bindingWindow_stopped_readout
-    (relaxed : (serviceGraph setup deps).RevealRelaxedOrdered)
-    {horizon count leftRemaining rightRemaining turns : Nat}
-    (scheduler : (serviceApplication setup deps duration leaks).Scheduler)
-    (bound : (serviceGraph setup deps).EventId → Nat)
-    {event : (serviceGraph setup deps).EventId} {owner : Player} {payload : L.Ty}
-    (outputEq : (serviceGraph setup deps).outputLayout event = .binding owner payload)
-    (leftReference rightReference : (serviceGraph setup deps).BehavioralProfile)
-    (leftSubmits : (serviceGraph setup deps).SubmitsBindings leftReference)
-    (rightSubmits : (serviceGraph setup deps).SubmitsBindings rightReference)
-    (focal : Player) (deviation : (serviceApplication setup deps duration leaks).Policy)
-    (leftStart rightStart : (serviceApplication setup deps duration leaks).Execution)
-    (same : bindingWindowReadout (leaks := leaks) focal leftStart =
-      bindingWindowReadout (leaks := leaks) focal rightStart)
-    (leftTrace : ((serviceApplication setup deps duration leaks).protocol
-      (serviceInitialDistribution setup deps) horizon scheduler).Trace
-        (some ⟨leftRemaining + count, none, leftStart⟩))
-    (rightTrace : ((serviceApplication setup deps duration leaks).protocol
-      (serviceInitialDistribution setup deps) horizon scheduler).Trace
-        (some ⟨rightRemaining + count, none, rightStart⟩))
-    (leftReady : leftStart.application.config.cut.Ready event)
-    (rightReady : rightStart.application.config.cut.Ready event)
-    (leftCanonical : ∀ actor, actor ≠ focal →
-      OwnSubmissionsAtTurn (serviceTimeouts setup deps duration) leaks leftStart actor ∧
-        CanonicalSlotsUsed (serviceTimeouts setup deps duration) leaks leftStart actor)
-    (rightCanonical : ∀ actor, actor ≠ focal →
-      OwnSubmissionsAtTurn (serviceTimeouts setup deps duration) leaks rightStart actor ∧
-        CanonicalSlotsUsed (serviceTimeouts setup deps duration) leaks rightStart actor) :
-    let app := serviceApplication setup deps duration leaks
-    let players := fun reference => Function.update
-      (turnPolicy (serviceTimeouts setup deps duration) leaks bound turns
-        (firstTurnTiming setup turns deps) reference) focal deviation
-    (app.runUntil scheduler (players leftReference)
-        (fun final => event ∈ final.application.config.cut.completed) count leftStart).map
-        (bindingWindowReadout (leaks := leaks) focal) =
-      (app.runUntil scheduler (players rightReference)
-        (fun final => event ∈ final.application.config.cut.completed) count rightStart).map
-        (bindingWindowReadout (leaks := leaks) focal) := by
-  intro app players
-  let invariant := fun (n : Nat) (current : app.Execution) =>
-    (∃ remaining, Nonempty ((app.protocol (serviceInitialDistribution setup deps) horizon
-      scheduler).Trace
-      (some ⟨remaining + n, none, current⟩))) ∧
-    (event ∉ current.application.config.cut.completed →
-      current.application.config.cut.Ready event) ∧
-    ∀ actor, actor ≠ focal →
-      OwnSubmissionsAtTurn
-        (serviceTimeouts setup deps duration) leaks current actor ∧
-          CanonicalSlotsUsed (serviceTimeouts setup deps duration) leaks current actor
-  have advance (reference : (serviceGraph setup deps).BehavioralProfile) (n : Nat)
-      (current : app.Execution) (valid : invariant (n + 1) current)
-      (running : event ∉ current.application.config.cut.completed)
-      (next : app.Execution)
-      (reached : next ∈ (app.round scheduler (players reference) current).support) :
-      invariant n next := by
-    obtain ⟨⟨remaining, ⟨trace⟩⟩, pendingReady, canonical⟩ := valid
-    have before : (app.protocol (serviceInitialDistribution setup deps) horizon scheduler).Trace
-        (some ⟨(remaining + n) + 1, none, current⟩) := by
-      simpa only [Nat.add_assoc] using trace
-    obtain ⟨nextTrace⟩ := app.raw_trace_round (serviceInitialDistribution setup deps) horizon
-      scheduler
-      (players reference) (remaining + n) current next before reached
-    refine ⟨⟨remaining, ⟨nextTrace⟩⟩,
-      fun unfinished => round_ready_of_unfinished scheduler (players reference)
-        (pendingReady running) unfinished reached, ?_⟩
-    intro actor foreign
-    obtain ⟨own, slots⟩ := canonical actor foreign
-    exact canonicalSlots_round relaxed.actorSerial (by
-      simpa only [players, Function.update_of_ne foreign] using
-        (turnPolicy_submitsCanonically (serviceTimeouts setup deps duration) leaks bound turns
-          (firstTurnTiming setup turns deps) reference actor)) (by
-      simpa only [players, Function.update_of_ne foreign] using
-        (sourceServiceTurnPolicy_submitsAtTurn_reference setup leaks bound turns
-          (firstTurnTiming setup turns deps) reference actor)) before own slots reached
-  apply ReactiveApplication.runUntil_map_congr_of_rounds app scheduler (players leftReference)
-    (players rightReference) (fun final => event ∈ final.application.config.cut.completed)
-    (bindingWindowReadout (leaks := leaks) focal) invariant invariant
-  · intro n left right _leftValid _rightValid equal
-    have publics : left.application.publicView = right.application.publicView :=
-      congrArg (fun value => value.2.2.2.2.2) (congrArg Prod.fst equal)
-    rw [cut_eq_of_publicView_eq publics]
-  · intro n left right leftValid rightValid equal running
-    obtain ⟨⟨leftRest, ⟨leftCurrentTrace⟩⟩, currentLeftReady, currentLeftCanonical⟩ := leftValid
-    obtain ⟨⟨rightRest, ⟨rightCurrentTrace⟩⟩, currentRightReady, currentRightCanonical⟩ :=
-      rightValid
-    have publics : left.application.publicView = right.application.publicView :=
-      congrArg (fun value => value.2.2.2.2.2) (congrArg Prod.fst equal)
-    have rightRunning : event ∉ right.application.config.cut.completed := by
-      rw [← cut_eq_of_publicView_eq publics]
-      exact running
-    have leftBefore : (app.protocol (serviceInitialDistribution setup deps) horizon scheduler).Trace
-        (some ⟨(leftRest + n) + 1, none, left⟩) := by
-      simpa only [Nat.add_assoc] using leftCurrentTrace
-    have rightBefore : (app.protocol (serviceInitialDistribution setup deps) horizon
-      scheduler).Trace
-        (some ⟨(rightRest + n) + 1, none, right⟩) := by
-      simpa only [Nat.add_assoc] using rightCurrentTrace
-    exact bindingWindow_round_readout relaxed scheduler bound outputEq leftReference
-      rightReference leftSubmits rightSubmits focal deviation equal leftBefore rightBefore
-      (currentLeftReady running) (currentRightReady rightRunning) currentLeftCanonical
-      currentRightCanonical
-  · exact advance leftReference
-  · exact advance rightReference
-  · exact ⟨⟨leftRemaining, ⟨leftTrace⟩⟩, fun _ => leftReady, leftCanonical⟩
-  · exact ⟨⟨rightRemaining, ⟨rightTrace⟩⟩, fun _ => rightReady, rightCanonical⟩
-  · exact same
 
 end Vegas
 
@@ -959,8 +828,6 @@ private theorem public_response_count_eq_activations
 
 end Interaction.ReactiveApplication
 
-
-
 namespace Vegas
 
 open SourceProgram Interaction EventGraphRuntime GameTheory.Math.Probability
@@ -1016,9 +883,6 @@ private theorem bindingWindowReadout_congr_of_traffic
 
 end Vegas
 
-
-
-
 namespace Vegas
 
 open SourceProgram Interaction EventGraphRuntime EventGraph GameTheory.Math.Probability
@@ -1072,52 +936,6 @@ theorem bindingWindow_round_opacity
   have law := bindingWindow_round_readout (turns := turns) relaxed scheduler bound outputEq
     leftReference rightReference leftSubmits rightSubmits focal deviation recovered leftTrace
     rightTrace leftReady rightReady leftCanonical rightCanonical
-  have projected := congrArg (PMF.map Prod.fst) law
-  simpa only [PMF.map_comp, Function.comp_def, bindingWindowReadout] using projected
-
-theorem bindingWindow_stopped_opacity
-    (relaxed : (serviceGraph setup deps).RevealRelaxedOrdered)
-    {horizon count leftRemaining rightRemaining turns : Nat}
-    (scheduler : (serviceApplication setup deps duration leaks).Scheduler)
-    (bound : (serviceGraph setup deps).EventId → Nat)
-    {event : (serviceGraph setup deps).EventId} {owner : Player} {payload : L.Ty}
-    (outputEq : (serviceGraph setup deps).outputLayout event = .binding owner payload)
-    (leftReference rightReference : (serviceGraph setup deps).BehavioralProfile)
-    (leftSubmits : (serviceGraph setup deps).SubmitsBindings leftReference)
-    (rightSubmits : (serviceGraph setup deps).SubmitsBindings rightReference)
-    (focal : Player) (deviation : (serviceApplication setup deps duration leaks).Policy)
-    (leftStart rightStart : (serviceApplication setup deps duration leaks).Execution)
-    (same : (bindingTraffic (serviceTimeouts setup deps duration)) leaks focal leftStart =
-      (bindingTraffic (serviceTimeouts setup deps duration)) leaks focal rightStart)
-    (leftTrace : ((serviceApplication setup deps duration leaks).protocol
-      (serviceInitialDistribution setup deps) horizon scheduler).Trace
-        (some ⟨leftRemaining + count, none, leftStart⟩))
-    (rightTrace : ((serviceApplication setup deps duration leaks).protocol
-      (serviceInitialDistribution setup deps) horizon scheduler).Trace
-        (some ⟨rightRemaining + count, none, rightStart⟩))
-    (leftReady : leftStart.application.config.cut.Ready event)
-    (rightReady : rightStart.application.config.cut.Ready event)
-    (leftCanonical : ∀ actor, actor ≠ focal →
-      OwnSubmissionsAtTurn (serviceTimeouts setup deps duration) leaks leftStart actor ∧
-        CanonicalSlotsUsed (serviceTimeouts setup deps duration) leaks leftStart actor)
-    (rightCanonical : ∀ actor, actor ≠ focal →
-      OwnSubmissionsAtTurn (serviceTimeouts setup deps duration) leaks rightStart actor ∧
-        CanonicalSlotsUsed (serviceTimeouts setup deps duration) leaks rightStart actor) :
-    let app := serviceApplication setup deps duration leaks
-    let players := fun reference => Function.update
-      (turnPolicy (serviceTimeouts setup deps duration) leaks bound turns
-        (firstTurnTiming setup turns deps) reference) focal deviation
-    (app.runUntil scheduler (players leftReference)
-        (fun final => event ∈ final.application.config.cut.completed) count leftStart).map
-        ((bindingTraffic (serviceTimeouts setup deps duration)) leaks focal) =
-      (app.runUntil scheduler (players rightReference)
-        (fun final => event ∈ final.application.config.cut.completed) count rightStart).map
-        ((bindingTraffic (serviceTimeouts setup deps duration)) leaks focal) := by
-  intro app players
-  have recovered := bindingWindowReadout_congr_of_traffic focal leftTrace rightTrace same
-  have law := bindingWindow_stopped_readout (count := count) (turns := turns) relaxed scheduler
-    bound outputEq leftReference rightReference leftSubmits rightSubmits focal deviation leftStart
-    rightStart recovered leftTrace rightTrace leftReady rightReady leftCanonical rightCanonical
   have projected := congrArg (PMF.map Prod.fst) law
   simpa only [PMF.map_comp, Function.comp_def, bindingWindowReadout] using projected
 

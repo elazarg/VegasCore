@@ -20,6 +20,23 @@ open SourceProgram EventGraph EventGraphRuntime Interaction GameTheory.Math.Prob
 
 variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
 
+/-- A counted extension of an initialized trace accounts for the same horizon. -/
+theorem bindingBoundary_horizon {app : ReactiveApplication Player} {initial : PMF app.State}
+    {scheduler : app.Scheduler} {players : Player → app.Policy}
+    {horizon budget used : Nat} {anchor execution : app.Execution}
+    (trace : Nonempty ((app.protocol initial horizon scheduler).Trace
+      (some ⟨budget, none, anchor⟩)))
+    (counted : used ≤ budget)
+    (supported : execution ∈ (app.runRounds scheduler players used anchor).support) :
+    execution.environmentRecall.length ≤ horizon ∧
+      horizon - execution.environmentRecall.length = budget - used := by
+  obtain ⟨raw⟩ := trace
+  have initialBudget := app.raw_trace_horizon initial horizon scheduler raw
+  have length := app.runRounds_environmentRecall_length scheduler players used anchor execution
+    supported
+  dsimp only at initialBudget
+  omega
+
 /-- A source boundary makes the event at its recorded rank ready. -/
 theorem SourceCheckpoint.ready_at_rank
     {setup : Setup (Player := Player) (L := L)} {Γ : SourceCtx Player L}

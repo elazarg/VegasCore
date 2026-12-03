@@ -72,23 +72,6 @@ def normalizePolicy (who : Player) (policy : graph.BehavioralPolicy who) :
       (fun normalized => active (graph.normalizeObservation_defaulted_subset who observation
         normalized))
 
-/-- Normalize every player policy independently. -/
-def normalizeProfile (profile : graph.BehavioralProfile) : graph.BehavioralProfile :=
-  fun who => graph.normalizePolicy who (profile who)
-
-/-- Normalization acts independently on each player's policy. -/
-theorem normalizeProfile_update (profile : graph.BehavioralProfile)
-    (who : Player) (replacement : graph.BehavioralPolicy who) :
-    graph.normalizeProfile
-        (GameTheory.Profile.update (sig := graph.gameSignature) profile who replacement) =
-      GameTheory.Profile.update (sig := graph.gameSignature)
-        (graph.normalizeProfile profile) who (graph.normalizePolicy who replacement) := by
-  funext owner
-  by_cases same : owner = who
-  · subst owner
-    simp only [normalizeProfile, GameTheory.Profile.update_same]
-  · simp only [normalizeProfile, GameTheory.Profile.update_of_ne _ _ same]
-
 section Actual
 
 variable {graph}

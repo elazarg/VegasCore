@@ -412,14 +412,6 @@ theorem runPlan_congr_profile (left right : graph.BehavioralProfile)
         exact agree later (Relation.ReflTransGen.head ⟨terminal, selected, chosen,
           by unfold eventStep; exact member⟩ reach)
 
-private theorem policy_congr' {who : Player} (policy : graph.BehavioralPolicy who)
-    (event : graph.EventId) (actor : graph.actor? event = some who)
-    {left right : graph.PlayerObservation who} (same : left = right)
-    (leftActive : who ∉ left.defaulted) (rightActive : who ∉ right.defaulted) :
-    policy event actor left leftActive = policy event actor right rightActive := by
-  subst same
-  rfl
-
 /-- A policy that reads only its normalized observation: it plays the original
 policy at the actual observation of a configuration reachable under the given
 deterministic scheduler with that normalized observation. -/
@@ -435,44 +427,5 @@ def replayPolicy (profile : graph.BehavioralProfile)
       policy event actor (graph.playerObserve who found.choose_spec.choose)
         found.choose_spec.choose_spec.2.2
     else policy event actor observation active
-
-/-- **Replay law.** Under a deterministic assigned scheduler, replacing one
-player's policy by the normalization of its replay leaves every run unchanged. -/
-theorem runPolicies_replay (profile : graph.BehavioralProfile)
-    (assignment : graph.ScheduleSite → Option graph.EventId) (who : Player)
-    (inputs : graph.Inputs) :
-    graph.runPolicies (assignedScheduler assignment)
-        (GameTheory.Profile.update (sig := graph.gameSignature) profile who
-          (graph.normalizePolicy who (replayPolicy profile assignment who (profile who))))
-        inputs =
-      graph.runPolicies (assignedScheduler assignment) profile inputs := by
-  unfold EventGraph.runPolicies EventGraph.run
-  symm
-  apply runPlan_congr_profile
-  intro config reach event _
-  cases ownerEq : (graph.nodes event).actor with
-  | none => rw [actionDistribution_of_ownerless _ _ ownerEq, actionDistribution_of_ownerless _ _
-    ownerEq]
-  | some owner =>
-      rw [actionDistribution_of_actor _ _ ownerEq, actionDistribution_of_actor _ _ ownerEq]
-      by_cases inactive : owner ∈ config.defaulted
-      · rw [dite_eq_left inactive, dite_eq_left inactive]
-      rw [dite_eq_right inactive, dite_eq_right inactive]
-      by_cases same : owner = who
-      · subst owner
-        rw [GameTheory.Profile.update_same]
-        change _ = replayPolicy profile assignment who (profile who) event ownerEq _ _
-        unfold replayPolicy
-        have found : ∃ (initial : graph.Inputs) (other : graph.Config),
-            PlanReachable profile (assignedScheduler assignment) (Config.initial initial) other ∧
-              graph.normalizeObservation who (graph.playerObserve who other) =
-                graph.normalizeObservation who (graph.playerObserve who config) ∧
-              who ∉ (graph.playerObserve who other).defaulted :=
-          ⟨inputs, config, reach, rfl, inactive⟩
-        rw [dite_eq_left found]
-        exact policy_congr' (profile who) event ownerEq
-          (assigned_playerObserve_eq reach found.choose_spec.choose_spec.1 who
-            found.choose_spec.choose_spec.2.1.symm) _ _
-      · rw [GameTheory.Profile.update_of_ne _ _ same]
 
 end Vegas.EventGraph

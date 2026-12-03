@@ -25,11 +25,6 @@ open GameTheory.Protocol GameTheory.Protocol.ExecutionProtocol GameTheory.Math.P
 
 variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
 
-/-- An explicit public failure choice: omission of a binding or withholding a reveal. -/
-def OwnAction.IsFailure : OwnAction Player L → Prop
-  | .commit _ _ _ choice => choice = none
-  | .reveal _ _ disclose => disclose = false
-
 namespace ProtocolState
 
 /-- A source point intended for one player keeps that player publicly active. -/
@@ -129,7 +124,6 @@ theorem not_excluded_of_intended (who : Player) : {Γ : SourceCtx Player L} → 
       | inl _ => exact intended.1.not_defaulted who
       | inr rest => exact not_excluded_of_intended who next rest intended.2
 
-
 /-- Every failed publication created by a completed instruction has its owner
 in the current authoritative public default set. Setup publication cells are
 not generated instructions and impose no initialization premise here. -/
@@ -192,17 +186,6 @@ theorem publicationsDefaulted_step : {Γ : SourceCtx Player L} → {O : Finset V
             exact failed
           exact defaulted_step next rest target joint supported (valid.1 earlier)
 
-/-- All generated failed publications have public provenance on an actual source trace. -/
-theorem publicationsDefaulted_trace {Γ : SourceCtx Player L} {O : Finset VarId}
-    (program : SourceProgram Player L Γ O) (admission : CommitmentInterface program)
-    (initial : Config Player L Γ) :
-    ∀ {state} (_ : (executionProtocol program admission initial).Trace state),
-      PublicationsDefaulted program state
-  | _, .start => publicationsDefaulted_entry program initial
-  | _, .extend (source := before) (target := after) prior joint _ reached =>
-      publicationsDefaulted_step program before after joint
-        (publicationsDefaulted_trace program admission initial prior) reached
-
 /-- The complete terminal configuration retains the current public defaults. -/
 theorem defaulted_eq_of_readout : {Γ : SourceCtx Player L} → {O : Finset VarId} →
     (program : SourceProgram Player L Γ O) → (state : ProtocolState program) →
@@ -260,113 +243,11 @@ theorem defaulted_of_owesFailure_of_publicationsDefaulted (who : Player) :
           · exact defaulted_of_owesFailure_of_publicationsDefaulted who next rest valid.2
               (Or.inr debt) read
 
-/-- A terminal continuation carrying an owed failure defaults its owner on every
-actual source trace, independently of admission and of all strategic choices. -/
-theorem defaulted_of_owesFailure_trace {Γ : SourceCtx Player L} {O : Finset VarId}
-    (program : SourceProgram Player L Γ O) (admission : CommitmentInterface program)
-    (initial : Config Player L Γ) {state : ProtocolState program}
-    (trace : (executionProtocol program admission initial).Trace state) (who : Player)
-    (owed : OwesFailure who program state) {final : Config Player L program.terminalCtx}
-    (read : readout program state = some final) : who ∈ final.defaulted :=
-  defaulted_of_owesFailure_of_publicationsDefaulted who program state
-    (publicationsDefaulted_trace program admission initial trace) owed read
-
 end ProtocolState
 
 namespace ProtocolView
 
-/-- A publicly defaulted player never becomes the active actor again. -/
-theorem actor_ne_of_defaulted (who : Player) :
-    {Γ : SourceCtx Player L} → {O : Finset VarId} →
-    (program : SourceProgram Player L Γ O) → (view : ProtocolView who program) →
-    who ∈ defaulted who program view → actor who program view ≠ some who
-  | _, _, .ret _, _, _ => by simp [actor]
-  | _, _, .sample _ _ _ next, view, inactive => by
-      cases view with
-      | inl _ => simp [actor]
-      | inr later => exact actor_ne_of_defaulted who next later inactive
-  | _, _, .commit _ owner _ _ next, view, inactive => by
-      cases view with
-      | inl current =>
-          by_cases own : owner = who
-          · subst owner
-            change who ∈ current.defaulted at inactive
-            simp [actor, inactive]
-          · simp [actor, own]
-      | inr later => exact actor_ne_of_defaulted who next later inactive
-  | _, _, .reveal _ owner _ _ _ _ next, view, inactive => by
-      cases view with
-      | inl current =>
-          by_cases own : owner = who
-          · subst owner
-            change who ∈ current.defaulted at inactive
-            simp [actor, inactive]
-          · simp [actor, own]
-      | inr later => exact actor_ne_of_defaulted who next later inactive
-
-/-- Every legal choice of a publicly defaulted player is outer `none`, so no
-strategic callback is needed at any later owned instruction. -/
-theorem menu_iff_none_of_defaulted (who : Player) {Γ : SourceCtx Player L} {O : Finset VarId}
-    (program : SourceProgram Player L Γ O) (admission : CommitmentInterface program)
-    (view : ProtocolView who program) (inactive : who ∈ defaulted who program view)
-    (choice : Option (OwnAction Player L)) :
-    menu who program admission view choice ↔ choice = none := by
-  have noActor := actor_ne_of_defaulted who program view inactive
-  cases choice with
-  | none => exact ⟨fun _ => rfl, fun _ => noActor⟩
-  | some action =>
-      constructor
-      · rintro ⟨active, _⟩
-        exact (noActor active).elim
-      · intro impossible
-        cases impossible
-
-/-- Every view offers an admitted omission, withholding, or absence of an
-active choice, independently of the binding admission interface. -/
-theorem exists_failure_menu (who : Player) :
-    {Γ : SourceCtx Player L} → {O : Finset VarId} →
-    (program : SourceProgram Player L Γ O) → (admission : CommitmentInterface program) →
-    (view : ProtocolView who program) →
-      ∃ choice, menu who program admission view choice ∧
-        ∀ action, choice = some action → action.IsFailure
-  | _, _, .ret _, _, _ =>
-      ⟨none, by simp [menu, actor], fun _ chosen => by cases chosen⟩
-  | _, _, .sample _ _ _ next, admission, view => by
-      cases view with
-      | inl _ => exact ⟨none, by simp [menu, actor], fun _ chosen => by cases chosen⟩
-      | inr later => exact exists_failure_menu who next admission later
-  | _, _, .commit (payload := payload) name owner _ _ next, admission, view => by
-      cases view with
-      | inl current =>
-          by_cases inactive : owner ∈ current.defaulted
-          · exact ⟨none, by simp [menu, actor, inactive], fun _ chosen => by cases chosen⟩
-          · by_cases own : owner = who
-            · subst owner
-              refine ⟨some (.commit who name payload none), ?_, ?_⟩
-              · simp [menu, actor, available, inactive, CommitmentAdmission.Admits]
-              · rintro _ ⟨⟩
-                rfl
-            · exact ⟨none, by simp [menu, actor, inactive, own],
-                fun _ chosen => by cases chosen⟩
-      | inr later =>
-          exact exists_failure_menu who next (fun site => admission (some site)) later
-  | _, _, .reveal _ owner name _ _ _ next, admission, view => by
-      cases view with
-      | inl current =>
-          by_cases inactive : owner ∈ current.defaulted
-          · exact ⟨none, by simp [menu, actor, inactive], fun _ chosen => by cases chosen⟩
-          · by_cases own : owner = who
-            · subst owner
-              refine ⟨some (.reveal who name false), ?_, ?_⟩
-              · simp [menu, actor, available, inactive]
-              · rintro _ ⟨⟩
-                rfl
-            · exact ⟨none, by simp [menu, actor, inactive, own],
-                fun _ chosen => by cases chosen⟩
-      | inr later => exact exists_failure_menu who next admission later
-
 end ProtocolView
-
 
 namespace Setup
 

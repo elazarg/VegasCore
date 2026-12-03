@@ -80,25 +80,4 @@ def Setup.parameterPaymentUtility {Parameter : Type}
       valuation (setup.parameterOutcome parameter terminal) who +
         setup.transfers (setup.program.publicOutcome terminal) who := rfl
 
-/-- Canonical compilation preserves each player's aggregated instruction-payment
-sum, before the setup's exit override. -/
-theorem canonical_transfer_distribution (program : SourceProgram Player L Γ O)
-    (profile : BehavioralProfile program) (state : State L Γ) :
-    ((toInformationGraph program).terminalOutcomes (toInformationGraph program).canonicalScheduler
-        (compileEventProfile program profile) (encodeInputs state)).map
-        (fun terminal who => (transferAmount (terminalPayouts program terminal) who : ℝ)) =
-      (program.run profile state).map
-        (fun terminal => program.publicTransfers (program.publicOutcome terminal)) := by
-  have law := congrArg
-    (fun distribution : PMF (List (Player × Int)) => distribution.map
-      (fun entries who => (transferAmount entries who : ℝ)))
-    (Vegas.canonical_payout_distribution program profile state)
-  calc
-    _ = (program.run profile state).map
-        (fun terminal who =>
-          (transferAmount (program.evaluatePayoffs terminal.state) who : ℝ)) := by
-      simpa only [PMF.map_comp, Function.comp_def] using law
-    _ = _ := by
-      congr 1
-
 end Vegas.SourceProgram

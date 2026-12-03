@@ -19,31 +19,6 @@ variable {Player : Type} [DecidableEq Player]
 variable {L : IExpr} [R : IExpr.ResultTypes L]
 variable {graph : Vegas.EventGraph Player L}
 
-/-- Observe the complete typed terminal store while forgetting its terminality
-certificate and chronological trace. -/
-def terminalStore (result : graph.gameSignature.Outcome) :
-    EventGraph.Store graph.layout := result.1.store
-
-/-- The store law of a play, with the outcome's terminality certificate and
-chronological trace forgotten. -/
-theorem gameForm_play_map_terminalStore
-    (inputs : PMF graph.Inputs) (scheduler : graph.PublicScheduler)
-    (profile : graph.BehavioralProfile) :
-    ((graph.gameForm inputs scheduler).play profile).map graph.terminalStore =
-      inputs.bind fun initial =>
-        (graph.runPolicies scheduler profile initial).map Config.store := by
-  unfold gameForm terminalStore
-  rw [PMF.map_bind]
-  apply bind_congr_on_support _
-  intro initial _
-  calc
-    (graph.terminalOutcomes scheduler profile initial).map
-        (fun result => result.1.store) =
-      ((graph.terminalOutcomes scheduler profile initial).map Subtype.val).map
-        Config.store := by rw [PMF.map_comp]; rfl
-    _ = (graph.runPolicies scheduler profile initial).map Config.store := by
-      rw [graph.terminalOutcomes_map_val]
-
 end Vegas.EventGraph
 
 namespace Vegas.SourceProgram.Setup

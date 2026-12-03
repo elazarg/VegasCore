@@ -93,16 +93,6 @@ namespace Setup
 
 variable [IExpr.ResultTypes L]
 
-/-- **Independent hidden initial cells.** For every player, the initial law
-gives two states the same product of masses as their two splices for that
-player: the player's hidden initial cells are independent of all the other
-cells. -/
-def PrivateInputsIndependent (setup : Setup (Player := Player) (L := L)) : Prop :=
-  ∀ (who : Player) (first second : State L setup.context),
-    setup.initialDistribution (splice who first second) * setup.initialDistribution
-      (splice who second first) =
-      setup.initialDistribution first * setup.initialDistribution second
-
 variable {Public : Type*}
 
 /-- The private-splice cross-product identity within each signal fiber.

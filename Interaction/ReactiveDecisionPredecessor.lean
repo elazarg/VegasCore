@@ -55,23 +55,6 @@ theorem transition_decision_predecessor
               | wait => cases same
               | application command => cases same
 
-/-- Every actual raw decision callback has a genuine idle predecessor trace. -/
-theorem decision_predecessor (initial : PMF app.State) (horizon : Nat) (scheduler : app.Scheduler)
-    {state : app.ProtocolState} (trace : (app.protocol initial horizon scheduler).Trace state)
-    {remaining : Nat} {who : Principal} {execution : app.Execution}
-    (current : state = some ⟨remaining, some who, execution⟩) :
-    ∃ previous : app.Execution,
-      Nonempty ((app.protocol initial horizon scheduler).Trace
-        (some ⟨remaining + 1, none, previous⟩)) ∧
-      previous.application = execution.application ∧ previous.logs = execution.logs := by
-  match state, trace, current with
-  | _, .start, current => cases current
-  | _, .extend (source := before) prior joint _ realized, current =>
-      subst current
-      obtain ⟨previous, source, applicationEq, recallEq⟩ :=
-        app.transition_decision_predecessor initial horizon scheduler joint realized
-      exact ⟨previous, ⟨source ▸ prior⟩, applicationEq, recallEq⟩
-
 end Interaction.ReactiveApplication
 
 namespace Interaction.ReactiveApplication.ResponseMenu

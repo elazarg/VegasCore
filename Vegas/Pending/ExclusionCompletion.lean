@@ -241,14 +241,6 @@ theorem drainFuel_tables (fuel : Nat) (state : State graph) :
   obtain ⟨accepted, candidates, clock⟩ := before.completeFailure_tables event eligible.1
   exact ⟨accepted.trans previous.1, candidates.trans previous.2.1, clock.trans previous.2.2⟩
 
-theorem drainFuel_reachable (fuel : Nat) (state : State graph) {inputs : graph.Inputs}
-    (reachable : state.config.Reachable inputs) :
-    (drainFuel fuel state).config.Reachable inputs := by
-  apply drainFuel_induction (fun next => next.config.Reachable inputs)
-    (fun before event eligible previous => ?_) fuel state reachable
-  obtain ⟨action, realized⟩ := before.completeAutomatic_step event eligible
-  exact .step previous event eligible.1 action _ realized
-
 theorem drain_trace (state : State graph) :
     Relation.ReflTransGen AutomaticStep state state.drain := drainFuel_trace _ _
 
@@ -260,10 +252,6 @@ theorem drain_tables (state : State graph) :
     state.drain.accepted = state.accepted ∧
       state.drain.candidates = state.candidates ∧
       state.drain.clock = state.clock := drainFuel_tables _ _
-
-theorem drain_reachable (state : State graph) {inputs : graph.Inputs}
-    (reachable : state.config.Reachable inputs) :
-    state.drain.config.Reachable inputs := drainFuel_reachable _ _ reachable
 
 /-- Without a public default, automatic service changes nothing. -/
 theorem drain_eq_of_empty (state : State graph) (empty : state.config.defaulted = ∅) :

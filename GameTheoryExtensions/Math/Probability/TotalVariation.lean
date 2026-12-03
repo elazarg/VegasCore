@@ -179,7 +179,6 @@ theorem WithinTV.abs_expect_sub_le_interval {Outcome : Type*} {first second : PM
     (fun outcome member => bounded outcome member.symm)
   exact abs_le.mpr ⟨by linarith, forward⟩
 
-
 /-- A common continuation kernel contracts total variation. -/
 theorem WithinTV.bind_left {error : ℝ} {first second : PMF α}
     (close : WithinTV error first second) (kernel : α → PMF β) :
@@ -192,22 +191,6 @@ theorem WithinTV.bind_left {error : ℝ} {first second : PMF α}
         simpa only [zero_add, abs_of_nonneg ENNReal.toReal_nonneg] using
           eventMass_bounded (kernel point) event⟩)
   simpa only [mul_one] using bound
-
-/-- A lottery retaining one branch loses at most its missing mass. -/
-theorem WithinTV.of_bind_point (timing : PMF ι) (index : ι)
-    (branch : ι → PMF α) {error : ℝ} (mass : 1 - (timing index).toReal ≤ error) :
-    WithinTV error (timing.bind branch) (branch index) := by
-  have retained := WithinTV.of_domination (branch index) (timing.bind branch)
-    (timing index).toReal (pmf_toReal_apply_le_one _ _) (bind_branch_lower timing index branch)
-  exact retained.symm.mono mass
-
-/-- Any two laws are within one of each other. -/
-theorem withinTV_one (μ ν : PMF α) : WithinTV 1 μ ν := fun event => by
-  have first := eventMass_bounded μ event
-  have second := eventMass_bounded ν event
-  rw [abs_of_nonneg ENNReal.toReal_nonneg] at first second
-  exact abs_le.mpr ⟨by linarith [ENNReal.toReal_nonneg (a := μ.toOuterMeasure event)],
-    by linarith [ENNReal.toReal_nonneg (a := ν.toOuterMeasure event)]⟩
 
 /-- A common start law with kernels whose closeness varies with the start: the
 laws are within the expected error. -/
@@ -244,63 +227,6 @@ theorem WithinTV.mix_right (weight : ℝ) (nonnegative : 0 ≤ weight) (small : 
   have bound := WithinTV.of_domination retained (mix weight nonnegative small extra retained)
     (1 - weight) (by linarith) (mix_retains_right ⟨weight, nonnegative, small⟩ extra retained)
   simpa only [sub_sub_cancel] using bound.symm
-
-/-- **Coupling up to failure.** A start law `μ` reads, through `decode`, either a
-point of `γ` or a failure (`none`), and its successful readouts are dominated
-by the law `ν`. If, after every successful start, the kernel `first` is within
-`error` of `second` at the decoded point, then the two composed laws are within
-the failure probability plus the expected error on success. -/
-theorem WithinTV.bind_of_dominated {γ : Type*} (μ : PMF α) (ν : PMF γ)
-    (decode : α → Option γ) (dominated : ∀ c, (μ.map decode) (some c) ≤ ν c)
-    (first : α → PMF β) (second : γ → PMF β) (error : α → ℝ)
-    (errorNonneg : ∀ a, 0 ≤ error a) (errorAtMostOne : ∀ a, error a ≤ 1)
-    (close : ∀ a ∈ μ.support, ∀ c, decode a = some c → WithinTV (error a) (first a) (second c)) :
-    WithinTV ((((μ.map decode) none).toReal) +
-        expect μ fun a => if (decode a).isSome then error a else 0)
-      (μ.bind first) (ν.bind second) := by
-  classical
-  obtain ⟨residual, rebuilt⟩ := exists_residual_of_le (μ.map decode) ν dominated
-  let joined : Option γ → PMF β := fun outcome => outcome.elim (residual.bind second) second
-  have target : ν.bind second = μ.bind fun a => joined (decode a) := by
-    rw [← rebuilt, PMF.bind_bind, PMF.bind_map]
-    refine bind_congr_on_support _ fun a _ => ?_
-    simp only [Function.comp_apply, joined]
-    cases decode a with
-    | none => rfl
-    | some c => exact PMF.pure_bind _ _
-  let total : α → ℝ := fun a => match decode a with
-    | none => 1
-    | some _ => error a
-  have totalBounded (a : α) : |total a| ≤ 1 := by
-    simp only [total]
-    split
-    · simp
-    · rw [abs_of_nonneg (errorNonneg a)]
-      exact errorAtMostOne a
-  have closeAll := WithinTV.bind_right_expect μ (first := first)
-    (second := fun a => joined (decode a)) total
-    (payoffIntegrable_of_bounded μ _ (C := 1) totalBounded) fun a member => by
-      simp only [total, joined]
-      cases outcome : decode a with
-      | none => exact withinTV_one _ _
-      | some c => exact close a member c outcome
-  rw [target]
-  refine closeAll.mono (le_of_eq ?_)
-  have failure : ((μ.map decode) none).toReal =
-      expect μ fun a => if (decode a).isSome then 0 else 1 := by
-    rw [toReal_map_apply]
-    refine expect_congr_on_support fun a _ => ?_
-    cases decode a <;> simp
-  rw [failure, ← expect_add (payoffIntegrable_of_bounded μ _ (C := 1) fun a => by
-      split <;> simp)
-    (payoffIntegrable_of_bounded μ _ (C := 1) fun a => by
-      split
-      · rw [abs_of_nonneg (errorNonneg a)]
-        exact errorAtMostOne a
-      · simp)]
-  refine expect_congr_on_support fun a _ => ?_
-  simp only [total]
-  cases decode a <;> simp
 
 end PMF
 

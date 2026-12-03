@@ -54,16 +54,4 @@ theorem ledgerBit_observe (draw : State simpleExpr context)
       EventGraph.Config.store_input, inputs]
     rfl
 
-/-- One locally signal-dependent client profile realizes the exact mixture of the two
-component execution laws, for any component clients, scheduler and pending observation. -/
-theorem ledgerBit_execution_distribution (scheduler : (app).Scheduler)
-    (clients : Bool → Player → (app).Policy) (count : Nat) :
-    (app).roundsFrom (Vegas.initialDistribution setup) scheduler
-      (Setup.signalClients ledgerBit clients)
-        count =
-      (setup.initialDistribution.map signal).bind fun bit => (app).roundsFrom
-        (Vegas.initialDistribution (setup.conditionInitial signal bit)) scheduler
-          (clients bit) count :=
-  Setup.roundsFrom_signalClients ledgerBit ledgerBit_observe clients count
-
 end Vegas.Examples.CorrelatedInitialBits

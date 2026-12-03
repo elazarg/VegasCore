@@ -196,13 +196,6 @@ theorem rank_step (initial : PMF app.State) (horizon : Nat) (scheduler : app.Sch
               cases command <;> simp [rank, Command.actor?]
               omega
 
-theorem terminates (initial : PMF app.State) (horizon : Nat) (scheduler : app.Scheduler) :
-    (app.protocol initial horizon scheduler).WellFoundedPlay := by
-  apply wellFoundedPlay_of_rank (app.rank horizon)
-  intro before after transition
-  obtain ⟨joint, legal, reached⟩ := transition
-  exact app.rank_step initial horizon scheduler before after joint legal.1 reached
-
 theorem trace_bound (initial : PMF app.State) (horizon : Nat) (scheduler : app.Scheduler) :
     ∀ {state} (trace : (app.protocol initial horizon scheduler).Trace state),
       trace.length + app.rank horizon state ≤ 2 * horizon + 1

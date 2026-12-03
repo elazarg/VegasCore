@@ -3,7 +3,7 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import Vegas.Examples.Coordination.DisclosureIncentive
-public import Vegas.Examples.OddsEvens.ClientPosterior
+public import Vegas.Pending.CertifiedBindingReadout
 public import Interaction.ReactivePendingResult
 public import Vegas.Pending.PersistentCountCharge
 
@@ -78,8 +78,7 @@ theorem disclosed_binding_receipt (bit : Bool) (p : Player → app.Policy) (e : 
     change (sent.environmentRecall ++ [_]).length = _
     simp [length]
   obtain ⟨current, run, cursor, application, network, priorLogs⟩ := pending_bookkeeping origin
-    originLength (state.1.trans config) (congrArg PublicView.activatedAt publicEq)
-    (congrArg PublicView.clock publicEq) 5 (by decide)
+    originLength (state.1.trans config) (congrArg PublicView.clock publicEq) 5 (by decide)
   change e ∈ (app.runRounds scheduler plays (5 + 1) origin).support at tail
   rw [ReactiveApplication.runRounds_add, run plays, PMF.pure_bind] at tail
   have takeHead := PeriodicService.processing_segment_distribution (graph := compiled)
@@ -157,62 +156,5 @@ theorem disclosed_binding_receipt (bit : Bool) (p : Player → app.Policy) (e : 
           decide
         exact ⟨handle_none_before_owned_events active odd early m,
           count_forbidden_before_owned_events active odd early m⟩
-
-/-- At every legal information history, the public certificate for the accepted
-handle determines the immutable binding. This includes histories that have zero
-probability under the receiver's assessment. -/
-theorem known_certified_venue (c : app.Control)
-    (trace : (app.protocol initial horizon scheduler).Trace (some c)) (bit : Bool)
-    (published : bindingMessage bit ∈ (c.execution.observe app odd).messages.ledger)
-    (handle : (c.execution.observe app odd).application.publicView.accepted
-      (.inr (eventId 0)) = some opera) :
-    c.execution.application.config.outputs (eventId 0) = some (.success bit) := by
-  exact OddsEvensLedgerClient.stored_of_ledger_certificate c trace opera bit handle
-    (bindingMessage bit) published rfl
-
-private theorem reached_config (plays : Player → app.Policy) (count : Nat)
-    (e : app.Execution) (member : e ∈ (app.roundsFrom initial scheduler plays count).support) :
-    ∃ inputs, e.application.config.Reachable inputs := by
-  obtain ⟨trace⟩ := app.raw_trace_roundsFrom initial count scheduler plays count le_rfl e member
-  have initEq : initial = (setup.initialDistribution.map setup.eventInputs).map
-      (State.initial (graph := compiled)) :=
-    serviceInitialDistribution_eq_inputs (deps := setup.informationDependencies) setup
-  rw [initEq] at trace
-  obtain ⟨inputs, _, inv⟩ := reactive_history_invariant rt leaks _ count scheduler trace
-  exact ⟨inputs, inv.reachable⟩
-
-private theorem later_binding (plays : Player → app.Policy) (count : Nat)
-    (origin e : app.Execution) (bit : Bool)
-    (stored : origin.application.config.outputs (eventId 0) = some (.success bit))
-    (reached : e ∈ (app.runRounds scheduler plays count origin).support) :
-    e.application.config.outputs (eventId 0) = some (.success bit) :=
-  EventGraph.Config.Step.path_store_of_some
-    (reactive_runRounds_graph_steps rt leaks scheduler plays count origin e reached)
-    (.inr (eventId 0)) (.success bit) stored
-
-/-- Later native traffic and default can leave a failed opening, but every
-successful publication by the disclosing sender equals her certified venue. -/
-theorem disclosed_publication (bit : Bool) (p : Player → app.Policy) (e : app.Execution)
-    (reached : e ∈ (app.roundsFrom initial scheduler (discloseAtFirst bit p) horizon).support)
-    (other : Bool) (opened : e.application.config.outputs (eventId 2) = some (.success other)) :
-    other = bit := by
-  obtain ⟨_, legal⟩ := reached_config (discloseAtFirst bit p) horizon e reached
-  have law : app.roundsFrom initial scheduler (discloseAtFirst bit p) horizon =
-      (app.roundsFrom initial scheduler (discloseAtFirst bit p) 143).bind
-        (app.runRounds scheduler (discloseAtFirst bit p) 2129) := by
-    unfold ReactiveApplication.roundsFrom
-    change initial.bind (fun s =>
-      app.runRounds scheduler (discloseAtFirst bit p) (143 + 2129) _) = _
-    simp only [ReactiveApplication.runRounds_add, PMF.bind_bind]
-  rw [law] at reached
-  obtain ⟨atReceipt, visited, tail⟩ := (PMF.mem_support_bind_iff ..).1 reached
-  have first := (disclosed_binding_receipt bit p atReceipt visited).stored
-  have kept := later_binding (discloseAtFirst bit p) 2129 atReceipt e bit first tail
-  let ref : FieldRef compiled.layout (.binding even .bool) := ⟨.inr (eventId 0), rfl⟩
-  let checks : List (GuardCheck compiled.layout .bool) :=
-    match (compiled.nodes (eventId 2) : EventCode compiled.layout (.publication .bool)) with
-    | .resolve _ _ _ cs => cs
-  have fixed := legal.publication_binding (eventId 2) even .bool ref checks rfl rfl other opened
-  exact PublicationResult.success.inj (Option.some.inj (fixed.symm.trans kept))
 
 end Vegas.Examples.CoordinationService

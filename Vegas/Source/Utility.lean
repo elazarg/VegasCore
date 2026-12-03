@@ -50,29 +50,4 @@ theorem exclusionUtility_of_not_defaulted {Parameter : Type}
     exclusionUtility program excludedPayoff utility outcome who = utility outcome who := by
   simp only [exclusionUtility, active, ite_false]
 
-/-- Every continuation preserves the declared exit utility under the canonical
-public-outcome utility, with no bound or finiteness condition on the ordinary utility. -/
-theorem runFrom_exclusionUtility_of_defaulted {Parameter : Type}
-    (program : SourceProgram Player L Γ O) (profile : BehavioralProfile program)
-    (config : Config Player L Γ) (excludedPayoff : Player → ℝ)
-    (utility : Parameter × PublicOutcome program → Player → ℝ)
-    (parameter : State L program.terminalCtx × DefaultHistory Player → Parameter)
-    (who : Player) (defaulted : who ∈ config.defaulted) :
-    PayoffIntegrable (runFrom program profile config)
-        (fun final => exclusionUtility program excludedPayoff utility
-          (parameter (final.state, final.defaults), publicOutcome program final) who) ∧
-      expect (runFrom program profile config)
-        (fun final => exclusionUtility program excludedPayoff utility
-          (parameter (final.state, final.defaults), publicOutcome program final) who) =
-          excludedPayoff who := by
-  have same (final) (reached : final ∈ (runFrom program profile config).support) :
-      exclusionUtility program excludedPayoff utility
-        (parameter (final.state, final.defaults), publicOutcome program final) who =
-        excludedPayoff who :=
-    exclusionUtility_of_defaulted program excludedPayoff utility
-      ((runFrom_defaulted_mono program profile config final reached) defaulted)
-  refine ⟨payoffIntegrable_congr_on_support (fun final reached => (same final reached).symm)
-    (payoffIntegrable_constant _ _), ?_⟩
-  exact (expect_congr_on_support same).trans (expect_constant _ _)
-
 end Vegas.SourceProgram

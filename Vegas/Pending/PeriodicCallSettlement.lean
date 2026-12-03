@@ -211,23 +211,4 @@ theorem accepted_call_at_owner_callback (c : (app).Control)
     fun waiting =>
       pending_sender_ne_at_callback c trace owner acting message waiting.1 call.authored
 
-/-- Once the next block has had room to process all submissions, a timely
-acceptable call has a positive receipt and its event has actually completed. -/
-theorem timely_call_accepted (control : (app).Control)
-    (trace : ((app).protocol startLaw horizon schedule).Trace (some control))
-    (owner : Player) (event : graph.EventId) (solitary : graph.Solitary event)
-    (actor : graph.actor? event = some owner)
-    (entry : (app).PlayerEntry) (recorded : entry ∈ control.execution.logs owner)
-    (message : Message Player (app).Payload)
-    (call : TimelyCall (timeouts := rt) (leaks := leaks) owner event (fun _ => 1) entry message)
-    (processed : (entry.beforeView.application.publicView.clock + 1) * width + packetBudget ≤
-      control.execution.environmentRecall.length) :
-    AcceptedCall rt message control.execution ∧
-      event ∈ control.execution.application.config.cut.completed := by
-  have result := accounted_history trace owner event solitary actor entry recorded message call
-  refine result.resolve_right
-    fun ⟨pending, _⟩ => ?_
-  exact (Nat.not_lt_of_ge processed)
-    (pending_before_block_end control trace owner entry recorded message call.emitted pending)
-
 end Vegas.EventGraphRuntime.PeriodicService

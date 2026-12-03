@@ -99,29 +99,6 @@ theorem environmentStep (frame : DirectedBindingFrame (timeouts := timeouts) mem
     (application setup timeouts leaks).environmentStep_recall repaired nextRepaired command right]
   exact frame.recalled
 
-/-- A genuine unchanged opening records its actual original input and preserves
-the operational frame. Candidate provenance and certificate equality are the
-existing native opening facts. -/
-theorem opening_submission (frame : DirectedBindingFrame (timeouts := timeouts) memory owner
-  original repaired)
-    (event : setup.informationGraph.EventId) (candidate : Handle setup.informationGraph) (raw : Raw
-      L)
-    (evidence : EvidenceRequest setup.informationGraph)
-    (rightFixed : repaired.application.candidates.lookup candidate = .openable raw)
-    (certified : (WitnessedSubmission.mk ⟨.opening event candidate raw, none⟩ evidence |>.emit
-      original.application owner (original.network.known owner)).evidence =
-        some ⟨candidate, raw⟩) :
-    let app := application setup timeouts leaks
-    let response : app.Action :=
-      ⟨some ⟨⟨.opening event candidate raw, none⟩, evidence⟩⟩
-    DirectedBindingFrame (timeouts := timeouts)
-      (memory.record timeouts leaks
-        (memory.shadow.inputView timeouts leaks (repaired.observe app owner)) response)
-      owner (original.respond app owner response) (repaired.respond app owner response) := by
-  exact frame.respond _ _
-    (frame.toFrame.opening_submission event candidate raw evidence rightFixed
-      certified)
-
 end DirectedBindingFrame
 
 end Vegas

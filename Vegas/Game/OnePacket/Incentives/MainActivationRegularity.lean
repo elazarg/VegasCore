@@ -3,7 +3,6 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import Vegas.Pending.ExclusionStoppedBoundary
-public import Vegas.Pending.ExclusionFailureOwners
 public import Vegas.Game.OnePacket.Incentives.RareMainMass
 public import Vegas.Game.OnePacket.Incentives.ForeignFailure
 public import Vegas.Game.OnePacket.Incentives.DebtRouting

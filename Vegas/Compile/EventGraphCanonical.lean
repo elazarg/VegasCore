@@ -65,32 +65,6 @@ theorem canonical_terminalState_distribution
     (canonical_terminalConfig_distribution program profile state)
   simpa only [PMF.map_comp, terminalConfig, Function.comp_def] using law
 
-/-- Canonical compiled execution preserves the raw integer expression-payout law. -/
-theorem canonical_payout_distribution
-    {Γ : SourceCtx Player L} {openNames : Finset VarId}
-    (program : SourceProgram Player L Γ openNames)
-    (profile : BehavioralProfile program)
-    (state : State L Γ) :
-    ((toInformationGraph program).terminalOutcomes
-        (toInformationGraph program).canonicalScheduler
-        (compileEventProfile program profile) (encodeInputs state)).map
-      (terminalPayouts program) =
-    (SourceProgram.run program profile state).map
-      (fun config => program.evaluatePayoffs config.state) := by
-  calc
-    _ = ((toInformationGraph program).terminalOutcomes
-          (toInformationGraph program).canonicalScheduler
-          (compileEventProfile program profile) (encodeInputs state)).map
-        ((fun config => program.evaluatePayoffs config.state) ∘ terminalConfig program) := by
-      apply congrArg (fun readout =>
-        ((toInformationGraph program).terminalOutcomes
-          (toInformationGraph program).canonicalScheduler
-          (compileEventProfile program profile) (encodeInputs state)).map readout)
-      funext result
-      exact terminalPayouts_eq_source program result
-    _ = _ := by
-      rw [← PMF.map_comp, canonical_terminalConfig_distribution program profile state]
-
 /-- One compiled graph and behavioral profile preserve the full source law
 across an arbitrary distribution of private and public initial states. -/
 theorem canonical_setup_distribution
@@ -106,30 +80,5 @@ theorem canonical_setup_distribution
   apply bind_congr_on_support _
   intro initial member
   exact canonical_terminalConfig_distribution setup.program profile initial
-
-/-- One canonical compiled graph preserves raw integer expression payouts
-across a distributed private and public initial-state law. -/
-theorem canonical_setup_payout_distribution
-    (setup : Setup (Player := Player) (L := L))
-    (profile : BehavioralProfile setup.program) :
-    ((setup.informationGraph.canonicalGame
-        (setup.initialDistribution.map fun initial => setup.eventInputs initial)).play
-      (compileEventProfile setup.program profile)).map
-        (terminalPayouts setup.program) =
-      (setup.run profile).map (fun config => setup.program.evaluatePayoffs config.state) := by
-  calc
-    _ = ((setup.informationGraph.canonicalGame
-          (setup.initialDistribution.map fun initial => setup.eventInputs initial)).play
-        (compileEventProfile setup.program profile)).map
-          ((fun config => setup.program.evaluatePayoffs config.state) ∘
-            terminalConfig setup.program) := by
-      apply congrArg (fun readout =>
-        ((setup.informationGraph.canonicalGame
-          (setup.initialDistribution.map fun initial => setup.eventInputs initial)).play
-          (compileEventProfile setup.program profile)).map readout)
-      funext result
-      exact terminalPayouts_eq_source setup.program result
-    _ = _ := by
-      rw [← PMF.map_comp, canonical_setup_distribution setup profile]
 
 end Vegas

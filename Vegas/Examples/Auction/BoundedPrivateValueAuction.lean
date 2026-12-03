@@ -157,8 +157,6 @@ theorem truthful_source_distribution (prior : PMF (Player → Bid)) :
   simp_rw [Function.comp_def, truthful_run_initial]
   exact PMF.bind_pure_comp _ _
 
-theorem eventCount : Vegas.eventCount program = 4 := rfl
-
 theorem initial_values (state : State simpleExpr context) : initial (values state) = state := by
   funext name kind cell
   cases cell with

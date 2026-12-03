@@ -35,32 +35,6 @@ open SourceProgram
 
 variable {Player : Type} [DecidableEq Player] {L : IExpr}
 
-/-- The owner's successor view determines its prior view and the actual
-optional choice. Boolean choices are recovered only for active callbacks. -/
-theorem reveal_owner_view_reflects {Γ : SourceCtx Player L} {name : VarId}
-    {who : Player} {payload : L.Ty} (published : VarId)
-    (selected : HasVar Γ name (.commitment who payload))
-    (left right : Config Player L Γ) (first second : Bool)
-    (same : (revealSuccessor published selected left first).view who =
-      (revealSuccessor published selected right second).view who) :
-    left.view who = right.view who ∧
-      (if who ∈ left.defaulted then none else some first) =
-        (if who ∈ right.defaulted then none else some second) := by
-  have prior := reveal_view_reflects who published selected left right first second same
-  refine ⟨prior, ?_⟩
-  have defaultsEq := congrArg DecisionView.defaulted prior
-  change left.defaulted = right.defaulted at defaultsEq
-  by_cases inactive : who ∈ left.defaulted
-  · simp only [← defaultsEq, ite_eq_left inactive]
-  · have rightActive : who ∉ right.defaulted := by rwa [← defaultsEq]
-    have last := congrArg
-      (fun view : DecisionView who ((published, .publication payload) :: Γ) =>
-        view.history.getLast?) same
-    simp only [Config.view, revealSuccessor, inactive, rightActive, ite_false,
-      Function.update_self, List.getLast?_append, List.getLast?_singleton, Option.some_or,
-      Option.some.injEq, OwnAction.reveal.injEq, true_and] at last
-    simp only [ite_eq_right inactive, ite_eq_right rightActive, last]
-
 open GameTheory.Math.Probability Interaction EventGraphRuntime
 
 variable [IExpr.ResultTypes L]

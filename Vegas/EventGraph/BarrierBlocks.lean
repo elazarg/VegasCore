@@ -9,13 +9,11 @@ public import Vegas.EventGraph.CanonicalStep
 
 /-! # Runs of independent bindings between public barriers
 
-Under the barrier order, a maximal run of binding events between two public
-events forms a block: once the events before the block have completed, only
-block events can become ready until the whole block has completed, whatever
-order they complete in. A cut whose completed events contain every event below
-the block and none at or beyond its end stays so when a ready event completes
-(`Vegas.EventOrder.Cut.Within.complete`), and its ready events lie in the block
-until the block is complete (`Vegas.EventGraph.BarrierOrdered.ready_lt_of_within`).
+Under the reveal-relaxed order, a binding interval ending at a public event
+or the end of the graph has the block property. Once all events before the
+interval have completed, every ready event lies in the interval until it
+finishes (`Vegas.EventGraph.bindingInterval_shaped`). An unfinished block stays within
+its rank interval as its ready events complete (`Vegas.InBlock.path`).
 -/
 
 namespace Vegas
@@ -122,31 +120,6 @@ namespace Vegas.EventGraph
 variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
   {graph : Vegas.EventGraph Player L}
 
-/-- **Ready events stay in the block.** On a barrier-ordered graph, at a cut
-within a block whose end is a public event or the end of the graph, every ready
-event lies in the block unless every block event has completed. -/
-theorem BarrierOrdered.ready_lt_of_within (ordered : graph.BarrierOrdered)
-    {cut : graph.order.Cut} {low high : Nat} (within : cut.Within low high)
-    (barrier : ∀ event : graph.EventId, event.val = high →
-      (graph.outputLayout event).IsPublic)
-    {event : graph.EventId} (ready : cut.Ready event) :
-    event.val < high ∨ ∀ other : graph.EventId, other.val < high → other ∈ cut.completed := by
-  by_cases inside : event.val < high
-  · exact Or.inl inside
-  · right
-    intro other below
-    by_contra missing
-    rcases Nat.eq_or_lt_of_le (Nat.le_of_not_gt inside) with atEnd | beyond
-    · have isPublic := barrier event atEnd.symm
-      exact missing (ready.2 (ordered event (barrierOrder_public_event graph.outputLayout
-        (by omega) isPublic)))
-    · let wall : graph.EventId := ⟨high, Nat.lt_trans beyond event.isLt⟩
-      have isPublic := barrier wall rfl
-      have done := ready.2 (ordered event (barrierOrder_public_prior graph.outputLayout
-        (show wall.val < event.val from beyond) isPublic))
-      exact Nat.lt_irrefl _ (within.2 wall done)
-
-
 /-- A reveal-relaxed graph keeps every barrier dependency of which one end is not
 a publication. -/
 theorem RevealRelaxedOrdered.keeps (relaxed : graph.RevealRelaxedOrdered)
@@ -189,7 +162,6 @@ theorem RevealRelaxedOrdered.ready_lt_of_within (relaxed : graph.RevealRelaxedOr
           (show wall.val < event.val from beyond) wallPublic)
           (Or.inr fun publication => eventPublic publication.isPublic))
         exact Nat.lt_irrefl _ (within.2 wall done)
-
 
 /-- **Ready events stay in a block of reveals.** On a reveal-relaxed graph, at
 a cut within a block of publications whose end is an event that is not a

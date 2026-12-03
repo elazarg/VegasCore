@@ -165,25 +165,6 @@ theorem canonicalSlots_roundsFrom_reference
       follows
     count execution reached
 
-/-- Compiled source clients preserve canonical slots along all supported initialized rounds. -/
-theorem canonicalSlots_roundsFrom
-    (serial : (serviceGraph setup deps).ActorSerial)
-    (scheduler : (serviceApplication setup deps duration leaks).Scheduler)
-    (players : Player → (serviceApplication setup deps duration leaks).Policy) (who : Player)
-    {bound : (serviceGraph setup deps).EventId → Nat} {turns : Nat}
-    (timing : TurnTiming setup turns deps) (profile : BehavioralProfile setup.program)
-    (follows : players who = serviceTurnPolicy setup deps duration leaks bound turns timing profile
-        who) (count : Nat) (execution : (serviceApplication setup deps duration leaks).Execution)
-    (reached : execution ∈
-        ((serviceApplication setup deps duration leaks).roundsFrom
-          (serviceInitialDistribution setup deps)
-        scheduler players count).support) : OwnSubmissionsAtTurn
-          (serviceTimeouts setup deps duration) leaks execution who ∧
-      EventGraphRuntime.CanonicalSlotsUsed (serviceTimeouts setup deps duration)
-        leaks execution who := by
-  exact canonicalSlots_roundsFrom_reference serial scheduler players who timing
-    (compileEventProfile setup.program profile) follows count execution reached
-
 /-- **The counted slot supplies an unrecorded own decision.** On every legal
 history where the owner's submissions were made at its own turns and its used
 prepared slots stay canonical, the counted slot at an unrecorded own turn is
@@ -253,7 +234,6 @@ def OneCallPerEvent (execution : (serviceApplication setup deps duration leaks).
     (submittedEvent? (serviceTimeouts setup deps duration)) leaks second.action = some event →
     first.emitted = some firstMessage → second.emitted = some secondMessage → firstMessage.id =
     secondMessage.id
-
 
 variable {setup leaks}
 
@@ -452,22 +432,5 @@ theorem sourceServiceTurnPolicy_freshCalls_reference
       obtain ⟨prior, priorMem, moved⟩ := Set.mem_iUnion₂.mp (PMF.support_bind .. ▸ reached)
       obtain ⟨calls, once⟩ := ih prior priorMem
       exact round_freshCalls_reference timing reference follows calls once moved
-
-/-- Every prescribed player's transmitted calls are timely and use one identifier
-per event, under arbitrary other policies and scheduler, for every turn timing. -/
-theorem sourceServiceTurnPolicy_freshCalls
-    (scheduler : (serviceApplication setup deps duration leaks).Scheduler)
-    (players : Player → (serviceApplication setup deps duration leaks).Policy) (who : Player)
-    {bound : (serviceGraph setup deps).EventId → Nat} {turns : Nat}
-    (timing : TurnTiming setup turns deps) (profile : BehavioralProfile setup.program)
-    (follows : players who = serviceTurnPolicy setup deps duration leaks bound turns timing
-      profile who) (count : Nat)
-    (execution : (serviceApplication setup deps duration leaks).Execution)
-    (reached : execution ∈ ((serviceApplication setup deps duration leaks).roundsFrom
-      (serviceInitialDistribution setup deps) scheduler players count).support) :
-    OwnFreshCalls setup leaks bound execution who ∧
-      OneCallPerEvent setup leaks execution who := by
-  apply sourceServiceTurnPolicy_freshCalls_reference (deps := deps) (duration := duration)
-    (reference := compileEventProfile setup.program profile) <;> assumption
 
 end Vegas

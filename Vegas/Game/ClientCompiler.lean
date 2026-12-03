@@ -92,31 +92,6 @@ theorem clients_admissible (who : Player) :
     (raw).Admissible Initial horizon scheduler who (compiled.clients who) :=
   (raw).decodeProfile_admissible Initial horizon scheduler compiled.assessment.strategy who
 
-/-- Every ordinary callback law has finite support in its bounded response menu. -/
-theorem clients_support_finite (who : Player) (past : List (app).PlayerEntry)
-    (view : (app).PlayerView) : (compiled.clients who past view).support.Finite := by
-  apply ((raw).actions who past view).finite_toSet.subset
-  intro response supported
-  exact (raw).decode_embedPolicy_covered Initial horizon scheduler who
-    (compiled.assessment.strategy who) past view response supported
-
-/-- Erasing pending observations retains finite callback support. -/
-theorem ledgerClients_support_finite (who : Player) (past : List (app).PlayerEntry)
-    (view : (app).PlayerView) : (compiled.ledgerClients who past view).support.Finite :=
-  compiled.clients_support_finite who
-    (past.map (ReactiveApplication.PlayerEntry.ledgerOnly (app))) (view.ledgerOnly (app))
-
-/-- Without pending delivery, ledger clients agree at every legal raw history. -/
-theorem ledgerClients_agree
-    (unobserved : leaks.DeliversNothing)
-    (control : (app).Control)
-    (trace : ((app).protocol Initial horizon scheduler).Trace (some control)) (who : Player) :
-    compiled.ledgerClients who (control.execution.logs who)
-      (control.execution.observe (app) who) =
-      compiled.clients who (control.execution.logs who) (control.execution.observe (app) who) :=
-  (raw).ledgerProfile_agrees Initial horizon scheduler unobserved
-    compiled.assessment.strategy control trace who
-
 /-- The actual ledger client's represented strategy is the selected assessment
 at every legal decision input, including zero-probability histories. -/
 theorem ledgerClients_strategy_at_history
@@ -189,26 +164,6 @@ theorem clients_outcomeDistribution :
   rw [PMF.bind_map] at same
   exact same.symm.trans compiled.outcomeDistribution_eq
 
-/-- No player has defaulted in a supported ordinary-client execution, with any
-pending-observation rule satisfying the compilation specification. -/
-theorem clients_noDefaults (state : (app).ProtocolState)
-    (supported : state ∈ ((app).finish Initial horizon scheduler compiled.clients none).support)
-    (control : (app).Control) (current : state = some control) :
-    control.execution.application.config.defaulted = ∅ := by
-  rw [← compiled.clients_stateDistribution] at supported
-  obtain ⟨history, reached, same⟩ := (PMF.mem_support_map_iff _ _ _).mp supported
-  exact compiled.noDefaults history reached control (same.trans current)
-
-/-- Supported ordinary-client executions incur no count-audit charge. -/
-theorem clients_noCharges (state : (app).ProtocolState)
-    (supported : state ∈ ((app).finish Initial horizon scheduler compiled.clients none).support)
-    (who : Player) :
-    TerminalAudit.charge (app).stateTraffic
-      ((countAudit timeouts) leaks spec.evidenceService.sample) state who = 0 := by
-  rw [← compiled.clients_stateDistribution] at supported
-  obtain ⟨history, reached, rfl⟩ := (PMF.mem_support_map_iff _ _ _).mp supported
-  exact compiled.noCharges history reached who
-
 /-- Ledger clients have the same complete continuation law at every legal history. -/
 theorem ledgerClients_continuation
     (unobserved : leaks.DeliversNothing)
@@ -246,28 +201,6 @@ theorem ledgerClients_outcomeDistribution
       (intendedReadoutExclusion setup parameter utility excludedPayoff) := by
   rw [compiled.ledgerClients_finish_eq_clients unobserved]
   exact compiled.clients_outcomeDistribution
-
-/-- Every supported physical ledger-client execution leaves the public default set empty. -/
-theorem ledgerClients_noDefaults
-    (unobserved : leaks.DeliversNothing)
-    (state : (app).ProtocolState)
-    (supported : state ∈ ((app).finish Initial horizon scheduler
-      compiled.ledgerClients none).support)
-    (control : (app).Control) (current : state = some control) :
-    control.execution.application.config.defaulted = ∅ := by
-  rw [compiled.ledgerClients_finish_eq_clients unobserved] at supported
-  exact compiled.clients_noDefaults state supported control current
-
-/-- Supported ledger-client executions incur no count-audit charge. -/
-theorem ledgerClients_noCharges
-    (unobserved : leaks.DeliversNothing)
-    (state : (app).ProtocolState)
-    (supported : state ∈ ((app).finish Initial horizon scheduler
-      compiled.ledgerClients none).support) (who : Player) :
-    TerminalAudit.charge (app).stateTraffic
-      ((countAudit timeouts) leaks spec.evidenceService.sample) state who = 0 := by
-  rw [compiled.ledgerClients_finish_eq_clients unobserved] at supported
-  exact compiled.clients_noCharges state supported who
 
 end ClientCompilation
 

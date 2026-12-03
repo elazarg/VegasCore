@@ -547,19 +547,21 @@ theorem canonical_foreign_source_head_joint
         ((observed.2 ⟨owner, different⟩).store (.inr event))).getD .failure
     (graph.runPlan (graph.policyPlan profile graph.canonicalScheduler) (count + 1) config).map
       (fun final =>
-        ((commitSuccessor name guard source (some (chosen (bindingObservers focal final))),
-          after (chosen (bindingObservers focal final))), bindingObservers focal final)) =
+        (some (chosen (bindingObservers focal final)),
+          ((commitSuccessor name guard source (some (chosen (bindingObservers focal final))),
+            after (chosen (bindingObservers focal final))), bindingObservers focal final))) =
       sourceHead.bind fun action =>
         (config.step event ready (cast (congrArg EventField.Action binding.symm) action)).bind
           fun next =>
             (graph.runPlan (graph.policyPlan profile graph.canonicalScheduler) count next).map
-              fun final => ((commitSuccessor name guard source action, next),
-                bindingObservers focal final) := by
+              fun final => (action, ((commitSuccessor name guard source action, next),
+                bindingObservers focal final)) := by
   intro after chosen
   have graphJoint := canonical_honest_binding_head_joint profile config clear event ordered ready
     owner focal different payload binding submits count
   have mapped := congrArg (PMF.map fun pair =>
-    ((commitSuccessor name guard source (some pair.1.1), pair.1.2), pair.2)) graphJoint
+    (some pair.1.1, ((commitSuccessor name guard source (some pair.1.1), pair.1.2), pair.2)))
+      graphJoint
   simp only [PMF.map_comp, Function.comp_def, PMF.map_bind] at mapped
   calc
     _ = _ := mapped
@@ -754,10 +756,10 @@ theorem native_focal_binding_graph_runUntil
     (memberReference : Seed → (serviceGraph setup deps).BehavioralProfile)
     (memberSubmits : ∀ seed ∈ prior.support,
       (serviceGraph setup deps).SubmitsBindings (memberReference seed))
-    (trace : ∀ seed ∈ prior.support, ∃ remaining,
+    (trace : ∀ seed ∈ prior.support,
       Nonempty (((serviceApplication setup deps duration leaks).protocol
         (serviceInitialDistribution setup deps) horizon scheduler).Trace
-          (some ⟨remaining, none, execution seed⟩)))
+          (some ⟨horizon - (execution seed).environmentRecall.length, none, execution seed⟩)))
     (inside : ∀ seed ∈ prior.support, InBlock start finish (execution seed).application.config)
     (canonical : ∀ seed ∈ prior.support, ∀ actor, actor ≠ focal →
       OwnSubmissionsAtTurn (serviceTimeouts setup deps duration) leaks (execution seed) actor ∧
@@ -844,38 +846,25 @@ theorem native_focal_binding_graph_runUntil
       (phase left).map ((bindingTraffic (serviceTimeouts setup deps duration)) leaks focal) =
         (phase right).map ((bindingTraffic (serviceTimeouts setup deps duration)) leaks focal) := by
     intro left leftSupported right rightSupported same
-    obtain ⟨leftRemaining, ⟨leftTrace⟩⟩ := trace left leftSupported
-    obtain ⟨rightRemaining, ⟨rightTrace⟩⟩ := trace right rightSupported
+    obtain ⟨leftTrace⟩ := trace left leftSupported
+    obtain ⟨rightTrace⟩ := trace right rightSupported
     have sameRecall := congrArg (fun traffic => traffic.2.2.1) same
     change (execution left).environmentRecall = (execution right).environmentRecall at sameRecall
-    have sameLength := congrArg List.length sameRecall
-    have leftBudget := (serviceApplication setup deps duration leaks).raw_trace_horizon
-      (serviceInitialDistribution setup deps) horizon scheduler leftTrace
-    have rightBudget := (serviceApplication setup deps duration leaks).raw_trace_horizon
-      (serviceInitialDistribution setup deps) horizon scheduler rightTrace
-    have rounds : leftRemaining = rightRemaining := by dsimp only at leftBudget rightBudget; omega
-    have leftCount : horizon - (execution left).environmentRecall.length = leftRemaining := by
-      dsimp only at leftBudget
-      omega
-    have rightCount : horizon - (execution right).environmentRecall.length = leftRemaining := by
-      dsimp only at rightBudget
-      omega
-    change ((serviceApplication setup deps duration leaks).runUntil scheduler (players left)
-      stop (horizon - (execution left).environmentRecall.length) (execution left)).map _ = _
+    let remaining := horizon - (execution left).environmentRecall.length
     dsimp only [phase, ReactiveApplication.runUntilHorizon]
-    rw [leftCount, rightCount]
+    rw [← sameRecall]
     apply bindingBlock_stopped_traffic_congr relaxed scheduler boundAt start finish bindings barrier
       focal deviation stop (fun _ complete => complete event targetLate) _
       (memberReference left) (memberReference right) (memberSubmits left leftSupported)
       (memberSubmits right rightSupported) (execution left) (execution right) same
       (show ((serviceApplication setup deps duration leaks).protocol
         (serviceInitialDistribution setup deps)
-        horizon scheduler).Trace (some ⟨0 + leftRemaining, none, execution left⟩) by
+        horizon scheduler).Trace (some ⟨0 + remaining, none, execution left⟩) by
           simpa only [Nat.zero_add] using leftTrace)
       (show ((serviceApplication setup deps duration leaks).protocol
         (serviceInitialDistribution setup deps)
-        horizon scheduler).Trace (some ⟨0 + leftRemaining, none, execution right⟩) from
-          by simpa only [Nat.zero_add, rounds] using rightTrace)
+        horizon scheduler).Trace (some ⟨0 + remaining, none, execution right⟩) from
+          by simpa only [Nat.zero_add, remaining, sameRecall] using rightTrace)
       (inside left leftSupported) (inside right rightSupported)
       (canonical left leftSupported) (canonical right rightSupported)
     intro a b sameTraffic
@@ -895,10 +884,7 @@ theorem native_focal_binding_graph_runUntil
     let rounds := horizon - (execution seed).environmentRecall.length
     have reached' : final ∈ (app.runUntil scheduler (players seed) stop rounds
         (execution seed)).support := reached
-    obtain ⟨remaining, ⟨currentTrace⟩⟩ := trace seed supported
-    have budget := app.raw_trace_horizon (serviceInitialDistribution setup deps) horizon scheduler
-      currentTrace
-    have remainingEq : remaining = rounds := by dsimp only [rounds] at *; omega
+    obtain ⟨currentTrace⟩ := trace seed supported
     have phasePath := reactive_runUntil_graph_steps (serviceTimeouts setup deps duration) leaks
       scheduler (players seed) stop rounds (execution seed) final reached'
     have completed : event ∈ final.application.config.cut.completed := by
@@ -910,7 +896,7 @@ theorem native_focal_binding_graph_runUntil
       have usedEq : used = rounds := by omega
       have traced : (app.protocol (serviceInitialDistribution setup deps) horizon scheduler).Trace
           (some ⟨0 + used, none, execution seed⟩) := by
-        simpa only [remainingEq, usedEq, Nat.zero_add] using currentTrace
+        simpa only [usedEq, Nat.zero_add] using currentTrace
       obtain ⟨finalTrace⟩ := app.raw_trace_runRounds (serviceInitialDistribution setup deps) horizon
         scheduler (players seed) 0 used (execution seed) final traced history
       have terminal := completes _ finalTrace (by exact ⟨rfl, rfl⟩)

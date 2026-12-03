@@ -42,16 +42,6 @@ def submissionRecall (past : List ((reactiveApplication timeouts) leaks).PlayerE
     List (Option graph.EventId) :=
   past.map fun entry => (submittedEvent? timeouts) leaks entry.action
 
-theorem eventRecorded_congr
-    (left right : List ((reactiveApplication timeouts) leaks).PlayerEntry)
-    (same : (submissionRecall timeouts) leaks left = (submissionRecall timeouts) leaks right)
-    (event : graph.EventId) :
-    (eventRecorded timeouts) leaks left event = (eventRecorded timeouts) leaks right event := by
-  classical
-  have observed := congrArg (fun records : List (Option graph.EventId) =>
-    records.any fun selected => decide (selected = some event)) same
-  simpa only [submissionRecall, eventRecorded, List.any_map, Function.comp_def] using observed
-
 theorem submissionRecall_respond
     (execution : ((reactiveApplication timeouts) leaks).Execution) (who : Player)
     (response : ((reactiveApplication timeouts) leaks).Action) :

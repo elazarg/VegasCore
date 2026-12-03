@@ -32,16 +32,6 @@ def windowOpening (timeouts : EventTimeouts graph)
     ((reactiveApplication timeouts) leaks).Action :=
   ⟨some (disclosureSubmission (.opening event candidate raw))⟩
 
-def openingWindowPlayers (timeouts : EventTimeouts graph)
-    (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
-    (owner : Player) (event : graph.EventId) (candidate : Handle graph) (raw : Raw L)
-    (offset : Nat) {slots : Nat} (selected : Option (Fin slots)) :
-    Player → ((reactiveApplication timeouts) leaks).Policy := fun who =>
-  let app := (reactiveApplication timeouts) leaks
-  if who = owner then app.scheduledPolicy offset selected
-    (fun _ _ => PMF.pure ((windowOpening timeouts) leaks event candidate raw)) app.silentPolicy
-  else app.silentPolicy
-
 theorem windowOpening_packet (timeouts : EventTimeouts graph)
     (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
     (owner : Player) (event : graph.EventId) (candidate : Handle graph) (raw : Raw L)

@@ -270,31 +270,6 @@ theorem acceptedFresh_step :
       vacant] at held
     cases held
 
-/-- Accepted handles keep completing their events along every transition. -/
-theorem acceptedCompleted_transition (initial : PMF (application setup timeouts leaks).State)
-    (horizon : Nat) (scheduler : (application setup timeouts leaks).Scheduler)
-    (before after : (application setup timeouts leaks).Control)
-    (joint : Player → Option (application setup timeouts leaks).Action)
-    (reached : some after ∈ ((application setup timeouts leaks).transition initial horizon scheduler
-      (some before) joint).support)
-    (valid : AcceptedCompleted before.execution.application) :
-    AcceptedCompleted after.execution.application := by
-  have fresh := (acceptedFresh_step (timeouts := timeouts) leaks).transition initial horizon
-    scheduler before after joint
-    reached
-  have path := reactive_protocol_graph_steps timeouts leaks initial horizon scheduler before after
-    joint reached
-  have completed := EventGraph.completed_subset_of_history_prefix _ _
-    (EventGraph.Config.Step.path_history_prefix path)
-  intro event candidate held
-  cases earlier : before.execution.application.accepted (.inr event) with
-  | none =>
-      obtain ⟨other, same, _, completed⟩ := fresh _ _ held earlier
-      cases Sum.inr.inj same
-      exact completed
-  | some old =>
-      exact completed (valid event old earlier)
-
 /-- An initial law whose states complete every event with an accepted handle. -/
 class InitialAcceptedCompleted (initial : PMF (application setup timeouts leaks).State) : Prop where
   initial_accepted : ∀ state ∈ initial.support, AcceptedCompleted (setup := setup) state
@@ -367,7 +342,6 @@ theorem swapGuard_of_transition (swap : HiddenSwap setup.informationGraph)
   rw [← EventGraph.Config.Step.path_inputs_eq path]
   exact guarded.inputs
 
-
 /-- Including a packet with a valid token satisfies the inclusion conditions
 when the source is guarded and the accepted handles after inclusion are
 compatible. -/
@@ -398,55 +372,6 @@ theorem inclusionFixed_of_guard (swap : HiddenSwap setup.informationGraph)
     (by rw [← call]; exact handled)
   apply targetCompatible event candidate
   rw [applicationEq, next.drain_tables.1, accepted.2.2.1, Function.update_self]
-
-/-- **An expiry at a guarded target keeps its failure**: the expired event has
-no accepted handle before, since accepted handles completed their events, so
-the guard at the target fixes its failure. -/
-theorem expiryFixed_of_guard (swap : HiddenSwap setup.informationGraph)
-    (current next : (application setup timeouts leaks).Execution) (event :
-      setup.informationGraph.EventId)
-    (entered : Nat)
-    (stepped : next ∈ (current.environmentStep (application setup timeouts leaks)
-      (.application (.expire event))).support)
-    (ready : current.application.config.cut.Ready event)
-    (activated : current.application.activatedAt event = some entered)
-    (due : timeouts.duration event ≤ current.application.clock - entered)
-    (valid : AcceptedCompleted current.application)
-    (guarded : SwapGuard setup timeouts swap allowed next) :
-    swap.values.ExpiryFixed event := by
-  by_contra notFixed
-  have vacant : current.application.accepted (.inr event) = none := by
-    cases held : current.application.accepted (.inr event) with
-    | none => rfl
-    | some candidate => exact absurd (valid event candidate held) ready.1
-  cases view : nodeView setup.informationGraph event with
-  | bind owner payload outputEq codeEq =>
-      unfold ReactiveApplication.Execution.environmentStep at stepped
-      simp only [PMF.support_map, Set.mem_image] at stepped
-      obtain ⟨_, ⟨expired, member, rfl⟩, rfl⟩ := stepped
-      change expired ∈ ((environmentStep timeouts current.application
-        (.expire event)).map State.drain).support at member
-      obtain ⟨native, moved, rfl⟩ := PMF.support_map .. ▸ member
-      have completed : event ∈ native.config.cut.completed := by
-        rw [environmentStep_expire_bind_eq timeouts _ event ready entered activated due owner
-          payload outputEq codeEq view, PMF.mem_support_pure_iff] at moved
-        subst native
-        exact (EventOrder.Cut.mem_complete _ event ready event).mpr (Or.inl rfl)
-      have retained : native.drain.accepted (.inr event) = none := by
-        rw [native.drain_tables.1,
-          (environmentStep_tables timeouts current.application native (.expire event) moved).1]
-        exact vacant
-      exact guarded.expired event notFixed
-        (EventGraph.completed_subset_of_history_prefix _ _
-          (EventGraph.Config.Step.path_history_prefix native.drain_graph_steps) completed) retained
-  | resolve owner payload binding checks outputEq codeEq =>
-      exact notFixed fun _ _ bindingEq => by
-        rw [outputEq] at bindingEq
-        cases bindingEq
-  | sample payload law outputEq codeEq =>
-      exact notFixed fun _ _ bindingEq => by
-        rw [outputEq] at bindingEq
-        cases bindingEq
 
 /-- **Transitions into guarded states commute with the swap.** -/
 theorem transition_swap (swap : HiddenSwap setup.informationGraph)
@@ -588,35 +513,6 @@ theorem swapGuardState_of_step (bounds : MessageBounds setup.informationGraph)
       exact swapGuard_of_transition (timeouts := timeouts) swap initial horizon scheduler before
         after joint reached
         guarded
-
-/-- **Accepted handles completed their events** along every history from an
-initial law whose states have this property. -/
-theorem acceptedCompleted_of_trace (bounds : MessageBounds setup.informationGraph)
-    (initial : PMF (application setup timeouts leaks).State) (horizon : Nat)
-    (scheduler : (application setup timeouts leaks).Scheduler)
-    [InitialAcceptedCompleted (timeouts := timeouts) (leaks := leaks) initial] :
-    ∀ {state} (_trace : ((bounds.onePacketMenu timeouts leaks).protocol initial horizon
-      scheduler).Trace state) (control : (application setup timeouts leaks).Control),
-      state = some control → AcceptedCompleted control.execution.application := by
-  intro state trace
-  induction trace with
-  | start => intro _ initialized; cases initialized
-  | @extend before after prior joint legal realized ih =>
-      intro control initialized
-      subst initialized
-      cases before with
-      | none =>
-          change some control ∈ ((application setup timeouts leaks).transition initial horizon
-            scheduler
-            none joint).support at realized
-          rw [ReactiveApplication.transition, PMF.support_map] at realized
-          obtain ⟨state, member, same⟩ := realized
-          cases Option.some.inj same
-          exact InitialAcceptedCompleted.initial_accepted state member
-      | some before =>
-          exact acceptedCompleted_transition (timeouts := timeouts) initial horizon scheduler before
-            control joint
-            realized (ih before rfl)
 
 /-- A failure-fixing hidden swap is a guarded state symmetry when the initial
 law and bounded values are closed under it. -/

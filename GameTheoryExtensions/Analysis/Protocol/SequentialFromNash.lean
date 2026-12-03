@@ -48,31 +48,6 @@ theorem BehavioralAssessment.continuation_value_le_of_pureChoices [Finite E.Hist
   intro choice _
   simpa only [BehavioralPolicy.commit, BehavioralPolicy.withLaw] using pureOptimal choice
 
-/-- Consistency and optimality of pure one-shot choices give sequential
-equilibrium in the same bounded protocol. -/
-theorem BehavioralAssessment.isSequentialEquilibriumFor_of_pureChoices [Finite E.History]
-    (assessment : M.BehavioralAssessment) (decisionRecall : M.DecisionRecall)
-    {fuel : Nat} (bounded : E.BoundedHorizon fuel) (payoff : Player → E.History → ℝ)
-    (consistent : assessment.IsSequentiallyConsistent
-      decisionRecall.decisionInformationAntichain)
-    (pureOptimal : ∀ who (site : M.InformationSite who) (choice : M.Choice who site.1),
-      (assessment.truncatedContinuationContext site (payoff who) fuel).value
-          ((assessment.strategy who).withLaw site.1 (PMF.pure choice)) ≤
-        (assessment.truncatedContinuationContext site (payoff who) fuel).value
-          (assessment.strategy who)) :
-    assessment.IsSequentialEquilibriumFor decisionRecall.decisionInformationAntichain
-      (fun who site => assessment.truncatedContinuationContext site (payoff who) fuel) := by
-  let certificate := bounded.wellFoundedHistories
-  apply (assessment.isSequentialEquilibrium_iff_truncated_of_bounded M _ certificate bounded
-    payoff).mp
-  apply (assessment.isSequentialEquilibrium_iff_locallyOptimal M decisionRecall certificate
-    payoff).mpr
-  refine ⟨consistent, fun who site law => ?_⟩
-  apply assessment.continuation_value_le_of_pureChoices M decisionRecall certificate site
-    (payoff who) _ law
-  rw [assessment.continuationContext_eq_truncated_of_bounded certificate bounded]
-  exact pureOptimal who site
-
 /-- In a bounded protocol with decision recall, SE is root Nash for the same
 strategy, consistency, and one-shot optimality at every site of zero mass. -/
 theorem BehavioralAssessment.isSequentialEquilibriumFor_iff_nash_and_unreached [Finite E.History]

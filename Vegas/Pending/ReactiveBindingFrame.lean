@@ -74,16 +74,6 @@ theorem publicView (frame : Frame timeouts leaks memory owner original repaired)
   (congrArg (fun view : ((reactiveApplication timeouts) leaks).PlayerView =>
     view.application.publicView) frame.observed).symm
 
-theorem firstSubmission (frame : Frame timeouts leaks memory owner original repaired)
-    (response : ((reactiveApplication timeouts) leaks).Action) :
-    (firstSubmission timeouts) leaks (original.logs owner) response =
-      (firstSubmission timeouts) leaks (repaired.logs owner) response := by
-  unfold EventGraphRuntime.firstSubmission
-  cases (submittedEvent? timeouts) leaks response with
-  | none => rfl
-  | some event =>
-      exact congrArg Bool.not ((eventRecorded_congr timeouts) leaks _ _ frame.submissions event)
-
 theorem environment (frame : Frame timeouts leaks memory owner original repaired) :
     original.observeEnvironment ((reactiveApplication timeouts) leaks) =
       repaired.observeEnvironment ((reactiveApplication timeouts) leaks) := by

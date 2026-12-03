@@ -46,15 +46,6 @@ abbrev deviatedTurnProfile (bound : (serviceGraph setup deps).EventId → Nat) (
   Function.update (serviceTurnPolicy setup deps duration leaks bound turns timing profile) who
     alternative
 
-/-- Another player than the deviator keeps its client. -/
-theorem deviatedTurnProfile_of_ne (bound : (serviceGraph setup deps).EventId → Nat)
-    (turns : Nat) (timing : TurnTiming setup turns deps) (profile : BehavioralProfile setup.program)
-    {who owner : Player} (alternative : (serviceApplication setup deps duration leaks).Policy)
-    (foreign : owner ≠ who) :
-    deviatedTurnProfile bound turns timing profile who alternative owner =
-      serviceTurnPolicy setup deps duration leaks bound turns timing profile owner :=
-  Function.update_of_ne foreign _ _
-
 /-- The timing whose turn index at one event is fixed. -/
 def TurnTiming.fix {turns : Nat} (timing : TurnTiming setup turns deps)
     (event : (serviceGraph setup deps).EventId) (slot : Fin (turns + 1)) :
@@ -300,28 +291,6 @@ private theorem retention_nonneg {turns : Nat} (timing : TurnTiming setup turns 
   · norm_num
   · simpa only [sub_sub_cancel] using
       (ENNReal.toReal_nonneg (a := timing event _ _ 0))
-
-/-- The retained first-turn error is a probability-sized bound. -/
-theorem TurnTiming.deferralError_mem_Icc {turns : Nat} (timing : TurnTiming setup turns deps) :
-    timing.deferralError ∈ Set.Icc (0 : ℝ) 1 := by
-  unfold TurnTiming.deferralError
-  constructor
-  · apply sub_nonneg.mpr
-    exact Finset.prod_le_one₀ (fun event _ => retention_nonneg timing event)
-      (fun event _ => by linarith [deferral_nonneg timing event])
-  · exact sub_le_self _ (Finset.prod_nonneg fun event _ => retention_nonneg timing event)
-
-/-- Retaining first-turn branches improves the additive event-error bound. -/
-theorem TurnTiming.deferralError_le_sum {turns : Nat} (timing : TurnTiming setup turns deps) :
-    timing.deferralError ≤ ∑ event, timing.deferral event := by
-  unfold TurnTiming.deferralError
-  rw [Finset.prod_one_sub_ordered]
-  simp only [sub_sub_cancel]
-  apply Finset.sum_le_sum
-  intro event _
-  apply mul_le_of_le_one_right (deferral_nonneg timing event)
-  exact Finset.prod_le_one₀ (fun other _ => retention_nonneg timing other)
-    (fun other _ => by linarith [deferral_nonneg timing other])
 
 theorem overriddenTurnProfile_roundsFrom_bind_lower {β : Type}
     (initial : PMF (EventGraphRuntime.State (serviceGraph setup deps)))

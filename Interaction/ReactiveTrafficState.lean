@@ -227,12 +227,6 @@ namespace ResponseMenu
 
 variable {app} (menu : app.ResponseMenu)
 
-theorem trafficAudit_eq_stateTraffic
-    (initial : PMF app.State) (horizon : Nat) (scheduler : app.Scheduler)
-    (history : (menu.protocol initial horizon scheduler).History) :
-    menu.trafficAudit initial horizon scheduler history = app.stateTraffic history.state :=
-  app.trafficAudit_eq_stateTraffic initial horizon scheduler _
-
 end ResponseMenu
 
 end Interaction.ReactiveApplication

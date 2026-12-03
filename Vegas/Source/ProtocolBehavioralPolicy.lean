@@ -298,21 +298,6 @@ theorem BehavioralPolicy.protocolAction_fromProtocol {who : Player} :
       | inr later =>
           exact protocolAction_fromProtocol next admission (fun view => policy (Sum.inr view)) later
 
-def behavioralPolicyEquiv {Γ : SourceCtx Player L} {O : Finset VarId}
-    (program : SourceProgram Player L Γ O) (admission : CommitmentInterface program)
-    (initial : Config Player L Γ) (who : Player) :
-    {policy : BehavioralPolicy who program // policy.Admitted program admission} ≃
-      (informationModel program admission initial).BehavioralPolicy who where
-  toFun policy := policy.1.toProtocol program admission policy.2
-  invFun policy := ⟨BehavioralPolicy.fromProtocol program admission policy,
-    BehavioralPolicy.admitted_fromProtocol program admission policy⟩
-  left_inv policy := Subtype.ext
-    (BehavioralPolicy.from_toProtocol program admission policy.1 policy.2)
-  right_inv policy := by
-    funext view
-    apply pmf_map_injective Subtype.val_injective
-    rw [BehavioralPolicy.toProtocol_map_val, BehavioralPolicy.protocolAction_fromProtocol]
-
 /-- Decoding the owner's commitment response gives exactly the evaluator's
 choice law, including automatic default without a strategic callback. -/
 theorem BehavioralPolicy.protocolAction_commit_binding {Γ : SourceCtx Player L}

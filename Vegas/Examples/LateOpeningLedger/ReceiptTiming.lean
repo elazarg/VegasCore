@@ -2,7 +2,7 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import Vegas.Examples.LateOpeningLedger.ReceiverDecision
+public import Vegas.Examples.LateOpeningLedger.OptimalGuess
 
 @[expose] public section
 
@@ -84,36 +84,5 @@ theorem observed_expiry_answer_law (q : Chance) (drops : q.1 < 1)
   obtain ⟨s, member, rfl⟩ := (PMF.mem_support_map_iff ..).1 present
   exact answer_after_observed_expiry q bit label reward forfeit deposit penalty funded
     a equilibrium site info h s member
-
-/-- Some private bit gains at least one half in probability of a matching terminal
-answer when Bob saw the pending opening before expiry. The bit works for all labels. -/
-theorem observed_expiry_advantage (q : Chance) (drops : q.1 < 1)
-    (reward forfeit : ℝ) (deposit : Player → ℝ) (penalty : 0 ≤ forfeit) (funded : 0 ≤ deposit bob)
-    (a : (model q).BehavioralAssessment)
-    (equilibrium : a.IsSequentialEquilibrium (menu.decisionInformationAntichain initial horizon
-      (scheduler q)) (menu.bounded initial horizon (scheduler q)).wellFoundedHistories
-      (fun who final => payoff reward forfeit deposit final.state who)) :
-    let players := menu.decodeProfile initial horizon (scheduler q) a.strategy
-    ∃ bit : Bool, ∀ label : Fin 3,
-      let correct := PublicationResult.success (answerValue (if bit then 5 else 4))
-      receiptAnswers q players bit label 0 false = PMF.pure correct ∧
-        ((receiptAnswers q players bit label 1 false) correct).toReal ≤ 1 / 2 := by
-  classical
-  intro players
-  let common := receiptAnswers q players false 0 1 false
-  let guess := fun b : Bool => PublicationResult.success (answerValue (if b then 5 else 4))
-  have diff : guess false ≠ guess true := by decide
-  have total := (pmf_weight_summable common).sum_le_tsum {guess false, guess true}
-    (fun _ _ => ENNReal.toReal_nonneg)
-  rw [Finset.sum_pair diff, pmf_weight_tsum_one] at total
-  obtain ⟨bit, small⟩ : ∃ b : Bool, (common (guess b)).toReal ≤ 1 / 2 := by
-    by_cases small : (common (guess false)).toReal ≤ 1 / 2
-    · exact ⟨false, small⟩
-    · exact ⟨true, by linarith⟩
-  refine ⟨bit, fun label => ⟨?_, ?_⟩⟩
-  · exact observed_expiry_answer_law q drops reward forfeit deposit penalty funded
-      a equilibrium bit label
-  · rw [receipt_answers_eq q bit false label 0 1 false drops (by simp) players]
-    exact small
 
 end Vegas.Examples.LateOpeningLedger

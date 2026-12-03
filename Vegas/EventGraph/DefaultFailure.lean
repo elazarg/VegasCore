@@ -61,7 +61,6 @@ theorem causesDefault_of_failed_publication {output : EventField Player L}
   | sample => exact publication.elim
   | resolve => exact failed
 
-
 end EventCode
 
 variable (graph) in
@@ -262,21 +261,6 @@ theorem Reachable.defaulted_of_failed_publication
           simpa only [oldOutput] using failed
         exact before.defaulted_step completed ready action _
           supported (ih oldFailed)
-
-omit [DecidableEq Player] in
-/-- A failed typed publication read is a failed output in the original layout. -/
-theorem failed_output_of_publication_read (config : graph.Config) (event : graph.EventId)
-    (payload : L.Ty) (outputEq : graph.outputLayout event = .publication payload)
-    (failed : (⟨.inr event, outputEq⟩ : FieldRef graph.layout (.publication payload)).get?
-      config.store = some .failure) :
-    ∃ value, config.outputs event = some value ∧ EventField.FailedValue _ value := by
-  have castFailure {kind : EventField Player L} (equal : kind = .publication payload)
-      (value : Option kind.Value)
-      (failure : cast (congrArg (fun kind => Option kind.Value) equal) value = some .failure) :
-      ∃ output, value = some output ∧ EventField.FailedValue kind output := by
-    cases equal
-    exact ⟨.failure, failure, rfl⟩
-  exact castFailure outputEq (config.outputs event) failed
 
 end Config
 

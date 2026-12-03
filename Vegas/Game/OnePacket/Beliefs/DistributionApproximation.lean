@@ -16,17 +16,11 @@ state (`Vegas.honestProfile`). A profile of the one-packet game dominates it
 with a retention when, at every history the as-if-honest play reaches, every
 player's law gives each choice at least that fraction of its as-if-honest mass
 (`Vegas.DominatesHonestFrom`); a trembled component of the as-if-honest choice
-does so with the fraction of its main law it keeps. Whatever such a profile does
-elsewhere, it has a whole-run law within the missing mass in total variation of
-the as-if-honest law, from initialization and from every history
-(`Vegas.onePacket_withinTV_honest`, `Vegas.onePacket_continuation_withinTV_honest`).
-The missing mass is at most the number of players times the fuel times one
-minus the retention, uniformly over what the profile does off that support.
+retains the corresponding fraction of its main law.
 
-At the full intended source budget, where as-if-honest play has its readout law, the
-joint law of typed readout and exclusion payoff of every such profile is within
-that bound of the intended joint law
-(`Vegas.onePacket_readout_exclusion_withinTV`).
+At the full intended source budget, equality of the as-if-honest and intended
+readout laws gives equality of their joint readout and exclusion-payoff laws
+(`Vegas.onePacket_honest_readout_exclusion_distribution`).
 -/
 
 noncomputable section
@@ -79,52 +73,6 @@ def DominatesHonestFrom (assessment : setup.intendedModel.BehavioralAssessment)
         ((profile who ((onePacketModel setup timeouts leaks bounds initial horizon
           scheduler).infoOf who
           history.trace)) choice).toReal
-
-/-- **Continuations near as-if-honest play.** From every history, a profile
-dominating as-if-honest play from it with retention `retention ∈ [0, 1]` has,
-at every fuel, a continuation within `|Player| * fuel * (1 - retention)` in
-total variation of the as-if-honest continuation. -/
-theorem onePacket_continuation_withinTV_honest
-    (assessment : setup.intendedModel.BehavioralAssessment) {retention : ℝ}
-    (nonnegative : 0 ≤ retention) (le_one : retention ≤ 1)
-    (profile : ∀ who,
-      (onePacketModel setup timeouts leaks bounds initial horizon scheduler).BehavioralPolicy who)
-    (start : ((bounds.onePacketMenu timeouts leaks).protocol initial horizon
-      scheduler).History)
-    (dominates : DominatesHonestFrom setup timeouts leaks bounds initial horizon scheduler
-      assessment
-      retention profile start) (fuel : Nat) :
-    PMF.WithinTV ((Fintype.card Player * fuel : ℕ) * (1 - retention))
-      ((onePacketModel setup timeouts leaks bounds initial horizon scheduler).runBehavioralFrom
-        (honestProfile setup timeouts leaks bounds initial horizon scheduler assessment) fuel start)
-      ((onePacketModel setup timeouts leaks bounds initial horizon scheduler).runBehavioralFrom
-        profile fuel start) :=
-  (InformationModel.runBehavioralFrom_withinTV_of_supported_choices
-    (onePacketModel setup timeouts leaks bounds initial horizon scheduler) _ profile retention
-      nonnegative
-    le_one start dominates fuel).mono (one_sub_pow_le_mul nonnegative _)
-
-/-- **The whole run near as-if-honest play.** From initialization, a profile
-dominating as-if-honest play with retention `retention ∈ [0, 1]` has a run
-within `|Player| * fuel * (1 - retention)` in total variation of the
-as-if-honest run. -/
-theorem onePacket_withinTV_honest
-    (assessment : setup.intendedModel.BehavioralAssessment) {retention : ℝ}
-    (nonnegative : 0 ≤ retention) (le_one : retention ≤ 1)
-    (profile : ∀ who,
-      (onePacketModel setup timeouts leaks bounds initial horizon scheduler).BehavioralPolicy who)
-    (dominates : DominatesHonestFrom setup timeouts leaks bounds initial horizon scheduler
-      assessment
-      retention profile ((bounds.onePacketMenu timeouts leaks).protocol initial horizon
-        scheduler).initHistory) (fuel : Nat) :
-    PMF.WithinTV ((Fintype.card Player * fuel : ℕ) * (1 - retention))
-      ((onePacketModel setup timeouts leaks bounds initial horizon scheduler).runBehavioral
-        (honestProfile setup timeouts leaks bounds initial horizon scheduler assessment) fuel)
-      ((onePacketModel setup timeouts leaks bounds initial horizon scheduler).runBehavioral
-        profile fuel) :=
-  onePacket_continuation_withinTV_honest setup timeouts leaks bounds initial horizon scheduler
-    assessment
-    nonnegative le_one profile _ dominates fuel
 
 /-- Exact agreement with a complete intended readout law excludes public defaults
 on every supported native history. The full typed readout carries the default
@@ -242,42 +190,6 @@ theorem onePacket_honest_readout_exclusion_distribution
   · funext who
     exact exclusionBase_eq_readout_of_readout setup timeouts parameter utility excludedPayoff leaks
       final.state terminal nativeRead who
-
-/-- **The readout and exclusion law under trembles.** At the complete intended
-source budget, an exact honest readout law gives the intended joint law within
-`|Player| * targetFuel * (1 - retention)` for every dominated native profile. -/
-theorem onePacket_readout_exclusion_withinTV
-    (assessment : setup.intendedModel.BehavioralAssessment)
-    (intended : ∀ who, setup.intendedModel.BehavioralPolicy who) (targetFuel : Nat)
-    (honestLaw : ((onePacketModel setup timeouts leaks bounds initial horizon
-      scheduler).runBehavioral
-        (honestProfile setup timeouts leaks bounds initial horizon scheduler assessment)
-        targetFuel).map (fun final => sourceReadout setup timeouts leaks final.state) =
-      (setup.intendedModel.runBehavioral intended (instructionCount setup.program + 1)).map
-        (fun final => setup.protocolReadout final.state))
-    {retention : ℝ} (nonnegative : 0 ≤ retention) (le_one : retention ≤ 1)
-    (profile : ∀ who,
-      (onePacketModel setup timeouts leaks bounds initial horizon scheduler).BehavioralPolicy who)
-    (dominates : DominatesHonestFrom setup timeouts leaks bounds initial horizon scheduler
-      assessment
-      retention profile ((bounds.onePacketMenu timeouts leaks).protocol initial horizon
-        scheduler).initHistory) :
-    PMF.WithinTV ((Fintype.card Player * targetFuel : ℕ) * (1 - retention))
-      (((onePacketModel setup timeouts leaks bounds initial horizon scheduler).runBehavioral profile
-        targetFuel).map
-          (readoutExclusion setup timeouts leaks bounds initial horizon scheduler parameter utility
-            excludedPayoff))
-      ((setup.intendedModel.runBehavioral intended (instructionCount setup.program + 1)).map
-        (intendedReadoutExclusion setup parameter utility excludedPayoff)) := by
-  have joint := onePacket_honest_readout_exclusion_distribution setup timeouts leaks bounds initial
-    horizon
-    scheduler parameter utility excludedPayoff assessment intended targetFuel honestLaw
-  have close := ((onePacket_withinTV_honest setup timeouts leaks bounds initial horizon scheduler
-    assessment nonnegative le_one profile dominates targetFuel).map
-      (readoutExclusion setup timeouts leaks bounds initial horizon scheduler parameter utility
-        excludedPayoff)).symm
-  rw [joint] at close
-  exact close
 
 end Readout
 

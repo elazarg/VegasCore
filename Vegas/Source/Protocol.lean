@@ -240,7 +240,6 @@ theorem step_eq_pure_of_actor (who owner : Player) : {Γ : SourceCtx Player L} �
           obtain ⟨target, stepEq⟩ := step_eq_pure_of_actor who owner next rest joint acts
           exact ⟨Sum.inr target, by simp only [step, Sum.elim_inr, stepEq, PMF.pure_map]⟩
 
-
 end ProtocolState
 
 /-- The actual players are strategic coordinates. Public chance is carried by
@@ -263,49 +262,5 @@ def executionProtocol {Γ : SourceCtx Player L} {O : Finset VarId}
     have member := legal who
     cases chosen : joint who <;>
       simpa only [ProtocolView.menu, chosen] using member
-
-theorem protocol_singleMover {Γ : SourceCtx Player L} {O : Finset VarId}
-    (program : SourceProgram Player L Γ O) (admission : CommitmentInterface program)
-    (initial : Config Player L Γ) (state : ProtocolState program) {first second : Player}
-    (actsFirst : (executionProtocol program admission initial).active state first)
-    (actsSecond : (executionProtocol program admission initial).active state second) :
-    first = second :=
-  Option.some.inj (actsFirst.symm.trans
-    ((ProtocolState.actor_observe program state first second).trans actsSecond))
-
-def protocolSignals {Γ : SourceCtx Player L} {O : Finset VarId}
-    (program : SourceProgram Player L Γ O) (admission : CommitmentInterface program)
-    (initial : Config Player L Γ) : InfoSignals (executionProtocol program admission initial) where
-  PublicSignal := Unit
-  PrivateSignal who := ProtocolView who program
-  initialPublic := ()
-  initialPrivate who := ProtocolState.observe who program (ProtocolState.entry program initial)
-  publicSignal _ := ()
-  privateSignal who event := ProtocolState.observe who program event.target
-  InfoState who := ProtocolView who program
-  initInfo _ view _ := view
-  pushInfo _ _ _ view _ := view
-
-/-- The signal carries the existing source view, including retained own
-actions. No hidden configuration is inserted into the policy's input. -/
-theorem protocol_info {Γ : SourceCtx Player L} {O : Finset VarId}
-    (program : SourceProgram Player L Γ O) (admission : CommitmentInterface program)
-    (initial : Config Player L Γ) (who : Player) :
-    ∀ {state} (trace : (executionProtocol program admission initial).Trace state),
-      (protocolSignals program admission initial).infoOf who trace =
-        ProtocolState.observe who program state
-  | _, .start => rfl
-  | _, .extend _ _ _ _ => rfl
-
-def informationModel {Γ : SourceCtx Player L} {O : Finset VarId}
-    (program : SourceProgram Player L Γ O) (admission : CommitmentInterface program)
-    (initial : Config Player L Γ) :
-    InformationModel (executionProtocol program admission initial) where
-  toInfoSignals := protocolSignals program admission initial
-  menu who view := {choice | ProtocolView.menu who program admission view choice}
-  menu_adequate := by
-    intro who state trace choice
-    rw [protocol_info]
-    cases choice <;> rfl
 
 end Vegas.SourceProgram

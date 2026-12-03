@@ -121,32 +121,6 @@ private theorem round_prefix (scheduler : ((reactiveApplication timeouts) leaks)
     rw [recallEq] at member
     exact seen observer entry member
 
-
-/-- Every execution from an empty initial cut ends a round at a prefix, and no
-recorded activation has seen an event beyond that prefix ready. -/
-theorem roundsFrom_prefix (initial : PMF (State graph.sequentialize))
-    (empty : ∀ state ∈ initial.support, state.config.cut.IsPrefix 0)
-    (scheduler : ((reactiveApplication timeouts) leaks).Scheduler)
-    (players : Player → ((reactiveApplication timeouts) leaks).Policy) (count : Nat)
-    (execution : ((reactiveApplication timeouts) leaks).Execution)
-    (supported : execution ∈ (((reactiveApplication timeouts) leaks).roundsFrom initial
-      scheduler players count).support) :
-    ∃ rank, execution.application.config.cut.IsPrefix rank ∧
-      RememberedReadyAtMost rank execution := by
-  induction count generalizing execution with
-  | zero =>
-      obtain ⟨state, present, reached⟩ := Set.mem_iUnion₂.mp (PMF.support_bind .. ▸ supported)
-      cases (PMF.mem_support_pure_iff _ _).mp reached
-      exact ⟨0, empty state present, fun _ _ member => nomatch member⟩
-  | succ count ih =>
-      rw [ReactiveApplication.roundsFrom_succ] at supported
-      obtain ⟨prior, priorMem, moved⟩ := Set.mem_iUnion₂.mp (PMF.support_bind .. ▸ supported)
-      obtain ⟨rank, ordered, seen⟩ := ih prior priorMem
-      obtain ⟨nextSeen, nextRank, lower, nextPrefix⟩ :=
-        round_prefix timeouts leaks scheduler players rank prior execution ordered seen moved
-      exact ⟨nextRank, nextPrefix, fun who entry member event ready =>
-        (nextSeen who entry member event ready).trans lower⟩
-
 /-- Stopping at an event's completion preserves its starting view bound. The
 endpoint is its original prefix if unfinished, or an actual strictly later prefix. -/
 private theorem runUntil_completion_prefix

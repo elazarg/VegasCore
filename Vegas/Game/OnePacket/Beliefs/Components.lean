@@ -138,14 +138,6 @@ theorem onePacketComponent_fullSupport (assessment : setup.intendedModel.Behavio
       horizon
       scheduler assessment positive le_one agent.1 agent.2.1 option) agent part
 
-
-/-- A non-free decision displays an empty whole public default set. -/
-theorem clearInput_of_not_free
-    {agent : (onePacketN).InformationAgent (onePacketN).playedInformation}
-    (notFree : ¬ FreeAgent setup timeouts leaks bounds initial horizon scheduler agent) :
-    (ClearInput timeouts) leaks agent.2.1 :=
-  (Classical.not_not.mp notFree).1
-
 /-- Every decision after any public default has its own free pool. -/
 theorem freeAgent_of_publicDefault
     (agent : (onePacketN).InformationAgent (onePacketN).playedInformation)

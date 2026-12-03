@@ -176,63 +176,6 @@ theorem decodeSourcePrefix?_base_agrees {Field : Type} [DecidableEq Field]
           exact decodeSourcePrefix?_base_agrees count next _ _ _ _ store history defaults rest
             restDecoded (.there source)
 
-/-- Failed source reveals of a player occur only at earlier owned publication
-outputs. Cleanliness of other players' outputs is unnecessary. -/
-theorem not_revealFailed_of_decodeSourcePrefix? {Field : Type} [DecidableEq Field]
-    {layout : Field → EventGraph.EventField Player L} :
-    ∀ (count : Nat) {Γ : SourceCtx Player L} {O : Finset VarId}
-      (program : SourceProgram Player L Γ O) (refs : ContextRefs layout Γ)
-      (registry : Registry Γ) (revelations : Revelations Γ)
-      (outputs : ∀ event, EventGraph.FieldRef layout (outputLayout program event))
-      (store : EventGraph.Store layout) (history : History Player L)
-      (defaults : DefaultHistory Player)
-      (point : ProtocolState program),
-      decodeSourcePrefix? program refs registry revelations outputs count
-        store history defaults = some point →
-      ∀ who, (∀ event : Fin (eventCount program), event.val < count →
-        eventOwner? program event = some who → ∀ payload
-        (outputEq : outputLayout program event = .publication payload),
-        cast (congrArg (fun kind : EventGraph.EventField Player L => Option kind.Value) outputEq)
-          ((outputs event).get? store) ≠ some .failure) →
-      ¬ ProtocolState.RevealFailed who program point
-  | 0, _, _, program, refs, registry, revelations, outputs, store, history, defaults, point,
-      decoded, who, _clean => by
-      simp only [decodeSourcePrefix?] at decoded
-      obtain ⟨cells, _cellsDecoded, rfl⟩ := Option.map_eq_some_iff.mp decoded
-      exact ProtocolState.not_revealFailed_entry who program _
-  | count + 1, _, _, program, refs, registry, revelations, outputs, store, history, defaults, point,
-      decoded, who, clean => by
-      cases program with
-      | ret _ => simp [decodeSourcePrefix?] at decoded
-      | sample _ _ _ next =>
-          simp only [decodeSourcePrefix?] at decoded
-          obtain ⟨rest, restDecoded, rfl⟩ := Option.map_eq_some_iff.mp decoded
-          apply not_revealFailed_of_decodeSourcePrefix? count next _ _ _ _ store history defaults
-            rest restDecoded who
-          intro event earlier owned payload outputEq
-          exact clean event.succ (by simpa using Nat.succ_lt_succ earlier) owned payload outputEq
-      | commit _ _ _ _ next =>
-          simp only [decodeSourcePrefix?] at decoded
-          obtain ⟨rest, restDecoded, rfl⟩ := Option.map_eq_some_iff.mp decoded
-          apply not_revealFailed_of_decodeSourcePrefix? count next _ _ _ _ store history defaults
-            rest restDecoded who
-          intro event earlier owned payload outputEq
-          exact clean event.succ (by simpa using Nat.succ_lt_succ earlier) owned payload outputEq
-      | reveal published owner name fresh selected unresolved next =>
-          simp only [decodeSourcePrefix?] at decoded
-          obtain ⟨rest, restDecoded, rfl⟩ := Option.map_eq_some_iff.mp decoded
-          have later := not_revealFailed_of_decodeSourcePrefix? count next _ _ _ _ store history
-            defaults rest restDecoded who (fun event earlier owned payload outputEq =>
-              clean event.succ (by simpa using Nat.succ_lt_succ earlier) owned payload outputEq)
-          rintro (⟨sameOwner, failed⟩ | failed)
-          · have agrees := decodeSourcePrefix?_base_agrees count next _ _ _ _ store history
-              defaults rest restDecoded HasVar.here
-            have noFailure := clean ⟨0, by simp [eventCount]⟩ (by simp)
-              (by simpa [eventOwner?, eventCount, Fin.cases] using congrArg some sameOwner) _ rfl
-            apply noFailure
-            simpa [ContextRefs.cons, cellValue, failed] using agrees
-          · exact later failed
-
 namespace ProtocolState
 
 /-- **A stored failed publication is a failed reveal.** A point decoded after a
@@ -314,7 +257,6 @@ theorem revealFailed_of_decode_failure {Field : Type} [DecidableEq Field]
               exact Or.inr (ih count rank _ _ _ _ store history defaults rest
                 (Nat.lt_of_succ_lt_succ bound) (Nat.lt_of_succ_lt_succ completed) who payload
                 publication restDecoded owned read)
-
 
 /-- A failed binding cell at its completed source position is an unresolved
 failed binding, independently of the requested graph action. -/

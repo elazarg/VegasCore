@@ -66,37 +66,5 @@ theorem environmentStep_store_of_some (timeouts : EventTimeouts graph)
         exact state.config.step_store_of_some next.config event ready action member
           field value stored
 
-/-- An environment operation only appends semantic completions; it cannot
-remove or replace an action already recorded in the graph history. -/
-theorem environmentStep_history_prefix (timeouts : EventTimeouts graph)
-    (state next : State graph) (command : EnvironmentCommand graph)
-    (member : next ∈ (environmentStep timeouts state command).support) :
-    state.config.history.IsPrefix next.config.history := by
-  have fromStep (event : graph.EventId) (ready : state.config.cut.Ready event)
-      (action : graph.Action event)
-      (supported : next.config ∈ (state.config.step event ready action).support) :
-      state.config.history.IsPrefix next.config.history := by
-    obtain ⟨value, _, history⟩ :=
-      state.config.step_completion event ready action next.config supported
-    rw [history]
-    exact ⟨_, rfl⟩
-  cases command with
-  | advanceClock =>
-      simp only [environmentStep, PMF.mem_support_pure_iff _ _] at member
-      subst next
-      exact ⟨[], by simp⟩
-  | executeSample event =>
-      obtain ⟨_, stutter | step⟩ :=
-        environmentStep_executeSample_config_activated timeouts state next event member
-      · rw [stutter.1]
-      · obtain ⟨ready, action, supported, _⟩ := step
-        exact fromStep event ready action supported
-  | expire event =>
-      obtain ⟨_, stutter | step⟩ :=
-        environmentStep_expire_config_activated timeouts state next event member
-      · rw [stutter.1]
-      · obtain ⟨ready, action, supported, _⟩ := step
-        exact fromStep event ready action supported
-
 end EventGraphRuntime
 end Vegas

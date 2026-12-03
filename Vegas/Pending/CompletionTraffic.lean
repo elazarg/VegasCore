@@ -25,30 +25,6 @@ open GameTheory.Math.Probability EventGraph Interaction
 variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
   {graph : Vegas.EventGraph Player L}
 
-/-- The same native traffic still factors through actual graph observation
-after advancing an already-drained automatic checkpoint by one event. The
-auxiliary traffic moves neither in time nor in content. -/
-theorem automatic_checkpoint_traffic_factor {Traffic : Type*}
-    (who : Player) (event : graph.EventId)
-    (law : PMF ({config : graph.Config // (State.ofConfig config).AutomaticReady event} × Traffic))
-    (traffic : graph.PlayerObservation who → PMF Traffic)
-    (factor : law = (law.map Prod.fst).bind fun config =>
-      (traffic (graph.playerObserve who config.val)).map fun extra => (config, extra)) :
-    let advance := fun config : {config : graph.Config //
-        (State.ofConfig config).AutomaticReady event} =>
-      ((State.ofConfig config.val).completeAutomatic event config.property).config
-    let next := law.map fun pair => (advance pair.1, pair.2)
-    next = (next.map Prod.fst).bind fun config =>
-      (traffic (beforeCompletion event (graph.playerObserve who config))).map fun extra =>
-        (config, extra) := by
-  intro advance next
-  apply map_observation_factor law (fun config => graph.playerObserve who config.val) traffic
-    factor advance (graph.playerObserve who) (beforeCompletion event)
-  intro config
-  obtain ⟨action, taken⟩ := (State.ofConfig config.val).completeAutomatic_step event config.property
-  exact beforeCompletion_playerObserve_of_step who config.val event config.property.1 action
-    (advance config) taken
-
 /-- A solitary automatic checkpoint changes the graph rank while keeping
 the full native execution. Its advanced graph configuration drains to the
 same physical configuration, even if the ledger consumed several events. -/

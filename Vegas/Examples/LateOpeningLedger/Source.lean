@@ -132,24 +132,6 @@ theorem initialDistribution_support (state : State simpleExpr initialCtx) :
     · rw [PMF.support_map]
       exact ⟨label, mem_support_uniformLaw label, rfl⟩
 
-theorem answerGuard_predicts
-    (observation : SourceObservation simpleExpr bob ((2, .publication .bool) :: initialCtx))
-    (answer : Answer) : answerGuard.predicts observation answer = true := by
-  rfl
-
-theorem wellFormed : setup.WellFormed where
-  initialValues := by
-    intro initial supported name owner payload cell
-    obtain ⟨bit, label, rfl⟩ := (initialDistribution_support initial).mp supported
-    cases cell with
-    | here => exact ⟨bit, rfl⟩
-    | there cell => cases cell with
-      | there cell => cases cell
-  guardsSatisfiable := by
-    intro initial supported
-    change (∃ answer, answerGuard.predicts _ answer = true) ∧ _
-    exact ⟨⟨safe, answerGuard_predicts _ _⟩, fun _ _ => trivial⟩
-
 theorem finiteBindingTypes : FiniteBindingTypes program := by
   exact ⟨inferInstance, trivial⟩
 
@@ -173,55 +155,6 @@ def finalConfig (bit : Bool) (label : Fin 3) (aliceOpens : Bool)
   revealSuccessor 4 .here
     (commitSuccessor 3 answerGuard (afterAliceConfig bit label aliceOpens)
       (some (.success answer))) bobOpens
-
-theorem finalConfig_state (bit : Bool) (label : Fin 3) (aliceOpens : Bool)
-    (answer : Answer) (bobOpens : Bool) :
-    (finalConfig bit label aliceOpens answer bobOpens).state =
-      finalState bit label aliceOpens answer bobOpens := by
-  cases aliceOpens <;> cases bobOpens <;> rfl
-
-def constantProfile (aliceOpens : Bool) (answer : Answer) (bobOpens : Bool) :
-    BehavioralProfile program := fun _ =>
-  ⟨fun _ _ _ => PMF.pure aliceOpens,
-    ⟨fun _ _ _ => PMF.pure (some (.success answer)), ⟨fun _ _ _ => PMF.pure bobOpens, PUnit.unit⟩⟩⟩
-
-def intendedProfile : BehavioralProfile program := constantProfile true safe true
-
-theorem run_constant (bit : Bool) (label : Fin 3) (aliceOpens : Bool)
-    (answer : Answer) (bobOpens : Bool) :
-    SourceProgram.run program (constantProfile aliceOpens answer bobOpens)
-      (sourceInitial bit label) =
-      PMF.pure (finalConfig bit label aliceOpens answer bobOpens) := by
-  change runFrom program _ (Config.initial (sourceInitial bit label)) = _
-  unfold program
-  rw [runFrom_reveal, dite_eq_right (by simp)]
-  simp only [revealKernel, constantProfile, PMF.pure_bind]
-  have activeBob : bob ∉ (afterAliceConfig bit label aliceOpens).defaulted := by
-    cases aliceOpens with
-    | false =>
-        change bob ∉ ({alice} : Finset Player)
-        decide
-    | true =>
-        change bob ∉ (∅ : Finset Player)
-        decide
-  unfold afterAliceConfig at activeBob
-  rw [runFrom_commit, dite_eq_right activeBob]
-  simp only [commitKernel, afterReveal, constantProfile, PMF.pure_bind]
-  rw [runFrom_reveal, dite_eq_right (by
-    have same := commitSuccessor_defaulted_of_accepted 3 answerGuard
-      (revealSuccessor 2 .here (Config.initial (sourceInitial bit label)) aliceOpens)
-      (.success answer)
-    exact same.symm ▸ activeBob)]
-  simp only [revealKernel, afterCommit, afterReveal, constantProfile, PMF.pure_bind]
-  rfl
-
-theorem run_intended : setup.run intendedProfile =
-    prior.map (fun parameter => finalConfig parameter.1 parameter.2 true safe true) := by
-  change (prior.map (fun parameter => sourceInitial parameter.1 parameter.2)).bind
-    (fun initial => SourceProgram.run program intendedProfile initial) = _
-  rw [PMF.bind_map]
-  simp only [Function.comp_def, intendedProfile, run_constant]
-  rfl
 
 def parameter (state : State simpleExpr initialCtx) : Parameter :=
   ((state.get .here).getD false,
@@ -291,13 +224,6 @@ theorem bob_gross_bounds (reward : ℝ) (result : Parameter × PublicOutcome pro
       · split <;> norm_num
     · cases result.1.1 <;> simp only [Bool.false_eq_true, ↓reduceIte]
       all_goals split <;> norm_num
-
-theorem bob_success_gross (reward : ℝ) (bit : Bool) (label : Fin 3) (answer : Answer) :
-    grossUtility reward ((bit, label),
-      publicOutcome program (finalConfig bit label true answer true)) bob =
-        if answer.val = 0 then 2 / 5
-        else if answer.val = (label.val : Int) + 1 then 1 else 0 := by
-  rfl
 
 /-- Conditional on either published bit, every label guess is worth one third. -/
 theorem bob_uniform_success_value (reward : ℝ) (bit : Bool) (answer : Answer) :
@@ -390,65 +316,10 @@ theorem intendedFallbackAction_mem (who : Player) (view : setup.ProtocolView who
 def intendedFallback (who : Player) : setup.intendedModel.Policy who :=
   fun view => ⟨intendedFallbackAction who view, intendedFallbackAction_mem who view⟩
 
-theorem intended_decisionRecall : setup.intendedModel.DecisionRecall :=
-  setup.intendedModel.decisionRecall_of_perfectRecall
-    ((setup.informationModel _).restrictMenu_perfectRecall _ _
-      (setup.protocol_perfectRecall _))
-
 def intendedPayoff (reward : ℝ) (who : Player)
     (history : setup.intendedProtocol.History) : ℝ :=
   (setup.protocolReadout history.state).elim 0 (fun terminal =>
     grossUtility reward (setup.parameterOutcome parameter terminal) who)
-
-/-- The actual initialized three-instruction source game has a sequential
-equilibrium under its intended mandatory-publication interface. -/
-theorem exists_intended_sequential_equilibrium (reward : ℝ) :
-    ∃ assessment : setup.intendedModel.BehavioralAssessment,
-      assessment.IsSequentialEquilibrium intended_decisionRecall.decisionInformationAntichain
-        setup.intended_bounded.wellFoundedHistories (intendedPayoff reward) := by
-  have : Finite setup.intendedProtocol.History := setup.intended_finite_history finiteBindingTypes
-  obtain ⟨assessment, rational, consistent⟩ :=
-    setup.intendedModel.exists_sequentialEquilibrium intended_decisionRecall intendedFallback
-      (intendedPayoff reward) setup.intended_bounded.wellFoundedHistories
-  exact ⟨assessment, rational, consistent⟩
-
-def intendedUniformProfile : ∀ who, setup.intendedModel.BehavioralPolicy who := by
-  classical
-  have : Finite setup.intendedProtocol.History := setup.intended_finite_history finiteBindingTypes
-  intro who info
-  by_cases decision : setup.intendedModel.IsDecisionInfo who info
-  · have : Finite (setup.intendedModel.Choice who
-        (⟨info, decision⟩ : setup.intendedModel.InformationSite who).1) :=
-      InformationModel.InformationSite.finite_choice setup.intendedModel who ⟨info, decision⟩
-    letI : Fintype (setup.intendedModel.Choice who info) := Fintype.ofFinite _
-    letI : Nonempty (setup.intendedModel.Choice who info) := ⟨intendedFallback who info⟩
-    exact uniformLaw _
-  · exact PMF.pure (intendedFallback who info)
-
-theorem intendedUniformProfile_mixed
-    (who : Player) (site : setup.intendedModel.InformationSite who)
-    (choice : setup.intendedModel.Choice who site.1) :
-    choice ∈ (intendedUniformProfile who site.1).support := by
-  classical
-  have : Finite setup.intendedProtocol.History := setup.intended_finite_history finiteBindingTypes
-  have : Finite (setup.intendedModel.Choice who site.1) :=
-    InformationModel.InformationSite.finite_choice setup.intendedModel who site
-  let : Fintype (setup.intendedModel.Choice who site.1) := Fintype.ofFinite _
-  let : Nonempty (setup.intendedModel.Choice who site.1) := ⟨intendedFallback who site.1⟩
-  unfold intendedUniformProfile
-  rw [dite_eq_left site.2]
-  exact mem_support_uniformLaw choice
-
-/-- The prescribed safe policy has a belief completion satisfying the common
-fully mixed limiting requirement. Rationality is a separate obligation. -/
-theorem exists_consistent_safe_assessment :
-    ∃ assessment : setup.intendedModel.BehavioralAssessment,
-      assessment.strategy = (fun who info => PMF.pure (intendedFallback who info)) ∧
-      assessment.IsSequentiallyConsistent intended_decisionRecall.decisionInformationAntichain := by
-  have : Finite setup.intendedProtocol.History := setup.intended_finite_history finiteBindingTypes
-  exact InformationModel.BehavioralAssessment.exists_consistent_completion
-    (InformationModel.BehavioralAssessment.ofStrategy intendedUniformProfile)
-    intendedUniformProfile_mixed intended_decisionRecall.decisionInformationAntichain _
 
 def afterAliceState (bit : Bool) (label : Fin 3) :
     State simpleExpr ((2, .publication .bool) :: initialCtx) :=
@@ -466,34 +337,6 @@ theorem bob_afterAlice_observation (bit : Bool) (label other : Fin 3) :
     | there member => cases member with
       | here => rfl
       | there member => cases member
-
-def randomizedAnswerProfile (answers : Bool → PMF Answer) : BehavioralProfile program :=
-  fun _ => ⟨fun _ _ _ => PMF.pure true,
-    ⟨fun _ view _ => (answers ((view.observation.cells.get .here).getD false)).map
-      (some ∘ PublicationResult.success),
-      ⟨fun _ _ _ => PMF.pure true, PUnit.unit⟩⟩⟩
-
-theorem run_randomizedAnswer (answers : Bool → PMF Answer) (bit : Bool) (label : Fin 3) :
-    SourceProgram.run program (randomizedAnswerProfile answers) (sourceInitial bit label) =
-      (answers bit).map (fun answer => finalConfig bit label true answer true) := by
-  change runFrom program _ (Config.initial (sourceInitial bit label)) = _
-  unfold program
-  rw [runFrom_reveal, dite_eq_right (by simp)]
-  simp only [revealKernel, randomizedAnswerProfile, PMF.pure_bind]
-  rw [runFrom_commit, dite_eq_right (by
-    change bob ∉ (∅ : Finset Player)
-    decide)]
-  change ((answers bit).map (some ∘ PublicationResult.success)).bind _ = _
-  rw [PMF.bind_map]
-  change (answers bit).bind _ = (answers bit).bind _
-  congr 1
-  funext answer
-  dsimp only [Function.comp_def]
-  rw [runFrom_reveal, dite_eq_right (by
-    change bob ∉ (∅ : Finset Player)
-    decide)]
-  simp only [revealKernel, afterCommit, afterReveal, randomizedAnswerProfile, PMF.pure_bind]
-  rfl
 
 def drawnState (bit : Bool) (label : Fin 3) : setup.ProtocolState :=
   some (.inl (Config.initial (sourceInitial bit label)))
@@ -564,39 +407,6 @@ theorem bobBindingInfo_opened (bit : Bool) (label : Fin 3) :
   change some (Sum.inr (Sum.inl ((afterAliceConfig bit label true).view bob))) = _
   rw [bob_afterAlice_view bit label 0]
   rfl
-
-theorem bobBindingInfo_state
-    {bit : Bool} (history : setup.intendedModel.InformationHistory bob (bobBindingInfo bit)) :
-    ∃ config, history.1.state = some (.inr (.inl config)) := by
-  have observed := (setup.intended_info bob history.1.trace).symm.trans history.2
-  rcases history with ⟨⟨state, trace⟩, member⟩
-  cases state with
-  | none => change none = some _ at observed; cases observed
-  | some state =>
-      cases state with
-      | inl config => change some (Sum.inl _) = some (Sum.inr _) at observed; cases observed
-      | inr state =>
-          cases state with
-          | inl config => exact ⟨config, rfl⟩
-          | inr state =>
-              change some (Sum.inr (Sum.inr _)) = some (Sum.inr (Sum.inl _)) at observed
-              cases observed
-
-theorem bobBindingInfo_length
-    {bit : Bool} (history : setup.intendedModel.InformationHistory bob (bobBindingInfo bit)) :
-    history.1.trace.length = 2 := by
-  obtain ⟨config, state⟩ := bobBindingInfo_state history
-  have count := setup.protocol_history_length (CommitmentInterface.values program)
-    ((setup.intendedRestriction (CommitmentInterface.values setup.program)).history history.1).trace
-  rw [(setup.intendedRestriction (CommitmentInterface.values setup.program)).length history.1]
-    at count
-  have remaining :
-      setup.protocolRemaining ((setup.intendedRestriction (CommitmentInterface.values
-        setup.program)).history history.1).state = 2 :=
-    (congrArg setup.protocolRemaining state).trans rfl
-  rw [remaining] at count
-  change history.1.trace.length + 2 = 4 at count
-  omega
 
 private theorem alice_choice_drawn (bit : Bool) (label : Fin 3)
     (choice : setup.intendedModel.Choice alice
@@ -692,23 +502,6 @@ theorem opening_prefix
     (drawnHistory parameter.1 parameter.2)) = _
   simp only [opening_round]
   exact PMF.bindOnSupport_eq_bind prior _
-
-theorem openedHistory_injective : Function.Injective
-    (fun parameter : Parameter => openedHistory parameter.1 parameter.2) := by
-  intro first second same
-  have states := congrArg ExecutionProtocol.History.state same
-  have initialEq : sourceInitial first.1 first.2 = sourceInitial second.1 second.2 := by
-    have configs := Sum.inl.inj (Sum.inr.inj (Option.some.inj states))
-    have envs := congrArg (fun config => config.state) configs
-    change Env.cons (Val := CellVal (Player := Player) simpleExpr)
-        (x := 2) (τ := .publication .bool) (.success first.1)
-        (sourceInitial first.1 first.2) =
-      Env.cons (Val := CellVal (Player := Player) simpleExpr)
-        (x := 2) (τ := .publication .bool) (.success second.1)
-        (sourceInitial second.1 second.2) at envs
-    funext name cell member
-    exact congrArg (fun state => state.get (.there member)) envs
-  exact sourceInitial_injective initialEq
 
 def bobBindingSite (bit : Bool) : setup.intendedModel.InformationSite bob :=
   ⟨bobBindingInfo bit, by

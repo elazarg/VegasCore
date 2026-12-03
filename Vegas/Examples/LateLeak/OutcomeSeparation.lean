@@ -256,25 +256,6 @@ theorem lateLeak_sample_protected_safe_mass_gap
   norm_num [LateLeakParameters.sample, lateLeakInclusionProb] at bound
   linarith
 
-/-- Any total-variation tolerance covering a sequential-equilibrium outcome
-must be at least the protected-safe probability deficit. -/
-theorem lateLeak_equilibrium_totalVariation_lower_bound (pays : G.DeferralPays)
-    (cost_nonnegative : 0 ≤ G.forfeit + G.dropCharge)
-    {A : (lateLeakModel G true).BehavioralAssessment}
-    (equilibrium : A.IsSequentialEquilibrium (lateLeak_antichain G true)
-      (lateLeak_terminates G true) (lateLeakPayoff G true))
-    {error : ℝ}
-    (close : PMF.WithinTV error (lateLeakOutcomeDistribution G true A.strategy)
-      lateLeakIntendedOutcome) :
-    (3 / 20 : ℝ) * (2 * (lateLeakInclusionProb G * G.reward -
-        (1 - lateLeakInclusionProb G) * (G.forfeit + G.dropCharge)) - G.reward) ≤
-      G.reward * error := by
-  obtain ⟨bit, gap⟩ :=
-    lateLeak_equilibrium_protected_safe_mass_gap pays cost_nonnegative equilibrium
-  have atom := close.symm.apply (.finished (bit, .a) .protectedOpen .safe)
-  have difference := (le_abs_self _).trans atom
-  exact gap.trans (mul_le_mul_of_nonneg_left difference pays.reward_pos.le)
-
 /-- The sample's intended outcome cannot be approximated in total variation
 more closely than 267/2000 by any sequential equilibrium. -/
 theorem lateLeak_sample_totalVariation_lower_bound

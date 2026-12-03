@@ -4,7 +4,6 @@ module
 
 public import Vegas.Examples.OddsEvens.Service
 public import Vegas.Examples.OddsEvens.FairDistribution
-public import Vegas.Examples.OddsEvens.Equilibrium
 public import Vegas.Game.SequentialCompilation
 public import Vegas.Game.ClientFunding
 public import Vegas.Pending.ThinnedCountCollection

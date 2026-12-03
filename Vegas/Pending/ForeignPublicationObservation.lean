@@ -84,36 +84,6 @@ theorem foreign_publication_step_observation_eq_iff
           right.completion_resolve_defaultEvent event owner payload binding checks
             outputEq codeEq second value, defaults]
 
-/-- At a rejected foreign opening, different requested actions have identical
-graph observation laws. This includes disclosure and withholding. -/
-theorem foreign_rejected_publication_observation_distribution
-    (focal owner : Player) (foreign : owner ≠ focal) (event : graph.EventId)
-    {payload : L.Ty} {binding : FieldRef graph.layout (.binding owner payload)}
-    {checks : List (GuardCheck graph.layout payload)}
-    {outputEq : graph.outputLayout event = .publication payload}
-    {codeEq : cast (congrArg (EventCode graph.layout) outputEq) (graph.nodes event) =
-      .resolve owner payload binding checks}
-    (node : nodeView graph event = .resolve owner payload binding checks outputEq codeEq)
-    (config : graph.Config) (ready : config.cut.Ready event)
-    (rejected : openingAccepted event config.store = false)
-    (first second : graph.Action event) :
-    (config.step event ready first).map (graph.playerObserve focal) =
-      (config.step event ready second).map (graph.playerObserve focal) := by
-  let failure := cast (congrArg EventField.Value outputEq.symm) .failure
-  let next := fun action => config.complete event ready action failure
-  have firstLaw := step_of_opening_rejected config event ready node rejected first
-  have secondLaw := step_of_opening_rejected config event ready node rejected second
-  have firstTaken : next first ∈ (config.step event ready first).support := by
-    rw [firstLaw, PMF.mem_support_pure_iff]
-  have secondTaken : next second ∈ (config.step event ready second).support := by
-    rw [secondLaw, PMF.mem_support_pure_iff]
-  have observed := (foreign_publication_step_observation_eq_iff focal owner foreign event
-    outputEq codeEq config config (next first) (next second) ready ready first second
-    firstTaken secondTaken).mpr ⟨rfl, by
-      simp only [next, Config.complete_output_same]⟩
-  rw [firstLaw, secondLaw, PMF.pure_map, PMF.pure_map]
-  exact congrArg PMF.pure observed
-
 section Resolution
 
 variable {event : graph.EventId} {owner : Player} {payload : L.Ty}
@@ -155,30 +125,6 @@ theorem openingAccepted_value (config : graph.Config)
         have equal : bound = .success value := by
           simpa [EventCode.resolveOutput?, stored, guards] using resolved
         exact congrArg some equal
-
-/-- A disclosure supported by the effective-opening reference has an active
-owner and is accepted. -/
-theorem effectiveOpening_publication_disclosure_safe
-    (base : graph.BehavioralProfile) (config : graph.Config) (action : graph.Action event)
-    (chosen : action ∈ (actionDistribution (effectiveOpening base) config event).support)
-    (disclose : (cast (congrArg EventField.Action outputEq) action : Bool) = true) :
-    owner ∉ config.defaulted ∧ openingAccepted event config.store = true := by
-  let owned := nodeView_resolve_actor outputEq codeEq
-  rw [actionDistribution_of_actor _ _ owned] at chosen
-  by_cases inactive : owner ∈ config.defaulted
-  · rw [dite_eq_left inactive, PMF.mem_support_pure_iff] at chosen
-    have failed := EventCode.failureAction_eq_cast outputEq (graph.nodes event)
-      (.resolve owner payload binding checks) codeEq owner owned rfl
-    rw [chosen, failed, cast_cast, cast_eq] at disclose
-    cases disclose
-  · refine ⟨inactive, ?_⟩
-    rw [dite_eq_right inactive, effectiveOpening_of_resolve base node owned,
-      PMF.mem_support_pure_iff] at chosen
-    change action = cast (congrArg EventField.Action outputEq.symm)
-      (openingAccepted event (graph.playerStore owner config.store)) at chosen
-    rw [openingAccepted_playerStore event owned] at chosen
-    rw [chosen] at disclose
-    simpa using disclose
 
 /-- An active, accepted disclosure publishes exactly its immutable binding value. -/
 theorem publication_disclosed_value_of_accepted
@@ -277,27 +223,5 @@ theorem publication_action_from_output_of_safe
         disclosed accepted
     rw [output]
     simp [PublicationResult.isFailure]
-
-/-- Under the effective-opening reference, a supported publication action
-discloses exactly when the result is a success. This also covers an owner
-already defaulted at the start, whose action is forced. -/
-theorem effectiveOpening_publication_action_from_output
-    (base : graph.BehavioralProfile) (config next : graph.Config)
-    (event : graph.EventId) (ready : config.cut.Ready event)
-    {owner : Player} {payload : L.Ty}
-    {binding : FieldRef graph.layout (.binding owner payload)}
-    {checks : List (GuardCheck graph.layout payload)}
-    {outputEq : graph.outputLayout event = .publication payload}
-    {codeEq : cast (congrArg (EventCode graph.layout) outputEq) (graph.nodes event) =
-      .resolve owner payload binding checks}
-    (node : nodeView graph event = .resolve owner payload binding checks outputEq codeEq)
-    (action : graph.Action event)
-    (chosen : action ∈ (actionDistribution (effectiveOpening base) config event).support)
-    (moved : next ∈ (config.step event ready action).support) :
-    cast (congrArg EventField.Action outputEq) action =
-      ((next.outputs event).map fun value =>
-        !(cast (congrArg EventField.Value outputEq) value).isFailure).getD false := by
-  exact publication_action_from_output_of_safe config next event ready node action
-    (effectiveOpening_publication_disclosure_safe node base config action chosen) moved
 
 end Vegas.EventGraphRuntime

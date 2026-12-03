@@ -167,33 +167,6 @@ theorem ownerRoster_length_le_one (graph : EventGraph Player L) (event : graph.E
     (ownerRoster graph event).length ≤ 1 := by
   cases owned : graph.sequentialize.actor? event <;> simp [ownerRoster, owned]
 
-/-- Every binding owner has an activation at its binding event. This is the
-part of `ActorOpportunities` that service conformance and repair use. -/
-def BindingOpportunities (graph : EventGraph Player L)
-    (rosters : graph.EventId → List Player) : Prop :=
-  ∀ event owner payload,
-    graph.sequentialize.outputLayout event = .binding owner payload → owner ∈ rosters event
-
-/-- A binding event is owned by the player it binds for. -/
-theorem binding_actor (graph : EventGraph Player L)
-    (event : graph.EventId) (owner : Player) (payload : L.Ty)
-    (kind : graph.sequentialize.outputLayout event = .binding owner payload) :
-    graph.sequentialize.actor? event = some owner := by
-  have castActor : (cast (congrArg (EventGraph.EventCode graph.sequentialize.layout) kind)
-      (graph.sequentialize.nodes event)).actor = some owner := by
-    generalize cast (congrArg (EventGraph.EventCode graph.sequentialize.layout) kind)
-      (graph.sequentialize.nodes event) = code
-    cases code
-    rfl
-  exact (EventGraph.EventCode.actor_cast kind (graph.sequentialize.nodes event)).symm.trans
-    castActor
-
-theorem ActorOpportunities.binding {graph : EventGraph Player L}
-    {rosters : graph.EventId → List Player}
-    (opportunities : ActorOpportunities graph rosters) : BindingOpportunities graph rosters :=
-  fun event owner payload kind =>
-    opportunities event owner (binding_actor graph event owner payload kind)
-
 theorem rosterBlock_length (graph : EventGraph Player L)
     (rosters : graph.EventId → List Player) (event :
       graph.EventId) :
@@ -233,13 +206,6 @@ theorem rosterBlock_eq_ending (graph : EventGraph Player L)
     rosterBlock graph rosters event =
       (rosters event).map ServiceInstruction.player ++ rosterPhaseEnding graph event := by
   simp only [rosterBlock, rosterPhaseEnding, List.append_assoc]
-
-/-- The service plan after its first `rank` event blocks. -/
-def rosterPlanSuffix (graph : EventGraph Player L)
-    (rosters : graph.EventId → List Player) (rank : Nat) :
-    List (graph.EventId × ServiceInstruction graph.sequentialize) :=
-  ((List.finRange graph.order.eventCount).drop rank).flatMap fun event =>
-    (rosterBlock graph rosters event).map (Prod.mk event)
 
 theorem rosterPlan_split (graph : EventGraph Player L)
     (rosters : graph.EventId → List Player) (event :

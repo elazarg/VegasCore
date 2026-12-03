@@ -164,32 +164,6 @@ theorem expectedCharge_integrable {horizon : Nat} (bounded : E.BoundedHorizon ho
     nonnegative atMost history
   rwa [abs_of_nonneg lower]
 
-theorem expectedCharge_abs_le {horizon : Nat} (bounded : E.BoundedHorizon horizon)
-    (certificate : E.WellFoundedHistories) (profile : ∀ who, M.BehavioralPolicy who)
-    (stopped : E.History → Prop) (charge : E.History → ℝ) {bound : ℝ}
-    (atMost : ∀ history, |charge history| ≤ bound) (history : E.History) :
-    |M.expectedCharge certificate profile stopped charge history| ≤ 2 * (bound * horizon) := by
-  have boundNonnegative : 0 ≤ bound := (abs_nonneg _).trans (atMost E.initHistory)
-  have totalBounded : ∀ current, |cumulativeCharge charge current| ≤ bound * horizon :=
-    fun current => (cumulative_abs_le charge atMost current).trans
-      (mul_le_mul_of_nonneg_left (by exact_mod_cast trace_length_le bounded current)
-        boundNonnegative)
-  have subBound := abs_sub_le
-    (expect (M.runBehavioralUntil certificate profile stopped history) (cumulativeCharge charge))
-    0 (cumulativeCharge charge history)
-  simp only [sub_zero, zero_sub, abs_neg] at subBound
-  exact subBound.trans ((add_le_add
-    (expect_abs_le_of_bounded (mul_nonneg boundNonnegative (Nat.cast_nonneg _)) totalBounded)
-    (totalBounded history)).trans (by ring_nf; exact le_rfl))
-
-theorem expectedCharge_integrable_of_abs_le {horizon : Nat} (bounded : E.BoundedHorizon horizon)
-    (certificate : E.WellFoundedHistories) (profile : ∀ who, M.BehavioralPolicy who)
-    (stopped : E.History → Prop) (charge : E.History → ℝ) {bound : ℝ}
-    (atMost : ∀ history, |charge history| ≤ bound) (law : PMF E.History) :
-    PayoffIntegrable law (M.expectedCharge certificate profile stopped charge) :=
-  payoffIntegrable_of_bounded law _ (M.expectedCharge_abs_le bounded certificate profile stopped
-    charge atMost)
-
 theorem expectedCharge_drift_of_abs_le {horizon : Nat} (bounded : E.BoundedHorizon horizon)
     (certificate : E.WellFoundedHistories) (profile : ∀ who, M.BehavioralPolicy who)
     (stopped : E.History → Prop) (charge : E.History → ℝ) {bound : ℝ}

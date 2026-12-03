@@ -725,17 +725,4 @@ theorem ContextRefs.CoversPrefix.available_visible
           | some value => simp [outputEq] at unavailable
   · exact graph.playerStore_of_hidden who config.store field visible
 
-omit R in
-/-- A missing publication leaves the observation undecodable. -/
-theorem decodeObservation?_eq_none_of_publication {Field : Type}
-    {layout : Field → Vegas.EventGraph.EventField Player L}
-    {Γ : SourceCtx Player L} (refs : ContextRefs layout Γ) (who : Player)
-    (store : Vegas.EventGraph.Store layout) {name : VarId} {payload : L.Ty}
-    (ref : HasVar Γ name (.publication payload)) (missing : (refs.get ref).get? store = none) :
-    decodeObservation? who refs store = none := by
-  rw [decodeObservation?_eq_collect]
-  unfold collectObservation?
-  rw [PartialEnvironment.eq_none_of_lookup_none _ Γ _ ref trivial missing]
-  rfl
-
 end Vegas

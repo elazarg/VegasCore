@@ -75,48 +75,6 @@ theorem ClientCompilation.implementsAtDeposit {intended : setup.intendedModel.Be
     spec.ImplementsAtDeposit intended spec.deposit :=
   ⟨compiled.assessment, compiled.equilibrium, compiled.typedReadout_eq⟩
 
-/-- Against compiled clients, every admissible physical deviation's gross gain
-over the source equilibrium is covered by its own expected audit payment. -/
-theorem ClientCompilation.deviation_gain_le_expected_charge
-    {intended : setup.intendedModel.BehavioralAssessment}
-    (compiled : ClientCompilation spec intended)
-    (who : Player) (alternative : (app).Policy)
-    (admitted : (raw).Admissible Initial horizon scheduler who alternative) :
-    let law := (app).finish Initial horizon scheduler
-      (Function.update compiled.clients who alternative) none
-    expect law (fun s =>
-      exclusionBase setup timeouts parameter utility excludedPayoff leaks s who) -
-      expect (setup.intendedModel.runBehavioral intended.strategy
-        (instructionCount setup.program + 1))
-        (fun h => (setup.protocolReadout h.state).elim 0
-          (fun t => utility (setup.parameterOutcome parameter t) who)) ≤
-      expect law (fun s => TerminalAudit.charge (app).stateTraffic
-        ((countAudit timeouts) leaks spec.evidenceService.sample) s who) * spec.deposit who := by
-  classical
-  let := spec.finiteNature
-  let : Finite ((raw).protocol Initial horizon scheduler).History := (raw).finite_history ..
-  let memory := (raw).decisionRecall Initial horizon scheduler
-  let bound := (raw).bounded Initial horizon scheduler
-  let payoff := fun (h : ((raw).protocol Initial horizon scheduler).History) i =>
-    spec.payoff i h.state
-  let a := compiled.assessment
-  have trunc := (a.isSequentialEquilibrium_iff_truncated_of_bounded (model)
-    memory.decisionInformationAntichain bound.wellFoundedHistories bound
-    (fun i h => payoff h i)).mp compiled.equilibrium
-  have nash := ((a.isSequentialEquilibriumFor_iff_nash_and_unreached (model) memory bound
-    payoff).mp trunc).2.1
-  have compared := native_deviation_gain_le_audit spec.wellFormed intended a.strategy
-    ((countAudit timeouts) leaks spec.evidenceService.sample) spec.deposit 0
-    ((isNash_iff_isεNash_zero _ _).mp nash) compiled.typedReadout_eq who alternative admitted
-  have clear : expect ((raw).run Initial horizon scheduler a.strategy)
-      (fun h => TerminalAudit.charge (app).stateTraffic
-        ((countAudit timeouts) leaks spec.evidenceService.sample) h.state who) = 0 := by
-    rw [expect_congr_on_support (fun h reached => compiled.noCharges h reached who),
-      expect_constant]
-  dsimp only at compared
-  rw [clear, sub_zero, add_zero] at compared
-  exact compared
-
 /-- A budget rule caps each player's collateral in terms of that player's
 certified deposit. It must work for every certified source and service and
 every selected source equilibrium. The actual deposits and target assessment
@@ -134,13 +92,6 @@ def UniformCompilerBudget (budget : ℝ → ℝ) : Prop :=
     setup.IntendedSequentialEquilibrium parameter utility intended →
       ∃ deposit, (∀ who, 0 ≤ deposit who ∧ deposit who ≤ budget (spec.deposit who)) ∧
         spec.ImplementsAtDeposit intended deposit
-
-/-- The sequential compiler meets the original certified budget on every input. -/
-theorem certified_uniformCompilerBudget : UniformCompilerBudget id := by
-  intro Player dec finite L types setup timeouts leaks bounds horizon scheduler Parameter
-    parameter utility exit spec intended equilibrium
-  obtain ⟨compiled⟩ := intended_raw_sequentialEquilibrium_preserved spec intended equilibrium
-  exact ⟨spec.deposit, fun i => ⟨spec.deposit_nonnegative i, le_rfl⟩, compiled.implementsAtDeposit⟩
 
 omit [Fintype Player] in
 /-- Ordinary payoffs, default payoffs and collateral can all be expressed in

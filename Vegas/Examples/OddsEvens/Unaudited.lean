@@ -23,17 +23,6 @@ local notation "base" => exclusionBase OddsEvens.setup rt (fun _ => ())
 local notation "read" => readoutExclusion OddsEvens.setup rt leaks OddsEvens.bounds
   initial horizon builder (fun _ => ()) OddsEvens.sourceUtility (fun _ => 0)
 
-/-- Without audit transfers the raw game admits a sequential equilibrium. Finite-game
-existence does not select which joint law occurs in that equilibrium. -/
-theorem unaudited_raw_equilibrium_exists :
-    ∃ assessment : ((raw).information initial horizon builder).BehavioralAssessment,
-      assessment.IsSequentialEquilibrium ((raw).decisionInformationAntichain initial horizon
-        builder) ((raw).bounded initial horizon builder).wellFoundedHistories
-        (fun who h => base h.state who) := by
-  exact ((raw).information initial horizon builder).exists_sequentialEquilibrium
-    ((raw).decisionRecall initial horizon builder) (fun _ _ => Classical.arbitrary _)
-    _ ((raw).bounded initial horizon builder).wellFoundedHistories
-
 /-- In the one-packet game an equilibrium without transfers realizes the fair joint law. -/
 theorem fair_unaudited_onePacket_equilibrium :
     ∃ assessment : ((one).information initial horizon builder).BehavioralAssessment,

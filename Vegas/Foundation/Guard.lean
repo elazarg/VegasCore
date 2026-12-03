@@ -14,8 +14,7 @@ inputs. It is decided once, when the subject and every input the code reads are
 published, from their published results alone: a failed subject or code-read
 input discharges it (`GuardCode.accepts_subject_failure`,
 `GuardCode.accepts_of_failure`); otherwise the code decides it
-(`GuardCode.accepts_success`). `GuardCode.eq_accepts` shows that these cases
-determine `GuardCode.accepts`.
+(`GuardCode.accepts_success`).
 -/
 
 namespace Vegas
@@ -213,116 +212,6 @@ theorem accepts_success (guard : GuardCode L subject payload)
   cases h with
   | here => exact (subjectEq hx).symm
   | there h => rfl
-
-/-- The code's value in a full environment decides the guard when the subject and
-every code-read input publish that environment's values. -/
-theorem accepts_eval (guard : GuardCode L subject payload)
-    (env : Env L.Val ((subject, payload) :: guard.schema))
-    (results : ∀ {x τ}, HasVar guard.schema x τ → x ∈ L.exprDeps guard.code →
-      PublicationResult (L.Val τ))
-    (resultsEq : ∀ {x τ} (h : HasVar guard.schema x τ) (hx : x ∈ L.exprDeps guard.code),
-      results h hx = .success (env x τ (.there h))) :
-    guard.accepts (.success (env subject payload .here)) results =
-      L.toBool (L.eval guard.code env) := by
-  rw [guard.accepts_success (env subject payload .here) results (fun x σ h _ => env x σ h)
-    (fun _ => rfl) resultsEq, L.evalDeps_eq_eval]
-
-/-- Successful code-read inputs and a subject value determine a valuation of the
-code's reads. -/
-theorem exists_get (guard : GuardCode L subject payload)
-    (subjectValue : L.Val payload)
-    (results : ∀ {x τ}, HasVar guard.schema x τ → x ∈ L.exprDeps guard.code →
-      PublicationResult (L.Val τ))
-    (succeeded : ∀ {x τ} (h : HasVar guard.schema x τ) (hx : x ∈ L.exprDeps guard.code),
-      results h hx ≠ .failure) :
-    ∃ get : (x : VarId) → (σ : L.Ty) → HasVar ((subject, payload) :: guard.schema) x σ →
-        x ∈ L.exprDeps guard.code → L.Val σ,
-      (∀ hx, get subject payload .here hx = subjectValue) ∧
-      ∀ {x τ} (h : HasVar guard.schema x τ) (hx : x ∈ L.exprDeps guard.code),
-        results h hx = .success (get x τ (.there h) hx) := by
-  have present : ∀ {x τ} (h : HasVar guard.schema x τ) (hx : x ∈ L.exprDeps guard.code),
-      (PublicationResult.equivOption (results h hx)).isSome := by
-    intro x τ h hx
-    cases resultEq : results h hx with
-    | failure => exact absurd resultEq (succeeded h hx)
-    | success _ => rfl
-  have stored : ∀ {A : Type} (result : PublicationResult A)
-      (found : (PublicationResult.equivOption result).isSome),
-      result = .success ((PublicationResult.equivOption result).get found) := by
-    intro A result found
-    cases result with
-    | success value => rfl
-    | failure => simp [PublicationResult.equivOption] at found
-  exact ⟨fun _ _ h hx => match h, hx with
-      | .here, _ => subjectValue
-      | .there h, hx => (PublicationResult.equivOption (results h hx)).get (present h hx),
-    fun _ => rfl, fun h hx => stored _ (present h hx)⟩
-
-/-- The failure and success cases determine `accepts`: any decision procedure
-obeying them agrees with it on every input. -/
-theorem eq_accepts (guard : GuardCode L subject payload)
-    (decision : PublicationResult (L.Val payload) →
-      (∀ {x τ}, HasVar guard.schema x τ → x ∈ L.exprDeps guard.code →
-        PublicationResult (L.Val τ)) → Bool)
-    (subjectFailure : ∀ results, decision .failure results = true)
-    (inputFailure : ∀ subjectResult results {x τ} (h : HasVar guard.schema x τ)
-      (read : x ∈ L.exprDeps guard.code), results h read = .failure →
-        decision subjectResult results = true)
-    (success : ∀ subjectValue results
-      (get : (x : VarId) → (σ : L.Ty) → HasVar ((subject, payload) :: guard.schema) x σ →
-        x ∈ L.exprDeps guard.code → L.Val σ),
-      (∀ hx, get subject payload .here hx = subjectValue) →
-      (∀ {x τ} (h : HasVar guard.schema x τ) (hx : x ∈ L.exprDeps guard.code),
-        results h hx = .success (get x τ (.there h) hx)) →
-      decision (.success subjectValue) results = L.toBool (L.evalDeps guard.code get))
-    (subjectResult : PublicationResult (L.Val payload))
-    (results : ∀ {x τ}, HasVar guard.schema x τ → x ∈ L.exprDeps guard.code →
-      PublicationResult (L.Val τ)) :
-    decision subjectResult results = guard.accepts subjectResult results := by
-  by_cases failedInput : ∃ (x : VarId) (τ : L.Ty) (h : HasVar guard.schema x τ)
-      (read : x ∈ L.exprDeps guard.code), results h read = .failure
-  · obtain ⟨x, τ, h, read, failed⟩ := failedInput
-    rw [inputFailure subjectResult results h read failed,
-      guard.accepts_of_failure subjectResult results h read failed]
-  cases subjectResult with
-  | failure => rw [subjectFailure, accepts_subject_failure]
-  | success subjectValue =>
-      obtain ⟨get, subjectEq, resultsEq⟩ := guard.exists_get subjectValue results
-        (fun h read failed => failedInput ⟨_, _, h, read, failed⟩)
-      rw [success subjectValue results get subjectEq resultsEq,
-        guard.accepts_success subjectValue results get subjectEq resultsEq]
-
-/-- A guard accepts when every successful result among its subject and code-read
-inputs agrees with an assignment on which its code holds. -/
-theorem accepts_of_compatible (guard : GuardCode L subject payload)
-    (subjectResult : PublicationResult (L.Val payload))
-    (results : ∀ {x τ}, HasVar guard.schema x τ → x ∈ L.exprDeps guard.code →
-      PublicationResult (L.Val τ))
-    (subjectValue : L.Val payload)
-    (get : (x : VarId) → (σ : L.Ty) → HasVar ((subject, payload) :: guard.schema) x σ →
-      x ∈ L.exprDeps guard.code → L.Val σ)
-    (subjectEq : ∀ hx, get subject payload .here hx = subjectValue)
-    (subjectAgrees : ∀ value, subjectResult = .success value → value = subjectValue)
-    (resultsAgree : ∀ {x τ} (h : HasVar guard.schema x τ)
-      (hx : x ∈ L.exprDeps guard.code) (value : L.Val τ),
-        results h hx = .success value → value = get x τ (.there h) hx)
-    (valid : L.toBool (L.evalDeps guard.code get) = true) :
-    guard.accepts subjectResult results = true := by
-  by_cases failedInput : ∃ (x : VarId) (τ : L.Ty) (h : HasVar guard.schema x τ)
-      (read : x ∈ L.exprDeps guard.code), results h read = .failure
-  · obtain ⟨x, τ, h, read, failed⟩ := failedInput
-    exact guard.accepts_of_failure subjectResult results h read failed
-  cases subjectResult with
-  | failure => exact accepts_subject_failure guard results
-  | success published =>
-      obtain rfl := subjectAgrees published rfl
-      have resultsEq : ∀ {x τ} (h : HasVar guard.schema x τ) (hx : x ∈ L.exprDeps guard.code),
-          results h hx = .success (get x τ (.there h) hx) := by
-        intro x τ h hx
-        cases resultEq : results h hx with
-        | failure => exact absurd ⟨_, _, h, hx, resultEq⟩ failedInput
-        | success value => rw [resultsAgree h hx value resultEq]
-      rw [guard.accepts_success published results get subjectEq resultsEq, valid]
 
 end GuardCode
 

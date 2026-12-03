@@ -27,26 +27,6 @@ open SourceProgram GameTheory.Math.Probability
 
 variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
 
-private theorem point_eq_of_terminal_readout :
-    {Γ : SourceCtx Player L} → {O : Finset VarId} →
-    (program : SourceProgram Player L Γ O) → (left right : ProtocolState program) →
-    (final : Config Player L program.terminalCtx) →
-    ProtocolState.readout program left = some final →
-    ProtocolState.readout program right = some final → left = right
-  | _, _, .ret _, _, _, _, leftRead, rightRead =>
-      Option.some.inj (leftRead.trans rightRead.symm)
-  | _, _, .sample _ _ _ next, left, right, final, leftRead, rightRead
-  | _, _, .commit _ _ _ _ next, left, right, final, leftRead, rightRead
-  | _, _, .reveal _ _ _ _ _ _ next, left, right, final, leftRead, rightRead => by
-      cases left with
-      | inl _ => cases leftRead
-      | inr left =>
-          cases right with
-          | inl _ => cases rightRead
-          | inr right =>
-              exact congrArg Sum.inr (point_eq_of_terminal_readout next left right final
-                leftRead rightRead)
-
 private theorem SourceResidual.terminal_owed_of_replay_prefix
     {setup : Setup (Player := Player) (L := L)}
     {profile : BehavioralProfile setup.program} {rank : Nat}
@@ -79,27 +59,6 @@ private theorem SourceResidual.terminal_owed_of_replay_prefix
   rw [lastResidual.decode, decodeConfig?_terminal setup.program ⟨final, terminal⟩] at read
   exact ⟨finalPoint, finalOwed, read⟩
 
-/-- Debt is the same at a replay prefix and any source point with matching own view
-and static metadata. The replay prefix's static metadata comes from its decoder. -/
-theorem owesFailure_of_sourcePrefix_observe_eq
-    {setup : Setup (Player := Player) (L := L)}
-    {rank : Nat}
-    {before : setup.informationGraph.Config}
-    (who : Player) (point other : ProtocolState setup.program)
-    (decoded : sourceServicePrefix? setup rank before = some point)
-    (otherStatic : ProtocolState.StaticAt setup.program [] (Revelations.initial setup.context)
-      other)
-    (same : ProtocolState.observe who setup.program other =
-      ProtocolState.observe who setup.program point)
-    (owed : ProtocolState.OwesFailure who setup.program other) :
-    ProtocolState.OwesFailure who setup.program point := by
-  have pointStatic := decodeSourcePrefix?_staticAt rank setup.program
-    (ContextRefs.initial setup.context (outputLayout setup.program)) []
-    (Revelations.initial setup.context) (outputRef setup.program) before.store
-    (decodeHistory setup.program before.history) before.defaults point decoded
-  exact (ProtocolState.owesFailure_iff_of_observe_eq who setup.program []
-    (Revelations.initial setup.context) other point otherStatic pointStatic same).mp owed
-
 /-- Debt at a genuine source replay prefix forces a failed reveal at completion. -/
 theorem SourceResidual.failedReveals_of_owesFailure_path
     {setup : Setup (Player := Player) (L := L)}
@@ -115,31 +74,6 @@ theorem SourceResidual.failedReveals_of_owesFailure_path
   obtain ⟨finalPoint, finalOwed, read⟩ :=
     residual.terminal_owed_of_replay_prefix path terminal who point decoded owed
   exact ProtocolState.failedReveals_pos_of_owesFailure who setup.program finalPoint finalOwed read
-
-/-- A matching terminal source trace turns source debt into an actual public default. -/
-theorem SourceResidual.defaulted_of_owesFailure_path
-    {setup : Setup (Player := Player) (L := L)}
-    {profile : BehavioralProfile setup.program} {rank : Nat}
-    {before final : setup.informationGraph.Config}
-    (residual : SourceResidual setup profile rank before)
-    (path : Relation.ReflTransGen EventGraph.Config.Step before final)
-    (terminal : final.cut.Terminal) (who : Player) (point : ProtocolState setup.program)
-    (decoded : sourceServicePrefix? setup rank before = some point)
-    (owed : ProtocolState.OwesFailure who setup.program point)
-    (initial : State L setup.context)
-    (history : (executionProtocol setup.program (CommitmentInterface.forfeiture setup.program)
-      (Config.initial initial)).History)
-    (historyRead : ProtocolState.readout setup.program history.state =
-      some (terminalConfig setup.program ⟨final, terminal⟩)) :
-    who ∈ final.defaulted := by
-  obtain ⟨finalPoint, finalOwed, read⟩ :=
-    residual.terminal_owed_of_replay_prefix path terminal who point decoded owed
-  have same := point_eq_of_terminal_readout setup.program finalPoint history.state
-    (terminalConfig setup.program ⟨final, terminal⟩) read historyRead
-  rw [same] at finalOwed
-  exact ProtocolState.defaulted_of_owesFailure_trace setup.program
-    (CommitmentInterface.forfeiture setup.program) (Config.initial initial) history.trace who
-    finalOwed historyRead
 
 section
 
@@ -220,7 +154,6 @@ theorem owesFailure_of_decoded_playerStore_eq {graph : EventGraph Player L} (who
       ← decodeViewPrefix?_playerStore who count program refs outputs right, same]
   exact (ProtocolState.owesFailure_iff_of_observe_eq who program registry revelations changed last
     changedStatic lastStatic viewEq).mp changedOwed
-
 
 /-- Source debt in a private prefix is irrevocable on every actual terminal path
 with matching own binding records. Foreign private values, omissions and scheduling

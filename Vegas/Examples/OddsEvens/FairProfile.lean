@@ -2,7 +2,8 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import Vegas.Examples.OddsEvens.Equilibrium
+public import GameTheory.Analysis.Protocol.SequentialExistence
+public import Vegas.Examples.OddsEvens.Setup
 public import GameTheory.Analysis.Protocol.BehavioralBayes
 public import GameTheory.Math.Probability.FiniteUniform
 
@@ -97,12 +98,6 @@ def bitProfile (law : Player → PMF Bool) : ∀ who, setup.intendedModel.Behavi
   fun who view => (law who).map (fun bit => intendedBitChoice bit who view)
 
 def uniformProfile := bitProfile (fun _ => uniformLaw Bool)
-
-theorem uniformProfile_map_val (who : Player) (view : setup.ProtocolView who) :
-    (uniformProfile who view).map Subtype.val =
-      (uniformLaw Bool).map (fun bit => intendedBitAction bit who view) := by
-  rw [uniformProfile, bitProfile, PMF.map_comp]
-  rfl
 
 theorem uniformProfile_fullSupport (who : Player) (view : setup.ProtocolView who)
     (choice : setup.intendedModel.Choice who view) :

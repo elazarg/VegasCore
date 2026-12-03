@@ -27,11 +27,4 @@ def transferAmount {Player : Type*} [DecidableEq Player]
     transferAmount (entry :: entries) who =
       (if entry.1 = who then entry.2 else 0) + transferAmount entries who := rfl
 
-/-- Appending transfer instructions adds their monetary effects. -/
-theorem transferAmount_append {Player : Type*} [DecidableEq Player]
-    (first second : List (Player × Int)) (who : Player) :
-    transferAmount (first ++ second) who =
-      transferAmount first who + transferAmount second who := by
-  simp only [transferAmount, List.map_append, List.sum_append]
-
 end GameTheory

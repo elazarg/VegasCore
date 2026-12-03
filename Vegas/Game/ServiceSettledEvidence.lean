@@ -31,7 +31,6 @@ open GameTheory.Math.Probability Interaction EventGraphRuntime EventGraph
 variable {Player : Type} [DecidableEq Player]
   {L : IExpr} [IExpr.ResultTypes L]
 
-
 section Facts
 
 variable (setup : Setup (Player := Player) (L := L))
@@ -156,17 +155,6 @@ theorem SettledFacts.receipt_published
       · subst same
         exact List.mem_cons.mpr (Or.inl head.1)
       · exact List.mem_cons_of_mem _ (ih inside)
-
-/-- Two emitted envelopes with one identifier are equal. -/
-theorem SettledFacts.emitted_unique
-    {execution : (serviceApplication setup deps duration leaks).Execution}
-    (facts : SettledFacts setup leaks execution)
-    {first second : Message Player (WitnessedPacket (serviceGraph setup deps))}
-    (firstEmitted : Emitted setup leaks execution first)
-    (secondEmitted : Emitted setup leaks execution second) (same : first.id = second.id) :
-    first = second := by
-  exact ((facts.unique.inputs first firstEmitted).inputs second secondEmitted
-    same.symm).symm
 
 /-- An emitted envelope's serial is below its author's next serial. -/
 theorem SettledFacts.emitted_serial
@@ -601,7 +589,5 @@ theorem settledFacts_history (serial : (serviceGraph setup deps).ActorSerial)
     (fun state _ => settledFacts_initial state) trace
 
 end Facts
-
-
 
 end Vegas

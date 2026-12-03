@@ -53,18 +53,6 @@ equilibrium-selection flags. -/
 abbrev CommitmentInterface {Γ : SourceCtx Player L} {O : Finset VarId}
     (program : SourceProgram Player L Γ O) := CommitSite program → CommitmentAdmission
 
-/-- A structural site has a source name for diagnostics. Looking up arbitrary
-strings is not part of the semantic admission interface. -/
-def CommitSite.name : {Γ : SourceCtx Player L} → {O : Finset VarId} →
-    (program : SourceProgram Player L Γ O) → CommitSite program → VarId
-  | _, _, .ret _, impossible => nomatch impossible
-  | _, _, .sample _ _ _ next, site => name next site
-  | _, _, .commit binding _ _ _ next, site =>
-      match site with
-      | none => binding
-      | some later => name next later
-  | _, _, .reveal _ _ _ _ _ _ next, site => name next site
-
 def CommitmentInterface.values {Γ : SourceCtx Player L} {O : Finset VarId}
     (program : SourceProgram Player L Γ O) : CommitmentInterface program := fun _ => .values
 

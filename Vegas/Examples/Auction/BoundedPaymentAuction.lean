@@ -142,27 +142,6 @@ instance (penalty : Int) : (setup penalty).FiniteInitialSupport where
     change (PMF.pure _).support.Finite
     simp
 
-theorem finiteBindingTypes (penalty : Int) : (program penalty).FiniteBindingTypes := by
-  exact ⟨inferInstance, inferInstance, trivial⟩
-
-/-- Every outcome, including failed and withheld publications, evaluates to
-exactly the semantic second-price settlement. -/
-theorem publicPayoffs_eq (penalty : Int) (outcome : PublicOutcome (program penalty)) :
-    (program penalty).publicPayoffs outcome =
-      [(.alice, cash penalty (outcome.values.get (.there .here)) (outcome.values.get .here) .alice),
-        (.bob, cash penalty (outcome.values.get (.there .here))
-          (outcome.values.get .here) .bob)] := by
-  change [(Player.alice, evalExpr _ outcome.values), (Player.bob, evalExpr _ outcome.values)] = _
-  rw [eval_cashExpr, eval_cashExpr]
-  rfl
-
-
-def result (penalty : Int) (alice bob : PublicationResult Bid) :
-    PublicOutcome (program penalty) :=
-  ⟨Env.cons bob (Env.cons alice (Env.empty simpleExpr.Val)),
-    ⟨[if bob.isFailure then some Player.bob else none,
-      if alice.isFailure then some Player.alice else none, none, none]⟩⟩
-
 def integerPublication : PublicationResult Bid → PublicationResult Int
   | .failure => .failure
   | .success value => .success value.val
@@ -181,44 +160,6 @@ def valuation (penalty : Int) (values : Player → ℝ)
       | .failure => values .bob
       | .success a => if a.val < b.val then values .bob else 0
 
-/-- The evaluated instructions agree with the ordinary real-valued economic
-settlement on every bounded report and failure outcome. -/
-theorem paymentSumUtility_eq_economic (penalty : Int) (values : Player → ℝ)
-    (outcome : PublicOutcome (program penalty)) (who : Player) :
-    (program penalty).paymentSumUtility (valuation penalty values) outcome who =
-      CommitRevealAuction.utility values (penalty : ℝ)
-        (CommitRevealAuction.result
-          (integerPublication (outcome.values.get (.there .here)))
-          (integerPublication (outcome.values.get .here))) who := by
-  rw [paymentSumUtility_eq]
-  unfold publicTransfers
-  rw [publicPayoffs_eq]
-  cases who <;>
-    cases aliceEq : (outcome.values.get (.there .here) : PublicationResult Bid) <;>
-    cases bobEq : (outcome.values.get .here : PublicationResult Bid) <;>
-    simp only [Env.get] at aliceEq bobEq
-  all_goals
-    simp [valuation, cash, integerPublication, CommitRevealAuction.utility,
-      CommitRevealAuction.result, transferAmount, Env.get, Env.cons, aliceEq, bobEq]
-  all_goals split_ifs <;> ring
-
-/-- The finite report alphabet supports the existing full-deviation compiler
-Nash equivalence for the program's evaluated instruction-payment sum. -/
-theorem compiled_nash_iff (penalty : Int) (values : Player → ℝ)
-    (scheduler : (setup penalty).informationGraph.PublicScheduler) (error : ℝ)
-    (profile : BehavioralProfile (program penalty)) :
-    IsεNash ((setup penalty).eventGame scheduler)
-        (fun outcome who =>
-          valuation penalty values ((setup penalty).eventPublicOutcome outcome) who +
-            (transferAmount (terminalPayouts (program penalty) outcome) who : ℝ)) error
-        (compileEventProfile (program penalty) profile) ↔
-      IsεNash (setup penalty).gameForm
-        ((program penalty).paymentSumUtility (valuation penalty values))
-        error profile :=
-  (setup penalty).eventGame_paymentSum_approximate_nash_iff (finiteBindingTypes penalty)
-    scheduler (valuation penalty values) error profile
-
-
 /-- Alice reports a bounded value and discloses it. -/
 def alicePolicy (penalty : Int) (report : Bid) :
     BehavioralPolicy Player.alice (program penalty) :=
@@ -234,68 +175,5 @@ def bobPolicy (penalty : Int) : BehavioralPolicy Player.bob (program penalty) :=
         (fun _ view _ => PMF.pure (match view.observation.cells.get .here with
           | .failure => false
           | .success report => decide (report = bid 5)), PUnit.unit))))
-
-def profile (penalty : Int) (report : Bid) : BehavioralProfile (program penalty)
-  | .alice => alicePolicy penalty report
-  | .bob => bobPolicy penalty
-
-theorem play_truthful (penalty : Int) :
-    (setup penalty).gameForm.play (profile penalty (bid 5)) =
-      PMF.pure (result penalty (.success (bid 5)) (.success (bid 4))) := by
-  simp only [Setup.gameForm, Setup.publicRun, Setup.run, setup, SourceProgram.run,
-    program, profile, alicePolicy, bobPolicy, runFrom, commitKernel, revealKernel,
-    afterCommit, afterReveal, PMF.pure_bind, Config.initial_defaulted,
-    Finset.notMem_empty, ↓reduceDIte]
-  rw [dite_eq_right (by decide), PMF.pure_bind]
-  rw [dite_eq_right (by decide), PMF.pure_bind]
-  rw [dite_eq_right (by decide), PMF.pure_bind, PMF.pure_map]
-  rfl
-
-theorem play_misreport (penalty : Int) :
-    (setup penalty).gameForm.play (profile penalty (bid 6)) =
-      PMF.pure (result penalty (.success (bid 6)) .failure) := by
-  simp only [Setup.gameForm, Setup.publicRun, Setup.run, setup, SourceProgram.run,
-    program, profile, alicePolicy, bobPolicy, runFrom, commitKernel, revealKernel,
-    afterCommit, afterReveal, PMF.pure_bind, Config.initial_defaulted,
-    Finset.notMem_empty, ↓reduceDIte]
-  rw [dite_eq_right (by decide), PMF.pure_bind]
-  rw [dite_eq_right (by decide), PMF.pure_bind]
-  rw [dite_eq_right (by decide), PMF.pure_bind, PMF.pure_map]
-  rfl
-
-theorem update_profile (penalty : Int) (before after : Bid) :
-    Profile.update (sig := (setup penalty).gameForm.sig) (profile penalty before)
-        Player.alice (alicePolicy penalty after) = profile penalty after := by
-  funext who
-  cases who <;> simp [profile, Profile.update]
-
-/-- Executing the transfers retains the same strict conditional-withholding
-counterexample: Alice's net utility increases from one to five. -/
-theorem profitable_misreport (penalty : Int) (values : Player → ℝ)
-    (valueAlice : values .alice = 5) :
-    expectedUtility ((program penalty).paymentSumUtility (valuation penalty values)) Player.alice
-        ((setup penalty).gameForm.play (profile penalty (bid 5))) <
-      expectedUtility ((program penalty).paymentSumUtility (valuation penalty values)) Player.alice
-        ((setup penalty).gameForm.play (profile penalty (bid 6))) := by
-  rw [play_truthful, play_misreport, expectedUtility_pure, expectedUtility_pure,
-    paymentSumUtility_eq_economic, paymentSumUtility_eq_economic]
-  norm_num [CommitRevealAuction.utility, CommitRevealAuction.result,
-    result, integerPublication, bid, Env.get, Env.cons, valueAlice]
-
-/-- The actual-payment bounded auction still does not make truthful disclosure
-dominant, for any integer withholding charge. All whole policies are legal
-comparators in this game form. -/
-theorem truthful_not_dominant (penalty : Int) (values : Player → ℝ)
-    (valueAlice : values .alice = 5) :
-    ¬ IsDominant (setup penalty).gameForm
-      (euPreference ((program penalty).paymentSumUtility (valuation penalty values)))
-      Player.alice (alicePolicy penalty (bid 5)) := by
-  intro dominant
-  have bound := dominant (alicePolicy penalty (bid 6)) (profile penalty (bid 5))
-  rw [update_profile, update_profile] at bound
-  have real := (euPreference_iff _ _ _ _
-    (by rw [play_truthful]; exact payoffIntegrable_pure _ _)
-    (by rw [play_misreport]; exact payoffIntegrable_pure _ _)).mp bound
-  exact (not_le_of_gt (profitable_misreport penalty values valueAlice)) real
 
 end Vegas.Examples.BoundedPaymentAuction

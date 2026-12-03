@@ -55,10 +55,6 @@ abbrev ObservationRule (Principal Payload : Type) :=
   Principal → ObservationContext Principal Payload →
     PMF (Finset (MessageId Principal))
 
-def ObservationRule.fromPending (read : Principal → List (Message Principal Payload) →
-    PMF (Finset (MessageId Principal))) : ObservationRule Principal Payload :=
-  fun who input => read who input.pending
-
 /-- An observation rule branches finitely: each observer and pending pool
 yields finitely many possible leaked sets. -/
 class ObservationRule.FiniteSupport (leaks : ObservationRule Principal Payload) : Prop where

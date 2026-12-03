@@ -175,17 +175,4 @@ theorem decodedState_history_of_stepClosed
           exact decodedHolds_transition closed (initialDistribution setup) horizon scheduler
             (some previous) (some control) joint (ih previous rfl) realized
 
-/-- A terminal cut is a prefix only of the full event count. -/
-theorem isPrefix_eventCount_of_terminal {cut : setup.informationGraph.order.Cut} {rank : Nat}
-    (ordered : cut.IsPrefix rank) (terminal : cut.Terminal) :
-    rank = setup.informationGraph.order.eventCount := by
-  apply le_antisymm ordered.1
-  by_contra short
-  push Not at short
-  have completed : (⟨rank, short⟩ : Fin setup.informationGraph.order.eventCount) ∈ cut.completed :=
-    by
-    rw [terminal]
-    exact Finset.mem_univ _
-  exact Nat.lt_irrefl _ ((ordered.2 _).mp completed)
-
 end Vegas

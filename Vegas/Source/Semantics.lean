@@ -112,7 +112,6 @@ theorem sourceObserve_congr (who : Player) (left right : State L Γ)
 
 end SourceObserve
 
-
 namespace SourceProgram
 variable {Player : Type} [DecidableEq Player] {L : IExpr} [resultTypes : IExpr.ResultTypes L]
 variable {Γ : SourceCtx Player L} {O : Finset VarId} {name x : VarId} {owner : Player}
@@ -291,26 +290,6 @@ def completedBy {published : VarId} (obligation : Obligation (Player := Player) 
     (obligation.weaken (x := published)).revealed
       (revelations.reveal (published := published) source)
 
-/-- An obligation accepts when every successful result among its subject and
-code-read inputs agrees with an assignment on which its code holds. -/
-theorem accepts_of_compatible (obligation : Obligation (Player := Player) (L := L) Γ)
-    (revelations : Revelations Γ) (state : State L Γ)
-    (subjectValue : L.Val obligation.payload)
-    (get : (x : VarId) → (σ : L.Ty) →
-      HasVar ((obligation.subject, obligation.payload) :: obligation.guard.schema) x σ →
-        x ∈ L.exprDeps obligation.guard.code → L.Val σ)
-    (subjectEq : ∀ hx, get obligation.subject obligation.payload .here hx = subjectValue)
-    (subjectAgrees : ∀ value,
-      (revelations obligation.source).result state = .success value → value = subjectValue)
-    (readsAgree : ∀ {x τ} (h : HasVar obligation.guard.schema x τ)
-      (hx : x ∈ L.exprDeps obligation.guard.code) (value : L.Val τ),
-        (obligation.guard.reads h).result revelations state = .success value →
-          value = get x τ (.there h) hx)
-    (valid : L.toBool (L.evalDeps obligation.guard.code get) = true) :
-    obligation.accepts revelations state = true :=
-  obligation.guard.accepts_of_compatible _ _ subjectValue get subjectEq subjectAgrees
-    readsAgree valid
-
 end Obligation
 
 abbrev Registry (Γ : SourceCtx Player L) := List (Obligation (Player := Player) (L := L) Γ)
@@ -445,11 +424,6 @@ variable {Γ : SourceCtx Player L} {O : Finset VarId} {name : VarId} {payload : 
 @[simp] theorem Config.initial_defaulted (state : State L Γ) :
     (Config.initial state).defaulted = (∅ : Finset Player) := rfl
 
-/-- Equality of any player's views entails equality of public default status. -/
-theorem Config.defaulted_eq_of_view_eq (who : Player) (left right : Config Player L Γ)
-    (same : left.view who = right.view who) : left.defaulted = right.defaulted :=
-  congrArg DecisionView.defaulted same
-
 @[simp] theorem sampleSuccessor_defaulted (sampleName : VarId) (config : Config Player L Γ)
     (value : L.Val payload) :
     (sampleSuccessor sampleName config value).defaulted = config.defaulted := rfl
@@ -479,20 +453,6 @@ theorem commitSuccessor_defaulted_of_omission {owner : Player} (bindingName : Va
     (guard : SourceGuard L Γ owner bindingName payload) (config : Config Player L Γ) :
     (commitSuccessor bindingName guard config none).defaulted = insert owner config.defaulted := by
   by_cases inactive : owner ∈ config.defaulted <;> simp_all [commitSuccessor, Config.defaulted]
-
-/-- The next binding of a defaulted owner fails under every requested action. -/
-theorem commitSuccessor_binding_of_defaulted {owner : Player} (bindingName : VarId)
-    (guard : SourceGuard L Γ owner bindingName payload) (config : Config Player L Γ)
-    (inactive : owner ∈ config.defaulted) (choice : Option (PublicationResult (L.Val payload))) :
-    (commitSuccessor bindingName guard config choice).state.get .here = .failure := by
-  simp [commitSuccessor, inactive]
-
-/-- Automatic completion records no action the owner did not choose. -/
-theorem commitSuccessor_history_of_defaulted {owner : Player} (bindingName : VarId)
-    (guard : SourceGuard L Γ owner bindingName payload) (config : Config Player L Γ)
-    (inactive : owner ∈ config.defaulted) (choice : Option (PublicationResult (L.Val payload))) :
-    (commitSuccessor bindingName guard config choice).history = config.history := by
-  simp [commitSuccessor, inactive]
 
 /-- Every publication preserves prior defaults, independently of the guard verdict. -/
 theorem revealSuccessor_defaulted_mono {owner : Player} (published : VarId)
@@ -528,25 +488,11 @@ theorem revealSuccessor_result_of_withholding {owner : Player} (published : VarI
     (revealSuccessor published source config false).state.get .here = .failure := by
   simp [revealSuccessor]
 
-/-- Withholding publicly defaults its owner. -/
-theorem revealSuccessor_defaulted_of_withholding {owner : Player} (published : VarId)
-    (source : HasVar Γ name (.commitment owner payload)) (config : Config Player L Γ) :
-    (revealSuccessor published source config false).defaulted = insert owner config.defaulted :=
-  revealSuccessor_defaulted_of_failure published source config false
-    (revealSuccessor_result_of_withholding published source config)
-
 /-- A defaulted owner's publication fails under every requested action. -/
 theorem revealSuccessor_result_of_defaulted {owner : Player} (published : VarId)
     (source : HasVar Γ name (.commitment owner payload)) (config : Config Player L Γ)
     (inactive : owner ∈ config.defaulted) (disclose : Bool) :
     (revealSuccessor published source config disclose).state.get .here = .failure := by
-  simp [revealSuccessor, inactive]
-
-/-- Automatic publication records no strategic action. -/
-theorem revealSuccessor_history_of_defaulted {owner : Player} (published : VarId)
-    (source : HasVar Γ name (.commitment owner payload)) (config : Config Player L Γ)
-    (inactive : owner ∈ config.defaulted) (disclose : Bool) :
-    (revealSuccessor published source config disclose).history = config.history := by
   simp [revealSuccessor, inactive]
 
 /-- A defaulted owner's publication still resolves the outstanding binding. -/
@@ -600,33 +546,6 @@ theorem runFrom_reveal {published : VarId} {owner : Player}
             (revealSuccessor published source config disclose) := rfl
 
 end Successors
-
-/-- Every supported source continuation preserves all public defaults. -/
-theorem runFrom_defaulted_mono : {Γ : SourceCtx Player L} → {O : Finset VarId} →
-    (program : SourceProgram Player L Γ O) → (profile : BehavioralProfile program) →
-    (config : Config Player L Γ) → ∀ final ∈ (runFrom program profile config).support,
-      config.defaulted ⊆ final.defaulted
-  | _, _, .ret _, _, config, final, reached => by
-      have same := (PMF.mem_support_pure_iff _ _).mp reached
-      subst final
-      exact Finset.Subset.refl config.defaulted
-  | _, _, .sample name _ law next, profile, config, final, reached => by
-      simp only [runFrom, PMF.support_bind, Set.mem_iUnion] at reached
-      obtain ⟨value, _, reached⟩ := reached
-      exact runFrom_defaulted_mono next (afterSample profile)
-        (sampleSuccessor name config value) final reached
-  | _, _, .commit name _ _ guard next, profile, config, final, reached => by
-      simp only [runFrom, PMF.support_bind, Set.mem_iUnion] at reached
-      obtain ⟨choice, _, reached⟩ := reached
-      exact (commitSuccessor_defaulted_mono name guard config choice).trans
-        (runFrom_defaulted_mono next (afterCommit profile)
-          (commitSuccessor name guard config choice) final reached)
-  | _, _, .reveal published _ _ _ source _ next, profile, config, final, reached => by
-      simp only [runFrom, PMF.support_bind, Set.mem_iUnion] at reached
-      obtain ⟨disclose, _, reached⟩ := reached
-      exact (revealSuccessor_defaulted_mono published source config disclose).trans
-        (runFrom_defaulted_mono next (afterReveal profile)
-          (revealSuccessor published source config disclose) final reached)
 
 section Steps
 

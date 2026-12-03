@@ -172,16 +172,6 @@ structure ReadyIndependent (profile : graph.BehavioralProfile) : Prop where
   congr : ∀ {left right : graph.Config}, runKey left = runKey right →
     ∀ event, actionDistribution profile left event = actionDistribution profile right event
 
-/-- Ready independence entails actor-local uniqueness on every cut. -/
-theorem ReadyIndependent.actorSerial {graph : Vegas.EventGraph Player L}
-    {profile : graph.BehavioralProfile} (independent : graph.ReadyIndependent profile) :
-    graph.ActorSerial := by
-  intro event cut other who ready otherReady actor otherActor
-  obtain ⟨config, same⟩ := Config.cut_surjective graph cut
-  subst same
-  by_contra different
-  exact independent.actorsDiffer config ready otherReady (Ne.symm different) who actor otherActor
-
 /-- Observation-independent event laws are ready independent under actor-local seriality.
 Binding omissions remain possible; only another actor can complete a simultaneous ready event. -/
 theorem ActorSerial.readyIndependent_of_eventDistributions (serial : graph.ActorSerial)
@@ -514,58 +504,5 @@ open GameTheory.Math.Probability
 
 variable {Player : Type} [DecidableEq Player]
   {L : IExpr} [IExpr.ResultTypes L] {graph : Vegas.EventGraph Player L}
-
-theorem ReadyIndependent.actionDistribution_path_of_unfinished
-    {profile : graph.BehavioralProfile} (independent : ReadyIndependent profile)
-    {before after : graph.Config} {event : graph.EventId}
-    (path : Relation.ReflTransGen Config.Step before after)
-    (ready : before.cut.Ready event) (unfinished : event ∉ after.cut.completed) :
-    actionDistribution profile after event = actionDistribution profile before event := by
-  revert ready
-  induction path using Relation.ReflTransGen.head_induction_on with
-  | refl => intro _; rfl
-  | @head before middle moved rest ih =>
-      intro ready
-      have middlePending : event ∉ middle.cut.completed :=
-        fun completed => unfinished (Config.Step.path_completed_mono rest completed)
-      have middleReady := Config.Step.path_ready_of_not_completed (.single moved) ready
-        middlePending
-      refine (ih middleReady).trans ?_
-      obtain ⟨other, otherReady, action, supported⟩ := moved
-      have different : other ≠ event := by
-        intro same
-        subst other
-        apply middlePending
-        rw [before.step_cut event otherReady action middle supported]
-        exact Finset.mem_insert_self _ _
-      rw [Config.step, PMF.mem_support_map_iff] at supported
-      obtain ⟨value, _, rfl⟩ := supported
-      exact independent.stable before ready otherReady different action value
-
-
-/-- A supported step, and hence a finite path, lifts across equal graph keys. -/
-theorem Config.Step.exists_of_runKey_eq {before after other : graph.Config}
-    (step : Config.Step before after) (same : runKey before = runKey other) :
-    ∃ next : graph.Config, Config.Step other next ∧ runKey after = runKey next := by
-  obtain ⟨event, ready, action, supported⟩ := step
-  have cut : before.cut = other.cut := congrArg Prod.fst same
-  have otherReady : other.cut.Ready event := by rw [← cut]; exact ready
-  have mapped : runKey after ∈ ((before.step event ready action).map runKey).support :=
-    (PMF.mem_support_map_iff _ _ _).mpr ⟨after, supported, rfl⟩
-  rw [step_map_runKey_congr same event ready otherReady action] at mapped
-  obtain ⟨next, reached, key⟩ := (PMF.mem_support_map_iff _ _ _).mp mapped
-  exact ⟨next, ⟨event, otherReady, action, reached⟩, key.symm⟩
-
-theorem Config.Step.path_exists_of_runKey_eq {before after other : graph.Config}
-    (path : Relation.ReflTransGen Config.Step before after)
-    (same : runKey before = runKey other) :
-    ∃ next : graph.Config, Relation.ReflTransGen Config.Step other next ∧
-      runKey after = runKey next := by
-  induction path generalizing other with
-  | refl => exact ⟨other, .refl, same⟩
-  | tail path step ih =>
-      obtain ⟨current, currentPath, currentKey⟩ := ih same
-      obtain ⟨next, nextStep, nextKey⟩ := step.exists_of_runKey_eq currentKey
-      exact ⟨next, currentPath.tail nextStep, nextKey⟩
 
 end Vegas.EventGraph

@@ -364,9 +364,6 @@ private theorem publication_surviving_endpoint_boundary
         (firstTurnTiming setup turns deps) (effectiveOpening reference)) focal deviation)
       finish final ∧ final.environmentRecall.length ≤ horizon ∧
       runKey final.application.config = runKey donor := by
-  let app := serviceApplication setup deps duration leaks
-  let players := Function.update (turnPolicy (serviceTimeouts setup deps duration) leaks bound turns
-    (firstTurnTiming setup turns deps) (effectiveOpening reference)) focal deviation
   obtain ⟨_finalClear, key⟩ := publication_surviving_endpoint_key scheduler bound relaxed contract
     timely profile reference independent opens focal deviation run origin boundary donor ordered
     law potential final reached survived
@@ -374,8 +371,6 @@ private theorem publication_surviving_endpoint_boundary
     have cuts : final.application.config.cut = donor.cut := congrArg Prod.fst key
     rw [cuts]
     exact ordered
-  obtain ⟨finalSupport, finalBound⟩ := runUntilHorizon_bounded boundary.supported boundary.bounded
-    reached
   have originLaw : outcomeDistribution profile Config.defaulted origin.application.config =
     PMF.pure ∅ :=
     (outcomeDistribution_eq_of_canonicalDistribution_eq Config.defaulted
@@ -389,12 +384,12 @@ private theorem publication_surviving_endpoint_boundary
       boundary.later event (by have := run.nonempty; omega) completed
     rw [originClear] at inactive
     simp at inactive
-  have untouched := blockRun_untouched (run.shaped relaxed) scheduler players
-    (fun current => BlockDone finish current.application.config) (fun _ done => done)
-    (horizon - origin.environmentRecall.length) origin final originInside
+  obtain ⟨finalBoundary, finalBound⟩ := CompletionBoundary.of_stopped_block
+    (run.shaped relaxed) (fun _ done => done) boundary.supported boundary.bounded originInside
     (fun event later => boundary.seen.untouched
-      (show ¬ event.val < start by have := run.nonempty; omega)) reached
-  exact ⟨⟨finalSupport, finalOrdered, untouched⟩, finalBound, key⟩
+      (show ¬ event.val < start by have := run.nonempty; omega)) reached finalOrdered
+  exact ⟨finalBoundary, finalBound, key⟩
+
 
 private theorem publication_surviving_phase_posterior
     {Seed Source View Next NextView : Type} {horizon turns : Nat}
@@ -632,11 +627,8 @@ private theorem native_block_expected_comparison
         utility range focal config) (payoffIntegrable_constant _ _) (sourceIntegral _)
     simpa only [expect_constant] using compare
   have stagedSupport (entry : Seed × app.Execution) (member : entry ∈ staged.support) :
-      entry.1 ∈ prior.support ∧ entry.2 ∈ (phase entry.1).support := by
-    obtain ⟨seed, selected, present⟩ := (PMF.mem_support_bind_iff _ _ _).mp member
-    obtain ⟨final, reached, same⟩ := (PMF.mem_support_map_iff _ _ _).mp present
-    cases same
-    exact ⟨selected, reached⟩
+      entry.1 ∈ prior.support ∧ entry.2 ∈ (phase entry.1).support :=
+    (mem_support_bindPairLaw prior phase entry).mp member
   have compare : expect staged nativeValue ≤ expect staged (sourceValue tailPolicy) := by
     apply expect_fiberwise_le staged good nativeValue (sourceValue tailPolicy)
       (payoffIntegrable_of_bounded staged _ nativeValueBound)

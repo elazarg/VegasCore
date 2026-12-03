@@ -92,30 +92,4 @@ def specification : ∀ bit : Bool, ClientSpec (component bit) timeouts leaks bo
   fun bit => certificate bit (signal_supported bit)
     (.independent (fun _ => ()) (conditioned_independent bit) (conditioned_observable bit))
 
-abbrev compiled (intended : setup.intendedModel.BehavioralAssessment)
-    (equilibrium : setup.IntendedSequentialEquilibrium (fun _ => ()) utility intended) :=
-  Setup.compileComponent (setup := setup) (bounds := bounds) (timeouts := timeouts)
-    (leaks := leaks) (scheduler := scheduler) (horizon := horizon) (parameter := fun _ => ())
-    (utility := utility) (exit := fun _ => 0) signal signal_supported informationFiber_component
-    specification
-    intended equilibrium
-
-/-- A periodically scheduled ledger realizes every intended sequential equilibrium's
-configuration and payoff law in the correlated-bit game through locally selected clients. -/
-theorem clients_outcomeDistribution (intended : setup.intendedModel.BehavioralAssessment)
-    (equilibrium : setup.IntendedSequentialEquilibrium (fun _ => ()) utility intended) :
-    (app.finish (Vegas.initialDistribution setup) horizon scheduler
-        (Setup.signalClients (setup := setup) (timeouts := timeouts) (leaks := leaks) ledgerBit
-          (fun key => (compiled intended equilibrium key).clients))
-        none).bind (specification false).observation =
-      (setup.intendedModel.runBehavioral intended.strategy (instructionCount program + 1)).map
-        (intendedReadoutExclusion setup (fun _ => ()) utility (fun _ => 0)) :=
-  Setup.compileComponent_outcomeDistribution (setup := setup) (bounds := bounds)
-    (timeouts := timeouts)
-    (leaks := leaks) (scheduler := scheduler) (horizon := horizon) (parameter := fun _ => ())
-    (utility := utility) (exit := fun _ => 0) signal signal_supported informationFiber_component
-    specification intended equilibrium ledgerBit ledgerBit_observe wellFormed
-    (specification false).observation (fun key => Setup.conditionInitial_observation_eq
-      (setup := setup) (signal := signal) (specification key) (specification false) rfl rfl)
-
 end Vegas.Examples.CorrelatedInitialBits.Service

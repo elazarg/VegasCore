@@ -76,34 +76,4 @@ theorem physicalPrefix_policyStep_of_focal_or_chance
       exact before.step_eq_of_defaulted event ready focal owned inactive chosen _
     · simp only [dite_eq_right inactive, Function.update_self, policy, dite_eq_left]
 
-/-- If all strategic events belong to the deviating player, every raw ledger
-policy is realized by one graph behavioral policy at every rank and at the
-terminal configuration. Public samples, repeated decisions, arbitrary input
-laws, timing policies, and observations are allowed. -/
-theorem singleOwner_deviation_config_distribution
-    (scheduler : (app).Scheduler) (bound : (G).EventId → Nat) (turns : Nat)
-    (timing : EventGraphRuntime.TurnTiming G turns) (reference : (G).BehavioralProfile)
-    (focal : Player) (deviation : (app).Policy) (inputs : PMF (G).Inputs) (horizon : Nat)
-    (completes : CompletesPlay timeouts leaks (inputs.map State.initial) horizon scheduler)
-    (events : ∀ event, (G).actor? event = none ∨ (G).actor? event = some focal) :
-    let players := Function.update (turnPolicy timeouts leaks bound turns timing reference)
-      focal deviation
-    let boundary := physicalPrefix timeouts leaks scheduler players inputs horizon
-    ∃ policy : (G).BehavioralPolicy focal,
-      (∀ rank, rank ≤ (G).order.eventCount →
-        (boundary rank).map (fun execution => Config.rankPrefix rank execution.application.config) =
-          inputs.bind fun seed => (G).runPlan
-            ((G).policyPlan (Function.update reference focal policy) (G).canonicalScheduler)
-            rank (Config.initial seed)) ∧
-      ((app).roundsFrom (inputs.map State.initial) scheduler players horizon).map
-        (fun final => final.application.config) =
-        inputs.bind ((G).runPolicies (G).canonicalScheduler
-          (Function.update reference focal policy))
-    := by
-  intro players boundary
-  apply physicalPrefix_policy_of_steps scheduler players inputs horizon reference focal completes
-  intro event
-  exact physicalPrefix_policyStep_of_focal_or_chance timeouts leaks scheduler bound turns
-    timing reference focal deviation inputs horizon completes event (events event)
-
 end Vegas.EventGraphRuntime

@@ -19,96 +19,140 @@ local notation "leakRule" => OddsEvensService.leaks
 local notation "limits" => OddsEvensService.timeouts
 local notation "startLaw" => OddsEvensService.initial
 
-private def initialState : EventGraphRuntime.State compiled :=
+/-- The initial application of the two-binding service. -/
+def startingApplication : EventGraphRuntime.State compiled :=
   State.initial (setup.eventInputs (Env.empty (CellVal simpleExpr)))
 
-private theorem startLaw_eq : startLaw = PMF.pure initialState := by
+private theorem startLaw_eq : startLaw = PMF.pure startingApplication := by
   change (PMF.pure _).map _ = _
   rw [PMF.pure_map]
   rfl
 
-private theorem initial_quiescent (clock : Nat) (event : compiled.EventId) :
-    ¬ ({initialState with clock := clock} : EventGraphRuntime.State compiled).AutomaticReady
-      event := by
+/-- Record a scheduler action at its actual pre-command view. -/
+def recordCommand (execution : app.Execution) (command : app.Command) : app.Execution :=
+  { execution with environmentRecall := execution.environmentRecall ++
+    [⟨execution.observeEnvironment app, command⟩] }
+
+theorem recordCommand_length (execution : app.Execution) (command : app.Command) :
+    (recordCommand execution command).environmentRecall.length =
+      execution.environmentRecall.length + 1 := by
+  simp [recordCommand]
+
+theorem scheduled_environment_round (execution : app.Execution)
+    (players : Player → app.Policy) (command : EnvironmentCommand compiled)
+    (state : EventGraphRuntime.State compiled)
+    (selected : schedule execution.environmentRecall (execution.observeEnvironment app) =
+      PMF.pure (.application command))
+    (result : app.environment execution.application command = PMF.pure state) :
+    app.round schedule players execution =
+      PMF.pure {recordCommand execution (.application command) with application := state} := by
+  simp only [ReactiveApplication.round, selected, PMF.pure_bind, ReactiveApplication.dispatch,
+    ReactiveApplication.Execution.environmentStep, result, PMF.pure_map,
+    ReactiveApplication.Command.actor?, ReactiveApplication.resume]
+  rfl
+
+theorem scheduled_wait_round (execution : app.Execution) (players : Player → app.Policy)
+    (selected : schedule execution.environmentRecall (execution.observeEnvironment app) =
+      PMF.pure .wait) :
+    app.round schedule players execution = PMF.pure (recordCommand execution .wait) := by
+  simp only [ReactiveApplication.round, selected, ReactiveApplication.dispatch,
+    ReactiveApplication.Execution.environmentStep, PMF.pure_map, PMF.pure_bind,
+    ReactiveApplication.Command.actor?, ReactiveApplication.resume]
+  rfl
+
+theorem no_automatic_ready (state : EventGraphRuntime.State compiled)
+    (alive : state.config.defaulted = ∅) (event : compiled.EventId) :
+    ¬ state.AutomaticReady event := by
   intro automatic
   obtain ⟨_, _, defaulted⟩ := automatic.owned
-  change _ ∈ (∅ : Finset Player) at defaulted
+  rw [alive] at defaulted
   exact Finset.notMem_empty _ defaulted
 
-private theorem initial_ready : initialState.config.cut.Ready (eventId 0) := by decide
+/-- Before the first possible deadline, expiry is idle when no owner has defaulted. -/
+theorem early_expiry (state : EventGraphRuntime.State compiled)
+    (alive : state.config.defaulted = ∅) (clock : state.clock < 6) (event : compiled.EventId) :
+    app.environment state (.expire event) = PMF.pure state := by
+  change (environmentStep limits state (.expire event)).map State.drain = _
+  have unchanged : environmentStep limits state (.expire event) = PMF.pure state := by
+    by_cases ready : state.config.cut.Ready event
+    · cases entered : state.activatedAt event with
+      | none => exact environmentStep_expire_of_not_activated limits state event ready entered
+      | some current =>
+        apply environmentStep_expire_of_not_due limits state event ready current entered
+        change ¬ 6 ≤ state.clock - current
+        omega
+    · exact environmentStep_expire_of_not_ready limits state event ready
+  rw [unchanged, PMF.pure_map, state.drain_eq_of_clear (no_automatic_ready state alive)]
 
 private theorem initial_not_ready (event : compiled.EventId) (different : event ≠ eventId 0) :
-    ¬ initialState.config.cut.Ready event := by
+    ¬ startingApplication.config.cut.Ready event := by
   change Fin 4 at event
   fin_cases event
   · exact (different rfl).elim
   all_goals decide
 
-private theorem initial_expire (event : compiled.EventId) :
-    app.environment initialState (.expire event) = PMF.pure initialState := by
-  change (environmentStep limits initialState (.expire event)).map State.drain = _
-  have clear : ∀ query, ¬ initialState.AutomaticReady query := initial_quiescent 0
-  by_cases zero : event = eventId 0
-  · subst event
-    rw [environmentStep_expire_of_not_due limits initialState _ initial_ready 0
-      (by rfl) (by decide), PMF.pure_map, initialState.drain_eq_of_clear clear]
-  · rw [environmentStep_expire_of_not_ready limits initialState _ (initial_not_ready event zero),
-      PMF.pure_map, initialState.drain_eq_of_clear clear]
+local notation "commandAt" => PeriodicService.command compiled (Equiv.refl Bool) leakRule
 
-private theorem initial_tick :
-    app.environment initialState .advanceClock = PMF.pure {initialState with clock := 1} := by
-  exact reactiveApplication_tick_eq_pure limits leakRule initialState (initial_quiescent 0)
+/-- Two calendar cycles leave both the slot and the parity of the cycle unchanged. -/
+theorem command_two_cycles_later (view : app.EnvironmentView) (cursor : Nat) :
+    commandAt (cursor + 142) view = commandAt cursor view := by
+  have slot : (cursor + 142) % PeriodicService.width = cursor % PeriodicService.width := by
+    change (cursor + 142) % 71 = cursor % 71
+    omega
+  have parity : (cursor + 142) / PeriodicService.width % 2 =
+      cursor / PeriodicService.width % 2 := by
+    change (cursor + 142) / 71 % 2 = cursor / 71 % 2
+    have cycles : (cursor + 142) / 71 = cursor / 71 + 2 := by omega
+    rw [cycles]
+    omega
+  simp only [PeriodicService.command, PeriodicService.calendarCommand, slot, parity]
 
-private theorem initial_commands (execution : app.Execution) (cursor : Nat)
-    (cursorEq : execution.environmentRecall.length = cursor)
-    (pending : execution.network.pending = []) (bound : cursor < 135) :
-    ∃ command, schedule execution.environmentRecall (execution.observeEnvironment app) =
-      PMF.pure command ∧
-      ((command = .wait ∧ cursor ≠ 70) ∨
-        (∃ event, command = .application (.expire event) ∧ cursor < 70) ∨
-        (command = .application .advanceClock ∧ cursor = 70)) := by
-  let view := execution.observeEnvironment app
-  unfold OddsEvensService.scheduler PeriodicService.scheduler
-  rw [cursorEq]
-  have wait : app.pendingHeadCommand view = .wait := by
-    simp [view, ReactiveApplication.pendingHeadCommand,
-      ReactiveApplication.Execution.observeEnvironment, MessageNetwork.publicView, pending]
+/-- Before the first owner callback, an empty queue leaves only waits, expiry
+checks, and a single clock advance. This also describes later quiet intervals
+at the same slots of an even cycle. -/
+theorem quiet_calendar_commands (view : app.EnvironmentView) (cursor : Nat)
+    (wait : app.pendingHeadCommand view = .wait) (bound : cursor < 135) :
+    (commandAt cursor view = .wait ∧ cursor ≠ 70) ∨
+      (∃ event, commandAt cursor view = .application (.expire event) ∧ cursor < 70) ∨
+      (commandAt cursor view = .application .advanceClock ∧ cursor = 70) := by
   by_cases beforeQueue : cursor < 64
-  · refine ⟨.wait, ?_, Or.inl ⟨rfl, by omega⟩⟩
-    congr 1
+  · refine Or.inl ⟨?_, by omega⟩
     have selected := PeriodicService.processing_command (graph := compiled)
       (roster := Equiv.refl Bool) (leaks := leakRule) 0 cursor view beforeQueue
     simp only [Nat.zero_mul, Nat.zero_add] at selected
-    change PeriodicService.command compiled (Equiv.refl Bool) leakRule cursor view =
-      app.pendingHeadCommand view at selected
+    change commandAt cursor view = app.pendingHeadCommand view at selected
     exact selected.trans wait
   by_cases firstCycle : cursor < 71
   · interval_cases cursor
-    · exact ⟨.wait, rfl, Or.inl ⟨rfl, by decide⟩⟩
-    · exact ⟨.wait, rfl, Or.inl ⟨rfl, by decide⟩⟩
-    · exact ⟨_, rfl, Or.inr (Or.inl ⟨eventId 0, rfl, by decide⟩)⟩
-    · exact ⟨_, rfl, Or.inr (Or.inl ⟨eventId 1, rfl, by decide⟩)⟩
-    · exact ⟨_, rfl, Or.inr (Or.inl ⟨eventId 2, rfl, by decide⟩)⟩
-    · exact ⟨_, rfl, Or.inr (Or.inl ⟨eventId 3, rfl, by decide⟩)⟩
-    · exact ⟨_, rfl, Or.inr (Or.inr ⟨rfl, rfl⟩)⟩
-  · refine ⟨.wait, ?_, Or.inl ⟨rfl, by omega⟩⟩
-    congr 1
+    · exact Or.inl ⟨rfl, by decide⟩
+    · exact Or.inl ⟨rfl, by decide⟩
+    · exact Or.inr (Or.inl ⟨eventId 0, rfl, by decide⟩)
+    · exact Or.inr (Or.inl ⟨eventId 1, rfl, by decide⟩)
+    · exact Or.inr (Or.inl ⟨eventId 2, rfl, by decide⟩)
+    · exact Or.inr (Or.inl ⟨eventId 3, rfl, by decide⟩)
+    · exact Or.inr (Or.inr ⟨rfl, rfl⟩)
+  · refine Or.inl ⟨?_, by omega⟩
     have within : cursor - 71 < 64 := by omega
     have selected := PeriodicService.processing_command (graph := compiled)
       (roster := Equiv.refl Bool) (leaks := leakRule) 1 (cursor - 71) view within
-    change PeriodicService.command compiled (Equiv.refl Bool) leakRule
-      (71 + (cursor - 71)) view = app.pendingHeadCommand view at selected
+    change commandAt (71 + (cursor - 71)) view = app.pendingHeadCommand view at selected
     rwa [show 71 + (cursor - 71) = cursor by omega, wait] at selected
+
+theorem wait_of_empty_queue (execution : app.Execution) (pending : execution.network.pending = []) :
+    app.pendingHeadCommand (execution.observeEnvironment app) = .wait := by
+  simp [ReactiveApplication.pendingHeadCommand,
+    ReactiveApplication.Execution.observeEnvironment, MessageNetwork.publicView, pending]
 
 private theorem idle_prefix (cursor : Nat) (bound : cursor ≤ 135) :
     ∃ execution,
       (∀ players, app.roundsFrom startLaw schedule players cursor = PMF.pure execution) ∧
       execution.environmentRecall.length = cursor ∧
-      execution.application = {initialState with clock := if 70 < cursor then 1 else 0} ∧
+      execution.application = {startingApplication with clock := if 70 < cursor then 1 else 0} ∧
       execution.network = .empty ∧ execution.receipts = [] ∧ ∀ who, execution.logs who = [] := by
   induction cursor with
   | zero =>
-    refine ⟨ReactiveApplication.Execution.initial app initialState, ?_, rfl, rfl, rfl, rfl, ?_⟩
+    refine ⟨ReactiveApplication.Execution.initial app startingApplication, ?_,
+      rfl, rfl, rfl, rfl, ?_⟩
     · intro players
       simp only [ReactiveApplication.roundsFrom, startLaw_eq, PMF.pure_bind,
         ReactiveApplication.runRounds]
@@ -116,48 +160,58 @@ private theorem idle_prefix (cursor : Nat) (bound : cursor ≤ 135) :
       rfl
   | succ cursor ih =>
     obtain ⟨execution, law, length, state, network, receipts, logs⟩ := ih (by omega)
-    obtain ⟨command, selected, shape⟩ := initial_commands execution cursor length
-      (by rw [network]; rfl) (by omega)
-    let record := execution.environmentRecall ++ [⟨execution.observeEnvironment app, command⟩]
-    let next := {execution with
-      application := {initialState with clock := if 70 < cursor + 1 then 1 else 0}
-      environmentRecall := record}
-    refine ⟨next, ?_, ?_, rfl, network, receipts, logs⟩
-    swap
-    · simp [next, record, length]
-    intro players
-    rw [ReactiveApplication.roundsFrom_succ, law players, PMF.pure_bind,
-      ReactiveApplication.round, selected, PMF.pure_bind]
-    rcases shape with ⟨rfl, beforeTick⟩ | ⟨event, rfl, expiry⟩ | ⟨rfl, rfl⟩
-    · have clock : (70 < cursor + 1) = (70 < cursor) := by
-        apply propext
-        omega
-      simp only [ReactiveApplication.dispatch, ReactiveApplication.Execution.environmentStep,
-        PMF.pure_map, ReactiveApplication.Command.actor?, PMF.pure_bind,
-        ReactiveApplication.resume]
-      change PMF.pure {execution with environmentRecall := record} = PMF.pure next
-      have applicationEq : ({initialState with clock := if 70 < cursor + 1 then 1 else 0} :
-          EventGraphRuntime.State compiled) = execution.application := by
-        simp only [clock, ← state]
-      exact congrArg PMF.pure (congrArg
-        (fun application => {execution with application, environmentRecall := record})
-        applicationEq.symm)
-    · have before : execution.application = initialState := by
+    let view := execution.observeEnvironment app
+    have commandLaw :
+        schedule execution.environmentRecall view = PMF.pure (commandAt cursor view) := by
+      rw [OddsEvensService.scheduler, PeriodicService.scheduler, length]
+    obtain ⟨selected, beforeTick⟩ | ⟨event, selected, expiry⟩ | ⟨selected, rfl⟩ :=
+      quiet_calendar_commands view cursor (wait_of_empty_queue execution (by rw [network]; rfl))
+        (by omega)
+    all_goals
+      have selectedLaw := commandLaw.trans (congrArg PMF.pure selected)
+    · refine ⟨recordCommand execution .wait, ?_, ?_, ?_, network, receipts, logs⟩
+      · intro players
+        rw [ReactiveApplication.roundsFrom_succ, law players, PMF.pure_bind,
+          scheduled_wait_round _ _ selectedLaw]
+      · rw [recordCommand_length, length]
+      · have clock : (if 70 < cursor then (1 : Nat) else 0) =
+            (if 70 < cursor + 1 then 1 else 0) := by
+          by_cases advanced : 70 < cursor
+          · simp only [ite_eq_left advanced, ite_eq_left (show 70 < cursor + 1 by omega)]
+          · simp only [ite_eq_right advanced, ite_eq_right (show ¬ 70 < cursor + 1 by omega)]
+        exact state.trans (congrArg (fun t => {startingApplication with clock := t}) clock)
+    · have before : execution.application = startingApplication := by
         rw [state, ite_eq_right (by omega : ¬ 70 < cursor)]
         rfl
-      simp only [ReactiveApplication.dispatch, ReactiveApplication.Execution.environmentStep,
-        ReactiveApplication.Command.actor?, ReactiveApplication.resume, before, initial_expire,
-        PMF.pure_bind, PMF.pure_map]
-      congr 1
-      simp only [next, record, ite_eq_right (by omega : ¬ 70 < cursor + 1)]
-      rfl
-    · have before : execution.application = initialState := by
+      have unchanged : app.environment execution.application (.expire event) =
+          PMF.pure execution.application := by
+        rw [before]
+        exact early_expiry _ rfl (by decide) _
+      refine ⟨recordCommand execution (.application (.expire event)), ?_, ?_, ?_,
+        network, receipts, logs⟩
+      · intro players
+        rw [ReactiveApplication.roundsFrom_succ, law players, PMF.pure_bind,
+          scheduled_environment_round _ _ _ _ selectedLaw unchanged]
+        rfl
+      · rw [recordCommand_length, length]
+      · change execution.application = _
+        rw [before, ite_eq_right (by omega : ¬ 70 < cursor + 1)]
+        rfl
+    · have before : execution.application = startingApplication := by
         rw [state, ite_eq_right (by decide : ¬ 70 < 70)]
         rfl
-      simp only [ReactiveApplication.dispatch, ReactiveApplication.Execution.environmentStep,
-        ReactiveApplication.Command.actor?, ReactiveApplication.resume, before, initial_tick,
-        PMF.pure_bind, PMF.pure_map]
-      rfl
+      have changed : app.environment execution.application .advanceClock =
+          PMF.pure {startingApplication with clock := 1} := by
+        rw [before]
+        exact reactiveApplication_tick_eq_pure limits leakRule startingApplication
+          (no_automatic_ready _ rfl)
+      refine ⟨{recordCommand execution (.application .advanceClock) with
+        application := {startingApplication with clock := 1}}, ?_, ?_, rfl,
+        network, receipts, logs⟩
+      · intro players
+        rw [ReactiveApplication.roundsFrom_succ, law players, PMF.pure_bind,
+          scheduled_environment_round _ _ _ _ selectedLaw changed]
+      · exact (recordCommand_length _ _).trans (congrArg (· + 1) length)
 
 /-- The periodic scheduler's first callback submits Even's commitment with
 the fair bit law and an empty preceding response recall. -/

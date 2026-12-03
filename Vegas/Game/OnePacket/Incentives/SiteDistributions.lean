@@ -30,16 +30,6 @@ variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
   {timeouts : EventTimeouts setup.informationGraph}
   {leaks : MessageNetwork.ObservationRule Player (WitnessedPacket setup.informationGraph)}
 
-omit [DecidableEq Player] [IExpr.ResultTypes L] in
-/-- A point of a mixture lies in the support of one of its parts. -/
-theorem mem_support_mix_cases {α : Type} {t : ℝ} {h0 : 0 ≤ t} {h1 : t ≤ 1} {μ ν : PMF α}
-    {a : α} (member : a ∈ (mix t h0 h1 μ ν).support) : a ∈ μ.support ∨ a ∈ ν.support := by
-  rw [PMF.mem_support_iff, mix_apply] at member
-  by_contra neither
-  rw [not_or, PMF.mem_support_iff, PMF.mem_support_iff, not_not, not_not] at neither
-  rw [neither.1, neither.2, mul_zero, mul_zero, add_zero] at member
-  exact member rfl
-
 variable [Fintype Player] {bounds : MessageBounds setup.informationGraph} {horizon : Nat}
   {scheduler : (application setup timeouts leaks).Scheduler}
 
@@ -259,9 +249,9 @@ theorem core_silent (assessment : setup.intendedModel.BehavioralAssessment)
   obtain ⟨honest, slot, late, silence⟩ :=
     parts_silent_of_recorded (timeouts := timeouts) assessment trace who event turn recorded
   intro choice member
-  rcases mem_support_mix_cases member with slotted | inner
+  rcases support_mix_subset _ _ _ _ _ member with slotted | inner
   · exact slot choice slotted
-  · rcases mem_support_mix_cases inner with silent | mainly
+  · rcases support_mix_subset _ _ _ _ _ inner with silent | mainly
     · rw [PMF.mem_support_pure_iff] at silent
       rw [silent]
       exact silence
@@ -290,9 +280,9 @@ theorem lateCore_silent (assessment : setup.intendedModel.BehavioralAssessment)
     parts_silent_of_recorded (timeouts := timeouts) assessment trace who event turn recorded
   intro choice member
   unfold lateCore at member
-  rcases mem_support_mix_cases member with slotted | inner
+  rcases support_mix_subset _ _ _ _ _ member with slotted | inner
   · exact slot choice slotted
-  · rcases mem_support_mix_cases inner with silent | main
+  · rcases support_mix_subset _ _ _ _ _ inner with silent | main
     · rw [PMF.mem_support_pure_iff] at silent
       rw [silent]
       exact silence
@@ -549,9 +539,8 @@ theorem OwnerOpeningWithinBounds_of_siteComponents {LateOption' : Type}
           decide_true]]
       exact PMF.map_const _ _
     beta_reduce
-    rw [silenceEq, expect_pure, decodeProfile_eq_map, profileEq]
+    rw [silenceEq, decodeProfile_eq_map, profileEq]
     unfold slotTrembledChoice
-    rw [expect_map, expect_map]
     set core := mix (scale ^ 2) (sq_nonneg _) (pow_le_one₀ nonnegative le_one)
       (slotChoice setup timeouts leaks bounds (initialDistribution setup) horizon scheduler
         assessment
@@ -569,70 +558,15 @@ theorem OwnerOpeningWithinBounds_of_siteComponents {LateOption' : Type}
       ((bounds.onePacketMenu timeouts leaks).uniformPolicy (initialDistribution setup) horizon
         scheduler key.owner (some (execution.logs key.owner,
           execution.observe (application setup timeouts leaks) key.owner))) core
-    constructor
-    · have unit : ∀ choice, 0 ≤ ((fun action : (application setup timeouts leaks).Action =>
-          if action.transmission = none then (1 : ℝ) else 0) ∘ fun choice :
-            (onePacketModel setup timeouts leaks bounds (initialDistribution setup) horizon
-              scheduler).Choice
-              key.owner (some (execution.logs key.owner,
-                execution.observe (application setup timeouts leaks) key.owner)) =>
-            choice.1.getD ⟨none⟩) choice ∧
-          ((fun action : (application setup timeouts leaks).Action =>
-            if action.transmission = none then (1 : ℝ) else 0) ∘ fun choice :
-              (onePacketModel setup timeouts leaks bounds (initialDistribution setup) horizon
-                scheduler).Choice
-                key.owner (some (execution.logs key.owner,
-                  execution.observe (application setup timeouts leaks) key.owner)) =>
-              choice.1.getD ⟨none⟩) choice ≤ 1 := fun choice => by
-        simp only [Function.comp]
-        split <;> norm_num
-      have coreOne : expect core ((fun action : (application setup timeouts leaks).Action =>
-          if action.transmission = none then (1 : ℝ) else 0) ∘ fun choice :
-            (onePacketModel setup timeouts leaks bounds (initialDistribution setup) horizon
-              scheduler).Choice
-              key.owner (some (execution.logs key.owner,
-                execution.observe (application setup timeouts leaks) key.owner)) =>
-            choice.1.getD ⟨none⟩) = 1 := by
-        rw [expect_congr_on_support (g := fun _ => (1 : ℝ)) fun choice supported => by
-          simp only [Function.comp, silent choice supported, ↓reduceIte]]
-        exact expect_constant core 1
-      have near := close.abs_expect_sub_le_interval _ 0 1
-        (fun point _ => by simpa only [zero_add] using unit point)
-      simp only [mul_one] at near
-      rw [coreOne] at near
-      simpa only [↓reduceIte] using near
-    · set rest : (application setup timeouts leaks).Action → ℝ := fun action =>
-        if action.transmission = none ∨ OpensTurn (timeouts := timeouts) event key.owner
-          execution action then 0 else 1
-        with restEq
-      have unit : ∀ choice, 0 ≤ (rest ∘ fun choice :
-            (onePacketModel setup timeouts leaks bounds (initialDistribution setup) horizon
-              scheduler).Choice
-              key.owner (some (execution.logs key.owner,
-                execution.observe (application setup timeouts leaks) key.owner)) =>
-            choice.1.getD ⟨none⟩) choice ∧
-          (rest ∘ fun choice :
-            (onePacketModel setup timeouts leaks bounds (initialDistribution setup) horizon
-              scheduler).Choice
-              key.owner (some (execution.logs key.owner,
-                execution.observe (application setup timeouts leaks) key.owner)) =>
-            choice.1.getD ⟨none⟩) choice ≤ 1 := fun choice => by
-        simp only [Function.comp, restEq]
-        split <;> norm_num
-      have coreZero : expect core (rest ∘ fun choice :
-            (onePacketModel setup timeouts leaks bounds (initialDistribution setup) horizon
-              scheduler).Choice
-              key.owner (some (execution.logs key.owner,
-                execution.observe (application setup timeouts leaks) key.owner)) =>
-            choice.1.getD ⟨none⟩) = 0 := by
-        rw [expect_congr_on_support (g := fun _ => (0 : ℝ)) fun choice supported => by
-          simp only [Function.comp, silent choice supported, restEq, true_or, ↓reduceIte]]
-        exact expect_zero core
-      have near := close.abs_expect_sub_le_interval _ 0 1
-        (fun point _ => by simpa only [zero_add] using unit point)
-      simp only [mul_one] at near
-      rw [coreZero, sub_zero] at near
-      exact (abs_le.mp near).2
+    have coreSilence : core.map (choiceSilent (timeouts := timeouts)) = PMF.pure true := by
+      rw [map_congr_on_support (g := Function.const _ true) _ fun choice supported => by
+        simp only [choiceSilent, silent choice supported, Function.const_apply, decide_true]]
+      exact PMF.map_const _ _
+    rw [← coreSilence]
+    exact opening_bounds_of_core (timeouts := timeouts) close _ key.owner execution event
+      (fun choice supported => Or.inl (congrArg
+        (fun action : (application setup timeouts leaks).Action => action.transmission)
+        (silent choice supported)))
   · have unsent : (eventRecorded timeouts) leaks (execution.logs key.owner)
       event =
         false := by

@@ -23,50 +23,6 @@ open Interaction EventGraphRuntime GameTheory.Math.Probability GameTheory.Protoc
 
 variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
 
-/-- A sole authored response for a ready event receives a receipt before time advances. -/
-theorem rosterScheduler_protectedInclusion (graph : EventGraph Player L)
-    (inputs : PMF graph.Inputs)
-    (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph.sequentialize))
-    (rosters : graph.EventId → List Player)
-    (network : (NetworkPolicy (rosterTimeouts graph)) leaks) :
-    ProtectedInclusion (rosterTimeouts graph) leaks (rosterInitialDistribution graph inputs)
-      (rosterPlan graph rosters).length
-      (rosterScheduler graph leaks rosters network) (fun _ => 0) :=
-  RosterCalendarInvariant.protectedInclusion graph inputs leaks rosters
-    (rosterScheduler graph leaks rosters network)
-    (fun _ trace => RosterCalendarInvariant.history graph inputs leaks rosters network trace)
-
-/-- The fixed command horizon completes the graph under arbitrary responses. -/
-theorem rosterScheduler_completesPlay (graph : EventGraph Player L)
-    (inputs : PMF graph.Inputs)
-    (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph.sequentialize))
-    (rosters : graph.EventId → List Player)
-    (network : (NetworkPolicy (rosterTimeouts graph)) leaks) :
-    CompletesPlay (rosterTimeouts graph) leaks (rosterInitialDistribution graph inputs)
-      (rosterPlan graph rosters).length
-      (rosterScheduler graph leaks rosters network) :=
-  RosterCalendarInvariant.completesPlay graph inputs leaks rosters
-    (rosterScheduler graph leaks rosters network)
-    (fun _ trace => RosterCalendarInvariant.history graph inputs leaks rosters network trace)
-
-/-- The roster scheduler supplies rank-bounded activation, zero-time protected
-inclusion and terminal completion. Each event's actor must occur in its roster. -/
-theorem rosterScheduler_asyncContract (graph : EventGraph Player L)
-    (inputs : PMF graph.Inputs)
-    (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph.sequentialize))
-    (rosters : graph.EventId → List Player)
-    (network : (NetworkPolicy (rosterTimeouts graph)) leaks)
-    (opportunities : ActorOpportunities graph rosters) :
-    AsyncContract (rosterTimeouts graph) leaks (rosterInitialDistribution graph inputs)
-      (rosterPlan graph rosters).length
-      (rosterScheduler graph leaks rosters network) (fun event => event.val) (fun _ => 0) where
-  opportunity := RosterCalendarInvariant.opportunity graph inputs leaks rosters
-    (rosterScheduler graph leaks rosters network)
-    (fun _ trace => RosterCalendarInvariant.history graph inputs leaks rosters network trace)
-    opportunities
-  inclusion := rosterScheduler_protectedInclusion graph inputs leaks rosters network
-  completes := rosterScheduler_completesPlay graph inputs leaks rosters network
-
 omit [DecidableEq Player] in
 /-- Reaction and protected inclusion fit strictly within every rank deadline. -/
 theorem rosterScheduler_asyncTimely (graph : EventGraph Player L) :

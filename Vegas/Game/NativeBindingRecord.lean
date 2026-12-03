@@ -34,182 +34,6 @@ open SourceProgram EventGraphRuntime EventGraph GameTheory.Protocol
 variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
   {setup : Setup (Player := Player) (L := L)} {deps : setup.dataflowGraph.Dependencies}
 
-/-- Fixing an honest binding callback fixes the physical target record, without
-constraining the callbacks of any other owner. -/
-theorem decidedOpportunity_binding_response_record
-    (timeouts : EventTimeouts (serviceGraph setup deps))
-    (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket (serviceGraph setup deps)))
-    {horizon remaining : Nat} (scheduler : ((reactiveApplication timeouts) leaks).Scheduler)
-    (bound : (serviceGraph setup deps).EventId → Nat)
-    (inclusion : ProtectedInclusion timeouts leaks
-      (serviceInitialDistribution setup deps) horizon scheduler bound)
-    (owner : Player) (event : (serviceGraph setup deps).EventId)
-    (ownerSolitary : (serviceGraph setup deps).OwnerSolitary event)
-    (owned : (serviceGraph setup deps).actor? event = some owner)
-    (payload : L.Ty)
-    (binding : (serviceGraph setup deps).outputLayout event = .binding owner payload)
-    (players : Player → ((reactiveApplication timeouts) leaks).Policy)
-    (action : (serviceGraph setup deps).Action event)
-    (result : PublicationResult (L.Val payload))
-    (actionEq : action = cast (congrArg EventField.Action binding.symm) (some result))
-    (execution : ((reactiveApplication timeouts) leaks).Execution)
-    (trace : (((reactiveApplication timeouts) leaks).protocol
-      (serviceInitialDistribution setup deps) horizon scheduler).Trace
-      (some ⟨remaining, some owner, execution⟩))
-    (first : turnIndex timeouts leaks owner event
-      (execution.logs owner) (execution.observe ((reactiveApplication timeouts) leaks) owner) =
-        some 0)
-    (fits : execution.application.publicView.InclusionFitsDeadline timeouts bound event)
-    (truthful : OwnSubmissionsAtTurn timeouts leaks execution owner)
-    (noRepeat : ∀ past view response,
-      response ∈ (players owner past view).support →
-      (eventRecorded timeouts) leaks past event = true →
-      (submittedEvent? timeouts) leaks response ≠ some event)
-    (response : ((reactiveApplication timeouts) leaks).Action)
-    (selected : response ∈ (fixedOpportunity timeouts leaks bound owner event action
-      (execution.logs owner)
-        (execution.observe ((reactiveApplication timeouts) leaks) owner)).support) :
-    ∀ stopped ∈ (((reactiveApplication timeouts) leaks).runUntil scheduler
-      players
-        (fun final => event ∈ final.application.config.cut.completed) remaining
-        (execution.respond ((reactiveApplication timeouts) leaks) owner response)).support,
-      event ∈ stopped.application.config.cut.completed →
-      completionOf stopped.application.config event = some
-          (EventGraph.completion (serviceGraph setup deps) event (some action)
-            (cast (congrArg EventField.Value binding.symm) result)) ∧
-        stopped.application.config.outputs event =
-          some (cast (congrArg EventField.Value binding.symm) result) := by
-  classical
-  let app := (reactiveApplication timeouts) leaks
-  have turn := (sourceServiceTurn_first first).1
-  have ready := (execution.application.publicView_eventReady event).mp
-    (execution.application.publicView.ownTurn?_spec owner event turn).1
-  have codeEq : cast (congrArg (EventCode (serviceGraph setup deps).layout) binding)
-      ((serviceGraph setup deps).nodes event) = .bind owner payload := by
-    generalize cast (congrArg (EventCode (serviceGraph setup deps).layout) binding)
-      ((serviceGraph setup deps).nodes event) = code
-    cases code
-    rfl
-  have node := nodeView_eq_bind binding codeEq
-  have effective : EffectiveAction execution.application.config event action := by
-    simp only [EffectiveAction, node]
-  have loudAction : ¬ SilentAction event action := by
-    simp only [SilentAction, node, actionEq, cast_cast, cast_eq, reduceCtorEq, not_false_eq_true]
-  obtain ⟨material, sends⟩ := canonicalServiceDecision_transmits_of_effective timeouts _ trace
-    owner event turn action effective loudAction
-  let after := execution.respond app owner response
-  have configEq : after.application.config = execution.application.config :=
-    ((reactive_respond_application timeouts) leaks execution owner response).1
-  have typedTrace := trace
-  rw [serviceInitialDistribution_eq_inputs setup] at typedTrace
-  obtain ⟨output, entry, message, recorded, call, sole, witnessAfter⟩ :=
-    fixedOpportunity_acceptance_witness timeouts leaks scheduler bound owner event
-      action execution typedTrace first fits truthful material sends response selected
-  obtain ⟨afterTrace⟩ := app.raw_trace_respond
-    (serviceInitialDistribution setup deps) horizon scheduler remaining
-    execution owner response trace
-  have certified := witnessAfter.binding_action_output binding
-  rw [actionEq] at certified
-  simp only [cast_cast, cast_eq, Option.some.injEq] at certified
-  have valueEq : output = cast (congrArg EventField.Value binding.symm) result := by
-    have reversed := congrArg (cast (congrArg EventField.Value binding.symm)) certified.symm
-    simpa only [cast_cast, cast_eq] using reversed
-  intro stopped reached completed
-  have accounted : after.environmentRecall.length + remaining = horizon :=
-    app.raw_trace_horizon (serviceInitialDistribution setup deps) horizon scheduler afterTrace
-  have countEq : horizon - after.environmentRecall.length = remaining := by omega
-  have reachedHorizon : stopped ∈ (app.runUntilHorizon scheduler players
-      (fun final => event ∈ final.application.config.cut.completed) horizon after).support := by
-    change stopped ∈ (app.runUntil scheduler players
-      (fun final => event ∈ final.application.config.cut.completed)
-      (horizon - after.environmentRecall.length) after).support
-    rw [countEq]
-    exact reached
-  rw [serviceInitialDistribution_eq_inputs setup] at afterTrace inclusion
-  have records := EventGraphRuntime.FreshCall.accepted_binding_record timeouts leaks scheduler
-    players bound inclusion event ownerSolitary owner payload binding owned after afterTrace
-    (configEq.symm ▸ ready) action output entry message recorded call sole witnessAfter noRepeat
-    stopped reachedHorizon completed
-  simpa only [valueEq] using records
-
-/-- At the first actual binding callback, the service budget supplies the
-protected packet and every completed member run retains the chosen binding.
-No readiness assumption on this target at any earlier source boundary is needed. -/
-theorem decidedOpportunity_first_binding_record
-    (timeouts : EventTimeouts (serviceGraph setup deps))
-    (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket (serviceGraph setup deps)))
-    {horizon remaining : Nat} (scheduler : ((reactiveApplication timeouts) leaks).Scheduler)
-    (delay bound : (serviceGraph setup deps).EventId → Nat)
-    (contract : AsyncContract timeouts leaks
-      (serviceInitialDistribution setup deps) horizon scheduler delay bound)
-    (timely : AsyncTimely timeouts delay bound)
-    (owner : Player) (event : (serviceGraph setup deps).EventId)
-    (ownerSolitary : (serviceGraph setup deps).OwnerSolitary event)
-    (payload : L.Ty)
-    (binding : (serviceGraph setup deps).outputLayout event = .binding owner payload)
-    (players : Player → ((reactiveApplication timeouts) leaks).Policy)
-    (result : PublicationResult (L.Val payload))
-    (current middle : ((reactiveApplication timeouts) leaks).Execution)
-    (trace : (((reactiveApplication timeouts) leaks).protocol
-      (serviceInitialDistribution setup deps) horizon scheduler).Trace
-      (some ⟨remaining + 1, none, current⟩))
-    (truthful : OwnSubmissionsAtTurn timeouts leaks current owner)
-    (answered : ActivationsAnswered setup leaks current)
-    (selected : (.activate owner : ((reactiveApplication timeouts) leaks).Command) ∈
-      (scheduler current.environmentRecall
-        (current.observeEnvironment ((reactiveApplication timeouts) leaks))).support)
-    (moved : middle ∈ (current.environmentStep ((reactiveApplication timeouts) leaks)
-      (.activate owner)).support)
-    (first : turnIndex timeouts leaks owner event
-      (middle.logs owner) (middle.observe ((reactiveApplication timeouts) leaks) owner) = some 0)
-    (noRepeat : ∀ past view response,
-      response ∈ (players owner past view).support →
-      (eventRecorded timeouts) leaks past event = true →
-      (submittedEvent? timeouts) leaks response ≠ some event)
-    (response : ((reactiveApplication timeouts) leaks).Action)
-    (responseSelected : response ∈ (fixedOpportunity timeouts leaks bound owner event
-      (cast (congrArg EventField.Action binding.symm) (some result)) (middle.logs owner)
-        (middle.observe ((reactiveApplication timeouts) leaks) owner)).support) :
-    ∀ stopped ∈ (((reactiveApplication timeouts) leaks).runUntil scheduler players
-        (fun final => event ∈ final.application.config.cut.completed) remaining
-        (middle.respond ((reactiveApplication timeouts) leaks) owner response)).support,
-      event ∈ stopped.application.config.cut.completed →
-      completionOf stopped.application.config event = some
-          (EventGraph.completion (serviceGraph setup deps) event
-            (some (cast (congrArg EventField.Action binding.symm) (some result)))
-            (cast (congrArg EventField.Value binding.symm) result)) ∧
-        stopped.application.config.outputs event =
-          some (cast (congrArg EventField.Value binding.symm) result) := by
-  let app := (reactiveApplication timeouts) leaks
-  have appEq := activation_application (setup := setup) leaks current middle owner moved
-  have recallEq := app.environmentStep_recall current middle (.activate owner) moved
-  have turn := (sourceServiceTurn_first first).1
-  have owned := (middle.application.publicView.ownTurn?_spec owner event turn).2
-  have readyMiddle := (middle.application.publicView_eventReady event).mp
-    (middle.application.publicView.ownTurn?_spec owner event turn).1
-  have ready : current.application.config.cut.Ready event := by
-    rw [← appEq]
-    exact readyMiddle
-  have firstBefore : turnIndex timeouts leaks owner event
-      (current.logs owner) (middle.observe app owner) = some 0 := by
-    rw [← congrFun recallEq owner]
-    exact first
-  have fits := firstTurn_inclusionFits ownerSolitary contract timely trace answered owned ready
-    firstBefore
-  have fitsMiddle : middle.application.publicView.InclusionFitsDeadline timeouts bound event := by
-    rw [appEq]
-    exact fits
-  have truthfulMiddle : OwnSubmissionsAtTurn timeouts leaks middle owner := by
-    intro entry present
-    rw [congrFun recallEq owner] at present
-    exact truthful entry present
-  obtain ⟨middleTrace⟩ := app.raw_trace_environment (serviceInitialDistribution setup deps) horizon
-    scheduler remaining current middle (.activate owner) trace selected moved
-  exact decidedOpportunity_binding_response_record timeouts leaks scheduler bound
-    contract.inclusion owner event ownerSolitary owned payload binding players
-    (cast (congrArg EventField.Action binding.symm) (some result)) result rfl middle middleTrace
-    first fitsMiddle truthfulMiddle noRepeat response responseSelected
-
 private theorem fixed_reference_binding_response
     (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket (serviceGraph setup deps)))
     {duration : (serviceGraph setup deps).EventId → Nat}
@@ -658,7 +482,6 @@ private theorem handle_binding_owner_active
         (handle_opening_iff timeouts state next id event candidate raw).mp accepted
       cases binding.symm.trans outputEq
 
-
 /-- A newly recorded submitted binding leaves its owner active after the whole native command. -/
 private theorem environment_submitted_binding_active
     (timeouts : EventTimeouts (serviceGraph setup deps))
@@ -742,7 +565,6 @@ private theorem environment_submitted_binding_active
     have missing : read record = none := by simp [read, silent, OwnAction.binding]
     rw [missing] at observed
     cases observed
-
 
 private theorem round_submitted_binding_active
     (timeouts : EventTimeouts (serviceGraph setup deps))

@@ -91,38 +91,4 @@ theorem onePacket_stopped_withinTV_honest
     start ⟨0, by simp [InformationModel.runBehavioralFrom]⟩
   simpa only [expect_indicator] using estimate
 
-/-- The bounded-payoff error counts actual honest responses before the stop.
-Nature and padding themselves have zero charge; arbitrary scheduler changes
-need not preserve the conditional number of responses. -/
-theorem onePacket_stopped_expect_sub_le_expectedResponses
-    (assessment : setup.intendedModel.BehavioralAssessment)
-    (certificate : (E).WellFoundedHistories) (stopped : (E).History → Prop)
-    (profile : ∀ who, (N).BehavioralPolicy who) (start : (E).History)
-    {retention : ℝ} (nonnegative : 0 ≤ retention) (le_one : retention ≤ 1)
-    (dominates : DominatesHonestFrom (timeouts := timeouts) setup leaks bounds
-      initial horizon scheduler assessment
-      retention profile start)
-    (payoff : (E).History → ℝ) {bound : ℝ}
-    (payoffBounded : ∀ history, |payoff history| ≤ bound) :
-    |expect ((N).runBehavioralUntil certificate profile stopped start) payoff -
-      expect ((N).runBehavioralUntil certificate
-        (honestProfile (timeouts := timeouts) setup leaks bounds initial horizon
-          scheduler assessment) stopped start)
-        payoff| ≤
-      (2 * bound * (1 - retention)) * (menu).expectedResponses initial horizon scheduler
-        certificate (honestProfile (timeouts := timeouts) setup leaks bounds
-          initial horizon scheduler assessment)
-        stopped start := by
-  have close := onePacket_stopped_withinTV_honest (timeouts := timeouts) setup leaks bounds
-    initial horizon scheduler
-    assessment certificate stopped profile start nonnegative le_one dominates
-  have interval : ∀ history : (E).History, -bound ≤ payoff history ∧
-      payoff history ≤ -bound + 2 * bound := fun history => by
-    have bounds := abs_le.mp (payoffBounded history)
-    constructor <;> linarith [bounds.1, bounds.2]
-  have first := close.expect_sub_le payoff (-bound) (2 * bound) (fun history _ => interval history)
-  have second := close.symm.expect_sub_le payoff (-bound) (2 * bound)
-    (fun history _ => interval history)
-  exact abs_le.mpr ⟨by nlinarith, by nlinarith⟩
-
 end Vegas

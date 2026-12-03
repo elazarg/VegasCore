@@ -160,31 +160,4 @@ theorem runPolicies_canonical_prefixProfile
     _ = graph.runPolicies graph.canonicalScheduler profile inputs :=
       graph.canonical_fromSequential_config_distribution profile inputs
 
-private theorem terminalOutcomes_canonical_prefixProfile
-    (profile : graph.BehavioralProfile) (submits : graph.SubmitsBindings profile)
-    (inputs : graph.Inputs) :
-    graph.terminalOutcomes graph.canonicalScheduler (graph.prefixProfile profile) inputs =
-      graph.terminalOutcomes graph.canonicalScheduler profile inputs := by
-  have keyLaw :
-      (graph.terminalOutcomes graph.canonicalScheduler (graph.prefixProfile profile) inputs).map
-          Subtype.val =
-        (graph.terminalOutcomes graph.canonicalScheduler profile inputs).map Subtype.val := by
-    rw [terminalOutcomes_map_val, terminalOutcomes_map_val,
-      runPolicies_canonical_prefixProfile profile submits inputs]
-  have same := bind_eq_of_map_key_eq Subtype.val Set.univ _ _ (Set.subset_univ _)
-    (Set.subset_univ _) keyLaw PMF.pure
-    (fun left _ right _ equal => congrArg PMF.pure (Subtype.ext equal))
-  simpa only [PMF.bind_pure] using same
-
-/-- Adding terminality certificates and mixing the inputs preserves the same
-canonical profile identity. -/
-theorem gameForm_canonical_prefixProfile
-    (profile : graph.BehavioralProfile) (submits : graph.SubmitsBindings profile)
-    (inputs : PMF graph.Inputs) :
-    (graph.gameForm inputs graph.canonicalScheduler).play (graph.prefixProfile profile) =
-      (graph.gameForm inputs graph.canonicalScheduler).play profile := by
-  apply bind_congr_on_support _
-  intro initial _
-  exact terminalOutcomes_canonical_prefixProfile profile submits initial
-
 end Vegas.EventGraph

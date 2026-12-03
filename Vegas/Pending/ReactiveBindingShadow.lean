@@ -448,23 +448,6 @@ theorem repairResponse_usable (who : Player) (memory : BindingMemory timeouts le
       ⟨some ⟨⟨.commitment event (who, .prepared serial), opening⟩, .none⟩⟩ := by
   simp only [repairResponse, node, originalFresh, actualFresh, usable, and_self, ↓reduceIte]
 
-open Classical in
-/-- Shadowing is an ordinary private implementation. Its argument is an own
-input, not a global execution. The reference recall fixes the continuation's
-initial memory uniformly across all histories in that information set. -/
-def implementation (who : Player)
-    (reference : List ((reactiveApplication timeouts) leaks).PlayerEntry)
-    (policy : ((reactiveApplication timeouts) leaks).Policy) :
-    ((reactiveApplication timeouts) leaks).Implementation (BindingMemory timeouts leaks) where
-  initial := PMF.pure (atRecall timeouts leaks reference)
-  respond memory input :=
-    let past := memory.restoreRecall timeouts leaks input.1
-    let view := memory.shadow.inputView timeouts leaks input.2
-    (policy past view).map fun original =>
-      let repaired := memory.repairResponse timeouts leaks who input.2 original
-      (repaired.1, if input.1.length < reference.length then memory else
-        { shadow := repaired.2, responses := memory.responses ++ [(view, original)] })
-
 end BindingMemory
 
 end Vegas.EventGraphRuntime

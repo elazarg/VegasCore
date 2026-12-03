@@ -36,17 +36,6 @@ theorem abs_expect_sub_le_expect_abs_sub {Outcome : Type*} (law : PMF Outcome)
   rw [← expect_sub firstIntegrable secondIntegrable]
   exact abs_expect_le_expect_abs law _ (payoffIntegrable_sub firstIntegrable secondIntegrable)
 
-/-- A supported uniform error bounds the difference of two integrable values. -/
-theorem abs_expect_sub_le_of_bound {Outcome : Type*} (law : PMF Outcome)
-    (first second : Outcome → ℝ)
-    (firstIntegrable : PayoffIntegrable law first)
-    (secondIntegrable : PayoffIntegrable law second) (bound : ℝ)
-    (near : ∀ outcome ∈ law.support, |first outcome - second outcome| ≤ bound) :
-    |expect law first - expect law second| ≤ bound :=
-  (abs_expect_sub_le_expect_abs_sub law first second firstIntegrable secondIntegrable).trans
-    (expect_le_const law _ (payoffIntegrable_of_bounded_on_support law _
-      (fun outcome supported => by simpa only [abs_abs] using near outcome supported)) bound near)
-
 /-- An excess absolute error confined to an event contributes at most its
 size times the probability of that event. -/
 theorem abs_expect_sub_le_of_event_gap {Outcome : Type*} (law : PMF Outcome)

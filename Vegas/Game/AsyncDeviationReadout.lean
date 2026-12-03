@@ -97,30 +97,6 @@ theorem asyncClientDeviation_readout_distribution
     who deviation horizon]
   exact asyncDeviation_readout_distribution setup leaks contract timely turns original who deviation
 
-omit [DecidableEq Player] [IExpr.ResultTypes L] in
-/-- A law that matches typed cells and defaults transfers their supported
-properties to each represented outcome. -/
-theorem sourceReadout_support_of_map {Γ : SourceCtx Player L} {Runtime : Type*}
-    (runtime : PMF Runtime) (source : PMF (Config Player L Γ))
-    (readout : Runtime → Option (Config Player L Γ))
-    (law : runtime.map (fun e => (readout e).map (fun t => (t.state, t.defaults))) =
-      source.map (fun t => some (t.state, t.defaults)))
-    (property : State L Γ → DefaultHistory Player → Prop)
-    (valid : ∀ t ∈ source.support, property t.state t.defaults)
-    (execution : Runtime) (reached : execution ∈ runtime.support) :
-    ∃ t, readout execution = some t ∧ property t.state t.defaults := by
-  let pair := fun t : Config Player L Γ => (t.state, t.defaults)
-  have projected := (PMF.mem_support_map_iff (fun e => (readout e).map pair) _ _).2
-    ⟨execution, reached, rfl⟩
-  rw [law] at projected
-  obtain ⟨original, visited, same⟩ := (PMF.mem_support_map_iff ..).1 projected
-  cases decoded : readout execution with
-  | none => simp [decoded] at same
-  | some final =>
-    rw [decoded, Option.map_some] at same
-    obtain ⟨state, defaults⟩ := Prod.mk.inj (Option.some.inj same)
-    exact ⟨final, rfl, state ▸ defaults ▸ valid original visited⟩
-
 /-- The same source deviation matches the typed cells and public defaults at each prefix and
 at terminal readout against the original opponents. -/
 theorem asyncClientDeviation_prefix_and_readout_distributions_eq [Fintype Player]

@@ -53,15 +53,6 @@ theorem Policy.consistent_snoc_iff (policy : app.Policy)
   · rintro ⟨prior, supported⟩
     exact .snoc entry prior supported
 
-theorem Policy.Consistent.of_append {policy : app.Policy}
-    {before after : List app.PlayerEntry} (valid : policy.Consistent (before ++ after)) :
-    policy.Consistent before := by
-  induction after using List.reverseRecOn with
-  | nil => simpa only [List.append_nil] using valid
-  | append_singleton last rest ih =>
-      rw [← List.append_assoc, Policy.consistent_snoc_iff] at valid
-      exact ih valid.1
-
 open Classical in
 def Policy.recover (prescribed recovery : app.Policy) : app.Policy :=
   fun history view => if prescribed.Consistent history then prescribed history view
@@ -130,28 +121,6 @@ theorem Policy.recover_invariant (prescribed recovery : app.Policy) (who : Princ
   environment execution next command valid reached := by
     rw [app.environmentStep_recall execution next command reached]
     exact valid
-
-/-- An existing policy invariant remains available after completing the focal
-policy. The additional premise records where that completion agrees with it. -/
-theorem PolicyInvariant.recover {players : Principal → app.Policy}
-    {predicate : app.Execution → Prop} (invariant : app.PolicyInvariant players predicate)
-    (who : Principal) (recovery : app.Policy) :
-    app.PolicyInvariant (Function.update players who ((players who).recover recovery))
-      (fun execution => predicate execution ∧ (players who).Consistent (execution.logs who)) := by
-  let repaired := Function.update players who ((players who).recover recovery)
-  have consistent := (players who).recover_invariant recovery who repaired
-    (Function.update_self ..)
-  refine ⟨?_, ?_⟩
-  · intro execution actor action valid supported
-    refine ⟨invariant.respond execution actor action valid.1 ?_,
-      consistent.respond execution actor action valid.2 supported⟩
-    by_cases same : actor = who
-    · subst actor
-      simpa only [Function.update_self, Policy.recover_eq _ _ _ _ valid.2] using supported
-    · simpa only [Function.update_of_ne same] using supported
-  · intro execution next command valid reached
-    exact ⟨invariant.environment execution next command valid.1 reached,
-      consistent.environment execution next command valid.2 reached⟩
 
 /-- Policies that agree on an invariant set produce exactly the same round
 law there, including player recall, leaked messages, and scheduler recall. -/

@@ -71,12 +71,6 @@ section Domination
 
 variable [Fintype Player] (bounds : MessageBounds setup.informationGraph)
 
-omit [DecidableEq Player] [IExpr.ResultTypes L] in
-private theorem apply_eq_one_of_subsingleton {α : Type} [Subsingleton α] (law : PMF α) (a : α) :
-    law a = 1 := by
-  rw [← law.tsum_coe, tsum_eq_single a (fun other different =>
-    (different (Subsingleton.elim other a)).elim)]
-
 end Domination
 
 end Vegas

@@ -83,30 +83,6 @@ theorem callContent_keep {before after : EventGraphRuntime.State setup.informati
   | opening => rfl
   | malformed => rfl
 
-/-- An accepted commitment completes its event with the binding result of its
-handle at the state it is included at, and its handle belongs to its sender. -/
-theorem handle_commitment_action (state next : EventGraphRuntime.State setup.informationGraph)
-    (id : MessageId Player) (event : setup.informationGraph.EventId) (candidate : Handle
-      setup.informationGraph)
-    (accepted : handle timeouts state ⟨id, .commitment event candidate⟩ = some next) :
-    candidate.1 = id.1 ∧ ∃ (ready : state.config.cut.Ready event) (owner : Player)
-      (payload : L.Ty) (outputEq : setup.informationGraph.outputLayout event = .binding owner
-        payload)
-      (codeEq : cast (congrArg (EventGraph.EventCode setup.informationGraph.layout) outputEq)
-        (setup.informationGraph.nodes event) = .bind owner payload),
-      nodeView setup.informationGraph event = .bind owner payload outputEq codeEq ∧
-      next.config = state.config.complete event ready
-        (cast (congrArg EventGraph.EventField.Action outputEq.symm)
-          (some (state.bindingResult candidate payload)))
-        (cast (congrArg EventGraph.EventField.Value outputEq.symm)
-          (state.bindingResult candidate payload)) := by
-  obtain ⟨_active, ready, _timely, owner, payload, outputEq, codeEq, view, sender,
-    handleOwner, _vacant, _unused, nextEq⟩ :=
-    (handle_commitment_iff timeouts state next id event candidate).mp accepted
-  refine ⟨handleOwner.trans sender.symm, ready, owner, payload, outputEq, codeEq, view, ?_⟩
-  rw [nextEq]
-  rfl
-
 /-- An expired owned completion has a failing source action. -/
 theorem expiredAction_failing {event : setup.informationGraph.EventId}
     {action : setup.informationGraph.Action event} (expired : ExpiredAction event action) :

@@ -82,7 +82,6 @@ private theorem old_response_mem_before (inputs : graph.Inputs)
     ⟨valid, le_rfl, fun _ _ member => Or.inl member⟩ reached
   exact (cut.2.2 owner entry recorded).resolve_right (Nat.not_le_of_lt old)
 
-
 /-- During a processing segment no player is activated, even under arbitrary
 raw response policies. The resulting execution is the deterministic batch. -/
 theorem processing_segment_distribution (players : Player → (app).Policy)
@@ -105,33 +104,6 @@ theorem processing_segment_distribution (players : Player → (app).Policy)
         rw [(app).processPendingHead_environmentLength, cursor]
         omega
       exact ih (slot + 1) ((app).processPendingHead execution) (by omega) nextCursor
-
-/-- A bounded processing segment receipts every envelope present at its start,
-including rejected calls, without altering any player's recall. -/
-theorem processing_segment (players : Player → (app).Policy)
-    (cycle slot : Nat) (execution : (app).Execution)
-    (inside : slot + execution.network.pending.length ≤ packetBudget)
-    (cursor : execution.environmentRecall.length = cycle * width + slot)
-    (next : (app).Execution)
-    (reached : next ∈ ((app).runRounds schedule players execution.network.pending.length
-      execution).support) :
-    next.network.pending = [] ∧
-      next.network.ledger = execution.network.ledger ++ execution.network.pending ∧
-      next.logs = execution.logs ∧
-      next.environmentRecall.length = execution.environmentRecall.length +
-        execution.network.pending.length ∧
-      ∀ message ∈ execution.network.pending,
-        ∃ accepted, (message.id, accepted) ∈ next.receipts := by
-  rw [processing_segment_distribution players cycle slot _ execution inside cursor,
-    PMF.mem_support_pure_iff] at reached
-  subst next
-  refine ⟨?_, ?_, (app).processPendingBatch_recall _ _,
-    (app).processPendingBatch_environmentLength _ _, ?_⟩
-  · rw [(app).processPendingBatch_pending, List.drop_length]
-  · rw [(app).processPendingBatch_ledger, List.take_length]
-  · intro message present
-    apply (app).processPendingBatch_receipt
-    rwa [List.take_length]
 
 /-- A complete processing block receipts all earlier submissions, including
 packets whose application call is rejected. -/
@@ -339,7 +311,5 @@ theorem protectedInclusion :
     rw [recalled]
     exact List.mem_append_right _ List.mem_cons_self
   exact emission_receipt current trace owner entry member message emitted elapsed
-
-
 
 end Vegas.EventGraphRuntime.PeriodicService

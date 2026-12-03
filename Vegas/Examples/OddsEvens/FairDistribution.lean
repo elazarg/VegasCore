@@ -27,11 +27,6 @@ def uniformJointDistribution :
       (some (bitConfig bits.1 bits.2), fun who =>
         (cash (.success bits.1) (.success bits.2) who : ℝ))
 
-theorem bitConfig_exclusion_value (e o : Bool) (who : Player) :
-    exclusionReadoutUtility setup (fun _ => ()) sourceUtility (fun _ => 0)
-      (some (bitConfig e o)) who = (cash (.success e) (.success o) who : ℝ) := by
-  cases who <;> rfl
-
 theorem uniform_source_joint_distribution :
     (setup.intendedModel.runBehavioral uniformProfile (instructionCount setup.program + 1)).map
       (intendedReadoutExclusion setup (fun _ => ()) sourceUtility (fun _ => 0)) =

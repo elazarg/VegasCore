@@ -4,6 +4,7 @@ module
 
 public import GameTheoryExtensions.Math.Probability.JointSupport
 public import GameTheory.Math.Probability.ConditionalObservation
+public import Vegas.EventGraph.SequentialDistribution
 public import Vegas.Game.SampleReadout
 public import Vegas.Game.GraphForfeit
 public import Vegas.Game.IntendedPrefixContinuation
@@ -417,8 +418,6 @@ private theorem native_chance_completionBoundary
     CompletionBoundary setup leaks scheduler players (event.val + 1) after ∧
       after.environmentRecall.length ≤ horizon ∧ after.application.config.defaulted = ∅ := by
   let G := serviceGraph setup deps
-  let app := serviceApplication setup deps duration leaks
-  obtain ⟨supported, bounded⟩ := runUntilHorizon_bounded boundary.supported budget reached
   obtain ⟨afterClear, afterOrdered, _⟩ := native_chance_clear_endpoint scheduler players event
     ownerless solitary (horizon - before.environmentRecall.length) event.val before after
     boundary.ordered rfl clear reached completed
@@ -440,12 +439,11 @@ private theorem native_chance_completionBoundary
   have inside : InBlock event.val (event.val + 1) before.application.config :=
     ⟨fun query prior => (boundary.ordered.2 query).mpr prior,
       fun query late done => Nat.not_lt.mpr (by omega) ((boundary.ordered.2 query).mp done)⟩
-  have untouched := blockRun_untouched shaped scheduler players
-    (fun current => event ∈ current.application.config.cut.completed)
-    (fun _ done => done event (Nat.lt_succ_self _))
-    (horizon - before.environmentRecall.length) before after inside
-    (fun query late => boundary.untouched query (by omega)) reached
-  exact ⟨⟨supported, afterOrdered, untouched⟩, bounded, afterClear⟩
+  obtain ⟨finalBoundary, bounded⟩ := CompletionBoundary.of_stopped_block shaped
+    (fun _ done => done event (Nat.lt_succ_self _)) boundary.supported budget inside
+    (fun query late => boundary.untouched query (by omega)) reached afterOrdered
+  exact ⟨finalBoundary, bounded, afterClear⟩
+
 
 theorem nativeSourceContinuation_sample [Finite Player]
     (setup : Setup (Player := Player) (L := L)) (deps : setup.dataflowGraph.Dependencies)
@@ -684,10 +682,7 @@ theorem nativeSourceContinuation_sample [Finite Player]
         simp only [sampledValue, Config.complete, Function.update_self, Option.map_some,
           cast_cast, cast_eq, Option.getD_some]
       rw [ghostEq, readValue, ← configEq]
-      have readyNative : (G.fromSequentialConfig (ghost sample.1)).cut.Ready event :=
-        ⟨sourceReady.1, fun prior predecessor => sourceReady.2
-          ((EventOrder.sequential.mem_predecessors prior event).mpr
-            (G.order.predecessor_lt predecessor))⟩
+      have readyNative := G.fromSequentialReady (ghost sample.1) event sourceReady
       exact runKey_complete_congr (keys sample.1 supported) event actualReady readyNative _ _
   have nextCovered : tail.refs.CoversPrefix setup.program (rank + 1) := by
     change ContextRefs.CoversPrefix setup.program

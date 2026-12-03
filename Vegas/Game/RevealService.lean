@@ -26,14 +26,6 @@ open SourceProgram
 
 variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
 
-theorem eventCount_eq_instructionCount {Γ : SourceCtx Player L} {O : Finset VarId}
-    (program : SourceProgram Player L Γ O) : eventCount program = instructionCount program := by
-  induction program with
-  | ret payoffs => rfl
-  | sample name fresh law next ih => exact congrArg Nat.succ ih
-  | commit name owner fresh guard next ih => exact congrArg Nat.succ ih
-  | reveal published owner name fresh source unresolved next ih => exact congrArg Nat.succ ih
-
 end Vegas
 
 namespace Vegas
@@ -126,7 +118,6 @@ def serviceGame
     (serviceInitialDistribution setup deps) scheduler players horizon).map
       fun final => final.application.config
 
-
 /-- A finitely supported prior compiles to finitely many initial states. -/
 theorem serviceInitialDistribution_support_finite [setup.FiniteInitialSupport] :
     (serviceInitialDistribution setup deps).support.Finite := by
@@ -145,6 +136,5 @@ abbrev application (timeouts : EventTimeouts setup.informationGraph)
 /-- The initial law of the default sequential graph. -/
 abbrev initialDistribution : PMF (EventGraphRuntime.State setup.informationGraph) :=
   serviceInitialDistribution setup setup.informationDependencies
-
 
 end Vegas

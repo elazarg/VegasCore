@@ -642,11 +642,6 @@ theorem lateLeak_fiber_view {who : LateLeakRole} {info : LateLeakView}
     lateLeakView who history.1.state = info :=
   (lateLeak_infoOf G late who history.1.trace).symm.trans history.2
 
-theorem lateLeak_sender_fiber_state {state : LateLeakState}
-    (history : (lateLeakModel G late).InformationHistory .sender (.full state)) :
-    history.1.state = state :=
-  LateLeakView.full.inj (lateLeak_fiber_view history)
-
 theorem lateLeak_listener_fiber_state {signal : LateLeakSignal}
     (history : (lateLeakModel G late).InformationHistory .listener (.asked signal)) :
     ∃ secret resolution, history.1.state = .answering secret resolution ∧

@@ -14,12 +14,6 @@ public import Vegas.Game.OnePacket.Choice.IntendedProjection
 order, so every history of a site has completed the same number of events, the
 site's rank (`Vegas.siteRank`).
 
-**The completion value.** The belief average of the value at the first
-completion of the event of the site's rank: the source continuation value of
-the intended effective opening at the decoded point when that point is
-intended and the site's pending event, if any, did not fail
-(`Vegas.siteStopValue`).
-
 **The continuation value.** The continuation value of a site is the belief
 average, over its histories, of the source continuation value of a profile at
 the decoded point of the site's rank, at points the intended game reaches, and
@@ -56,15 +50,6 @@ variable {Player : Type} [DecidableEq Player] [Fintype Player] {L : IExpr}
 local notation "onePacketN" =>
   onePacketModel setup timeouts leaks bounds (initialDistribution setup) horizon scheduler
 
-/-- **The failure set of an agent of the one-packet game**: the event-level
-failed histories of its pending event, and none without one. -/
-def onePacketFailed (agent : (onePacketN).InformationAgent (onePacketN).playedInformation) :
-    Set ((bounds.onePacketMenu timeouts leaks).protocol (initialDistribution setup) horizon
-      scheduler).History :=
-  match pendingEvent setup timeouts leaks agent.1 agent.2.1 with
-  | none => ∅
-  | some event => EventFailedHistory setup leaks timeouts bounds horizon scheduler agent.1 event
-
 section Values
 
 variable {Parameter : Type} (parameter : State L setup.context → Parameter)
@@ -97,50 +82,6 @@ def siteValue (assessment : (onePacketN).BehavioralAssessment)
   expect (assessment.belief who site) fun history =>
     decodedPointValue setup timeouts leaks bounds horizon scheduler parameter utility excludedPayoff
       profile who (siteRank (timeouts := timeouts) site.1) history.1
-
-open Classical in
-/-- **The completion value from a history.** The expected completion value under
-play from a history, with `law` installed at the site, until the event of the
-site's rank completes: the source continuation value of `profile` at the
-decoded point after that event, when the intended game reaches it and the
-site's pending event did not fail, and the expected payoff of `who` off the
-site's failure set otherwise. -/
-def historyStopValue (assessment : (onePacketN).BehavioralAssessment)
-    (profile : BehavioralProfile setup.program) {who : Player}
-    (site : (onePacketN).InformationSite who) (law : PMF ((onePacketN).Choice who site.1))
-    (history : ((bounds.onePacketMenu timeouts leaks).protocol (initialDistribution setup)
-      horizon scheduler).History) : ℝ :=
-  let menu := bounds.onePacketMenu timeouts leaks
-  let certificate := (menu.bounded (initialDistribution setup) horizon
-    scheduler).wellFoundedHistories
-  let installed := Profile.update (sig := (onePacketN).behavioralSignature) assessment.strategy
-    who ((assessment.strategy who).withLaw site.1 law)
-  let payoff := fun final : (menu.protocol (initialDistribution setup) horizon scheduler).History =>
-    if final ∈ onePacketFailed setup timeouts leaks bounds horizon scheduler ((onePacketN).agentAt
-      site)
-    then 0 else exclusionBase setup timeouts parameter utility excludedPayoff leaks final.state who
-  expect ((onePacketN).runBehavioralUntil certificate installed
-      (LateStopped setup timeouts leaks bounds horizon scheduler (siteRank (timeouts := timeouts)
-        site.1)) history)
-    (fun stop => if LateStopped setup timeouts leaks bounds horizon scheduler (siteRank (timeouts :=
-      timeouts) site.1) stop then
-      completionValue setup timeouts leaks bounds horizon scheduler parameter utility excludedPayoff
-        profile (siteRank (timeouts := timeouts) site.1) (siteFresh (timeouts := timeouts) who
-          site.1)
-          who
-        (fun later => expect ((onePacketN).runBehavioralTerminalFrom certificate installed later)
-          payoff) stop
-      else payoff stop)
-
-/-- **The completion value of a site.** The belief average, over the histories
-of a site, of their completion values (`Vegas.historyStopValue`). -/
-def siteStopValue (assessment : (onePacketN).BehavioralAssessment)
-    (profile : BehavioralProfile setup.program) {who : Player}
-    (site : (onePacketN).InformationSite who) (law : PMF ((onePacketN).Choice who site.1)) :
-    ℝ :=
-  expect (assessment.belief who site) fun history =>
-    historyStopValue setup timeouts leaks bounds horizon scheduler parameter utility excludedPayoff
-      assessment profile site law history.1
 
 end Values
 
@@ -197,7 +138,6 @@ theorem siteValue_mem_Icc (assessment : (onePacketN).BehavioralAssessment)
         exact sourcePointValue_mem_Icc setup parameter utility excludedPayoff profile who upper
           le_upper below _ reachedPoint
       · exact ⟨le_rfl, le_max_left _ _⟩
-
 
 end Bounds
 

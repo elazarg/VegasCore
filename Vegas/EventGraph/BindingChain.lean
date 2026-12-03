@@ -2,7 +2,7 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import Vegas.EventGraph.ActionTable
+public import Vegas.EventGraph.OwnedStep
 public import Vegas.EventGraph.BindingSubmission
 public import Vegas.EventGraph.CanonicalStep
 public import Vegas.EventGraph.PrefixRestriction
@@ -275,59 +275,6 @@ def submittedFailurePolicy (focal : Player) : graph.BehavioralPolicy focal :=
   graph.submitPolicy focal fun event actor _ _ =>
     PMF.pure ((graph.nodes event).failureAction focal actor)
 
-/-- The canonical honest-chain sampler may fill all focal binding positions with
-unusable submitted placeholders, while retaining the full joint honest readout. -/
-theorem runPlan_bindingObservers_placeholders
-    (profile : graph.BehavioralProfile) (submits : graph.SubmitsBindings profile)
-    (focal : Player) (policy : graph.BehavioralPolicy focal)
-    (policySubmits : graph.PolicySubmitsBindings focal policy)
-    (count start : Nat) (config : graph.Config) (ordered : config.cut.IsPrefix start)
-    (bounded : start + count ≤ graph.order.eventCount)
-    (bindings : ∀ event : graph.EventId, start ≤ event.val → event.val < start + count →
-      ∃ owner payload, graph.outputLayout event = .binding owner payload) :
-    (graph.runPlan (graph.policyPlan
-        (Profile.update (sig := graph.gameSignature) profile focal policy)
-          graph.canonicalScheduler) count config).map (bindingObservers focal) =
-      (graph.runPlan (graph.policyPlan
-        (Profile.update (sig := graph.gameSignature) profile focal (submittedFailurePolicy focal))
-          graph.canonicalScheduler) count config).map (bindingObservers focal) := by
-  apply runPlan_bindingObservers_congr focal _ _
-    (SubmitsBindings.update graph submits focal policy policySubmits)
-    (SubmitsBindings.update graph submits focal (submittedFailurePolicy focal)
-      (graph.policySubmitsBindings_submitPolicy focal _)) _ count start config config ordered
-    ordered bounded bindings rfl
-  intro owner foreign
-  rw [Profile.update_of_ne _ _ foreign, Profile.update_of_ne _ _ foreign]
-
-/-- Mixing arbitrary correlated source boundaries keeps each complete boundary jointly
-with the sampled honest-chain readout. No initial factorization is assumed. -/
-theorem runPlan_bindingObservers_joint_placeholders
-    (profile : graph.BehavioralProfile) (submits : graph.SubmitsBindings profile)
-    (focal : Player) (policy : graph.BehavioralPolicy focal)
-    (policySubmits : graph.PolicySubmitsBindings focal policy)
-    (count start : Nat) (prior : PMF graph.Config)
-    (ordered : ∀ config ∈ prior.support, config.cut.IsPrefix start)
-    (bounded : start + count ≤ graph.order.eventCount)
-    (bindings : ∀ event : graph.EventId, start ≤ event.val → event.val < start + count →
-      ∃ owner payload, graph.outputLayout event = .binding owner payload) :
-    (prior.bind fun config =>
-      (graph.runPlan (graph.policyPlan
-        (Profile.update (sig := graph.gameSignature) profile focal policy)
-          graph.canonicalScheduler) count config).map fun final =>
-            (config, bindingObservers focal final)) =
-      (prior.bind fun config =>
-        (graph.runPlan (graph.policyPlan
-          (Profile.update (sig := graph.gameSignature) profile focal (submittedFailurePolicy focal))
-            graph.canonicalScheduler) count config).map fun final =>
-              (config, bindingObservers focal final)) := by
-  apply bind_congr_on_support _
-  intro config supported
-  have law := congrArg (PMF.map fun observed => (config, observed))
-    (runPlan_bindingObservers_placeholders profile submits focal policy policySubmits count start
-      config (ordered config supported) bounded bindings)
-  simp only [PMF.map_comp, Function.comp_def] at law
-  exact law
-
 /-- A supported submitted binding action is retained by its exact semantic step. -/
 theorem step_submitted_binding_frame
     (config : graph.Config) (clear : config.defaulted = ∅)
@@ -376,27 +323,6 @@ theorem step_submitted_binding_frame
     exact clear
   · rw [completionOf_complete, Function.update_self,
       config.actualDecision_of_active event owner actor active]
-
-
-/-- A local submitted event kernel records its exact binding result. -/
-theorem eventStep_submitted_binding_frame (profile : graph.BehavioralProfile)
-    (config : graph.Config) (clear : config.defaulted = ∅)
-    (event : graph.EventId) (ready : config.cut.Ready event)
-    (owner : Player) (payload : L.Ty)
-    (binding : graph.outputLayout event = .binding owner payload)
-    (submits : ∀ action ∈ (actionDistribution profile config event).support,
-      (graph.outputLayout event).Submitted action)
-    (next : graph.Config) (supported : next ∈ (eventStep profile config event ready).support) :
-    next.defaulted = ∅ ∧ Relation.ReflTransGen Config.Step config next ∧
-      ∃ result : PublicationResult (L.Val payload),
-        completionOf next event = some (EventGraph.completion graph event
-          (some (cast (congrArg EventField.Action binding.symm) (some result)))
-          (cast (congrArg EventField.Value binding.symm) result)) ∧
-        next.outputs event = some (cast (congrArg EventField.Value binding.symm) result) := by
-  obtain ⟨action, selected, moved⟩ := (PMF.mem_support_bind_iff _ _ _).mp supported
-  obtain ⟨result, _, clean, path, record, stored⟩ := step_submitted_binding_frame
-    config clear event ready owner payload binding action (submits action selected) next moved
-  exact ⟨clean, path, result, record, stored⟩
 
 private theorem runPlan_binding_frame_of_allowed
     (profile : graph.BehavioralProfile)
@@ -511,83 +437,6 @@ theorem runPlan_submitted_binding_frame
   obtain ⟨owner, payload, binding, result, _, record, stored⟩ := frame event lower upper
   exact ⟨owner, payload, binding, result, record, stored⟩
 
-/-- The same local interval induction retains the deterministic table action. -/
-theorem runPlan_actionTable_binding_frame
-    (table : (event : graph.EventId) → graph.Action event)
-    (count start : Nat) (origin : graph.Config)
-    (ordered : origin.cut.IsPrefix start) (clear : origin.defaulted = ∅)
-    (bounded : start + count ≤ graph.order.eventCount)
-    (submitted : ∀ event : graph.EventId, start ≤ event.val → event.val < start + count →
-      (graph.outputLayout event).Submitted (table event))
-    (bindings : ∀ event : graph.EventId, start ≤ event.val → event.val < start + count →
-      ∃ owner payload, graph.outputLayout event = .binding owner payload)
-    (final : graph.Config) (supported : final ∈ (graph.runPlan
-      (graph.policyPlan (actionTableProfile table) graph.canonicalScheduler) count
-      origin).support) :
-    final.cut.IsPrefix (start + count) ∧ Relation.ReflTransGen Config.Step origin final ∧
-      final.defaulted = ∅ ∧ final.NoBindingDefaults ∧
-      ∀ event : graph.EventId, start ≤ event.val → event.val < start + count →
-        ∃ value : (graph.outputLayout event).Value,
-          completionOf final event =
-              some (EventGraph.completion graph event (some (table event)) value) ∧
-            final.outputs event = some value := by
-  have permitted (event : graph.EventId) (lower : start ≤ event.val)
-      (upper : event.val < start + count) (owner) (actor) (observation) (active) (action)
-      (member : action ∈ (actionTableProfile table owner event actor observation active).support) :
-      (graph.outputLayout event).Submitted action ∧ action = table event := by
-    cases (PMF.mem_support_pure_iff _ _).mp member
-    exact ⟨submitted event lower upper, rfl⟩
-  obtain ⟨prefixConfig, path, finalClear, finalClean, frame⟩ :=
-    runPlan_binding_frame_of_allowed (actionTableProfile table)
-      (fun event action => action = table event) count start origin ordered clear bounded permitted
-      bindings final supported
-  refine ⟨prefixConfig, path, finalClear, finalClean, ?_⟩
-  intro event lower upper
-  obtain ⟨owner, payload, binding, result, actionEq, record, stored⟩ := frame event lower upper
-  refine ⟨cast (congrArg EventField.Value binding.symm) result, ?_, stored⟩
-  simpa only [actionEq] using record
-
-/-- The existing deterministic action-table runner gives a genuine cropped fill. -/
-theorem exists_submitted_actionTable_prefix
-    (table : (event : graph.EventId) → graph.Action event)
-    (count start : Nat) (origin : graph.Config) (ordered : origin.cut.IsPrefix start)
-    (clear : origin.defaulted = ∅) (bounded : start + count ≤ graph.order.eventCount)
-    (submitted : ∀ event : graph.EventId, start ≤ event.val → event.val < start + count →
-      (graph.outputLayout event).Submitted (table event))
-    (bindings : ∀ event : graph.EventId, start ≤ event.val → event.val < start + count →
-      ∃ owner payload, graph.outputLayout event = .binding owner payload) :
-    ∃ filled,
-      graph.runPlan (graph.policyPlan (actionTableProfile table) graph.canonicalScheduler)
-          count origin = PMF.pure filled ∧
-      filled.cut.IsPrefix (start + count) ∧
-      Relation.ReflTransGen Config.Step origin filled ∧ filled.defaulted = ∅ ∧
-      filled.NoBindingDefaults ∧
-      (∀ event : graph.EventId, start ≤ event.val → event.val < start + count →
-        ∃ value : (graph.outputLayout event).Value,
-          completionOf filled event =
-              some (EventGraph.completion graph event (some (table event)) value) ∧
-            filled.outputs event = some value) ∧
-      ∀ smaller, smaller ≤ count → ∃ prefixConfig,
-        graph.runPlan (graph.policyPlan (actionTableProfile table) graph.canonicalScheduler)
-            smaller origin = PMF.pure prefixConfig ∧
-          prefixConfig.RestrictionOf (fun event => event.val < start + smaller) filled := by
-  have owned (event : graph.EventId) (lower : start ≤ event.val)
-      (upper : event.val < start + count) : ∃ owner, graph.actor? event = some owner := by
-    obtain ⟨owner, payload, binding⟩ := bindings event lower upper
-    exact ⟨owner, EventCode.actor_eq_of_binding (graph.nodes event) binding⟩
-  obtain ⟨filled, law, _prefixConfig, _path, restrictions⟩ :=
-    runPlan_actionTable_prefix table count start origin ordered bounded owned
-  have supported : filled ∈ (graph.runPlan
-      (graph.policyPlan (actionTableProfile table) graph.canonicalScheduler) count
-      origin).support := by
-    rw [law]
-    exact (PMF.mem_support_pure_iff _ _).mpr rfl
-  obtain ⟨prefixConfig, path, finalClear, finalClean, frame⟩ :=
-    runPlan_actionTable_binding_frame table count start origin ordered clear bounded submitted
-      bindings filled supported
-  exact ⟨filled, law, prefixConfig, path, finalClear, finalClean, frame, restrictions⟩
-
-
 /-- The placeholder submits an accepted failure at each owned binding. -/
 theorem submittedFailurePolicy_binding (owner : Player) (event : graph.EventId)
     (actor : graph.actor? event = some owner) (payload : L.Ty)
@@ -612,7 +461,6 @@ theorem submittedFailurePolicy_binding (owner : Player) (event : graph.EventId)
   simp only [submittedFailurePolicy, submitPolicy, PMF.pure_map, failure]
   rw [transport binding]
   rfl
-
 
 /-- A frozen continuation can use the canonical source-ordered origin. -/
 theorem runPlan_canonical_prefixProfile_bind_frozen_congr {Outcome : Type}
@@ -657,7 +505,6 @@ theorem runPlan_canonical_prefixProfile_bind_frozen_fromSequential {Outcome : Ty
   rw [← graph.runPlan_canonical_fromSequential (graph.prefixProfile profile) count source,
     PMF.bind_map]
   rfl
-
 
 /-- Frozen honest clients depend only on the honest observation tuple. -/
 theorem freezeBindingsBefore_owner_eq_of_bindingObservers
@@ -709,7 +556,6 @@ theorem runPlan_bind_frozen_of_bindingObservers {Outcome : Type}
     (freezeBindingsBefore_owner_eq_of_bindingObservers profile start rank focal owner different
       leftFinal rightFinal sameFinal)
 
-
 /-- Submitted focal choices commute with the honest canonical suffix sample. -/
 theorem bindingObservers_complete_submitted_focal
     (config : graph.Config) (event : graph.EventId) (ready : config.cut.Ready event)
@@ -740,45 +586,5 @@ theorem bindingObservers_complete_submitted_focal
   · exact
       (config.completion_bind_some_defaultEvent event focal payload binding code left left).trans
       (config.completion_bind_some_defaultEvent event focal payload binding code right right).symm
-
-
-
-theorem binding_choice_honest_suffix_joint
-    (profile : graph.BehavioralProfile) (submits : graph.SubmitsBindings profile)
-    (config : graph.Config) (event : graph.EventId) (ready : config.cut.Ready event)
-    (ordered : config.cut.IsPrefix event.val)
-    (focal : Player) (payload : L.Ty)
-    (binding : graph.outputLayout event = .binding focal payload)
-    (count : Nat) (bounded : event.val + 1 + count ≤ graph.order.eventCount)
-    (bindings : ∀ prior : graph.EventId, event.val + 1 ≤ prior.val →
-      prior.val < event.val + 1 + count → ∃ owner kind,
-        graph.outputLayout prior = .binding owner kind)
-    (choice : PMF (PublicationResult (L.Val payload))) :
-    let after := fun result => config.complete event ready
-      (cast (congrArg EventField.Action binding.symm) (some result))
-      (cast (congrArg EventField.Value binding.symm) result)
-    let suffix := fun result => (graph.runPlan
-      (graph.policyPlan profile graph.canonicalScheduler) count (after result)).map
-        (bindingObservers focal)
-    (suffix .failure).bind (fun honest => choice.map (fun result => (result, honest))) =
-      choice.bind (fun result => (suffix result).map (fun honest => (result, honest))) := by
-  intro after suffix
-  have afterOrdered (result) : (after result).cut.IsPrefix (event.val + 1) :=
-    ordered.complete_at event ready rfl
-  have law (result) : suffix .failure = suffix result := by
-    exact runPlan_bindingObservers_congr focal profile profile submits submits
-      (fun _ _ => rfl) count (event.val + 1) (after .failure) (after result)
-      (afterOrdered .failure) (afterOrdered result) bounded bindings
-      (bindingObservers_complete_submitted_focal config event ready focal payload binding
-        .failure result)
-  calc
-    _ = choice.bind (fun result => (suffix .failure).map (fun honest => (result, honest))) := by
-      simp only [PMF.map]
-      rw [PMF.bind_comm]
-      rfl
-    _ = _ := by
-      apply bind_congr_on_support _
-      intro result _
-      rw [law result]
 
 end Vegas.EventGraph

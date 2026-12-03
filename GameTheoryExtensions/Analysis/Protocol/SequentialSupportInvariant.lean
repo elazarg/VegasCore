@@ -60,36 +60,4 @@ theorem UniformContinuationGap.excludes [Finite E.History]
     exact expect_mono (gap.alternative_ge history) (payoffIntegrable_constant ..)
       (payoffIntegrable_of_finite ..)
 
-/-- On a supported continuation, an invariant can fail only if a step without
-a uniform continuation gap can leave it. This applies to play with other
-policies so long as the action witnessing a potential violation is supported
-by the assessed strategy at its site. -/
-theorem runBehavioralTerminalFrom_support_of_uniform_gaps [Finite E.History]
-    [∀ who, DecidableEq (M.InfoState who)]
-    (assessment : M.BehavioralAssessment) {fuel : Nat} (bounded : E.BoundedHorizon fuel)
-    (payoff : Player → E.History → ℝ)
-    (rational : assessment.IsSequentiallyRationalWith
-      (M.runBehavioralTerminalFrom bounded.wellFoundedHistories) payoff)
-    (once : M.ActsOnceWhereItMatters) (profile : Profile M.behavioralSignature)
-    (start : E.History) (invariant : E.History → Prop) (initial : invariant start)
-    (boundary : ∀ elapsed history,
-      history ∈ (M.runBehavioralFrom profile elapsed start).support →
-      invariant history → ¬ E.terminal history.state →
-      ∀ next ∈ (M.runBehavioralFrom profile 1 history).support, ¬ invariant next →
-        ∃ (who : Player) (site : M.InformationSite who) (choice : M.Choice who site.1),
-          InformationSite.AllNonterminal M site ∧
-          choice ∈ (assessment.strategy who site.1).support ∧
-          Nonempty (UniformContinuationGap assessment bounded.wellFoundedHistories
-            (payoff who) site choice)) :
-    ∀ final ∈ (M.runBehavioralTerminalFrom bounded.wellFoundedHistories profile start).support,
-      invariant final := by
-  rw [M.runBehavioralTerminalFrom_eq_runBehavioralFrom_of_bounded _ bounded]
-  apply M.runBehavioralFrom_support_history_induction profile start invariant initial
-  intro elapsed history reached holds running next moved
-  by_contra loss
-  obtain ⟨who, site, choice, live, supported, ⟨gap⟩⟩ :=
-    boundary elapsed history reached holds running next moved loss
-  exact gap.excludes assessment bounded.wellFoundedHistories (payoff who) site choice
-    once live (rational who site) supported
-
 end GameTheory.Protocol.InformationModel

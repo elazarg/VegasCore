@@ -968,21 +968,6 @@ def actualDecision (code : EventCode layout output) (defaulted : Finset Player)
   | some owner => if owner ∈ defaulted then none else some requested
   | none => none
 
-theorem actualDecision_effectiveAction (code : EventCode layout output)
-    (defaulted : Finset Player) (requested : code.Action) :
-    code.actualDecision defaulted (code.effectiveAction defaulted requested) =
-      code.actualDecision defaulted requested := by
-  cases code with
-  | bind owner payload =>
-      by_cases inactive : owner ∈ defaulted
-      · simp [actualDecision, actor, inactive]
-      · simp [actualDecision, effectiveAction, actor, inactive]
-  | resolve owner payload binding checks =>
-      by_cases inactive : owner ∈ defaulted
-      · simp [actualDecision, actor, inactive]
-      · simp [actualDecision, effectiveAction, actor, inactive]
-  | sample => rfl
-
 theorem effectiveAction_of_defaulted (code : EventCode layout output)
     (defaulted : Finset Player) (owner : Player) (owned : code.actor = some owner)
     (inactive : owner ∈ defaulted) (requested : code.Action) :

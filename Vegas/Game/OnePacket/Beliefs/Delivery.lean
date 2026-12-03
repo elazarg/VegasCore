@@ -21,9 +21,8 @@ chooses both the time and the slot. Its law over one-packet choices is
 three times the scale of the option's mass (`Vegas.lateComponent_ge`).
 
 For the one-packet game, the file also names the late-delivery key of a played
-agent (`Vegas.agentLateKey`), the late-delivery agents
-(`Vegas.LateDeliveryAgent`), and the typed readout of a native history
-(`Vegas.nativeReadout`).
+agent (`Vegas.agentLateKey`) and the predicate selecting late-delivery agents
+(`Vegas.LateDeliveryAgent`).
 -/
 
 noncomputable section
@@ -170,11 +169,6 @@ deliveries (`Vegas.LateDelivery`). -/
 def LateDeliveryAgent (agent : (onePacketN).InformationAgent (onePacketN).playedInformation) :
     Prop :=
   LateDelivery setup timeouts leaks agent.1 agent.2.1
-
-/-- The typed readout of a native history. -/
-abbrev nativeReadout (history : ((bounds.onePacketMenu timeouts leaks).protocol initial
-    horizon scheduler).History) : Option (Config Player L setup.program.terminalCtx) :=
-  sourceReadout setup timeouts leaks history.state
 
 end Obligations
 

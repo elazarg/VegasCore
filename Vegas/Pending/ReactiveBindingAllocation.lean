@@ -23,10 +23,6 @@ open Interaction EventGraph GameTheory.Math.Probability
 variable {Player : Type} [DecidableEq Player]
   {L : IExpr} [IExpr.ResultTypes L] {graph : Vegas.EventGraph Player L}
 
-def State.PreparedPrefix (state : State graph) (who : Player) : Prop :=
-  ∀ serial, state.candidates.lookup (who, .prepared serial) = .fresh ↔
-    state.publicView.bindingCount who ≤ serial
-
 variable (timeouts : EventTimeouts graph)
   (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
 

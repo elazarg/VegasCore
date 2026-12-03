@@ -41,13 +41,6 @@ theorem filter_firstCountReports_sender (seen : List (CountEvidence graph)) (who
         refine (List.filter_congr fun item _ => ?_).trans ih
         by_cases same : item.2.sender = who <;> simp [same, Ne.symm owner]
 
-/-- The retained item for a sender is its earliest observed forbidden item. -/
-theorem find_firstCountReports (seen : List (CountEvidence graph)) (who : Player) :
-    (firstCountReports seen).find? (fun item => item.2.sender == who) =
-      seen.find? (fun item => item.2.sender == who && !countPermits item.1 item.2) := by
-  simpa only [List.head?_filter, Option.head?_toList] using
-    congrArg List.head? (filter_firstCountReports_sender seen who)
-
 theorem firstCountReports_subset (seen : List (CountEvidence graph)) :
     firstCountReports seen ⊆ seen := by
   induction seen with
@@ -57,21 +50,6 @@ theorem firstCountReports_subset (seen : List (CountEvidence graph)) :
     split
     · exact fun _ member => List.mem_cons_of_mem _ (ih member)
     · exact List.cons_subset_cons _ (fun _ member => ih (List.mem_filter.mp member).1)
-
-/-- The queue contains at most one item from each sender. -/
-theorem firstCountReports_senders_nodup (seen : List (CountEvidence graph)) :
-    ((firstCountReports seen).map (fun item => item.2.sender)).Nodup := by
-  induction seen with
-  | nil => simp [firstCountReports]
-  | cons first rest ih =>
-    simp only [firstCountReports]
-    split
-    · exact ih
-    · apply List.nodup_cons.mpr
-      constructor
-      · simp only [List.mem_map, List.mem_filter, bne_iff_ne]
-        grind
-      · exact ih.sublist ((List.filter_sublist ..).map _)
 
 /-- Selection leaves the set of players with a witnessed violation unchanged. -/
 theorem firstCountReports_violation_iff (seen : List (CountEvidence graph)) (who : Player) :
@@ -164,26 +142,6 @@ theorem countEvidenceCoverage_of_bounded_report_delay
 abbrev thinnedFirstCountReports (capture delivery : Set.Icc (0 : ℝ) 1) :
     EvidenceReportService (CountEvidence graph) :=
   firstCountReportService (EvidenceReportService.thinned capture delivery)
-
-/-- Every supported report batch contains at most one item for each sender. -/
-theorem thinnedFirstCountReports_senders_nodup (capture delivery : Set.Icc (0 : ℝ) 1)
-    (seen : List (CountEvidence graph)) (reports : List (EvidenceReport (CountEvidence graph)))
-    (supported : reports ∈ ((thinnedFirstCountReports capture delivery).reports seen).support) :
-    (reports.map (fun report => report.evidence.2.sender)).Nodup := by
-  obtain rfl | rfl := EvidenceReportService.erase_support delivery
-    ((firstCountReports seen).map fun item => (⟨item, 0, 1⟩ : EvidenceReport _)) reports supported
-  · simpa only [List.map_map, Function.comp_def] using firstCountReports_senders_nodup seen
-  · simp
-
-/-- With whole-batch capture, the delivered evidence has the batch-channel law
-on the witnesses selected from the actual list. -/
-theorem thinnedFirstCountReports_sample (capture delivery : Set.Icc (0 : ℝ) 1)
-    (actual : List (CountEvidence graph)) :
-    (thinnedFirstCountReports capture delivery).sample actual =
-      (EvidenceReportService.thinned capture delivery).sample (firstCountReports actual) := by
-  simp only [thinnedFirstCountReports, firstCountReportService, EvidenceReportService.sample,
-    EvidenceReportService.thinned,
-    EvidenceReportService.erase, mix_bind, PMF.pure_bind, firstCountReports]
 
 /-- For each role with a violation, capture covers a witness and the selected
 queue delivers a witness with the stated conditional probability. -/

@@ -73,32 +73,6 @@ theorem raw_belief_replay {who : Player} (source : setup.intendedModel.Informati
   exact transported.trans (compiled.refinement.fidelity.belief source site projected forced
     shown ownTurn)
 
-/-- At every realized source decision, restricting the physical client and normalizing its
-response gives precisely the intended decision law retained by the audit extension. -/
-theorem clients_strategy_at_sourceDecision
-    {who : Player} (sourceSite : setup.intendedModel.InformationSite who)
-    (nativeSite : (N).InformationSite who)
-    (realization : SourceDecisionRealization setup timeouts leaks bounds horizon scheduler
-      sourceSite nativeSite)
-    (rawInfo : ((raw).information Initial horizon scheduler).InfoState who)
-    (same : ((reactiveNormalization timeouts) leaks).info who rawInfo =
-      (bounds.onePacketRestriction timeouts leaks Initial horizon scheduler).information who
-        nativeSite.1) :
-    (((raw).restrictPolicy Initial horizon scheduler who (compiled.clients who)) rawInfo).map
-      (fun choice => Eq.mp (congrArg (((bounds.menu timeouts leaks).information Initial horizon
-        scheduler).Choice who) same)
-          (((reactiveNormalization timeouts) leaks).choice (raw)
-            (bounds.rawMenu_recall timeouts leaks) Initial horizon scheduler who rawInfo choice)) =
-    (honestChoice setup timeouts leaks bounds Initial horizon scheduler intended who
-      nativeSite.1).map
-        ((bounds.onePacketRestriction timeouts leaks Initial horizon scheduler).choice who
-          nativeSite.1) := by
-  rw [compiled.clients_strategy who]
-  have transported := MessageBounds.ExtendsOnePacketAssessment.strategy_map bounds timeouts leaks
-    Initial horizon scheduler compiled.refinement.extension who nativeSite rawInfo same
-  rw [compiled.refinement.fidelity.strategy sourceSite nativeSite realization] at transported
-  exact transported
-
 /-- Physical continuations from represented clean source boundaries retain
 the joint source-configuration and actual settled-payoff law, with no defaults,
 failed reveals or audit charges, including outside equilibrium play. -/

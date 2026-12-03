@@ -148,30 +148,6 @@ theorem run_succ (who : Principal) (players : Principal → app.Policy)
         (fun next => implementation.run who players scheduler count next.1 next.2) := by
   simp only [run, runJoint, PMF.map_bind]
 
-/-- Exact composition retains the joint memory law, rather than choosing an
-arbitrary memory witness after observing an external execution. Binding the
-right-hand side to any terminal kernel gives the corresponding continuation
-law without defining another evaluator. -/
-theorem runJoint_add (who : Principal) (players : Principal → app.Policy)
-    (scheduler : app.Scheduler) (first second : Nat) (execution : app.Execution)
-    (memory : Memory) :
-    implementation.runJoint who players scheduler (first + second) execution memory =
-      (implementation.runJoint who players scheduler first execution memory).bind
-        (fun next => implementation.runJoint who players scheduler second next.1 next.2) := by
-  induction first generalizing execution memory with
-  | zero => simp only [Nat.zero_add, runJoint, PMF.pure_bind]
-  | succ first ih =>
-      simp only [Nat.succ_add, runJoint, PMF.bind_bind]
-      exact bind_congr_on_support _ fun next _ => ih next.1 next.2
-
-theorem run_add (who : Principal) (players : Principal → app.Policy)
-    (scheduler : app.Scheduler) (first second : Nat) (execution : app.Execution)
-    (memory : Memory) :
-    implementation.run who players scheduler (first + second) execution memory =
-      (implementation.runJoint who players scheduler first execution memory).bind
-        (fun next => implementation.run who players scheduler second next.1 next.2) := by
-  simp only [run, runJoint_add, PMF.map_bind]
-
 /-- The actual player implementation retains its final memory jointly with the
 external execution, using the posterior of its complete actual response recall. -/
 theorem realizeJoint
@@ -246,14 +222,6 @@ theorem realize (who : Principal) (players : Principal → app.Policy) (schedule
       rw [implementation.realizeJoint]
       simp only [PMF.map, Function.comp_def, PMF.bind_bind, PMF.pure_bind, PMF.bind_const,
         PMF.bind_pure]
-
-theorem realize_initial (who : Principal) (players : Principal → app.Policy)
-    (scheduler : app.Scheduler) (count : Nat) (state : app.State) :
-    implementation.initial.bind
-        (implementation.run who players scheduler count (Execution.initial app state)) =
-      app.runRounds scheduler (Function.update players who implementation.policy)
-        count (Execution.initial app state) :=
-  implementation.realize who players scheduler count (Execution.initial app state)
 
 end Implementation
 end Interaction.ReactiveApplication

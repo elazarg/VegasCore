@@ -29,16 +29,6 @@ theorem GainComparison.mono_error {α : Type*} {gain error enlarged : ℝ}
   · exact Or.inl (direct.trans covered)
   · exact Or.inr ⟨mixture, compared.trans (add_le_add le_rfl covered)⟩
 
-/-- Every case error fits the sum of the absolute errors of a finite family. -/
-theorem GainComparison.sum_abs_errors {α ι : Type*} [Fintype ι]
-    (errors : ι → ℝ) (selected : ι) {gain : ℝ} {sourceGain : α → ℝ}
-    (comparison : GainComparison gain sourceGain (errors selected)) :
-    GainComparison gain sourceGain (∑ index, |errors index|) := by
-  have individual : |errors selected| ≤ ∑ index, |errors index| :=
-    Finset.single_le_sum (f := fun index => |errors index|)
-      (fun index _ => abs_nonneg (errors index)) (Finset.mem_univ selected)
-  exact comparison.mono_error ((le_abs_self _).trans individual)
-
 /-- A success-weighted source deviation is a genuine source lottery when a
 zero-gain baseline is available. The source carrier need not be finite. -/
 theorem GainComparison.of_weighted {α : Type*} (sourceGain : α → ℝ)

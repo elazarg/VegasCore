@@ -54,12 +54,6 @@ theorem RetainsUnsettled.empty :
     (MessageNetwork.empty : MessageNetwork Principal Payload).RetainsUnsettled settled :=
   Satisfies.empty
 
-omit [DecidableEq Principal] in
-theorem RetainsUnsettled.mono (retained : network.RetainsUnsettled settled)
-    (persists : ∀ packet, settled packet → later packet) :
-    network.RetainsUnsettled later :=
-  Satisfies.mono retained (fun packet => Or.imp_right (persists packet))
-
 theorem RetainsUnsettled.submit (retained : network.RetainsUnsettled settled)
     (who : Principal) (payload : Payload) :
     (network.submit who payload).2.RetainsUnsettled settled := by

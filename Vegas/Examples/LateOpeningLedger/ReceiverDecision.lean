@@ -2,7 +2,9 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import Vegas.Examples.LateOpeningLedger.OptimalGuess
+public import Vegas.Examples.LateOpeningLedger.ReceiverPrivacy
+public import Vegas.Examples.LateOpeningLedger.PosteriorBound
+public import GameTheoryExtensions.Math.Probability.PosteriorReward
 public import Vegas.Examples.LateOpeningLedger.Interim
 
 @[expose] public section

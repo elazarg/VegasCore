@@ -104,27 +104,6 @@ theorem AcceptedCall.opening_output {message : Message Player (app).Payload}
   rw [eq]
   exact Config.complete_output_same ..
 
-/-- An applied opening used the handle that is still associated with its binding. -/
-theorem AcceptedCall.opening_handle {message : Message Player (app).Payload}
-    {execution : (app).Execution} (applied : AcceptedCall timeouts message execution)
-    (event : graph.EventId) (candidate : Handle graph) (raw : Raw L)
-    (call : message.payload.call = .opening event candidate raw)
-    (owner : Player) (payload : L.Ty) (binding : FieldRef graph.layout (.binding owner payload))
-    (checks : List (GuardCheck graph.layout payload))
-    (layout : graph.outputLayout event = .publication payload)
-    (code : cast (congrArg (EventCode graph.layout) layout) (graph.nodes event) =
-      .resolve owner payload binding checks) :
-    execution.application.accepted binding.field = some candidate := by
-  obtain ⟨_, state, native, handled, later⟩ := applied
-  rw [call] at handled
-  obtain ⟨_, _, _, _, _, _, _, _, _, _, _, node, _, _, installed, _⟩ :=
-    (handle_opening_iff timeouts state native message.id event candidate raw).mp handled
-  rw [nodeView_eq_resolve layout code] at node
-  cases node
-  apply CompletionStep.accepted_of_path later
-  rw [(handle_resolution_tables timeouts state native _ (by intros; simp) handled).1]
-  exact installed
-
 /-- At a resolution, the applied raw call identifies both the associated handle
 and the immutable value it opened, regardless of the attached traffic evidence. -/
 theorem AcceptedCall.opening_of_resolve {message : Message Player (app).Payload}

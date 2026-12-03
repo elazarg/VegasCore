@@ -46,18 +46,6 @@ theorem FiniteBindingTypes.profileFiniteSupport :
   | _, _, .reveal _ _ _ _ _ _ k, finite, profile =>
       profileFiniteSupport k finite (afterReveal profile)
 
-/-- A profile of pure policies branches only at chance. -/
-theorem PurePolicy.profileFiniteSupport :
-    {Γ : SourceCtx Player L} → {O : Finset VarId} → (p : SourceProgram Player L Γ O) →
-    (profile : ∀ who, PurePolicy who p) →
-    BehavioralProfile.FiniteSupport p (fun who => (profile who).toBehavioral p)
-  | _, _, .ret _, _ => trivial
-  | _, _, .sample _ _ _ k, profile => profileFiniteSupport k profile
-  | _, _, .commit _ _ _ _ k, profile =>
-      ⟨fun _ _ => by simp [commitKernel, PurePolicy.toBehavioral],
-        profileFiniteSupport k fun who => (profile who).2⟩
-  | _, _, .reveal _ _ _ _ _ _ k, profile => profileFiniteSupport k fun who => (profile who).2
-
 /-- A finitely branching profile has a finitely supported run from every
 configuration. -/
 theorem runFrom_support_finite : {Γ : SourceCtx Player L} → {O : Finset VarId} →
@@ -93,24 +81,5 @@ theorem Setup.run_support_finite (setup : Setup (Player := Player) (L := L))
   exact setup.initialDistribution_support_finite.biUnion fun initial _ => runFrom_support_finite _
     _ finite
     (Config.initial initial)
-
-/-- The public result law of a finitely branching setup run is finitely
-supported. -/
-theorem Setup.publicRun_support_finite (setup : Setup (Player := Player) (L := L))
-    [setup.FiniteInitialSupport] (profile : BehavioralProfile setup.program)
-    (finite : BehavioralProfile.FiniteSupport setup.program profile) :
-    (setup.publicRun profile).support.Finite := by
-  rw [Setup.publicRun, PMF.support_map]
-  exact (setup.run_support_finite profile finite).image _
-
-/-- Under finite fresh-binding alphabets and a finitely supported initial law,
-every profile of the source game has a finitely supported outcome law. -/
-theorem Setup.gameForm_play_support_finite (setup : Setup (Player := Player) (L := L))
-    (finite : setup.program.FiniteBindingTypes)
-    [setup.FiniteInitialSupport]
-    (profile : BehavioralProfile setup.program) :
-    (setup.gameForm.play profile).support.Finite :=
-  setup.publicRun_support_finite profile
-    (FiniteBindingTypes.profileFiniteSupport _ finite profile)
 
 end Vegas.SourceProgram

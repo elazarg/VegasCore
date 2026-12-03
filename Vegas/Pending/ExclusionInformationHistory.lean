@@ -58,42 +58,6 @@ theorem clearInput_iff_not_publicDefaultInput
       rcases input with ⟨past, view⟩
       simp [ClearInput, PublicDefaultInput]
 
-/-- Equal actual observations at a decision retain the entire default history,
-including the positions of silent automatic completions. -/
-theorem informationFiber_defaults (who : Player)
-    (reference : ((reactiveApplication timeouts) leaks).Control)
-    (active : reference.actor = some who)
-    (state : ((reactiveApplication timeouts) leaks).ProtocolState)
-    (same : ((reactiveApplication timeouts) leaks).observe who state =
-      ((reactiveApplication timeouts) leaks).observe who (some reference)) :
-    ∀ current, state = some current →
-      current.execution.application.config.defaults =
-        reference.execution.application.config.defaults := by
-  intro current currentEq
-  rw [currentEq] at same
-  simp only [ReactiveApplication.observe, active, ↓reduceIte] at same
-  split at same
-  · have records := congrArg
-      (fun input => input.2.application.publicView.observation.defaults) (Option.some.inj same)
-    exact records
-  · cases same
-
-/-- Every control with the same deciding observation as a clear reference has
-an empty whole public default set. No receipt or initialization premise is needed. -/
-theorem informationFiber_clear (who : Player)
-    (reference : ((reactiveApplication timeouts) leaks).Control)
-    (active : reference.actor = some who)
-    (clear : reference.execution.application.config.defaulted = ∅)
-    (state : ((reactiveApplication timeouts) leaks).ProtocolState)
-    (same : ((reactiveApplication timeouts) leaks).observe who state =
-      ((reactiveApplication timeouts) leaks).observe who (some reference)) :
-    ∀ current, state = some current → current.execution.application.config.defaulted = ∅ := by
-  intro current currentEq
-  have records := (informationFiber_defaults timeouts) leaks who reference active state same
-    current currentEq
-  have defaults := congrArg DefaultHistory.defaulted records
-  exact defaults.trans clear
-
 variable (menu : ((reactiveApplication timeouts) leaks).ResponseMenu)
   (initial : PMF ((reactiveApplication timeouts) leaks).State) (horizon : Nat)
   (scheduler : ((reactiveApplication timeouts) leaks).Scheduler)
@@ -112,40 +76,5 @@ theorem informationHistory_clear {who : Player} (site : (N).InformationSite who)
     history.2
   have actual := observed ▸ clear
   exact (((clearInput_observe_iff timeouts) leaks who history.1.state).mp actual).2
-
-/-- A complete information fiber retains the reference's exact public default
-history, independently of which history an assessment supports. -/
-theorem informationHistory_defaults {who : Player} (site : (N).InformationSite who)
-    (reference : ((reactiveApplication timeouts) leaks).Control)
-    (active : reference.actor = some who)
-    (atSite : site.1 = ((reactiveApplication timeouts) leaks).observe who (some reference))
-    (history : (N).InformationHistory who site.1) :
-    ∀ current, history.1.state = some current →
-      current.execution.application.config.defaults =
-        reference.execution.application.config.defaults := by
-  have observed := (menu.info initial horizon scheduler who history.1.trace).symm.trans
-    (history.2.trans atSite)
-  exact (informationFiber_defaults timeouts) leaks who reference active history.1.state observed
-
-/-- Clearance at a later legal native history implies clearance at every
-preceding history; public default cannot disappear along the path. -/
-theorem clear_before_reaches {first last : (E).History}
-    (reached : (E).HistoryReaches first last)
-    (clear : ∀ current, last.state = some current →
-      current.execution.application.config.defaulted = ∅) :
-    ∀ current, first.state = some current → current.execution.application.config.defaulted = ∅ :=
-    by
-  intro current currentEq
-  by_contra nonempty
-  have initialDefault : (PublicDefault timeouts) leaks first.state := by
-    rw [currentEq]
-    exact nonempty
-  have finalDefault := (publicDefault_of_reaches timeouts) leaks menu initial horizon scheduler
-    reached initialDefault
-  cases currentLast : last.state with
-  | none => rw [currentLast] at finalDefault; exact finalDefault.elim
-  | some control =>
-      rw [currentLast] at finalDefault
-      exact finalDefault (clear control currentLast)
 
 end Vegas.EventGraphRuntime

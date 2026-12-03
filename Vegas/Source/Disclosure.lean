@@ -61,27 +61,4 @@ theorem disclosing_forceDisclose {who : Player} :
   | _, _, .reveal _ _ _ _ _ _ k, policy =>
       ⟨fun _ _ _ => by simp [BehavioralPolicy.forceDisclose], disclosing_forceDisclose k policy.2⟩
 
-/-- Opening is at least as good as refusing, at every decision this player could
-face, measured against the continuation in which it opens from then on. This is
-the premise, stated where the decision is taken rather than as a comparison of
-unconditional expectations, which would not be a substitute. -/
-def DisclosesProfitably {who : Player} :
-    {Γ : SourceCtx Player L} → {O : Finset VarId} → (p : SourceProgram Player L Γ O) →
-    (State L (terminalCtx p) → ℝ) → BehavioralProfile p → BehavioralPolicy who p → Prop
-  | _, _, .ret _, _, _, _ => True
-  | _, _, .sample _ _ _ k, utility, profile, policy =>
-      DisclosesProfitably k utility (afterSample profile) policy
-  | _, _, .commit _ _ _ _ k, utility, profile, policy =>
-      DisclosesProfitably k utility (afterCommit profile) policy.2
-  | _, _, .reveal published owner _ _ source _ k, utility, profile, policy =>
-      (∀ (_ : owner = who) (config : Config Player L _),
-        expect (runFrom k (Function.update (afterReveal profile) who
-            ((afterReveal profile who).forceDisclose k))
-          (revealSuccessor published source config false)) (fun final => utility final.state) ≤
-        expect (runFrom k (Function.update (afterReveal profile) who
-            ((afterReveal profile who).forceDisclose k))
-          (revealSuccessor published source config true)) (fun final => utility final.state)) ∧
-        DisclosesProfitably k utility (afterReveal profile) policy.2
-
-
 end Vegas.SourceProgram

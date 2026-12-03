@@ -101,50 +101,11 @@ theorem EventCode.resolveOutput?_playerStore {owner : Player} {payload : L.Ty}
   funext bound
   rw [GuardCheck.allAccepted?_playerStore]
 
-/-- Ready-footprint availability makes owner-local prevalidation defined. -/
-theorem EventCode.resolveOutput?_playerStore_isSome
-    {owner : Player} {payload : L.Ty}
-    (binding : FieldRef graph.layout (.binding owner payload))
-    (checks : List (GuardCheck graph.layout payload))
-    (store : Store graph.layout) (disclose : Bool)
-    (available : ∀ field ∈ insert binding.field
-      (GuardCheck.listReadFields checks), (store field).isSome = true) :
-    (EventCode.resolveOutput? binding checks disclose
-      (graph.playerStore owner store)).isSome = true := by
-  rw [EventCode.resolveOutput?_playerStore]
-  exact EventCode.resolveOutput?_isSome binding checks disclose store available
-
-/-- Owner-local prevalidation computes exactly the resolution kernel that the
-semantic store would compute, including rejection and failure. This does not
-require a successful opening or a feasible guard. -/
-theorem EventCode.resolve_eval?_playerStore {owner : Player} {payload : L.Ty}
-    (binding : FieldRef graph.layout (.binding owner payload))
-    (checks : List (GuardCheck graph.layout payload))
-    (store : Store graph.layout) (disclose : Bool) :
-    (EventCode.resolve owner payload binding checks).eval? disclose
-        (graph.playerStore owner store) =
-      (EventCode.resolve owner payload binding checks).eval? disclose store := by
-  simp only [EventCode.resolve_eval?]
-  rw [EventCode.resolveOutput?_playerStore]
-
 end Vegas.EventGraph
 
 namespace Vegas.EventGraph.EventCode
 
 variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
   {graph : Vegas.EventGraph Player L}
-
-/-- Owner-local observation determines the complete guarded resolution result. -/
-theorem resolveOutput?_eq_of_playerObserve_eq {owner : Player} {payload : L.Ty}
-    (binding : FieldRef graph.layout (.binding owner payload))
-    (checks : List (GuardCheck graph.layout payload)) (left right : graph.Config)
-    (observations : graph.playerObserve owner left = graph.playerObserve owner right)
-    (disclose : Bool) :
-    resolveOutput? binding checks disclose left.store =
-      resolveOutput? binding checks disclose right.store := by
-  have stores := congrArg EventPlayerObservation.store observations
-  change graph.playerStore owner left.store = graph.playerStore owner right.store at stores
-  rw [← resolveOutput?_playerStore binding checks left.store disclose,
-    ← resolveOutput?_playerStore binding checks right.store disclose, stores]
 
 end Vegas.EventGraph.EventCode

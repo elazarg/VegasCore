@@ -70,7 +70,6 @@ def actualDecision [DecidableEq Player] (config : graph.Config) (event : graph.E
     (requested : graph.Action event) : Option (graph.Action event) :=
   (graph.nodes event).actualDecision config.defaulted requested
 
-
 instance (cut : graph.order.Cut) : Decidable cut.Terminal := by
   unfold EventOrder.Cut.Terminal
   infer_instance
@@ -84,28 +83,6 @@ def initial (inputs : graph.Inputs) : graph.Config where
   history := []
   history_nodup := by simp
   history_exact := by simp [EventOrder.Cut.empty]
-
-/-- Every cut has a structurally coherent configuration. No reachability is asserted. -/
-theorem cut_surjective (graph : Vegas.EventGraph Player L) :
-    Function.Surjective (fun config : graph.Config => config.cut) := by
-  intro cut
-  classical
-  let value : (field : EventField Player L) → field.Value
-    | .publicData payload => L.someValue payload
-    | .privateInput _ payload => L.someValue payload
-    | .binding _ _ => .failure
-    | .publication _ => .failure
-  refine ⟨{
-    inputs := fun input => value (graph.inputLayout input)
-    cut := cut
-    outputs := fun event => if event ∈ cut.completed then some (value (graph.outputLayout event))
-      else none
-    output_available := by
-      intro event
-      split_ifs <;> simp_all
-    history := cut.completed.toList.map fun event => ⟨event, none, none⟩
-    history_nodup := by simpa [Function.comp_def] using cut.completed.nodup_toList
-    history_exact := by intro event; simp }, rfl⟩
 
 /-- The combined typed partial store seen by node code. Inputs are always
 available; event outputs are available exactly at completed events. -/
@@ -140,10 +117,6 @@ theorem store_available_of_terminal (config : graph.Config)
       rw [store_output, config.output_available]
       rw [EventOrder.Cut.Terminal] at terminal
       simp [terminal]
-
-/-- Read the complete typed field environment without defaults. -/
-def outcome (config : graph.Config) (terminal : config.cut.Terminal) : graph.Outcome :=
-  fun field => (config.store field).get (config.store_available_of_terminal terminal field)
 
 /-- Evaluate the graph's retained terminal payoff expressions. This is a
 distinguished semantic projection of the complete outcome, not a definition of
@@ -540,35 +513,6 @@ theorem Config.remaining_step {graph : Vegas.EventGraph Player L}
     simpa using Finset.card_lt_card proper
   omega
 
-/-- Fuel beyond the number of unfinished events changes no run. -/
-theorem runPlan_fuel_eq {graph : Vegas.EventGraph Player L} (plan : graph.EventPlan) :
-    ∀ fuel (config : graph.Config), config.remaining ≤ fuel →
-      graph.runPlan plan fuel config = graph.runPlan plan config.remaining config := by
-  intro fuel
-  induction fuel with
-  | zero =>
-      intro config enough
-      have zero : config.remaining = 0 := by omega
-      rw [zero]
-  | succ fuel ih =>
-      intro config enough
-      by_cases terminal : config.cut.Terminal
-      · have zero : config.remaining = 0 := (config.terminal_iff_remaining_zero).mp terminal
-        rw [zero]
-        cases fuel <;> simp only [EventGraph.runPlan, dite_eq_left terminal]
-      · obtain ⟨rest, restEq⟩ : ∃ rest, config.remaining = rest + 1 := by
-          have positive : config.remaining ≠ 0 :=
-            fun zero => terminal ((config.terminal_iff_remaining_zero).mpr zero)
-          exact ⟨config.remaining - 1, by omega⟩
-        rw [restEq]
-        simp only [EventGraph.runPlan, dite_eq_right terminal]
-        congr 1
-        funext choice
-        apply bind_congr_on_support _
-        intro next member
-        have consumed := config.remaining_step choice.1.1 choice.1.2 choice.2 next member
-        rw [ih next (by omega), (by omega : next.remaining = rest)]
-
 /-- Enough fuel completes every supported execution, independently of which
 ready events and actions the randomized plan selects. -/
 theorem runPlan_terminal (graph : Vegas.EventGraph Player L) (plan : graph.EventPlan) :
@@ -707,16 +651,6 @@ theorem actualDecision_of_defaulted (config : graph.Config) (event : graph.Event
     config.actualDecision event action = none :=
   (graph.nodes event).actualDecision_of_defaulted config.defaulted owner owned inactive action
 
-/-- Mechanical completions retain event chronology without adding an actual choice or default. -/
-theorem complete_history_of_defaulted (config : graph.Config) (event : graph.EventId)
-    (ready : config.cut.Ready event) (owner : Player)
-    (owned : (graph.nodes event).actor = some owner) (inactive : owner ∈ config.defaulted)
-    (action : graph.Action event) (value : (graph.outputLayout event).Value) :
-    (config.complete event ready action value).history =
-      config.history ++ [⟨event, none, none⟩] := by
-  rw [complete_history, config.actualDecision_of_defaulted event owner owned inactive action]
-  rfl
-
 /-- A suppressed requested action has no effect on completion metadata. -/
 theorem complete_eq_of_defaulted (config : graph.Config) (event : graph.EventId)
     (ready : config.cut.Ready event) (owner : Player)
@@ -800,13 +734,6 @@ theorem path_completed_mono {before after : graph.Config}
   | refl => exact Finset.Subset.refl _
   | @head before middle moved _ ih => exact moved.completed_mono.trans ih
 
-/-- A ready event remains ready along any path that has not completed it. -/
-theorem path_ready_of_not_completed {before after : graph.Config} {event : graph.EventId}
-    (path : Relation.ReflTransGen Step before after)
-    (ready : before.cut.Ready event) (unfinished : event ∉ after.cut.completed) :
-    after.cut.Ready event :=
-  ⟨unfinished, ready.2.trans (path_completed_mono path)⟩
-
 /-- A supported transition preserves reachability from fixed inputs. -/
 theorem reachable {before after : graph.Config} (moved : Step before after)
     {inputs : graph.Inputs} (reachable : before.Reachable inputs) : after.Reachable inputs := by
@@ -868,7 +795,6 @@ theorem path_eq_of_ready_of_not_completed {before after : graph.Config}
     exact (pending ((after.history_exact event).mp
       (historyPrefix.subset ((middle.history_exact event).mpr completed)))).elim
 
-
 /-- Every actual completion appends a history entry, including automatic
 completion, so a finite path with no history growth leaves the configuration unchanged. -/
 theorem path_eq_of_history_length_le {before after : graph.Config}
@@ -914,33 +840,6 @@ theorem path_singleton {before after : graph.Config}
       change event = completion.event at eventEq
       subst event
       exact ⟨ready, action, supported⟩
-
-/-- A path past a unique ready event begins with that event's actual decision.
-An active owner's decision remains present even when later completions are automatic. -/
-theorem path_first_owned_decision {before after : graph.Config}
-    (event : graph.EventId) (ready : before.cut.Ready event)
-    (unique : ∀ other, before.cut.Ready other → other = event)
-    (owner : Player) (owned : (graph.nodes event).actor = some owner)
-    (active : owner ∉ before.defaulted)
-    (path : Relation.ReflTransGen Step before after)
-    (completed : event ∈ after.cut.completed) :
-    ∃ (action : graph.Action event) (value : (graph.outputLayout event).Value)
-      (middle : graph.Config) (extra : List graph.Completion),
-      middle ∈ (before.step event ready action).support ∧
-      Relation.ReflTransGen Step middle after ∧
-      after.history = before.history ++
-        EventGraph.completion graph event (some action) value :: extra := by
-  rcases path.cases_head with rfl | ⟨middle, moved, rest⟩
-  · exact (ready.1 completed).elim
-  · obtain ⟨other, otherReady, action, supported⟩ := moved
-    have same := unique other otherReady
-    subst other
-    obtain ⟨value, _, history⟩ := before.step_completion event otherReady action middle supported
-    rw [before.actualDecision_of_active event owner owned active action] at history
-    obtain ⟨extra, retained⟩ := path_history_prefix rest
-    refine ⟨action, value, middle, extra, supported, rest, ?_⟩
-    rw [← retained, history, List.append_assoc]
-    rfl
 
 /-- Any finite supported execution path preserves reachability from fixed inputs. -/
 theorem path_reachable {before after : graph.Config}
@@ -1064,23 +963,5 @@ theorem runPlan_graph_steps (plan : graph.EventPlan) (fuel : Nat)
         obtain ⟨middle, moved, rest⟩ := Set.mem_iUnion₂.mp (PMF.support_bind .. ▸ remainder)
         exact (Relation.ReflTransGen.single ⟨choice.1.1, choice.1.2, choice.2, moved⟩).trans
           (ih middle rest)
-
-/-- A planned continuation retains the recorded decision of every completed event. -/
-theorem runPlan_completed_record (plan : graph.EventPlan) (fuel : Nat)
-    (before after : graph.Config) (event : graph.EventId)
-    (completed : event ∈ before.cut.completed)
-    (reached : after ∈ (graph.runPlan plan fuel before).support) :
-    after.history.find? (fun record => decide (record.event = event)) =
-      before.history.find? (fun record => decide (record.event = event)) := by
-  obtain ⟨extra, history⟩ := Config.Step.path_history_prefix
-    (runPlan_graph_steps plan fuel before after reached)
-  rw [← history, List.find?_append]
-  cases selected : before.history.find? (fun record => decide (record.event = event)) with
-  | some record => rfl
-  | none =>
-      have present := (before.history_exact event).mpr completed
-      obtain ⟨record, member, equal⟩ := List.mem_map.mp present
-      have absent := List.find?_eq_none.mp selected record member
-      exact (absent (by simpa only [decide_eq_true_eq] using equal)).elim
 
 end Vegas.EventGraph

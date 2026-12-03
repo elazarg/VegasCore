@@ -29,22 +29,6 @@ variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
   {timeouts : EventTimeouts setup.informationGraph}
   {leaks : MessageNetwork.ObservationRule Player (WitnessedPacket setup.informationGraph)}
 
-/-- A public field is visible to every player. -/
-theorem publicStore_playerStore (who : Player) (store : EventGraph.Store
-  setup.informationGraph.layout) :
-    setup.informationGraph.publicStore (setup.informationGraph.playerStore who store) =
-      setup.informationGraph.publicStore store := by
-  funext field
-  unfold EventGraph.publicStore EventGraph.playerStore
-  by_cases isPublic : setup.informationGraph.fieldPublic field
-  · have visible : setup.informationGraph.fieldVisibleTo who field := by
-      unfold EventGraph.fieldPublic at isPublic
-      unfold EventGraph.fieldVisibleTo
-      generalize setup.informationGraph.layout field = kind at isPublic ⊢
-      cases kind <;> simp_all [EventGraph.EventField.IsPublic, EventGraph.EventField.VisibleTo]
-    simp only [isPublic, visible, ↓reduceIte]
-  · simp only [isPublic, ↓reduceIte]
-
 /-- **The resolution packet reads the binding and public data.** At states with
 the same operational state, with a publication event of the owner ready, the
 owner's resolution packet of every action is the same. -/
@@ -613,6 +597,48 @@ def lateOpeningSilence (assessment : setup.intendedModel.BehavioralAssessment) (
           (choiceSilent (timeouts := timeouts))
       else PMF.pure true
 
+omit [Fintype Player] in
+open Classical in
+/-- If the core of a response law only waits or opens the current event, total
+variation controls both its silence probability and the actual invalid-response mass. -/
+theorem opening_bounds_of_core {α : Type} {error : ℝ} {actual core : PMF α}
+    (close : PMF.WithinTV error actual core)
+    (decode : α → (application setup timeouts leaks).Action)
+    (owner : Player) (execution : (application setup timeouts leaks).Execution)
+    (event : setup.informationGraph.EventId)
+    (valid : ∀ choice ∈ core.support, (decode choice).transmission = none ∨
+      OpensTurn (timeouts := timeouts) event owner execution (decode choice)) :
+    |expect (actual.map decode) (fun action => if action.transmission = none then 1 else 0) -
+      expect (core.map (fun choice => decide ((decode choice).transmission = none)))
+        (fun silent => if silent then 1 else 0)| ≤ error ∧
+    expect (actual.map decode) (fun action => if action.transmission = none ∨
+      OpensTurn (timeouts := timeouts) event owner execution action then 0 else 1) ≤
+      error := by
+  let silent := fun choice => decide ((decode choice).transmission = none)
+  let invalid := fun choice =>
+    if (decode choice).transmission = none ∨
+      OpensTurn (timeouts := timeouts) event owner execution (decode choice) then (0 : ℝ) else 1
+  rw [expect_map, expect_map, expect_map]
+  change |expect actual _ - expect core (fun choice => if silent choice then 1 else 0)| ≤
+    error ∧ expect actual invalid ≤ error
+  have silenceEq : ((fun action => if action.transmission = none then (1 : ℝ) else 0) ∘ decode) =
+      fun choice => if silent choice then 1 else 0 := by
+    funext choice
+    simp [Function.comp, silent]
+  rw [silenceEq]
+  constructor
+  · simpa only [sub_zero, mul_one] using
+      close.abs_expect_sub_le_interval (fun choice => if silent choice then (1 : ℝ) else 0) 0 1
+        (fun choice _ => by split <;> norm_num)
+  · have coreZero : expect core invalid = 0 := by
+      rw [← expect_zero core]
+      exact expect_congr_on_support fun choice supported => by
+        simp [invalid, valid choice supported]
+    have near := close.abs_expect_sub_le_interval invalid 0 1
+      (fun choice _ => by dsimp [invalid]; split <;> norm_num)
+    simp only [coreZero, sub_zero, mul_one] at near
+    exact (abs_le.mp near).2
+
 open Classical in
 /-- **The owner's opening law for late components.** Suppose that at every
 forced state of a one-packet history with the decided reveal ready and the owner
@@ -736,124 +762,44 @@ theorem OwnerOpeningWithinBounds_of_lateComponents {LateOption' : Type}
         chosenReady view]
   rw [decodeProfile_eq_map]
   beta_reduce
-  rw [profileEq, silenceEq, expect_map, expect_map, expect_map]
-  constructor
-  · have unit : ∀ choice, 0 ≤ ((fun action : (application setup timeouts leaks).Action =>
-        if action.transmission = none then (1 : ℝ) else 0) ∘ fun choice :
-          (onePacketModel setup timeouts leaks bounds (initialDistribution setup) horizon
-            scheduler).Choice
-            key.owner info => choice.1.getD ⟨none⟩) choice ∧
-        ((fun action : (application setup timeouts leaks).Action =>
-          if action.transmission = none then (1 : ℝ) else 0) ∘ fun choice :
-            (onePacketModel setup timeouts leaks bounds (initialDistribution setup) horizon
-              scheduler).Choice
-              key.owner info => choice.1.getD ⟨none⟩) choice ≤ 1 := fun
-                choice => by
-      simp only [Function.comp]
-      split <;> norm_num
-    have flag : ((fun silent : Bool => if silent then (1 : ℝ) else 0) ∘ (choiceSilent (timeouts :=
-      timeouts))) =
-        ((fun action : (application setup timeouts leaks).Action =>
-          if action.transmission = none then (1 : ℝ) else 0) ∘ fun choice :
-            (onePacketModel setup timeouts leaks bounds (initialDistribution setup) horizon
-              scheduler).Choice
-              key.owner info => choice.1.getD ⟨none⟩) := by
-      funext choice
-      simp only [Function.comp, choiceSilent, decide_eq_true_eq]
-    rw [flag]
-    simpa only [mul_one] using close.abs_expect_sub_le_interval _ 0 1
-      (fun point _ => by simpa only [zero_add] using unit point)
-  · set rest : (application setup timeouts leaks).Action → ℝ := fun action =>
-      if action.transmission = none ∨ OpensTurn (timeouts := timeouts) event key.owner execution
-        action then 0 else 1
-      with restEq
-    have unit : ∀ choice, 0 ≤ (rest ∘ fun choice :
-          (onePacketModel setup timeouts leaks bounds (initialDistribution setup) horizon
-            scheduler).Choice
-            key.owner info => choice.1.getD ⟨none⟩) choice ∧
-        (rest ∘ fun choice :
-          (onePacketModel setup timeouts leaks bounds (initialDistribution setup) horizon
-            scheduler).Choice
-            key.owner info => choice.1.getD ⟨none⟩) choice ≤ 1 := fun choice
-              => by
-      simp only [Function.comp, restEq]
-      split <;> norm_num
-    have restDisclosure : rest ((responseChoice setup timeouts leaks bounds
-      (initialDistribution setup)
-      horizon
-        scheduler key.owner info ((canonicalServiceDecision timeouts) leaks
-          key.owner
-          (execution.logs key.owner) (execution.observe (application setup
-            timeouts leaks) key.owner)
-          event (cast (congrArg EventGraph.EventField.Action outputEq.symm) true))).1.getD
-          ⟨none⟩) = 0 := by
-      rw [restEq]
-      beta_reduce
-      by_cases silent : ((responseChoice setup timeouts leaks bounds
-        (initialDistribution setup) horizon
-        scheduler
-          key.owner info ((canonicalServiceDecision timeouts) leaks key.owner
-            (execution.logs key.owner) (execution.observe (application
-              setup timeouts leaks) key.owner)
-            event (cast (congrArg EventGraph.EventField.Action outputEq.symm) true))).1.getD
-            ⟨none⟩).transmission = none
-      · simp only [silent, true_or, ↓reduceIte]
-      · split
-        · rfl
-        · rename_i neither
-          exact (neither (Or.inr (disclosure_opens (timeouts := timeouts) trace key.owner event
-            view silent))).elim
-    have restSilence : rest ((silenceChoice setup timeouts leaks bounds
-      (initialDistribution setup) horizon
-        scheduler key.owner info).1.getD ⟨none⟩) = 0 := by
-      rw [silenceChoice_val (timeouts := timeouts) key.owner info rfl,
-        Option.getD_some, restEq]
-      simp only [true_or, ↓reduceIte]
-    have mixSupport : ∀ {α : Type} {t : ℝ} {h0 : 0 ≤ t} {h1 : t ≤ 1} {μ ν : PMF α} {a : α},
-        a ∈ (mix t h0 h1 μ ν).support → a ∈ μ.support ∨ a ∈ ν.support := by
-      intro α t h0 h1 μ ν a member
-      rw [PMF.mem_support_iff, mix_apply] at member
-      by_contra neither
-      rw [not_or, PMF.mem_support_iff, PMF.mem_support_iff, not_not, not_not] at neither
-      rw [neither.1, neither.2, mul_zero, mul_zero, add_zero] at member
-      exact member rfl
-    have zero : expect core (rest ∘ fun choice :
-        (onePacketModel setup timeouts leaks bounds (initialDistribution setup) horizon
-          scheduler).Choice
-          key.owner info => choice.1.getD ⟨none⟩) = 0 := by
-      rw [← expect_zero core]
-      apply expect_congr_on_support
-      intro choice member
-      simp only [Function.comp]
-      rw [coreEq] at member
-      unfold lateCore at member
-      rcases mixSupport member with slotted | inner
-      · rw [onePacket_slotChoice_reveal (timeouts := timeouts) assessment trace key.owner event
-          turnOwn view,
-          PMF.mem_support_pure_iff] at slotted
-        rw [slotted]
-        exact restDisclosure
-      · rcases mixSupport inner with silent | main
-        · rw [PMF.mem_support_pure_iff] at silent
-          rw [silent]
-          exact restSilence
-        · obtain ⟨option, _, drawn⟩ := (PMF.mem_support_bind_iff _ _ _).mp main
-          cases option with
-          | none =>
-              rw [lateChoice_none, PMF.mem_support_pure_iff] at drawn
-              rw [drawn]
-              exact restSilence
-          | some slot =>
-              rw [lateChoice_reveal (timeouts := timeouts) assessment trace key.owner event
-                turnOwn view slot,
-                PMF.mem_support_pure_iff] at drawn
-              rw [drawn]
-              exact restDisclosure
-    have near := close.abs_expect_sub_le_interval _ 0 1
-      (fun point _ => by simpa only [zero_add] using unit point)
-    simp only [mul_one] at near
-    rw [zero, sub_zero] at near
-    exact (abs_le.mp near).2
+  rw [profileEq, silenceEq]
+  apply opening_bounds_of_core (timeouts := timeouts) close
+  let disclosure := responseChoice setup timeouts leaks bounds
+    (initialDistribution setup) horizon scheduler key.owner info
+    ((canonicalServiceDecision timeouts) leaks key.owner (execution.logs key.owner)
+      (execution.observe (application setup timeouts leaks) key.owner)
+      event (cast (congrArg EventGraph.EventField.Action outputEq.symm) true))
+  have disclosureValid : (disclosure.1.getD ⟨none⟩).transmission = none ∨
+      OpensTurn (timeouts := timeouts) event key.owner execution (disclosure.1.getD ⟨none⟩) := by
+    by_cases silent : (disclosure.1.getD ⟨none⟩).transmission = none
+    · exact Or.inl silent
+    · exact Or.inr (disclosure_opens (timeouts := timeouts) trace key.owner event view silent)
+  have silenceValid : ((silenceChoice setup timeouts leaks bounds (initialDistribution setup)
+      horizon scheduler key.owner info).1.getD ⟨none⟩).transmission = none := by
+    rw [silenceChoice_val (timeouts := timeouts) key.owner info rfl, Option.getD_some]
+  intro choice supported
+  rw [coreEq] at supported
+  unfold lateCore at supported
+  rcases support_mix_subset _ _ _ _ _ supported with slotted | inner
+  · rw [onePacket_slotChoice_reveal (timeouts := timeouts) assessment trace key.owner event
+      turnOwn view, PMF.mem_support_pure_iff] at slotted
+    rw [slotted]
+    exact disclosureValid
+  · rcases support_mix_subset _ _ _ _ _ inner with silent | main
+    · rw [PMF.mem_support_pure_iff] at silent
+      rw [silent]
+      exact Or.inl silenceValid
+    · obtain ⟨drawnOption, _, drawn⟩ := (PMF.mem_support_bind_iff _ _ _).mp main
+      cases drawnOption with
+      | none =>
+          rw [lateChoice_none, PMF.mem_support_pure_iff] at drawn
+          rw [drawn]
+          exact Or.inl silenceValid
+      | some slot =>
+          rw [lateChoice_reveal (timeouts := timeouts) assessment trace key.owner event
+            turnOwn view slot, PMF.mem_support_pure_iff] at drawn
+          rw [drawn]
+          exact disclosureValid
 
 /-- **The owner plays keyed late components.** At every forced state of a
 one-packet history with the key's decided event ready and the owner acting, the

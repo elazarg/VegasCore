@@ -96,18 +96,6 @@ omit [IExpr.ResultTypes L] in
     · simp [Config.view, revealSuccessor, DecisionView.back, Config.defaulted, inactive, own,
         Function.update_of_ne (Ne.symm own)]
 
-omit [IExpr.ResultTypes L] in
-/-- Later public default status does not erase an earlier decision view. -/
-theorem reveal_view_reflects {Γ : SourceCtx Player L} {name : VarId}
-    {owner : Player} {payload : L.Ty} (who : Player) (published : VarId)
-    (selected : HasVar Γ name (.commitment owner payload))
-    (left right : Config Player L Γ) (leftChoice rightChoice : Bool)
-    (same : (revealSuccessor published selected left leftChoice).view who =
-      (revealSuccessor published selected right rightChoice).view who) :
-    left.view who = right.view who := by
-  have prior := congrArg (DecisionView.back (decide (owner = who))) same
-  simpa only [back_reveal_view] using prior
-
 namespace ProtocolView
 
 /-- The entry view of a source suffix, read from any later observation in that
@@ -262,106 +250,6 @@ theorem position_add_remaining (who : Player) :
           simp only [position, ProtocolState.observe, ProtocolState.remaining, Sum.elim_inr,
             instructionCount]
           omega
-
-/-- Taking any already reached observation commutes with one actual source
-transition, for every supported joint action. -/
-theorem atRank_step (who : Player) : {Γ : SourceCtx Player L} → {O : Finset VarId} →
-    (program : SourceProgram Player L Γ O) → (before after : ProtocolState program) →
-    (joint : Player → Option (OwnAction Player L)) →
-    after ∈ (ProtocolState.step program before joint).support → (rank : Nat) →
-    rank ≤ position who program (ProtocolState.observe who program before) →
-    atRank who program rank (ProtocolState.observe who program after) =
-      atRank who program rank (ProtocolState.observe who program before)
-  | _, _, .ret _, before, after, _, supported, _, _ => by
-      have same := (PMF.mem_support_pure_iff _ _).mp supported
-      subst after
-      rfl
-  | _, _, .sample name fresh law next, before, after, joint, supported, rank, within => by
-      cases rank with
-      | zero =>
-          exact congrArg (fun view => some (Sum.inl view))
-            (entryView_step who (.sample name fresh law next) before after joint supported)
-      | succ rank =>
-          cases before with
-          | inl config => simp [ProtocolState.observe, position] at within
-          | inr rest =>
-              simp only [ProtocolState.step, Sum.elim_inr, PMF.support_map,
-                Set.mem_image] at supported
-              obtain ⟨after, reached, rfl⟩ := supported
-              have earlier : rank ≤ position who next (ProtocolState.observe who next rest) := by
-                simpa only [ProtocolState.observe, Sum.elim_inr, position,
-                  Nat.add_le_add_iff_right] using within
-              exact congrArg (Option.map Sum.inr)
-                (atRank_step who next rest after joint reached rank earlier)
-  | _, _, .commit name owner fresh guard next, before, after, joint, supported, rank, within => by
-      cases rank with
-      | zero =>
-          exact congrArg (fun view => some (Sum.inl view))
-            (entryView_step who (.commit name owner fresh guard next) before after joint supported)
-      | succ rank =>
-          cases before with
-          | inl config => simp [ProtocolState.observe, position] at within
-          | inr rest =>
-              simp only [ProtocolState.step, Sum.elim_inr, PMF.support_map,
-                Set.mem_image] at supported
-              obtain ⟨after, reached, rfl⟩ := supported
-              have earlier : rank ≤ position who next (ProtocolState.observe who next rest) := by
-                simpa only [ProtocolState.observe, Sum.elim_inr, position,
-                  Nat.add_le_add_iff_right] using within
-              exact congrArg (Option.map Sum.inr)
-                (atRank_step who next rest after joint reached rank earlier)
-  | _, _, .reveal published owner name fresh selected unresolved next, before, after, joint,
-      supported, rank, within => by
-      cases rank with
-      | zero =>
-          exact congrArg (fun view => some (Sum.inl view))
-            (entryView_step who (.reveal published owner name fresh selected unresolved next)
-              before after joint supported)
-      | succ rank =>
-          cases before with
-          | inl config => simp [ProtocolState.observe, position] at within
-          | inr rest =>
-              simp only [ProtocolState.step, Sum.elim_inr, PMF.support_map,
-                Set.mem_image] at supported
-              obtain ⟨after, reached, rfl⟩ := supported
-              have earlier : rank ≤ position who next (ProtocolState.observe who next rest) := by
-                simpa only [ProtocolState.observe, Sum.elim_inr, position,
-                  Nat.add_le_add_iff_right] using within
-              exact congrArg (Option.map Sum.inr)
-                (atRank_step who next rest after joint reached rank earlier)
-
-/-- Encoding an entry configuration in the actual source protocol preserves
-an observation-local auxiliary law. The source entry view is recovered from
-the protocol observation, including before non-strategic instructions. -/
-theorem entry_noise_factor
-    {Seed : Type*} {Γ : SourceCtx Player L} {O : Finset VarId}
-    (program : SourceProgram Player L Γ O) (focal : Player)
-    {Extra : Type*} (prior : PMF Seed) (source : Seed → Config Player L Γ)
-    (extra : Seed → Extra) (noise : DecisionView focal Γ → PMF Extra)
-    (factor : prior.map (fun seed => (source seed, extra seed)) =
-      (prior.map source).bind fun config =>
-        (noise (config.view focal)).map fun value => (config, value)) :
-    ∃ nextNoise : Option (ProtocolView focal program) → PMF Extra,
-      let law := prior.map fun seed =>
-        (some (ProtocolState.entry program (source seed)), extra seed)
-      law = (law.map Prod.fst).bind fun state =>
-        (nextNoise (state.map (ProtocolState.observe focal program))).map fun value =>
-          (state, value) := by
-  let recover := fun view : Option (ProtocolView focal program) =>
-    view.elim ((source prior.support_nonempty.choose).view focal)
-      (ProtocolView.entryView focal program)
-  have recovered (state : Config Player L Γ) :
-      recover ((some (ProtocolState.entry program state)).map
-        (ProtocolState.observe focal program)) = state.view focal := by
-    simp only [recover, Option.map_some, Option.elim_some,
-      ProtocolView.entryView_observe_entry]
-  refine ⟨fun view => noise (recover view), ?_⟩
-  have result := map_observation_factor (prior.map fun seed => (source seed, extra seed))
-    (fun config => config.view focal) noise (by
-      simpa only [PMF.map_comp, Function.comp_def] using factor)
-      (fun config => some (ProtocolState.entry program config))
-      (Option.map (ProtocolState.observe focal program)) recover recovered
-  simpa only [PMF.map_comp, Function.comp_def] using result
 
 end ProtocolView
 

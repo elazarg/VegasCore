@@ -274,11 +274,6 @@ def StateGrows (before after : EventGraphRuntime.State setup.informationGraph) :
     before.config.history <+: after.config.history
 
 omit [Fintype Player] in
-theorem StateGrows.refl (state : EventGraphRuntime.State setup.informationGraph) :
-    StateGrows setup state state :=
-  ⟨fun _ _ stored => stored, fun _ _ => rfl, List.prefix_refl _⟩
-
-omit [Fintype Player] in
 theorem StateGrows.trans {first second third : EventGraphRuntime.State setup.informationGraph}
     (left : StateGrows setup first second) (right : StateGrows setup second third) :
     StateGrows setup first third := by

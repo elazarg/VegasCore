@@ -15,9 +15,8 @@ public import Interaction.ReactiveDecisionPredecessor
 A response appends one entry to its author's recall
 (`Vegas.EventGraphRuntime.respondEntry`), and every later transition keeps that entry in place
 (`Vegas.recordsEntry_transition`): at every later history the author's recall
-splits around it (`Vegas.RecordsEntry`). A decision state is reached from an
-idle state by activating its actor, which changes neither the application state
-nor any recall (`Interaction.ReactiveApplication.decision_predecessor`).
+splits around it (`Vegas.RecordsEntry`). These records support the inclusion
+guarantee at a first activation.
 -/
 
 noncomputable section

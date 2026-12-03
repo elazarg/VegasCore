@@ -47,16 +47,6 @@ theorem alarm_zero_iff (lawful : PMF Outcome) (alarm : Outcome → PMF Bool) :
   · rintro silent ⟨outcome, supported, reported⟩
     exact silent outcome supported reported
 
-/-- If every deviating observation is also lawful, zero false positives force
-zero detection, even when the two observation laws have different probabilities. -/
-theorem alarm_zero_of_support_subset (lawful deviating : PMF Outcome)
-    (included : deviating.support ⊆ lawful.support) (alarm : Outcome → PMF Bool)
-    (no_false_positives : ((lawful.bind alarm) true).toReal = 0) :
-    ((deviating.bind alarm) true).toReal = 0 := by
-  apply (alarm_zero_iff deviating alarm).mpr
-  intro outcome supported
-  exact (alarm_zero_iff lawful alarm).mp no_false_positives outcome (included supported)
-
 /-- The deterministic alarm fires exactly outside the admitted observations. -/
 def outsideAlarm (admitted : Set Outcome) (outcome : Outcome) : PMF Bool := by
   classical

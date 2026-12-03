@@ -167,9 +167,6 @@ theorem beforeBob_first_network (bit : Bool) (label : Fin 3) :
       (disclosureSubmission (.opening aliceEvent aliceCandidate ⟨.bool, bit⟩)))).2 = _
   rw [firstLate_opening_packet]
 
-theorem beforeBob_second_network (bit : Bool) (label : Fin 3) :
-    (beforeBob bit label 1).network = MessageNetwork.empty := rfl
-
 def bobObserved (bit : Bool) (label : Fin 3) (slot : Fin 2) (seen : Bool) : app.Execution :=
   ((beforeBob bit label slot).sampledActivation app bob
     (if seen then {(alice, 0)} else ∅)).respond app bob ⟨none⟩
@@ -291,6 +288,5 @@ theorem beforeLottery_physical (bit : Bool) (label : Fin 3) (slot : Fin 2) (seen
 theorem beforeLottery_bobRecall (bit : Bool) (label : Fin 3) (slot : Fin 2) (seen : Bool) :
     (beforeLottery bit label slot seen).logs bob =
       (bobObserved bit label slot seen).logs bob := rfl
-
 
 end Vegas.Examples.LateOpeningLedger

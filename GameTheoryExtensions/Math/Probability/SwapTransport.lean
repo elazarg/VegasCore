@@ -31,16 +31,6 @@ open Finset
 
 variable {R : Type*}
 
-/-- A unit payoff moves by at most the `ℓ¹` distance for arbitrary weights,
-without any assumption that their totals agree. -/
-theorem abs_sum_mul_sub_le_sum_abs {α : Type*} [Fintype α] (p q payoff : α → ℝ)
-    (unit : ∀ a, 0 ≤ payoff a ∧ payoff a ≤ 1) :
-    |∑ a, p a * payoff a - ∑ a, q a * payoff a| ≤ ∑ a, |p a - q a| := by
-  rw [← sum_sub_distrib]
-  refine (abs_sum_le_sum_abs _ _).trans (sum_le_sum fun a _ => ?_)
-  rw [← sub_mul, abs_mul, abs_of_nonneg (unit a).1]
-  exact mul_le_of_le_one_right (abs_nonneg _) (unit a).2
-
 /-- On equal-mass weights, a unit payoff moves by at most half the `ℓ¹`
 distance. The weights themselves may be signed. -/
 theorem abs_sum_mul_sub_le_half_sum_abs {α : Type*} [Fintype α] (p q payoff : α → ℝ)

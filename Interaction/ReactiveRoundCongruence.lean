@@ -24,19 +24,6 @@ theorem Execution.includePending_recall (execution : app.Execution) (id : Messag
   generalize execution.network.includePending id = pair
   rcases pair with ⟨_ | _, _⟩ <;> rfl
 
-/-- An environment move retains any auxiliary readout determined by own recall. -/
-theorem Execution.environmentStep_map_pair_of_recall {Value Auxiliary : Type*}
-    (execution : app.Execution) (command : app.Command)
-    (read : app.Execution → Value) (auxiliary : app.Execution → Auxiliary)
-    (kept : ∀ next, next.logs = execution.logs → auxiliary next = auxiliary execution) :
-    (execution.environmentStep app command).map (fun next => (read next, auxiliary next)) =
-      ((execution.environmentStep app command).map read).map
-        (fun value => (value, auxiliary execution)) := by
-  rw [PMF.map_comp]
-  apply map_congr_on_support _
-  intro next supported
-  exact Prod.ext rfl (kept next (app.environmentStep_recall execution next command supported))
-
 /-- Equal scheduler inputs, shared activation samples, response kernels at each
 sample, and the remaining environment kernels determine the mapped round law. -/
 theorem round_map_congr {Value : Type*} (scheduler : app.Scheduler)

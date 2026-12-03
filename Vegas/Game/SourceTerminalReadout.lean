@@ -5,7 +5,7 @@ module
 public import Vegas.Pending.ReactiveGraphSteps
 public import Vegas.Game.RevealServicePayoffs
 public import Vegas.Compile.EventGraphPrefixReadout
-public import GameTheoryExtensions.Analysis.Protocol.StoppedReadout
+public import GameTheoryExtensions.Analysis.Protocol.StoppedTerminalBound
 public import GameTheoryExtensions.Protocol.ContinuationHorizon
 
 @[expose] public section
@@ -122,27 +122,6 @@ theorem sourceTerminal_readout_stable (menu : (application setup timeouts
       obtain ⟨found, finalState, same⟩ := preserved final member
       rw [finalState, sourceReadout, serviceSourceReadout_eq_decode,
         serviceSourceReadout_eq_decode, same]
-
-/-- Stopping at actual source completion preserves the exact terminal law of
-the full source readout. Every legal profile is covered; no final-law equality is
-assumed, and ancillary histories or receipts are not projected into this law. -/
-theorem sourceTerminal_readout_distribution (menu : (application setup timeouts
-  leaks).ResponseMenu)
-    (initial : PMF (application setup timeouts leaks).State) (horizon : Nat)
-    (scheduler : (application setup timeouts leaks).Scheduler)
-    (certificate : (menu.protocol initial horizon scheduler).WellFoundedHistories)
-    (players : ∀ who, (menu.information initial horizon scheduler).BehavioralPolicy who)
-    (start : (menu.protocol initial horizon scheduler).History) :
-    (((menu.information initial horizon scheduler).runBehavioralTerminalFrom certificate players
-        start).map (fun final => sourceReadout setup timeouts leaks final.state)) =
-      (((menu.information initial horizon scheduler).runBehavioralUntil certificate players
-        (fun history => NativeSourceTerminal (timeouts := timeouts) (setup := setup) (leaks :=
-          leaks) history.state)
-        start).map (fun final => sourceReadout setup timeouts leaks final.state)) := by
-  apply InformationModel.runBehavioralTerminalFrom_map_eq_until_of_stable_readout
-    (menu.information initial horizon scheduler) certificate players _ _ _ start
-  exact sourceTerminal_readout_stable (timeouts := timeouts) menu initial horizon scheduler
-    certificate players
 
 /-- Every finite native continuation from a completed source cut has the pure
 source continuation law. The response menu, initial law and player policies

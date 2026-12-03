@@ -81,10 +81,6 @@ theorem ownTurn?_of_ownTurn (view : PublicView graph) (who : Player) (event : gr
       obtain ⟨ready, actor⟩ := view.ownTurn?_spec who chosen selected
       rw [turn.2.2 chosen ready actor]
 
-/-- `who` acts at no ready event: it is nobody's turn to serve for `who`. -/
-def Idle (view : PublicView graph) (who : Player) : Prop :=
-  ∀ event, view.EventReady event → graph.actor? event ≠ some who
-
 /-- `event` is the only ready event. In a sequentialized graph every ready event
 is; under the barrier order a ready public event is. Other players then have
 no turn while it is served. -/
@@ -96,12 +92,6 @@ theorem SoleReady.ownTurn {view : PublicView graph} {event : graph.EventId}
     (sole : view.SoleReady event) {who : Player} (owned : graph.actor? event = some who) :
     view.OwnTurn who event :=
   ⟨sole.1, owned, fun other ready _ => sole.2 other ready⟩
-
-omit [DecidableEq Player] in
-theorem SoleReady.idle {view : PublicView graph} {event : graph.EventId}
-    (sole : view.SoleReady event) {who : Player} (foreign : graph.actor? event ≠ some who) :
-    view.Idle who :=
-  fun other ready actor => foreign (sole.2 other ready ▸ actor)
 
 end PublicView
 

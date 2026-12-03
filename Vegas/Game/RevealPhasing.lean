@@ -53,13 +53,6 @@ theorem RelaxedOrder.predecessor_of_not_publication (relaxed : RelaxedOrder grap
     (earlier : prior.val < event.val) : prior ∈ graph.order.predecessors event :=
   (relaxed prior event).mpr ⟨earlier, fun independent => notPublication independent.1⟩
 
-omit [DecidableEq Player] in
-/-- Every earlier event precedes an event that is not a reveal. -/
-theorem RelaxedOrder.predecessor_of_later_not_publication (relaxed : RelaxedOrder graph)
-    {prior event : graph.EventId} (notPublication : ¬ (graph.outputLayout event).IsPublication)
-    (earlier : prior.val < event.val) : prior ∈ graph.order.predecessors event :=
-  (relaxed prior event).mpr ⟨earlier, fun independent => notPublication independent.2.1⟩
-
 /-- A run of reveals from `start` to `finish`: every event in between is a
 reveal, and the run ends at the last event or at an event that is not a reveal. -/
 structure RevealRun (graph : Vegas.EventGraph Player L) (start finish : Nat) : Prop where
@@ -170,14 +163,12 @@ theorem RevealRun.dependsOn_crossing (relaxed : graph.RevealRelaxedOrdered)
   exact (Relation.ReflTransGen.single toFirst).trans
     (publication_dependsOn_later relaxed run firstPublication run.nonempty after)
 
-
 /-- A completed event of rank at least `finish` follows the whole run. -/
 theorem RevealRun.done_of_later (relaxed : graph.RevealRelaxedOrdered)
     {start finish : Nat} (run : RevealRun graph start finish) {cut : graph.order.Cut}
     {event : graph.EventId} (late : finish ≤ event.val) (done : event ∈ cut.completed) :
     ∀ query : graph.EventId, query.val < finish → query ∈ cut.completed :=
   fun _ before => (run.dependsOn_crossing relaxed before late).completed done
-
 
 /-- **A run of reveals is shaped.** While it is unfinished, only its events are
 ready. -/
@@ -199,6 +190,5 @@ theorem RevealRun.shaped (relaxed : graph.RevealRelaxedOrdered)
     exact pending (EventGraph.DependsOn.completed_of_ready
       (run.dependsOn_crossing relaxed before late)
       (fun same => by subst same; omega) ready)
-
 
 end Vegas

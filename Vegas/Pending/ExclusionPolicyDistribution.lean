@@ -78,21 +78,6 @@ theorem drain_runPlan_canonical (graph : Vegas.EventGraph Player L)
       (completeAutomatic_runPlan_canonical graph profile before event eligible).symm.trans previous)
     state.config.remaining state rfl
 
-/-- A probabilistic native transition may drain its automatic completions
-before continuing the ordinary graph runner, with the same full result law. -/
-theorem drain_bind_runPlan_canonical (graph : Vegas.EventGraph Player L)
-    (profile : graph.sequentialize.BehavioralProfile) (law : PMF (State graph.sequentialize)) :
-    (law.map State.drain).bind (fun state => graph.sequentialize.runPlan
-      (graph.sequentialize.policyPlan profile graph.sequentialize.canonicalScheduler)
-      state.config.remaining state.config) =
-    law.bind (fun state => graph.sequentialize.runPlan
-      (graph.sequentialize.policyPlan profile graph.sequentialize.canonicalScheduler)
-      state.config.remaining state.config) := by
-  rw [PMF.bind_map]
-  apply bind_congr_on_support _
-  intro state _
-  exact (drain_runPlan_canonical graph profile state).symm
-
 end Vegas.EventGraphRuntime.State
 
 namespace Vegas.EventGraphRuntime
@@ -100,35 +85,6 @@ namespace Vegas.EventGraphRuntime
 open EventGraph Interaction GameTheory.Math.Probability
 
 variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
-
-/-- Acceptance has the ordinary full continuation law of its certified graph completion.
-Automatic default service may advance several instructions before that continuation starts. -/
-theorem AcceptanceWitness.reactive_runPlan (graph : Vegas.EventGraph Player L)
-    (timeouts : EventTimeouts graph.sequentialize)
-    (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph.sequentialize))
-    (profile : graph.sequentialize.BehavioralProfile)
-    {event : graph.sequentialize.EventId}
-    {message : Message Player (WitnessedPacket graph.sequentialize)}
-    {sent : graph.sequentialize.Config} {action : graph.sequentialize.Action event}
-    {output : (graph.sequentialize.outputLayout event).Value}
-    {state next : State graph.sequentialize}
-    (witness : AcceptanceWitness event message sent action output state)
-    (sameConfig : state.config = sent)
-    (accepted : ((reactiveApplication timeouts) leaks).handle state message = some next) :
-    ∃ ready : sent.cut.Ready event, sent.actualDecision event action = some action ∧
-      graph.sequentialize.runPlan
-          (graph.sequentialize.policyPlan profile graph.sequentialize.canonicalScheduler)
-          next.config.remaining next.config =
-        graph.sequentialize.runPlan
-          (graph.sequentialize.policyPlan profile graph.sequentialize.canonicalScheduler)
-          (sent.complete event ready action output).remaining
-          (sent.complete event ready action output) := by
-  obtain ⟨native, handled, nextEq⟩ := reactiveHandle_call accepted
-  obtain ⟨ready, recorded, completed⟩ := witness.complete timeouts sameConfig handled
-  refine ⟨ready, recorded, ?_⟩
-  rw [← nextEq]
-  simpa only [completed] using (State.drain_runPlan_canonical graph profile native).symm
-
 
 /-- Acceptance has the continuation of its certified graph completion, for every
 continuation that automatic default completion leaves unchanged. -/

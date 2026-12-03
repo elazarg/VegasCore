@@ -20,10 +20,9 @@ event, the turn index at which the owner makes its source decision; every
 other response is silent. The index is read from actual own recall, so the
 policy needs no roster or scheduler cursor.
 
-The source decision is the canonical one
-(`Vegas.serviceCanonicalOpportunity`): a binding is submitted at the slot
-the audit expects, and no fresh call is made once a packet included within the
-inclusion bound `bound event` would miss the event's deadline.
+The source decision uses the counted turn family (`Vegas.serviceTurnFamily`).
+It submits a binding at the slot the audit expects and makes a fresh call
+only if inclusion within `bound event` slots would meet the event's deadline.
 
 Deciding at the first turn is the limiting policy. Fully mixed approximants
 defer the decision with a small total weight, uniformly over later turns. A
@@ -277,21 +276,6 @@ theorem sourceServiceTurnPolicy_firstTurn_reference {bound :
         :=
   EventGraphRuntime.turnPolicy_first owned first
 
-/-- A pure first-turn timing retains its selection after every own transcript. -/
-theorem sourceServiceTurnPolicy_firstTurn {bound : (serviceGraph setup deps).EventId → Nat}
-    {turns : Nat} {profile : BehavioralProfile setup.program} {who : Player}
-    {past : List (serviceApplication setup deps duration leaks).PlayerEntry}
-    {view : (serviceApplication setup deps duration leaks).PlayerView}
-    {event : (serviceGraph setup deps).EventId}
-    (owned : (serviceGraph setup deps).actor? event = some who)
-    (first : turnIndex (serviceTimeouts setup deps duration) leaks who event past view = some 0) :
-    serviceTurnPolicy setup deps duration leaks bound turns (firstTurnTiming setup turns deps)
-        profile who past view =
-      serviceCanonicalOpportunity setup deps duration leaks bound profile who event past view := by
-  apply sourceServiceTurnPolicy_firstTurn_reference (deps := deps)
-    (reference := compileEventProfile setup.program profile) <;> assumption
-
-
 /-- A pure first-turn client is silent at every later turn at the event. -/
 theorem sourceServiceTurnPolicy_laterTurn_reference {bound :
     (serviceGraph setup deps).EventId → Nat}
@@ -306,20 +290,6 @@ theorem sourceServiceTurnPolicy_laterTurn_reference {bound :
       (firstTurnTiming setup turns deps)
         reference who past view = PMF.pure ⟨none⟩ :=
   EventGraphRuntime.turnPolicy_later owned serving later
-
-/-- A pure first-turn client is silent at every later turn at the event. -/
-theorem sourceServiceTurnPolicy_laterTurn {bound : (serviceGraph setup deps).EventId → Nat}
-    {turns : Nat} {profile : BehavioralProfile setup.program} {who : Player}
-    {past : List (serviceApplication setup deps duration leaks).PlayerEntry}
-    {view : (serviceApplication setup deps duration leaks).PlayerView}
-    {event : (serviceGraph setup deps).EventId}
-    (owned : (serviceGraph setup deps).actor? event = some who)
-    (serving : view.application.publicView.ownTurn? who = some event)
-    (later : turnIndex (serviceTimeouts setup deps duration) leaks who event past view ≠ some 0) :
-    serviceTurnPolicy setup deps duration leaks bound turns (firstTurnTiming setup turns deps)
-        profile who past view = PMF.pure ⟨none⟩ := by
-  apply sourceServiceTurnPolicy_laterTurn_reference (deps := deps)
-    (reference := compileEventProfile setup.program profile) <;> assumption
 
 end FirstTurn
 

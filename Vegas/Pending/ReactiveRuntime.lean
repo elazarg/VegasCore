@@ -49,40 +49,6 @@ def reactiveApplication (timeouts : EventTimeouts graph)
   networkClock := PublicView.clock
   observePending := leaks
 
-/-- Pending observation samples change only private network knowledge. Every
-supported activation has the same scheduler observation and recall entry. -/
-theorem reactiveApplication_activation_schedulerInput (timeouts : EventTimeouts graph)
-    (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
-    (execution next : ((reactiveApplication timeouts) leaks).Execution) (who : Player)
-    (supported : next ∈ (execution.environmentStep
-      ((reactiveApplication timeouts) leaks) (.activate who)).support) :
-    (next.environmentRecall, next.observeEnvironment ((reactiveApplication timeouts) leaks)) =
-      (execution.environmentRecall ++
-        [⟨execution.observeEnvironment ((reactiveApplication timeouts) leaks), .activate who⟩],
-        execution.observeEnvironment ((reactiveApplication timeouts) leaks)) := by
-  obtain ⟨updated, sampled, rfl⟩ := PMF.support_map .. ▸ supported
-  obtain ⟨selected, _, rfl⟩ := PMF.support_map .. ▸ sampled
-  rfl
-
-/-- Scheduling after an activation cannot distinguish its private pending
-observation samples, for any scheduler law. -/
-theorem reactiveApplication_activation_scheduler (timeouts : EventTimeouts graph)
-    (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
-    (scheduler : ((reactiveApplication timeouts) leaks).Scheduler)
-    (execution left right : ((reactiveApplication timeouts) leaks).Execution) (who : Player)
-    (leftSupported : left ∈ (execution.environmentStep
-      ((reactiveApplication timeouts) leaks) (.activate who)).support)
-    (rightSupported : right ∈ (execution.environmentStep
-      ((reactiveApplication timeouts) leaks) (.activate who)).support) :
-    scheduler left.environmentRecall (left.observeEnvironment ((reactiveApplication timeouts)
-      leaks)) =
-      scheduler right.environmentRecall
-        (right.observeEnvironment ((reactiveApplication timeouts) leaks)) := by
-  have same := (reactiveApplication_activation_schedulerInput timeouts leaks execution left who
-    leftSupported).trans (reactiveApplication_activation_schedulerInput timeouts leaks execution
-      right who rightSupported).symm
-  exact congrArg (fun input => scheduler input.1 input.2) same
-
 /-- Inclusion first checks the packet's readiness token, then runs the
 contract's call handler. A missing or foreign token is rejected. -/
 theorem reactiveApplication_handle (timeouts : EventTimeouts graph)
@@ -161,31 +127,6 @@ theorem reactiveApplication_tick_eq_pure (timeouts : EventTimeouts graph)
   rw [environmentStep, PMF.pure_map]
   rw [State.drain_eq_of_clear]
   exact quiescent
-
-/-- Sampling a completed event preserves a quiescent application, including automatic service. -/
-theorem reactiveApplication_sample_eq_pure_of_completed
-    (timeouts : EventTimeouts graph)
-    (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
-    (state : State graph) (event : graph.EventId)
-    (completed : event ∈ state.config.cut.completed)
-    (quiescent : ∀ query, ¬ state.AutomaticReady query) :
-    ((reactiveApplication timeouts) leaks).environment state (.executeSample event) =
-      PMF.pure state := by
-  change (environmentStep timeouts state (.executeSample event)).map State.drain = _
-  rw [environmentStep_executeSample_of_not_ready timeouts state event
-    (fun ready => ready.1 completed), PMF.pure_map, state.drain_eq_of_clear quiescent]
-
-/-- Expiry of a completed event preserves a quiescent application, including automatic service. -/
-theorem reactiveApplication_expire_eq_pure_of_completed
-    (timeouts : EventTimeouts graph)
-    (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
-    (state : State graph) (event : graph.EventId)
-    (completed : event ∈ state.config.cut.completed)
-    (quiescent : ∀ query, ¬ state.AutomaticReady query) :
-    ((reactiveApplication timeouts) leaks).environment state (.expire event) = PMF.pure state := by
-  change (environmentStep timeouts state (.expire event)).map State.drain = _
-  rw [environmentStep_expire_of_not_ready timeouts state event
-    (fun ready => ready.1 completed), PMF.pure_map, state.drain_eq_of_clear quiescent]
 
 /-- Submission does not change the public contract state, so the emitted
 token is the one issued in the state the sender saw. -/

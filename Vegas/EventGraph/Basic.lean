@@ -81,9 +81,6 @@ def layout : graph.Field → EventGraph.EventField Player L :=
 /-- Concrete initial values are supplied separately from the graph. -/
 abbrev Inputs := (input : graph.InputId) → (graph.inputLayout input).Value
 
-/-- A complete typed environment over both initial fields and event outputs. -/
-abbrev Outcome := (field : graph.Field) → (graph.layout field).Value
-
 /-- The prescribed action type at one event. Resolve actions retain the
 original disclosure Boolean even when validation stores failure. -/
 abbrev Action (event : graph.EventId) := EventField.Action (graph.outputLayout event)

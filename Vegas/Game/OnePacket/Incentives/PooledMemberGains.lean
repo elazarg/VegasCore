@@ -57,7 +57,6 @@ theorem assembled_keyed_component_value_bounds
       (2 * horizon + 2) n)
     (covers : bounds.CoversOutputValues) (coversInputs : bounds.CoversInputValues)
     (capacity : ∀ who, bindingEventCount setup.informationGraph who < bounds.candidateCount)
-    (slotsPositive : 0 < bounds.candidateCount)
     (weights : ℕ → ∀ p, PMF (OnePacketPart setup timeouts leaks bounds Initial
       horizon scheduler bounds.candidateCount p))
     (targetSequence : ℕ → (N).BehavioralAssessment)
@@ -97,7 +96,7 @@ theorem assembled_keyed_component_value_bounds
   obtain ⟨failureScore, stoppedError, stoppedLimit, scoreUnit, stoppedValues⟩ :=
     Vegas.assembled_keyed_value_bounds setup timeouts leaks bounds horizon scheduler wellFormed
       priors sequence sourceMixed scale positive le_one scaleEq covers coversInputs
-      capacity slotsPositive weights targetSequence assembled mixed bayes
+      capacity weights targetSequence assembled mixed bayes
       unforcedDrift unforcedLimit irregular
       (fun control trace _ => opportunity control
         ((Menu).toRawTrace Initial horizon scheduler trace))

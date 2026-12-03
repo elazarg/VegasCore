@@ -336,7 +336,6 @@ theorem decodeSourcePrefix?_available (who : Player) {Field : Type} [DecidableEq
           exact decodeSourcePrefix?_available who count next _ _ _ _ store history defaults rest
             restDecoded (by simpa [eventCount] using inside)
 
-
 /-- Current typed agreement reconstructs the whole source configuration,
 including its nonempty deferred-guard registry and original own histories. -/
 theorem decodeSourcePrefix?_zero_of_agrees
@@ -522,101 +521,6 @@ theorem SourceCheckpoint.decode
   rw [checkpoint.history, checkpoint.defaults]
   exact decodeSourcePrefix?_zero_of_agrees program refs outputs source native.store
     checkpoint.agrees
-
-/-- Locate the actual semantic checkpoint in the existing source protocol's
-sum of positions. This carries the deferred registry through the static
-prefix and imposes no strategy, posterior, or native-memory restriction. -/
-def SourcePrefixCheckpoint (setup : Setup (Player := Player) (L := L))
-    {deps : setup.dataflowGraph.Dependencies} : {Γ : SourceCtx Player L} → {openNames : Finset
-      VarId} →
-    (program : SourceProgram Player L Γ openNames) →
-    ContextRefs (setup.dataflowGraph.withDependencies deps).layout Γ → Registry Γ → Revelations Γ →
-    (∀ event, EventGraph.FieldRef (setup.dataflowGraph.withDependencies deps).layout
-      (outputLayout program event)) →
-    Nat → Nat → ProtocolState program → (setup.dataflowGraph.withDependencies deps).Config → Prop
-  | _, _, program, refs, registry, revelations, _, offset, 0, state, native =>
-      ∃ source, state = ProtocolState.entry program source ∧ source.registry = registry ∧
-        @source.revelations = @revelations ∧ SourceCheckpoint setup source refs offset native
-  | _, _, .ret _, _, _, _, _, _, _ + 1, _, _ => False
-  | _, _, .sample (payload := payload) _ _ _ next,
-      refs, registry, revelations, outputs, offset, count + 1, state, native =>
-      let headRef : EventGraph.FieldRef (setup.dataflowGraph.withDependencies deps).layout
-          (.publicData payload) := by
-        simpa [outputLayout, eventCount] using outputs ⟨0, by simp [eventCount]⟩
-      match state with
-      | .inl _ => False
-      | .inr rest => SourcePrefixCheckpoint setup next (refs.cons headRef) registry.weaken
-          revelations.weaken (fun tail => outputs tail.succ) (offset + 1) count rest native
-  | _, _, .commit (payload := payload) name owner _ guard next,
-      refs, registry, revelations, outputs, offset, count + 1, state, native =>
-      let headRef : EventGraph.FieldRef (setup.dataflowGraph.withDependencies deps).layout
-          (.binding owner payload) := by
-        simpa [outputLayout, eventCount] using outputs ⟨0, by simp [eventCount]⟩
-      let nextRegistry :=
-        { owner := owner, subject := name, payload := payload, source := HasVar.here,
-          guard := guard.weaken } :: registry.weaken
-      match state with
-      | .inl _ => False
-      | .inr rest => SourcePrefixCheckpoint setup next (refs.cons headRef) nextRegistry
-          revelations.weaken (fun tail => outputs tail.succ) (offset + 1) count rest native
-  | _, _, .reveal (payload := payload) _ _ _ _ selected _ next,
-      refs, registry, revelations, outputs, offset, count + 1, state, native =>
-      let headRef : EventGraph.FieldRef (setup.dataflowGraph.withDependencies deps).layout
-          (.publication payload) := by
-        simpa [outputLayout, eventCount] using outputs ⟨0, by simp [eventCount]⟩
-      match state with
-      | .inl _ => False
-      | .inr rest => SourcePrefixCheckpoint setup next (refs.cons headRef) registry.weaken
-          (revelations.reveal selected) (fun tail => outputs tail.succ)
-          (offset + 1) count rest native
-
-/-- All related full-syntax prefixes decode to their actual original source
-protocol state. Missing-field and excessive-prefix fallbacks are unreachable
-on these concrete semantic checkpoints. -/
-theorem SourcePrefixCheckpoint.decode {setup : Setup (Player := Player) (L := L)}
-    {deps : setup.dataflowGraph.Dependencies} : ∀ {Γ : SourceCtx Player L} {openNames : Finset
-      VarId}
-    (program : SourceProgram Player L Γ openNames)
-    (refs : ContextRefs (setup.dataflowGraph.withDependencies deps).layout Γ)
-    (registry : Registry Γ)
-    (revelations : Revelations Γ)
-    (outputs : ∀ event, EventGraph.FieldRef (setup.dataflowGraph.withDependencies deps).layout
-        (outputLayout program event)) (offset count : Nat) (state : ProtocolState program)
-    (native : (setup.dataflowGraph.withDependencies deps).Config),
-    SourcePrefixCheckpoint setup program refs registry
-    revelations outputs offset count state native → decodeSourcePrefix? program refs registry
-    revelations outputs count native.store (decodeHistory setup.program native.history)
-      native.defaults = some state := by
-  intro Γ openNames program refs registry revelations outputs offset count
-  induction count generalizing Γ openNames program refs registry revelations outputs offset with
-  | zero =>
-      intro state native related
-      cases program <;>
-        obtain ⟨source, rfl, registryEq, revelationsEq, checkpoint⟩ := related <;>
-        rw [← registryEq, ← revelationsEq] <;>
-        exact checkpoint.decode _ outputs
-  | succ count ih =>
-      intro state native related
-      cases program with
-      | ret payoffs => exact related.elim
-      | sample name fresh law next =>
-          cases state with
-          | inl source => exact related.elim
-          | inr rest =>
-              rw [decodeSourcePrefix?_sample, ih next _ _ _ _ (offset + 1) rest native related]
-              rfl
-      | commit name owner fresh guard next =>
-          cases state with
-          | inl source => exact related.elim
-          | inr rest =>
-              rw [decodeSourcePrefix?_commit, ih next _ _ _ _ (offset + 1) rest native related]
-              rfl
-      | reveal published owner name fresh selected unresolved next =>
-          cases state with
-          | inl source => exact related.elim
-          | inr rest =>
-              rw [decodeSourcePrefix?_reveal, ih next _ _ _ _ (offset + 1) rest native related]
-              rfl
 
 /-- Reading a complete instruction prefix returns the same full configuration
 as terminal cell decoding, with the actual private and public histories retained. -/

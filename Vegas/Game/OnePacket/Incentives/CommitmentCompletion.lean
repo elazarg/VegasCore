@@ -17,8 +17,7 @@ commits to it (`Vegas.onePacket_commitment_fresh`).
 **The acceptance invariant after a commitment.** After such a response whose
 meaning after the submission is a successful value at a binding of the player's
 turn, the acceptance invariant holds, and the meaning of the slot is that value
-(`Vegas.acceptanceInvariant_respond_commitment`). Sent at the first activation,
-the packet is a fresh call (`Vegas.onePacket_commitment_freshCall`).
+(`Vegas.acceptanceInvariant_respond_commitment`).
 -/
 
 noncomputable section
@@ -149,77 +148,5 @@ theorem acceptanceInvariant_respond_commitment {remaining : Nat} {who : Player}
     have lower := serials.ledger ledgerMessage inLedger
     rw [sameId] at lower
     exact Nat.lt_irrefl _ lower
-
-/-- A count-permitted commitment sent while its protected inclusion window fits
-is recorded as a fresh call. Only the actual window is needed. -/
-theorem onePacket_commitment_freshCall {bound : setup.informationGraph.EventId → Nat}
-    {remaining : Nat} {who : Player} {execution : (application setup timeouts leaks).Execution}
-    (trace : ((bounds.onePacketMenu timeouts leaks).protocol (initialDistribution setup) horizon
-      scheduler).Trace (some ⟨remaining, some who, execution⟩))
-    (event : setup.informationGraph.EventId)
-    (turn : execution.application.publicView.ownTurn? who = some event)
-    (fits : execution.application.publicView.InclusionFitsDeadline timeouts bound event)
-    {payload : L.Ty} {outputEq : setup.informationGraph.outputLayout event = .binding who payload}
-    {codeEq : cast (congrArg (EventGraph.EventCode setup.informationGraph.layout) outputEq)
-      (setup.informationGraph.nodes event) = .bind who payload}
-    (node : nodeView setup.informationGraph event = .bind who payload outputEq codeEq)
-    (response : (application setup timeouts leaks).Action)
-    (member : response ∈ bounds.onePacketActions timeouts leaks who
-      (execution.logs who) (execution.observe (application setup timeouts leaks) who))
-    (material : (application setup timeouts leaks).Submission)
-    (sends : response.transmission = some material) {serial : Nat}
-    (packet : material.call.packet = .commitment event (who, .prepared serial)) :
-    FreshCall timeouts leaks who event bound (respondEntry timeouts leaks execution who response)
-      (sentEnvelope timeouts leaks execution who material) := by
-  have rawTrace : ((application setup timeouts leaks).protocol (initialDistribution setup) horizon
-    scheduler).Trace
-      (some ⟨remaining, some who, execution⟩) :=
-    (bounds.onePacketMenu timeouts leaks).toRawTrace (initialDistribution setup) horizon scheduler
-      trace
-  have facts := legalFacts setup leaks horizon scheduler _ rawTrace
-  have readyView := (PublicView.ownTurn?_spec _ who event turn).1
-  have ready := (execution.application.publicView_eventReady event).mp readyView
-  obtain ⟨fresh, evidenceNone⟩ := onePacket_commitment_fresh (timeouts := timeouts) trace who
-    response member material
-    sends packet
-  have inTime : (match execution.application.activatedAt event with
-      | none => False
-      | some entered => execution.application.clock - entered <
-          timeouts.duration event) := fits.withinDeadline
-  have vacant : execution.application.accepted (.inr event) = none := by
-    cases associated : execution.application.accepted (.inr event) with
-    | none => rfl
-    | some candidate =>
-        exact False.elim (ready.1
-          (facts.binding.toAssociationInvariant.accepted_complete event candidate associated))
-  have active := execution.application.active_of_ready_owned facts.quiescent ready
-    (PublicView.ownTurn?_spec _ who event turn).2
-  have unused : ∀ field, execution.application.accepted field ≠ some (who, .prepared serial) :=
-    fun field associated => facts.binding.accepted_fixed field _ associated fresh
-  rcases material with ⟨⟨sentPacket, opening⟩, sentEvidence⟩
-  change sentPacket = _ at packet
-  change sentEvidence = .none at evidenceNone
-  subst packet evidenceNone
-  refine
-    { fresh := ⟨_, sends⟩
-      emitted := respondEntry_of_transmission (timeouts := timeouts) execution who response _ sends
-        ▸ rfl
-      authored := rfl
-      addressed := ?_
-      ready := readyView
-      fits := fits
-      conforming := ?_ }
-  · unfold EventGraphRuntime.sentEnvelope
-    rw [reactiveApplication_packet_none]
-    rfl
-  · change (freshServiceAcceptable timeouts) execution.application.publicView
-      ⟨(who, execution.network.nextSerial who), (application setup timeouts leaks).packet
-        ((application setup timeouts leaks).submit execution.application who _) who
-        (execution.network.known who) _⟩
-    rw [reactiveApplication_packet_none,
-      execution.application.publicView_tokenFor_of_ready _ event rfl ready]
-    refine ⟨?_, rfl⟩
-    simp only [PublicView.BindingIncludable, node]
-    exact ⟨active, readyView, inTime, by trivial, by trivial, vacant, unused⟩
 
 end Vegas

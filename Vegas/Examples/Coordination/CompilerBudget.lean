@@ -57,19 +57,4 @@ theorem uniformCompilerBudget_iff (budget : ℝ → ℝ) :
   exact ⟨spec.deposit, fun i => ⟨spec.deposit_nonnegative i,
     enough _ (spec.deposit_nonnegative i)⟩, compiled.implementsAtDeposit⟩
 
-/-- One is the attained minimum uniform collateral fraction. -/
-theorem uniformCompilerFraction_iff (fraction : ℝ) :
-    UniformCompilerBudget (fun d => fraction * d) ↔ 1 ≤ fraction := by
-  rw [uniformCompilerBudget_iff]
-  constructor
-  · intro uniform
-    simpa only [mul_one] using uniform 1 zero_le_one
-  · exact fun enough _ nonnegative => le_mul_of_one_le_left nonnegative enough
-
-/-- No fixed finite nominal collateral cap can compile all source utilities. -/
-theorem no_constant_uniformCompilerBudget (cap : ℝ) : ¬ UniformCompilerBudget (fun _ => cap) := by
-  intro guarantee
-  have required := guarantee.certified_le (|cap| + 1) (by positivity)
-  linarith [le_abs_self cap]
-
 end Vegas

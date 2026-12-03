@@ -81,24 +81,6 @@ def firstUnprotectedBindingOpportunity (who : Player)
         | _ => false
   else false
 
-theorem firstUnprotectedBindingOpportunity_iff (who : Player)
-    (past : List ((reactiveApplication timeouts) leaks).PlayerEntry)
-    (view : ((reactiveApplication timeouts) leaks).PlayerView) :
-    (firstUnprotectedBindingOpportunity timeouts) leaks bound who past view = true ↔
-      view.application.who = who ∧ ∃ event owner payload,
-        view.application.publicView.ownTurn? who = some event ∧
-        graph.outputLayout event = .binding owner payload ∧
-        (eventRecorded timeouts) leaks past event = false ∧
-        ¬ view.application.publicView.InclusionFitsDeadline timeouts bound event := by
-  unfold firstUnprotectedBindingOpportunity
-  by_cases identity : view.application.who = who
-  · simp only [identity, ↓reduceIte, true_and]
-    cases selected : view.application.publicView.ownTurn? who with
-    | none => simp
-    | some event =>
-        cases layout : graph.outputLayout event <;> simp [layout]
-  · simp only [identity, ↓reduceIte, Bool.false_eq_true, false_and]
-
 /-- Scan before-views using the recall prefix that preceded each response.
 The response itself is appended only after testing its opportunity. -/
 def recalledBindingOpportunityRiskFrom (who : Player)
@@ -112,50 +94,8 @@ def recalledBindingOpportunityRisk (who : Player)
     (past : List ((reactiveApplication timeouts) leaks).PlayerEntry) : Bool :=
   (recalledBindingOpportunityRiskFrom timeouts) leaks bound who [] past
 
-theorem recalledBindingOpportunityRiskFrom_append (who : Player)
-    (earlier past extra : List ((reactiveApplication timeouts) leaks).PlayerEntry) :
-    (recalledBindingOpportunityRiskFrom timeouts) leaks bound who earlier (past ++ extra) =
-      ((recalledBindingOpportunityRiskFrom timeouts) leaks bound who earlier past ||
-        (recalledBindingOpportunityRiskFrom timeouts) leaks bound who (earlier ++ past) extra) := by
-  induction past generalizing earlier with
-  | nil => simp [recalledBindingOpportunityRiskFrom]
-  | cons entry rest ih =>
-      simp only [List.cons_append, recalledBindingOpportunityRiskFrom, ih,
-        Bool.or_assoc, List.append_assoc, List.nil_append]
-
 @[simp] theorem recalledBindingOpportunityRisk_nil (who : Player) :
     (recalledBindingOpportunityRisk timeouts) leaks bound who [] = false := rfl
-
-theorem recalledBindingOpportunityRisk_append (who : Player)
-    (past extra : List ((reactiveApplication timeouts) leaks).PlayerEntry) :
-    (recalledBindingOpportunityRisk timeouts) leaks bound who (past ++ extra) =
-      ((recalledBindingOpportunityRisk timeouts) leaks bound who past ||
-        (recalledBindingOpportunityRiskFrom timeouts) leaks bound who past extra) := by
-  simpa only [recalledBindingOpportunityRisk, List.nil_append] using
-    (recalledBindingOpportunityRiskFrom_append timeouts) leaks bound who [] past extra
-
-/-- Any own response records the opportunity, regardless of its transmission. -/
-theorem recalledBindingOpportunityRisk_respond
-    (execution : ((reactiveApplication timeouts) leaks).Execution) (who : Player)
-    (response : ((reactiveApplication timeouts) leaks).Action) :
-    (recalledBindingOpportunityRisk timeouts) leaks bound who
-        ((execution.respond ((reactiveApplication timeouts) leaks) who response).logs who) =
-      ((recalledBindingOpportunityRisk timeouts) leaks bound who (execution.logs who) ||
-        (firstUnprotectedBindingOpportunity timeouts) leaks bound who (execution.logs who)
-          (execution.observe ((reactiveApplication timeouts) leaks) who)) := by
-  simp only [ReactiveApplication.Execution.respond, ↓reduceIte,
-    (recalledBindingOpportunityRisk_append timeouts), recalledBindingOpportunityRiskFrom,
-    Bool.or_false]
-
-theorem recalledBindingOpportunityRisk_respond_clear
-    (execution : ((reactiveApplication timeouts) leaks).Execution) (who : Player)
-    (response : ((reactiveApplication timeouts) leaks).Action)
-    (clear : (firstUnprotectedBindingOpportunity timeouts) leaks bound who (execution.logs who)
-      (execution.observe ((reactiveApplication timeouts) leaks) who) = false) :
-    (recalledBindingOpportunityRisk timeouts) leaks bound who
-        ((execution.respond ((reactiveApplication timeouts) leaks) who response).logs who) =
-      (recalledBindingOpportunityRisk timeouts) leaks bound who (execution.logs who) := by
-  rw [(recalledBindingOpportunityRisk_respond timeouts), clear, Bool.or_false]
 
 /-- The signed envelope a submission would carry, computed from the owner's
 recall and current view: the next own serial, the call, the requested evidence
@@ -172,85 +112,9 @@ def localEnvelope (who : Player)
         (ReactiveApplication.ResponseMenu.knownPackets past view),
       view.application.publicView.tokenFor material.call.packet⟩⟩
 
-/-- A first submission whose envelope passes the public send-time check at the
-current view. Its private material is unrestricted. -/
-def ConformantResponse (who : Player)
-    (past : List ((reactiveApplication timeouts) leaks).PlayerEntry)
-    (view : ((reactiveApplication timeouts) leaks).PlayerView)
-    (response : ((reactiveApplication timeouts) leaks).Action) : Prop :=
-  ∃ material, response.transmission = some material ∧
-    (firstSubmission timeouts) leaks past response = true ∧
-    (freshServiceEnvelope timeouts) view.application.publicView
-      ((localEnvelope timeouts) leaks who past view material)
-
 namespace MessageBounds
 
 variable [Fintype Player] (bounds : MessageBounds graph)
-
-open Classical in
-/-- The bounded effective responses that are conformant first submissions. -/
-def conformantActions (who : Player)
-    (past : List ((reactiveApplication timeouts) leaks).PlayerEntry)
-    (view : ((reactiveApplication timeouts) leaks).PlayerView) :
-    Finset ((reactiveApplication timeouts) leaks).Action :=
-  ((bounds.menu timeouts leaks).actions who past view).filter
-    ((ConformantResponse timeouts) leaks who past view)
-
-theorem mem_conformantActions (who : Player)
-    (past : List ((reactiveApplication timeouts) leaks).PlayerEntry)
-    (view : ((reactiveApplication timeouts) leaks).PlayerView)
-    (response : ((reactiveApplication timeouts) leaks).Action) :
-    response ∈ bounds.conformantActions timeouts leaks who past view ↔
-      response ∈ (bounds.menu timeouts leaks).actions who past view ∧
-        (ConformantResponse timeouts) leaks who past view response := by
-  classical
-  simp only [conformantActions, Finset.mem_filter]
-
-open Classical in
-/-- The menu at a clear site: canonical responses and conformant first
-submissions. -/
-def clearActions (who : Player)
-    (past : List ((reactiveApplication timeouts) leaks).PlayerEntry)
-    (view : ((reactiveApplication timeouts) leaks).PlayerView) :
-    Finset ((reactiveApplication timeouts) leaks).Action :=
-  bounds.canonicalActions timeouts leaks who past view ∪
-    bounds.conformantActions timeouts leaks who past view
-
-/-- A clear-site response is canonical, or a bounded effective conformant first
-submission. -/
-theorem clearActions_cases (who : Player)
-    (past : List ((reactiveApplication timeouts) leaks).PlayerEntry)
-    (view : ((reactiveApplication timeouts) leaks).PlayerView)
-    (response : ((reactiveApplication timeouts) leaks).Action)
-    (member : response ∈ bounds.clearActions timeouts leaks who past view) :
-    response ∈ bounds.canonicalActions timeouts leaks who past view ∨
-      (response ∈ (bounds.menu timeouts leaks).actions who past view ∧
-        (ConformantResponse timeouts) leaks who past view response) := by
-  classical
-  rcases Finset.mem_union.mp member with canonical | conformant
-  · exact Or.inl canonical
-  · exact Or.inr ((bounds.mem_conformantActions timeouts leaks who past view response).mp
-      conformant)
-
-theorem canonicalActions_subset_clear (who : Player)
-    (past : List ((reactiveApplication timeouts) leaks).PlayerEntry)
-    (view : ((reactiveApplication timeouts) leaks).PlayerView) :
-    bounds.canonicalActions timeouts leaks who past view ⊆
-      bounds.clearActions timeouts leaks who past view := by
-  classical
-  exact Finset.subset_union_left
-
-theorem clearActions_effective (who : Player)
-    (past : List ((reactiveApplication timeouts) leaks).PlayerEntry)
-    (view : ((reactiveApplication timeouts) leaks).PlayerView) :
-    bounds.clearActions timeouts leaks who past view ⊆
-      (bounds.menu timeouts leaks).actions who past view := by
-  classical
-  intro response member
-  rcases bounds.clearActions_cases timeouts leaks who past view response member with
-    canonical | ⟨effective, _⟩
-  · exact bounds.canonicalActions_effective timeouts leaks who past view canonical
-  · exact effective
 
 end MessageBounds
 

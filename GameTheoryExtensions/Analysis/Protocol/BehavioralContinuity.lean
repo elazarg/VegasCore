@@ -127,18 +127,6 @@ theorem runBehavioralFrom_support_finite
       exact Set.toFinite _)
     fuel history
 
-omit [Finite ι] in
-/-- Pure policies need only finitely supported transitions for a finite-horizon
-run to have finite support. -/
-theorem runFrom_support_finite [Finite ι] (transitions : E.FiniteTransitions)
-    (profile : ∀ who, M.Policy who) (fuel : ℕ) (history : E.History) :
-    (M.runFrom profile fuel history).support.Finite := by
-  let _ := Fintype.ofFinite ι
-  rw [← M.runBehavioralFrom_toBehavioral]
-  exact runBehavioralFrom_support_finite_of_choices transitions _
-    (fun _ _ _ => by simp [Policy.toBehavioral]) fuel history
-
-
 theorem runBehavioralFrom_expect_tendsto
     [∀ who (site : M.InformationSite who), Finite (M.Choice who site.1)]
     (transitions : E.FiniteTransitions)

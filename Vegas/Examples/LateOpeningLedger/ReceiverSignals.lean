@@ -130,38 +130,4 @@ theorem receiver_record_eq (bit other : Bool) (x y : Fin 3) (slot : Fin 2) (publ
 
 local notation "model" q => menu.information initial horizon (scheduler q)
 
-/-- At either successful receipt, every private label has positive posterior probability
-under each completely mixed Bayes assessment, even along sequences approaching an
-off-path decision. -/
-theorem fully_mixed_receipt_support (q : Chance) (offers : 0 < q.1) (bit : Bool)
-    (representative : Fin 3) (slot : Fin 2) (a : (model q).BehavioralAssessment)
-    (mixed : a.IsFullyMixed)
-    (bayes : InformationModel.BehavioralAssessment.IsBayesConsistent (model q) a
-      (menu.decisionInformationAntichain initial horizon (scheduler q)))
-    (site : (model q).InformationSite bob) (info : site.1 =
-      some ([bobObservationRecord bit representative (slot == 0)],
-        (afterExpiry bit representative slot true).observe app bob)) (label : Fin 3) :
-    label ∈ ((a.belief bob site).map fun h => stateLabel h.1.state).support := by
-  obtain ⟨other, observed, h, atReceipt⟩ :=
-    successful_publication_history q offers bit label slot
-  have shared := receiver_record_eq bit bit label representative slot true (fun _ => rfl)
-  have equal : other = site := Subtype.ext (observed.trans ((congrArg some shared).trans info.symm))
-  subst other
-  refine (PMF.mem_support_map_iff ..).mpr ⟨h, ?_, ?_⟩
-  · let antichain := menu.decisionInformationAntichain initial horizon (scheduler q)
-    have mass := (model q).informationMass_pos_of_fullSupport a.strategy mixed bob site
-    have finite := lt_of_le_of_lt ((model q).informationMass_le_one a.strategy bob site
-      (antichain bob site)) ENNReal.one_lt_top
-    rw [PMF.mem_support_iff, bayes bob site mass h, div_eq_mul_inv]
-    exact mul_ne_zero ((model q).historyReachWeight_pos_of_fullSupport a.strategy mixed h.1).ne'
-      (ENNReal.inv_ne_zero.mpr finite.ne)
-  · rw [atReceipt]
-    change executionLabel (recorded (afterExpiry bit label slot true) (.activate bob)
-      (afterExpiry bit label slot true).application) = label
-    apply Fin.ext
-    let read (e : app.State) := (e.config.inputs labelInput : Label).val.toNat
-    change read (afterExpiry bit label slot true).application = label.val
-    rw [expiry_physical]
-    rfl
-
 end Vegas.Examples.LateOpeningLedger

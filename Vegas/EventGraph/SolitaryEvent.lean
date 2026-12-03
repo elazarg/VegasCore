@@ -49,36 +49,4 @@ theorem sequentialize_solitary (graph : Vegas.EventGraph Player L) (event : grap
     graph.sequentialize.Solitary event :=
   fun cut _ otherReady ready => graph.sequentialize_ready_unique cut otherReady ready
 
-omit [DecidableEq Player] in
-/-- Every event of a sequential graph is leading. -/
-theorem sequentialize_leading (graph : Vegas.EventGraph Player L) (event : graph.EventId) :
-    graph.sequentialize.Leading event :=
-  fun cut _ ready unfinished => graph.sequentialize_ready_le_unfinished cut ready unfinished
-
-omit [DecidableEq Player] in
-/-- When only independent reveals are concurrent, an event that is not a
-publication is solitary. -/
-theorem RevealsOnlyConcurrent.solitary (only : graph.RevealsOnlyConcurrent)
-    {event : graph.EventId} (notPublication : ¬ (graph.outputLayout event).IsPublication) :
-    graph.Solitary event := by
-  intro cut other otherReady ready
-  by_contra different
-  rcases only cut otherReady ready different with independent | independent
-  · exact notPublication independent.2.1
-  · exact notPublication independent.1
-
-omit [DecidableEq Player] in
-/-- Relaxing the reveal dependencies of a totally ordered graph keeps every
-event that is not a publication leading. -/
-theorem relaxReveals_leading (graph : Vegas.EventGraph Player L)
-    (total : ∀ prior event : graph.EventId, prior.val < event.val →
-      prior ∈ graph.order.predecessors event)
-    {event : graph.EventId} (notPublication : ¬ (graph.outputLayout event).IsPublication) :
-    (graph.relaxReveals).Leading event := by
-  intro cut other ready unfinished
-  by_contra later
-  apply unfinished
-  exact ready.2 ((graph.relaxReveals_predecessors other event).mpr
-    ⟨total other event (by omega), fun independent => notPublication independent.2.1⟩)
-
 end Vegas.EventGraph

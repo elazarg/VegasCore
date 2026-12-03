@@ -183,12 +183,6 @@ theorem publicSignal_constant {Public : Type*} (observed : State simpleExpr cont
     observed first = observed second :=
   observable first second (fun input visible => False.elim (no_public_initial_input input visible))
 
-theorem signal_not_public : ¬ setup.PublicInitialSignal signal := by
-  intro observable
-  have impossible := publicSignal_constant signal observable
-    (sourceInitial false) (sourceInitial true)
-  cases impossible
-
 /-- No alternative signal determined by the existing public initial inputs
 can make this prior satisfy the retained independence hypothesis. -/
 theorem not_independent_of_publicSignal {Public : Type*}

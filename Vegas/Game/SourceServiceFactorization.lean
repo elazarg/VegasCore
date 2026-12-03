@@ -46,25 +46,6 @@ private theorem source_initial_playerObservation_eq
     (by rfl) first.ordered second.ordered first.agrees second.agrees first.history
     second.history (by rfl) (by rfl) same
 
-/-- Correlated initial draws with the same source view have identical native
-traffic projections, including the genuine owned initial candidate catalogue. -/
-theorem source_initial_traffic_eq
-    (setup : Setup (Player := Player) (L := L)) {deps : setup.dataflowGraph.Dependencies}
-    {duration : (serviceGraph setup deps).EventId → Nat}
-    (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket (serviceGraph setup deps)))
-    (focal : Player) (left right : State L setup.context)
-    (same : (Config.initial left).view focal = (Config.initial right).view focal) :
-    (bindingTraffic (serviceTimeouts setup deps duration)) leaks focal
-        (ReactiveApplication.Execution.initial (serviceApplication setup deps duration leaks)
-          (EventGraphRuntime.State.initial (graph := serviceGraph setup deps)
-              (setup.eventInputs left))) =
-      (bindingTraffic (serviceTimeouts setup deps duration)) leaks focal
-        (ReactiveApplication.Execution.initial (serviceApplication setup deps duration leaks)
-          (EventGraphRuntime.State.initial (graph := serviceGraph setup deps)
-              (setup.eventInputs right))) := by
-  exact initial_bindingTraffic_eq_of_observation (serviceTimeouts setup deps duration)
-    leaks focal _ _ (source_initial_playerObservation_eq setup focal left right same)
-
 /-- Initial native traffic factors through the focal source view for the
 supplied initial law, without an independence assumption on private types. -/
 theorem source_initial_traffic_factorization

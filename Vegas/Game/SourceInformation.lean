@@ -89,24 +89,6 @@ end Setup
 
 namespace RevealOnly
 
-/-- A fair legal policy for every reveal, including choices off equilibrium. -/
-def uniformPolicy (who : Player) : {Γ : SourceCtx Player L} → {O : Finset VarId} →
-    (program : SourceProgram Player L Γ O) → program.RevealOnly → BehavioralPolicy who program
-  | _, _, .ret _, _ => PUnit.unit
-  | _, _, .sample .., impossible => impossible.elim
-  | _, _, .commit .., impossible => impossible.elim
-  | _, _, .reveal _ _ _ _ _ _ next, reveals =>
-      (fun _ _ _ => uniformLaw Bool, uniformPolicy who next reveals)
-
-/-- A reveal-only program binds nothing, so its fresh-binding alphabets are
-vacuously finite. -/
-theorem finiteBindingTypes : {Γ : SourceCtx Player L} → {O : Finset VarId} →
-    (program : SourceProgram Player L Γ O) → program.RevealOnly → program.FiniteBindingTypes
-  | _, _, .ret _, _ => trivial
-  | _, _, .sample .., impossible => impossible.elim
-  | _, _, .commit .., impossible => impossible.elim
-  | _, _, .reveal _ _ _ _ _ _ next, reveals => finiteBindingTypes next reveals
-
 end RevealOnly
 
 namespace Setup

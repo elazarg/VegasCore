@@ -24,12 +24,6 @@ namespace Vegas.State
 
 variable {Player : Type} {L : IExpr} {Γ : SourceCtx Player L}
 
-/-- Every commitment cell contains an actual value. This is an initial-state
-premise for the reveal service, not a restriction on disclosure or payoffs. -/
-def BindingsOpenable (state : State L Γ) : Prop :=
-  ∀ {name owner payload} (ref : HasVar Γ name (.commitment owner payload)),
-    ∃ value, state.get ref = .success value
-
 end Vegas.State
 
 namespace Vegas.SourceProgram

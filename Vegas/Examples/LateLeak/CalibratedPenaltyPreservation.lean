@@ -183,55 +183,6 @@ theorem lateLeak_preserving_equilibrium_of_half_reward_costs (reward : 0 ≤ G.r
   exact ⟨A, equilibrium,
     lateLeak_outcome_preserved_of_half_reward_costs reward never attempt A equilibrium⟩
 
-/-- Every equilibrium of the intended game has a late-turn sequential
-equilibrium realizing exactly the same full terminal-state law. -/
-theorem lateLeak_sequentialEquilibrium_preserved_of_half_reward_costs
-    (reward : 0 ≤ G.reward) (never : G.reward / 2 < G.forfeit)
-    (attempt : G.reward / 2 <
-      (1 - lateLeakInclusionProb G) * (G.forfeit + G.dropCharge))
-    (source : (lateLeakModel G false).BehavioralAssessment)
-    (equilibrium : source.IsSequentialEquilibrium (lateLeak_antichain G false)
-      (lateLeak_terminates G false) (lateLeakPayoff G false)) :
-    ∃ target : (lateLeakModel G true).BehavioralAssessment,
-      target.IsSequentialEquilibrium (lateLeak_antichain G true)
-        (lateLeak_terminates G true) (lateLeakPayoff G true) ∧
-      lateLeakOutcomeDistribution G true target.strategy = lateLeakOutcomeDistribution G false
-        source.strategy := by
-  obtain ⟨target, targetEquilibrium, outcome⟩ :=
-    lateLeak_preserving_equilibrium_of_half_reward_costs reward never attempt
-  exact ⟨target, targetEquilibrium,
-    outcome.trans (lateLeak_intended_outcome source equilibrium).symm⟩
-
-/-- A finite charge restores preservation for every fixed inclusion probability below one. -/
-theorem lateLeak_preserving_equilibrium_of_half_reward_dropCharge_bound
-    (reward : 0 ≤ G.reward) (never : G.reward / 2 < G.forfeit)
-    (charge : (G.reward / 2) / (1 - lateLeakInclusionProb G) ≤ G.dropCharge) :
-    ∃ A : (lateLeakModel G true).BehavioralAssessment,
-      A.IsSequentialEquilibrium (lateLeak_antichain G true)
-        (lateLeak_terminates G true) (lateLeakPayoff G true) ∧
-      lateLeakOutcomeDistribution G true A.strategy = lateLeakIntendedOutcome := by
-  have delta : 0 < 1 - lateLeakInclusionProb G := sub_pos.mpr (lateLeakInclusionProb_lt_one G)
-  have collected : G.reward / 2 ≤ (1 - lateLeakInclusionProb G) * G.dropCharge := by
-    have bound := (div_le_iff₀ delta).mp charge
-    nlinarith [bound]
-  apply lateLeak_preserving_equilibrium_of_half_reward_costs reward never
-  have positive : 0 < G.forfeit := by linarith
-  nlinarith [mul_pos delta positive]
-
-theorem lateLeak_exists_preserving_dropCharge_of_half_reward (G : LateLeakParameters)
-    (reward : 0 ≤ G.reward) (never : G.reward / 2 < G.forfeit) :
-    ∃ charge : ℝ, 0 ≤ charge ∧
-      ∃ A : (lateLeakModel { G with dropCharge := charge } true).BehavioralAssessment,
-        A.IsSequentialEquilibrium (lateLeak_antichain { G with dropCharge := charge } true)
-          (lateLeak_terminates { G with dropCharge := charge } true)
-          (lateLeakPayoff { G with dropCharge := charge } true) ∧
-        lateLeakOutcomeDistribution { G with dropCharge := charge } true A.strategy =
-          lateLeakIntendedOutcome := by
-  refine ⟨(G.reward / 2) / (1 - lateLeakInclusionProb G), div_nonneg (by linarith)
-    (sub_pos.mpr (lateLeakInclusionProb_lt_one G)).le, ?_⟩
-  exact lateLeak_preserving_equilibrium_of_half_reward_dropCharge_bound
-    reward never (le_refl _)
-
 /-- A finite failure forfeit alone restores preservation at any fixed
 inclusion probability below one; no charge on dropped packets is necessary. -/
 theorem lateLeak_exists_preserving_forfeit_without_dropCharge (G : LateLeakParameters)

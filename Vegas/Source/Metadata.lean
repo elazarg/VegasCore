@@ -43,37 +43,4 @@ def finalRegistry : {Γ : SourceCtx Player L} → {O : Finset VarId} →
       finalRegistry next (obligation :: registry.weaken)
   | _, _, .reveal _ _ _ _ _ _ next, registry => finalRegistry next registry.weaken
 
-/-- Every supported terminal configuration retains the syntax-determined
-registry and revelations, independently of all decisions and prior defaults. -/
-theorem runFrom_metadata : {Γ : SourceCtx Player L} → {O : Finset VarId} →
-    (program : SourceProgram Player L Γ O) →
-    (profile : BehavioralProfile program) → (config : Config Player L Γ) →
-    (final : Config Player L program.terminalCtx) →
-    final ∈ (runFrom program profile config).support →
-      final.registry = finalRegistry program config.registry ∧
-        @Eq (Revelations program.terminalCtx) final.revelations
-          (finalRevelations program config.revelations)
-  | _, _, .ret _, _, config, final, reached => by
-      have same : final = config := by simpa [runFrom] using reached
-      subst final
-      exact ⟨rfl, rfl⟩
-  | _, _, .sample name _ law next, profile, config, final, reached => by
-      simp only [runFrom, PMF.support_bind, Set.mem_iUnion] at reached
-      obtain ⟨value, _, reached⟩ := reached
-      simpa only [finalRegistry, finalRevelations, sampleSuccessor] using
-        runFrom_metadata next (afterSample profile)
-          (sampleSuccessor name config value) final reached
-  | _, _, .commit name _ _ guard next, profile, config, final, reached => by
-      simp only [runFrom, PMF.support_bind, Set.mem_iUnion] at reached
-      obtain ⟨choice, _, reached⟩ := reached
-      simpa only [finalRegistry, finalRevelations, commitSuccessor] using
-        runFrom_metadata next (afterCommit profile)
-          (commitSuccessor name guard config choice) final reached
-  | _, _, .reveal published _ _ _ source _ next, profile, config, final, reached => by
-      simp only [runFrom, PMF.support_bind, Set.mem_iUnion] at reached
-      obtain ⟨disclose, _, reached⟩ := reached
-      simpa only [finalRegistry, finalRevelations, revealSuccessor] using
-        runFrom_metadata next (afterReveal profile)
-          (revealSuccessor published source config disclose) final reached
-
 end Vegas.SourceProgram

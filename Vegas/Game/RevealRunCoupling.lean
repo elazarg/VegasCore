@@ -2,7 +2,7 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import Vegas.Game.RevealBlockCoupling
+public import Vegas.Game.RevealBlockRecords
 public import Vegas.Game.RevealTurnRecall
 
 @[expose] public section

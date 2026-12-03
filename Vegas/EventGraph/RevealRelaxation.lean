@@ -264,54 +264,7 @@ theorem ready_visible_iff (relaxed : graph.RevealRelaxedOrdered) (cut : graph.or
       ⟨earlier, EventCode.barrierRelated_of_visible (graph.nodes event) who actor _
         (graph.nodes other) visible⟩) notBefore)
 
-/-- At a ready strategic event that is not a reveal, the visible fields are
-exactly the source-prefix fields. -/
-theorem ready_fields_exact (relaxed : graph.RevealRelaxedOrdered) (cut : graph.order.Cut)
-    {event : graph.EventId} {who : Player}
-    (ready : cut.Ready event) (actor : graph.actor? event = some who)
-    (notPublication : ¬ (graph.outputLayout event).IsPublication) :
-    graph.visibleFields who cut = graph.prefixSchema.fields event := by
-  ext field
-  simp only [prefixSchema, actor, prefixFields, visibleFields, Finset.mem_filter,
-    Finset.mem_univ, true_and]
-  cases field with
-  | inl => simp [FieldAvailable]
-  | inr prior =>
-      change (prior ∈ cut.completed ∧ (graph.outputLayout prior).VisibleTo who) ↔
-        (graph.outputLayout prior).VisibleTo who ∧ prior.val < event.val
-      have exact := fun (visible : (graph.outputLayout prior).VisibleTo who) =>
-        relaxed.ready_visible_iff cut ready actor visible
-        (IndependentReveals.not_of_not_publication_right notPublication)
-        (IndependentReveals.not_of_not_publication_left notPublication)
-      constructor
-      · rintro ⟨completed, visible⟩
-        exact ⟨visible, (exact visible).mp completed⟩
-      · rintro ⟨visible, earlier⟩
-        exact ⟨(exact visible).mpr earlier, visible⟩
-
-/-- At every ready strategic event, reveals included, the actor's completed own
-events are exactly its rank-earlier events. -/
-theorem ready_own_history_exact (relaxed : graph.RevealRelaxedOrdered)
-    (cut : graph.order.Cut) {event : graph.EventId} {who : Player}
-    (ready : cut.Ready event) (actor : graph.actor? event = some who) :
-    (graph.prefixSchema.ownHistory event).toFinset = graph.completedOwnEvents who cut := by
-  ext prior
-  simp only [prefixSchema, actor, List.mem_toFinset, List.mem_filter,
-    List.mem_finRange, true_and, decide_eq_true_eq, completedOwnEvents,
-    Finset.mem_filter]
-  have exact := fun (owned : graph.actor? prior = some who) =>
-    relaxed.ready_visible_iff cut ready actor
-      (EventCode.output_visible_of_actor (graph.nodes prior) who owned)
-      (IndependentReveals.not_of_actor_eq (by rw [owned, actor]))
-      (IndependentReveals.not_of_actor_eq (by rw [owned, actor]))
-  constructor
-  · rintro ⟨earlier, owned⟩
-    exact ⟨(exact owned).mpr earlier, owned⟩
-  · rintro ⟨completed, owned⟩
-    exact ⟨(exact owned).mp completed, owned⟩
-
 end RevealRelaxedOrdered
-
 
 /-- Events owned by one player retain their source order. -/
 theorem RevealRelaxedOrdered.same_owner_predecessor

@@ -89,35 +89,6 @@ def toRawHistory (initial : PMF app.State) (horizon : Nat) (scheduler : app.Sche
     (app.protocol initial horizon scheduler).History :=
   ⟨history.state, menu.toRawTrace initial horizon scheduler history.trace⟩
 
-theorem toRawTrace_injective (initial : PMF app.State) (horizon : Nat)
-    (scheduler : app.Scheduler) {state} :
-    Function.Injective (menu.toRawTrace initial horizon scheduler (state := state)) := by
-  intro first second same
-  induction first with
-  | start => cases second <;> cases same; rfl
-  | extend prior joint legal realized ih =>
-      cases second with
-      | start => cases same
-      | extend other otherJoint otherLegal otherRealized =>
-          simp only [toRawTrace, Trace.extend.injEq] at same
-          rcases same with ⟨rfl, priorEq, jointEq⟩
-          have equal := ih (eq_of_heq priorEq)
-          cases equal
-          cases jointEq
-          rfl
-
-theorem toRawHistory_injective (initial : PMF app.State) (horizon : Nat)
-    (scheduler : app.Scheduler) :
-    Function.Injective (menu.toRawHistory initial horizon scheduler) := by
-  rintro ⟨first, firstTrace⟩ ⟨second, secondTrace⟩ same
-  have stateEq := congrArg History.state same
-  change first = second at stateEq
-  subst second
-  have traceEq := History.mk.inj same
-  have equal := menu.toRawTrace_injective initial horizon scheduler (eq_of_heq traceEq.2)
-  cases equal
-  rfl
-
 @[simp]
 theorem toRawTrace_length (initial : PMF app.State) (horizon : Nat)
     (scheduler : app.Scheduler) {state}

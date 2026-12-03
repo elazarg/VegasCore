@@ -78,25 +78,6 @@ namespace BarrierOrdered
 
 variable {graph : Vegas.EventGraph Player L}
 
-/-- A ready public event is the unique ready event. Public events are genuine
-barriers: they wait for the whole earlier prefix, and every later event waits
-for them. -/
-theorem ready_public_unique (ordered : graph.BarrierOrdered)
-    (cut : graph.order.Cut) {event other : graph.EventId}
-    (isPublic : (graph.outputLayout event).IsPublic)
-    (ready : cut.Ready event) (otherReady : cut.Ready other) :
-    other = event := by
-  rcases lt_trichotomy other.val event.val with earlier | same | later
-  · have predecessor : other ∈ graph.order.predecessors event := by
-      exact ordered event
-        (barrierOrder_public_event graph.outputLayout earlier isPublic)
-    exact False.elim (otherReady.1 (ready.2 predecessor))
-  · exact Fin.ext same
-  · have predecessor : event ∈ graph.order.predecessors other := by
-      exact ordered other
-        (barrierOrder_public_prior graph.outputLayout later isPublic)
-    exact False.elim (ready.1 (otherReady.2 predecessor))
-
 /-- Every earlier output visible to a strategic actor is a direct dependency. -/
 theorem visible_predecessor (ordered : graph.BarrierOrdered)
     {event other : graph.EventId} {who : Player}
@@ -145,34 +126,6 @@ theorem _root_.Vegas.EventGraph.EventCode.output_public_or_binding_of_actor
       exact Or.inr ⟨payload, rfl⟩
   | resolve => exact Or.inl trivial
   | sample => simp [EventCode.actor] at actor
-
-/-- Each player acts at most at one ready event: a ready public event is the
-only ready event, and one owner's bindings wait for each other. -/
-theorem ready_actor_unique (ordered : graph.BarrierOrdered)
-    (cut : graph.order.Cut) {event other : graph.EventId} {who : Player}
-    (ready : cut.Ready event) (otherReady : cut.Ready other)
-    (actor : graph.actor? event = some who) (otherActor : graph.actor? other = some who) :
-    other = event := by
-  rcases EventCode.output_public_or_binding_of_actor (graph.nodes event) who actor with
-    isPublic | ⟨payload, binding⟩
-  · exact ordered.ready_public_unique cut isPublic ready otherReady
-  rcases EventCode.output_public_or_binding_of_actor (graph.nodes other) who otherActor with
-    otherPublic | ⟨otherPayload, otherBinding⟩
-  · exact (ordered.ready_public_unique cut otherPublic otherReady ready).symm
-  have forward : (graph.outputLayout other).SameBindingOwner (graph.outputLayout event) := by
-    rw [binding, otherBinding]
-    simp [EventField.SameBindingOwner]
-  have backward : (graph.outputLayout event).SameBindingOwner (graph.outputLayout other) := by
-    rw [binding, otherBinding]
-    simp [EventField.SameBindingOwner]
-  rcases lt_trichotomy other.val event.val with earlier | same | later
-  · exact False.elim (otherReady.1 (ready.2 (ordered event
-      ((mem_barrierOrder graph.outputLayout other event).2
-        ⟨earlier, Or.inr (Or.inr forward)⟩))))
-  · exact Fin.ext same
-  · exact False.elim (ready.1 (otherReady.2 (ordered other
-      ((mem_barrierOrder graph.outputLayout event other).2
-        ⟨later, Or.inr (Or.inr backward)⟩))))
 
 end BarrierOrdered
 

@@ -228,7 +228,6 @@ theorem openableCommitmentInvariant_transition {who : Player}
                 rw [← actionEq]
                 simpa only [atSent] using member
 
-
 /-- Native first-completion classification at the monotone target stop. -/
 theorem openableCommitment_stop (bounds : MessageBounds setup.informationGraph) (horizon : Nat)
     (scheduler : (application setup timeouts leaks).Scheduler)
@@ -305,68 +304,6 @@ theorem openableCommitment_stop (bounds : MessageBounds setup.informationGraph) 
         exact pending done
       · rw [state] at ended
         exact pending (terminalCompleted final finalTrace ended atSent)
-
-
-/-- Every completed output is the committed value or a persistent failure. -/
-theorem openableCommitmentInvariant_output {who : Player}
-    {entry : (application setup timeouts leaks).PlayerEntry}
-    {message : Message Player (WitnessedPacket setup.informationGraph)} {event :
-      setup.informationGraph.EventId}
-    {candidate : Handle setup.informationGraph} {payload : L.Ty}
-    {outputEq : setup.informationGraph.outputLayout event = .binding who payload}
-    (codeEq : cast (congrArg (EventGraph.EventCode setup.informationGraph.layout) outputEq)
-      (setup.informationGraph.nodes event) = .bind who payload)
-    {value : L.Val payload} {sent : setup.informationGraph.Config} {ready : sent.cut.Ready event}
-    {action : setup.informationGraph.Action event}
-    (successful : (cast (congrArg EventGraph.EventField.Action outputEq) action :
-      Option (PublicationResult (L.Val payload))) = some (.success value))
-    {control : (application setup timeouts leaks).Control}
-    (holds : OpenableCommitmentInvariant setup timeouts leaks bounds horizon scheduler who entry
-      message event candidate outputEq value sent ready action (some control))
-    (completed : event ∈ control.execution.application.config.cut.completed) :
-    StoreEventFailed control.execution.application.config.store event ∨
-      control.execution.application.config.store (.inr event) =
-        some (cast (congrArg EventGraph.EventField.Value outputEq.symm)
-          (PublicationResult.success value)) := by
-  rcases holds.2.2.2.2.2.2.2 completed with failed | ⟨primary, member, drained⟩
-  · exact Or.inl failed
-  · have actionEq : action = cast (congrArg EventGraph.EventField.Action outputEq.symm)
-        (some (PublicationResult.success value)) := by
-      rw [← successful]
-      simp only [cast_cast, cast_eq]
-    let result : PublicationResult (L.Val payload) :=
-      (if who ∈ sent.defaulted then none else some (.success value)).getD .failure
-    have law := commit_step sent event ready outputEq codeEq (some (.success value))
-    rw [← actionEq] at law
-    rw [law, PMF.mem_support_pure_iff] at member
-    have stored : primary.config.store (.inr event) =
-        some (cast (congrArg EventGraph.EventField.Value outputEq.symm) result) := by
-      rw [member]
-      exact Function.update_self ..
-    have retained : control.execution.application.config.store (.inr event) =
-        some (cast (congrArg EventGraph.EventField.Value outputEq.symm) result) := by
-      rw [drained]
-      exact primary.drain_store_of_some (.inr event) _ stored
-    by_cases inactive : who ∈ sent.defaulted
-    · left
-      simp only [result, inactive, ite_true, Option.getD_none] at retained
-      apply storeEventFailed_of_ref _ event ⟨.inr event, outputEq⟩ rfl _ rfl
-      simp only [EventGraph.FieldRef.get?]
-      rw [retained, cast_some_value (congrArg EventGraph.EventField.Value outputEq),
-        cast_cast_back]
-    · right
-      simpa only [result, inactive, ite_false, Option.getD_some] using retained
-
-omit [Fintype Player] in
-/-- A configuration one step of the ready event of rank `rank` from a prefix of
-`rank` events is a prefix of `rank + 1` events. -/
-theorem isPrefix_succ_of_mem_step {sent after : setup.informationGraph.Config} {rank : Nat}
-    (ordered : sent.cut.IsPrefix rank) {event : setup.informationGraph.EventId}
-    (ready : sent.cut.Ready event) {action : setup.informationGraph.Action event}
-    (member : after ∈ (sent.step event ready action).support) :
-    after.cut.IsPrefix (rank + 1) := by
-  rw [sent.step_cut event ready action _ member]
-  exact ordered.complete_at event ready ((ready_iff_rank setup sent rank ordered event).mp ready)
 
 /-- **A slot commitment sets up the invariant.** Along a history of the
 one-packet game, at a decision of `who` at its pending binding `event`,

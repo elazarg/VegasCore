@@ -19,12 +19,6 @@ namespace GameTheory.Math.Probability
 
 variable {α β γ δ : Type*}
 
-open Classical in
-/-- The real mass of a point law. -/
-theorem toReal_pure_apply (b a : α) : ((PMF.pure b) a).toReal = if a = b then 1 else 0 := by
-  rw [PMF.pure_apply]
-  split_ifs <;> simp
-
 /-- The real atom masses of a law on a finite carrier sum to one. -/
 theorem pmf_sum_toReal_eq_one [Fintype α] (μ : PMF α) : ∑ a, (μ a).toReal = 1 := by
   have total := μ.tsum_coe
@@ -37,36 +31,9 @@ constant-function combinator, which `simp` does not match against a literal
 theorem pmf_map_fun_const (μ : PMF α) (b : β) : μ.map (fun _ => b) = PMF.pure b :=
   PMF.map_const μ b
 
-/-- Binding into point laws is a pushforward. Mathlib states this for the
-composite `PMF.pure ∘ f`, which `simp` does not match against
-`fun a => PMF.pure (f a)`. -/
-theorem pmf_bind_pure_eq_map (μ : PMF α) (f : α → β) :
-    (μ.bind fun a => PMF.pure (f a)) = μ.map f :=
-  PMF.bind_pure_comp f μ
-
 /-- An atom has zero real mass exactly when it lies outside the support. -/
 theorem pmf_toReal_eq_zero_iff {μ : PMF α} {a : α} : (μ a).toReal = 0 ↔ a ∉ μ.support := by
   rw [ENNReal.toReal_eq_zero_iff, or_iff_left (μ.apply_ne_top a), PMF.apply_eq_zero_iff]
-
-/-- When only one supported branch can produce an outcome, the outcome's mass
-is that branch's mass times its conditional mass. -/
-theorem bind_apply_of_unique_branch (law : PMF α) (branch : α → PMF β)
-    (outcome : β) (selected : α)
-    (unique : ∀ value ∈ law.support, outcome ∈ (branch value).support → value = selected) :
-    (law.bind branch) outcome = law selected * branch selected outcome := by
-  rw [PMF.bind_apply, tsum_eq_single selected]
-  intro value different
-  by_cases supported : value ∈ law.support
-  · have absent : outcome ∉ (branch value).support := fun present =>
-      different (unique value supported present)
-    rw [(PMF.apply_eq_zero_iff _ _).mpr absent, mul_zero]
-  · rw [(PMF.apply_eq_zero_iff _ _).mpr supported, zero_mul]
-
-/-- A finitely supported law can give every point positive probability only on
-a finite carrier. A finite time horizon alone does not provide this premise. -/
-theorem FullSupport.finite {law : PMF α} (finiteSupport : law.support.Finite)
-    (full : FullSupport law) : Finite α :=
-  Set.finite_univ_iff.mp (finiteSupport.subset fun value _ => full value)
 
 /-- Support-dependent binds transport across equality of their source laws
 when corresponding branches agree. -/
@@ -104,20 +71,6 @@ theorem bind_support_finite {p : PMF α} {f : α → PMF β} (finite : p.support
     (branches : ∀ a ∈ p.support, (f a).support.Finite) : (p.bind f).support.Finite := by
   rw [PMF.support_bind]
   exact finite.biUnion branches
-
-/-- Tagging each branch's draw with its branch makes a tagged atom's mass the
-product of the branch mass and the draw's mass within that branch. -/
-theorem bind_map_tag_apply (prior : PMF α) (branch : α → PMF β) (value : β) (index : α) :
-    (prior.bind fun selected => (branch selected).map fun result => (result, selected))
-      (value, index) = prior index * branch index value := by
-  rw [PMF.bind_apply, tsum_eq_single index,
-    pmf_map_apply_of_injective _ (fun _ _ same => (Prod.mk.inj same).1)]
-  intro selected different
-  rw [(PMF.apply_eq_zero_iff ((branch selected).map fun result => (result, selected)) _).mpr,
-    mul_zero]
-  intro member
-  obtain ⟨result, _, same⟩ := PMF.support_map .. ▸ member
-  exact different (congrArg Prod.snd same)
 
 /-- Retype a law whose entire support satisfies a predicate. This does not
 condition or renormalize the law. -/

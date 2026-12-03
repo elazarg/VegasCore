@@ -57,7 +57,7 @@ structure IExpr where
   /-- Denotational evaluation. -/
   eval : {Γ : Ctx Ty} → {τ : Ty} → Expr Γ τ → Env Val Γ → Val τ
   /-- A static over-approximation of the variables an expression reads.
-  Sound by `expr_deps_sound`. -/
+  The field `evalDeps_eq_eval` relates dependency-only evaluation to full evaluation. -/
   exprDeps : {Γ : Ctx Ty} → {τ : Ty} → Expr Γ τ → Finset VarId
   /-- Evaluate an expression from values for only its declared dependencies. -/
   evalDeps :
@@ -101,27 +101,6 @@ structure IExpr where
 
 namespace IExpr
 
-/-- Dependency-local evaluation makes expression dependency tracking sound. -/
-theorem expr_deps_sound (L : IExpr) {Γ : Ctx L.Ty} {τ : L.Ty}
-    (e : L.Expr Γ τ) (left right : Env L.Val Γ)
-    (agrees : AgreesOn left right (L.exprDeps e)) :
-    L.eval e left = L.eval e right := by
-  rw [← L.evalDeps_eq_eval e left, ← L.evalDeps_eq_eval e right]
-  congr 1
-  funext x σ h member
-  exact agrees x σ h member
-
-/-- Dependency-local evaluation makes exact-law dependency tracking sound. -/
-theorem rationalDistribution_deps_sound (L : IExpr) {Γ : Ctx L.Ty} {τ : L.Ty}
-    (law : L.DistExpr Γ τ) (left right : Env L.Val Γ)
-    (agrees : AgreesOn left right (L.distDeps law)) :
-    L.evalRationalDistribution law left = L.evalRationalDistribution law right := by
-  rw [← L.evalRationalDistributionDeps_eq law left, ←
-    L.evalRationalDistributionDeps_eq law right]
-  congr 1
-  funext x σ h member
-  exact agrees x σ h member
-
 /-- Optional publication-result support for an expression language. This is
 separate from `IExpr` so languages that do not publish fallible source outcomes
 remain valid implementations. Ordinary expression evaluation remains total. -/
@@ -144,41 +123,11 @@ theorem evalDist_support_finite (L : IExpr) {Γ : Ctx L.Ty} {τ : L.Ty}
     (dist : L.DistExpr Γ τ) (env : Env L.Val Γ) : (L.evalDist dist env).support.Finite :=
   (L.evalRationalDistribution dist env).denote_support_finite
 
-/-- Dependency-local semantic distribution evaluation, derived from the
-retained exact rational table. -/
-noncomputable def evalDistDeps (L : IExpr) {Γ : Ctx L.Ty} {τ : L.Ty}
-    (dist : L.DistExpr Γ τ)
-    (env :
-      (x : VarId) → (σ : L.Ty) → HasVar Γ x σ →
-        x ∈ L.distDeps dist → L.Val σ) : PMF (L.Val τ) :=
-  (L.evalRationalDistributionDeps dist env).denote
-
-/-- Dependency-local and full-environment PMFs agree because their
-retained exact tables agree. -/
-theorem evalDistDeps_eq_evalDist (L : IExpr)
-    {Γ : Ctx L.Ty} {τ : L.Ty} (dist : L.DistExpr Γ τ)
-    (env : Env L.Val Γ) :
-    L.evalDistDeps dist (fun x σ h _ => env x σ h) =
-      L.evalDist dist env := by
-  unfold evalDistDeps evalDist
-  rw [L.evalRationalDistributionDeps_eq]
-
-/-- Semantic distribution evaluation depends only on the declared
-distribution dependencies. -/
-theorem dist_deps_sound (L : IExpr)
-    {Γ : Ctx L.Ty} {τ : L.Ty} (dist : L.DistExpr Γ τ)
-    (left right : Env L.Val Γ)
-    (hagrees : AgreesOn left right (L.distDeps dist)) :
-    L.evalDist dist left = L.evalDist dist right := by
-  unfold evalDist
-  rw [L.rationalDistribution_deps_sound dist left right hagrees]
-
 end IExpr
 
 -- Promote the `decEqTy` and `decEqVal` interface fields to instances. After
 -- this, `DecidableEq (L.Val τ)` is automatically available for any `L : IExpr`,
 -- which makes typed values usable in executable finite tables downstream.
 attribute [instance] IExpr.decEqTy IExpr.decEqVal
-
 
 end Vegas

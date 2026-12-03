@@ -8,15 +8,13 @@ public import Vegas.Game.OnePacket.Beliefs.OwnerGuard
 
 @[expose] public section
 
-/-! # The owner swap keeps the prior's support at a site
+/-! # Initial private inputs at a decision site
 
 Every history of a decision site of `who` starts from a setup draw whose inputs
 the site's view stores at `who`'s private inputs (`Vegas.siteDraw`), and in a
 well-formed setup no such input is a failure (`Vegas.eventInputs_not_failure`).
-So the owner swap between two sites sends the draw of a history of the first
-site to its splice with a draw of the second, which an initial law with
-independent hidden cells supports (`Vegas.ownerSwap_priorClosed`). This support
-closure applies to arbitrary decision sites; it does not require equal late keys.
+The setup coordinates read from the view are the coordinates used to splice
+the owner's private inputs between initial draws.
 -/
 
 noncomputable section
@@ -65,28 +63,6 @@ variable [Fintype Player] {leaks : MessageNetwork.ObservationRule Player
       {horizon : Nat}
   {scheduler : (application setup timeouts leaks).Scheduler}
 
-omit [Fintype Player] in
-/-- A private input of `who` is the input of a cell `who` hides. -/
-private theorem hidden_of_privateTo {who : Player} {input : setup.informationGraph.InputId}
-    (privateTo : PrivateTo who (setup := setup) (.inl input)) :
-    ∃ (name : VarId) (kind : CellTy Player L) (source : HasVar setup.context name kind),
-      inputId source = input ∧ kind.hiddenOwner? = some who := by
-  have positions : ∀ (Γ : SourceCtx Player L) (position : Fin Γ.length),
-      ∃ (name : VarId) (kind : CellTy Player L) (source : HasVar Γ name kind),
-        inputId source = position := by
-    intro Γ
-    induction Γ with
-    | nil => exact fun position => Fin.elim0 position
-    | cons head Γ ih =>
-        intro position
-        cases position using Fin.cases with
-        | zero => exact ⟨head.1, head.2, .here, rfl⟩
-        | succ position =>
-            obtain ⟨other, otherKind, source, rfl⟩ := ih position
-            exact ⟨other, otherKind, .there source, rfl⟩
-  obtain ⟨name, kind, source, rfl⟩ := positions setup.context input
-  exact ⟨name, kind, source, rfl, (privateTo_inl_iff who source).mp privateTo⟩
-
 /-- **The draw of a site history.** Every history of a decision site of `who`
 ends at a control whose inputs are those of a supported setup draw, and the
 site's view stores that draw's inputs at `who`'s private inputs. -/
@@ -114,49 +90,5 @@ theorem siteDraw {who : Player}
   rw [EventGraph.playerStore_of_visible _ who _ _ privateTo.1]
   change some (control.execution.application.config.inputs input) = _
   rw [inputsEq]
-
-/-- **The owner swap keeps the prior's support at the first site.** With
-independent hidden initial cells, the owner swap between two sites of `who`
-sends the inputs of the draw of every history of the first site to the inputs
-of a supported draw. -/
-theorem ownerSwap_priorClosed (wellFormed : setup.WellFormed)
-    (independent : setup.PrivateInputsIndependent) {who : Player}
-    {site₁ site₂ : (onePacketInformation setup timeouts leaks bounds horizon
-      scheduler).InformationSite who}
-    {past₁ past₂ : List (application setup timeouts leaks).PlayerEntry}
-    {view₁ view₂ : (application setup timeouts leaks).PlayerView}
-    (firstSite : site₁.1 = some (past₁, view₁)) (secondSite : site₂.1 = some (past₂, view₂)) :
-    ∀ initial ∈ setup.initialDistribution.support,
-      (∃ history : (onePacketInformation setup timeouts leaks bounds horizon
-          scheduler).InformationHistory who site₁.1, ∃ control : (application setup timeouts
-            leaks).Control,
-        history.1.state = some control ∧
-          control.execution.application.config.inputs = setup.eventInputs initial) →
-      ∃ other ∈ setup.initialDistribution.support, setup.eventInputs other =
-        (ownerSwap who view₁.application view₂.application).inputs (setup.eventInputs initial) := by
-  rintro initial member ⟨history, control, stateEq, inputsEq⟩
-  obtain ⟨control₁, draw₁, stateEq₁, -, inputsEq₁, firstStore⟩ := siteDraw (timeouts := timeouts)
-    firstSite history
-  rw [stateEq] at stateEq₁
-  cases Option.some.inj stateEq₁
-  obtain ⟨history₂, -⟩ := site₂.2
-  obtain ⟨-, draw₂, -, drawMember₂, -, secondStore⟩ := siteDraw (timeouts := timeouts) secondSite
-    history₂
-  have firstStore' : ∀ input, PrivateTo who (setup := setup) (.inl input) →
-      view₁.application.observation.store (.inl input) =
-        some (setup.eventInputs initial input) := fun input privateTo => by
-    rw [firstStore input privateTo, ← inputsEq₁, inputsEq]
-  have ok : ∀ draw ∈ setup.initialDistribution.support, ∀ input,
-      PrivateTo who (setup := setup) (.inl input) →
-        ¬ (setup.informationGraph.layout (.inl input)).IsFailure (setup.eventInputs draw input) :=
-          by
-    intro draw drawMember input privateTo
-    obtain ⟨name, kind, source, rfl, hidden⟩ := hidden_of_privateTo privateTo
-    exact eventInputs_not_failure wellFormed drawMember source hidden
-  refine ⟨splice who draw₂ initial, setup.splice_mem_support (fun _ => ())
-    (fun owner first second _ => independent owner first second) who drawMember₂ member rfl,
-    ?_⟩
-  exact (ownerSwap_inputs_splice who initial draw₂ firstStore' secondStore
-    (ok initial member) (ok draw₂ drawMember₂)).symm
 
 end Vegas

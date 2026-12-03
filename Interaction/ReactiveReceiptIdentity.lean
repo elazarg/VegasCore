@@ -42,25 +42,4 @@ theorem receipt_identifiers_history (initial : PMF app.State) (horizon : Nat)
     simpa only [List.forall₂_eq_eq_eq] using mapped
   exact equal.symm
 
-theorem receipt_identifiers_distinct_history (initial : PMF app.State) (horizon : Nat)
-    (scheduler : app.Scheduler) (control : app.Control)
-    (trace : (app.protocol initial horizon scheduler).Trace (some control)) :
-    (control.execution.receipts.map Prod.fst).Nodup := by
-  rw [app.receipt_identifiers_history initial horizon scheduler control trace]
-  exact app.publishedOnce_history scheduler initial horizon trace
-
-/-- A false receipt remains incompatible with a true receipt for that same
-identifier, including after arbitrary future submissions and observations. -/
-theorem rejected_identifier_not_accepted (initial : PMF app.State) (horizon : Nat)
-    (scheduler : app.Scheduler) (control : app.Control)
-    (trace : (app.protocol initial horizon scheduler).Trace (some control))
-    (id : MessageId Principal) (rejected : (id, false) ∈ control.execution.receipts) :
-    (id, true) ∉ control.execution.receipts := by
-  intro accepted
-  have equal := List.inj_on_of_nodup_map
-    (app.receipt_identifiers_distinct_history initial horizon scheduler control trace)
-    rejected accepted rfl
-  have impossible : false = true := congrArg Prod.snd equal
-  cases impossible
-
 end Interaction.ReactiveApplication

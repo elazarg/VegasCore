@@ -5,7 +5,6 @@ module
 public import Vegas.Pending.ReactiveGuardConformance
 public import Vegas.EventGraph.SchedulerReplay
 public import Vegas.EventGraph.RevealRelaxedScheduling
-public import Vegas.EventGraph.LastSchedulerErasure
 public import Vegas.EventGraph.FootprintIndependence
 public import Vegas.EventGraph.ErasureTwin
 public import Vegas.Pending.CanonicalKeyPublication
@@ -158,39 +157,6 @@ theorem effectiveOpening_footprint (base : graph.BehavioralProfile) :
     effectiveOpening_of_resolve base node actor right rightActive,
     openingAccepted_congr event agree]
 
-/-- A deviation from the effective opening keeps the other players footprint
-oblivious. -/
-theorem effectiveOpening_update_footprint (base : graph.BehavioralProfile) (who : Player)
-    (policy : graph.BehavioralPolicy who) :
-    graph.FootprintOblivious
-      (GameTheory.Profile.update (sig := graph.gameSignature) (effectiveOpening base) who policy)
-      fun owner => owner ≠ who := by
-  intro owner different event actor publication left right leftActive rightActive agree
-  simp only [GameTheory.Profile.update_of_ne _ _ different]
-  exact effectiveOpening_footprint base owner trivial event actor publication left right
-    leftActive rightActive agree
-
-/-- The normalized effective opening at an active owner's publication opens
-exactly when the opening is accepted on the configuration's store. -/
-theorem normalize_effectiveOpening_publication (base : graph.BehavioralProfile)
-    (config : graph.Config) {event : graph.EventId} {owner : Player} {payload : L.Ty}
-    {binding : FieldRef graph.layout (.binding owner payload)}
-    {checks : List (GuardCheck graph.layout payload)}
-    {outputEq : graph.outputLayout event = .publication payload}
-    {codeEq : cast (congrArg (EventCode graph.layout) outputEq) (graph.nodes event) =
-      .resolve owner payload binding checks}
-    (node : nodeView graph event = .resolve owner payload binding checks outputEq codeEq)
-    (actor : (graph.nodes event).actor = some owner)
-    (active : owner ∉ (graph.playerObserve owner config).defaulted) :
-    graph.normalizeProfile (effectiveOpening base) owner event actor
-        (graph.playerObserve owner config) active =
-      PMF.pure (cast (congrArg EventField.Action outputEq.symm)
-        (openingAccepted event config.store)) := by
-  unfold normalizeProfile normalizePolicy
-  rw [effectiveOpening_of_resolve base node actor]
-  change PMF.pure (cast _ (openingAccepted event (graph.playerStore owner config.store))) = _
-  rw [openingAccepted_playerStore event actor]
-
 /-- A rejected opening publishes a failure whatever is disclosed. -/
 theorem step_of_opening_rejected (config : graph.Config) (event : graph.EventId)
     (ready : config.cut.Ready event) {owner : Player} {payload : L.Ty}
@@ -233,85 +199,6 @@ theorem step_of_opening_rejected (config : graph.Config) (event : graph.EventId)
   rw [config.step_eq_map_of_code event ready outputEq (.resolve owner payload binding checks)
     codeEq disclose (PMF.pure .failure) (by rw [EventCode.resolve_eval?, anyDisclose]; rfl),
     PMF.pure_map]
-
-/-- **The effective opening and the always-open profile are twins.** For a base
-profile that opens every publication of an active owner, the normalized
-deviations of one player from the base and from its effective opening have the
-same law of erased successors at every step: they act alike except at a rejected
-opening of another player, where withholding and opening both publish a failure
-and default the owner. -/
-theorem erasureTwins_effectiveOpening (base : graph.BehavioralProfile)
-    (opens : ∀ owner event (actor : (graph.nodes event).actor = some owner)
-      (publication : (graph.outputLayout event).IsPublication)
-      (observation : graph.PlayerObservation owner) (active : owner ∉ observation.defaulted),
-      base owner event actor observation active =
-        PMF.pure (EventField.openAction _ publication))
-    (who : Player) (policy : graph.BehavioralPolicy who) :
-    ErasureTwins
-      (graph.normalizeProfile
-        (GameTheory.Profile.update (sig := graph.gameSignature) (effectiveOpening base) who
-          policy))
-      (graph.normalizeProfile
-        (GameTheory.Profile.update (sig := graph.gameSignature) base who policy)) := by
-  apply erasureTwins_of_pointwise
-  intro config event ready
-  cases ownerEq : (graph.nodes event).actor with
-  | none =>
-      left
-      rw [actionDistribution_of_ownerless _ _ ownerEq, actionDistribution_of_ownerless _ _ ownerEq]
-  | some owner =>
-      by_cases inactive : owner ∈ config.defaulted
-      · left
-        rw [actionDistribution_of_actor _ _ ownerEq, actionDistribution_of_actor _ _ ownerEq,
-          dite_eq_left inactive,
-          dite_eq_left inactive]
-      by_cases same : owner = who
-      · subst owner
-        left
-        rw [actionDistribution_of_actor _ _ ownerEq, actionDistribution_of_actor _ _ ownerEq,
-          dite_eq_right inactive, dite_eq_right inactive]
-        simp only [normalizeProfile, normalizePolicy, GameTheory.Profile.update_same]
-      by_cases publication : (graph.outputLayout event).IsPublication
-      · obtain ⟨actorName, payload, binding, checks, outputEq, codeEq, node⟩ :=
-          exists_resolve_of_publication publication
-        have actorSame : actorName = owner :=
-          Option.some.inj ((nodeView_resolve_actor outputEq codeEq).symm.trans ownerEq)
-        subst actorName
-        have effective : actionDistribution (graph.normalizeProfile
-            (GameTheory.Profile.update (sig := graph.gameSignature) (effectiveOpening base) who
-              policy)) config event =
-            PMF.pure (cast (congrArg EventField.Action outputEq.symm)
-              (openingAccepted event config.store)) := by
-          rw [actionDistribution_of_actor _ _ ownerEq, dite_eq_right inactive]
-          simp only [normalizeProfile, normalizePolicy, GameTheory.Profile.update_of_ne _ _ same]
-          rw [effectiveOpening_of_resolve base node ownerEq]
-          change PMF.pure (cast _ (openingAccepted event
-            (graph.playerStore owner config.store))) = _
-          rw [openingAccepted_playerStore event ownerEq]
-        have always : actionDistribution (graph.normalizeProfile
-            (GameTheory.Profile.update (sig := graph.gameSignature) base who policy)) config
-              event =
-            PMF.pure (cast (congrArg EventField.Action outputEq.symm) true) := by
-          rw [actionDistribution_of_actor _ _ ownerEq, dite_eq_right inactive]
-          simp only [normalizeProfile, normalizePolicy, GameTheory.Profile.update_of_ne _ _ same]
-          rw [opens owner event ownerEq publication, openAction_eq_cast_true outputEq publication]
-        cases accepted : openingAccepted event config.store
-        · right
-          refine ⟨_, _, by rw [effective, accepted], always, ?_⟩
-          rw [step_of_opening_rejected config event ready node accepted,
-            step_of_opening_rejected config event ready node accepted, PMF.pure_map,
-            PMF.pure_map]
-          apply congrArg PMF.pure
-          exact Config.erase_complete_of_defaulting config event ready owner ownerEq inactive _ _ _
-            (defaultEvent_of_failed_publication event outputEq codeEq _)
-            (defaultEvent_of_failed_publication event outputEq codeEq _)
-        · left
-          rw [effective, always, accepted]
-      · left
-        rw [actionDistribution_of_actor _ _ ownerEq, actionDistribution_of_actor _ _ ownerEq,
-          dite_eq_right inactive, dite_eq_right inactive]
-        simp only [normalizeProfile, normalizePolicy, GameTheory.Profile.update_of_ne _ _ same]
-        rw [effectiveOpening_of_not_publication base publication ownerEq]
 
 /-- Effective opening and an always-open base have the same erased event laws,
 without changing either profile's nonpublication kernels. -/
@@ -368,7 +255,6 @@ theorem erasureTwins_effectiveOpening_honest (base : graph.BehavioralProfile)
         rw [actionDistribution_of_actor _ _ ownerEq, actionDistribution_of_actor _ _ ownerEq,
           dite_eq_right inactive, dite_eq_right inactive]
         rw [effectiveOpening_of_not_publication base publication ownerEq]
-
 
 private theorem actionDistribution_effectiveOpening_of_not_publication
     (base : graph.BehavioralProfile) (config : graph.Config) (event : graph.EventId)
@@ -489,42 +375,5 @@ theorem effectiveOpening_freezeBindingsBefore
         exact (storedBindingDistribution_publication (graph.outputLayout event)
           (by rw [outputEq]; trivial) _ _).symm
       · rw [ite_eq_right inside]
-
-/-- Effective opening preserves the full canonical law on a binding interval. -/
-theorem runPlan_effectiveOpening_binding_interval
-    (profile : graph.BehavioralProfile) (count start : Nat) (origin : graph.Config)
-    (ordered : origin.cut.IsPrefix start) (bounded : start + count ≤ graph.order.eventCount)
-    (bindings : ∀ event : graph.EventId, start ≤ event.val → event.val < start + count →
-      ∃ owner payload, graph.outputLayout event = .binding owner payload) :
-    graph.runPlan (graph.policyPlan (effectiveOpening profile) graph.canonicalScheduler)
-        count origin =
-      graph.runPlan (graph.policyPlan profile graph.canonicalScheduler) count origin := by
-  apply runPlan_canonical_prefix_congr _ _ count start origin ordered bounded
-  intro event lower upper who actor observation active
-  obtain ⟨owner, payload, outputEq⟩ := bindings event lower upper
-  exact effectiveOpening_of_not_publication profile (by rw [outputEq]; exact id) actor _ _
-
-/-- Updating a focal policy retains effective-opening equivalence on a binding interval. -/
-theorem runPlan_prefix_effectiveOpening_update_binding_interval
-    (profile : graph.BehavioralProfile) (focal : Player) (policy : graph.BehavioralPolicy focal)
-    (count start : Nat) (origin : graph.Config)
-    (ordered : origin.cut.IsPrefix start) (bounded : start + count ≤ graph.order.eventCount)
-    (bindings : ∀ event : graph.EventId, start ≤ event.val → event.val < start + count →
-      ∃ owner payload, graph.outputLayout event = .binding owner payload) :
-    graph.runPlan (graph.policyPlan
-        (graph.prefixProfile (Function.update (effectiveOpening profile) focal policy))
-        graph.canonicalScheduler) count origin =
-      graph.runPlan (graph.policyPlan
-        (graph.prefixProfile (Function.update profile focal policy))
-        graph.canonicalScheduler) count origin := by
-  apply runPlan_canonical_prefix_congr _ _ count start origin ordered bounded
-  intro event lower upper who actor observation active
-  simp only [prefixProfile, prefixPolicy]
-  by_cases own : who = focal
-  · subst who
-    simp only [Function.update_self]
-  · simp only [Function.update_of_ne own]
-    obtain ⟨owner, payload, outputEq⟩ := bindings event lower upper
-    exact effectiveOpening_of_not_publication profile (by rw [outputEq]; exact id) actor _ _
 
 end Vegas.EventGraphRuntime

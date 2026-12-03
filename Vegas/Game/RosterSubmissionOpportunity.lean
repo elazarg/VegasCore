@@ -160,16 +160,6 @@ theorem readyRoster_singleSubmissionOpportunity_byPlayer [Fintype Player]
       omega
     · cases member
 
-/-- A single position for all activations of an event is sufficient. -/
-theorem readyRoster_singleSubmissionOpportunity [Fintype Player]
-    (eventCursor : setup.informationGraph.EventId → Nat)
-    (bounds : MessageBounds setup.informationGraph)
-    (unique : ∀ i event who, plan[i]? = some (event, .player who) → i = eventCursor event) :
-    SingleSubmissionOpportunity setup (Vegas.timeouts setup) leaks bounds (plan).length
-      schedule :=
-  readyRoster_singleSubmissionOpportunity_byPlayer setup leaks rosters network
-    (fun _ => eventCursor) bounds unique
-
 /-- Each player can choose once during every ready event's window, including
 events owned by another player. This gives the event's owner at most one
 opportunity for an information-dependent response. -/

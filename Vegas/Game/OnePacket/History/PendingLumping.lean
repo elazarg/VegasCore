@@ -224,9 +224,6 @@ include same
 theorem SameOperational.remaining : first.remaining = second.remaining :=
   congrArg OperationalState.remaining (Option.some.inj same)
 
-theorem SameOperational.actor : first.actor = second.actor :=
-  congrArg OperationalState.actor (Option.some.inj same)
-
 theorem SameOperational.environmentRecall :
     first.execution.environmentRecall = second.execution.environmentRecall :=
   congrArg OperationalState.environmentRecall (Option.some.inj same)
@@ -242,10 +239,6 @@ theorem SameOperational.network : first.execution.network = second.execution.net
 theorem SameOperational.publicView :
     first.execution.application.publicView = second.execution.application.publicView :=
   congrArg ReactiveApplication.EnvironmentView.application (SameOperational.observeEnvironment
-    (timeouts := timeouts) same)
-
-theorem SameOperational.receipts : first.execution.receipts = second.execution.receipts :=
-  congrArg ReactiveApplication.EnvironmentView.receipts (SameOperational.observeEnvironment
     (timeouts := timeouts) same)
 
 theorem SameOperational.completed (event : setup.informationGraph.EventId) :
@@ -1421,7 +1414,6 @@ theorem controlStep_graphSteps (players : Player → (application setup timeouts
       refine ⟨_, (PMF.mem_support_pure_iff _ _).mp reached, ?_⟩
       simp only [↓reduceIte, Option.getD_some]
       rw [((reactive_respond_application timeouts) leaks execution who action).1]
-
 
 omit [Fintype Player] in
 /-- A forced point is retained whenever the graph configuration is unchanged. -/

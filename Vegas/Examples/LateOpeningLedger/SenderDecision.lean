@@ -273,28 +273,4 @@ theorem first_late_value_ge_timing (q : Chance) (bit : Bool) (label : Fin 3) (sl
   rw [expect_map] at mean
   exact mean.le.trans best
 
-/-- For one bit, every proposed common timing gives a strictly suboptimal continuation
-value to some privately informed sender at her actual first late decision site. -/
-theorem no_common_late_timing (q : Chance) (offers : 0 < q.1) (drops : q.1 < 1)
-    (reward forfeit : ℝ) (positive : 0 < reward) (deposit : Player → ℝ) (penalty : 0 ≤ forfeit)
-    (funded : 0 ≤ deposit alice) (strict : 1 + forfeit < deposit bob)
-    (a : (model q).BehavioralAssessment)
-    (equilibrium : a.IsSequentialEquilibrium (menu.decisionInformationAntichain initial horizon
-      (scheduler q)) (menu.bounded initial horizon (scheduler q)).wellFoundedHistories
-      (fun who h => payoff reward forfeit deposit h.state who)) :
-    let p := menu.decodeProfile initial horizon (scheduler q) a.strategy
-    ∃ bit, ∀ slot : Fin 2, ∃ label, timingValue q p reward forfeit deposit bit label slot <
-      expect (app.finish initial horizon (scheduler q) p
-        (some ⟨22, some alice, firstLateDecision bit label⟩))
-        (fun s => payoff reward forfeit deposit s alice) := by
-  intro p
-  obtain ⟨bit, early, late, first, second⟩ := opposite_timing_preferences q offers drops reward
-    forfeit positive deposit penalty funded strict a equilibrium
-  refine ⟨bit, fun slot => ?_⟩
-  fin_cases slot
-  · exact ⟨late, second.trans_le (first_late_value_ge_timing q bit late 1 reward forfeit deposit
-      a equilibrium)⟩
-  · exact ⟨early, first.trans_le (first_late_value_ge_timing q bit early 0 reward forfeit deposit
-      a equilibrium)⟩
-
 end Vegas.Examples.LateOpeningLedger

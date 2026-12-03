@@ -13,10 +13,8 @@ public import Vegas.Pending.ReactiveGraphSteps
 The contract's table of accepted handles is public. The handle accepted at an
 event's output changes only when that event, ready and with no accepted
 handle, is completed by an accepted commitment (`Vegas.acceptedKept_step`).
-Hence along every history of the one-packet game an event with an accepted
-handle has completed (`Vegas.accepted_completed`), a completed event without an
-accepted handle never acquires one, and an accepted handle is never removed
-(`Vegas.acceptedKept_transition`).
+A completed event without a handle never acquires one, and an accepted handle
+is never removed (`Vegas.acceptedKept_transition`).
 -/
 
 noncomputable section
@@ -107,26 +105,5 @@ theorem completed_transition {before after : (application setup timeouts leaks).
     ((reactive_protocol_graph_steps timeouts) leaks (initialDistribution setup) horizon scheduler
       before
       after joint reached) completed
-
-/-- **Accepted events have completed** along every history of the one-packet
-game. -/
-theorem accepted_completed {state}
-    (trace : (onePacketProtocol setup timeouts leaks bounds horizon scheduler).Trace state)
-    (control : (application setup timeouts leaks).Control) (current : state = some control)
-    (event : setup.informationGraph.EventId)
-    (present : control.execution.application.accepted (.inr event) ≠ none) :
-    event ∈ control.execution.application.config.cut.completed := by
-  subst current
-  have rawTrace := (bounds.onePacketMenu timeouts leaks).toRawTrace
-    (initialDistribution setup) horizon scheduler trace
-  have valid : control.execution.application.BindingInvariant :=
-    ((reactiveBindingInvariant timeouts) leaks).history (initialDistribution setup) horizon
-      scheduler (fun state member => by
-        obtain ⟨initial, _, rfl⟩ := PMF.support_map .. ▸ member
-        exact State.initial_bindingInvariant _) rawTrace
-  cases accepted : control.execution.application.accepted (.inr event) with
-  | none => exact (present accepted).elim
-  | some candidate =>
-      exact valid.toAssociationInvariant.accepted_complete event candidate accepted
 
 end Vegas

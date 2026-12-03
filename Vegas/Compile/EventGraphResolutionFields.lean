@@ -30,73 +30,6 @@ def resolutionName? : {Γ : SourceCtx Player L} → {openNames : Finset VarId} �
   | _, _, .reveal _ _ name _ _ _ next, event =>
       Fin.cases (some name) (resolutionName? next) event
 
-theorem resolutionName_available {Γ : SourceCtx Player L} {openNames : Finset VarId}
-    (program : SourceProgram Player L Γ openNames) (event : Fin (eventCount program))
-    (name : VarId) (resolved : resolutionName? program event = some name)
-    (inScope : name ∈ Γ.map Prod.fst) : name ∈ openNames := by
-  induction program with
-  | ret => exact Fin.elim0 event
-  | sample introduced fresh law next ih =>
-      cases event using Fin.cases with
-      | zero => cases resolved
-      | succ index => exact ih index resolved (List.mem_cons_of_mem _ inScope)
-  | commit introduced owner fresh guard next ih =>
-      cases event using Fin.cases with
-      | zero => cases resolved
-      | succ index =>
-          have available := ih index resolved (List.mem_cons_of_mem _ inScope)
-          rcases Finset.mem_insert.mp available with same | earlier
-          · exact False.elim (fresh (same ▸ inScope))
-          · exact earlier
-  | reveal published owner selected fresh source unresolved next ih =>
-      cases event using Fin.cases with
-      | zero =>
-          have same : selected = name := Option.some.inj resolved
-          exact same ▸ unresolved
-      | succ index =>
-          exact Finset.mem_of_mem_erase (ih index resolved (List.mem_cons_of_mem _ inScope))
-
-/-- Equality of resolved source names identifies the event itself. -/
-theorem resolutionName_injective {Γ : SourceCtx Player L} {openNames : Finset VarId}
-    (program : SourceProgram Player L Γ openNames) (left right : Fin (eventCount program))
-    (name : VarId) (first : resolutionName? program left = some name)
-    (second : resolutionName? program right = some name) : left = right := by
-  induction program with
-  | ret => exact Fin.elim0 left
-  | sample introduced fresh law next ih =>
-      cases left using Fin.cases with
-      | zero => cases first
-      | succ left =>
-          cases right using Fin.cases with
-          | zero => cases second
-          | succ right => exact congrArg Fin.succ (ih left right first second)
-  | commit introduced owner fresh guard next ih =>
-      cases left using Fin.cases with
-      | zero => cases first
-      | succ left =>
-          cases right using Fin.cases with
-          | zero => cases second
-          | succ right => exact congrArg Fin.succ (ih left right first second)
-  | reveal published owner selected fresh source unresolved next ih =>
-      have absent (event : Fin (eventCount next)) : resolutionName? next event ≠ some selected := by
-        intro resolved
-        have impossible := resolutionName_available next event selected resolved
-          (List.mem_cons_of_mem _ source.mem_map_fst)
-        exact (Finset.mem_erase.mp impossible).1 rfl
-      cases left using Fin.cases with
-      | zero =>
-          have same : selected = name := Option.some.inj first
-          cases right using Fin.cases with
-          | zero => rfl
-          | succ right =>
-              exact False.elim (absent right (second.trans (congrArg some same.symm)))
-      | succ left =>
-          cases right using Fin.cases with
-          | zero =>
-              have same : selected = name := Option.some.inj second
-              exact False.elim (absent left (first.trans (congrArg some same.symm)))
-          | succ right => exact congrArg Fin.succ (ih left right first second)
-
 def inputName : (Γ : SourceCtx Player L) → Fin Γ.length → VarId
   | [], index => Fin.elim0 index
   | (name, _) :: Γ, index => Fin.cases name (inputName Γ) index
@@ -194,35 +127,5 @@ theorem compileRankedNodes_resolution_label {Label : Type*} {inputCount totalCou
             | there source => exact named source
           · intro remaining
             exact outputsNamed (Fin.succ remaining)
-
-def fieldName {Γ : SourceCtx Player L} {openNames : Finset VarId}
-    (program : SourceProgram Player L Γ openNames) :
-    Fin Γ.length ⊕ Fin (eventCount program) → VarId :=
-  Sum.elim (inputName Γ) (fun event => (eventCell program event).1)
-
-theorem nodes_resolution_name {Γ : SourceCtx Player L} {openNames : Finset VarId}
-    (program : SourceProgram Player L Γ openNames) (event : Fin (eventCount program)) :
-    (((toInformationGraph program).nodes event).resolutionField?).map (fieldName program) =
-      resolutionName? program event := by
-  rw [← revealedCell_map_fst]
-  apply compileRankedNodes_resolution_label Prod.fst
-  · intro name cell source
-    exact inputName_inputId source
-  · intro index
-    rfl
-
-/-- Two compiled resolution nodes cannot consume the same commitment field.
-This holds for the full source language, including guards and fresh bindings. -/
-theorem resolution_field_injective {Γ : SourceCtx Player L} {openNames : Finset VarId}
-    (program : SourceProgram Player L Γ openNames) (left right : Fin (eventCount program))
-    (field : (toInformationGraph program).Field)
-    (first : ((toInformationGraph program).nodes left).resolutionField? = some field)
-    (second : ((toInformationGraph program).nodes right).resolutionField? = some field) :
-    left = right := by
-  apply resolutionName_injective program left right (fieldName program field)
-  · rw [← nodes_resolution_name, first]
-    rfl
-  · rw [← nodes_resolution_name, second]
-    rfl
 
 end Vegas

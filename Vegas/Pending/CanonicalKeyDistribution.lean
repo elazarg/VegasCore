@@ -86,17 +86,6 @@ theorem drain_canonicalDistribution {profile : graph.BehavioralProfile}
       (completeAutomatic_canonicalDistribution independent before event eligible).trans previous)
     state.config.remaining state rfl
 
-/-- A probabilistic native transition may drain its automatic completions
-before the canonical key law is taken. -/
-theorem drain_bind_canonicalDistribution {profile : graph.BehavioralProfile}
-    (independent : ReadyIndependent profile) (law : PMF (State graph)) :
-    (law.map State.drain).bind (fun state => canonicalDistribution profile state.config) =
-      law.bind (fun state => canonicalDistribution profile state.config) := by
-  rw [PMF.bind_map]
-  apply bind_congr_on_support _
-  intro state _
-  exact drain_canonicalDistribution independent state
-
 end Vegas.EventGraphRuntime.State
 
 namespace Vegas.EventGraphRuntime
@@ -105,74 +94,5 @@ open EventGraph GameTheory.Math.Probability
 
 variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
   {graph : Vegas.EventGraph Player L}
-
-/-- A native environment command, with its automatic tail, preserves the
-canonical key law of a ready-independent profile unless it expires the ready
-event of an active owner. Clock advances keep the configuration, a sample
-executes the chance kernel, and an expiry is either idle or completes a
-defaulted owner's event. -/
-theorem environmentStep_drain_bind_canonicalDistribution {profile : graph.BehavioralProfile}
-    (independent : ReadyIndependent profile) (timeouts : EventTimeouts graph)
-    (state : State graph) (command : EnvironmentCommand graph)
-    (expiry : ∀ event, command = .expire event →
-      (∀ next ∈ (environmentStep timeouts state (.expire event)).support,
-        next.config = state.config) ∨
-      ∃ owner, graph.actor? event = some owner ∧ owner ∈ state.config.defaulted) :
-    ((environmentStep timeouts state command).map State.drain).bind
-        (fun next => canonicalDistribution profile next.config) =
-      canonicalDistribution profile state.config := by
-  rw [State.drain_bind_canonicalDistribution independent]
-  have pointwise : (∀ next ∈ (environmentStep timeouts state command).support,
-      canonicalDistribution profile next.config = canonicalDistribution profile state.config) →
-      (environmentStep timeouts state command).bind (fun next => canonicalDistribution profile
-        next.config) =
-        canonicalDistribution profile state.config := by
-    intro same
-    rw [bind_congr_on_support _ same]
-    exact PMF.bind_const _ _
-  cases command with
-  | advanceClock =>
-      apply pointwise
-      intro next member
-      simp only [environmentStep, PMF.mem_support_pure_iff] at member
-      subst next
-      rfl
-  | executeSample event =>
-      by_cases ready : state.config.cut.Ready event
-      · cases view : nodeView graph event with
-        | sample payload law outputEq codeEq =>
-            have ownerless := nodeView_sample_actor outputEq codeEq
-            rw [environmentStep_executeSample_eq timeouts state event ready payload law outputEq
-              codeEq view, PMF.bind_map]
-            have stepLaw : eventStep profile state.config event ready =
-                state.config.step event ready
-                  (cast (congrArg EventField.Action outputEq.symm) PUnit.unit) := by
-              unfold eventStep
-              rw [actionDistribution_of_ownerless profile state.config ownerless, PMF.pure_bind,
-                (graph.nodes event).action_eq_of_actor_none ownerless
-                  (EventCode.actionOfActorNone (graph.nodes event) ownerless)
-                  (cast (congrArg EventField.Action outputEq.symm) PUnit.unit)]
-            rw [← independent.eventStep_bind_canonicalDistribution _ state.config rfl event ready,
-              stepLaw]
-            rfl
-        | bind owner payload outputEq codeEq =>
-            rw [environmentStep_executeSample_of_nonsample timeouts state event ready
-              (fun _ _ _ _ impossible => by rw [view] at impossible; cases impossible),
-              PMF.pure_bind]
-        | resolve owner payload binding checks outputEq codeEq =>
-            rw [environmentStep_executeSample_of_nonsample timeouts state event ready
-              (fun _ _ _ _ impossible => by rw [view] at impossible; cases impossible),
-              PMF.pure_bind]
-      · rw [environmentStep_executeSample_of_not_ready timeouts state event ready, PMF.pure_bind]
-  | expire event =>
-      apply pointwise
-      intro next member
-      rcases expiry event rfl with idle | ⟨owner, acting, inactive⟩
-      · rw [idle next member]
-      · rcases environmentStep_expire_config_eq_or_mem_step timeouts state next event member with
-          same | ⟨ready, action, stepped⟩
-        · rw [same]
-        · exact State.canonicalDistribution_of_mem_step_defaulted independent _ _ event ready
-            owner acting inactive action stepped
 
 end Vegas.EventGraphRuntime

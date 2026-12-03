@@ -106,8 +106,4 @@ theorem clock_history (q : Chance) (control : app.Control)
     control.execution.application.clock = clockAt control.execution.environmentRecall.length :=
   (clock_invariant q).history initial horizon clock_initial trace
 
-theorem displayed_clocks : clockAt 0 = 0 ∧ clockAt 3 = 1 ∧ clockAt 7 = 2 ∧ clockAt 10 = 3 ∧
-    clockAt 18 = 6 ∧ clockAt 25 = 10 ∧ clockAt horizon = 10 := by
-  decide
-
 end Vegas.Examples.LateOpeningLedger

@@ -142,18 +142,4 @@ end Env
 
 /-! ## Variable agreement and dependency vocabulary -/
 
-/-- Two environments agree on a set of variable identifiers. The vocabulary
-in which `IExpr`'s dependency-soundness laws are phrased: if two environments
-agree on `exprDeps e`, then `e` evaluates the same way in both. -/
-def AgreesOn {Ty : Type} {Val : Ty → Type} {Γ : Ctx Ty}
-    (ρ₁ ρ₂ : Env Val Γ) (xs : Finset VarId) : Prop :=
-  ∀ x τ (h : HasVar Γ x τ), x ∈ xs → ρ₁ x τ h = ρ₂ x τ h
-
-/-- Narrowing the agreement set preserves agreement. -/
-theorem AgreesOn.mono {Ty : Type} {Val : Ty → Type} {Γ : Ctx Ty}
-    {ρ₁ ρ₂ : Env Val Γ} {S T : Finset VarId}
-    (h : AgreesOn ρ₁ ρ₂ T) (hST : S ⊆ T) : AgreesOn ρ₁ ρ₂ S :=
-  fun x τ hx hm => h x τ hx (hST hm)
-
-
 end Vegas

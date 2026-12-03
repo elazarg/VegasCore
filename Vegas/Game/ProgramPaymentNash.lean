@@ -26,32 +26,6 @@ open GameTheory GameTheory.Math.Probability
 variable {Player : Type} [DecidableEq Player]
 variable {L : IExpr} [IExpr.ResultTypes L]
 
-/-- Same-error Nash correspondence for the evaluated instruction-payment sum,
-before applying the setup's declared exit transfer. -/
-theorem eventGame_paymentSum_approximate_nash_iff
-    (setup : Setup (Player := Player) (L := L))
-    (finite : setup.program.FiniteBindingTypes) [setup.FiniteInitialSupport]
-    (scheduler : setup.informationGraph.PublicScheduler)
-    (valuation : PublicOutcome setup.program → Player → ℝ)
-    (ε : ℝ) (profile : BehavioralProfile setup.program) :
-    IsεNash (setup.eventGame scheduler)
-        (fun outcome who => valuation (setup.eventPublicOutcome outcome) who +
-          (transferAmount (terminalPayouts setup.program outcome) who : ℝ))
-        ε (compileEventProfile setup.program profile) ↔
-      IsεNash setup.gameForm (setup.program.paymentSumUtility valuation) ε profile := by
-  have utility_eq :
-      (fun (outcome : (setup.eventGame scheduler).sig.Outcome) who =>
-        valuation (setup.eventPublicOutcome outcome) who +
-        (transferAmount (terminalPayouts setup.program outcome) who : ℝ)) =
-      (fun (outcome : (setup.eventGame scheduler).sig.Outcome) who =>
-        setup.program.paymentSumUtility valuation (setup.eventPublicOutcome outcome) who) := by
-    funext outcome who
-    simp only [paymentSumUtility_eq, publicTransfers, eventPublicOutcome,
-      publicPayoffs_publicOutcome, terminalPayouts_eq_source, terminalConfig]
-  rw [utility_eq]
-  exact setup.eventGame_approximate_nash_iff finite scheduler
-    (setup.program.paymentSumUtility valuation) ε profile
-
 /-- Actual graph receipts replace the instruction sum after public default. -/
 def eventTransfers (setup : Setup (Player := Player) (L := L))
     (outcome : setup.informationGraph.gameSignature.Outcome) (who : Player) : ℝ :=
@@ -65,31 +39,6 @@ def eventTransfers (setup : Setup (Player := Player) (L := L))
     publicPayoffs_publicOutcome, terminalPayouts_eq_source, terminalConfig]
   rfl
 
-/-- Same-error Nash preservation and reflection for actual default-aware receipts. -/
-theorem eventGame_payment_approximate_nash_iff
-    (setup : Setup (Player := Player) (L := L))
-    (finite : setup.program.FiniteBindingTypes) [setup.FiniteInitialSupport]
-    (scheduler : setup.informationGraph.PublicScheduler)
-    (valuation : PublicOutcome setup.program → Player → ℝ)
-    (ε : ℝ) (profile : BehavioralProfile setup.program) :
-    IsεNash (setup.eventGame scheduler)
-        (fun outcome who => valuation (setup.eventPublicOutcome outcome) who +
-          setup.eventTransfers outcome who)
-        ε (compileEventProfile setup.program profile) ↔
-      IsεNash setup.gameForm
-        (fun outcome who => valuation outcome who + setup.transfers outcome who) ε profile := by
-  have utility_eq :
-      (fun (outcome : (setup.eventGame scheduler).sig.Outcome) who =>
-        valuation (setup.eventPublicOutcome outcome) who + setup.eventTransfers outcome who) =
-      (fun (outcome : (setup.eventGame scheduler).sig.Outcome) who =>
-        valuation (setup.eventPublicOutcome outcome) who +
-          setup.transfers (setup.eventPublicOutcome outcome) who) := by
-    funext outcome who
-    rw [eventTransfers_eq_transfers]
-  rw [utility_eq]
-  exact setup.eventGame_approximate_nash_iff finite scheduler
-    (fun outcome who => valuation outcome who + setup.transfers outcome who) ε profile
-
 /-- A derived analysis view of the original execution. The strategies are
 unchanged; the outcome retains an initial parameter jointly with the public result. -/
 def parameterGameForm {Parameter : Type} (setup : Setup (Player := Player) (L := L))
@@ -97,18 +46,6 @@ def parameterGameForm {Parameter : Type} (setup : Setup (Player := Player) (L :=
   sig := (SourceProgram.gameSignature setup.program).mapOutcome
     (Parameter × PublicOutcome setup.program)
   play := setup.parameterRun parameter
-
-/-- Retaining an immutable initial parameter is an observation of the original
-execution, with exactly the same source strategy space. -/
-theorem parameterGameForm_eq_observedGameForm {Parameter : Type}
-    (setup : Setup (Player := Player) (L := L))
-    (parameter : State L setup.context → Parameter) :
-    setup.parameterGameForm parameter =
-      setup.observedGameForm (setup.parameterOutcome parameter) := by
-  unfold parameterGameForm observedGameForm
-  congr 1
-  funext profile
-  exact (setup.run_map_parameterOutcome parameter profile).symm
 
 /-- The same-error protocol Nash equivalence retains correlated initial
 parameters without changing the observations available to any strategy. -/
@@ -195,34 +132,5 @@ theorem parameterEventGame_approximate_nash_iff {Parameter : Type}
     utility ε profile (fun _ _ => trivial)).trans (and_iff_left fun _ _ =>
       hasExpectation_of_payoffIntegrable (payoffIntegrable_of_finite_support _ _
         (setup.eventGame_play_support_finite finite scheduler _)))
-
-/-- Parameter-dependent valuation and actual default-aware receipts have the
-same Nash error in the graph and source games. -/
-theorem parameterEventGame_payment_approximate_nash_iff {Parameter : Type}
-    (setup : Setup (Player := Player) (L := L))
-    (parameter : State L setup.context → Parameter)
-    (finite : setup.program.FiniteBindingTypes) [setup.FiniteInitialSupport]
-    (scheduler : setup.informationGraph.PublicScheduler)
-    (valuation : Parameter × PublicOutcome setup.program → Player → ℝ)
-    (ε : ℝ) (profile : BehavioralProfile setup.program) :
-    IsεNash (setup.eventGame scheduler)
-        (fun outcome who => valuation (setup.eventParameterOutcome parameter outcome) who +
-          setup.eventTransfers outcome who)
-        ε (compileEventProfile setup.program profile) ↔
-      IsεNash (setup.parameterGameForm parameter)
-        (setup.parameterPaymentUtility valuation) ε profile := by
-  have utility_eq :
-      (fun (outcome : (setup.eventGame scheduler).sig.Outcome) who =>
-        valuation (setup.eventParameterOutcome parameter outcome) who +
-        setup.eventTransfers outcome who) =
-      (fun (outcome : (setup.eventGame scheduler).sig.Outcome) who =>
-        setup.parameterPaymentUtility valuation
-          (setup.eventParameterOutcome parameter outcome) who) := by
-    funext outcome who
-    rw [Setup.parameterPaymentUtility_eq, eventTransfers_eq_transfers]
-    rfl
-  rw [utility_eq]
-  exact setup.parameterEventGame_approximate_nash_iff parameter finite scheduler
-    (setup.parameterPaymentUtility valuation) ε profile
 
 end Vegas.SourceProgram.Setup

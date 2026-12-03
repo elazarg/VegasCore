@@ -347,12 +347,6 @@ def lateLeakIntendedAssessment (G : LateLeakParameters) :
     ((lateLeakModel G false).bayesAssessment (lateLeakUniformProfile G false)
       (lateLeakUniformProfile_mixed G false) (lateLeak_antichain G false)).belief⟩
 
-theorem lateLeakIntendedAssessment_safe (bit : Bool) :
-    lateLeakReplyDistribution (lateLeakIntendedAssessment G).strategy (.protectedSuccess bit) =
-      PMF.pure (some (.reply .safe)) := by
-  simp [lateLeakReplyDistribution, lateLeakIntendedAssessment, lateLeakUpdate, lateLeakSafePolicy,
-    LateLeakSignal.success, PMF.pure_map]
-
 theorem lateLeakIntendedAssessment_isSequentialEquilibrium :
     (lateLeakIntendedAssessment G).IsSequentialEquilibrium (lateLeak_antichain G false)
       (lateLeak_terminates G false) (lateLeakPayoff G false) := by

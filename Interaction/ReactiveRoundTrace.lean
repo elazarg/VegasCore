@@ -93,13 +93,6 @@ theorem trace_round_of_admissible (players : Principal → app.Policy)
       exact menu.trace_respond initial horizon scheduler remaining observed who response pending
         (admissible who _ pending rfl response chosen)
 
-/-- Players whose responses always lie in the menu are admissible. -/
-theorem admissible_of_covered (players : Principal → app.Policy)
-    (covered : ∀ who past view action, action ∈ (players who past view).support →
-      action ∈ menu.actions who past view) (who : Principal) :
-    menu.Admissible initial horizon scheduler who (players who) :=
-  fun _ _ _ action chosen => covered who _ _ action chosen
-
 theorem trace_runRounds_of_admissible (players : Principal → app.Policy)
     (admissible : ∀ who, menu.Admissible initial horizon scheduler who (players who))
     (remaining count : Nat) (execution next : app.Execution)
@@ -117,18 +110,6 @@ theorem trace_runRounds_of_admissible (players : Principal → app.Policy)
       obtain ⟨middleTrace⟩ := menu.trace_round_of_admissible initial horizon scheduler players
         admissible (remaining + count) execution middle trace moved
       exact ih middle middleTrace finished
-
-theorem trace_runRounds (players : Principal → app.Policy)
-    (covered : ∀ who past view action, action ∈ (players who past view).support →
-      action ∈ menu.actions who past view)
-    (remaining count : Nat) (execution next : app.Execution)
-    (trace : (menu.protocol initial horizon scheduler).Trace
-      (some ⟨remaining + count, none, execution⟩))
-    (supported : next ∈ (app.runRounds scheduler players count execution).support) :
-    Nonempty ((menu.protocol initial horizon scheduler).Trace (some ⟨remaining, none, next⟩)) :=
-  menu.trace_runRounds_of_admissible initial horizon scheduler players
-    (menu.admissible_of_covered initial horizon scheduler players covered) remaining count
-    execution next trace supported
 
 /-- Initialization from a supported state is a legal history of every menu. -/
 theorem trace_initial (state : app.State) (supported : state ∈ initial.support) :
@@ -155,16 +136,5 @@ theorem trace_roundsFrom_of_admissible (players : Principal → app.Policy)
   exact menu.trace_runRounds_of_admissible initial horizon scheduler players admissible
     (horizon - count) count (Execution.initial app state) execution
     (by simpa only [Nat.sub_add_cancel bounded] using trace) reached
-
-theorem trace_roundsFrom (players : Principal → app.Policy)
-    (covered : ∀ who past view action, action ∈ (players who past view).support →
-      action ∈ menu.actions who past view)
-    (count : Nat) (bounded : count ≤ horizon) (execution : app.Execution)
-    (supported : execution ∈ (app.roundsFrom initial scheduler players count).support) :
-    Nonempty ((menu.protocol initial horizon scheduler).Trace
-      (some ⟨horizon - count, none, execution⟩)) :=
-  menu.trace_roundsFrom_of_admissible initial horizon scheduler players
-    (menu.admissible_of_covered initial horizon scheduler players covered) count bounded
-    execution supported
 
 end Interaction.ReactiveApplication.ResponseMenu

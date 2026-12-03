@@ -12,7 +12,7 @@ VegasCore checks compilation of a typed commit–reveal language into event grap
 
 The case studies establish sufficiency and necessity on specified services. They include fair Odds–Evens at zero deposit, a truthful bounded auction with private valuations, the necessary sender deposit for venue coordination, worst-case sharpness of the uniform funding budget, and a native late-opening obstruction.
 
-Read the [module guide](docs/module-architecture.md) for the proof paths and the [formulation study](docs/paper-formulation.md) for proposed manuscript organization. Research scope and fixed checkpoints are in [open problems](docs/sequential-se-open-problems.md) and the [archive](docs/archives.md).
+Read the [module guide](docs/module-architecture.md) for the proof paths and the [formulation study](docs/paper-formulation.md) for proposed manuscript organization. The [transfer guide](docs/transfer.md) identifies changes that can be applied separately to main. Research scope and fixed checkpoints are in [open problems](docs/sequential-se-open-problems.md) and the [archive](docs/archives.md).
 
 ## Build and check
 

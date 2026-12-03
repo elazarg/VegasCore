@@ -158,21 +158,6 @@ def LateOwnerShapeFrom (assessment : setup.intendedModel.BehavioralAssessment) {
       nonnegative le_one slots installed who
       (some (reached.logs who, reached.observe (application setup timeouts leaks) who))
 
-/-- The late owner shape since a decision's recall is the late owner shape from
-the decision. -/
-theorem LateOwnerShape.from {assessment : setup.intendedModel.BehavioralAssessment}
-    {scale : ℝ} {nonnegative : 0 ≤ scale} {le_one : scale ≤ 1} {slots : Nat}
-    {installed : ∀ player, (onePacketModel setup timeouts leaks bounds
-      (initialDistribution setup) horizon
-      scheduler).BehavioralPolicy player} {who : Player} {event : setup.informationGraph.EventId}
-    {start : (application setup timeouts leaks).Execution}
-    (shape : LateOwnerShape setup timeouts leaks bounds horizon scheduler assessment nonnegative
-      le_one
-      slots installed who event start.application.config (start.logs who)) :
-    LateOwnerShapeFrom setup timeouts leaks bounds horizon scheduler assessment nonnegative le_one
-      slots installed who event start :=
-  fun history later reached state holds _ _ => shape history later reached state holds
-
 omit [Fintype Player] in
 /-- At a decision of the owner while it has sent nothing, the configuration is
 the one it decodes at, and the event is ready and the owner's turn there. -/

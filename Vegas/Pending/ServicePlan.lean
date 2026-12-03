@@ -23,15 +23,6 @@ variable {Player : Type}
 variable {L : IExpr} [IExpr.ResultTypes L]
 variable {graph : Vegas.EventGraph Player L}
 
-/-- One complete event sweep; its order need not be topological. Readiness is
-checked by the contract, so visiting an unavailable event simply waits. -/
-def ServiceOrder (graph : Vegas.EventGraph Player L) :=
-  { events : List graph.EventId // events.Perm (List.finRange graph.order.eventCount) }
-
-theorem ServiceOrder.mem (order : ServiceOrder graph) (event : graph.EventId) :
-    event ∈ order.val :=
-  order.property.mem_iff.mpr (List.mem_finRange event)
-
 /-- A service instruction reserves an opportunity, never a player command. -/
 inductive ServiceInstruction (graph : Vegas.EventGraph Player L) where
   | player (who : Player)
@@ -55,13 +46,5 @@ def serviceTicks (plan : List (ServiceInstruction graph)) : Nat :=
 @[simp] theorem serviceTicks_cons (instruction : ServiceInstruction graph)
     (rest : List (ServiceInstruction graph)) :
     serviceTicks (instruction :: rest) = instruction.ticks + serviceTicks rest := rfl
-
-/-- Uniform upper bound on all local deadline lengths. -/
-def maxDuration (timeouts : EventTimeouts graph) : Nat :=
-  Finset.univ.sup timeouts.duration
-
-/-- At most one full deadline window per graph event is needed for completion. -/
-def serviceEpochs (timeouts : EventTimeouts graph) : Nat :=
-  graph.order.eventCount * ((maxDuration timeouts) + 1)
 
 end Vegas.EventGraphRuntime

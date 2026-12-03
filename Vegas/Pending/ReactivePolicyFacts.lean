@@ -63,46 +63,6 @@ theorem reactiveResolutionPacket_event {owner : Player} (who : Player) (event : 
     | cases sent; rfl
     | cases sent
 
-/-- The prescribed translator makes no transmission for an already defaulted owner. -/
-theorem reactiveDecision_defaulted (timeouts : EventTimeouts graph)
-    (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
-    (who : Player) (event : graph.EventId) (action : graph.Action event) (view : PlayerView graph)
-    (inactive : who ∈ view.publicView.observation.defaulted) :
-    ((reactiveDecision timeouts) leaks who event action view).transmission = none := by
-  simp only [reactiveDecision, ite_eq_left inactive]
-
-/-- A selected binding omission stays silent, independently of available candidate slots. -/
-theorem reactiveDecision_binding_none (timeouts : EventTimeouts graph)
-    (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
-    (who : Player) (event : graph.EventId) (owner : Player) (payload : L.Ty)
-    (outputEq : graph.outputLayout event = .binding owner payload)
-    (codeEq : cast (congrArg (EventCode graph.layout) outputEq) (graph.nodes event) =
-      .bind owner payload)
-    (node : nodeView graph event = .bind owner payload outputEq codeEq)
-    (view : PlayerView graph) :
-    ((reactiveDecision timeouts) leaks who event
-      (cast (congrArg EventField.Action outputEq.symm)
-        (none : Option (PublicationResult (L.Val payload)))) view).transmission = none := by
-  simp only [reactiveDecision, node, cast_cast, cast_eq, Option.bind_none, ite_self]
-
-/-- Admitted binding failure sends an opaque handle just as an admitted value does. -/
-theorem reactiveDecision_binding_some (timeouts : EventTimeouts graph)
-    (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
-    (who : Player) (event : graph.EventId) (owner : Player) (payload : L.Ty)
-    (outputEq : graph.outputLayout event = .binding owner payload)
-    (codeEq : cast (congrArg (EventCode graph.layout) outputEq) (graph.nodes event) =
-      .bind owner payload)
-    (node : nodeView graph event = .bind owner payload outputEq codeEq)
-    (view : PlayerView graph) (active : who ∉ view.publicView.observation.defaulted)
-    (serial : Nat) (selected : reactiveFreshSlot view = some serial)
-    (result : PublicationResult (L.Val payload)) :
-    (reactiveDecision timeouts) leaks who event
-        (cast (congrArg EventField.Action outputEq.symm) (some result)) view =
-      (reactiveBinding timeouts) leaks who event payload result serial := by
-  simp only [reactiveDecision, ite_eq_right active, node, cast_cast, cast_eq,
-    Option.bind_some, selected, Option.map_some]
-  rfl
-
 /-- Authentic opening material is transmitted without a successful-guard premise. -/
 theorem reactiveResolutionPacket_openable {owner : Player} (who : Player)
     (event : graph.EventId) (payload : L.Ty)

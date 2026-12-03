@@ -155,39 +155,6 @@ theorem lateLeak_exists_sequentialEquilibrium (G : LateLeakParameters) (late : B
     (lateLeak_decisionRecall G late) fallback (lateLeakPayoff G late) (lateLeak_terminates G late)
   exact ⟨A, rational, consistent⟩
 
-/-- If every deferred continuation is negative, rational senders open protected. -/
-theorem lateLeak_rational_protected_opens (reward : 0 ≤ G.reward)
-    (never : G.reward < G.forfeit)
-    (attempt : G.reward < (1 - lateLeakInclusionProb G) * (G.forfeit + G.dropCharge))
-    {A : (lateLeakModel G true).BehavioralAssessment}
-    (rational : A.IsSequentiallyRational (lateLeak_terminates G true) (lateLeakPayoff G true))
-    (secret : LateLeakType) : lateLeakOpenProb A.strategy (.protectedTurn secret) = 1 := by
-  let deviation := lateLeakCommitOpen (A.strategy .sender) (.protectedTurn secret) true
-    (lateLeak_sender_open_allowed true (.protectedTurn secret) rfl)
-  have optimal := lateLeak_sender_rational rational
-    (lateLeakSenderSite G true (lateLeakTypeHistory G true secret) rfl)
-    (state := .protectedTurn secret) rfl deviation
-  rw [show (5 : ℕ) = 1 + 4 from rfl, lateLeakValue_protectedTurn,
-    lateLeakValue_protectedTurn, lateLeakProtectedValue, lateLeakProtectedValue,
-    lateLeakOpenProb_update_commit_self] at optimal
-  simp only [ite_true, one_mul, sub_self, zero_mul, add_zero,
-    lateLeakAnswerValue_update_sender] at optimal
-  have positive := lateLeak_sender_success_nonnegative reward A.strategy secret .protectedOpen rfl
-  have negative := lateLeak_sender_deferral_lt (bound := 0) reward (by linarith) (by linarith)
-    A.strategy secret
-  have p1 := lateLeakOpenProb_le_one A.strategy (.protectedTurn secret)
-  have gap : 0 <
-      lateLeakAnswerValue A.strategy (lateLeakStatePayoff G .sender) secret .protectedOpen -
-      lateLeakFirstValue A.strategy (lateLeakStatePayoff G .sender) secret := by linarith
-  have product : (1 - lateLeakOpenProb A.strategy (.protectedTurn secret)) *
-      (lateLeakAnswerValue A.strategy (lateLeakStatePayoff G .sender) secret .protectedOpen -
-        lateLeakFirstValue A.strategy (lateLeakStatePayoff G .sender) secret) ≤ 0 := by
-    nlinarith [optimal]
-  rcases lt_or_eq_of_le p1 with lower | equal
-  · have strict := mul_pos (sub_pos.mpr lower) gap
-    linarith
-  · exact equal
-
 private theorem opening_eq_pure (profile : LateLeakProfile G true) (secret : LateLeakType)
     (opens : lateLeakOpenProb profile (.protectedTurn secret) = 1) :
     lateLeakOpeningDistribution profile (.protectedTurn secret) = PMF.pure (some
@@ -270,15 +237,6 @@ theorem lateLeak_rational_bayes_protected_safe {A : (lateLeakModel G true).Behav
       norm_num at maximal
   | failure bit => simp [LateLeakAnswer.fits, LateLeakSignal.success] at fits
 
-theorem lateLeak_rational_protected_safe {A : (lateLeakModel G true).BehavioralAssessment}
-    (equilibrium : A.IsSequentialEquilibrium (lateLeak_antichain G true)
-      (lateLeak_terminates G true) (lateLeakPayoff G true))
-    (opens : ∀ secret, lateLeakOpenProb A.strategy (.protectedTurn secret) = 1)
-    (bit : Bool) : lateLeakReplyDistribution A.strategy (.protectedSuccess bit) =
-      PMF.pure (some (.reply .safe)) :=
-  lateLeak_rational_bayes_protected_safe equilibrium.1
-    (equilibrium.2.isBayesConsistent (lateLeak_antichain G true)) opens bit
-
 theorem lateLeak_intended_distribution_of_protected (profile : LateLeakProfile G true)
     (opens : ∀ secret, lateLeakOpenProb profile (.protectedTurn secret) = 1)
     (safe : ∀ bit, lateLeakReplyDistribution profile (.protectedSuccess bit) =
@@ -312,62 +270,5 @@ theorem lateLeak_intended_distribution_of_protected (profile : LateLeakProfile G
     | succ fuel ih =>
         rw [Function.iterate_succ_apply, lateLeakFlow_pure, lateLeakKernel_finished, ih]
   exact fixed 2
-
-/-- Strong conditional failure costs force the intended outcome in every
-sequential equilibrium, even when pending late openings disclose their value. -/
-theorem lateLeak_outcome_preserved_of_failure_costs (reward : 0 ≤ G.reward)
-    (never : G.reward < G.forfeit)
-    (attempt : G.reward < (1 - lateLeakInclusionProb G) * (G.forfeit + G.dropCharge))
-    (A : (lateLeakModel G true).BehavioralAssessment)
-    (equilibrium : A.IsSequentialEquilibrium (lateLeak_antichain G true)
-      (lateLeak_terminates G true) (lateLeakPayoff G true)) :
-    lateLeakOutcomeDistribution G true A.strategy = lateLeakIntendedOutcome := by
-  have opens := lateLeak_rational_protected_opens reward never attempt equilibrium.1
-  exact lateLeak_intended_distribution_of_protected A.strategy opens
-    (lateLeak_rational_protected_safe equilibrium opens)
-
-/-- The finite late-turn game has a preserving sequential equilibrium when
-failure costs exceed the worst possible gain from any deferred continuation. -/
-theorem lateLeak_preserving_equilibrium_of_failure_costs (reward : 0 ≤ G.reward)
-    (never : G.reward < G.forfeit)
-    (attempt : G.reward < (1 - lateLeakInclusionProb G) * (G.forfeit + G.dropCharge)) :
-    ∃ A : (lateLeakModel G true).BehavioralAssessment,
-      A.IsSequentialEquilibrium (lateLeak_antichain G true)
-        (lateLeak_terminates G true) (lateLeakPayoff G true) ∧
-      lateLeakOutcomeDistribution G true A.strategy = lateLeakIntendedOutcome := by
-  obtain ⟨A, equilibrium⟩ := lateLeak_exists_sequentialEquilibrium G true
-  exact ⟨A, equilibrium,
-    lateLeak_outcome_preserved_of_failure_costs reward never attempt A equilibrium⟩
-
-/-- A finite drop charge suffices at each fixed inclusion probability below one. -/
-theorem lateLeak_preserving_equilibrium_of_dropCharge_bound (reward : 0 ≤ G.reward)
-    (never : G.reward < G.forfeit)
-    (charge : G.reward / (1 - lateLeakInclusionProb G) ≤ G.dropCharge) :
-    ∃ A : (lateLeakModel G true).BehavioralAssessment,
-      A.IsSequentialEquilibrium (lateLeak_antichain G true)
-        (lateLeak_terminates G true) (lateLeakPayoff G true) ∧
-      lateLeakOutcomeDistribution G true A.strategy = lateLeakIntendedOutcome := by
-  have delta : 0 < 1 - lateLeakInclusionProb G := sub_pos.mpr (lateLeakInclusionProb_lt_one G)
-  have collected : G.reward ≤ (1 - lateLeakInclusionProb G) * G.dropCharge := by
-    have bound := (div_le_iff₀ delta).mp charge
-    nlinarith [bound]
-  apply lateLeak_preserving_equilibrium_of_failure_costs reward never
-  have positive : 0 < G.forfeit := lt_of_le_of_lt reward never
-  nlinarith [mul_pos delta positive]
-
-/-- For any fixed inclusion probability below one and forfeit above the
-reward range, some nonnegative finite drop charge restores SE preservation. -/
-theorem lateLeak_exists_preserving_dropCharge (G : LateLeakParameters)
-    (reward : 0 ≤ G.reward) (never : G.reward < G.forfeit) :
-    ∃ charge : ℝ, 0 ≤ charge ∧
-      ∃ A : (lateLeakModel { G with dropCharge := charge } true).BehavioralAssessment,
-        A.IsSequentialEquilibrium (lateLeak_antichain { G with dropCharge := charge } true)
-          (lateLeak_terminates { G with dropCharge := charge } true)
-          (lateLeakPayoff { G with dropCharge := charge } true) ∧
-        lateLeakOutcomeDistribution { G with dropCharge := charge } true A.strategy =
-          lateLeakIntendedOutcome := by
-  refine ⟨G.reward / (1 - lateLeakInclusionProb G), div_nonneg reward
-    (sub_pos.mpr (lateLeakInclusionProb_lt_one G)).le, ?_⟩
-  exact lateLeak_preserving_equilibrium_of_dropCharge_bound reward never (le_refl _)
 
 end Vegas

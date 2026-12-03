@@ -4,6 +4,7 @@ module
 
 public import GameTheoryExtensions.Math.Probability.JointSupport
 public import Vegas.EventGraph.PrefixDeviation
+public import Vegas.EventGraph.SequentialDistribution
 public import Vegas.Game.BindingBlockCompletion
 public import Vegas.Game.IntendedPrefixContinuation
 public import Vegas.Game.NativeForfeitContinuation
@@ -66,6 +67,8 @@ private theorem foreign_binding_shadow_distribution
         (hidden.2.1.step event hidden.2.2.1
           (cast (congrArg EventField.Action binding.symm) choice)).map fun next =>
             (commitSuccessor name guard hidden.1 choice, next)
+    (∀ seed ∈ prior.support,
+      some (chosen (bindingObservers focal (table seed))) ∈ (sourceHead (source seed)).support) ∧
     prior.map (fun seed =>
       (((nextSource seed, nextGhost seed), bindingObservers focal (table seed)), traffic seed)) =
       nextBase.bind fun hidden =>
@@ -80,177 +83,83 @@ private theorem foreign_binding_shadow_distribution
           ghost.defaulted = ∅} × (graph.PublicObservation ×
             ((other : {other : Player // other ≠ focal}) → graph.PlayerObservation other.1))))
           × Traffic =>
-    (((commitSuccessor name guard pair.1.1 (some (chosen pair.1.2.2)),
-      advance pair.1.2.1 (chosen pair.1.2.2)), pair.1.2.2), pair.2)
+    ((pair.1.1, some (chosen pair.1.2.2)),
+      (((commitSuccessor name guard pair.1.1 (some (chosen pair.1.2.2)),
+        advance pair.1.2.1 (chosen pair.1.2.2)), pair.1.2.2), pair.2))
   have projected := congrArg (PMF.map project) law
   simp only [PMF.map_comp, Function.comp_def] at projected
-  calc
-    _ = _ := projected
-    _ = _ := by
-      simp only [PMF.map_bind, PMF.map_comp, PMF.bind_map, PMF.bind_bind,
-        Function.comp_def, nextBase]
-      apply bind_congr_on_support _
-      intro seed supported
-      have sourceJoint := canonical_foreign_source_head_joint profile (ghost seed).1
-        (ghost seed).2.2.2 event (ghost seed).2.2.1 (ghost seed).2.1 owner focal different
-        payload binding (submits seed supported) guard (source seed) (sourceHead (source seed))
-        (head seed supported) count
-      let retain := fun observed :
-          (Config Player L ((name, .commitment owner payload) :: Γ) × graph.Config) ×
-            (graph.PublicObservation ×
-              ((other : {other : Player // other ≠ focal}) → graph.PlayerObservation other.1)) =>
-        (noise ((source seed).view focal)).map fun current => (observed, current)
-      have withNoise := congrArg (fun distribution => distribution.bind retain) sourceJoint
-      simp only [PMF.bind_map, PMF.bind_bind, Function.comp_def, retain] at withNoise
-      have rolled (choice : Option (PublicationResult (L.Val payload))) :
-          ((commitSuccessor name guard (source seed) choice).view focal).back false =
-            (source seed).view focal := by
-        simpa only [different, decide_false] using
-          back_commit_view focal name guard (source seed) choice
-      simp only [rolled]
-      calc
-        _ = ((graph.runPlan (graph.policyPlan profile graph.canonicalScheduler) (count + 1)
-            (ghost seed).1).map (bindingObservers focal)).bind (fun honest =>
-              (noise ((source seed).view focal)).map fun current =>
-                (((commitSuccessor name guard (source seed) (some (chosen honest)),
-                  advance (ghost seed) (chosen honest)), honest), current)) := by
-          simp only [PMF.bind_map, Function.comp_def, project]
-        _ = _ := by
-          simpa only [PMF.bind_map, Function.comp_def, chosen, advance] using withNoise
-
-end Vegas
-
-namespace Vegas.EventGraph
-
-open SourceProgram EventGraph EventGraphRuntime Interaction GameTheory.Math.Probability
-
-variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
-  {graph : Vegas.EventGraph Player L}
-
-private theorem binding_head_support_of_observers
-    (profile : graph.BehavioralProfile) (config : graph.Config)
-    (clear : config.defaulted = ∅) (event : graph.EventId)
-    (ordered : config.cut.IsPrefix event.val) (ready : config.cut.Ready event)
-    (owner focal : Player) (different : owner ≠ focal) (payload : L.Ty)
-    (binding : graph.outputLayout event = .binding owner payload)
-    (submits : ∀ action ∈ (actionDistribution profile config event).support,
-      (graph.outputLayout event).Submitted action) (count : Nat)
-    (honest : graph.PublicObservation ×
-      ((other : {other : Player // other ≠ focal}) → graph.PlayerObservation other.1))
-    (selected : honest ∈ ((graph.runPlan (graph.policyPlan profile graph.canonicalScheduler)
-      (count + 1) config).map (bindingObservers focal)).support) :
-    let chosen := (cast (congrArg (fun field => Option field.Value) binding)
-      ((honest.2 ⟨owner, different⟩).store (.inr event))).getD .failure
-    some chosen ∈ ((actionDistribution profile config event).map
-      (fun action => cast (congrArg EventField.Action binding) action)).support := by
-  intro chosen
-  obtain ⟨final, finalSupport, finalRead⟩ := (PMF.mem_support_map_iff _ _ _).mp selected
-  let chosenOf := fun observed : graph.PublicObservation ×
-      ((other : {other : Player // other ≠ focal}) → graph.PlayerObservation other.1) =>
-    (cast (congrArg (fun field => Option field.Value) binding)
-      ((observed.2 ⟨owner, different⟩).store (.inr event))).getD .failure
-  let after := fun result => config.complete event ready
-    (cast (congrArg EventField.Action binding.symm) (some result))
-    (cast (congrArg EventField.Value binding.symm) result)
-  have joint := canonical_honest_binding_head_joint profile config clear event ordered ready
-    owner focal different payload binding submits count
-  dsimp only at joint
-  have supported : ((chosenOf (bindingObservers focal final),
-      after (chosenOf (bindingObservers focal final))), bindingObservers focal final) ∈
-      ((graph.runPlan (graph.policyPlan profile graph.canonicalScheduler) (count + 1)
-        config).map (fun outcome =>
-          ((chosenOf (bindingObservers focal outcome),
-            after (chosenOf (bindingObservers focal outcome))),
-              bindingObservers focal outcome))).support :=
-    (PMF.mem_support_map_iff _ _ _).mpr ⟨final, finalSupport, rfl⟩
-  rw [joint] at supported
-  obtain ⟨action, actionSupport, rest⟩ := (PMF.mem_support_bind_iff _ _ _).mp supported
-  obtain ⟨next, _, rest⟩ := (PMF.mem_support_bind_iff _ _ _).mp rest
-  obtain ⟨last, _, same⟩ := (PMF.mem_support_map_iff _ _ _).mp rest
-  have chosenEq := congrArg (fun paired => paired.1.1) same
-  change (cast (congrArg EventField.Action binding) action).getD .failure =
-    chosenOf (bindingObservers focal final) at chosenEq
-  have submitted := EventField.submitted_cast binding _ (submits action actionSupport)
-  cases typed : cast (congrArg EventField.Action binding) action with
-  | none =>
-    change (cast (congrArg EventField.Action binding) action).isSome = true at submitted
-    rw [typed] at submitted
-    exact (Bool.false_ne_true submitted).elim
-  | some result =>
-    have resultEq : result = chosen := by
-      simpa only [typed, Option.getD_some, chosenOf, finalRead] using chosenEq
-    apply (PMF.mem_support_map_iff _ _ _).mpr
-    exact ⟨action, actionSupport, typed.trans (congrArg some resultEq)⟩
-
-end Vegas.EventGraph
-
-namespace Vegas
-
-open SourceProgram EventGraph EventGraphRuntime Interaction GameTheory.Math.Probability
-
-variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
-  {graph : Vegas.EventGraph Player L}
-
-private theorem foreign_binding_choice_supported
-    (profile : graph.BehavioralProfile) (event : graph.EventId)
-    (owner focal : Player) (different : owner ≠ focal) (payload : L.Ty)
-    (binding : graph.outputLayout event = .binding owner payload) (count : Nat)
-    {Γ : SourceCtx Player L} {Traffic Seed : Type} (prior : PMF Seed)
-    (source : Seed → Config Player L Γ)
-    (ghost : Seed → {ghost : graph.Config // ghost.cut.Ready event ∧
-      ghost.cut.IsPrefix event.val ∧ ghost.defaulted = ∅})
-    (table : Seed → graph.Config) (traffic : Seed → Traffic)
-    (noise : DecisionView focal Γ → PMF Traffic)
-    (sourceHead : Config Player L Γ → PMF (Option (PublicationResult (L.Val payload))))
-    (head : ∀ seed ∈ prior.support, actionDistribution profile (ghost seed).1 event =
-      (sourceHead (source seed)).map
-        (fun choice => cast (congrArg EventField.Action binding.symm) choice))
-    (submits : ∀ seed ∈ prior.support, ∀ action ∈
-      (actionDistribution profile (ghost seed).1 event).support,
-        (graph.outputLayout event).Submitted action)
-    (law : prior.map (fun seed =>
-        ((source seed, (ghost seed, bindingObservers focal (table seed))), traffic seed)) =
+  have tagged : (prior.map fun seed =>
+      ((source seed, some (chosen (bindingObservers focal (table seed)))),
+        (((nextSource seed, nextGhost seed), bindingObservers focal (table seed)), traffic seed))) =
       (prior.map (fun seed => (source seed, ghost seed))).bind fun hidden =>
-        ((graph.runPlan (graph.policyPlan profile graph.canonicalScheduler) (count + 1)
-          hidden.2.1).map (bindingObservers focal)).bind fun honest =>
-            (noise (hidden.1.view focal)).map fun observed =>
-              ((hidden.1, (hidden.2, honest)), observed))
-    (seed : Seed) (supported : seed ∈ prior.support) :
-    some ((cast (congrArg (fun field => Option field.Value) binding)
-      (((bindingObservers focal (table seed)).2 ⟨owner, different⟩).store
-        (.inr event))).getD .failure) ∈ (sourceHead (source seed)).support := by
-  have observed : ((source seed, (ghost seed, bindingObservers focal (table seed))),
-      traffic seed) ∈ (prior.map (fun seed =>
-        ((source seed, (ghost seed, bindingObservers focal (table seed))),
-          traffic seed))).support :=
-    (PMF.mem_support_map_iff _ _ _).mpr ⟨seed, supported, rfl⟩
-  rw [law] at observed
-  obtain ⟨hidden, _, observed⟩ := (PMF.mem_support_bind_iff _ _ _).mp observed
-  obtain ⟨honest, honestSupport, observed⟩ := (PMF.mem_support_bind_iff _ _ _).mp observed
-  obtain ⟨extra, _, same⟩ := (PMF.mem_support_map_iff _ _ _).mp observed
-  have sameBase : hidden = (source seed, ghost seed) :=
-    Prod.ext (congrArg (fun pair => pair.1.1) same)
-      (congrArg (fun pair => pair.1.2.1) same)
-  subst hidden
-  have sameHonest : honest = bindingObservers focal (table seed) :=
-    congrArg (fun pair => pair.1.2.2) same
-  subst honest
-  have picked := binding_head_support_of_observers profile (ghost seed).1 (ghost seed).2.2.2
-    event (ghost seed).2.2.1 (ghost seed).2.1 owner focal different payload binding
-      (submits seed supported) count (bindingObservers focal (table seed)) honestSupport
-  rw [head seed supported, PMF.map_comp] at picked
-  simp only [Function.comp_def, cast_cast, cast_eq] at picked
-  change _ ∈ ((sourceHead (source seed)).map id).support at picked
-  rwa [PMF.map_id] at picked
-
-end Vegas
-
-namespace Vegas
-
-open SourceProgram EventGraph EventGraphRuntime Interaction GameTheory.Math.Probability
-
-variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
-  {graph : Vegas.EventGraph Player L}
+        (sourceHead hidden.1).bind fun choice =>
+          (hidden.2.1.step event hidden.2.2.1
+            (cast (congrArg EventField.Action binding.symm) choice)).bind fun next =>
+              (graph.runPlan (graph.policyPlan profile graph.canonicalScheduler) count next).bind
+                fun final =>
+                  (noise (((commitSuccessor name guard hidden.1 choice).view focal).back false)).map
+                    fun observed =>
+                      ((hidden.1, choice), (((commitSuccessor name guard hidden.1 choice, next),
+                        bindingObservers focal final), observed)) := by
+    calc
+      _ = _ := projected
+      _ = _ := by
+        simp only [PMF.map_bind, PMF.map_comp, PMF.bind_map, Function.comp_def]
+        apply bind_congr_on_support _
+        intro seed supported
+        have sourceJoint := canonical_foreign_source_head_joint profile (ghost seed).1
+          (ghost seed).2.2.2 event (ghost seed).2.2.1 (ghost seed).2.1 owner focal different
+          payload binding (submits seed supported) guard (source seed) (sourceHead (source seed))
+          (head seed supported) count
+        let retain := fun observed :
+            Option (PublicationResult (L.Val payload)) ×
+              ((Config Player L ((name, .commitment owner payload) :: Γ) × graph.Config) ×
+                (graph.PublicObservation ×
+                  ((other : {other : Player // other ≠ focal}) →
+                    graph.PlayerObservation other.1))) =>
+          (noise ((source seed).view focal)).map fun current =>
+            ((source seed, observed.1), (observed.2, current))
+        have withNoise := congrArg (fun distribution => distribution.bind retain) sourceJoint
+        simp only [PMF.bind_map, PMF.bind_bind, Function.comp_def, retain] at withNoise
+        have rolled (choice : Option (PublicationResult (L.Val payload))) :
+            ((commitSuccessor name guard (source seed) choice).view focal).back false =
+              (source seed).view focal := by
+          simpa only [different, decide_false] using
+            back_commit_view focal name guard (source seed) choice
+        simp only [rolled]
+        calc
+          _ = ((graph.runPlan (graph.policyPlan profile graph.canonicalScheduler) (count + 1)
+              (ghost seed).1).map (bindingObservers focal)).bind (fun honest =>
+                (noise ((source seed).view focal)).map fun current =>
+                  ((source seed, some (chosen honest)),
+                    (((commitSuccessor name guard (source seed) (some (chosen honest)),
+                      advance (ghost seed) (chosen honest)), honest), current))) := by
+            simp only [PMF.bind_map, Function.comp_def, project]
+          _ = _ := by
+            simpa only [PMF.bind_map, Function.comp_def, chosen, advance] using withNoise
+  refine ⟨?_, ?_⟩
+  · intro seed supported
+    have selected : ((source seed, some (chosen (bindingObservers focal (table seed)))),
+        (((nextSource seed, nextGhost seed), bindingObservers focal (table seed)), traffic seed)) ∈
+        (prior.map fun s =>
+          ((source s, some (chosen (bindingObservers focal (table s)))),
+            (((nextSource s, nextGhost s), bindingObservers focal (table s)),
+              traffic s))).support :=
+      (PMF.mem_support_map_iff _ _ _).mpr ⟨seed, supported, rfl⟩
+    rw [tagged] at selected
+    obtain ⟨hidden, _, rest⟩ := (PMF.mem_support_bind_iff _ _ _).mp selected
+    obtain ⟨choice, chosenSupport, rest⟩ := (PMF.mem_support_bind_iff _ _ _).mp rest
+    obtain ⟨_next, _, rest⟩ := (PMF.mem_support_bind_iff _ _ _).mp rest
+    obtain ⟨_final, _, rest⟩ := (PMF.mem_support_bind_iff _ _ _).mp rest
+    obtain ⟨_observed, _, equal⟩ := (PMF.mem_support_map_iff _ _ _).mp rest
+    have sameSource : hidden.1 = source seed := congrArg (fun pair => pair.1.1) equal
+    have sameChoice : choice = some (chosen (bindingObservers focal (table seed))) :=
+      congrArg (fun pair => pair.1.2) equal
+    rw [← sameChoice, ← sameSource]
+    exact chosenSupport
+  · have untagged := congrArg (PMF.map Prod.snd) tagged
+    simpa only [PMF.map_comp, PMF.map_bind, PMF.bind_map, PMF.bind_bind,
+      Function.comp_def, nextBase] using untagged
 
 private theorem foreign_binding_shadow_continuation
     (reference : graph.BehavioralProfile) (event : graph.EventId)
@@ -309,16 +218,9 @@ private theorem foreign_binding_shadow_continuation
         graph.runPlan (graph.policyPlan (Function.update prescribed focal policy)
           graph.canonicalScheduler) (continuationCount + 1) (ghost seed).1) utility := by
   intro prescribed placeholder head submits factor chosen nextSource nextGhost tail
-  have selected : ∀ seed ∈ prior.support,
-      some (chosen seed) ∈ (sourceHead (source seed)).support := by
-    intro seed supported
-    exact foreign_binding_choice_supported placeholder event owner focal different payload
-      binding tableCount prior source ghost table traffic noise sourceHead head submits factor
-        seed supported
-  have joint := foreign_binding_shadow_distribution placeholder event owner focal different payload
-    binding
-    tableCount guard prior source ghost table traffic noise sourceHead head submits factor
-  dsimp only at joint
+  obtain ⟨selected, joint⟩ := foreign_binding_shadow_distribution placeholder event owner focal
+    different payload binding tableCount guard prior source ghost table traffic noise sourceHead
+      head submits factor
   let nextBase := (prior.map (fun seed => (source seed, ghost seed))).bind fun hidden =>
     (sourceHead hidden.1).bind fun choice =>
       (hidden.2.1.step event hidden.2.2.1
@@ -376,6 +278,60 @@ namespace Vegas
 open SourceProgram EventGraph EventGraphRuntime Interaction GameTheory.Math.Probability
 
 variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
+
+private theorem accepted_binding_checkpoint
+    {setup : Setup (Player := Player) (L := L)} {Γ : SourceCtx Player L}
+    {name : VarId} {owner : Player} {payload : L.Ty}
+    (guard : SourceGuard L Γ owner name payload)
+    (source : Config Player L Γ) (refs : ContextRefs setup.informationGraph.layout Γ)
+    (rank : Nat) (ghost : setup.informationGraph.Config)
+    {inputs : setup.informationGraph.Inputs} (reachable : ghost.Reachable inputs)
+    (checkpoint : SourceCheckpoint setup source refs rank ghost)
+    (active : owner ∉ source.defaulted) (clear : ghost.defaulted = ∅)
+    (event : setup.informationGraph.EventId) (eventRank : event.val = rank)
+    (ready : ghost.cut.Ready event)
+    (binding : setup.informationGraph.outputLayout event = .binding owner payload)
+    (refsBefore : ∀ {readName cell} (ref : HasVar Γ readName cell),
+      FieldBefore event (refs.get ref).field)
+    (result : PublicationResult (L.Val payload))
+    (decoded : decodeEventAction setup.program event
+      (cast (congrArg EventField.Action binding.symm) (some result)) =
+        some (.commit owner name payload (some result))) :
+    let after := ghost.complete event ready
+      (cast (congrArg EventField.Action binding.symm) (some result))
+      (cast (congrArg EventField.Value binding.symm) result)
+    SourceCheckpoint setup (commitSuccessor name guard source (some result))
+      (refs.cons (name := name) ⟨.inr event, binding⟩) (rank + 1) after ∧
+      after.Reachable inputs ∧ after.defaulted = ∅ := by
+  intro after
+  have nextCheckpoint := checkpoint.commit (native := ghost) name guard event eventRank
+    ready binding refsBefore (some result) decoded
+  have stored : (commitSuccessor name guard source (some result)).state.get .here = result := by
+    simp only [commitSuccessor, active, ite_false, Env.get, Env.cons, Option.getD_some]
+  rw [stored] at nextCheckpoint
+  have code : cast (congrArg (EventCode setup.informationGraph.layout) binding)
+      (setup.informationGraph.nodes event) = .bind owner payload := by
+    generalize cast (congrArg (EventCode setup.informationGraph.layout) binding)
+      (setup.informationGraph.nodes event) = typed
+    cases typed
+    rfl
+  have graphStep : after ∈ (ghost.step event ready
+      (cast (congrArg EventField.Action binding.symm) (some result))).support := by
+    have status : ghost.defaulted = source.defaulted :=
+      congrArg DefaultHistory.defaulted checkpoint.defaults
+    have law := commit_step ghost event ready binding code (some result)
+    simp only [status, active, ite_false, Option.getD_some] at law
+    rw [law]
+    exact (PMF.mem_support_pure_iff _ _).mpr rfl
+  have nextClear : after.defaulted = ∅ := by
+    have status := congrArg DefaultHistory.defaulted nextCheckpoint.defaults
+    change after.defaulted = (commitSuccessor name guard source (some result)).defaulted at status
+    have oldStatus : ghost.defaulted = source.defaulted :=
+      congrArg DefaultHistory.defaulted checkpoint.defaults
+    rw [status, commitSuccessor_defaulted_of_accepted, ← oldStatus, clear]
+  exact ⟨nextCheckpoint, Config.Step.path_reachable
+    (Relation.ReflTransGen.single ⟨event, ready, _, graphStep⟩) reachable,
+      nextClear⟩
 
 private theorem foreign_binding_source_successor
     {setup : Setup (Player := Player) (L := L)} [Finite Player]
@@ -466,41 +422,15 @@ private theorem foreign_binding_source_successor
     exact (PMF.mem_support_map_iff _ _ _).mpr ⟨some result, selected, rfl⟩
   obtain ⟨nextHistory, nextHistoryAt⟩ := residual.intendedHistory_of_step intended target agrees
     history atGhost _ sourceStep
-  have eventRank : event.val = rank := by
-    simpa only [event, index, Nat.add_zero] using aligned.graphSuffix.rankEq index
   have decoded : decodeEventAction setup.program event
       (cast (congrArg EventField.Action binding.symm) (some result)) =
         some (.commit owner name payload (some result)) := by
     simpa [index, event, binding, decodeEventAction] using aligned.actionEq index
       (cast (congrArg EventField.Action binding.symm) (some result))
-  have nextCheckpoint := checkpoint.commit (native := ghost) name guard event eventRank
-    ready binding (fun ref => refsBefore ref index) (some result) decoded
-  have stored : (commitSuccessor name guard source (some result)).state.get .here = result := by
-    simp only [commitSuccessor, active, ite_false, Env.get, Env.cons, Option.getD_some]
-  rw [stored] at nextCheckpoint
-  have code : cast (congrArg (EventCode setup.informationGraph.layout) binding)
-      (setup.informationGraph.nodes event) = .bind owner payload := by
-    generalize cast (congrArg (EventCode setup.informationGraph.layout) binding)
-      (setup.informationGraph.nodes event) = typed
-    cases typed
-    rfl
-  have graphStep : after ∈ (ghost.step event ready
-      (cast (congrArg EventField.Action binding.symm) (some result))).support := by
-    have status : ghost.defaulted = source.defaulted :=
-      congrArg DefaultHistory.defaulted checkpoint.defaults
-    have law := commit_step ghost event ready binding code (some result)
-    simp only [status, active, ite_false, Option.getD_some] at law
-    rw [law]
-    exact (PMF.mem_support_pure_iff _ _).mpr rfl
-  have nextClear : after.defaulted = ∅ := by
-    have status := congrArg DefaultHistory.defaulted nextCheckpoint.defaults
-    change after.defaulted = (commitSuccessor name guard source (some result)).defaulted at status
-    have oldStatus : ghost.defaulted = source.defaulted :=
-      congrArg DefaultHistory.defaulted checkpoint.defaults
-    rw [status, commitSuccessor_defaulted_of_accepted, ← oldStatus, clear]
-  exact ⟨ready, nextCheckpoint, Config.Step.path_reachable
-    (Relation.ReflTransGen.single ⟨event, ready, _, graphStep⟩) reachable,
-      nextClear, nextHistory, nextHistoryAt⟩
+  obtain ⟨nextCheckpoint, nextReachable, nextClear⟩ :=
+    accepted_binding_checkpoint guard source refs rank ghost reachable checkpoint active clear
+      event atRank ready binding (fun ref => refsBefore ref index) result decoded
+  exact ⟨ready, nextCheckpoint, nextReachable, nextClear, nextHistory, nextHistoryAt⟩
 
 end Vegas
 
@@ -508,15 +438,6 @@ namespace Vegas.EventGraph
 
 variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
   {graph : Vegas.EventGraph Player L}
-
-private theorem fromSequential_complete
-    (config : graph.sequentialize.Config) (event : graph.EventId)
-    (ready : config.cut.Ready event)
-    (liftedReady : (graph.fromSequentialConfig config).cut.Ready event)
-    (action : graph.Action event) (value : (graph.outputLayout event).Value) :
-    graph.fromSequentialConfig (config.complete event ready action value) =
-      (graph.fromSequentialConfig config).complete event liftedReady action value := by
-  rfl
 
 private theorem binding_ghost_path_successor
     (origin native : graph.Config) (source : graph.sequentialize.Config)
@@ -530,11 +451,7 @@ private theorem binding_ghost_path_successor
       runKey next = runKey (graph.fromSequentialConfig (source.complete event ready
         (cast (congrArg EventField.Action binding.symm) (some result))
         (cast (congrArg EventField.Value binding.symm) result))) := by
-  have liftedReady : (graph.fromSequentialConfig source).cut.Ready event := by
-    refine ⟨ready.1, ?_⟩
-    intro prior predecessor
-    exact ready.2 ((EventOrder.sequential.mem_predecessors prior event).mpr
-      (graph.order.predecessor_lt predecessor))
+  have liftedReady := graph.fromSequentialReady source event ready
   have cuts : native.cut = (graph.fromSequentialConfig source).cut := congrArg Prod.fst same
   have nativeReady : native.cut.Ready event := cuts.symm ▸ liftedReady
   have nativeClear : native.defaulted = ∅ :=
@@ -557,7 +474,7 @@ private theorem binding_ghost_path_successor
   refine ⟨next, path.tail ⟨event, nativeReady, action, ?_⟩, ?_⟩
   · rw [step]
     exact (PMF.mem_support_pure_iff _ _).mpr rfl
-  · rw [fromSequential_complete source event ready liftedReady]
+  · rw [graph.fromSequentialConfig_complete]
     exact runKey_complete_congr same event nativeReady liftedReady action value
 
 end Vegas.EventGraph
@@ -606,13 +523,8 @@ private theorem foreign_binding_native_frame_successor
       completionOf current node = completionOf (graph.fromSequentialConfig source) node :=
         priorOwn node lower owned
       _ = completionOf (graph.fromSequentialConfig after) node := by
-        have liftedReady : (graph.fromSequentialConfig source).cut.Ready event := by
-          refine ⟨ready.1, ?_⟩
-          intro before predecessor
-          exact ready.2 ((EventOrder.sequential.mem_predecessors before event).mpr
-            (graph.order.predecessor_lt predecessor))
         rw [show graph.fromSequentialConfig after = _ from
-          fromSequential_complete source event ready liftedReady _ _, completionOf_complete,
+          graph.fromSequentialConfig_complete source event ready _ _, completionOf_complete,
           Function.update_of_ne other]
   · intro node lower upper owned
     exact futureOwn node (by omega) upper owned
@@ -1113,8 +1025,6 @@ private theorem owned_binding_source_successor
         (ProtocolState.entry (.commit name owner fresh guard next) source) joint).support := by
     simp only [ProtocolState.entry, ProtocolState.step, Sum.elim_inl, joint, ↓reduceIte,
       OwnAction.binding_commit, PMF.mem_support_pure_iff]
-  have eventRank : event.val = rank := by
-    simpa only [event, index, Nat.add_zero] using aligned.graphSuffix.rankEq index
   have decoded : decodeEventAction setup.program event
       (cast (congrArg EventField.Action binding.symm) (some result)) =
         some (.commit owner name payload (some result)) := by
@@ -1126,38 +1036,14 @@ private theorem owned_binding_source_successor
     have ghostActive : owner ∉ ghost.defaulted := by rw [clear]; simp
     have actor : setup.informationGraph.actor? event = some owner :=
       EventCode.actor_eq_of_binding _ binding
-    cases eventRank
+    cases atRank
     exact residual.intendedHistory_of_debtFree_actor_step wellFormed event history atGhost owner
       actor ghostActive _ _ decoded _ sourceStep debtFree
   obtain ⟨nextHistory, nextHistoryAt⟩ := nextHistory
-  have nextCheckpoint := checkpoint.commit (native := ghost) name guard event eventRank
-    ready binding (fun ref => refsBefore ref index) (some result) decoded
-  have stored : (commitSuccessor name guard source (some result)).state.get .here = result := by
-    simp only [commitSuccessor, active, ite_false, Env.get, Env.cons, Option.getD_some]
-  rw [stored] at nextCheckpoint
-  have code : cast (congrArg (EventCode setup.informationGraph.layout) binding)
-      (setup.informationGraph.nodes event) = .bind owner payload := by
-    generalize cast (congrArg (EventCode setup.informationGraph.layout) binding)
-      (setup.informationGraph.nodes event) = typed
-    cases typed
-    rfl
-  have graphStep : after ∈ (ghost.step event ready
-      (cast (congrArg EventField.Action binding.symm) (some result))).support := by
-    have status : ghost.defaulted = source.defaulted :=
-      congrArg DefaultHistory.defaulted checkpoint.defaults
-    have law := commit_step ghost event ready binding code (some result)
-    simp only [status, active, ite_false, Option.getD_some] at law
-    rw [law]
-    exact (PMF.mem_support_pure_iff _ _).mpr rfl
-  have nextClear : after.defaulted = ∅ := by
-    have status := congrArg DefaultHistory.defaulted nextCheckpoint.defaults
-    change after.defaulted = (commitSuccessor name guard source (some result)).defaulted at status
-    have oldStatus : ghost.defaulted = source.defaulted :=
-      congrArg DefaultHistory.defaulted checkpoint.defaults
-    rw [status, commitSuccessor_defaulted_of_accepted, ← oldStatus, clear]
-  exact ⟨ready, nextCheckpoint, Config.Step.path_reachable
-    (Relation.ReflTransGen.single ⟨event, ready, _, graphStep⟩) reachable,
-      nextClear, nextHistory, nextHistoryAt⟩
+  obtain ⟨nextCheckpoint, nextReachable, nextClear⟩ :=
+    accepted_binding_checkpoint guard source refs rank ghost reachable checkpoint active clear
+      event atRank ready binding (fun ref => refsBefore ref index) result decoded
+  exact ⟨ready, nextCheckpoint, nextReachable, nextClear, nextHistory, nextHistoryAt⟩
 
 end Vegas
 
@@ -1440,17 +1326,12 @@ private theorem owned_binding_native_frame_successor
   intro after
   obtain ⟨next, nextPath, nextKey⟩ := binding_ghost_path_successor origin native source path same
     clear event ready focal payload binding result
-  have liftedReady : (graph.fromSequentialConfig source).cut.Ready event := by
-    refine ⟨ready.1, ?_⟩
-    intro prior predecessor
-    exact ready.2 ((EventOrder.sequential.mem_predecessors prior event).mpr
-      (graph.order.predecessor_lt predecessor))
   refine ⟨next, nextPath, nextKey, ?_⟩
   intro node earlier owned
   by_cases equal : node = event
   · subst node
     rw [show graph.fromSequentialConfig after = _ from
-      fromSequential_complete source event ready liftedReady _ _, completionOf_complete,
+      graph.fromSequentialConfig_complete source event ready _ _, completionOf_complete,
       Function.update_self]
     rw [(graph.fromSequentialConfig source).actualDecision_of_active event focal
       (EventCode.actor_eq_of_binding _ binding) (by
@@ -1470,7 +1351,7 @@ private theorem owned_binding_native_frame_successor
       _ = completionOf (graph.fromSequentialConfig source) node := found.symm
       _ = completionOf (graph.fromSequentialConfig after) node := by
         rw [show graph.fromSequentialConfig after = _ from
-          fromSequential_complete source event ready liftedReady _ _, completionOf_complete,
+          graph.fromSequentialConfig_complete source event ready _ _, completionOf_complete,
           Function.update_of_ne equal]
 
 end Vegas.EventGraph
@@ -1782,14 +1663,8 @@ private theorem nativeBindingContinuation_owned_good
     | some value => simp only [result, equation, Option.getD_some]
   have currentRemaining (seed : Seed) (member : seed ∈ prior.support) :
       horizon - (execution seed).environmentRecall.length = budget seed - used seed := by
-    obtain ⟨raw⟩ := trace seed member
-    have countedTrace := app.raw_trace_horizon (serviceInitialDistribution setup deps) horizon
-      scheduler raw
-    have length := app.runRounds_environmentRecall_length scheduler (players seed) (used seed)
-      (anchor seed) (execution seed) (supported seed member)
-    have enough := counted seed member
-    dsimp only at countedTrace
-    omega
+    exact (bindingBoundary_horizon (trace seed member) (counted seed member)
+      (supported seed member)).2
   have physical (point : {point : Seed × app.Execution // point ∈ selected.support}) :
       (final point).application.config.defaulted = ∅ ∧
       (final point).application.config.cut.Within start finish ∧
@@ -2346,23 +2221,20 @@ private theorem nativeBindingContinuation_owned_expected
       (anchor seed).environmentRecall.length (used seed) (anchor seed) (execution seed)
       (anchorSupported seed member) (supported seed member)
   have currentTrace (seed : Seed) (member : seed ∈ prior.support) :
-      ∃ remaining, Nonempty ((app.protocol (serviceInitialDistribution setup deps) horizon
-        scheduler).Trace
-        (some ⟨remaining, none, execution seed⟩)) := by
+      Nonempty ((app.protocol (serviceInitialDistribution setup deps) horizon scheduler).Trace
+        (some ⟨horizon - (execution seed).environmentRecall.length, none, execution seed⟩)) := by
+    have accounting := bindingBoundary_horizon (trace seed member) (counted seed member)
+      (supported seed member)
     obtain ⟨raw⟩ := trace seed member
-    obtain ⟨current⟩ := app.raw_trace_runRounds (serviceInitialDistribution setup deps) horizon
-      scheduler
+    rw [accounting.2]
+    exact app.raw_trace_runRounds (serviceInitialDistribution setup deps) horizon scheduler
       (players seed) (budget seed - used seed) (used seed) (anchor seed) (execution seed)
       (by simpa only [Nat.sub_add_cancel (counted seed member)] using raw)
       (supported seed member)
-    exact ⟨_, ⟨current⟩⟩
   have currentBound (seed : Seed) (member : seed ∈ prior.support) :
       (execution seed).environmentRecall.length ≤ horizon := by
-    obtain ⟨remaining, ⟨raw⟩⟩ := currentTrace seed member
-    have available := app.raw_trace_horizon (serviceInitialDistribution setup deps) horizon
-      scheduler raw
-    dsimp only at available
-    omega
+    exact (bindingBoundary_horizon (trace seed member) (counted seed member)
+      (supported seed member)).1
   have anchorInitial (seed : Seed) (member : seed ∈ prior.support) :
       ∃ initial : State L setup.context, EventGraph.Config.Reachable (graph := G)
         (setup.eventInputs initial) (anchor seed).application.config := by

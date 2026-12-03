@@ -179,16 +179,6 @@ theorem publicStore_congr (left right : EventGraph.Store graph.layout)
   · simp [publicStore, isPublic, agree field isPublic]
   · simp [publicStore, isPublic]
 
-/-- A foreign binding is absent from a player's projected store. -/
-theorem playerStore_foreign_binding (who owner : Player) (different : owner ≠ who)
-    (store : EventGraph.Store graph.layout) (field : graph.Field) {payload : L.Ty}
-    (binding : graph.layout field = .binding owner payload) :
-    graph.playerStore who store field = none := by
-  apply playerStore_of_hidden
-  unfold fieldVisibleTo
-  rw [binding]
-  simpa [EventField.VisibleTo] using different
-
 /-- A typed reference to a player-visible field reads the same value from the
 player's actual masked observation as from the semantic store. -/
 theorem FieldRef.get?_playerStore {graph : Vegas.EventGraph Player L}
@@ -200,17 +190,6 @@ theorem FieldRef.get?_playerStore {graph : Vegas.EventGraph Player L}
   change (graph.layout ref.field).VisibleTo who
   rw [ref.layout_eq]
   exact visible
-
-omit [DecidableEq Player] in
-/-- Every binding is absent from the public scheduler's projected store. -/
-theorem publicStore_binding (store : EventGraph.Store graph.layout)
-    (field : graph.Field) (owner : Player) {payload : L.Ty}
-    (binding : graph.layout field = .binding owner payload) :
-    graph.publicStore store field = none := by
-  apply publicStore_of_private
-  unfold fieldPublic
-  rw [binding]
-  simp [EventField.IsPublic]
 
 /-- Chronological actions supplied by one player. Filtering retains the
 dependent action itself, rather than attempting to reconstruct it from the
@@ -281,34 +260,6 @@ omit [DecidableEq Player] in
 
 @[simp] theorem playerObserve_ownActions (who : Player) (config : graph.Config) :
     (graph.playerObserve who config).ownActions = graph.ownCompletions who config.history := rfl
-
-omit [DecidableEq Player] in
-/-- Public observations agree when chronological histories and public fields
-agree. In particular, private bindings cannot affect this observation. -/
-theorem publicObserve_congr (left right : graph.Config)
-    (history : left.history = right.history)
-    (stores : ∀ field, graph.fieldPublic field → left.store field = right.store field) :
-    graph.publicObserve left = graph.publicObserve right := by
-  have orderEq : left.history.map EventCompletion.event =
-      right.history.map EventCompletion.event := congrArg _ history
-  have storeEq := graph.publicStore_congr left.store right.store stores
-  exact EventPublicObservation.ext orderEq storeEq
-    (congrArg EventCompletion.defaults history)
-
-/-- Player observations agree when chronological histories and all fields
-visible to that player agree. Foreign bindings need not agree. -/
-theorem playerObserve_congr (who : Player) (left right : graph.Config)
-    (history : left.history = right.history)
-    (stores : ∀ field,
-      graph.fieldVisibleTo who field → left.store field = right.store field) :
-    graph.playerObserve who left = graph.playerObserve who right := by
-  have orderEq : left.history.map EventCompletion.event =
-      right.history.map EventCompletion.event := congrArg _ history
-  have storeEq := graph.playerStore_congr who left.store right.store stores
-  have actionsEq : graph.ownCompletions who left.history =
-      graph.ownCompletions who right.history := congrArg _ history
-  exact EventPlayerObservation.ext orderEq storeEq actionsEq
-    (congrArg EventCompletion.defaults history)
 
 /-- A declared logical decision interface. It deliberately omits actual
 completion-order metadata. -/
@@ -401,83 +352,7 @@ structure InformationDiscipline (schema : graph.LogicalSchema) : Prop where
 
 variable {graph} {schema : graph.LogicalSchema}
 
-/-- When the declared fields of an event are exactly the fields visible at the
-current cut, restricting the actual player store to them removes no visible
-value. -/
-theorem logicalObserve_store_of_fields_exact (config : graph.Config)
-    (event : graph.EventId) (who : Player)
-    (fieldsExact : graph.visibleFields who config.cut = schema.fields event) :
-    (graph.logicalObserve schema event who (graph.playerObserve who config)).store =
-      (graph.playerObserve who config).store := by
-  funext field
-  have membership : field ∈ schema.fields event ↔
-      graph.FieldAvailable config.cut field ∧ graph.fieldVisibleTo who field := by
-    rw [← fieldsExact]
-    simp [visibleFields]
-  by_cases declared : field ∈ schema.fields event
-  · simp [logicalObserve, restrictStore, declared]
-  · rw [show (graph.logicalObserve schema event who
-        (graph.playerObserve who config)).store field = none by
-        simp [logicalObserve, restrictStore, declared]]
-    rw [membership] at declared
-    by_cases visible : graph.fieldVisibleTo who field
-    · have unavailable : ¬ graph.FieldAvailable config.cut field := by
-        exact fun available => declared ⟨available, visible⟩
-      have absent : config.store field = none :=
-        Option.not_isSome_iff_eq_none.mp (by
-          simpa [Config.store_isSome_iff_fieldAvailable] using unavailable)
-      simp [playerObserve, playerStore, visible, absent]
-    · simp [playerObserve, playerStore, visible]
-
-/-- When the declared own history of an event is exactly the completed own
-events, selecting declared own actions filters no actual own completion out.
-Original dependent actions, including a resolving `true` whose output failed,
-are retained verbatim. -/
-theorem logicalObserve_ownActions_of_history_exact (config : graph.Config)
-    (event : graph.EventId) (who : Player)
-    (exactHistory : (schema.ownHistory event).toFinset =
-      graph.completedOwnEvents who config.cut) :
-    (graph.logicalObserve schema event who (graph.playerObserve who config)).ownActions =
-      (graph.playerObserve who config).ownActions := by
-  unfold logicalObserve playerObserve declaredOwnActions
-  apply List.filter_eq_self.mpr
-  intro completion member
-  have memberFiltered := List.mem_filter.mp member
-  have inHistory : completion.event ∈ config.history.map EventCompletion.event := by
-    exact List.mem_map.mpr ⟨completion, memberFiltered.1, rfl⟩
-  have completed : completion.event ∈ config.cut.completed :=
-    (config.history_exact completion.event).mp inHistory
-  have owned : graph.actor? completion.event = some who :=
-    (of_decide_eq_true memberFiltered.2).1
-  have inOwned : completion.event ∈ graph.completedOwnEvents who config.cut := by
-    simp [completedOwnEvents, completed, owned]
-  rw [← exactHistory] at inOwned
-  simpa using inOwned
-
 namespace InformationDiscipline
-
-/-- At a ready strategic event, restricting the actual player store to the
-declared logical fields removes no visible value. Early public information and
-undeclared own bindings are excluded by `ready_fields_exact`. -/
-theorem logicalObserve_store (discipline : graph.InformationDiscipline schema)
-    (config : graph.Config) (event : graph.EventId) (who : Player)
-    (ready : config.cut.Ready event) (actor : graph.actor? event = some who) :
-    (graph.logicalObserve schema event who (graph.playerObserve who config)).store =
-      (graph.playerObserve who config).store :=
-  logicalObserve_store_of_fields_exact config event who
-    (discipline.ready_fields_exact config.cut event who ready actor)
-
-/-- At a ready strategic event, selecting declared own actions filters no
-actual own completion out. Original dependent actions, including a resolving
-`true` whose output failed, are retained verbatim. -/
-theorem logicalObserve_ownActions
-    (discipline : graph.InformationDiscipline schema)
-    (config : graph.Config) (event : graph.EventId) (who : Player)
-    (ready : config.cut.Ready event) (actor : graph.actor? event = some who) :
-    (graph.logicalObserve schema event who (graph.playerObserve who config)).ownActions =
-      (graph.playerObserve who config).ownActions :=
-  logicalObserve_ownActions_of_history_exact config event who
-    (discipline.ready_own_history_exact config.cut event who ready actor)
 
 end InformationDiscipline
 
@@ -526,37 +401,6 @@ def LogicalObservation.defaulted [DecidableEq Player]
     completion ∈ graph.ownCompletions who history ↔
       completion ∈ history ∧ graph.actor? completion.event = some who ∧
         completion.decision.isSome := by
-  simp [ownCompletions]
-
-/-- Equal player observations preserve the actual decision at each completed owned event. -/
-theorem decisions_eq_of_playerObserve [DecidableEq Player] {left right : graph.Config}
-    (owner : Player) (event : graph.EventId) (owned : graph.actor? event = some owner)
-    (first second : graph.Action event)
-    (firstValue secondValue : (graph.outputLayout event).Value)
-    (firstPresent : EventGraph.completion graph event (some first) firstValue ∈ left.history)
-    (secondPresent : EventGraph.completion graph event (some second) secondValue ∈ right.history)
-    (same : graph.playerObserve owner left = graph.playerObserve owner right) : first = second := by
-  have recalled : EventGraph.completion graph event (some first) firstValue ∈
-      graph.ownCompletions owner left.history :=
-    (mem_ownCompletions owner left.history _).2 ⟨firstPresent, owned, rfl⟩
-  have histories := congrArg EventPlayerObservation.ownActions same
-  change graph.ownCompletions owner left.history =
-    graph.ownCompletions owner right.history at histories
-  rw [histories] at recalled
-  have retained := ((mem_ownCompletions owner right.history _).1 recalled).1
-  have records := List.inj_on_of_nodup_map right.history_nodup retained secondPresent rfl
-  unfold EventGraph.completion at records
-  exact Option.some.inj (eq_of_heq (EventCompletion.mk.inj records).2.1)
-
-/-- An automatic completion adds no actual decision to any player's recall. -/
-theorem ownCompletions_complete_of_defaulted [DecidableEq Player] (who : Player)
-    (config : graph.Config) (event : graph.EventId) (ready : config.cut.Ready event)
-    (owner : Player) (owned : graph.actor? event = some owner)
-    (inactive : owner ∈ config.defaulted) (action : graph.Action event)
-    (value : (graph.outputLayout event).Value) :
-    graph.ownCompletions who (config.complete event ready action value).history =
-      graph.ownCompletions who config.history := by
-  rw [config.complete_history_of_defaulted event ready owner owned inactive action value]
   simp [ownCompletions]
 
 end Vegas.EventGraph

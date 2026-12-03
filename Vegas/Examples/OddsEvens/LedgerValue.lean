@@ -2,7 +2,7 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import Vegas.Examples.OddsEvens.SilentDefault
+public import Vegas.Examples.OddsEvens.UnauditedNash
 public import Vegas.Examples.OddsEvens.Security
 public import Vegas.Game.UnilateralSettlement
 public import Interaction.ReactiveMenuRationality
@@ -166,25 +166,5 @@ theorem raw_nash_value (profile : (who : Bool) → (ledgerModel).BehavioralPolic
     linarith
   · change expect law (fun h => pay h.state odd) = 100
     linarith
-
-/-- At zero deposit, sequential rationality gives the fair expected payoff to both
-players and excludes every terminal history with a shortfall in the total pot. -/
-theorem raw_sequential_value (assessment : (ledgerModel).BehavioralAssessment)
-    (equilibrium : assessment.IsSequentialEquilibrium ((raw).decisionInformationAntichain
-      initial horizon wire) ((raw).bounded initial horizon wire).wellFoundedHistories
-      (fun who h => pay h.state who)) :
-    let law := (raw).run initial horizon wire assessment.strategy
-    (∀ who, expect law (fun h => pay h.state who) = 100) ∧
-      ∀ h ∈ law.support, pay h.state even + pay h.state odd = 200 := by
-  classical
-  let game := (ledgerModel).toBehavioralGameForm (2 * horizon + 1)
-  let payoff := fun (h : ((raw).protocol initial horizon wire).History) who => pay h.state who
-  let bounded := (raw).bounded initial horizon wire
-  have truncated := (assessment.isSequentialEquilibrium_iff_truncated_of_bounded _
-    ((raw).decisionInformationAntichain initial horizon wire) bounded.wellFoundedHistories
-    bounded (fun who h => payoff h who)).mp equilibrium
-  have root := ((assessment.isSequentialEquilibriumFor_iff_nash_and_unreached _
-    ((raw).decisionRecall initial horizon wire) bounded payoff).mp truncated).2.1
-  exact raw_nash_value _ ((isNash_iff_isεNash_zero game payoff).mp root)
 
 end Vegas.Examples.OddsEvensRaw

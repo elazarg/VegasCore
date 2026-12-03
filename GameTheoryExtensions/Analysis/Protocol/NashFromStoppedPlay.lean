@@ -111,61 +111,6 @@ theorem expect_runBehavioralTerminalFrom_le_of_stopped_law
   · exact compare history visited halt
   · simp only [runBehavioralTerminalFrom, E.randomizedBackwardLaw_of_terminal terminal, le_refl]
 
-/-- Equal stopped laws give equal final expectations when both profiles
-have the same continuation value at every stopping history. -/
-theorem expect_runBehavioralTerminalFrom_eq_of_stopped_law
-    (certificate : E.WellFoundedHistories)
-    (first second : Profile M.behavioralSignature)
-    (stopped : E.History → Prop) (payoff : E.History → ℝ) (start : E.History)
-    (same : M.runBehavioralUntil certificate first stopped start =
-      M.runBehavioralUntil certificate second stopped start)
-    (fixed : ∀ history, stopped history →
-      expect (M.runBehavioralTerminalFrom certificate first history) payoff =
-      expect (M.runBehavioralTerminalFrom certificate second history) payoff) :
-    expect (M.runBehavioralTerminalFrom certificate first start) payoff =
-      expect (M.runBehavioralTerminalFrom certificate second start) payoff := by
-  exact le_antisymm
-    (M.expect_runBehavioralTerminalFrom_le_of_stopped_law certificate first second stopped payoff
-      start same (fun history _ halt => (fixed history halt).le))
-    (M.expect_runBehavioralTerminalFrom_le_of_stopped_law certificate second first stopped payoff
-      start same.symm (fun history _ halt => (fixed history halt).ge))
-
 variable [DecidableEq Player]
-
-/-- Root Nash transfers when honest payoffs agree and the two profiles induce
-the same stopped law under any common unilateral replacement. The stop for
-each player only needs to fix that player's payoff. -/
-theorem isNash_of_stopped_deviation_laws {fuel : Nat} (bounded : E.BoundedHorizon fuel)
-    (reference candidate : Profile M.behavioralSignature) (payoff : E.History → Player → ℝ)
-    (stopped : Player → E.History → Prop)
-    (fixed : ∀ who (first second : Profile M.behavioralSignature) history,
-      stopped who history →
-      expect (M.runBehavioralTerminalFrom bounded.wellFoundedHistories first history)
-        (payoff · who) =
-      expect (M.runBehavioralTerminalFrom bounded.wellFoundedHistories second history)
-        (payoff · who))
-    (honest : ∀ who, expect (M.runBehavioral reference fuel) (payoff · who) =
-      expect (M.runBehavioral candidate fuel) (payoff · who))
-    (deviation : ∀ who (replacement : M.BehavioralPolicy who),
-      M.runBehavioralUntil bounded.wellFoundedHistories
-        (Profile.update reference who replacement) (stopped who) E.initHistory =
-      M.runBehavioralUntil bounded.wellFoundedHistories
-        (Profile.update candidate who replacement) (stopped who) E.initHistory)
-    (equilibrium : IsNash (M.toBehavioralGameForm fuel) (euPreference payoff) reference) :
-    IsNash (M.toBehavioralGameForm fuel) (euPreference payoff) candidate := by
-  let _ : Fintype E.History := Fintype.ofFinite _
-  rw [isNash_iff] at equilibrium ⊢
-  intro who replacement
-  have compared := equilibrium who replacement
-  rw [IncentiveComparison.euPreference_iff_holds, IncentiveComparison.holds_iff,
-    toBehavioralGameForm_play, toBehavioralGameForm_play] at compared ⊢
-  have same : expect (M.runBehavioral (Profile.update reference who replacement) fuel)
-      (payoff · who) = expect (M.runBehavioral (Profile.update candidate who replacement) fuel)
-      (payoff · who) := by
-    rw [← M.runBehavioralTerminalFrom_initHistory bounded.wellFoundedHistories _ bounded,
-      ← M.runBehavioralTerminalFrom_initHistory bounded.wellFoundedHistories _ bounded]
-    exact M.expect_runBehavioralTerminalFrom_eq_of_stopped_law _ _ _ _ _ _
-      (deviation who replacement) (fixed who _ _)
-  rwa [← same, ← honest who]
 
 end GameTheory.Protocol.InformationModel

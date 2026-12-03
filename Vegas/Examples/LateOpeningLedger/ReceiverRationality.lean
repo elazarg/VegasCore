@@ -145,18 +145,6 @@ theorem receiver_site_at_eleven (q : Chance) (e : app.Execution)
   refine ⟨site, same.trans ?_, ⟨h, same.symm⟩, rfl⟩
   exact menu.info initial horizon (scheduler q) bob trace
 
-/-- Every fallible service has this decision site for each initial bit and label,
-including when the assessed strategies assign the late send zero probability. -/
-theorem observed_expiry_site (q : Chance) (canDrop : q.1 < 1) (bit : Bool) (label : Fin 3) :
-    ∃ site : (model q).InformationSite bob,
-      site.1 = some ([bobObservationRecord bit label true],
-        (afterExpiry bit label 0 false).observe app bob) := by
-  obtain ⟨idle⟩ := omitted_trace q canDrop bit label 0
-  obtain ⟨site, info, _⟩ := receiver_site_at_eleven q (afterExpiry bit label 0 false) idle
-    (by change 3 ≠ 1; decide)
-  rw [expiry_bob_log] at info
-  exact ⟨site, info⟩
-
 /-- Successful late publication gives a genuine answer site for each timing, whenever
 the builder offers inclusion with positive probability. -/
 theorem successful_publication_history (q : Chance) (offers : 0 < q.1) (bit : Bool) (label : Fin 3)

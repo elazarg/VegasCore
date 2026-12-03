@@ -136,36 +136,6 @@ theorem sourceServiceFirstTurn_settlement_distribution_readout
   simp only [PMF.map_comp, Function.comp_def, Option.elim_some] at joint
   exact (bind_congr_on_support _ clean).trans ((PMF.bind_pure_comp _ _).trans joint)
 
-/-- The service-reader instance of `sourceServiceFirstTurn_settlement_distribution_readout`. -/
-theorem sourceServiceFirstTurn_settlement_distribution
-    (serial : (serviceGraph setup deps).ActorSerial)
-    {scheduler : (serviceApplication setup deps duration leaks).Scheduler}
-    {horizon turns : Nat} {delay bound : (serviceGraph setup deps).EventId → Nat}
-    (contract : AsyncContract (serviceTimeouts setup deps duration) leaks
-      (serviceInitialDistribution setup deps) horizon scheduler delay bound)
-    (profile : BehavioralProfile setup.program)
-    (terminal : FirstTurnSourceAgreement setup deps duration leaks horizon scheduler bound turns
-      profile)
-    (sample : List (SettledEvidence setup deps) → PMF (List (SettledEvidence setup deps)))
-    (authentic : ∀ actual observed, observed ∈ (sample actual).support → observed ⊆ actual)
-    (utility : Config Player L setup.program.terminalCtx → Player → ℝ) (deposit : Player → ℝ) :
-    ((serviceApplication setup deps duration leaks).roundsFrom
-      (serviceInitialDistribution setup deps)
-        scheduler (serviceTurnPolicy setup deps duration leaks bound turns
-          (firstTurnTiming setup turns deps) profile) horizon).bind (fun execution =>
-        (TerminalAudit.settlement (serviceBaseUtility setup deps duration leaks utility)
-          ((serviceAuditObservation (serviceTimeouts setup deps duration)) leaks)
-          (serviceSourceAudit setup deps duration leaks sample) deposit
-            ((serviceApplication setup deps duration leaks).finished execution)).map
-          fun payoffs => (serviceSourceReadout setup deps duration leaks
-            ((serviceApplication setup deps duration leaks).finished execution), payoffs)) =
-      (setup.run profile).map (fun state => (some state, utility state)) :=
-  sourceServiceFirstTurn_settlement_distribution_readout serial
-    (serviceSourceReadout setup deps duration
-    leaks)
-    contract profile terminal sample
-    authentic utility deposit
-
 /-! ## The settlement law of the turn-counted policy -/
 
 /-- **The turn-counted policy's settlement law on executions.** Under the
@@ -209,39 +179,6 @@ theorem sourceServiceTurnPolicy_execution_settlement_distributionError_readout
   exact serviceTurnPolicy_roundsFrom_bind_within (serviceInitialDistribution setup deps) scheduler
     horizon
     bound timing profile _
-
-/-- The service-reader instance of
-`sourceServiceTurnPolicy_execution_settlement_distributionError_readout`. -/
-theorem sourceServiceTurnPolicy_execution_settlement_distributionError
-    (serial : (serviceGraph setup deps).ActorSerial)
-    {scheduler : (serviceApplication setup deps duration leaks).Scheduler} {horizon turns : Nat}
-    {delay bound : (serviceGraph setup deps).EventId → Nat}
-    (contract : AsyncContract (serviceTimeouts setup deps duration) leaks
-      (serviceInitialDistribution setup deps) horizon scheduler delay bound)
-    (timing : TurnTiming setup turns deps) (profile : BehavioralProfile setup.program)
-    (terminal : FirstTurnSourceAgreement setup deps duration leaks horizon scheduler bound turns
-      profile)
-    (sample : List (SettledEvidence setup deps) → PMF (List (SettledEvidence setup deps)))
-    (authentic : ∀ actual observed, observed ∈ (sample actual).support → observed ⊆ actual)
-    (utility : Config Player L setup.program.terminalCtx → Player → ℝ) (deposit : Player → ℝ) :
-    PMF.WithinTV timing.deferralError
-      (((serviceApplication setup deps duration leaks).roundsFrom
-        (serviceInitialDistribution setup deps)
-        scheduler (serviceTurnPolicy setup deps duration leaks bound turns timing profile)
-          horizon).bind
-          (fun execution =>
-            (TerminalAudit.settlement (serviceBaseUtility setup deps duration leaks utility)
-              ((serviceAuditObservation (serviceTimeouts setup deps duration)) leaks)
-              (serviceSourceAudit setup deps duration leaks sample) deposit
-                ((serviceApplication setup deps duration leaks).finished execution)).map
-              fun payoffs => (serviceSourceReadout setup deps duration leaks
-                ((serviceApplication setup deps duration leaks).finished execution), payoffs)))
-      ((setup.run profile).map (fun state => (some state, utility state))) :=
-  sourceServiceTurnPolicy_execution_settlement_distributionError_readout serial
-    (serviceSourceReadout setup
-    deps
-    duration leaks) contract timing
-    profile terminal sample authentic utility deposit
 
 variable [Finite Player]
 
@@ -331,7 +268,6 @@ theorem sourceServiceClients_clientPolicy_settlement_distributionError_readout
     at compared observedNative normalizedLaw
   rw [← observedNative, normalizedLaw] at compared
   exact compared
-
 
 /-- The service-reader instance of
 `sourceServiceClients_clientPolicy_settlement_distributionError_readout`. -/

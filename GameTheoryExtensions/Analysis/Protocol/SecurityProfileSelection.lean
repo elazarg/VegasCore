@@ -3,7 +3,7 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import GameTheoryExtensions.Analysis.Protocol.ProfileDependentEquilibrium
-public import GameTheoryExtensions.Analysis.Protocol.SecureOutcomeSelection
+public import GameTheoryExtensions.Analysis.Protocol.SequentialFromNash
 public import GameTheory.Analysis.Protocol.InformationLocalization
 
 @[expose] public section

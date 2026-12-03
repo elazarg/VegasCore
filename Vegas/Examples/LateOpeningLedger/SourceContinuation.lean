@@ -271,22 +271,6 @@ theorem bobContinuation_rounds
       exact (PMF.mem_support_pure_iff _ _).mp supported
     _ = _ := PMF.bind_pure_comp _ _
 
-/-- From Bob's binding decision, an arbitrary intended policy draws its answer
-and publishes it. No later strategic choice changes the terminal store. -/
-theorem bobContinuation_readout
-    (profile : ∀ who, setup.intendedModel.BehavioralPolicy who)
-    (bit : Bool) (label : Fin 3) :
-    (setup.intendedModel.runBehavioralTerminalFrom
-      setup.intended_bounded.wellFoundedHistories profile (openedHistory bit label)).map
-        (fun final => setup.protocolReadout final.state) =
-      (bobAnswerDistribution profile bit).map
-        (fun answer => some (finalConfig bit label true answer true)) := by
-  rw [setup.intendedModel.runBehavioralTerminalFrom_eq_remaining
-    setup.intended_bounded.wellFoundedHistories profile setup.intended_bounded]
-  change (setup.intendedModel.runBehavioralFrom profile 2 (openedHistory bit label)).map _ = _
-  rw [bobContinuation_rounds, PMF.map_comp]
-  rfl
-
 /-- The initialized source draws its private parameter once and then draws
 Bob's answer from his policy at the observed bit. Both publications are forced. -/
 theorem intendedTerminal_histories

@@ -125,17 +125,6 @@ theorem staticAt_step : {Γ : SourceCtx Player L} → {O : Finset VarId} →
 
 end ProtocolState
 
-omit [IExpr.ResultTypes L] in
-/-- Every binding is authentic at an intended source configuration. -/
-theorem Config.Intended.binding_isSuccess {Γ : SourceCtx Player L}
-    {unresolved : Finset VarId} {config : Config Player L Γ}
-    (intended : config.Intended unresolved) {owner : Player} {payload : L.Ty} {name : VarId}
-    (source : HasVar Γ name (.commitment owner payload)) :
-    (config.state.get source).isSuccess = true := by
-  obtain ⟨value, bound⟩ := intended.bound source
-  rw [bound]
-  rfl
-
 private theorem protocolAction_openingFrom {who : Player} :
     {Γ : SourceCtx Player L} → {O : Finset VarId} →
     (program : SourceProgram Player L Γ O) → (registry : Registry Γ) →

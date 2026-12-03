@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 """Report modules none of whose declarations Paper.lean or a retained execution test uses.
 
-From every declaration of Paper.lean, the execution tests, follow the constants each
-declaration uses through the project libraries. A module with declarations but
-none reached is reported with its line count. Generated names, aggregators and
+Follow the constants in each declaration of Paper.lean and the execution tests.
+With --paper-only, start exclusively from the guarded claims in Paper.lean.
+Report a module with its line count if none of its declarations are reached. Generated names, aggregators and
 the roots themselves are skipped.
 
-`example` commands leave no declaration behind, so the walk also starts from
+`example` commands leave no declaration behind, so the default walk also starts from
 every project constant uniquely named by a distinctive identifier in those
 sources (outside comments and strings). Ambiguous suffixes are ignored: an
 anonymous example must qualify a name when its short spelling has several
@@ -17,6 +17,7 @@ The script elaborates a small Lean program against the built project with
 makes a nonempty report fail.
 """
 
+import argparse
 import importlib.util
 import pathlib
 import re
@@ -86,12 +87,18 @@ run_cmd liftTermElabM do
   let projectNames := env.constants.toList.filterMap fun (name, _) =>
     let user := (privateToUserName? name).getD name
     if within projectPrefixes name && !user.isInternal then some (name, user) else none
-  let owners := uniqueMentionOwners projectNames
   let mut stack : List Name := []
-  for (name, _) in env.constants.toList do
-    if within rootPrefixes name then stack := name :: stack
-  for mention in mentions.toList do
-    if let some name := owners.getD mention none then stack := name :: stack
+  if PAPER_ONLY then
+    for name in mentions.toList do
+      unless env.contains name && moduleOf name == some `Paper do
+        throwError "paper pin does not identify a declaration of Paper: {name}"
+      stack := name :: stack
+  else
+    let owners := uniqueMentionOwners projectNames
+    for (name, _) in env.constants.toList do
+      if within rootPrefixes name then stack := name :: stack
+    for mention in mentions.toList do
+      if let some name := owners.getD mention none then stack := name :: stack
   let mut reached : NameSet := {}
   while !stack.isEmpty do
     match stack with
@@ -153,12 +160,23 @@ def mentioned_names() -> list[str]:
 
 
 def main() -> int:
-    strict = "--strict" in sys.argv[1:]
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--paper-only", action="store_true", help="root only guarded paper claims")
+    parser.add_argument("--strict", action="store_true", help="fail if any modules are unreached")
+    args = parser.parse_args()
+    if args.paper_only:
+        source = (ROOT / "Paper.lean").read_text(encoding="utf-8")
+        roots = re.findall(r"^#print axioms (Vegas\.Paper\.[\w']+)$", source, re.MULTILINE)
+        if not roots:
+            parser.error("Paper.lean has no guarded pin names")
+    else:
+        roots = mentioned_names()
     with tempfile.TemporaryDirectory() as directory:
         mentions = pathlib.Path(directory) / "mentions.txt"
-        mentions.write_text("\n".join(mentioned_names()) + "\n", encoding="utf-8")
+        mentions.write_text("\n".join(roots) + "\n", encoding="utf-8")
         program = pathlib.Path(directory) / "ReportUnreached.lean"
-        program.write_text(LEAN.replace("MENTIONS_FILE", mentions.as_posix()), encoding="utf-8")
+        driver = LEAN.replace("MENTIONS_FILE", mentions.as_posix())
+        program.write_text(driver.replace("PAPER_ONLY", str(args.paper_only).lower()), encoding="utf-8")
         result = subprocess.run(["lake", "env", "lean", str(program)], cwd=ROOT,
                                 capture_output=True, text=True, encoding="utf-8")
     if result.returncode != 0:
@@ -176,9 +194,10 @@ def main() -> int:
     rows.sort(reverse=True)
     for lines, module, declared in rows:
         print(f"{lines:>7} lines  {declared:>4} declarations  {module}")
-    print(f"{len(rows)} of {total_modules} modules with declarations are unreached from "
-          f"Paper and the execution tests ({sum(row[0] for row in rows):,} lines).")
-    return 1 if strict and rows else 0
+    origin = f"the {len(roots)} paper pins" if args.paper_only else "Paper and the execution tests"
+    print(f"{len(rows)} of {total_modules} library modules with declarations are unreached from "
+          f"{origin} ({sum(row[0] for row in rows):,} lines).")
+    return 1 if args.strict and rows else 0
 
 
 if __name__ == "__main__":

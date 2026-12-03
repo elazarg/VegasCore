@@ -90,10 +90,6 @@ theorem first_step : first.step 1 second_ready (some (.success 4)) = PMF.pure bo
     (PMF.pure (PublicationResult.success (4 : Int))) (by rfl)]
   exact PMF.pure_map _ _
 
-theorem bound_reachable : Config.Reachable initial.inputs bound := by
-  have previous : Config.Reachable initial.inputs first :=
-    .step .initial 0 first_ready (some (.success 6)) first (by rw [initial_step]; simp)
-  exact .step previous 1 second_ready (some (.success 4)) bound (by rw [first_step]; simp)
 theorem disclosed_bob_ready : disclosed.cut.Ready 3 :=
   bob_ready.after_complete alice_ready (by decide)
 
@@ -197,10 +193,6 @@ theorem alice_first_policy_distribution :
     Player.bob bob_actor (by decide), bob_after_alice, PMF.pure_bind,
     bob_second_step, PMF.pure_bind]
   rfl
-
-theorem bobFirst_cut_terminal : bobFirst_terminal.cut.Terminal := by decide
-
-theorem bobSecond_cut_terminal : bobSecond.cut.Terminal := by decide
 
 private theorem canonical_binding_prefix :
     graph.runPlan (graph.policyPlan compiled graph.canonicalScheduler) 2 initial =

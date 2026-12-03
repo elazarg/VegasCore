@@ -46,22 +46,6 @@ end TerminalObservation
 
 namespace TerminalObservation
 
-/-- Change only the monetary coordinate: every original input, typed terminal
-state and public-result coordinate is retained. Absent readout keeps zero valuation. -/
-def cashReadout (setup : Setup (Player := Player) (L := L))
-    (valuation : State L setup.program.terminalCtx × DefaultHistory Player → Player → ℝ)
-    (observation : TerminalObservation setup) : TerminalObservation setup :=
-  { observation with netPayoffs := fun who => observation.netPayoffs who -
-      observation.terminal.elim 0 (fun terminal => valuation terminal who) }
-
-theorem cashReadout_read (setup : Setup (Player := Player) (L := L))
-    (valuation : State L setup.program.terminalCtx × DefaultHistory Player → Player → ℝ)
-    (terminal : Option (State L setup.program.terminalCtx × DefaultHistory Player))
-    (payoffs : Player → ℝ) :
-    cashReadout setup valuation (read setup terminal payoffs) =
-      read setup terminal (fun who => payoffs who -
-        terminal.elim 0 (fun state => valuation state who)) := rfl
-
 end TerminalObservation
 
 end Vegas

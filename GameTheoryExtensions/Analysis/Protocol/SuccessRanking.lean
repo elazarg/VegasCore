@@ -2,7 +2,8 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import GameTheoryExtensions.Analysis.Protocol.CopiedSiteLimit
+public import GameTheory.Analysis.Protocol.ComponentCompletion
+public import GameTheoryExtensions.Analysis.Protocol.LocalSimulationLimit
 
 @[expose] public section
 
@@ -23,9 +24,7 @@ local law (`GameTheory.Protocol.InformationModel.localFailure`) is the local
 value of the failure indicator
 (`GameTheory.Protocol.InformationModel.localFailure_eq_localValue`), and so is
 affine in the local law as well
-(`GameTheory.Protocol.InformationModel.localFailure_bind`). The expected utility
-on the successful histories alone is
-`GameTheory.Protocol.InformationModel.localSuccessValue`.
+(`GameTheory.Protocol.InformationModel.localFailure_bind`).
 
 For pooled agents sharing component weights, a part that ranks nearly best
 for every member makes every member nearly rational
@@ -80,13 +79,6 @@ open Classical in
 /-- The probability of a failed history after installing a local law. -/
 def localFailure (failed : Set T.History) (law : PMF (N.Choice who site.1)) : ℝ :=
   expect (localRun fuel assessment site law) (fun history => if history ∈ failed then 1 else 0)
-
-open Classical in
-/-- The expected utility on the successful histories after installing a local
-law, zero on the failed ones. -/
-def localSuccessValue (failed : Set T.History) (law : PMF (N.Choice who site.1)) : ℝ :=
-  expect (localRun fuel assessment site law)
-    (fun history => if history ∈ failed then 0 else utility (observe history) who)
 
 theorem localRun_eq_bind (law : PMF (N.Choice who site.1)) :
     localRun fuel assessment site law =
@@ -177,20 +169,6 @@ theorem expect_localRun [Finite T.History] (law : PMF (N.Choice who site.1))
       expect (assessment.belief who site) (fun history =>
         expect (localHistoryRun fuel assessment site law history) payoff) := by
   rw [localRun_eq_bind, expect_bind_tower _ _ _ (payoffIntegrable_of_finite _ _)]
-
-/-- **Local values of a mixture.** -/
-theorem localValue_mix [Finite T.History] (bounded : T.BoundedHorizon fuel)
-    (actsOnce : N.ActsOnceWhereItMatters) (weight : ℝ) (nonnegative : 0 ≤ weight)
-    (le_one : weight ≤ 1) (first second : PMF (N.Choice who site.1)) :
-    localValue fuel observe utility assessment site (mix weight nonnegative le_one first second) =
-      weight * localValue fuel observe utility assessment site first +
-        (1 - weight) * localValue fuel observe utility assessment site second := by
-  let := Fintype.ofFinite T.History
-  have : Finite (N.Choice who site.1) :=
-    N.finite_choice_of_played (N.site_mem_playedInformation site)
-  simp only [localValue_eq_continuationContext fuel observe utility assessment site bounded,
-    BehavioralAssessment.continuationContext_withLaw_eq_expect actsOnce]
-  exact expect_mix _ _ _ _ _ _ (payoffIntegrable_of_finite _ _) (payoffIntegrable_of_finite _ _)
 
 open Classical in
 /-- The failure probability is the local value of the failure indicator, the
@@ -344,6 +322,5 @@ theorem memberGain_le_of_common_best [DecidableEq Pool] (actsOnce : N.ActsOnceWh
   nlinarith
 
 end Pooled
-
 
 end GameTheory.Protocol.InformationModel

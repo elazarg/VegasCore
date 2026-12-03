@@ -340,7 +340,6 @@ theorem assembled_keyed_value_bounds
       (2 * horizon + 2) n)
     (covers : bounds.CoversOutputValues) (coversInputs : bounds.CoversInputValues)
     (capacity : ∀ who, bindingEventCount setup.informationGraph who < bounds.candidateCount)
-    (slots_pos : 0 < bounds.candidateCount)
     (weights : ℕ → ∀ p, PMF (OnePacketPart setup timeouts leaks bounds (initialDistribution setup)
       horizon scheduler bounds.candidateCount p))
     (targetSequence : ℕ → (N).BehavioralAssessment)
@@ -409,7 +408,7 @@ theorem assembled_keyed_value_bounds
           error n := by
   let inputs := OnePacketBaseInputs.ofSetup setup timeouts leaks bounds horizon scheduler
           wellFormed priors
-    sequence sourceMixed covers coversInputs capacity slots_pos
+    sequence sourceMixed covers coversInputs capacity
   have sameScale : scale = inputs.scale := funext scaleEq
   subst scale
   let target := targetSequence
@@ -421,7 +420,7 @@ theorem assembled_keyed_value_bounds
   obtain ⟨score, scoreError, scoreLimit, scoreUnit, scoreNear⟩ :=
     keyed_failure_bounds_of_assembled setup timeouts leaks bounds horizon scheduler
       wellFormed priors sequence sourceMixed inputs.scale positive le_one
-      (fun _ => rfl) covers coversInputs capacity slots_pos
+      (fun _ => rfl) covers coversInputs capacity
       weights
       target assembled mixed bayes unforcedDrift unforcedLimit irregular
   let depth : ℝ := 2 * horizon + 1

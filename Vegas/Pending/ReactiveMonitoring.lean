@@ -30,13 +30,4 @@ def idleNetwork (timeouts : EventTimeouts graph)
     (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph)) :
     (NetworkPolicy timeouts) leaks := fun _ _ => PMF.pure .wait
 
-theorem idleNetwork_instruction (timeouts : EventTimeouts graph)
-    (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
-    (history : List ((reactiveApplication timeouts) leaks).EnvironmentEntry)
-    (view : ((reactiveApplication timeouts) leaks).EnvironmentView) :
-    (interactionInstruction timeouts) leaks ((idleNetwork timeouts) leaks) history view .wire =
-      PMF.pure .wait := by
-  simp [interactionInstruction, idleNetwork, NetworkChoice.command,
-    ReactiveApplication.atMostOnceCommand, PMF.pure_map]
-
 end Vegas.EventGraphRuntime

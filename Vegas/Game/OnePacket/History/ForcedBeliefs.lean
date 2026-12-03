@@ -59,12 +59,9 @@ negligible against the floor to the depth, this bound's factor vanishes
 **Honest beliefs.** With the uniform operational factorization of
 `Vegas.onePacketReachFactorization`, under which the observer's own mass is
 constant on a decision site (`Vegas.ownerRecall_eq_of_infoOf`), the native
-Bayes belief pushed forward along `project` is within an explicit bound of the
-intended Bayes belief at the same stage
-(`Vegas.ForcedBeliefInputs.sum_abs_projectedBelief_sub_le`). The bound vanishes,
-so the distance vanishes (`Vegas.tendsto_projectedBelief_sub`). The claims
-concern the other players' values only: the observer's own commitments are
-fixed by its information.
+Bayes beliefs pushed forward along `project` converge in distance to the
+corresponding intended Bayes beliefs (`Vegas.tendsto_projectedBelief_sub`).
+The observer's information fixes its own commitments.
 -/
 
 noncomputable section
@@ -393,64 +390,6 @@ theorem ForcedBeliefInputs.fiberMass_nonneg
   obtain ⟨point, _⟩ := sourceSite.2
   rw [← inputs.fiber point]
   exact sum_nonneg fun _ _ => operationalWeight_nonneg setup timeouts leaks (steps.mass_nonneg n) _
-
-open Classical in
-/-- **Honest beliefs at one stage.** At a decision site of `who` with recall
-`past`, under a Bayes consistent native assessment playing the stage-`n` profile
-and a Bayes consistent intended assessment at stage `n`, both at sites of
-positive mass, the native belief pushed forward along `project` is within
-`projectionErrorBound` of the factorization error, zero, and the irregular
-ratio of the intended belief, in `ℓ¹`. -/
-theorem ForcedBeliefInputs.sum_abs_projectedBelief_sub_le
-    [Fintype (setup.intendedModel.InformationHistory who sourceSite.1)]
-    (inputs : ForcedBeliefInputs setup timeouts leaks bounds horizon scheduler sequence profiles
-      steps site
-      sourceSite project scale floors depth slack n)
-    {past : List (application setup timeouts leaks).PlayerEntry}
-    {view : (application setup timeouts leaks).PlayerView} (decision : site.1 = some (past, view))
-    {target : (onePacketInformation setup timeouts leaks bounds horizon
-      scheduler).BehavioralAssessment}
-    {antichain : (onePacketInformation setup timeouts leaks bounds horizon
-      scheduler).DecisionInformationAntichain}
-    {sourceAntichain : setup.intendedModel.DecisionInformationAntichain}
-    (played : target.strategy = profiles n)
-    (bayes : BehavioralAssessment.IsBayesConsistent _ target antichain)
-    (sourceBayes : BehavioralAssessment.IsBayesConsistent _ (sequence n) sourceAntichain)
-    (positive : 0 < (onePacketInformation setup timeouts leaks bounds horizon
-      scheduler).informationMass
-      target.strategy who site)
-    (sourcePositive : 0 < setup.intendedModel.informationMass (sequence n).strategy who sourceSite)
-    (floorPos : 0 < floors n) (scaleNonneg : 0 ≤ scale n) (slackNonneg : 0 ≤ slack)
-    (factorSmall : (1 + steps.error n) ^ (2 * horizon + 1) - 1 < 1) :
-    ∑ point, |(((target.belief who site).map project) point).toReal -
-        ((sequence n).belief who sourceSite point).toReal| ≤
-      projectionErrorBound ((1 + steps.error n) ^ (2 * horizon + 1) - 1) 0
-        (Fintype.card ((onePacketInformation setup timeouts leaks bounds horizon
-            scheduler).InformationHistory who site.1) *
-          (slack * scale n / floors n ^ depth)) := by
-  have factorNonneg : 0 ≤ (1 + steps.error n) ^ (2 * horizon + 1) - 1 := by
-    have := one_le_pow₀ (n := 2 * horizon + 1)
-      (show (1 : ℝ) ≤ 1 + steps.error n by linarith [steps.error_nonneg n])
-    linarith
-  refine InformationModel.sum_abs_projectedBelief_sub_le bayes sourceBayes positive
-    sourcePositive project
-    (fun history => RegularTrace setup timeouts leaks bounds horizon scheduler (sequence n) who
-      history.1.trace)
-    (inputs.projectedOperational past)
-    (inputs.fiberMass * ownerMass setup timeouts leaks bounds horizon
-      scheduler (profiles n who) past /
-      inputs.sourceScale)
-    (inputs.projectedOperational_nonneg past)
-    (div_nonneg (mul_nonneg inputs.fiberMass_nonneg
-      (ownerMassFrom_nonneg setup timeouts leaks bounds horizon scheduler _ _ _))
-      inputs.sourceScale_pos.le)
-    factorNonneg factorSmall le_rfl (by norm_num) (fun history regular => ?_)
-    (fun point => ?_) ?_
-  · rw [played]
-    exact inputs.factor_close decision history regular
-  · rw [inputs.fiber_sum past point, sub_self, abs_zero, zero_mul]
-  · rw [played]
-    exact inputs.irregular_reach_le floorPos scaleNonneg slackNonneg
 
 end Stage
 

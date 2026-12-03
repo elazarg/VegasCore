@@ -3,8 +3,7 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import Vegas.Game.LastOwnedPhase
-public import Vegas.Game.RevealBlockJoint
-public import Vegas.Game.RevealBlockGraph
+public import Vegas.Game.RevealBlockRun
 public import Vegas.Game.SourceServiceCompletion
 public import Vegas.Game.RevealPhasing
 public import Vegas.Game.AsyncDeviationForeign
@@ -169,6 +168,30 @@ theorem runUntilHorizon_bounded {horizon : Nat}
   obtain ⟨used, enough, _, lengths⟩ := app.runUntil_runRounds scheduler players stop _
     execution final reached
   omega
+
+/-- A stopped run ending at a prefix is a completion boundary within the same horizon. -/
+theorem CompletionBoundary.of_stopped_block {start finish horizon : Nat}
+    {scheduler : (serviceApplication setup deps duration leaks).Scheduler}
+    {players : Player → (serviceApplication setup deps duration leaks).Policy}
+    {stop : (serviceApplication setup deps duration leaks).Execution → Prop} [DecidablePred stop]
+    {origin final : (serviceApplication setup deps duration leaks).Execution}
+    (shaped : BlockShaped (graph := serviceGraph setup deps) start finish)
+    (completed : ∀ current, BlockDone finish current.application.config → stop current)
+    (supported : origin ∈ ((serviceApplication setup deps duration leaks).roundsFrom
+      (serviceInitialDistribution setup deps) scheduler players
+        origin.environmentRecall.length).support)
+    (bounded : origin.environmentRecall.length ≤ horizon)
+    (inside : InBlock start finish origin.application.config)
+    (untouched : ∀ event : (serviceGraph setup deps).EventId, finish ≤ event.val →
+      Untouched setup leaks event origin)
+    (reached : final ∈ ((serviceApplication setup deps duration leaks).runUntilHorizon scheduler
+      players stop horizon origin).support)
+    (ordered : final.application.config.cut.IsPrefix finish) :
+    CompletionBoundary setup leaks scheduler players finish final ∧
+      final.environmentRecall.length ≤ horizon := by
+  obtain ⟨finalSupport, finalBound⟩ := runUntilHorizon_bounded supported bounded reached
+  exact ⟨⟨finalSupport, ordered, blockRun_untouched shaped scheduler players stop completed
+    (horizon - origin.environmentRecall.length) origin final inside untouched reached⟩, finalBound⟩
 
 /-- A later event completed silently stays so along graph paths. -/
 private theorem later_path {before after : (serviceGraph setup deps).Config}

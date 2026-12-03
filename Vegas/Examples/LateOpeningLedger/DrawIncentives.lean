@@ -4,7 +4,7 @@ module
 
 public import Interaction.ReactiveConditionalNash
 public import Vegas.Examples.LateOpeningLedger.LabelGuess
-public import Vegas.Examples.LateOpeningLedger.Protected
+public import Vegas.Examples.LateOpeningLedger.Forfeit
 public import GameTheoryExtensions.Analysis.Protocol.SequentialFromNash
 
 @[expose] public section

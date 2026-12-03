@@ -183,28 +183,6 @@ private theorem unilateral_run (coins : PMF Bool) (profile : BehavioralProfile p
     rw [fair, PMF.bind_map]
     rfl
 
-/-- A player who binds a fixed bit and opens it obtains that publication and
-remains active at every supported terminal, against every source opponent. -/
-theorem fixed_bit_publication (bit who : Bool) (profile : BehavioralProfile program)
-    (honest : profile who = sourceBitProfile (PMF.pure bit) (PMF.pure bit) who)
-    (s : Config Bool simpleExpr setup.program.terminalCtx)
-    (member : s ∈ (setup.run profile).support) :
-    who ∉ s.defaulted ∧
-      (if who then s.state.get .here else s.state.get (.there .here)) = .success bit := by
-  obtain ⟨other, run⟩ := unilateral_run _ profile who honest
-  rw [run] at member
-  obtain ⟨choice, _, tail⟩ := (PMF.mem_support_bind_iff ..).mp member
-  rw [PMF.pure_bind] at tail
-  let pair := ownAndOther who bit choice
-  obtain ⟨a, b, rfl, opened⟩ :=
-    publication_of_honest _ profile who honest pair.1 pair.2 (by cases who <;> rfl) s tail
-  exact (show ∀ (p v : Bool) (c : Binding) (a b : Bool), (if p then b else a) = true →
-    let pair := ownAndOther p v c
-    let final := publishedPair pair.1 pair.2 a b
-    p ∉ final.defaulted ∧
-      (if p then final.state.get .here else final.state.get (.there .here)) = .success v
-    by decide) who bit choice a b opened
-
 /-- Against every source opponent a fair opening always earns at least the losing
 successful payment, even on an individual terminal execution. -/
 theorem fair_bit_minimum (profile : BehavioralProfile program) (who : Bool)

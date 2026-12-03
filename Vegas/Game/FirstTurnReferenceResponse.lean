@@ -285,46 +285,6 @@ private theorem firstTurnOnePacketProfile_eq_honestChoice_at_first
   change action ∈ bounds.onePacketActions timeouts leaks who past view at offered
   simp only [Function.comp_def, responseChoice, dite_eq_left offered]
 
-/-- The first-turn Nash reference and a faithful one-packet assessment
-agree at a genuine first decision of an intended prefix whenever the
-reference player's own recall is consistent. -/
-theorem firstTurnOnePacketProfile_eq_at_realization
-    {intended : setup.intendedModel.BehavioralAssessment} {native : (model).BehavioralAssessment}
-    (fidelity : OnePacketAssessmentFidelity setup timeouts leaks bounds horizon scheduler
-      intended native)
-    (covered : bounds.CoversBindingValues) (coversInputs : bounds.CoversInputValues)
-    (capacity : ∀ player, bindingEventCount setup.informationGraph player < bounds.candidateCount)
-    (bound : setup.informationGraph.EventId → Nat) (turns : Nat)
-    {who : Player} (sourceSite : setup.intendedModel.InformationSite who)
-    (site : (model).InformationSite who)
-    (realization : SourceDecisionRealization setup timeouts leaks bounds horizon scheduler
-      sourceSite site)
-    {remaining : Nat} (current : (application setup timeouts leaks).Execution)
-    (trace : ((menu).protocol initial horizon scheduler).Trace
-      (some ⟨remaining, some who, current⟩))
-    (input : site.1 = some (current.logs who,
-      current.observe (application setup timeouts leaks) who))
-    (event : setup.informationGraph.EventId) (rank : Nat)
-    (ordered : current.application.config.cut.IsPrefix rank)
-    (point : ProtocolState setup.program)
-    (decoded : sourceServicePrefix? setup rank current.application.config = some point)
-    (intendedPoint : ProtocolState.Intended setup.program point)
-    (pending : pendingEvent setup timeouts leaks who site.1 = some event)
-    (fits : current.application.publicView.InclusionFitsDeadline timeouts bound event) :
-    let admission := CommitmentInterface.values setup.program
-    let source := normalizeDisclosureProfile setup.program (setup.decodeBehavioralProfile admission
-      (setup.intendedSourceProfile admission intended.strategy))
-    let timing := firstTurnTiming setup turns
-    (serviceTurnPolicy setup setup.informationDependencies timeouts.duration leaks bound turns
-      timing source who).Consistent (current.logs who) →
-    firstTurnOnePacketProfile (bounds := bounds) (horizon := horizon) (scheduler := scheduler)
-      bound turns intended.strategy who site.1 = native.strategy who site.1 := by
-  intro admission source timing consistent
-  rw [fidelity.strategy sourceSite site realization, input]
-  exact firstTurnOnePacketProfile_eq_honestChoice_at_first intended covered coversInputs capacity
-    bound turns current trace event rank ordered point decoded intendedPoint
-    (input ▸ realization.first) (input ▸ pending) fits consistent
-
 /-- At every supported prefix under one unilateral replacement, the other
 players' recalls still follow their first-turn policies. -/
 theorem firstTurnOnePacket_recall_consistent_of_unilateral_prefix

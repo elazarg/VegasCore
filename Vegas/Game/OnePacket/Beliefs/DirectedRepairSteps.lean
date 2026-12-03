@@ -104,20 +104,6 @@ theorem activate (frame : DirectedBindingFrame (timeouts := timeouts) memory own
       (repaired.sampledActivation (application setup timeouts leaks) actor selected) :=
   ⟨frame.toFrame.activate actor selected, frame.recalled⟩
 
-/-- Another player's response leaves the repairing owner's recall untouched. -/
-theorem foreign_response (frame : DirectedBindingFrame (timeouts := timeouts) memory owner original
-  repaired)
-    (actor : Player) (foreign : actor ≠ owner) (response : (application setup timeouts
-      leaks).Action) :
-    DirectedBindingFrame (timeouts := timeouts) memory owner
-      (original.respond (application setup timeouts leaks) actor response)
-      (repaired.respond (application setup timeouts leaks) actor response) := by
-  refine ⟨frame.toFrame.foreign_response actor foreign response, ?_⟩
-  rw [(application setup timeouts leaks).respond_recall_other original actor owner (Ne.symm
-    foreign),
-    (application setup timeouts leaks).respond_recall_other repaired actor owner (Ne.symm foreign)]
-  exact frame.recalled
-
 end DirectedBindingFrame
 
 end Vegas

@@ -98,7 +98,6 @@ abbrev payoffComponent
     (who : Player) : ℝ :=
   outcome.2 who
 
-
 /-- An intended history's full source configuration and fixed-exit payoff. -/
 def intendedReadoutExclusion (final : setup.intendedProtocol.History) :
     Option (Config Player L setup.program.terminalCtx) × (Player → ℝ) :=
@@ -216,35 +215,6 @@ theorem exclusionBase_eq_readout_of_readout
         exact defaulted
       · exact exclusionBase_of_not_defaulted setup timeouts parameter utility excludedPayoff
           leaks control who defaulted
-
-/-- A completed native graph freezes its base exit utility under arbitrary continuations. -/
-theorem sourceTerminal_exclusionBase_stable [Finite Player]
-    (menu : (application setup timeouts leaks).ResponseMenu)
-    (initial : PMF (application setup timeouts leaks).State) (horizon : Nat)
-    (scheduler : (application setup timeouts leaks).Scheduler)
-    (certificate : (menu.protocol initial horizon scheduler).WellFoundedHistories)
-    (players : ∀ who, (menu.information initial horizon scheduler).BehavioralPolicy who)
-    (start : (menu.protocol initial horizon scheduler).History)
-    (terminal : NativeSourceTerminal (timeouts := timeouts) (setup := setup) (leaks := leaks)
-      start.state) :
-    ∀ final ∈ ((menu.information initial horizon scheduler).runBehavioralTerminalFrom certificate
-        players start).support,
-      exclusionBase setup timeouts parameter utility excludedPayoff leaks final.state =
-        exclusionBase setup timeouts parameter utility excludedPayoff leaks start.state := by
-  cases current : start.state with
-  | none => simp only [NativeSourceTerminal, current] at terminal
-  | some control =>
-      simp only [NativeSourceTerminal, current] at terminal
-      have fixed := sourceTerminal_config_stable menu initial horizon scheduler certificate
-        players start control current terminal
-      intro final supported
-      obtain ⟨found, state, same⟩ := fixed final supported
-      have readout : sourceReadout setup timeouts leaks (some found) =
-          sourceReadout setup timeouts leaks (some control) := by
-        rw [sourceReadout, serviceSourceReadout_eq_decode, serviceSourceReadout_eq_decode, same]
-      rw [state]
-      funext who
-      simp only [exclusionBase, same, readout]
 
 /-- Submission normalization retains the configuration and its native exit utility. -/
 theorem exclusionBase_normalization (state : (application setup timeouts leaks).ProtocolState) :

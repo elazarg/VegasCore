@@ -36,12 +36,12 @@ is the canonical decision of the encoded source action at the owner's turn,
 silence where there is no turn or the action does not encode
 (`Vegas.honestResponse`).
 
-**Components.** At an information state of the one-packet game, a trembled
-component puts the square of the scale on the uniform law over the menu, and
-the rest on a mixture giving the scale to an alternative and the remainder to a
-main law (`Vegas.trembledChoice`). The prescribed component sends the
-as-if-honest response, with silence as the timing deviation
-(`Vegas.prescribedComponent`).
+**Components.** A slot-trembled law uses the cube of the scale for the uniform
+menu law. Of the remaining mass, it uses the square of the scale for the slot
+law. Of the rest, it uses the scale for the timing alternative and assigns the
+remaining mass to the main law (`Vegas.slotTrembledChoice`). The prescribed
+component uses the as-if-honest response as its main law and silence as its
+timing alternative (`Vegas.slotPrescribedComponent`).
 
 **Late-delivery key.** The pool key of a late-delivery decision is its owner,
 the operational part of its current view and of its recall (the contract's
@@ -258,30 +258,6 @@ def honestChoice (assessment : setup.intendedModel.BehavioralAssessment) (who : 
   | none => PMF.pure ⟨none, rfl⟩
   | some (past, view) => (honestResponse setup timeouts leaks assessment who past view).map
       (responseChoice setup timeouts leaks bounds initial horizon scheduler who (some (past, view)))
-
-/-- **A trembled component.** The square of the scale on the uniform law over
-the one-packet menu, and the rest on the mixture giving the scale to the
-alternative and the remainder to the main law. -/
-def trembledChoice (scale : ℝ) (nonnegative : 0 ≤ scale) (le_one : scale ≤ 1) (who : Player)
-    (info : (application setup timeouts leaks).Info)
-    (main alternative :
-      PMF ((onePacketModel setup timeouts leaks bounds initial horizon scheduler).Choice who
-        info)) :
-    PMF ((onePacketModel setup timeouts leaks bounds initial horizon scheduler).Choice who info) :=
-  mix (scale ^ 2) (sq_nonneg _) (pow_le_one₀ nonnegative le_one)
-    ((bounds.onePacketMenu timeouts leaks).uniformPolicy initial horizon scheduler who info)
-    (mix scale nonnegative le_one alternative main)
-
-/-- **The prescribed component.** Send the as-if-honest response; the timing
-deviation is silence. -/
-def prescribedComponent (assessment : setup.intendedModel.BehavioralAssessment) (scale : ℝ)
-    (nonnegative : 0 ≤ scale) (le_one : scale ≤ 1) (who : Player)
-    (info : (application setup timeouts leaks).Info) :
-    PMF ((onePacketModel setup timeouts leaks bounds initial horizon scheduler).Choice who info) :=
-  trembledChoice setup timeouts leaks bounds initial horizon scheduler scale nonnegative le_one who
-    info
-    (honestChoice setup timeouts leaks bounds initial horizon scheduler assessment who info)
-    (PMF.pure (silenceChoice setup timeouts leaks bounds initial horizon scheduler who info))
 
 end Components
 

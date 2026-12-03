@@ -123,18 +123,6 @@ theorem Ready.after_complete {cut : Cut order}
   · simp [complete, different, otherReady.1]
   · exact otherReady.2.trans (Finset.subset_insert event cut.completed)
 
-/-- Completing two distinct ready events commutes. -/
-theorem complete_comm {cut : Cut order} {left right : Fin order.eventCount}
-    (leftReady : cut.Ready left) (rightReady : cut.Ready right)
-    (different : left ≠ right) :
-    (cut.complete left leftReady).complete right
-        (rightReady.after_complete leftReady different.symm) =
-      (cut.complete right rightReady).complete left
-        (leftReady.after_complete rightReady different) := by
-  apply Cut.ext
-  simp only [completed_complete]
-  exact Finset.insert_comm right left cut.completed
-
 /-- Every unfinished event has some ready event no later in the fixed numeric
 topological rank. -/
 theorem exists_ready_le_of_unfinished (cut : Cut order)

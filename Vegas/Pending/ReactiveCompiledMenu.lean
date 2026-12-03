@@ -34,7 +34,6 @@ open Interaction EventGraph GameTheory.Math.Probability
 variable {Player : Type} [DecidableEq Player]
   {L : IExpr} [IExpr.ResultTypes L] {graph : Vegas.EventGraph Player L}
 
-
 namespace MessageBounds
 
 variable (bounds : MessageBounds graph)
@@ -98,60 +97,6 @@ def decisionActions (who : Player)
               (serviceDecision timeouts) leaks who past view event
                 (cast (congrArg EventField.Action outputEq.symm) disclose)
       else {⟨none⟩}
-
-omit [Fintype Player] in
-/-- Omission or withholding gives silence at every strategic opportunity. -/
-theorem silence_decisionActions (who : Player)
-    (past : List ((reactiveApplication timeouts) leaks).PlayerEntry)
-    (view : ((reactiveApplication timeouts) leaks).PlayerView) :
-    (⟨none⟩ : ((reactiveApplication timeouts) leaks).Action) ∈
-      bounds.decisionActions timeouts leaks who past view := by
-  classical
-  unfold decisionActions
-  split
-  · exact Finset.mem_singleton_self _
-  · split
-    · cases kind : nodeView graph _ with
-      | sample => exact Finset.mem_singleton_self _
-      | bind owner payload outputEq codeEq =>
-          refine Finset.mem_image.mpr ⟨none, ?_, ?_⟩
-          · simp [bindingChoices]
-          · simp [serviceDecision, reactiveDecision, kind,
-              ReactiveApplication.SubmissionNormalization.action]
-      | resolve owner payload binding checks outputEq codeEq =>
-          refine Finset.mem_image.mpr ⟨false, Finset.mem_univ _, ?_⟩
-          simp [serviceDecision, reactiveDecision, kind, reactiveResolutionPacket,
-            ReactiveApplication.SubmissionNormalization.action]
-    · exact Finset.mem_singleton_self _
-
-open Classical in
-/-- Ordinary opportunities permit waiting. A
-fresh source decision is available only before its event has been submitted. -/
-def compiledActions (who : Player)
-    (past : List ((reactiveApplication timeouts) leaks).PlayerEntry)
-    (view : ((reactiveApplication timeouts) leaks).PlayerView) :
-    Finset ((reactiveApplication timeouts) leaks).Action :=
-  (bounds.decisionActions timeouts leaks who past view).filter
-    (fun response => (firstSubmission timeouts) leaks past response) ∩
-      (bounds.menu timeouts leaks).actions who past view
-
-theorem silence_compiled (who : Player)
-    (past : List ((reactiveApplication timeouts) leaks).PlayerEntry)
-    (view : ((reactiveApplication timeouts) leaks).PlayerView) :
-    (⟨none⟩ : ((reactiveApplication timeouts) leaks).Action) ∈
-      bounds.compiledActions timeouts leaks who past view := by
-  classical
-  apply Finset.mem_inter.mpr
-  refine ⟨Finset.mem_filter.mpr
-    ⟨bounds.silence_decisionActions timeouts leaks who past view, rfl⟩, ?_⟩
-  rw [bounds.menu_mem]
-  exact ⟨trivial, rfl⟩
-
-theorem compiledActions_nonempty (who : Player)
-    (past : List ((reactiveApplication timeouts) leaks).PlayerEntry)
-    (view : ((reactiveApplication timeouts) leaks).PlayerView) :
-    (bounds.compiledActions timeouts leaks who past view).Nonempty :=
-  ⟨⟨none⟩, bounds.silence_compiled timeouts leaks who past view⟩
 
 theorem binding_normalized_available (who : Player)
     (past : List ((reactiveApplication timeouts) leaks).PlayerEntry)

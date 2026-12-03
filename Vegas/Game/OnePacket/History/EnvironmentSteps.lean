@@ -219,7 +219,6 @@ theorem expire_completion_actor (state next : EventGraphRuntime.State setup.info
                 activated due, PMF.mem_support_pure_iff] at changed
               exact changed
 
-
 /-- The native operation includes its deterministic automatic tail. -/
 theorem applicationStep_mass (state next : EventGraphRuntime.State setup.informationGraph)
     (command : EnvironmentCommand setup.informationGraph)
@@ -328,7 +327,6 @@ theorem applicationStep_mass (state next : EventGraphRuntime.State setup.informa
       · apply pureCase state (environmentStep_executeSample_of_not_ready timeouts state event ready)
         exact completionMass_of_automatic_path state.drain_trace
 
-
 private theorem include_primary
     (execution : (application setup timeouts leaks).Execution) (id : MessageId Player) :
     (execution.includePending (application setup timeouts leaks) id).application.config =
@@ -362,27 +360,6 @@ private theorem include_primary
           simp only [ReactiveApplication.Execution.includePending, MessageNetwork.includePending,
             found, accepted, Option.getD_some]
           rw [drained]
-
-/-- An included packet whose complete endpoint is one graph step has an owned primary event. -/
-theorem include_completion_actor (execution : (application setup timeouts leaks).Execution)
-    (id : MessageId Player) {event : setup.informationGraph.EventId}
-    {ready : execution.application.config.cut.Ready event} {action : setup.informationGraph.Action
-      event}
-    (member : (execution.includePending (application setup timeouts leaks) id).application.config ∈
-      (execution.application.config.step event ready action).support) :
-    ∃ actor, setup.informationGraph.actor? event = some actor := by
-  rcases include_primary execution id with same | ⟨primary, primaryReady, chosen, native, owner,
-      moved, acting, drained⟩
-  · exact (config_ne_of_step member same).elim
-  · have completed : primary ∈ native.config.cut.completed := by
-      rw [execution.application.config.step_cut primary primaryReady chosen native.config moved]
-      exact Finset.mem_insert_self _ _
-    have finalDone := EventGraph.Config.Step.path_completed_mono native.drain_graph_steps completed
-    rw [← drained, execution.application.config.step_cut event ready action _ member] at finalDone
-    rcases Finset.mem_insert.mp finalDone with same | old
-    · subst primary
-      exact ⟨owner, acting⟩
-    · exact (primaryReady.1 old).elim
 
 private theorem include_completionMass
     (execution : (application setup timeouts leaks).Execution) (id : MessageId Player) :

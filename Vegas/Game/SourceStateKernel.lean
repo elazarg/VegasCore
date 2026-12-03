@@ -23,15 +23,6 @@ namespace Setup
 variable (setup : Setup (Player := Player) (L := L))
   (admission : CommitmentInterface setup.program)
 
-/-- The actual initial protocol step samples setup once, irrespective of the
-strategic profile. Correlations in the setup law are retained. -/
-theorem behavioralStateStep_none
-    (profile : Profile (setup.informationModel admission).behavioralSignature) :
-    setup.behavioralStateStep admission profile none =
-      setup.initialDistribution.map (fun initial =>
-        some (ProtocolState.entry setup.program (Config.initial initial))) := by
-  simp [behavioralStateStep, protocolStep, PMF.bind_const]
-
 /-- Encoding the syntactic policies gives exactly their action-marginal
 kernel after setup, with only the existing `some` state embedding. -/
 theorem behavioralStateStep_encoded_some

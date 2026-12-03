@@ -51,14 +51,4 @@ theorem ledgerPolicy_ignoresLeakedFields (policy : app.Policy) :
   simp only [ledgerPolicy, List.map_map, Function.comp_def,
     PlayerEntry.ledgerOnly_idempotent, PlayerView.ledgerOnly_idempotent]
 
-/-- Equal retained recall and views give equal action laws. -/
-theorem ledgerPolicy_congr (policy : app.Policy)
-    (firstPast secondPast : List app.PlayerEntry) (firstView secondView : app.PlayerView)
-    (past : firstPast.map (PlayerEntry.ledgerOnly app) =
-      secondPast.map (PlayerEntry.ledgerOnly app))
-    (view : firstView.ledgerOnly app = secondView.ledgerOnly app) :
-    app.ledgerPolicy policy firstPast firstView =
-      app.ledgerPolicy policy secondPast secondView := by
-  simp only [ledgerPolicy, past, view]
-
 end Interaction.ReactiveApplication

@@ -108,19 +108,17 @@ private theorem nativeBindingContinuation_finish
   have remainingEq : ∀ seed ∈ prior.support,
       horizon - (execution seed).environmentRecall.length = budget seed - used seed := by
     intro seed member
-    obtain ⟨raw⟩ := trace seed member
-    have initialBudget := app.raw_trace_horizon (serviceInitialDistribution setup deps) horizon
-      scheduler raw
-    have length := app.runRounds_environmentRecall_length scheduler (players seed) (used seed)
-      (anchor seed) (execution seed) (supported seed member)
-    dsimp only at initialBudget
-    omega
+    exact (bindingBoundary_horizon (trace seed member) (counted seed member)
+      (supported seed member)).2
+  have currentBound : ∀ seed ∈ prior.support,
+      (execution seed).environmentRecall.length ≤ horizon := by
+    intro seed member
+    exact (bindingBoundary_horizon (trace seed member) (counted seed member)
+      (supported seed member)).1
   have endpoint : ∀ seed ∈ prior.support, ∀ final ∈ (phase seed).support,
-      final.application.config.defaulted = ∅ ∧ final.application.config.cut.IsPrefix finish ∧
-      runKey final.application.config = runKey (G.fromSequentialConfig (ghost seed)) ∧
-      ∃ extra, used seed + extra ≤ budget seed ∧
-        final ∈ (app.runRounds scheduler (players seed) (used seed + extra)
-          (anchor seed)).support := by
+      CompletionBoundary setup leaks scheduler (players seed) finish final ∧
+      final.environmentRecall.length ≤ horizon ∧
+      runKey final.application.config = runKey (G.fromSequentialConfig (ghost seed)) := by
     intro seed member final reached
     let R := effectiveOpening (G.prefixProfile (members seed))
     have follows (owner : Player) (different : owner ≠ focal) :
@@ -186,7 +184,7 @@ private theorem nativeBindingContinuation_finish
     have reached' : final ∈ (app.runUntil scheduler (players seed) stop
         (budget seed - used seed) (execution seed)).support := by
       simpa only [phase, ReactiveApplication.runUntilHorizon, remainingEq seed member] using reached
-    obtain ⟨finalClear, ordered, key, extra, enough, countedFinal⟩ := fixedBinding_block_key
+    obtain ⟨_finalClear, ordered, key, _extra, _enough, _countedFinal⟩ := fixedBinding_block_key
       scheduler bound relaxed.actorSerial contract timely R (fun owner => owner ≠ focal)
       (players seed) follows (anchor seed) raw
       (fun owner different => (discipline seed member owner different).1)
@@ -199,18 +197,11 @@ private theorem nativeBindingContinuation_finish
       (fun _owner _different event first _last _owned => untouched seed member event first)
       (execution seed) (counted seed member) (supported seed member) (clear seed member)
       (inside seed member) focalComplete focalMatched final reached'
-    exact ⟨finalClear, ordered, key.trans (ghostKey seed member), extra, enough, countedFinal⟩
-  have currentBound : ∀ seed ∈ prior.support,
-      (execution seed).environmentRecall.length ≤ horizon := by
-    intro seed member
-    obtain ⟨raw⟩ := trace seed member
-    have budgetEq := app.raw_trace_horizon (serviceInitialDistribution setup deps) horizon
-      scheduler raw
-    have length := app.runRounds_environmentRecall_length scheduler (players seed) (used seed)
-      (anchor seed) (execution seed) (supported seed member)
-    have enough := counted seed member
-    dsimp only at budgetEq
-    omega
+    obtain ⟨finalBoundary, finalBound⟩ := CompletionBoundary.of_stopped_block
+      (bindingInterval_shaped relaxed start finish bindings barrier) (fun _ done => done)
+      (currentSupport seed member) (currentBound seed member) (inside seed member)
+      (currentUntouched seed member) reached ordered
+    exact ⟨finalBoundary, finalBound, key.trans (ghostKey seed member)⟩
   have canonical : ∀ seed ∈ prior.support, ∀ owner, owner ≠ focal →
       OwnSubmissionsAtTurn (serviceTimeouts setup deps duration) leaks (execution seed) owner ∧
         CanonicalSlotsUsed (serviceTimeouts setup deps duration) leaks (execution seed) owner := by
@@ -294,39 +285,10 @@ private theorem nativeBindingContinuation_finish
     simpa only [staged, PMF.map_bind, PMF.map_comp, PMF.pure_bind, PMF.pure_map,
       PMF.bind_pure, Function.comp_def] using joint
   have stagedSupport (entry : Seed × app.Execution) (member : entry ∈ staged.support) :
-      entry.1 ∈ prior.support ∧ entry.2 ∈ (phase entry.1).support := by
-    obtain ⟨seed, selected, present⟩ := (PMF.mem_support_bind_iff _ _ _).mp member
-    obtain ⟨final, reached, same⟩ := (PMF.mem_support_map_iff _ _ _).mp present
-    cases same
-    exact ⟨selected, reached⟩
-  have boundary : ∀ entry ∈ staged.support,
-      CompletionBoundary setup leaks scheduler (players entry.1) finish entry.2 := by
-    intro entry member
-    obtain ⟨selected, reached⟩ := stagedSupport entry member
-    obtain ⟨_clearFinal, ordered, _key, _extra, _enough, _countedFinal⟩ :=
-      endpoint entry.1 selected entry.2 reached
-    refine ⟨?_, ordered, ?_⟩
-    · exact app.roundsFrom_runUntil scheduler (players entry.1)
-        (serviceInitialDistribution setup deps)
-        stop (horizon - (execution entry.1).environmentRecall.length) (execution entry.1) entry.2
-        (currentSupport entry.1 selected) reached
-    · exact blockRun_untouched
-        (bindingInterval_shaped relaxed start finish bindings barrier) scheduler (players entry.1)
-        stop (fun _ done => done)
-        (horizon - (execution entry.1).environmentRecall.length) (execution entry.1) entry.2
-        (inside entry.1 selected) (currentUntouched entry.1 selected) reached
-  have finalBound : ∀ entry ∈ staged.support, entry.2.environmentRecall.length ≤ horizon := by
-    intro entry member
-    obtain ⟨selected, reached⟩ := stagedSupport entry member
-    obtain ⟨_finalClear, _ordered, _key, extra, enough, countedFinal⟩ :=
-      endpoint entry.1 selected entry.2 reached
-    obtain ⟨raw⟩ := trace entry.1 selected
-    have budgetEq := app.raw_trace_horizon (serviceInitialDistribution setup deps) horizon
-      scheduler raw
-    have length := app.runRounds_environmentRecall_length scheduler (players entry.1)
-      (used entry.1 + extra) (anchor entry.1) entry.2 countedFinal
-    dsimp only at budgetEq
-    omega
+      entry.1 ∈ prior.support ∧ entry.2 ∈ (phase entry.1).support :=
+    (mem_support_bindPairLaw prior phase entry).mp member
+  have finalFacts (entry : Seed × app.Execution) (member : entry ∈ staged.support) :=
+    endpoint entry.1 (stagedSupport entry member).1 entry.2 (stagedSupport entry member).2
   obtain ⟨policy, compare⟩ := outer covered staged (fun entry => source entry.1)
     (fun entry => ghost entry.1)
     (fun entry member => revelations entry.1 (stagedSupport entry member).1)
@@ -337,9 +299,9 @@ private theorem nativeBindingContinuation_finish
     (fun entry => members entry.1)
     (fun entry member => submits entry.1 (stagedSupport entry member).1)
     (fun entry member => future entry.1 (stagedSupport entry member).1)
-    (fun entry => entry.2) boundary finalBound
-    (fun entry member => (endpoint entry.1 (stagedSupport entry member).1 entry.2
-      (stagedSupport entry member).2).2.2.1) nextNoise nextFactor
+    (fun entry => entry.2) (fun entry member => (finalFacts entry member).1)
+    (fun entry member => (finalFacts entry member).2.1)
+    (fun entry member => (finalFacts entry member).2.2) nextNoise nextFactor
   refine ⟨policy, ?_⟩
   have nativeDistribution : (staged.bind fun entry => app.runToHorizon scheduler (players entry.1)
       horizon entry.2) = prior.bind fun seed =>

@@ -82,27 +82,6 @@ theorem acceptedLottery_physical (bit : Bool) (label : Fin 3) (slot : Fin 2) (se
   rw [handle_late_opening]
   rfl
 
-theorem acceptedLottery_receipt (bit : Bool) (label : Fin 3) (slot : Fin 2) (seen : Bool) :
-    ((alice, 0), true) ∈ (acceptedLottery bit label slot seen).receipts := by
-  change ((alice, 0), true) ∈ ((beforeLottery bit label slot seen).includePending app
-    (alice, 0)).receipts
-  unfold ReactiveApplication.Execution.includePending
-  rw [MessageNetwork.includePending, beforeLottery_lookup]
-  change ((alice, 0), true) ∈ (beforeLottery bit label slot seen).receipts ++
-    [((alice, 0), (app.handle (beforeLottery bit label slot seen).application
-      (openingMessage bit)).isSome)]
-  rw [handle_late_opening]
-  exact List.mem_append_right _ (List.mem_singleton_self _)
-
-theorem acceptedLottery_pending (bit : Bool) (label : Fin 3) (slot : Fin 2) (seen : Bool) :
-    (acceptedLottery bit label slot seen).network.pending = [] := by
-  change ((beforeLottery bit label slot seen).includePending app (alice, 0)).network.pending = _
-  unfold ReactiveApplication.Execution.includePending
-  rw [MessageNetwork.includePending, beforeLottery_lookup]
-  change MessagePool.removeFirst (alice, 0) (beforeLottery bit label slot seen).network.pending = []
-  rw [beforeLottery_pending]
-  rfl
-
 theorem lottery_round (q : Chance)
     (bit : Bool) (label : Fin 3) (slot : Fin 2) (seen : Bool) :
     app.round (scheduler q) (latePlayers bit slot)
@@ -129,6 +108,5 @@ theorem openedPhysical_done (bit : Bool) (label : Fin 3) :
 theorem openedPhysical_bit (bit : Bool) (label : Fin 3) :
     (openedPhysical bit label).config.store (.inr aliceEvent) = some (.success bit) := by
   rfl
-
 
 end Vegas.Examples.LateOpeningLedger

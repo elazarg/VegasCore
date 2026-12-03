@@ -66,44 +66,13 @@ structure SealResult where
   accepted : Bool
   state : IdealCommitments Principal Slot Value
 
-/-- Privately register the first and only value at an authenticated
-owner-scoped slot. Later registrations are rejected without changing it. -/
-def sealValue (state : IdealCommitments Principal Slot Value)
-    [DecidableEq Principal] [DecidableEq Slot]
-    (owner : Principal) (slot : Slot) (value : Value) :
-    SealResult (Principal := Principal) (Slot := Slot) (Value := Value) :=
-  match state.table owner slot with
-  | some _ => ⟨false, state⟩
-  | none =>
-      ⟨true, { table := fun otherOwner otherSlot =>
-        if otherOwner = owner ∧ otherSlot = slot then some value
-        else state.table otherOwner otherSlot }⟩
-
 /-- A public opening message carries its claimed value. -/
 structure Opening where
   handle : CommitmentHandle Principal Slot
   claimed : Value
 
-/-- The ideal service's private-table check for a claimed opening. It does not
-authenticate a sender and must only be invoked after an application has checked
-the opening message's sender and expected owner/slot. Exposing this Boolean as
-an unrestricted pre-opening query oracle would violate the intended hiding. -/
-def verify (state : IdealCommitments Principal Slot Value)
-    [DecidableEq Value]
-    (opening : Opening (Principal := Principal) (Slot := Slot) (Value := Value)) : Bool :=
-  state.lookup opening.handle == some opening.claimed
-
 @[simp] theorem lookup_empty (handle : CommitmentHandle Principal Slot) :
     (empty : IdealCommitments Principal Slot Value).lookup handle = none := rfl
-
-/-- A claim is accepted exactly when that claimed value is stored at its
-owner-scoped handle. -/
-theorem verify_eq_true_iff (state : IdealCommitments Principal Slot Value)
-    [DecidableEq Value]
-    (opening : Opening (Principal := Principal) (Slot := Slot) (Value := Value)) :
-    state.verify opening = true ↔
-      state.lookup opening.handle = some opening.claimed := by
-  simp [verify]
 
 end IdealCommitments
 

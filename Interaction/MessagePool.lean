@@ -90,24 +90,10 @@ def deliver (state : MessagePool Principal Payload) (observer : Principal)
           if who = observer then state.inbox observer ++ [message] else state.inbox who }⟩
   | none => Result.invalid state
 
-def includePending (state : MessagePool Principal Payload) (id : MessageId Principal) :
-    Result Principal Payload :=
-  match state.lookup id with
-  | some message =>
-      ⟨some message, {
-        state with
-        pending := removeFirst id state.pending
-        ledger := state.ledger ++ [message] }⟩
-  | none => Result.invalid state
-
 structure View (Principal : Type uPrincipal) (Payload : Type uPayload) where
   inbox : List (Message Principal Payload)
   ledger : List (Message Principal Payload)
   sent : List (Message Principal Payload)
-
-def observe (state : MessagePool Principal Payload) (who : Principal) :
-    View Principal Payload :=
-  ⟨state.inbox who, state.ledger, state.sent who⟩
 
 theorem removeFirst_length_of_find (id : MessageId Principal)
     (messages : List (Message Principal Payload)) (message : Message Principal Payload)

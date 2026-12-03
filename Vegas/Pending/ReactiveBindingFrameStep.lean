@@ -25,15 +25,6 @@ variable {Player : Type}
 
 namespace BindingShadow
 
-theorem OwnBindings.input_value_none {memory : BindingShadow graph} {owner : Player}
-    (onlyBindings : memory.OwnBindings owner) (input : graph.InputId) :
-    memory.values (.inl input) = none := by
-  cases stored : memory.values (.inl input) with
-  | none => rfl
-  | some value =>
-      obtain ⟨event, payload, impossible, _⟩ := onlyBindings.1 (.inl input)
-        (by simp only [stored]; rfl)
-      cases impossible
 end BindingShadow
 
 variable [DecidableEq Player]
@@ -44,47 +35,6 @@ variable {timeouts : EventTimeouts graph}
   {leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph)}
   {memory : BindingMemory timeouts leaks} {owner : Player}
   {original repaired : ((reactiveApplication timeouts) leaks).Execution}
-
-/-- The frame preserves all persistent setup values jointly, including private
-parameters correlated across players. Repairs only replace fresh binding
-outputs; they never rewrite the initialized environment. -/
-theorem inputs (frame : Frame timeouts leaks memory owner original repaired)
-    (onlyBindings : memory.shadow.OwnBindings owner) :
-    original.application.config.inputs = repaired.application.config.inputs := by
-  funext input
-  have seen (observer : Player) (visible : graph.fieldVisibleTo observer (.inl input)) :
-      original.application.config.inputs input = repaired.application.config.inputs input := by
-    apply Option.some.inj
-    by_cases own : observer = owner
-    · subst observer
-      have stored := congrFun (congrArg
-        (fun view : ((reactiveApplication timeouts) leaks).PlayerView =>
-          view.application.observation.store) frame.observed) (.inl input)
-      change memory.shadow.store (graph.playerObserve owner repaired.application.config).store
-          (.inl input) = (graph.playerObserve owner original.application.config).store
-            (.inl input) at stored
-      simpa only [BindingShadow.store, playerObserve, playerStore_of_visible, visible,
-        Config.store_input, Option.map_some, onlyBindings.input_value_none,
-        Option.getD_none] using stored.symm
-    · have stored := congrFun (congrArg
-        (fun view : PlayerView graph => view.observation.store) (frame.views observer own))
-          (.inl input)
-      simpa only [State.playerView, playerObserve, playerStore_of_visible, visible,
-        Config.store_input] using stored
-  have observes : ∃ observer, graph.fieldVisibleTo observer (.inl input) := by
-    cases layout : graph.inputLayout input with
-    | publicData payload | publication payload =>
-        refine ⟨owner, ?_⟩
-        change (graph.inputLayout input).VisibleTo owner
-        rw [layout]
-        trivial
-    | privateInput observer payload | binding observer payload =>
-        refine ⟨observer, ?_⟩
-        change (graph.inputLayout input).VisibleTo observer
-        rw [layout]
-        rfl
-  obtain ⟨observer, visible⟩ := observes
-  exact seen observer visible
 
 theorem advanceClock (frame : Frame timeouts leaks memory owner original repaired) :
     let app := (reactiveApplication timeouts) leaks

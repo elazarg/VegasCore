@@ -49,36 +49,4 @@ theorem PendingOrPublished.includePending (valid : network.PendingOrPublished)
     simp only [MessageNetwork.includePending, found]
     exact List.mem_append_right _ (List.mem_singleton.mpr rfl)
 
-def unpublished (network : MessageNetwork Principal Payload)
-    (eligible : Message Principal Payload → Bool) (packet : Message Principal Payload) : Bool :=
-  eligible packet && !(network.ledger.any fun prior => prior.id = packet.id)
-
-/-- Rejected calls count as publications too. -/
-def PublishedOnce (network : MessageNetwork Principal Payload) : Prop :=
-  (network.ledger.map Message.id).Nodup
-
-omit [DecidableEq Principal] in
-theorem PublishedOnce.empty :
-    (MessageNetwork.empty : MessageNetwork Principal Payload).PublishedOnce := by
-  simp [PublishedOnce, MessageNetwork.empty]
-
-theorem PublishedOnce.submit (valid : network.PublishedOnce)
-    (who : Principal) (payload : Payload) : (network.submit who payload).2.PublishedOnce :=
-  valid
-
-theorem PublishedOnce.learn (valid : network.PublishedOnce)
-    (who : Principal) (selected : Finset (MessageId Principal)) :
-    (network.learn who selected).PublishedOnce := valid
-
-theorem PublishedOnce.includePending (valid : network.PublishedOnce)
-    (id : MessageId Principal) (fresh : id ∉ network.ledger.map Message.id) :
-    (network.includePending id).2.PublishedOnce := by
-  cases found : network.lookup id with
-  | none => simpa [MessageNetwork.includePending, found] using valid
-  | some packet =>
-      have same : packet.id = id := by
-        simpa using (List.find?_eq_some_iff_append.mp found).1
-      simpa [PublishedOnce, MessageNetwork.includePending, found, List.map_append,
-        List.nodup_append, same] using And.intro valid fresh
-
 end Interaction.MessageNetwork

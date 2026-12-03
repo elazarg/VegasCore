@@ -67,55 +67,6 @@ def protocolState : {Γ : SourceCtx Player L} → {O : Finset VarId} →
   | _, _, .commit _ _ _ _ next => Sum.map swap.config (protocolState next)
   | _, _, .reveal _ _ _ _ _ _ next => Sum.map swap.config (protocolState next)
 
-omit [IExpr.ResultTypes L] [DecidableEq Player] in
-theorem state_involutive {Γ : SourceCtx Player L} :
-    Function.Involutive (swap.state (Γ := Γ)) := by
-  intro cells
-  funext name kind source
-  exact swap.cell_involutive name kind _
-
-omit [IExpr.ResultTypes L] [DecidableEq Player] in
-theorem action_involutive : Function.Involutive swap.action := by
-  intro original
-  cases original with
-  | commit owner name payload choice =>
-      cases choice with
-      | none => rfl
-      | some value =>
-          simp only [action, Option.map_some,
-            swap.cell_involutive name (.commitment owner payload) value]
-  | reveal => rfl
-
-omit [IExpr.ResultTypes L] [DecidableEq Player] in
-theorem history_involutive : Function.Involutive swap.history := by
-  intro actions
-  funext who
-  simp only [history, List.map_map]
-  conv_rhs => rw [← List.map_id (actions who)]
-  exact List.map_congr_left fun original _ => swap.action_involutive original
-
-omit [IExpr.ResultTypes L] [DecidableEq Player] in
-theorem config_involutive {Γ : SourceCtx Player L} :
-    Function.Involutive (swap.config (Γ := Γ)) := by
-  rintro ⟨cells, registry, revelations, actions, defaults⟩
-  simp only [config, swap.state_involutive cells, swap.history_involutive actions]
-
-theorem protocolState_involutive : {Γ : SourceCtx Player L} → {O : Finset VarId} →
-    (program : SourceProgram Player L Γ O) → Function.Involutive (swap.protocolState program)
-  | _, _, .ret _ => swap.config_involutive
-  | _, _, .sample _ _ _ next => by
-      rintro (current | rest)
-      · exact congrArg Sum.inl (swap.config_involutive current)
-      · exact congrArg Sum.inr (protocolState_involutive next rest)
-  | _, _, .commit _ _ _ _ next => by
-      rintro (current | rest)
-      · exact congrArg Sum.inl (swap.config_involutive current)
-      · exact congrArg Sum.inr (protocolState_involutive next rest)
-  | _, _, .reveal _ _ _ _ _ _ next => by
-      rintro (current | rest)
-      · exact congrArg Sum.inl (swap.config_involutive current)
-      · exact congrArg Sum.inr (protocolState_involutive next rest)
-
 @[simp] theorem protocolState_entry {Γ : SourceCtx Player L} {O : Finset VarId}
     (program : SourceProgram Player L Γ O) (current : Config Player L Γ) :
     swap.protocolState program (ProtocolState.entry program current) =

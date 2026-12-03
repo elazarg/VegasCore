@@ -16,10 +16,8 @@ public import Vegas.Game.OnePacket.History.EventFailure
 
 /-! # The successful part of a late delivery
 
-**Pending steps.** While the event of rank `rank` is pending, every control
-step keeps the completed prefix and the recorded views below the event, or
-completes the event at scheduler control, with the recorded views unchanged
-(`Vegas.pendingTransition`).
+While the event at the given rank remains incomplete, the pending-state
+invariant records the completed prefix (`Vegas.pendingAt_serviceInvariant`).
 
 The public completion order determines a site's rank, and the pending event
 determines its freshness. At its first completion stop, every supported native
@@ -46,76 +44,6 @@ variable (setup timeouts leaks) in
 beyond it. -/
 def PendingAt (rank : Nat) (execution : (application setup timeouts leaks).Execution) : Prop :=
   execution.application.config.cut.IsPrefix rank ∧ ReadySeen setup leaks rank execution
-
-/-- **Pending steps.** From a state pending at `rank`, every transition keeps it
-pending at `rank`, or completes the event of rank `rank` at scheduler control
-with the recorded views still seeing nothing beyond `rank`. -/
-theorem pendingTransition {initial : PMF (application setup timeouts leaks).State} {horizon : Nat}
-    {scheduler : (application setup timeouts leaks).Scheduler} {rank remaining : Nat}
-    {actor : Option Player} {execution : (application setup timeouts leaks).Execution}
-    (pending : PendingAt setup timeouts leaks rank execution)
-    (joint : Player → Option (application setup timeouts leaks).Action)
-    {after : (application setup timeouts leaks).ProtocolState}
-    (reached : after ∈ ((application setup timeouts leaks).transition initial horizon scheduler
-      (some ⟨remaining, actor, execution⟩) joint).support) :
-    ∃ control : (application setup timeouts leaks).Control, after = some control ∧
-      (PendingAt setup timeouts leaks rank control.execution ∨
-        (control.actor = none ∧ ReadySeen setup leaks rank control.execution ∧
-          ∃ actualRank, rank < actualRank ∧
-            control.execution.application.config.cut.IsPrefix actualRank)) := by
-  let app := application setup timeouts leaks
-  obtain ⟨ordered, seen⟩ := pending
-  cases actor with
-  | some who =>
-      change after ∈ (PMF.pure _).support at reached
-      rw [PMF.mem_support_pure_iff] at reached
-      subst reached
-      refine ⟨_, rfl, Or.inl ⟨?_, ?_⟩⟩
-      · change (execution.respond app who ((joint who).getD ⟨none⟩)).application.config.cut.IsPrefix
-          rank
-        rw [((reactive_respond_application timeouts) leaks execution who _).1]
-        exact ordered
-      · intro observer entry member event readyView
-        rcases app.respond_entry_origin execution who observer _ entry member with
-          prior | ⟨_, fresh⟩
-        · exact seen observer entry prior event readyView
-        · rw [fresh] at readyView
-          change execution.application.publicView.EventReady event at readyView
-          exact ((ready_iff_rank setup _ rank ordered event).mp
-            ((State.publicView_eventReady _ event).mp readyView)).le
-  | none =>
-      cases remaining with
-      | zero =>
-          change after ∈ (PMF.pure _).support at reached
-          rw [PMF.mem_support_pure_iff] at reached
-          subst reached
-          exact ⟨_, rfl, Or.inl ⟨ordered, seen⟩⟩
-      | succ remaining =>
-          obtain ⟨command, _, moved⟩ := Set.mem_iUnion₂.mp (PMF.support_bind .. ▸ reached)
-          obtain ⟨next, stepped, rfl⟩ := PMF.support_map .. ▸ moved
-          have recallEq := app.environmentStep_recall execution next command stepped
-          have nextSeen : ReadySeen setup leaks rank next := by
-            intro observer entry member
-            rw [recallEq] at member
-            exact seen observer entry member
-          refine ⟨_, rfl, ?_⟩
-          have path := ((reactiveApplication_graphSteps timeouts) leaks).environmentStep
-            execution next command stepped
-          obtain ⟨actualRank, lower, advanced⟩ :=
-            EventGraph.Config.Step.path_isPrefix_sequential setup.informationGraph path ordered
-          by_cases same : actualRank = rank
-          · exact Or.inl ⟨same ▸ advanced, nextSeen⟩
-          · right
-            refine ⟨?_, nextSeen, actualRank, by omega, advanced⟩
-            cases command with
-            | activate who =>
-                exfalso
-                have sameApp := activation_application setup leaks execution next who stepped
-                have orderedNext : next.application.config.cut.IsPrefix rank := by
-                  rw [sameApp]
-                  exact ordered
-                exact same (advanced.unique orderedNext)
-            | wait | «include» _ | application _ => rfl
 
 /-- Every execution of a legal history of the supplied runtime is pending at
 some rank: its configuration is a prefix, and its recorded views saw nothing
@@ -355,7 +283,6 @@ variable [Fintype Player] (bounds : MessageBounds setup.informationGraph) (horiz
   (utility : Parameter × PublicOutcome setup.program → Player → ℝ)
   (excludedPayoff : Player → ℝ)
 
-
 open Classical in
 variable (setup timeouts leaks) in
 /-- The intended, fresh source point at the actual endpoint after the target
@@ -396,29 +323,6 @@ variable [Fintype Player] (bounds : MessageBounds setup.informationGraph) {horiz
   {Parameter : Type} (parameter : State L setup.context → Parameter)
   (utility : Parameter × PublicOutcome setup.program → Player → ℝ)
   (excludedPayoff : Player → ℝ)
-
-/-- One step of play in the one-packet game follows a transition of the
-runtime. -/
-theorem onePacket_step_transition
-    (profile : ∀ who,
-      (onePacketModel setup timeouts leaks bounds (initialDistribution setup) horizon
-        scheduler).BehavioralPolicy who)
-    {history next : ((bounds.onePacketMenu timeouts leaks).protocol (initialDistribution setup)
-      horizon scheduler).History}
-    (running : ¬ ((bounds.onePacketMenu timeouts leaks).protocol (initialDistribution setup)
-      horizon scheduler).terminal history.state)
-    (member : next ∈ ((onePacketModel setup timeouts leaks bounds
-      (initialDistribution setup) horizon
-      scheduler).runBehavioralFrom profile 1 history).support) :
-    ∃ joint : Player → Option (application setup timeouts leaks).Action,
-      next.state ∈ ((application setup timeouts leaks).transition
-        (initialDistribution setup) horizon
-        scheduler
-        history.state joint).support := by
-  obtain ⟨⟨joint, _, realized⟩, _⟩ :=
-    (onePacketModel setup timeouts leaks bounds (initialDistribution setup) horizon
-      scheduler).mem_support_runBehavioralFrom_one profile running member
-  exact ⟨joint, realized⟩
 
 end Transport
 

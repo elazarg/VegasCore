@@ -187,14 +187,6 @@ theorem BehavioralPolicy.normalizeDisclosuresFrom_idempotent {who : Player} :
       funext disclose
       exact effectiveDisclosureView_idempotent ..
 
-/-- Initialized normalization is idempotent. -/
-theorem BehavioralPolicy.normalizeDisclosures_idempotent {who : Player}
-    {Γ : SourceCtx Player L} {O : Finset VarId} (program : SourceProgram Player L Γ O)
-    (policy : BehavioralPolicy who program) :
-    (policy.normalizeDisclosures program).normalizeDisclosures program =
-      policy.normalizeDisclosures program :=
-  normalizeDisclosuresFrom_idempotent program _ _ policy
-
 /-- Every supported reveal choice is fixed by suppressing unopenable bindings. -/
 def BehavioralPolicy.AuthenticDisclosures {who : Player} :
     {Γ : SourceCtx Player L} → {O : Finset VarId} →
@@ -423,20 +415,5 @@ theorem Setup.run_update_normalizeDisclosures_eq
     · simp only [normalizeDisclosureProfile, normalizeDisclosureProfileFrom,
         Function.update_of_ne same, BehavioralPolicy.normalizeDisclosuresFrom_idempotent]
   rw [← setup.run_normalizeDisclosures_eq, normalized, setup.run_normalizeDisclosures_eq]
-
-/-- Every public terminal observable has the same law after disclosure normalization. -/
-theorem Setup.publicRun_normalizeDisclosures_eq (setup : Setup (Player := Player) (L := L))
-    (profile : BehavioralProfile setup.program) :
-    setup.publicRun (normalizeDisclosureProfile setup.program profile) =
-      setup.publicRun profile := by
-  have joint := setup.run_normalizeDisclosures_eq profile
-  have projected := congrArg
-    (PMF.map fun pair : State L setup.program.terminalCtx × DefaultHistory Player =>
-      (⟨sourcePublicEnv pair.1, pair.2⟩ : PublicOutcome setup.program)) joint
-  change (setup.run _).map (fun final =>
-      (⟨sourcePublicEnv final.state, final.defaults⟩ : PublicOutcome setup.program)) =
-    (setup.run _).map (fun final =>
-      (⟨sourcePublicEnv final.state, final.defaults⟩ : PublicOutcome setup.program))
-  simpa only [PMF.map_comp, Function.comp_def] using projected
 
 end Vegas.SourceProgram

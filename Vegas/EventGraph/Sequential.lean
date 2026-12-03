@@ -32,14 +32,6 @@ def sequentialDependencies (graph : Vegas.EventGraph Player L) : graph.Dependenc
       (graph.reads_available event (.inr producer)
         ((graph.mem_readPredecessors producer event).mp read))
 
-/-- Every admissible dependency choice is contained in the source-rank order. -/
-theorem dependencies_predecessors_subset_sequential (graph : Vegas.EventGraph Player L)
-    (dependencies : graph.Dependencies) (event : graph.EventId) :
-    dependencies.predecessors event ⊆ graph.sequentialDependencies.predecessors event := by
-  intro producer member
-  exact (EventOrder.sequential.mem_predecessors producer event).mpr
-    (dependencies.predecessor_lt member)
-
 /-- Apply the complete source-rank information-order policy without changing
 typed fields, event code or payoffs. -/
 abbrev sequentialize (graph : Vegas.EventGraph Player L) : Vegas.EventGraph Player L :=

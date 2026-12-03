@@ -163,7 +163,7 @@ theorem assembled_keyed_commitment_comparisons
               sourceDeviation + error n := by
   let inputs := OnePacketBaseInputs.ofSetup setup timeouts leaks bounds horizon scheduler
         wellFormed priors
-    sequence sourceMixed covers coversInputs capacity slots_pos
+    sequence sourceMixed covers coversInputs capacity
   have sameScale : scale = inputs.scale := funext scaleEq
   subst scale
   let target := targetSequence

@@ -19,11 +19,8 @@ assembled from the certificate's components are the certificate's profiles,
 so at the tremble scale over the combined floor the certificate's operational
 steps are steps of every assembled sequence
 (`Vegas.assembledOperationalSteps`). The tremble scale is negligible against
-the combined floor to the depth (`Vegas.tendsto_trembleScale_div_pow`). This
-fixes the operational steps, scale, floors and depth of
-`Vegas.OnePacketBeliefInputs` (`Vegas.OnePacketBeliefInputs.ofCertificate`),
-leaving the intended own completions, the fibers and the honest counterparts as
-inputs.
+the combined floor to the depth (`Vegas.tendsto_trembleScale_div_pow`). These facts
+supply the scale and operational steps used by the belief proofs.
 -/
 
 noncomputable section
@@ -446,100 +443,5 @@ def assembledOperationalSteps (wellFormed : setup.WellFormed)
         simp only [scaleEq]
         exact tendsto_slotError _ floorPos floorLe depth _))
     assembled
-
-open Classical in
-/-- **The forced-belief inputs from the certificate.** For a well-formed setup,
-along profiles assembled from the certificate's components at the tremble scale
-over the combined floor of the source sequence to a depth, the operational steps
-are the certificate's, the scale is the tremble scale, the floors are the
-combined floors and the depth is the given depth. The intended own completions,
-the common fibers and the honest counterparts remain inputs. -/
-def OnePacketBeliefInputs.ofCertificate (wellFormed : setup.WellFormed)
-    {sequence : ℕ → setup.intendedModel.BehavioralAssessment}
-    {scale : ℕ → ℝ} {scale_pos : ∀ n, 0 < scale n} {scale_le_one : ∀ n, scale n ≤ 1}
-    (depth : ℕ)
-    (scaleEq : ∀ n, scale n = trembleScale
-      (combinedFloor setup timeouts leaks bounds horizon scheduler (sequence n)) depth n)
-    (covers : bounds.CoversOutputValues)
-    (capacity : ∀ who, bindingEventCount setup.informationGraph who < bounds.candidateCount)
-    {slots : Nat}
-    {weights : ℕ → ∀ p, PMF (OnePacketPart setup timeouts leaks bounds (initialDistribution setup)
-      horizon scheduler slots p)}
-    {targetSequence : ℕ → (onePacketN).BehavioralAssessment}
-    (assembled : OnePacketAssembled setup timeouts leaks bounds horizon scheduler sequence scale
-      scale_pos
-      scale_le_one weights targetSequence)
-    {who : Player} {site : (onePacketN).InformationSite who}
-    {sourceSite : setup.intendedModel.InformationSite who}
-    {past : List (application setup timeouts leaks).PlayerEntry}
-    {view : (application setup timeouts leaks).PlayerView}
-    (decision : site.1 = some (past, view))
-    (projected : sourceSite.1 = projectView setup timeouts leaks who site.1)
-    (slack : ℝ) (slack_nonneg : 0 ≤ slack)
-    (ownIntended : ∀ n (history : (onePacketN).InformationHistory who site.1),
-      RegularTrace setup timeouts leaks bounds horizon scheduler (sequence n) who history.1.trace →
-      OwnCompletionsIntended (timeouts := timeouts) (bounds := bounds) (horizon := horizon)
-        (scheduler := scheduler) who
-        history.1.trace)
-    (fiberMass : ℕ → ℝ)
-    (fiber : ∀ n point, ∑ history with RegularTrace setup timeouts leaks bounds horizon scheduler
-        (sequence n) who history.1.trace ∧
-        replayProjection setup timeouts leaks bounds horizon scheduler sourceSite site decision
-          projected
-          history = point,
-      operationalWeight setup timeouts leaks who
-        (roundOrResponseMass (timeouts := timeouts) (scheduler := scheduler)
-          (stepResponse (timeouts := timeouts) bounds (keyWeights setup timeouts leaks bounds
-            horizon
-            scheduler (weights n))
-            (scale n)))
-        (operationalRecord setup timeouts leaks bounds horizon scheduler history.1.trace) =
-          fiberMass n)
-    (counterpart : ℕ → (onePacketN).InformationHistory who site.1 →
-      (onePacketN).InformationHistory who site.1)
-    (commonWeight : ℕ → (onePacketN).InformationHistory who site.1 → ℝ)
-    (counterpart_regular : ∀ n history, ¬ RegularTrace setup timeouts leaks bounds horizon scheduler
-        (sequence n) who history.1.trace →
-      RegularTrace setup timeouts leaks bounds horizon scheduler (sequence n) who
-        (counterpart n history).1.trace)
-    (irregular_le : ∀ n history, ¬ RegularTrace setup timeouts leaks bounds horizon scheduler
-      (sequence n)
-        who history.1.trace →
-      ((onePacketN).historyReachWeight (targetSequence n).strategy history.1).toReal ≤
-        scale n ^ 3 * commonWeight n history)
-    (counterpart_ge : ∀ n history, ¬ RegularTrace setup timeouts leaks bounds horizon scheduler
-        (sequence n) who history.1.trace →
-      scale n ^ 2 * combinedFloor setup timeouts leaks bounds horizon scheduler (sequence n) ^
-        depth *
-          commonWeight n history ≤
-        slack * ((onePacketN).historyReachWeight (targetSequence n).strategy
-          (counterpart n history).1).toReal) :
-    OnePacketBeliefInputs setup timeouts leaks bounds horizon scheduler sequence targetSequence site
-      sourceSite decision projected where
-  steps := assembledOperationalSteps (timeouts := timeouts) wellFormed sequence
-    scale scale_pos scale_le_one depth
-    scaleEq covers capacity weights assembled who
-  scale := scale
-  floors n := combinedFloor setup timeouts leaks bounds horizon scheduler
-    (sequence n)
-  depth := depth
-  slack := slack
-  floors_pos n := combinedFloor_pos setup timeouts leaks bounds horizon
-    scheduler (sequence n)
-  scale_nonneg n := (scale_pos n).le
-  negligible := by
-    simp only [scaleEq]
-    exact tendsto_trembleScale_div_pow _
-      (fun n => combinedFloor_pos setup timeouts leaks bounds horizon scheduler (sequence n))
-      (fun n => combinedFloor_le_one setup timeouts leaks bounds horizon scheduler (sequence n))
-  slack_nonneg := slack_nonneg
-  ownIntended := ownIntended
-  fiberMass := fiberMass
-  fiber := fiber
-  counterpart := counterpart
-  commonWeight := commonWeight
-  counterpart_regular := counterpart_regular
-  irregular_le := irregular_le
-  counterpart_ge := counterpart_ge
 
 end Vegas
