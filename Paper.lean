@@ -48,6 +48,7 @@ public import Vegas.Game.PrefixClientDeferral
 public import Vegas.Examples.Coordination.CoverageBudget
 public import Vegas.Examples.CoalitionPrediction.Ledger
 public import GameTheoryExtensions.Analysis.ObservableEnforcement
+public import GameTheoryExtensions.Analysis.Protocol.ObservableSanctionBound
 public import GameTheoryExtensions.Analysis.Protocol.DisclosureObstruction
 public import Vegas.Game.SharedSignalInitialExit
 public import Vegas.Game.ObservedComponentEquilibrium
@@ -931,7 +932,8 @@ theorem Vegas.Paper.sourceServiceClientPolicy_observation_distributions_eq
 
 /-- Against the first-turn clients of an arbitrary source profile, one source
 deviation against the original opponents matches every unilateral native deviation
-in the typed cells and public defaults, at each event boundary and at termination. -/
+in the joint law of typed cells and public defaults along the event boundaries, and
+at termination. -/
 theorem Vegas.Paper.sourceService_deviation_preserves_state_and_defaults [Fintype Player]
     (setup : Setup (Player := Player) (L := L))
     (timeouts : EventTimeouts setup.informationGraph)
@@ -947,19 +949,16 @@ theorem Vegas.Paper.sourceService_deviation_preserves_state_and_defaults [Fintyp
       (serviceClientPolicy setup setup.informationDependencies timeouts.duration
         leaks bound turns (firstTurnTiming setup turns)
         (setup.program.normalizeDisclosureProfile original)) who deviation
-    let boundary := physicalPrefix (graph := setup.dataflowGraph) timeouts leaks scheduler
-      players (setup.initialDistribution.map setup.eventInputs) horizon
     ∃ policy : BehavioralPolicy who setup.program,
-      (∀ rank, rank ≤ eventCount setup.program →
-        (boundary rank).map (fun execution =>
-          (sourceServicePrefix? setup rank
-            (EventGraph.Config.rankPrefix rank execution.application.config)).map
-              (ProtocolState.prefixReadout setup.program)) =
-        (setup.initialDistribution.bind fun initial =>
-          (fun current => current.bind (ProtocolState.behavioralStateStep setup.program
-            (Function.update original who policy)))^[rank]
-            (PMF.pure (ProtocolState.entry setup.program (Config.initial initial)))).map
-              (fun point => some (ProtocolState.prefixReadout setup.program point))) ∧
+      (∀ count, count ≤ eventCount setup.program →
+        boundaryPath (graph := setup.dataflowGraph) timeouts leaks scheduler players
+          (setup.initialDistribution.map setup.eventInputs) horizon count (fun i cfg =>
+            (sourceServicePrefix? setup i cfg).map (ProtocolState.prefixReadout setup.program)) =
+          setup.initialDistribution.bind fun initial =>
+            observedPath (fun _ => ProtocolState.behavioralStateStep setup.program
+                (Function.update original who policy))
+              (fun _ point => some (ProtocolState.prefixReadout setup.program point)) 0 count
+              (ProtocolState.entry setup.program (Config.initial initial))) ∧
       ((application setup timeouts leaks).roundsFrom (initialDistribution setup) scheduler
         players horizon).map (fun execution =>
           (sourceReadout setup timeouts leaks
@@ -967,7 +966,7 @@ theorem Vegas.Paper.sourceService_deviation_preserves_state_and_defaults [Fintyp
               (fun final => (final.state, final.defaults))) =
         (setup.run (Function.update original who policy)).map
           (fun final => some (final.state, final.defaults)) :=
-  Vegas.asyncClientDeviation_prefix_and_readout_distributions_eq setup timeouts leaks horizon
+  Vegas.asyncClientDeviation_path_and_readout_distributions_eq setup timeouts leaks horizon
     scheduler delay bound turns contract timely original who deviation
 
 /-- info: 'Vegas.Paper.sourceService_deviation_preserves_state_and_defaults' depends on axioms:
@@ -3104,6 +3103,56 @@ theorem Vegas.Paper.uniform_sound_alarm_iff {Outcome Observation Index : Type*}
 [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms Vegas.Paper.uniform_sound_alarm_iff
+
+/-- When the alarm may also charge prescribed play, one deposit deters one comparison
+exactly when the gross gain is at most the deposit times the statistical distance
+between the two observation laws. -/
+theorem Vegas.Paper.alarm_iff_gain_le_statisticalDistance {Outcome Observation : Type*}
+    (prescribed deviating : PMF Outcome) (base : Outcome → ℝ)
+    (observe : Outcome → Observation) (deposit : ℝ) (nonnegative : 0 ≤ deposit)
+    (prescribedIntegrable : PayoffIntegrable prescribed base)
+    (deviatingIntegrable : PayoffIntegrable deviating base) :
+    (∃ alarm : Observation → PMF Bool, (IncentiveComparison.mk prescribed deviating).Holds
+      (Enforcement.monitoredUtility base observe alarm deposit)) ↔
+      expect deviating base - expect prescribed base ≤
+        statisticalDistance (deviating.map observe) (prescribed.map observe) * deposit :=
+  Enforcement.exists_alarm_iff_gain_le_statisticalDistance prescribed deviating base observe
+    deposit nonnegative prescribedIntegrable deviatingIntegrable
+
+/-- info: 'Vegas.Paper.alarm_iff_gain_le_statisticalDistance' depends on axioms:
+[propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms Vegas.Paper.alarm_iff_gain_le_statisticalDistance
+
+open GameTheory.Protocol GameTheory.Protocol.InformationModel in
+/-- In a sequentially rational assessment with payoffs net of a bounded observable
+charge, any lottery of one player's information sites and continuation deviations
+gains at most the charge width times the statistical distance between the two
+aggregate observation laws, under the assessment's actual beliefs. -/
+theorem Vegas.Paper.sequential_gain_le_observation_distance
+    {Player Index Observation : Type*} [DecidableEq Player] {E : ExecutionProtocol Player}
+    {M : InformationModel E} [Finite E.History]
+    (assessment : M.BehavioralAssessment) (run : M.ContinuationRunner)
+    (gross : Player → E.History → ℝ) (observe : E.History → Observation)
+    (charge : Player → Observation → ℝ)
+    (rational : assessment.IsSequentiallyRationalWith run
+      (fun i h => gross i h - charge i (observe h)))
+    (who : Player) (lottery : PMF Index) (site : Index → M.InformationSite who)
+    (alternative : Index → M.BehavioralPolicy who) (low width : ℝ) :
+    let law := fun i => (assessment.continuationContextWith run (site i) (gross who)).outcome
+    let prescribed := lottery.bind fun i => law i (assessment.strategy who)
+    let deviating := lottery.bind fun i => law i (alternative i)
+    (∀ o, o ∈ (deviating.map observe).support ∨ o ∈ (prescribed.map observe).support →
+      low ≤ charge who o ∧ charge who o ≤ low + width) →
+    expect deviating (gross who) - expect prescribed (gross who) ≤
+      statisticalDistance (deviating.map observe) (prescribed.map observe) * width :=
+  BehavioralAssessment.mixture_gain_le_observation_distance assessment run gross observe charge
+    rational who lottery site alternative low width
+
+/-- info: 'Vegas.Paper.sequential_gain_le_observation_distance' depends on axioms:
+[propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms Vegas.Paper.sequential_gain_le_observation_distance
 
 open GameTheory.Protocol GameTheory.Protocol.InformationModel in
 /-- With a shared payoff, if a sender can always bring an informed recipient to a
