@@ -183,6 +183,65 @@ theorem asyncClientDeviation_prefix_and_readout_distributions_eq [Fintype Player
     simp only [PMF.map_comp, Function.comp_def, Option.map_some] at projected normalized
     exact projected.trans normalized
 
+/-- Against the original source opponents, one behavioral replacement matches the joint
+typed cells and public defaults observed on one physical path, for every prefix length. -/
+theorem asyncClientDeviation_path_and_readout_distributions_eq [Fintype Player]
+    (setup : Setup (Player := Player) (L := L))
+    (timeouts : EventTimeouts setup.informationGraph)
+    (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket setup.informationGraph))
+    (horizon : Nat) (scheduler : (application setup timeouts leaks).Scheduler)
+    (delay bound : setup.informationGraph.EventId → Nat) (turns : Nat)
+    (contract : AsyncContract timeouts leaks (initialDistribution setup) horizon scheduler delay
+      bound)
+    (timely : AsyncTimely timeouts delay bound)
+    (original : BehavioralProfile setup.program)
+    (who : Player) (deviation : (application setup timeouts leaks).Policy) :
+    let normalized := normalizeDisclosureProfile setup.program original
+    let players := Function.update
+      (serviceClientPolicy setup setup.informationDependencies timeouts.duration
+        leaks bound turns (firstTurnTiming setup turns) normalized) who deviation
+    ∃ policy : BehavioralPolicy who setup.program,
+      (∀ count, count ≤ eventCount setup.program →
+        boundaryPath (graph := setup.dataflowGraph) timeouts leaks scheduler players
+          (setup.initialDistribution.map setup.eventInputs) horizon count (fun i cfg =>
+            (sourceServicePrefix? setup i cfg).map (ProtocolState.prefixReadout setup.program)) =
+          setup.initialDistribution.bind fun initial =>
+            observedPath (fun _ => ProtocolState.behavioralStateStep setup.program
+                (Function.update original who policy))
+              (fun _ p => some (ProtocolState.prefixReadout setup.program p)) 0 count
+              (ProtocolState.entry setup.program (Config.initial initial))) ∧
+      ((application setup timeouts leaks).roundsFrom (initialDistribution setup) scheduler
+        players horizon).map (fun execution =>
+          (sourceReadout setup timeouts leaks
+            ((application setup timeouts leaks).finished execution)).map
+              (fun final => (final.state, final.defaults))) =
+        (setup.run (Function.update original who policy)).map
+          (fun final => some (final.state, final.defaults)) := by
+  intro normalized players
+  let read := ProtocolState.prefixReadout setup.program
+  obtain ⟨policy, paths, terminal⟩ := sourceService_deviation_path_and_readout
+    (Obs := Option (PrefixReadout Player L)) setup timeouts leaks horizon scheduler delay bound
+    turns contract timely normalized who (fun player _ =>
+      BehavioralPolicy.normalizeDisclosures_effective setup.program (original player)) deviation
+  have normalization := setup.run_update_normalizeDisclosures_eq original who policy
+  refine ⟨policy, ?_, ?_⟩
+  · intro count bounded
+    have length : count ≤ instructionCount setup.program := by
+      simpa only [eventCount_eq_instructionCount] using bounded
+    have translate := paths count bounded (fun _ => Option.map read)
+    have retained := fun (profile : BehavioralProfile setup.program) =>
+      setup.behavioralStatePath_readout_eq profile count length (fun _ value => some value)
+    let recover := fun final => (List.range' 0 (count + 1)).map fun i =>
+      some (terminalPrefixReadout setup.program i final)
+    have same := congrArg (PMF.map recover) normalization
+    simp only [PMF.map_comp, Function.comp_def, recover] at same
+    exact translate.trans ((retained _).trans (same.trans (retained _).symm))
+  · have projected := congrArg (PMF.map (Option.map (fun final => (final.state, final.defaults))))
+      terminal
+    have same := congrArg (PMF.map some) normalization
+    simp only [PMF.map_comp, Function.comp_def, Option.map_some] at projected same
+    exact projected.trans same
+
 /-- On the information graph, the full source interface and the native ledger
 offer exactly the same laws of terminal typed cells and public defaults to a
 single deviator facing compiled opponents. -/

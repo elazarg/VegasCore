@@ -4,6 +4,7 @@ module
 
 public import Vegas.Compile.EventGraphAssembly
 public import Vegas.Compile.EventGraphSourceResidual
+public import Vegas.Compile.EventGraphSourcePath
 public import Vegas.Compile.EventGraphBacktranslation
 public import Vegas.Compile.EventGraphCanonical
 public import Vegas.Compile.EventGraphCompiler

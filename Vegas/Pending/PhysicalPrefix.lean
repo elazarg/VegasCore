@@ -57,18 +57,22 @@ variable (timeouts : EventTimeouts graph.sequentialize)
 
 local notation "app" => (reactiveApplication timeouts) leaks
 
+/-- Run the ledger until the next event has completed or the horizon is reached. -/
+def boundaryStep (scheduler : (app).Scheduler) (players : Player → (app).Policy)
+    (horizon rank : Nat) (before : (app).Execution) : PMF (app).Execution :=
+  if inside : rank < graph.order.eventCount then
+    (app).runUntilHorizon scheduler players (fun final =>
+      (⟨rank, inside⟩ : graph.EventId) ∈ final.application.config.cut.completed) horizon before
+  else PMF.pure before
+
 /-- Successively stop the actual ledger at each graph event. Ranks already
 completed by automatic service use the same execution, including its recall. -/
 def physicalPrefix (scheduler : (app).Scheduler) (players : Player → (app).Policy)
     (inputs : PMF graph.sequentialize.Inputs) (horizon : Nat) : Nat → PMF (app).Execution
   | 0 => inputs.map fun seed => ReactiveApplication.Execution.initial app (State.initial seed)
   | rank + 1 =>
-      if inside : rank < graph.order.eventCount then
-        (physicalPrefix scheduler players inputs horizon rank).bind fun before =>
-          (app).runUntilHorizon scheduler players
-            (fun final => (⟨rank, inside⟩ : graph.EventId) ∈
-              final.application.config.cut.completed) horizon before
-      else physicalPrefix scheduler players inputs horizon rank
+      (physicalPrefix scheduler players inputs horizon rank).bind
+        (boundaryStep timeouts leaks scheduler players horizon rank)
 
 /-- Advancing an in-range rank is one actual stopped native phase. -/
 theorem physicalPrefix_succ (scheduler : (app).Scheduler) (players : Player → (app).Policy)
@@ -79,7 +83,10 @@ theorem physicalPrefix_succ (scheduler : (app).Scheduler) (players : Player → 
         (fun before => (app).runUntilHorizon scheduler players
           (fun final => event ∈ final.application.config.cut.completed) horizon before) := by
   have inside : event.val < graph.order.eventCount := event.isLt
-  simp only [physicalPrefix, dite_eq_left inside]
+  rw [physicalPrefix]
+  apply congrArg (PMF.bind _)
+  funext before
+  simp only [boundaryStep, dite_eq_left inside]
   cases event
   rfl
 
@@ -200,14 +207,13 @@ theorem physicalPrefix_bind_runToHorizon (scheduler : (app).Scheduler)
       rw [physicalPrefix, PMF.bind_map, ReactiveApplication.roundsFrom, PMF.bind_map]
       rfl
   | succ rank ih =>
-      rw [physicalPrefix]
+      rw [physicalPrefix, PMF.bind_bind, ← ih]
+      apply bind_congr_on_support _
+      intro before _
+      unfold boundaryStep
       split
-      · rename_i inside
-        rw [PMF.bind_bind, ← ih]
-        apply bind_congr_on_support _
-        intro before _
-        exact ((app).runToHorizon_eq_runUntilHorizon_bind scheduler players _ horizon before).symm
-      · exact ih
+      · exact ((app).runToHorizon_eq_runUntilHorizon_bind scheduler players _ horizon before).symm
+      · exact PMF.pure_bind _ _
 
 /-- The last rank stop already has the full terminal configuration law. Any
 further native traffic has no effect on the completed graph configuration. -/

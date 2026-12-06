@@ -3,6 +3,7 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT License (see LICENSE). -/
 
 public import Vegas.Source.BehavioralStateKernel
+public import GameTheoryExtensions.Math.Probability.ObservedPath
 public import Vegas.Source.InitialState
 
 @[expose] public section
@@ -77,6 +78,15 @@ private theorem ProtocolState.prefixReadout_entry {Γ : SourceCtx Player L} {O :
     prefixReadout program (entry program config) = ⟨Γ, config.state, config.defaults⟩ := by
   cases program <;> rfl
 
+private theorem terminalPrefixReadout_entry {Γ : SourceCtx Player L} {O : Finset VarId}
+    (program : SourceProgram Player L Γ O) (profile : BehavioralProfile program)
+    (config : Config Player L Γ) (final : Config Player L program.terminalCtx)
+    (reached : final ∈ (runFrom program profile config).support) :
+    terminalPrefixReadout program 0 (final.state, final.defaults) =
+      ⟨Γ, config.state, config.defaults⟩ := by
+  simp only [terminalPrefixReadout, initialState_runFrom _ _ _ _ reached,
+    initialDefaults_runFrom _ _ _ _ reached]
+
 private theorem terminalPrefixReadout_zero
     {Γ : SourceCtx Player L} {O : Finset VarId}
     (program : SourceProgram Player L Γ O) (profile : BehavioralProfile program)
@@ -86,9 +96,79 @@ private theorem terminalPrefixReadout_zero
       PMF.pure ⟨Γ, config.state, config.defaults⟩ := by
   rw [map_congr_on_support _ (g := fun _ => ⟨Γ, config.state, config.defaults⟩) ?_,
     pmf_map_fun_const]
-  intro final reached
-  simp only [terminalPrefixReadout, initialState_runFrom _ _ _ _ reached,
-    initialDefaults_runFrom _ _ _ _ reached]
+  exact terminalPrefixReadout_entry program profile config
+
+private theorem ProtocolState.remaining_le_length {Γ : SourceCtx Player L} {O : Finset VarId}
+    (program : SourceProgram Player L Γ O) (point : ProtocolState program) :
+    remaining program point ≤ instructionCount program := by
+  induction program with
+  | ret => exact le_rfl
+  | sample _ _ _ next ih | commit _ _ _ _ next ih | reveal _ _ _ _ _ _ next ih =>
+      cases point with
+      | inl => exact le_rfl
+      | inr p => exact Nat.le_succ_of_le (ih p)
+
+/-- Every supported continuation retains the typed cells and defaults observed at
+its starting instruction, including at a return. -/
+theorem ProtocolState.terminalPrefixReadout_of_continuation
+    {Γ : SourceCtx Player L} {O : Finset VarId}
+    (program : SourceProgram Player L Γ O) (profile : BehavioralProfile program)
+    (point : ProtocolState program) (rank : Nat)
+    (position : rank + remaining program point = instructionCount program)
+    (final : Config Player L program.terminalCtx)
+    (reached : final ∈ (continuationDistribution program profile point).support) :
+    terminalPrefixReadout program rank (final.state, final.defaults) =
+      prefixReadout program point := by
+  induction program generalizing rank with
+  | ret payoffs =>
+      have same := (PMF.mem_support_pure_iff _ _).mp reached
+      subst final
+      cases rank <;> rfl
+  | sample _ _ _ next ih | commit _ _ _ _ next ih | reveal _ _ _ _ _ _ next ih =>
+      cases point with
+      | inl config =>
+          have zero : rank = 0 := by simpa [remaining, instructionCount] using position
+          subst rank
+          exact terminalPrefixReadout_entry _ _ _ _ reached
+      | inr p =>
+          change rank + remaining next p = instructionCount next + 1 at position
+          have smaller := remaining_le_length next p
+          cases rank with
+          | zero => omega
+          | succ rank => exact ih _ p rank (by omega) final reached
+
+/-- The list actually sampled by successive source steps is determined by the
+terminal typed cells and defaults. The observer may read each rank differently. -/
+theorem behavioralStatePath_readout_eq [Fintype Player] {Obs : Type*}
+    {Γ : SourceCtx Player L} {O : Finset VarId} (program : SourceProgram Player L Γ O)
+    (profile : BehavioralProfile program) (config : Config Player L Γ) (count : Nat)
+    (bounded : count ≤ instructionCount program) (read : Nat → PrefixReadout Player L → Obs) :
+    observedPath (fun _ => ProtocolState.behavioralStateStep program profile)
+        (fun i p => read i (ProtocolState.prefixReadout program p)) 0 count
+        (ProtocolState.entry program config) =
+      (runFrom program profile config).map fun final =>
+        (List.range' 0 (count + 1)).map fun i =>
+          read i (terminalPrefixReadout program i (final.state, final.defaults)) := by
+  classical
+  rw [← ProtocolState.continuationDistribution_entry program profile config]
+  apply observedPath_eq_map _ _ (fun _ => ProtocolState.continuationDistribution program profile)
+    (fun i final => read i (terminalPrefixReadout program i (final.state, final.defaults)))
+    (fun i p => i + ProtocolState.remaining program p = instructionCount program)
+    (instructionCount program) _ _ _ 0 count (by omega) _ (by simp)
+  · intro i hi p position next reached
+    have running : ¬ ProtocolState.terminal program p := by
+      rw [← ProtocolState.remaining_zero_iff_terminal]
+      omega
+    rw [ProtocolState.behavioralStateStep, ite_eq_right_iff.mpr (fun h => (running h).elim)]
+      at reached
+    obtain ⟨joint, _, moved⟩ := (PMF.mem_support_bind_iff ..).mp reached
+    have decreases := ProtocolState.remaining_step program p next joint running moved
+    omega
+  · intro _ _ p _
+    exact (ProtocolState.behavioralStateStep_continuation program profile p).symm
+  · intro i _ p position final reached
+    exact congrArg (read i) (ProtocolState.terminalPrefixReadout_of_continuation program profile
+      p i position final reached)
 
 /-- Reading the ordinary behavioral kernel at any finite prefix agrees with
 reading the corresponding retained fields of the terminal run. -/
@@ -141,6 +221,22 @@ theorem behavioralStatePrefix_readout_eq [Fintype Player]
           simp only [Config.view_defaulted, PMF.map_bind, PMF.map_comp, Function.comp_def,
             terminalPrefixReadout, ProtocolState.prefixReadout, Sum.elim_inr]
           exact bind_congr_on_support _ fun disclose _ => ih _ _ _
+
+/-- Joint source observations retain their dependence under a distributed initialization. -/
+theorem Setup.behavioralStatePath_readout_eq [Fintype Player] {Obs : Type*}
+    (setup : Setup (Player := Player) (L := L)) (profile : BehavioralProfile setup.program)
+    (count : Nat) (bounded : count ≤ instructionCount setup.program)
+    (read : Nat → PrefixReadout Player L → Obs) :
+    (setup.initialDistribution.bind fun initial =>
+      observedPath (fun _ => ProtocolState.behavioralStateStep setup.program profile)
+        (fun i p => read i (ProtocolState.prefixReadout setup.program p)) 0 count
+        (ProtocolState.entry setup.program (Config.initial initial))) =
+      (setup.run profile).map fun final => (List.range' 0 (count + 1)).map fun i =>
+        read i (terminalPrefixReadout setup.program i (final.state, final.defaults)) := by
+  simp only [Setup.run, SourceProgram.run, PMF.map_bind]
+  exact bind_congr_on_support _ fun initial _ =>
+    SourceProgram.behavioralStatePath_readout_eq setup.program profile (Config.initial initial)
+      count bounded read
 
 /-- Prefix readout is a projection of the terminal law for a distributed initialization. -/
 theorem Setup.behavioralStatePrefix_readout_eq [Fintype Player]
