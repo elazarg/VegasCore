@@ -5,6 +5,7 @@ module
 public import GameTheoryExtensions.Analysis.Enforcement
 public import GameTheoryExtensions.Analysis.IncentiveReadout
 public import GameTheoryExtensions.Analysis.ObservableEnforcement
+public import GameTheoryExtensions.Analysis.ObservableSanctionBound
 public import GameTheoryExtensions.Analysis.Protocol.AffineKeyedPools
 public import GameTheoryExtensions.Analysis.Protocol.Bayes
 public import GameTheoryExtensions.Analysis.Protocol.BoundedBayesCompletion
@@ -22,6 +23,7 @@ public import GameTheoryExtensions.Analysis.Protocol.LocalizedEnforcement
 public import GameTheoryExtensions.Analysis.Protocol.NashFromStoppedPlay
 public import GameTheoryExtensions.Analysis.Protocol.OneShotDeviation
 public import GameTheoryExtensions.Analysis.Protocol.OutcomeImplementation
+public import GameTheoryExtensions.Analysis.Protocol.ObservableSanctionBound
 public import GameTheoryExtensions.Analysis.Protocol.OwnPlayReach
 public import GameTheoryExtensions.Analysis.Protocol.PassageRestrictionExtension
 public import GameTheoryExtensions.Analysis.Protocol.Perturbation

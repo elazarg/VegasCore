@@ -2,6 +2,7 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
+public import GameTheory.Math.Probability.StatisticalDistance
 public import GameTheoryExtensions.Math.Probability.OptionalDomination
 public import GameTheoryExtensions.Math.Probability.Domination
 
@@ -29,6 +30,11 @@ variable {α β ι : Type*}
 def WithinTV (error : ℝ) (first second : PMF α) : Prop :=
   ∀ event : Set α, |(first.toOuterMeasure event).toReal -
     (second.toOuterMeasure event).toReal| ≤ error
+
+/-- The event-wise bound is exactly the bound on the half-ℓ¹ distance. -/
+theorem withinTV_iff_statisticalDistance_le {error : ℝ} {μ ν : PMF α} :
+    WithinTV error μ ν ↔ statisticalDistance μ ν ≤ error :=
+  (statisticalDistance_le_iff μ ν error).symm
 
 /-- A law containing a factor of another law loses at most the remaining mass. -/
 theorem WithinTV.of_domination {α : Type*} (source target : PMF α)
@@ -78,95 +84,7 @@ theorem WithinTV.map {error : ℝ} {μ ν : PMF α} (close : WithinTV error μ �
     WithinTV error (μ.map g) (ν.map g) := fun event => by
   simpa only [PMF.toOuterMeasure_map_apply] using close (g ⁻¹' event)
 
-private theorem eventMass_bounded (μ : PMF α) (event : Set α) :
-    |(μ.toOuterMeasure event).toReal| ≤ 1 := by
-  rw [abs_of_nonneg ENNReal.toReal_nonneg]
-  exact ENNReal.toReal_le_of_le_ofReal zero_le_one (by simpa using outerMeasure_le_one μ event)
-
-/-- The probability of an event is the expectation of its indicator. -/
-private theorem toReal_toOuterMeasure_eq_expect (μ : PMF α) (event : Set α) [DecidablePred
-    (· ∈ event)] : (μ.toOuterMeasure event).toReal =
-      expect μ (fun a => if a ∈ event then 1 else 0) := by
-  have law := toReal_toOuterMeasure_bind μ PMF.pure event
-  rw [PMF.bind_pure] at law
-  rw [law]
-  apply expect_congr_on_support
-  intro a _
-  rw [PMF.toOuterMeasure_pure_apply]
-  split <;> simp
-
-/-- Laws within `error` in total variation have expectations within
-`error * range` of a payoff whose values on both supports lie in an interval
-of length `range`. -/
-theorem WithinTV.expect_sub_le {error : ℝ} {μ ν : PMF α} (close : WithinTV error μ ν)
-    (f : α → ℝ) (low range : ℝ)
-    (bounded : ∀ a, a ∈ μ.support ∨ a ∈ ν.support → low ≤ f a ∧ f a ≤ low + range) :
-    expect μ f - expect ν f ≤ error * range := by
-  classical
-  let event : Set α := {a | ν a < μ a}
-  let gap : α → ℝ := fun a => f a - low - range * if a ∈ event then 1 else 0
-  have size (a : α) (member : a ∈ μ.support ∨ a ∈ ν.support) :
-      |f a| ≤ |low| + |range| := by
-    obtain ⟨lower, upper⟩ := bounded a member
-    exact abs_le.mpr ⟨by linarith [neg_abs_le low, abs_nonneg range],
-      by linarith [le_abs_self low, le_abs_self range]⟩
-  have integrable (law : PMF α) (inside : ∀ a ∈ law.support, a ∈ μ.support ∨ a ∈ ν.support) :
-      PayoffIntegrable law f :=
-    payoffIntegrable_of_bounded_on_support law f fun a member => size a (inside a member)
-  have indicatorIntegrable (law : PMF α) :
-      PayoffIntegrable law (fun a => if a ∈ event then (1 : ℝ) else 0) :=
-    payoffIntegrable_of_bounded law _ (C := 1) fun a => by split <;> simp
-  have gapIntegrable (law : PMF α) (inside : ∀ a ∈ law.support, a ∈ μ.support ∨ a ∈ ν.support) :
-      PayoffIntegrable law gap :=
-    payoffIntegrable_sub (payoffIntegrable_sub (integrable law inside)
-      (payoffIntegrable_constant law low)) (payoffIntegrable_const_mul (indicatorIntegrable law))
-  have μInside : ∀ a ∈ μ.support, a ∈ μ.support ∨ a ∈ ν.support := fun a member => Or.inl member
-  have νInside : ∀ a ∈ ν.support, a ∈ μ.support ∨ a ∈ ν.support := fun a member => Or.inr member
-  have expand (law : PMF α) (inside : ∀ a ∈ law.support, a ∈ μ.support ∨ a ∈ ν.support) :
-      expect law gap = expect law f - low - range * (law.toOuterMeasure event).toReal := by
-    rw [toReal_toOuterMeasure_eq_expect, ← expect_const_mul,
-      expect_sub (payoffIntegrable_sub (integrable law inside)
-        (payoffIntegrable_constant law low)) (payoffIntegrable_const_mul (indicatorIntegrable law)),
-      expect_sub (integrable law inside) (payoffIntegrable_constant law low), expect_constant]
-  have pointwise (a : α) : (μ a).toReal * gap a ≤ (ν a).toReal * gap a := by
-    by_cases inEvent : a ∈ event
-    · have larger : ν a < μ a := inEvent
-      have member : a ∈ μ.support := (PMF.mem_support_iff μ a).mpr (ne_of_gt
-        (lt_of_le_of_lt (show (0 : ENNReal) ≤ ν a from zero_le) larger))
-      have nonpositive : gap a ≤ 0 := by
-        have upper := (bounded a (Or.inl member)).2
-        simp only [gap, inEvent, ↓reduceIte, mul_one]
-        linarith
-      have ordered : (ν a).toReal ≤ (μ a).toReal :=
-        (ENNReal.toReal_le_toReal (ν.apply_ne_top a) (μ.apply_ne_top a)).mpr larger.le
-      nlinarith
-    · have smaller : μ a ≤ ν a := not_lt.mp inEvent
-      have ordered : (μ a).toReal ≤ (ν a).toReal :=
-        (ENNReal.toReal_le_toReal (μ.apply_ne_top a) (ν.apply_ne_top a)).mpr smaller
-      by_cases member : a ∈ ν.support
-      · have nonnegative : 0 ≤ gap a := by
-          have lower := (bounded a (Or.inr member)).1
-          simp only [gap, inEvent, ↓reduceIte, mul_zero, sub_zero]
-          linarith
-        nlinarith
-      · have zero : ν a = 0 := (PMF.apply_eq_zero_iff ν a).mpr member
-        have alsoZero : μ a = 0 :=
-          le_antisymm (zero ▸ smaller) (show (0 : ENNReal) ≤ μ a from zero_le)
-        simp only [zero, alsoZero, ENNReal.toReal_zero, zero_mul, le_refl]
-  have compared : expect μ gap ≤ expect ν gap :=
-    Summable.tsum_le_tsum pointwise (gapIntegrable μ μInside).summable
-      (gapIntegrable ν νInside).summable
-  rw [expand μ μInside, expand ν νInside] at compared
-  have massGap := (abs_le.mp (close event)).2
-  rcases le_or_gt 0 range with nonnegative | negative
-  · have scaled := mul_le_mul_of_nonneg_left massGap nonnegative
-    linarith
-  · obtain ⟨a, member⟩ := μ.support_nonempty
-    have inside := bounded a (Or.inl member)
-    linarith [inside.1, inside.2]
-
-/-- The existing interval estimate in both directions, with actual support
-bounds supplying all expectation guards. -/
+/-- Total variation bounds the expectation gap by the payoff width on the two supports. -/
 theorem WithinTV.abs_expect_sub_le_interval {Outcome : Type*} {first second : PMF Outcome}
     {error : ℝ} (close : WithinTV error first second)
     (value : Outcome → ℝ) (low range : ℝ)
@@ -174,61 +92,52 @@ theorem WithinTV.abs_expect_sub_le_interval {Outcome : Type*} {first second : PM
       low ≤ value outcome ∧ value outcome ≤ low + range) :
     |GameTheory.Math.Probability.expect first value -
       GameTheory.Math.Probability.expect second value| ≤ error * range := by
-  have forward := close.expect_sub_le value low range bounded
-  have reverse := close.symm.expect_sub_le value low range
-    (fun outcome member => bounded outcome member.symm)
-  exact abs_le.mpr ⟨by linarith, forward⟩
+  obtain ⟨x, used⟩ := first.support_nonempty
+  have interval := bounded x (Or.inl used)
+  exact (abs_expect_sub_le_statisticalDistance_mul_range first second value low range
+    bounded).trans (mul_le_mul_of_nonneg_right (withinTV_iff_statisticalDistance_le.mp close)
+      (by linarith [interval.1, interval.2]))
 
+/-- Laws within `error` in total variation have expectations within
+`error * range` of a payoff whose values on both supports lie in an interval
+of length `range`. -/
+theorem WithinTV.expect_sub_le {error : ℝ} {μ ν : PMF α} (close : WithinTV error μ ν)
+    (f : α → ℝ) (low range : ℝ)
+    (bounded : ∀ a, a ∈ μ.support ∨ a ∈ ν.support → low ≤ f a ∧ f a ≤ low + range) :
+    expect μ f - expect ν f ≤ error * range :=
+  (le_abs_self _).trans (close.abs_expect_sub_le_interval f low range bounded)
 
 /-- A common continuation kernel contracts total variation. -/
 theorem WithinTV.bind_left {error : ℝ} {first second : PMF α}
     (close : WithinTV error first second) (kernel : α → PMF β) :
-    WithinTV error (first.bind kernel) (second.bind kernel) := by
-  intro event
-  rw [toReal_toOuterMeasure_bind, toReal_toOuterMeasure_bind]
-  have bound := close.abs_expect_sub_le_interval
-    (fun point => ((kernel point).toOuterMeasure event).toReal) 0 1 (fun point _ =>
-      ⟨ENNReal.toReal_nonneg, by
-        simpa only [zero_add, abs_of_nonneg ENNReal.toReal_nonneg] using
-          eventMass_bounded (kernel point) event⟩)
-  simpa only [mul_one] using bound
+    WithinTV error (first.bind kernel) (second.bind kernel) :=
+  withinTV_iff_statisticalDistance_le.mpr ((statisticalDistance_bind_left_le first second
+    kernel).trans (withinTV_iff_statisticalDistance_le.mp close))
 
 /-- A lottery retaining one branch loses at most its missing mass. -/
 theorem WithinTV.of_bind_point (timing : PMF ι) (index : ι)
     (branch : ι → PMF α) {error : ℝ} (mass : 1 - (timing index).toReal ≤ error) :
-    WithinTV error (timing.bind branch) (branch index) := by
-  have retained := WithinTV.of_domination (branch index) (timing.bind branch)
-    (timing index).toReal (pmf_toReal_apply_le_one _ _) (bind_branch_lower timing index branch)
-  exact retained.symm.mono mass
+    WithinTV error (timing.bind branch) (branch index) :=
+  withinTV_iff_statisticalDistance_le.mpr ((statisticalDistance_bind_point_le timing index
+    branch).trans mass)
 
 /-- Any two laws are within one of each other. -/
-theorem withinTV_one (μ ν : PMF α) : WithinTV 1 μ ν := fun event => by
-  have first := eventMass_bounded μ event
-  have second := eventMass_bounded ν event
-  rw [abs_of_nonneg ENNReal.toReal_nonneg] at first second
-  exact abs_le.mpr ⟨by linarith [ENNReal.toReal_nonneg (a := μ.toOuterMeasure event)],
-    by linarith [ENNReal.toReal_nonneg (a := ν.toOuterMeasure event)]⟩
+theorem withinTV_one (μ ν : PMF α) : WithinTV 1 μ ν :=
+  withinTV_iff_statisticalDistance_le.mpr (statisticalDistance_le_one μ ν)
 
 /-- A common start law with kernels whose closeness varies with the start: the
 laws are within the expected error. -/
 theorem WithinTV.bind_right_expect (μ : PMF α) {first second : α → PMF β} (error : α → ℝ)
     (integrable : PayoffIntegrable μ error)
     (close : ∀ a ∈ μ.support, WithinTV (error a) (first a) (second a)) :
-    WithinTV (expect μ error) (μ.bind first) (μ.bind second) := fun event => by
-  rw [toReal_toOuterMeasure_bind, toReal_toOuterMeasure_bind,
-    ← expect_sub (payoffIntegrable_toReal_toOuterMeasure μ first event)
-      (payoffIntegrable_toReal_toOuterMeasure μ second event)]
-  have differenceIntegrable : PayoffIntegrable μ fun a =>
-      ((first a).toOuterMeasure event).toReal - ((second a).toOuterMeasure event).toReal :=
-    payoffIntegrable_of_bounded μ _ (C := 2) fun a =>
-      (abs_sub _ _).trans (by
-        linarith [eventMass_bounded (first a) event, eventMass_bounded (second a) event])
-  have upper := expect_mono (fun a member => (abs_le.mp (close a member event)).2)
-    differenceIntegrable integrable
-  have lower := expect_mono (fun a member => by linarith [(abs_le.mp (close a member event)).1])
-    (payoffIntegrable_neg integrable) differenceIntegrable
-  rw [expect_neg] at lower
-  exact abs_le.mpr ⟨by linarith, upper⟩
+    WithinTV (expect μ error) (μ.bind first) (μ.bind second) := by
+  apply withinTV_iff_statisticalDistance_le.mpr
+  refine (statisticalDistance_bind_right_le μ first second).trans (expect_mono
+    (fun a used => withinTV_iff_statisticalDistance_le.mp (close a used)) ?_ integrable)
+  apply payoffIntegrable_of_bounded _ _ (C := 1)
+  intro a
+  rw [abs_of_nonneg (statisticalDistance_nonneg ..)]
+  exact statisticalDistance_le_one ..
 
 /-- Constant kernel errors are the constant case of expected kernel error. -/
 theorem WithinTV.bind_right {error : ℝ} (law : PMF α) {first second : α → PMF β}
