@@ -40,18 +40,20 @@ private theorem contains_marks (x y c d : app.Action) (i : Player) :
       rcases c with ⟨_ | sc⟩ <;> rcases d with ⟨_ | sd⟩ <;> exact ⟨_, rfl⟩
   exact ⟨m, included.subset mem, sender, call⟩
 
-private theorem payoff_of_traffic (state : app.ProtocolState) (x y c d : app.Action)
-    (traffic : app.stateTraffic state = app.executionTraffic (afterResponses x y c d))
-    (i : Player) :
-    auditedSpec.payoff i state =
-      (score (sentBits (afterResponses x y c d)) i - 2) / 4 := by
+private theorem payoff_of_traffic (utility : app.ProtocolState → ℝ) (table : (Player → Bool) → ℝ)
+    (i : Player) (reads : ∀ state : app.ProtocolState, (∃ r ∈ app.stateTraffic state,
+      r.envelope.sender = i ∧ r.envelope.payload.call = marker i) →
+      utility state = table (trafficBits ((app.stateTraffic state).map
+        (countEvidence deadlines leaks (app.stateTraffic state)))))
+    (state : app.ProtocolState) (x y c d : app.Action)
+    (traffic : app.stateTraffic state = app.executionTraffic (afterResponses x y c d)) :
+    utility state = table (sentBits (afterResponses x y c d)) := by
   have inputs := traffic ▸ recorded x y c d
   obtain ⟨m, present, sender, packet⟩ := contains_marks x y c d i
   rw [← inputs] at present
   obtain ⟨r, mem, rfl⟩ := List.mem_map.mp present
-  rw [marked_payoff state i ⟨r, mem, sender, packet⟩]
-  congr 3
-  apply congrArg (fun b => score b i)
+  rw [reads state ⟨r, mem, sender, packet⟩]
+  apply congrArg table
   funext j
   unfold trafficBits sentBits
   simp only [List.any_map, Function.comp_def, countEvidence]
@@ -128,14 +130,17 @@ private theorem responses_of_support (p : Player → app.Policy) (ex : app.Execu
   obtain ⟨d, _, h⟩ := PMF.support_map .. ▸ h
   exact ⟨x, y, c, d, h.symm⟩
 
-open SourceProgram in
-/-- The native terminal payoff law through sampling, ticking and expiry from the
-marked control is the affine image of the four callback scores. -/
-theorem marked_settlement_law (p : Player → app.Policy) (i : Player) :
-    (app.finish (initialDistribution setup) horizon builder p markedControl).map
-        (auditedSpec.payoff i) =
-      ((app.runRounds builder p 4 markedRoot).map sentBits).map
-        (fun b => ((score b i : ℝ) - 2) / 4) := by
+/-- On the marked continuation the terminal traffic contains four forbidden markers
+and the exact four send bits. Any settlement rule reading those data factors through
+the same product law. -/
+theorem marked_readout_law (p : Player → app.Policy) (i : Player)
+    (utility : app.ProtocolState → ℝ) (table : (Player → Bool) → ℝ)
+    (reads : ∀ state : app.ProtocolState, (∃ r ∈ app.stateTraffic state,
+      r.envelope.sender = i ∧ r.envelope.payload.call = marker i) →
+      utility state = table (trafficBits ((app.stateTraffic state).map
+        (countEvidence deadlines leaks (app.stateTraffic state))))) :
+    (app.finish (initialDistribution setup) horizon builder p markedControl).map utility =
+      ((app.runRounds builder p 4 markedRoot).map sentBits).map table := by
   change (((PMF.pure markedRoot).bind (app.runRounds builder p 7)).map app.finished).map _ = _
   rw [PMF.pure_bind, show 7 = 4 + 3 from rfl, app.runRounds_add, PMF.map_comp, PMF.map_bind,
     PMF.map_comp]
@@ -145,8 +150,16 @@ theorem marked_settlement_law (p : Player → app.Policy) (i : Player) :
   apply pmf_eq_pure_of_support_subset_singleton
   intro u present
   obtain ⟨last, played, rfl⟩ := PMF.support_map .. ▸ present
-  exact payoff_of_traffic (app.finished last) x y c d
-    (tail_preserves p _ _ _ (le_refl 8) played) i
+  exact payoff_of_traffic utility table i reads (app.finished last) x y c d
+    (tail_preserves p _ _ _ (le_refl 8) played)
+
+/-- The four-ticket settlement pays the affine image of the integer score. -/
+theorem marked_settlement_law (p : Player → app.Policy) (i : Player) :
+    (app.finish (initialDistribution setup) horizon builder p markedControl).map
+        (auditedSpec.payoff i) =
+      ((app.runRounds builder p 4 markedRoot).map sentBits).map
+        (fun b => ((score b i : ℝ) - 2) / 4) :=
+  marked_readout_law p i _ _ (fun state => marked_payoff state i)
 
 open SourceProgram in
 def nativeValue (p : Player → app.Policy) (i : Player) : ℝ :=
@@ -175,7 +188,7 @@ theorem profitable_native_deviation (rows : ∀ i, RationalMenuPolicy raw i) :
   dsimp only
   let p : Player → app.Policy := fun i past view => ((rows i).compile past view).law
   by_contra! best
-  have irrational := irrational_of_native_comparisons p (by
+  have rates := send_rates_of_native_comparisons p (by
     intro i b
     have le := best i b
     change nativeValue (Function.update p i (fixedBit i b)) i ≤ nativeValue p i at le
@@ -183,6 +196,6 @@ theorem profitable_native_deviation (rows : ∀ i, RationalMenuPolicy raw i) :
     linarith)
   obtain ⟨q, eq⟩ := rational_sendRate (rows first) (callbackInput markedRoot first).1
     (callbackInput markedRoot first).2
-  exact irrational ⟨q, eq.symm⟩
+  exact rates.2.2 ⟨q, eq.symm⟩
 
 end Vegas.Examples.OffPathAudit

@@ -5,7 +5,7 @@ module
 public import Vegas.Examples.OddsEvens
 public import Vegas.Examples.Coordination
 public import Vegas.Examples.ClientRepresentability
-public import Vegas.Examples.OffPathAudit.Equilibrium
+public import Vegas.Examples.OffPathAudit.AdaptiveClients
 public import Vegas.Examples.CoalitionPrediction.Ledger
 public import Vegas.Examples.CorrelatedInitialBits
 public import Vegas.Examples.LateOpeningLedger

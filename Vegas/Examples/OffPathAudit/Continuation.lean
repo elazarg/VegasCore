@@ -74,7 +74,7 @@ theorem fixedBit_allowed (i : Player) (send : Bool) (past : List app.PlayerEntry
 def continuationScore (p : Player → app.Policy) (i : Player) : ℝ :=
   expect ((app.runRounds builder p 4 markedRoot).map sentBits) (fun b => (score b i : ℝ))
 
-private theorem probability_update (p : Player → app.Policy) (i : Player) (b : Bool) :
+theorem probability_update (p : Player → app.Policy) (i : Player) (b : Bool) :
     (fun j => (probability (Function.update p i (fixedBit i b)) j).val) =
       Function.update (fun j => (probability p j).val) i (if b then 1 else 0) := by
   funext j
@@ -86,9 +86,11 @@ private theorem probability_update (p : Player → app.Policy) (i : Player) (b :
 
 /-- Best responses to just the eight legal pure switches after the marked prefix
 already force irrational physical transmission probabilities. -/
-theorem irrational_of_native_comparisons (p : Player → app.Policy)
+theorem send_rates_of_native_comparisons (p : Player → app.Policy)
     (best : ∀ i b, continuationScore (Function.update p i (fixedBit i b)) i ≤
-      continuationScore p i) : Irrational (probability p first).val := by
+      continuationScore p i) :
+    (probability p first).val = (probability p second).val ∧
+    2 * (probability p first).val ^ 2 = 1 ∧ Irrational (probability p first).val := by
   have switch (i : Player) (b : Bool) :
       (if b then 1 else 0) * gain (fun j => (probability p j).val) i ≤
         (probability p i).val * gain (fun j => (probability p j).val) i := by
@@ -98,7 +100,7 @@ theorem irrational_of_native_comparisons (p : Player → app.Policy)
     have at_i := congrFun row i
     simp only [Function.update_self] at at_i
     simpa only [row, at_i, gain_update] using bound
-  exact (irrational_of_pure_comparisons _ (fun i => (probability p i).property)
-    (fun i => by simpa using switch i false) (fun i => by simpa using switch i true)).2.2
+  exact irrational_of_pure_comparisons _ (fun i => (probability p i).property)
+    (fun i => by simpa using switch i false) (fun i => by simpa using switch i true)
 
 end Vegas.Examples.OffPathAudit

@@ -365,9 +365,12 @@ entire private recall. Thus **every** certified completion of this explicit
 source assessment fails the rational-row representation premise. The conflict
 is already present in the initialized public readout. [Rational execution](../Interaction/ReactiveRationalExecution.lean) · [Exact obstruction](../Vegas/Examples/ClientRepresentability.lean).
 
-Synthesis for explicitly rational source strategies, or for a native interface
-that can request further fair bits, is a narrower problem. It still requires a
-construction of sequentially rational play at native off-path information sets.
+Even a deterministic one-ticket source on a rational funded service can force
+irrational off-path transmission probabilities. Adaptive fair bits realize
+the particular four-ticket example's forced send probability. The full audit
+interface can impose any interior real probability at the same native input.
+Every countable client language therefore misses some funded service with
+that deterministic source. [Exact statements and effective-input scope](rational-client-completion.md).
 
 [The compiler regression](../VegasTests/ClientCompiler.lean) supplies
 Odds–Evens service, audit and source certificates to the generic compiler for

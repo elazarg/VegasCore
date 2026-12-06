@@ -92,9 +92,11 @@ theorem marked_best_response
       (app.finish (initialDistribution setup) horizon builder p)).symm
   rwa [finish _ (cutLaw_update ..), finish _ rfl] at best
 
-theorem irrational_compiled_sendRate (compiled : ClientCompilation auditedSpec assessment) :
+theorem compiled_send_rates (compiled : ClientCompilation auditedSpec assessment) :
+    (probability compiled.clients first).val = (probability compiled.clients second).val ∧
+    2 * (probability compiled.clients first).val ^ 2 = 1 ∧
     Irrational (probability compiled.clients first).val := by
-  apply irrational_of_native_comparisons
+  apply send_rates_of_native_comparisons
   intro i b
   have le := marked_best_response compiled i b
   change nativeValue _ i ≤ nativeValue _ i at le

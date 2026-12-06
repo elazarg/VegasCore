@@ -50,7 +50,7 @@ noncomputable def choices (p : Player → Set.Icc (0 : ℝ) 1) : PMF (Player →
   (lottery (p first)).bind fun x => (lottery (p second)).bind fun y =>
     (lottery (p productCheck)).bind fun c => (lottery (p equalityCheck)).map (bits x y c)
 
-private theorem lottery_mean (p : Set.Icc (0 : ℝ) 1) (f : Bool → ℝ) :
+theorem lottery_mean (p : Set.Icc (0 : ℝ) 1) (f : Bool → ℝ) :
     expect (lottery p) f = p.val * f true + (1 - p.val) * f false := by
   rw [lottery, expect_mix _ _ _ _ _ _ (payoffIntegrable_of_finite ..)
     (payoffIntegrable_of_finite ..), expect_pure, expect_pure]
