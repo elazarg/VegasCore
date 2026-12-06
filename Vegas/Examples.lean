@@ -4,6 +4,7 @@ module
 
 public import Vegas.Examples.OddsEvens
 public import Vegas.Examples.Coordination
+public import Vegas.Examples.CoalitionPrediction.Ledger
 public import Vegas.Examples.CorrelatedInitialBits
 public import Vegas.Examples.LateOpeningLedger
 public import Vegas.Examples.Auction
