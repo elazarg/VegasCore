@@ -20,6 +20,7 @@ public import VegasTests.FiniteSupportPurification
 public import VegasTests.Honest
 public import VegasTests.PartialEnvironment
 public import VegasTests.ClientCompiler
+public import VegasTests.RationalClient
 public import VegasTests.ResultExpressions
 public import VegasTests.RosterAutomaticCompletion
 public import VegasTests.GraphReadyRoster

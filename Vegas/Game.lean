@@ -65,6 +65,7 @@ public import Vegas.Game.ProgramPayoffs
 public import Vegas.Game.MonetaryExit
 public import Vegas.Game.ClientSpecification
 public import Vegas.Game.ClientCompiler
+public import Vegas.Game.RationalClient
 public import Vegas.Game.SpreadCoverageBudget
 public import Vegas.Game.CompilerDeposit
 public import Vegas.Game.CompilerDeviationFunding

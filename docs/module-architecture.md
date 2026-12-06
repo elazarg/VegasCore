@@ -331,8 +331,12 @@ source utility. Its certificate and the retained native SE are stored in the
 compiled artifact before selection.
 [Ledger assessment realization](../Interaction/ReactiveLedgerAssessment.lean)
 identifies complete physical continuations and source-independent client laws.
-The [compiler guide](semantic-client-compiler.md) distinguishes this semantic
-construction from executable synthesis and from game-specific diagnostics.
+The [rational client compiler](../Vegas/Game/RationalClient.lean) takes
+executable decision rows at native callbacks and gives the ordinary and
+ledger-only policies the exact response laws of those rows. It uses the
+[bounded-integer sampler](../Vegas/Foundation/RationalSampling.lean).
+The [compiler guide](semantic-client-compiler.md) gives the representation
+condition connecting the executable policies to a certified assessment.
 [Physical rationality](../Interaction/ReactiveMenuRationality.lean) transports
 whole-continuation comparisons to menu-admissible physical policies without
 adding a game or an equilibrium definition. Client observable closure and

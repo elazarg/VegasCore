@@ -323,11 +323,28 @@ information retained in actions, emitted packets and application observations.
 
 ## Semantic construction and executable synthesis
 
-The compiler is a Lean semantic function using classical selection from the
-common-limit preservation theorem. It supplies a complete mathematical
-strategy. Computing numerical strategy coefficients and generating client code
-require effective finite input representations and a constructive certified
-completion backend.
+The semantic compiler selects an assessment by classical choice. Its strategies
+can assign arbitrary real probabilities, even to two actions. For a fixed
+randomness interface, any countable language of clients misses some fully
+supported binary law. Lean proves this in
+[the rational client module](../Vegas/Game/RationalClient.lean).
+
+A supplied bounded-menu strategy can instead give an executable function from
+the current view and own recall to a finite row of exact rational weights and
+legal native actions. `RationalMenuPolicy.compile` produces a response sampler.
+`compileLedger` first removes pending observations from the current and
+remembered views. To invoke either callback, sample a fresh uniform integer
+from zero through `bound - 1` and pass it to `sample`. The
+[exact sampler](../Vegas/Foundation/RationalSampling.lean) clears denominators
+using their least common multiple. Zero-weight entries receive no tickets and
+several entries may emit the same action.
+
+`ClientCompilation.clients_eq_of_rational_rows` connects executable rows to
+a selected assessment. Its premise identifies the behavioral profile represented
+by the rows with the assessment's strategy, including at unreached decisions.
+Its conclusions give the exact ordinary and ledger-only policy laws. Producing
+those rows and their certificate from a source equilibrium remains a separate
+synthesis problem.
 
 [The compiler regression](../VegasTests/ClientCompiler.lean) supplies
 Odds–Evens service, audit and source certificates to the generic compiler for

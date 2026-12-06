@@ -104,8 +104,9 @@ it. Deviations outside that menu are not covered. Catalogue coverage requires
 finite binding/publication value types, including initial binding inputs;
 finite strategy support over an unbounded bid type is insufficient. Ordinary
 clients support arbitrary specified finitely branching pending observations; ledger clients have
-the same run when no pending data is delivered. The completion backend is
-nonconstructive; numerical synthesis and client code generation are separate work.
+the same run when no pending data is delivered. Equilibrium completion uses
+classical choice. Supplied executable rational decision rows compile to
+[exact native response samplers](Vegas/Game/RationalClient.lean) for both clients.
 
 Checked late-leak examples delimit preservation and show sufficient payoff
 conditions in their stated finite games. Their impossibility conclusions do

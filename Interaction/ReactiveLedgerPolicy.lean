@@ -22,10 +22,12 @@ namespace Interaction.ReactiveApplication
 variable {Principal : Type} (app : ReactiveApplication Principal)
 
 /-- Retain the ledger, local application state and receipts. -/
+@[macro_inline]
 def PlayerView.ledgerOnly (view : app.PlayerView) : app.PlayerView :=
   { view with messages := { view.messages with leaked := [] } }
 
 /-- Retain own actions and output while removing an earlier pending observation. -/
+@[macro_inline]
 def PlayerEntry.ledgerOnly (entry : app.PlayerEntry) : app.PlayerEntry :=
   { entry with beforeView := entry.beforeView.ledgerOnly app }
 
