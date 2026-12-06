@@ -3,6 +3,7 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import Vegas.Foundation.Probability
+public import GameTheoryExtensions.Math.Probability.FiniteRational
 public import GameTheory.Math.Probability.FiniteUniform
 
 @[expose] public section
@@ -69,6 +70,11 @@ structure Sampler (α : Type) where
 noncomputable def Sampler.law (sampler : Sampler α) : PMF α :=
   letI : NeZero sampler.bound := ⟨sampler.positive.ne'⟩
   (uniformLaw (Fin sampler.bound)).map sampler.sample
+
+/-- One bounded uniform draw gives rational probability to every emitted response. -/
+theorem Sampler.finiteRational (sampler : Sampler α) : FiniteRational sampler.law := by
+  let : NeZero sampler.bound := ⟨sampler.positive.ne'⟩
+  exact (FiniteRational.uniform (Fin sampler.bound)).map _
 
 /-- Convert the weights to integer widths using a precomputed common denominator. -/
 def intervals (law : RationalDistribution α) (d : Nat) : List (α × Nat) :=

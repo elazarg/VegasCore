@@ -6,6 +6,7 @@ public import Vegas.Compile
 public import Vegas.EventGraph
 public import Vegas.Examples
 public import Vegas.Expr
+public import Vegas.Foundation.BinarySampling
 public import Vegas.Foundation.Context
 public import Vegas.Foundation.ExprInterface
 public import Vegas.Foundation.Guard

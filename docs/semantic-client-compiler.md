@@ -342,9 +342,32 @@ several entries may emit the same action.
 `ClientCompilation.clients_eq_of_rational_rows` connects executable rows to
 a selected assessment. Its premise identifies the behavioral profile represented
 by the rows with the assessment's strategy, including at unreached decisions.
-Its conclusions give the exact ordinary and ledger-only policy laws. Producing
-those rows and their certificate from a source equilibrium remains a separate
-synthesis problem.
+Its conclusions give the exact ordinary and ledger-only policy laws.
+
+A fixed two-player source game shows why these rows cannot be synthesized for
+every selected equilibrium. Give both players zero utility on the existing
+two-binding periodic service. Each may mix freely at its commitment and open
+its bit. Every fully supported Boolean law then occurs as the distribution of
+the second published bit at a source sequential equilibrium. Any countable
+language of physical clients, with a fixed interpretation on this one ledger,
+misses at least one such selection. [Source and ledger readouts](../Vegas/Examples/ClientRepresentability.lean).
+
+There is also an explicit, computable example. Each commitment chooses true
+with probability $\sqrt{2}-1$. To compare a rational threshold $q$ in the unit
+interval with this bias, test $(q+1)^2<2$. Comparing successive fair bits to
+the threshold yields the exact source lottery. After $n$ bits the probability
+of needing another bit is $2^{-n}$. [Executable fair-bit reader and proof](../Vegas/Foundation/BinarySampling.lean).
+
+On this ledger, nature and the scheduler make deterministic transitions.
+At a finite horizon, composing finite rational callback laws gives rational
+probability to every final bit, even when the ticket bound depends on the
+entire private recall. Thus **every** certified completion of this explicit
+source assessment fails the rational-row representation premise. The conflict
+is already present in the initialized public readout. [Rational execution](../Interaction/ReactiveRationalExecution.lean) · [Exact obstruction](../Vegas/Examples/ClientRepresentability.lean).
+
+Synthesis for explicitly rational source strategies, or for a native interface
+that can request further fair bits, is a narrower problem. It still requires a
+construction of sequentially rational play at native off-path information sets.
 
 [The compiler regression](../VegasTests/ClientCompiler.lean) supplies
 Odds–Evens service, audit and source certificates to the generic compiler for

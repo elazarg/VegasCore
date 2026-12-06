@@ -69,6 +69,7 @@ public import GameTheoryExtensions.Math.Probability.ApproximateLumping
 public import GameTheoryExtensions.Math.Probability.CounterpartBounds
 public import GameTheoryExtensions.Math.Probability.Domination
 public import GameTheoryExtensions.Math.Probability.Expectation
+public import GameTheoryExtensions.Math.Probability.FiniteRational
 public import GameTheoryExtensions.Math.Probability.ExpectationContraction
 public import GameTheoryExtensions.Math.Probability.JointSupport
 public import GameTheoryExtensions.Math.Probability.NearDecorrelation
