@@ -15,7 +15,7 @@ public import Mathlib.Algebra.BigOperators.Ring.Finset
 A turn-counted client draws, for each of its owned events, the turn index at
 which it makes its source decision. From initialization, where no player has
 recorded anything, the client is the mixture over that index of the clients
-whose timing fixes it (`Vegas.serviceTurnPolicy_eq_timingMixture`): the
+whose timing fixes it (`Vegas.turnPolicy_eq_timingMixture`): the
 index only changes responses at the owner's turns at the event. Fixing one
 event's index at the first turn therefore moves the law of every run by at most
 the event's deferral weight, and fixing all of them moves it by at most the
@@ -103,18 +103,22 @@ theorem TurnTiming.fix_deferral_of_ne {turns : Nat} (timing : TurnTiming setup t
   · rfl
   · simp [TurnTiming.fix, different]
 
+local notation "graphClients" => turnPolicy (serviceTimeouts setup deps duration) leaks
+local notation "graphFamily" => turnFamily (serviceTimeouts setup deps duration) leaks
+
 /-- Fixing a turn index changes no client at an input that is not a turn at
 that event. -/
-theorem serviceTurnPolicy_fix_of_not_turn (bound : (serviceGraph setup deps).EventId → Nat)
-    {turns : Nat} (timing : TurnTiming setup turns deps) (profile : BehavioralProfile setup.program)
+theorem turnPolicy_fix_of_not_turn (bound : (serviceGraph setup deps).EventId → Nat)
+    {turns : Nat} (timing : TurnTiming setup turns deps)
+    (profile : (serviceGraph setup deps).BehavioralProfile)
     (event : (serviceGraph setup deps).EventId) (slot : Fin (turns + 1)) (who : Player)
     (past : List (serviceApplication setup deps duration leaks).PlayerEntry)
     (view : (serviceApplication setup deps duration leaks).PlayerView)
     (other : view.application.publicView.ownTurn? who ≠ some event) :
-    serviceTurnPolicy setup deps duration leaks bound turns (timing.fix event slot) profile who
+    graphClients bound turns (timing.fix event slot) profile who
         past view =
-      serviceTurnPolicy setup deps duration leaks bound turns timing profile who past view := by
-  unfold serviceTurnPolicy EventGraphRuntime.turnPolicy
+      graphClients bound turns timing profile who past view := by
+  unfold EventGraphRuntime.turnPolicy
   split
   · rfl
   · rename_i current turnEq
@@ -122,14 +126,15 @@ theorem serviceTurnPolicy_fix_of_not_turn (bound : (serviceGraph setup deps).Eve
     simp only [TurnTiming.fix, different, ↓reduceIte]
 
 /-- Fixing the turn index of an event changes only its owner's client. -/
-theorem serviceTurnPolicy_fix_of_not_owner (bound : (serviceGraph setup deps).EventId → Nat)
-    {turns : Nat} (timing : TurnTiming setup turns deps) (profile : BehavioralProfile setup.program)
+theorem turnPolicy_fix_of_not_owner (bound : (serviceGraph setup deps).EventId → Nat)
+    {turns : Nat} (timing : TurnTiming setup turns deps)
+    (profile : (serviceGraph setup deps).BehavioralProfile)
     (event : (serviceGraph setup deps).EventId) (slot : Fin (turns + 1)) (who : Player)
     (foreign : (serviceGraph setup deps).actor? event ≠ some who) :
-    serviceTurnPolicy setup deps duration leaks bound turns (timing.fix event slot) profile who =
-      serviceTurnPolicy setup deps duration leaks bound turns timing profile who := by
+    graphClients bound turns (timing.fix event slot) profile who =
+      graphClients bound turns timing profile who := by
   funext past view
-  unfold serviceTurnPolicy EventGraphRuntime.turnPolicy
+  unfold EventGraphRuntime.turnPolicy
   split
   · rfl
   · rename_i current _
@@ -142,55 +147,56 @@ theorem serviceTurnPolicy_fix_of_not_owner (bound : (serviceGraph setup deps).Ev
 client is the mixture, over the event's turn index, of its clients with that
 index fixed: the members respond alike except at the owner's turns at the
 event, where they respond as the event's turn family. -/
-theorem serviceTurnPolicy_eq_timingMixture (bound : (serviceGraph setup deps).EventId → Nat)
-    {turns : Nat} (timing : TurnTiming setup turns deps) (profile : BehavioralProfile setup.program)
+theorem turnPolicy_eq_timingMixture (bound : (serviceGraph setup deps).EventId → Nat)
+    {turns : Nat} (timing : TurnTiming setup turns deps)
+    (profile : (serviceGraph setup deps).BehavioralProfile)
     (event : (serviceGraph setup deps).EventId) (owner : Player)
     (owned : (serviceGraph setup deps).actor? event = some owner) :
     ((serviceApplication setup deps duration leaks).policyMixture (timing event owner owned)
-      fun slot => serviceTurnPolicy setup deps duration leaks bound turns (timing.fix event slot)
+      fun slot => graphClients bound turns (timing.fix event slot)
         profile owner).policy =
-      serviceTurnPolicy setup deps duration leaks bound turns timing profile owner := by
+      graphClients bound turns timing profile owner := by
   let app := serviceApplication setup deps duration leaks
   funext past view
   apply app.policyMixture_policy_of_region (timing event owner owned) _
-    (serviceTurnFamily setup deps duration leaks bound profile owner event turns) _
+    (graphFamily bound profile owner event turns) _
     (fun _ view => view.application.publicView.ownTurn? owner = some event)
   · intro slot past view serving
-    rw [sourceServiceTurnPolicy_turn setup leaks bound turns _ profile owner past view event owned
-      serving, app.policyMixture_policy]
+    rw [sourceServiceTurnPolicy_turn_reference setup leaks bound turns _ profile owner past view
+      event owned serving, app.policyMixture_policy]
     have fixed : (app.policyMixture ((timing.fix event slot) event owner owned)
-        (serviceTurnFamily setup deps duration leaks bound profile owner event turns)).posterior
+        (graphFamily bound profile owner event turns)).posterior
           past = PMF.pure slot := by
       have start := app.policyMixture_posterior_pure_append
         ((timing.fix event slot) event owner owned)
-        (serviceTurnFamily setup deps duration leaks bound profile owner event turns) [] past slot
+        (graphFamily bound profile owner event turns) [] past slot
         (by simp [TurnTiming.fix]; rfl)
       simpa only [List.nil_append] using start
     rw [fixed, PMF.pure_bind]
   · intro slot past view other
-    exact serviceTurnPolicy_fix_of_not_turn bound timing profile event slot owner past view other
+    exact turnPolicy_fix_of_not_turn bound timing profile event slot owner past view other
   · intro past view other
     refine ⟨app.silentPolicy past view, fun slot => ?_⟩
-    unfold serviceTurnFamily EventGraphRuntime.turnFamily
+    unfold EventGraphRuntime.turnFamily
     exact app.turnScheduledPolicy_of_none _ _ _ _ _ _
       (sourceServiceTurn_of_not_turn setup leaks owner event past view other)
   · intro past view serving
-    exact sourceServiceTurnPolicy_turn setup leaks bound turns timing profile owner past view event
-      owned serving
+    exact sourceServiceTurnPolicy_turn_reference setup leaks bound turns timing profile owner past
+      view event owned serving
 
 /-- The clients of a timing, with some players following other policies. -/
 def overriddenTurnProfile (bound : (serviceGraph setup deps).EventId → Nat) (turns : Nat)
-    (timing : TurnTiming setup turns deps) (profile : BehavioralProfile setup.program)
+    (timing : TurnTiming setup turns deps) (profile : (serviceGraph setup deps).BehavioralProfile)
     (override : Player → Option (serviceApplication setup deps duration leaks).Policy) :
     Player → (serviceApplication setup deps duration leaks).Policy := fun who =>
-  (override who).getD (serviceTurnPolicy setup deps duration leaks bound turns timing profile who)
+  (override who).getD (graphClients bound turns timing profile who)
 
 /-- Fixing one timing index retains its first-turn branch in every full execution law. -/
 theorem overriddenTurnProfile_fix_roundsFrom_bind_lower {β : Type}
     (initial : PMF (EventGraphRuntime.State (serviceGraph setup deps)))
     (scheduler : (serviceApplication setup deps duration leaks).Scheduler) (horizon : Nat)
     (bound : (serviceGraph setup deps).EventId → Nat) {turns : Nat}
-    (timing : TurnTiming setup turns deps) (profile : BehavioralProfile setup.program)
+    (timing : TurnTiming setup turns deps) (profile : (serviceGraph setup deps).BehavioralProfile)
     (override : Player → Option (serviceApplication setup deps duration leaks).Policy)
     (event : (serviceGraph setup deps).EventId)
     (readout : (serviceApplication setup deps duration leaks).Execution → PMF β) :
@@ -211,7 +217,7 @@ theorem overriddenTurnProfile_fix_roundsFrom_bind_lower {β : Type}
           overriddenTurnProfile bound turns timing profile override := by
         funext who
         unfold overriddenTurnProfile
-        rw [serviceTurnPolicy_fix_of_not_owner bound timing profile event 0 who
+        rw [turnPolicy_fix_of_not_owner bound timing profile event 0 who
           (by rw [owned]; exact fun absurd => by cases absurd)]
       rw [same]
       exact mul_le_of_le_one_left ENNReal.toReal_nonneg (by linarith)
@@ -226,7 +232,7 @@ theorem overriddenTurnProfile_fix_roundsFrom_bind_lower {β : Type}
             by_cases isOwner : who = owner
             · subst isOwner
               simp only [overridden, Option.getD_some]
-            · rw [serviceTurnPolicy_fix_of_not_owner bound timing profile event 0 who
+            · rw [turnPolicy_fix_of_not_owner bound timing profile event 0 who
                 (by rw [owned]; exact fun equal => isOwner (Option.some.inj equal).symm)]
           rw [same]
           exact mul_le_of_le_one_left ENNReal.toReal_nonneg (by linarith)
@@ -234,7 +240,7 @@ theorem overriddenTurnProfile_fix_roundsFrom_bind_lower {β : Type}
           let base := overriddenTurnProfile (duration := duration) (leaks := leaks) bound turns
             timing profile override
           let member := fun slot : Fin (turns + 1) =>
-            serviceTurnPolicy setup deps duration leaks bound turns (timing.fix event slot) profile
+            graphClients bound turns (timing.fix event slot) profile
               owner
           have fixed (slot : Fin (turns + 1)) :
               overriddenTurnProfile (duration := duration) (leaks := leaks) bound turns
@@ -247,14 +253,14 @@ theorem overriddenTurnProfile_fix_roundsFrom_bind_lower {β : Type}
                 Option.getD_none]
             · rw [Function.update_of_ne isOwner]
               simp only [base, overriddenTurnProfile]
-              rw [serviceTurnPolicy_fix_of_not_owner bound timing profile event slot who
+              rw [turnPolicy_fix_of_not_owner bound timing profile event slot who
                 (by rw [owned]; exact fun equal => isOwner (Option.some.inj equal).symm)]
           have mixed : base = Function.update base owner
               (app.policyMixture (timing event owner owned) member).policy := by
             funext who
             by_cases isOwner : who = owner
             · subst isOwner
-              rw [Function.update_self, serviceTurnPolicy_eq_timingMixture bound timing profile
+              rw [Function.update_self, turnPolicy_eq_timingMixture bound timing profile
                 event who owned]
               simp only [base, overriddenTurnProfile, overridden, Option.getD_none]
             · rw [Function.update_of_ne isOwner]
@@ -327,7 +333,7 @@ theorem overriddenTurnProfile_roundsFrom_bind_lower {β : Type}
     (initial : PMF (EventGraphRuntime.State (serviceGraph setup deps)))
     (scheduler : (serviceApplication setup deps duration leaks).Scheduler) (horizon : Nat)
     (bound : (serviceGraph setup deps).EventId → Nat) {turns : Nat}
-    (timing : TurnTiming setup turns deps) (profile : BehavioralProfile setup.program)
+    (timing : TurnTiming setup turns deps) (profile : (serviceGraph setup deps).BehavioralProfile)
     (override : Player → Option (serviceApplication setup deps duration leaks).Policy)
     (readout : (serviceApplication setup deps duration leaks).Execution → PMF β) :
     ∀ outcome, (∏ event, (1 - timing.deferral event)) *
@@ -374,7 +380,7 @@ theorem overriddenTurnProfile_roundsFrom_bind_within {β : Type}
     (initial : PMF (EventGraphRuntime.State (serviceGraph setup deps)))
     (scheduler : (serviceApplication setup deps duration leaks).Scheduler) (horizon : Nat)
     (bound : (serviceGraph setup deps).EventId → Nat) {turns : Nat}
-    (timing : TurnTiming setup turns deps) (profile : BehavioralProfile setup.program)
+    (timing : TurnTiming setup turns deps) (profile : (serviceGraph setup deps).BehavioralProfile)
     (override : Player → Option (serviceApplication setup deps duration leaks).Policy)
     (readout : (serviceApplication setup deps duration leaks).Execution → PMF β) :
     PMF.WithinTV timing.deferralError
@@ -394,18 +400,18 @@ theorem overriddenTurnProfile_roundsFrom_bind_within {β : Type}
 turn-counted clients of a timing, run from initialization and followed by any
 common kernel, are within the product deferral error of the first-turn
 clients. -/
-theorem serviceTurnPolicy_roundsFrom_bind_within {β : Type}
+theorem turnPolicy_roundsFrom_bind_within {β : Type}
     (initial : PMF (EventGraphRuntime.State (serviceGraph setup deps)))
     (scheduler : (serviceApplication setup deps duration leaks).Scheduler) (horizon : Nat)
     (bound : (serviceGraph setup deps).EventId → Nat) {turns : Nat}
-    (timing : TurnTiming setup turns deps) (profile : BehavioralProfile setup.program)
+    (timing : TurnTiming setup turns deps) (profile : (serviceGraph setup deps).BehavioralProfile)
     (readout : (serviceApplication setup deps duration leaks).Execution → PMF β) :
     PMF.WithinTV timing.deferralError
       (((serviceApplication setup deps duration leaks).roundsFrom initial scheduler
-        (serviceTurnPolicy setup deps duration leaks bound turns timing profile) horizon).bind
+        (graphClients bound turns timing profile) horizon).bind
           readout)
       (((serviceApplication setup deps duration leaks).roundsFrom initial scheduler
-        (serviceTurnPolicy setup deps duration leaks bound turns (firstTurnTiming setup turns deps)
+        (graphClients bound turns (firstTurnTiming setup turns deps)
           profile) horizon).bind readout) :=
   overriddenTurnProfile_roundsFrom_bind_within initial scheduler horizon bound timing profile
     (fun _ => none) readout
@@ -414,28 +420,29 @@ theorem serviceTurnPolicy_roundsFrom_bind_within {β : Type}
 of one deviating player, the deviated turn-counted clients of a timing, run
 from initialization and followed by any common kernel, are within the product
 deferral error of the deviated first-turn clients. -/
-theorem deviatedTurnProfile_roundsFrom_bind_within {β : Type}
+theorem turnPolicy_update_roundsFrom_bind_within {β : Type}
     (initial : PMF (EventGraphRuntime.State (serviceGraph setup deps)))
     (scheduler : (serviceApplication setup deps duration leaks).Scheduler) (horizon : Nat)
     (bound : (serviceGraph setup deps).EventId → Nat) {turns : Nat}
-    (timing : TurnTiming setup turns deps) (profile : BehavioralProfile setup.program)
+    (timing : TurnTiming setup turns deps) (profile : (serviceGraph setup deps).BehavioralProfile)
     (who : Player) (alternative : (serviceApplication setup deps duration leaks).Policy)
     (readout : (serviceApplication setup deps duration leaks).Execution → PMF β) :
     PMF.WithinTV timing.deferralError
       (((serviceApplication setup deps duration leaks).roundsFrom initial scheduler
-        (deviatedTurnProfile bound turns timing profile who alternative) horizon).bind readout)
+        (Function.update (graphClients bound turns timing profile) who alternative) horizon).bind
+          readout)
       (((serviceApplication setup deps duration leaks).roundsFrom initial scheduler
-        (deviatedTurnProfile bound turns (firstTurnTiming setup turns deps) profile who
-          alternative) horizon).bind readout) := by
+        (Function.update (graphClients bound turns (firstTurnTiming setup turns deps) profile)
+          who alternative) horizon).bind readout) := by
   have shape (current : TurnTiming setup turns deps) :
-      deviatedTurnProfile bound turns current profile who alternative =
+      Function.update (graphClients bound turns current profile) who alternative =
         overriddenTurnProfile (duration := duration) (leaks := leaks) bound turns current profile
           fun player => if player = who then some alternative else none := by
     funext player
     by_cases same : player = who
     · subst same
-      simp [deviatedTurnProfile, overriddenTurnProfile]
-    · simp [deviatedTurnProfile, overriddenTurnProfile, same]
+      simp [overriddenTurnProfile]
+    · simp [overriddenTurnProfile, same]
   rw [shape, shape]
   exact overriddenTurnProfile_roundsFrom_bind_within initial scheduler horizon bound timing profile
     _ readout

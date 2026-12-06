@@ -206,9 +206,9 @@ theorem sourceServiceTurnPolicy_execution_settlement_distributionError_readout
   rw [← sourceServiceFirstTurn_settlement_distribution_readout serial reader contract profile
     terminal sample
     authentic utility deposit]
-  exact serviceTurnPolicy_roundsFrom_bind_within (serviceInitialDistribution setup deps) scheduler
+  exact turnPolicy_roundsFrom_bind_within (serviceInitialDistribution setup deps) scheduler
     horizon
-    bound timing profile _
+    bound timing (compileEventProfile setup.program profile) _
 
 /-- The service-reader instance of
 `sourceServiceTurnPolicy_execution_settlement_distributionError_readout`. -/

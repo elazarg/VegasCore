@@ -602,11 +602,11 @@ theorem isεBestResponse_clientProfile_of_firstTurn_bounds_readout {Parameter : 
         service.leaks service.bound turns timing clients) (covered source) who replacement
   rw [completed] at deviationLaw
   -- The turn-counted and first-turn deviations are close.
-  have coupled := deviatedTurnProfile_roundsFrom_bind_within
+  have coupled := turnPolicy_update_roundsFrom_bind_within
     (serviceInitialDistribution service.setup service.setup.informationDependencies)
       service.scheduler
       service.horizon service.bound
-    timing clients who alternative (fun execution => PMF.pure execution)
+    timing (compileEventProfile service.setup.program clients) who alternative PMF.pure
   simp only [PMF.bind_pure] at coupled
   let limit := deviatedTurnProfile service.bound turns (firstTurnTiming service.setup turns
     service.setup.informationDependencies)

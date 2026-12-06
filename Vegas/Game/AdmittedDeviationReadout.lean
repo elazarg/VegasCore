@@ -97,4 +97,51 @@ theorem physical_deviation_parameterOutcome_distribution
       rw [lottery, PMF.map_bind]
       exact congrArg mix.bind (funext fun plan => (one plan).symm)
 
+/-- The native and admitted unilateral deviation sets realize the same joint laws of the
+initial parameter, public cells and defaults against the other players' first-turn clients. -/
+theorem physical_deviation_parameterOutcome_range_eq
+    (service : AsyncServiceSpec Player L) (admission : CommitmentInterface service.setup.program)
+    {Parameter : Type} (parameter : State L service.setup.context → Parameter) (turns : Nat)
+    (source : Profile (service.sourceModel admission).behavioralSignature) (who : Player) :
+    let clients := service.physicalClients admission turns
+    let observe := service.setup.parameterOutcome parameter
+    Set.range (fun deviation => (service.physicalGame.play
+        (Profile.update (clients source) who deviation)).map fun state =>
+        (sourceReadout service.setup ⟨service.duration⟩ service.leaks state).map observe) =
+      Set.range (fun replacement => ((service.sourceModel admission).runBehavioral
+        (Profile.update source who replacement) (instructionCount service.setup.program + 1)).map
+          fun h => (service.setup.protocolReadout h.state).map observe) := by
+  intro clients observe
+  apply Set.Subset.antisymm
+  · rintro _ ⟨deviation, rfl⟩
+    obtain ⟨replacement, matched⟩ := service.physical_deviation_parameterOutcome_distribution
+      admission parameter turns source who deviation
+    exact ⟨replacement, matched.symm⟩
+  · rintro _ ⟨replacement, rfl⟩
+    let changed := Profile.update source who replacement
+    refine ⟨clients changed who, ?_⟩
+    have update : Profile.update (clients source) who (clients changed who) = clients changed := by
+      funext other
+      by_cases same : other = who
+      · subst other
+        exact Profile.update_same ..
+      · rw [Profile.update_of_ne _ _ same]
+        apply service.clientPolicy_congr
+        simp only [normalizeDisclosureProfile, normalizeDisclosureProfileFrom,
+          Setup.decodeBehavioralProfile, changed, Profile.update_of_ne _ _ same]
+    dsimp only
+    rw [update]
+    let project := fun pair : State L service.setup.program.terminalCtx × DefaultHistory Player =>
+      ((parameter (initialState service.setup.program pair.1),
+        ⟨sourcePublicEnv pair.1, pair.2⟩) : Parameter × PublicOutcome service.setup.program)
+    have honest := sourceServiceClientPolicy_source_observation_distribution_eq (turns := turns)
+      ⟨service.duration⟩ service.leaks service.scheduler service.delay service.bound
+      (service.setup.decodeBehavioralProfile admission changed) service.contract service.timely
+      project
+    have projected := congrArg (PMF.map (Option.map observe))
+      ((service.setup.protocol_readout_distribution_eq admission).1 changed)
+    simp only [PMF.map_comp, Function.comp_def, Option.map_some] at projected
+    simp only [physicalGame, PMF.map_comp, Function.comp_def]
+    exact honest.trans projected.symm
+
 end Vegas.AsyncServiceSpec

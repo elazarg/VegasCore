@@ -186,6 +186,7 @@ public import Vegas.Game.PublicationSurvival
 public import Vegas.Game.NativeForfeitContinuation
 
 public import Vegas.Game.PrefixClientDeviation
+public import Vegas.Game.PrefixClientDeferral
 public import Vegas.Game.PrefixClientNash
 
 @[expose] public section
