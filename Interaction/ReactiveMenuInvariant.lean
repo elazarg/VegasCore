@@ -35,6 +35,37 @@ structure ServiceInvariant (scheduler : app.Scheduler)
 
 variable {menu} {scheduler : app.Scheduler} {predicate : app.Execution → Prop}
 
+/-- A menu invariant may first become true after initialization. Once true it
+survives each realized step, including deviations outside the prescribed profile. -/
+theorem ServiceInvariant.transition_from_control
+    (invariant : menu.ServiceInvariant scheduler predicate)
+    (initial : PMF app.State) (horizon : Nat)
+    (control : app.Control) (after : app.ProtocolState) (joint : Principal → Option app.Action)
+    (valid : predicate control.execution)
+    (legal : (menu.protocol initial horizon scheduler).Legal (some control) joint)
+    (reached : after ∈ (app.transition initial horizon scheduler (some control) joint).support) :
+    ∃ next, after = some next ∧ predicate next.execution := by
+  rcases control with ⟨remaining, actor, execution⟩
+  cases actor with
+  | some who =>
+      have localLegal := legal.2 who
+      cases selected : joint who with
+      | none => simp [selected, protocol, ReactiveApplication.actor] at localLegal
+      | some action =>
+          rw [selected] at localLegal
+          cases (PMF.mem_support_pure_iff _ _).mp reached
+          refine ⟨_, rfl, ?_⟩
+          simpa only [selected, Option.getD_some] using
+            invariant.respond execution who action valid localLegal.2
+  | none =>
+      cases remaining with
+      | zero => cases (PMF.mem_support_pure_iff _ _).mp reached; exact ⟨_, rfl, valid⟩
+      | succ remaining =>
+          obtain ⟨command, selected, moved⟩ :=
+            Set.mem_iUnion₂.mp (PMF.support_bind .. ▸ reached)
+          obtain ⟨next, supported, rfl⟩ := PMF.support_map .. ▸ moved
+          exact ⟨_, rfl, invariant.environment execution next command valid selected supported⟩
+
 theorem ServiceInvariant.transition (invariant : menu.ServiceInvariant scheduler predicate)
     (initial : PMF app.State) (horizon : Nat)
     (setup : ∀ state ∈ initial.support, predicate (Execution.initial app state))
@@ -48,25 +79,9 @@ theorem ServiceInvariant.transition (invariant : menu.ServiceInvariant scheduler
       obtain ⟨state, supported, rfl⟩ := PMF.support_map .. ▸ reached
       exact setup state supported
   | some control =>
-      rcases control with ⟨remaining, actor, execution⟩
-      cases actor with
-      | some who =>
-          have localLegal := legal.2 who
-          cases selected : joint who with
-          | none => simp [selected, protocol, ReactiveApplication.actor] at localLegal
-          | some action =>
-              rw [selected] at localLegal
-              cases (PMF.mem_support_pure_iff _ _).mp reached
-              simpa only [serviceInvariant, selected, Option.getD_some] using
-                invariant.respond execution who action valid localLegal.2
-      | none =>
-          cases remaining with
-          | zero => cases (PMF.mem_support_pure_iff _ _).mp reached; exact valid
-          | succ remaining =>
-              obtain ⟨command, selected, moved⟩ :=
-                Set.mem_iUnion₂.mp (PMF.support_bind .. ▸ reached)
-              obtain ⟨next, supported, rfl⟩ := PMF.support_map .. ▸ moved
-              exact invariant.environment execution next command valid selected supported
+    obtain ⟨_, rfl, good⟩ := invariant.transition_from_control initial horizon control after joint
+      valid legal reached
+    exact good
 
 theorem ServiceInvariant.history (invariant : menu.ServiceInvariant scheduler predicate)
     (initial : PMF app.State) (horizon : Nat)

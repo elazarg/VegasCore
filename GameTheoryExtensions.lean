@@ -27,6 +27,7 @@ public import GameTheoryExtensions.Analysis.Protocol.ObservableSanctionBound
 public import GameTheoryExtensions.Analysis.Protocol.OwnPlayReach
 public import GameTheoryExtensions.Analysis.Protocol.PassageRestrictionExtension
 public import GameTheoryExtensions.Analysis.Protocol.Perturbation
+public import GameTheoryExtensions.Analysis.Protocol.PublicPrefixBelief
 public import GameTheoryExtensions.Analysis.Protocol.ProjectedBeliefTransport
 public import GameTheoryExtensions.Analysis.Protocol.ProportionalBeliefTransport
 public import GameTheoryExtensions.Analysis.Protocol.ObservedFirstAction
