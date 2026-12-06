@@ -6,8 +6,10 @@ public import Vegas.Game.AsyncClientObservables
 public import Vegas.Game.AsyncDeviationForeign
 public import Vegas.Game.AsyncDeviationDistribution
 public import Vegas.Game.AsyncDeviationReadout
+public import Vegas.Game.AdmittedDeviationReadout
 public import Vegas.Game.AsyncServiceDeviationBound
 public import Vegas.Game.AsyncServiceNash
+public import Vegas.Game.TwoPlayerSecurity
 public import Vegas.Game.UnrestrictedClientNash
 public import Vegas.Game.UnauditedIntendedNash
 public import Vegas.Game.UnilateralSettlement
@@ -60,6 +62,7 @@ public import Vegas.Compile.EventGraphDistribution
 public import Vegas.Game.ProgramPaymentAsyncNash
 public import Vegas.Game.ProgramPaymentNash
 public import Vegas.Game.ProgramPayoffs
+public import Vegas.Game.MonetaryExit
 public import Vegas.Game.ClientSpecification
 public import Vegas.Game.ClientCompiler
 public import Vegas.Game.CompilerDeposit

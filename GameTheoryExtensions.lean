@@ -38,6 +38,7 @@ public import GameTheoryExtensions.Analysis.Protocol.SecurityProfileSelection
 public import GameTheoryExtensions.Analysis.Protocol.SecureOutcomeSelection
 public import GameTheoryExtensions.Analysis.Protocol.BoundedSequentialIncentives
 public import GameTheoryExtensions.Analysis.Protocol.DisclosureObstruction
+public import GameTheoryExtensions.Analysis.Protocol.UnilateralMixture
 public import GameTheoryExtensions.Analysis.Protocol.UnilateralPayoffBound
 public import GameTheoryExtensions.Analysis.Protocol.SequentialIncentiveTransfer
 public import GameTheoryExtensions.Analysis.Protocol.SingleMoverReach
