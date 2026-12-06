@@ -37,20 +37,19 @@ theorem reachWeight_via_ancestor (p : ∀ i, M.BehavioralPolicy i) (root leaf : 
 variable [Finite ι]
   [∀ who (site : M.InformationSite who), Finite (M.Choice who site.1)]
 
-/-- If all histories in an information set descend from one prefix, every
-history reached with positive conditional probability from that prefix has
-positive assessed belief. The prefix itself may have zero equilibrium reach. -/
-theorem belief_support_from_common_ancestor (transitions : E.FiniteTransitions)
+/-- Conditional odds below one public prefix survive even when that prefix has
+zero equilibrium probability. Cross multiplication also covers zero-probability leaves. -/
+theorem belief_mul_reach_from_common_ancestor (transitions : E.FiniteTransitions)
     (a : M.BehavioralAssessment) (antichain : M.DecisionInformationAntichain)
     (consistent : a.IsSequentiallyConsistent antichain) (who : ι)
     (site : M.InformationSite who) (root : E.History)
     (ancestry : ∀ h : M.InformationHistory who site.1, E.HistoryReaches root h.1)
-    (h : M.InformationHistory who site.1)
-    (possible : h.1 ∈ (M.runBehavioralFrom a.strategy
-      (h.1.trace.length - root.trace.length) root).support) :
-    h ∈ (a.belief who site).support := by
+    (h k : M.InformationHistory who site.1) :
+    a.belief who site k * M.runBehavioralFrom a.strategy
+      (h.1.trace.length - root.trace.length) root h.1 =
+    a.belief who site h * M.runBehavioralFrom a.strategy
+      (k.1.trace.length - root.trace.length) root k.1 := by
   classical
-  obtain ⟨k, positive⟩ := (a.belief who site).support_nonempty
   let step (b : M.BehavioralAssessment) (j : M.InformationHistory who site.1) :=
     M.runBehavioralFrom b.strategy (j.1.trace.length - root.trace.length) root j.1
   obtain ⟨seq, approx, conv⟩ := consistent
@@ -73,7 +72,48 @@ theorem belief_support_from_common_ancestor (transitions : E.FiniteTransitions)
   have right := ((conv.belief who site).toReal h).mul (next k)
   have same (n : ℕ) := congrArg ENNReal.toReal (identity n)
   simp only [ENNReal.toReal_mul] at same
-  have equal := tendsto_nhds_unique (left.congr same) right
+  apply (ENNReal.toReal_eq_toReal_iff' (ENNReal.mul_ne_top (PMF.apply_ne_top _ _)
+    (PMF.apply_ne_top _ _)) (ENNReal.mul_ne_top (PMF.apply_ne_top _ _) (PMF.apply_ne_top _ _))).mp
+  simpa only [ENNReal.toReal_mul] using tendsto_nhds_unique (left.congr same) right
+
+/-- If play from a public prefix reaches this information site for sure, its
+conditional law is the assessed belief, including at off-equilibrium prefixes. -/
+theorem belief_eq_of_common_ancestor (transitions : E.FiniteTransitions)
+    (a : M.BehavioralAssessment) (antichain : M.DecisionInformationAntichain)
+    (consistent : a.IsSequentiallyConsistent antichain) (who : ι)
+    (site : M.InformationSite who) (root : E.History)
+    (ancestry : ∀ h : M.InformationHistory who site.1, E.HistoryReaches root h.1)
+    (conditional : PMF (M.InformationHistory who site.1))
+    (law : ∀ h : M.InformationHistory who site.1, conditional h =
+      M.runBehavioralFrom a.strategy (h.1.trace.length - root.trace.length) root h.1) :
+    a.belief who site = conditional := by
+  ext h
+  have products (k : M.InformationHistory who site.1) :
+      a.belief who site k * conditional h = a.belief who site h * conditional k := by
+    simpa only [law] using M.belief_mul_reach_from_common_ancestor transitions a antichain
+      consistent who site root ancestry h k
+  have total : (∑' k, a.belief who site k * conditional h) =
+      ∑' k, a.belief who site h * conditional k := tsum_congr products
+  simpa only [ENNReal.tsum_mul_right, ENNReal.tsum_mul_left, PMF.tsum_coe,
+    one_mul, mul_one] using total.symm
+
+/-- If all histories in an information set descend from one prefix, every
+history reached with positive conditional probability from that prefix has
+positive assessed belief. The prefix itself may have zero equilibrium reach. -/
+theorem belief_support_from_common_ancestor (transitions : E.FiniteTransitions)
+    (a : M.BehavioralAssessment) (antichain : M.DecisionInformationAntichain)
+    (consistent : a.IsSequentiallyConsistent antichain) (who : ι)
+    (site : M.InformationSite who) (root : E.History)
+    (ancestry : ∀ h : M.InformationHistory who site.1, E.HistoryReaches root h.1)
+    (h : M.InformationHistory who site.1)
+    (possible : h.1 ∈ (M.runBehavioralFrom a.strategy
+      (h.1.trace.length - root.trace.length) root).support) :
+    h ∈ (a.belief who site).support := by
+  classical
+  obtain ⟨k, positive⟩ := (a.belief who site).support_nonempty
+  have equal := congrArg ENNReal.toReal (M.belief_mul_reach_from_common_ancestor
+    transitions a antichain consistent who site root ancestry h k)
+  simp only [ENNReal.toReal_mul] at equal
   by_contra excluded
   rw [(PMF.apply_eq_zero_iff ..).mpr excluded, ENNReal.toReal_zero, zero_mul] at equal
   exact (mul_pos (ENNReal.toReal_pos ((PMF.mem_support_iff ..).mp positive) (PMF.apply_ne_top _ _))
