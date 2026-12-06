@@ -13,6 +13,7 @@ public import Vegas.Game.TwoPlayerSecurity
 public import Vegas.Game.UnrestrictedClientNash
 public import Vegas.Game.UnauditedIntendedNash
 public import Vegas.Game.UnilateralSettlement
+public import Vegas.Game.FiniteClientCompilation
 public import Vegas.Game.FirstTurnOnPath
 public import Vegas.Game.AsyncServiceRawNash
 public import Vegas.Game.AsyncServiceSpec
