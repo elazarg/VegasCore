@@ -34,13 +34,13 @@ def Cut.Represents : Cut → ℝ → Prop
     (lo : ℝ) < p ∧ p < (hi : ℝ) ∧ f p = 0 ∧ f lo * f hi < 0 ∧
       ∀ x ∈ Set.Icc (lo : ℝ) hi, f x = 0 → x = p
 
-private theorem cast_eval (coeff : List ℚ) (q : ℚ) :
+theorem cast_eval (coeff : List ℚ) (q : ℚ) :
     ((eval id q coeff : ℚ) : ℝ) = eval (↑) (q : ℝ) coeff := by
   induction coeff with
   | nil => simp [eval]
   | cons a xs ih => simp [eval, ih]
 
-private theorem continuous_eval (coeff : List ℚ) : Continuous (fun x : ℝ => eval (↑) x coeff) := by
+theorem continuous_eval (coeff : List ℚ) : Continuous (fun x : ℝ => eval (↑) x coeff) := by
   induction coeff with
   | nil => exact continuous_const
   | cons a xs ih => exact continuous_const.add (continuous_id.mul ih)

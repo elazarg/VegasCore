@@ -174,6 +174,45 @@ theorem Row.wordLaw_correct {row : Row A} {l u : A → ℝ} (rep : row.Represent
 noncomputable def cumulative {n : ℕ} (law : PMF (Fin n)) (k : ℕ) : ℝ :=
   ∑ a ∈ Finset.univ.filter (fun a : Fin n => a.val < k), (law a).toReal
 
+/-- An ordered sequence of represented endpoints determines the limiting action
+masses by successive differences, including zero masses at repeated endpoints. -/
+theorem ofCumulative_wordLaw_of_monotone (cuts : Array Cut) (point : ℕ → ℝ)
+    (monot : Monotone point) (zero : point 0 = 0) (one : point (cuts.size + 1) = 1)
+    (coded : ∀ i : Fin cuts.size, cuts[i.val].Represents (point (i.val + 1))) :
+    (∀ a : Fin (cuts.size + 1), Filter.Tendsto
+      (fun n => (((Row.ofCumulative cuts).wordLaw n) (some a)).toReal) Filter.atTop
+      (nhds (point (a.val + 1) - point a.val))) ∧
+    Filter.Tendsto (fun n => (((Row.ofCumulative cuts).wordLaw n) none).toReal)
+      Filter.atTop (nhds 0) := by
+  apply (Row.ofCumulative cuts).wordLaw_correct
+  · constructor
+    · intro a
+      by_cases h : a.val = 0
+      · have eq : a = 0 := Fin.ext h
+        subst a
+        simp [Row.ofCumulative, zero, Cut.Represents]
+      · have k : a.val - 1 < cuts.size := by have := a.isLt; omega
+        have ne : a ≠ 0 := fun eq => h (congrArg Fin.val eq)
+        simpa [Row.ofCumulative, ne, k, Nat.sub_add_cancel (show 1 ≤ a.val by omega)] using
+          coded ⟨a.val - 1, k⟩
+    · intro a
+      by_cases h : a.val < cuts.size
+      · simpa [Row.ofCumulative, h] using coded ⟨a.val, h⟩
+      · have last : a.val + 1 = cuts.size + 1 := by have := a.isLt; omega
+        simp [Row.ofCumulative, h, last, one, Cut.Represents]
+    · intro a
+      exact ⟨zero ▸ monot (Nat.zero_le _), monot (Nat.le_succ _), one ▸ monot a.isLt⟩
+    · intro a b ne
+      rcases lt_or_gt_of_ne ne with lt | lt
+      · exact .inl (monot lt)
+      · exact .inr (monot lt)
+  · have total : ∑ a : Fin (cuts.size + 1), (point (a.val + 1) - point a.val) = 1 := by
+      rw [Fin.sum_univ_eq_sum_range (fun k => point (k + 1) - point k),
+        Finset.sum_range_sub, zero, one, sub_zero]
+    convert total using 2
+    ext a
+    simp
+
 /-- Reading the emitted cumulative coordinates realizes the entire specified PMF.
 A repeated cut gives a zero-mass action. -/
 theorem ofCumulative_wordLaw (cuts : Array Cut) (law : PMF (Fin (cuts.size + 1)))
@@ -204,34 +243,7 @@ theorem ofCumulative_wordLaw (cuts : Array Cut) (law : PMF (Fin (cuts.size + 1))
     unfold cumulative
     rw [split, Finset.sum_insert (by simp)]
     ring
-  have rep : (Row.ofCumulative cuts).Represents (fun a => cumulative law a.val)
-      (fun a => cumulative law (a.val + 1)) := by
-    constructor
-    · intro a
-      by_cases h : a.val = 0
-      · have eq : a = 0 := Fin.ext h
-        subst a
-        simp [Row.ofCumulative, zero, Cut.Represents]
-      · have k : a.val - 1 < cuts.size := by have := a.isLt; omega
-        have ne : a ≠ 0 := fun eq => h (congrArg Fin.val eq)
-        simpa [Row.ofCumulative, ne, k, Nat.sub_add_cancel (show 1 ≤ a.val by omega)] using
-          coded ⟨a.val - 1, k⟩
-    · intro a
-      by_cases h : a.val < cuts.size
-      · simpa [Row.ofCumulative, h] using coded ⟨a.val, h⟩
-      · have last : a.val + 1 = cuts.size + 1 := by have := a.isLt; omega
-        simp [Row.ofCumulative, h, last, one, Cut.Represents]
-    · intro a
-      exact ⟨zero ▸ monot (Nat.zero_le _), monot (Nat.le_succ _), one ▸ monot a.isLt⟩
-    · intro a b ne
-      rcases lt_or_gt_of_ne ne with lt | lt
-      · exact .inl (monot lt)
-      · exact .inr (monot lt)
-  have total : ∑ a : Fin (cuts.size + 1),
-      (cumulative law (a.val + 1) - cumulative law a.val) = 1 := by
-    simpa only [increment] using norm
-  have result := (Row.ofCumulative cuts).wordLaw_correct rep (by
-    convert total using 2; ext a; simp)
+  have result := ofCumulative_wordLaw_of_monotone cuts (cumulative law) monot zero one coded
   exact ⟨fun a => (increment a) ▸ result.1 a, result.2⟩
 
 end Vegas.AlgebraicCut

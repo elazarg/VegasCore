@@ -2,7 +2,7 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import Vegas.Foundation.AlgebraicRow
+public import Vegas.Foundation.CheckedAlgebraicRow
 public import Tools.FiniteClientTables
 public import Lean.Data.Json.Parser
 
@@ -36,9 +36,45 @@ def cut (j : Json) : Except String Cut := do
   return .root coeff.toList (← rational (← j.getObjVal? "lower"))
     (← rational (← j.getObjVal? "upper"))
 
-def load (text : String) : Except String (Array (Array Cut)) := do
+def parseRows (text : String) : Except String (Array (Array Cut)) := do
   let rows ← (← Json.parse text).getArr?
   rows.mapM fun row => do (← row.getArr?).mapM cut
+
+/-- Load rows only when all their cumulative cuts and order comparisons check. -/
+def load (text : String) (depth : Nat := 16) : Except String (Array (Array Cut)) := do
+  let rows ← parseRows text
+  match rows.findIdx? (fun row => !checkRow row depth) with
+  | none => return rows
+  | some i => throw s!"could not certify the cumulative probabilities in row {i} at depth {depth}"
+
+/-- A successful load provides the hypothesis of the finite sampler law for every row. -/
+theorem checkRow_of_load {text : String} {depth : Nat} {rows : Array (Array Cut)}
+    (loaded : load text depth = .ok rows) (i : Fin rows.size) :
+    checkRow rows[i] depth = true := by
+  cases h : parseRows text with
+  | error e => simp [load, h, bind, Except.bind] at loaded
+  | ok parsed =>
+    cases checked : parsed.findIdx? (fun row => !checkRow row depth) with
+    | some k => simp [load, h, checked, bind, Except.bind] at loaded
+    | none =>
+      have eq : parsed = rows := by
+        simpa [load, h, checked, bind, Except.bind, pure, Except.pure] using loaded
+      subst rows
+      simpa using (Array.findIdx?_eq_none_iff.mp checked) _ (Array.getElem_mem i.isLt)
+
+/-- For a prescribed law it suffices to check the finite scalar equations and
+strict brackets at its cumulative masses. Loading discharges root uniqueness. -/
+theorem wordLaw_of_load {text : String} {depth : Nat} {rows : Array (Array Cut)}
+    (loaded : load text depth = .ok rows) (i : Fin rows.size) (law : PMF (Fin (rows[i].size + 1)))
+    (coordinates : ∀ j : Fin rows[i].size, rows[i][j].Matches (cumulative law (j.val + 1))) :
+    (∀ a, Filter.Tendsto (fun n => (((Row.ofCumulative rows[i]).wordLaw n) (some a)).toReal)
+      Filter.atTop (nhds (law a).toReal)) ∧
+    Filter.Tendsto (fun n => (((Row.ofCumulative rows[i]).wordLaw n) none).toReal)
+      Filter.atTop (nhds 0) := by
+  have checked := checkRow_of_load loaded i
+  simp only [checkRow, Bool.and_eq_true, Array.all_eq_true] at checked
+  exact ofCumulative_wordLaw _ law fun j =>
+    (Cut.represents_iff_matches (checked.1 j.val j.isLt) _).mpr (coordinates j)
 
 /-- Evaluate one indexed callback on its fair-bit prefix. The index of a
 completed response is in the action enumeration used by the exporter. -/

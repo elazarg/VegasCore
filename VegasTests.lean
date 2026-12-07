@@ -19,6 +19,7 @@ public import VegasTests.EventStrategies
 public import VegasTests.FiniteSupportPurification
 public import VegasTests.Honest
 public import VegasTests.PartialEnvironment
+public import VegasTests.AlgebraicRow
 public import VegasTests.ClientCompiler
 public import VegasTests.RationalClient
 public import VegasTests.ResultExpressions
