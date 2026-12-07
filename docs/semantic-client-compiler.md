@@ -11,6 +11,8 @@ The compiler composes source-to-graph compilation, native equilibrium completion
 decoding. The [ledger realization](../Interaction/ReactiveLedgerAssessment.lean)
 supplies the information and continuation bridge for ledger-reading clients.
 
+An [executable finite-table compiler](finite-client-compilation.md) accepts indexed histories, exact source-law and service coefficients, and the fidelity maps. It selects algebraic raw rows with an external solver. The Lean callback reads their cumulative probabilities using fair bits.
+
 ## Reading Theorem 5.3 in Lean
 
 Start with the designer's chosen intended sequential equilibrium. In the

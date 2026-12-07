@@ -63,6 +63,27 @@ theorem normalizedRows_iff (fallback : ∀ i, M.BehavioralPolicy i) (x : M.Actio
     exact ⟨fun _ => ENNReal.toReal_nonneg, fun i s =>
       (mem_simplexWeights.mp (PMF.toReal_mem_simplexWeights (p i s.1))).2⟩
 
+omit [E.FiniteMovers] in
+/-- Arbitrary normalized finite action and posterior rows reconstruct a complete
+semantic assessment. Off-site observations use the supplied legal fallback. -/
+theorem exists_assessment_iff (fallback : ∀ i, M.BehavioralPolicy i)
+    (x : M.ActionCoordinate → ℝ) (y : M.BeliefCoordinate → ℝ) :
+    (∃ a : M.BehavioralAssessment, M.actionWeights a.strategy = x ∧ M.beliefWeights a = y) ↔
+      M.NormalizedRows x ∧ (∀ v, 0 ≤ y v) ∧ ∀ i s, ∑ h, y ⟨i, s, h⟩ = 1 := by
+  constructor
+  · rintro ⟨a, rfl, rfl⟩
+    exact ⟨(M.normalizedRows_iff fallback _).mpr ⟨_, rfl⟩, fun _ => ENNReal.toReal_nonneg,
+      fun i s => (mem_simplexWeights.mp (PMF.toReal_mem_simplexWeights (a.belief i s))).2⟩
+  · rintro ⟨actions, positive, total⟩
+    obtain ⟨p, hp⟩ := (M.normalizedRows_iff fallback x).mp actions
+    let b i (s : M.InformationSite i) : PMF (M.InformationHistory i s.1) :=
+      PMF.ofSimplex (mem_simplexWeights.mpr ⟨fun h => positive ⟨i, s, h⟩, total i s⟩)
+    refine ⟨⟨p, b⟩, hp, ?_⟩
+    funext ⟨i, s, h⟩
+    change ((b i s) h).toReal = y ⟨i, s, h⟩
+    exact congrFun (PMF.ofSimplex_toReal (mem_simplexWeights.mpr
+      ⟨fun k => positive ⟨i, s, k⟩, total i s⟩)) h
+
 /-- Pulling back the real equations gives exactly the fully mixed Bayesian assessments.
 The supplied fallback only fills in observations outside the set of decision sites. -/
 theorem interiorBayes_iff (anti : M.DecisionInformationAntichain)

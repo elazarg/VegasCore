@@ -46,6 +46,25 @@ def canonicalClientAssessment (effective : (F).BehavioralAssessment)
     (effective.strategy i), belief⟩
 
 open Classical in
+/-- The raw row of the reconstructed assessment is the finite pushforward used
+by the solver, at every genuine decision site, including off-path sites. -/
+theorem canonicalClientAssessment_actionWeight
+    [∀ i (s : (F).InformationSite i), Fintype ((F).Choice i s.1)]
+    (effective : (F).BehavioralAssessment)
+    (belief : ∀ i (s : (R).InformationSite i), PMF ((R).InformationHistory i s.1))
+    (i : P) (s : (R).InformationSite i) (c : (R).Choice i s.1) :
+    let observed := (norm).site (raw) (stable) Initial horizon scheduler i s
+    let canonical := (norm).canonicalChoice (raw) (stable) (bounds.rawMenu_closed timeouts leaks)
+      Initial horizon scheduler i s.1
+    (R).actionWeights (canonicalClientAssessment effective belief).strategy ⟨i, s, c⟩ =
+      fiberWeight (A := (F).Choice i observed.1) canonical
+        (fun a => (F).actionWeights effective.strategy ⟨i, observed, a⟩) c := by
+  let observed := (norm).site (raw) (stable) Initial horizon scheduler i s
+  exact (fiberWeight_eq (A := (F).Choice i observed.1) (effective.strategy i observed.1)
+    ((norm).canonicalChoice (raw) (stable) (bounds.rawMenu_closed timeouts leaks)
+      Initial horizon scheduler i s.1) c).symm
+
+open Classical in
 /-- The three independent families of finite linear equations for an assessment
 extension with a specified effective witness. The canonical raw action rows are
 pushforwards of the effective rows by the canonical choice map. -/

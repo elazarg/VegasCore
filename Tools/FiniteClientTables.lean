@@ -60,4 +60,62 @@ def game [DecidablePred E.terminal] (fuel : Nat) (equilibrium : Bool)
   Json.mkObj [("equilibrium", toJson equilibrium), ("rows", toJson rows), ("reach", toJson reach),
     ("runs", toJson runs), ("payoffs", toJson payoffs)]
 
+/-- Tabulate a projected law using only the finite image of its observation map.
+The supplied coefficient is the prescribed mass of the *whole* observation fiber. -/
+def observed {A O : Type} [FinEnum A] [DecidableEq O] (observe : A → O) (mass : O → Nat) :
+    Json × Json :=
+  let atoms := FinEnum.toList A
+  let labels := (atoms.map observe).eraseDups
+  (toJson (atoms.map fun a => labels.idxOf (observe a)),
+    toJson (labels.map fun o => Json.arr #[toJson "c", toJson (mass o)]))
+
+/-- A fixed source action law at a particular native site, in the export order. -/
+def prescribed (s : Site M) (mass : M.Choice s.1 s.2.1 → Nat) : Json :=
+  Json.arr #[toJson (index s), toJson ((FinEnum.toList (M.Choice s.1 s.2.1)).map fun c =>
+    Json.arr #[toJson "c", toJson (mass c)])]
+
+/-- A source belief constraint on the partial replay of native histories. -/
+def replay {O : Type} [DecidableEq O] (s : Site M)
+    (observe : M.InformationHistory s.1 s.2.1 → O) (mass : O → Nat) : Json :=
+  let (labels, masses) := observed observe mass
+  Json.arr #[toJson (index s), labels, masses]
+
+/-- A clean-boundary constraint at a starting history. -/
+def boundary {O : Type} [DecidableEq O] (start : E.History) (read : E.History → O)
+    (mass : O → Nat) : Json :=
+  let (labels, masses) := observed read mass
+  Json.arr #[toJson (index start), labels, masses]
+
+/-- The initialized readout and realized settlement, with forbidden endpoints
+supplied by the fixed default and count-charge tests. -/
+def root {O : Type} [DecidableEq O] (start : E.History) (forbidden : E.History → Bool)
+    (read : E.History → O) (mass : O → Nat) : Json :=
+  let (labels, masses) := observed read mass
+  let excluded := (FinEnum.toList E.History).filter forbidden
+  Json.mkObj [("start", toJson (index start)), ("forbidden", toJson (excluded.map index)),
+    ("readout", labels), ("masses", masses)]
+
+variable {T : ExecutionProtocol ι} (N : InformationModel T) [FinEnum (Site N)]
+  [∀ i (s : N.InformationSite i), FinEnum (N.Choice i s.1)]
+  [∀ i (s : N.InformationSite i), FinEnum (N.InformationHistory i s.1)]
+
+/-- Enumerate inclusions of all retained action and posterior rows. -/
+def inclusion (site : ∀ i, M.InformationSite i → N.InformationSite i)
+    (choice : ∀ i s, M.Choice i s.1 → N.Choice i (site i s).1)
+    (history : ∀ i s, M.InformationHistory i s.1 → N.InformationHistory i (site i s).1) : Json :=
+  toJson ((FinEnum.toList (Site M)).map fun ⟨i, s⟩ => Json.arr #[
+    toJson (index (⟨i, site i s⟩ : Site N)),
+    toJson ((FinEnum.toList (M.Choice i s.1)).map fun c => index (choice i s c)),
+    toJson ((FinEnum.toList (M.InformationHistory i s.1)).map fun h => index (history i s h))])
+
+/-- Enumerate the raw-to-effective site and history maps. The canonical action
+map goes from the normalized row back to the raw row. -/
+def normalization (site : ∀ i, M.InformationSite i → N.InformationSite i)
+    (canonical : ∀ i s, N.Choice i (site i s).1 → M.Choice i s.1)
+    (history : ∀ i s, M.InformationHistory i s.1 → N.InformationHistory i (site i s).1) : Json :=
+  toJson ((FinEnum.toList (Site M)).map fun ⟨i, s⟩ => Json.arr #[
+    toJson (index (⟨i, site i s⟩ : Site N)),
+    toJson ((FinEnum.toList (N.Choice i (site i s).1)).map fun c => index (canonical i s c)),
+    toJson ((FinEnum.toList (M.InformationHistory i s.1)).map fun h => index (history i s h))])
+
 end Tools.FiniteClientTables
