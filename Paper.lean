@@ -47,6 +47,9 @@ public import Vegas.Game.AdmittedDeviationReadout
 public import Vegas.Game.PrefixClientDeferral
 public import Vegas.Examples.Coordination.CoverageBudget
 public import Vegas.Examples.CoalitionPrediction.Ledger
+public import Vegas.Examples.OffPathAudit.AdaptiveClients
+public import GameTheoryExtensions.Analysis.Protocol.FiniteEquilibrium
+public import Vegas.Foundation.AlgebraicRow
 public import GameTheoryExtensions.Analysis.ObservableEnforcement
 public import GameTheoryExtensions.Analysis.Protocol.ObservableSanctionBound
 public import GameTheoryExtensions.Analysis.Protocol.DisclosureObstruction
@@ -2994,7 +2997,165 @@ theorem Vegas.Paper.coalition_client_security_separation :
 
 end CoalitionPrediction
 
+section OffPathAudit
+
+open Vegas.Examples.OffPathAudit Vegas.Examples.OffPathAudit.PayoffTable
+
+/-- The source in which four players have no instruction has its deterministic
+intended assessment as a sequential equilibrium. -/
+theorem Vegas.Paper.offPath_intended_equilibrium :
+    setup.IntendedSequentialEquilibrium (fun _ => ()) (fun _ _ => 0) assessment :=
+  source_equilibrium
+
+/-- info: 'Vegas.Paper.offPath_intended_equilibrium' depends on axioms:
+[propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms Vegas.Paper.offPath_intended_equilibrium
+
+/-- The four-ticket funded audit admits a certified client compilation. -/
+theorem Vegas.Paper.offPath_assessment_exists :
+    Nonempty (ClientCompilation auditedSpec assessment) :=
+  native_equilibrium_exists
+
+/-- info: 'Vegas.Paper.offPath_assessment_exists' depends on axioms:
+[propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms Vegas.Paper.offPath_assessment_exists
+
+/-- Every certified completion sends with the same irrational probability at the two
+marked callbacks, whose square is one half. -/
+theorem Vegas.Paper.offPath_send_rates (compiled : ClientCompilation auditedSpec assessment) :
+    (probability compiled.clients Player.first).val =
+      (probability compiled.clients Player.second).val ∧
+    2 * (probability compiled.clients Player.first).val ^ 2 = 1 ∧
+    Irrational (probability compiled.clients Player.first).val :=
+  compiled_send_rates compiled
+
+/-- info: 'Vegas.Paper.offPath_send_rates' depends on axioms:
+[propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms Vegas.Paper.offPath_send_rates
+
+/-- No certified completion of the four-ticket audit has bounded-ticket rows. -/
+theorem Vegas.Paper.offPath_no_rational_completion
+    (compiled : ClientCompilation auditedSpec assessment) :
+    ¬ ∃ rows : ∀ i, RationalMenuPolicy raw i,
+      (fun i => (rows i).behavioral (initialDistribution setup) horizon builder) =
+        compiled.assessment.strategy :=
+  no_rational_completion compiled
+
+/-- info: 'Vegas.Paper.offPath_no_rational_completion' depends on axioms:
+[propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms Vegas.Paper.offPath_no_rational_completion
+
+/-- For every profile of bounded-ticket rows, some player gains strictly from the marked
+control by always sending its marker or always staying silent. -/
+theorem Vegas.Paper.offPath_rational_rows_deviation (rows : ∀ i, RationalMenuPolicy raw i) :
+    let p : Player → app.Policy := fun i past view => ((rows i).compile past view).law
+    ∃ i b, nativeValue p i < nativeValue (Function.update p i (fixedBit i b)) i :=
+  profitable_native_deviation rows
+
+/-- info: 'Vegas.Paper.offPath_rational_rows_deviation' depends on axioms:
+[propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms Vegas.Paper.offPath_rational_rows_deviation
+
+/-- Reading fresh fair bits against an exact rational test samples the forced send
+probability, and the probability of an undecided answer tends to zero. -/
+theorem Vegas.Paper.offPath_fair_bit_sampling
+    (compiled : ClientCompilation auditedSpec assessment) :
+    Filter.Tendsto (fun n => ((BinarySampling.prefixLaw belowRoot 0 1 n) (some true)).toReal)
+      Filter.atTop (nhds (probability compiled.clients Player.first).val) ∧
+    (probability compiled.clients Player.first).val =
+      (probability compiled.clients Player.second).val ∧
+    Filter.Tendsto (fun n => ((BinarySampling.prefixLaw belowRoot 0 1 n) none).toReal)
+      Filter.atTop (nhds 0) :=
+  sample_compiled_rate compiled
+
+/-- info: 'Vegas.Paper.offPath_fair_bit_sampling' depends on axioms:
+[propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms Vegas.Paper.offPath_fair_bit_sampling
+
+/-- Varying only evidence collection forces every certified completion to send with any
+prescribed interior probability at one fixed callback. -/
+theorem Vegas.Paper.offPath_audit_forces_probability (t : Set.Icc (0 : ℝ) 1)
+    (positive : 0 < t.val) (small : t.val < 1)
+    (compiled : ClientCompilation (spec (matching t)) assessment) :
+    (probability compiled.clients Player.second).val = t.val :=
+  compiled_probability t positive small compiled
+
+/-- info: 'Vegas.Paper.offPath_audit_forces_probability' depends on axioms:
+[propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms Vegas.Paper.offPath_audit_forces_probability
+
+/-- Every countable language of ledger clients misses some funded audit of this family. -/
+theorem Vegas.Paper.offPath_audit_outside_client_code {Code : Type*} [Countable Code]
+    (interpret : Code → Player → app.Policy) :
+    ∃ t : Set.Icc (0 : ℝ) 1, Nonempty (ClientCompilation (spec (matching t)) assessment) ∧
+      ∀ (compiled : ClientCompilation (spec (matching t)) assessment) (c : Code),
+        (probability (interpret c) Player.second).val ≠
+          (probability compiled.clients Player.second).val :=
+  exists_audit_outside_client_code interpret
+
+/-- info: 'Vegas.Paper.offPath_audit_outside_client_code' depends on axioms:
+[propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms Vegas.Paper.offPath_audit_outside_client_code
+
+end OffPathAudit
+
 end ConcreteInstances
+
+section FiniteSynthesis
+
+open GameTheory GameTheory.Protocol GameTheory.Protocol.InformationModel
+open GameTheory.Math.Probability ExecutionProtocol
+
+/-- With finitely many histories and a bounded horizon, sequential equilibrium is
+equivalent to finitely many optimality inequalities and, for every positive bound,
+a completely mixed perturbation within it that satisfies Bayes' rule. -/
+theorem Vegas.Paper.finite_sequentialEquilibrium_iff {ι K : Type} [DecidableEq ι] [Finite ι]
+    {E : ExecutionProtocol ι} (M : InformationModel E)
+    [Fintype E.History] [DecidableEq E.History] [DecidablePred E.terminal]
+    [∀ i (s : M.InformationSite i), Fintype (M.InformationHistory i s.1)]
+    [∀ i (s : M.InformationSite i), Fintype (M.Choice i s.1)] [E.FiniteMovers]
+    (table : ChanceTable E K) (value : K → ℝ) (nature : table.Represents value)
+    (a : M.BehavioralAssessment) (anti : M.DecisionInformationAntichain)
+    (wf : E.WellFoundedHistories) {fuel : ℕ} (bounded : E.BoundedHorizon fuel)
+    (payoff : ι → E.History → ℝ) :
+    a.IsSequentialEquilibrium anti wf payoff ↔
+      M.OptimalRows table value fuel payoff (M.actionWeights a.strategy) (M.beliefWeights a) ∧
+      ∀ ε : ℝ, 0 < ε → ∃ x y,
+        M.InteriorBayes (fun z h => evalFactors value z
+          (M.reachFactors table.players table.chance h.trace)) x y ∧
+        (∀ v, |x v - M.actionWeights a.strategy v| < ε) ∧
+        (∀ v, |y v - M.beliefWeights a v| < ε) :=
+  M.sequentialEquilibrium_iff_finite_constraints table value nature a anti wf bounded payoff
+
+/-- info: 'Vegas.Paper.finite_sequentialEquilibrium_iff' depends on axioms:
+[propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms Vegas.Paper.finite_sequentialEquilibrium_iff
+
+/-- Reading a row of exact rational or algebraic cuts on uniform fair bits gives each
+action its prescribed probability in the limit, and leaves the answer undecided with
+probability tending to zero. -/
+theorem Vegas.Paper.algebraicRow_reader_law {A : Type} [FinEnum A] {row : AlgebraicCut.Row A}
+    {l u : A → ℝ} (rep : row.Represents l u) (total : ∑ a, (u a - l a) = 1) :
+    (∀ a, Filter.Tendsto (fun n => ((row.wordLaw n) (some a)).toReal) Filter.atTop
+      (nhds (u a - l a))) ∧
+    Filter.Tendsto (fun n => ((row.wordLaw n) none).toReal) Filter.atTop (nhds 0) :=
+  AlgebraicCut.Row.wordLaw_correct rep total
+
+/-- info: 'Vegas.Paper.algebraicRow_reader_law' depends on axioms:
+[propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms Vegas.Paper.algebraicRow_reader_law
+
+end FiniteSynthesis
 
 /-! The service assumptions are not removable. Information that reaches a rival
 before it binds can make the intended law unimplementable; a sound audit deters
