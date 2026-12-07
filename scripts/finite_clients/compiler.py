@@ -4,7 +4,7 @@ from math import prod
 
 import sympy as sp
 
-from .cad import System, conjunction, ration, relation, root_constraint
+from .cad import System, conjunction, forced_rationals, ration, relation, root_constraint
 from .fidelity import add_client_fidelity
 
 
@@ -131,11 +131,13 @@ class Game:
                     system.conditions.append(sp.Implies(conjunction(domain), optimal))
 
 
-def compile_tables(data, executable="qepcad", timeout=None):
+def compile_tables(data, executable="qepcad", timeout=None, *, rational_witness=False):
     system = System()
     constants = []
     for value in data["constants"]:
         if isinstance(value, dict):
+            if rational_witness:
+                raise ValueError("rational witnesses require rational input constants")
             x = system.variable(system.free)
             system.conditions.append(root_constraint(x, value))
             constants.append(x)
@@ -174,14 +176,24 @@ def compile_tables(data, executable="qepcad", timeout=None):
         clients = [[raw, r] for r in range(len(lookup(games, raw).rows))]
     requested = [lookup(lookup(games, g).cuts, r) for g, r in clients]
     pinned, sampled = [], {}
-    for row in requested:
-        for x in row:
-            if x not in sampled:
-                cut = system.sample(x, pinned, executable, timeout)
-                pinned.append(root_constraint(x, cut))
-                sampled[x] = cut
+    coordinates = [x for row in requested for x in row]
+    if rational_witness:
+        coordinates.extend(system.free)
+    forced = forced_rationals(conjunction(system.conditions), set(system.free))
+    for x in dict.fromkeys(coordinates):
+        cut = str(forced[x]) if x in forced else system.sample(x, pinned, executable, timeout)
+        pinned.append(root_constraint(x, cut))
+        sampled[x] = cut
     # Check the complete selected tuple, including deterministic-only requests.
     dummy = system.variable(system.free)
     system.conditions.append(relation(dummy, "=", 0))
     system.sample(dummy, pinned, executable, timeout)
-    return [[sampled[x] for x in row] for row in requested]
+    selected = [[sampled[x] for x in row] for row in requested]
+    if not rational_witness:
+        return selected
+    from .witness import game_witness, rational_sample
+    assignment = {v: rational_sample(cut) for v, cut in sampled.items()}
+    return {"clients": selected, "games": [
+        game_witness(game, spec, assignment, executable, timeout)
+        for game, spec in zip(games, data["games"])
+    ]}

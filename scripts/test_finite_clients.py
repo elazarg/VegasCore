@@ -32,9 +32,9 @@ class CutRuntimeTests(unittest.TestCase):
 
 @unittest.skipUnless(QEP and importlib.util.find_spec("sympy"), "requires QEPCAD B and SymPy")
 class ExactCompilerTests(unittest.TestCase):
-    def compile(self, data):
+    def compile(self, data, **options):
         from finite_clients.compiler import compile_tables
-        return compile_tables(data, QEP, timeout=25)
+        return compile_tables(data, QEP, timeout=25, **options)
 
     @staticmethod
     def binary():
@@ -101,6 +101,41 @@ class ExactCompilerTests(unittest.TestCase):
         data["fidelity"]["root"]["forbidden"].append(1)
         with self.assertRaisesRegex(ValueError, "no solution"):
             self.compile(data)
+
+    def test_joint_rational_witness_preserves_projection(self):
+        path = Path(__file__).parent / "finite_clients/examples/retained-row.json"
+        data = json.loads(path.read_text())
+        result = self.compile(data, rational_witness=True)
+        self.assertEqual(result["clients"], [["2/3"]])
+        native, effective, raw = (g[0] for g in result["games"])
+        self.assertEqual(native["action"], effective["action"])
+        self.assertEqual(raw["action"], list(reversed(native["action"])))
+        self.assertEqual(raw["weight"], raw["action"])
+        self.assertEqual(raw["belief"], ["1"])
+        self.assertNotIn("order", effective)
+
+    def test_weighted_and_ranked_off_path_witness(self):
+        stop, left, right = (["a", 0, j] for j in range(3))
+        game = {"rows": [{"player": 0, "choices": 3, "histories": [0]},
+                         {"player": 1, "choices": 1, "histories": [2, 3]}],
+                "reach": [[], [stop], [left], [right]],
+                "runs": [[[1, [stop]], [2, [left]], [3, [right]]], [[1, []]], [[2, []]], [[3, []]]],
+                "payoffs": [[0]*4 for _ in range(2)], "equilibrium": True}
+        data = {"games": [game], "constants": [], "clients": [],
+                "equalities": [[["action", 0, 0, 0], 1], [["belief", 0, 1, 0], "1/4"]]}
+        first, second = self.compile(data, rational_witness=True)["games"][0]
+        _, a, b = map(Fraction, first["weight"])
+        self.assertGreater(a, 0)
+        self.assertEqual(b, 3*a)
+        self.assertEqual(second["minimum"], 1)
+
+        data["equalities"][-1][1] = 1
+        with self.assertRaisesRegex(ValueError, "supplied orders"):
+            self.compile(data, rational_witness=True)
+        game["trembleOrders"] = [[0, 1, 2], [0]]
+        first, second = self.compile(data, rational_witness=True)["games"][0]
+        self.assertEqual(first["order"], [0, 1, 2])
+        self.assertEqual(second["belief"], ["1", "0"])
 
     def test_empty_request_still_checks_constraints(self):
         with self.assertRaisesRegex(ValueError, "no solution"):

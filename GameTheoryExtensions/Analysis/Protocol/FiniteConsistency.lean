@@ -141,7 +141,7 @@ theorem interiorBayes_iff (anti : M.DecisionInformationAntichain)
       fun i s => (mem_simplexWeights.mp (PMF.toReal_mem_simplexWeights (a.strategy i s.1))).2,
       equation a mixed bayes⟩
 
-private theorem eventually_close {V : Type*} [Finite V] {f : ℕ → V → ℝ} {g : V → ℝ}
+theorem eventually_all_abs_sub_lt {V : Type*} [Finite V] {f : ℕ → V → ℝ} {g : V → ℝ}
     (lim : ∀ v, Tendsto (fun n => f n v) atTop (𝓝 (g v))) {ε : ℝ} (pos : 0 < ε) :
     ∀ᶠ n in atTop, ∀ v, |f n v - g v| < ε := by
   apply eventually_all.mpr
@@ -164,9 +164,10 @@ theorem consistent_iff_finite_constraints (a : M.BehavioralAssessment)
   classical
   constructor
   · rintro ⟨seq, good, converges⟩ ε pos
-    have xs := eventually_close (f := fun n => M.actionWeights (seq n).strategy)
+    have xs := eventually_all_abs_sub_lt (f := fun n => M.actionWeights (seq n).strategy)
       (g := M.actionWeights a.strategy) (fun ⟨i, s, c⟩ => (converges.strategy i s).toReal c) pos
-    have ys := eventually_close (f := fun n => M.beliefWeights (seq n)) (g := M.beliefWeights a)
+    have ys := eventually_all_abs_sub_lt
+      (f := fun n => M.beliefWeights (seq n)) (g := M.beliefWeights a)
       (fun ⟨i, s, h⟩ => (converges.belief i s).toReal h) pos
     obtain ⟨n, hx, hy⟩ := (xs.and ys).exists
     exact ⟨_, _, (M.interiorBayes_iff anti a.strategy reach rep ..).mpr

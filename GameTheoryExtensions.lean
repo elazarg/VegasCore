@@ -14,6 +14,7 @@ public import GameTheoryExtensions.Analysis.Protocol.ConsistencyCompletion
 public import GameTheoryExtensions.Analysis.Protocol.CoupledContinuations
 public import GameTheoryExtensions.Analysis.Protocol.ContinuationDecision
 public import GameTheoryExtensions.Analysis.Protocol.CopiedSiteLimit
+public import GameTheoryExtensions.Analysis.Protocol.FiniteAssessmentCertificate
 public import GameTheoryExtensions.Analysis.Protocol.FiniteEquilibrium
 public import GameTheoryExtensions.Analysis.Protocol.FreeKeyedPools
 public import GameTheoryExtensions.Analysis.Protocol.GainComparison

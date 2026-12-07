@@ -11,6 +11,8 @@ def main():
     parser.add_argument("input", type=argparse.FileType("r"))
     parser.add_argument("--qepcad", default="qepcad")
     parser.add_argument("--timeout", type=float, help="seconds per real-algebraic projection")
+    parser.add_argument("--rational-witness", action="store_true",
+                        help="emit complete rational assessments and common tremble certificates")
     args = parser.parse_args()
     try:
         from .compiler import compile_tables
@@ -18,7 +20,8 @@ def main():
         parser.exit(2, f"synthesis dependency unavailable: {err}\n")
     try:
         with args.input as source:
-            rows = compile_tables(json.load(source), args.qepcad, args.timeout)
+            rows = compile_tables(json.load(source), args.qepcad, args.timeout,
+                                  rational_witness=args.rational_witness)
     except (ValueError, OSError, RuntimeError, subprocess.TimeoutExpired) as err:
         parser.exit(1, f"{err}\n")
     json.dump(rows, sys.stdout)

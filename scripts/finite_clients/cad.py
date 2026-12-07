@@ -53,6 +53,33 @@ def render(condition):
     return f"{str(poly).replace('**', '^').replace('*', ' ')} {op} 0"
 
 
+def forced_rationals(condition, candidates):
+    """Propagate exact one-variable linear equations and coincident rational bounds."""
+    fixed = {}
+    while True:
+        lower, upper = {}, {}
+        for part in sp.And.make_args(condition.xreplace(fixed)):
+            if part.func not in (sp.Eq, sp.Le, sp.Ge) or len(part.free_symbols) != 1:
+                continue
+            v, = part.free_symbols
+            if v not in candidates:
+                continue
+            poly = sp.Poly(part.lhs - part.rhs, v)
+            if poly.degree() != 1:
+                continue
+            slope = poly.nth(1)
+            endpoint = -poly.nth(0) / slope
+            lower_bound = (part.func is sp.Ge and slope > 0) or (part.func is sp.Le and slope < 0)
+            if part.func is sp.Eq or lower_bound:
+                lower[v] = max(lower.get(v, endpoint), endpoint)
+            if part.func is sp.Eq or not lower_bound:
+                upper[v] = min(upper.get(v, endpoint), endpoint)
+        new = {v: lo for v, lo in lower.items() if upper.get(v) == lo}
+        if not new:
+            return fixed
+        fixed.update(new)
+
+
 class System:
     def __init__(self):
         self.free = []
@@ -72,22 +99,7 @@ class System:
         groups = [("E", [v for v in self.free if v != selected]),
                   ("A", self.universal), ("E", self.witness)]
         formula = conjunction(self.conditions + pinned)
-        # A top-level equality with a unique rational solution can be
-        # substituted for an existential coordinate before CAD projection.
-        existential = set(self.free) - {selected}
-        while True:
-            fixed = {}
-            for part in sp.And.make_args(formula):
-                if part.func is not sp.Eq or len(part.free_symbols) != 1:
-                    continue
-                var, = part.free_symbols
-                if var in existential:
-                    poly = sp.Poly(part.lhs - part.rhs, var)
-                    if poly.degree() == 1:
-                        fixed[var] = -poly.nth(0) / poly.nth(1)
-            if not fixed:
-                break
-            formula = formula.xreplace(fixed)
+        formula = formula.xreplace(forced_rationals(formula, set(self.free) - {selected}))
         body = render(formula)
         # Omitting unused bound variables keeps simple and singleton rows cheap.
         used = {str(v) for v in formula.free_symbols}
