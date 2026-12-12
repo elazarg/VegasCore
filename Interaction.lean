@@ -45,6 +45,7 @@ public import Interaction.ReactiveFiniteAssessment
 public import Interaction.ReactiveHistory
 public import Interaction.ReactiveImplementation
 public import Interaction.ReactiveImplementationContinuation
+public import Interaction.ReactiveImplementationDistance
 public import Interaction.ReactiveInputOrder
 public import Interaction.ReactiveInvariant
 public import Interaction.ReactiveLedgerAssessment

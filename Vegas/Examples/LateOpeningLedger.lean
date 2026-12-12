@@ -41,6 +41,7 @@ public import Vegas.Examples.LateOpeningLedger.SenderContinuation
 public import Vegas.Examples.LateOpeningLedger.SenderDecision
 public import Vegas.Examples.LateOpeningLedger.SenderPacket
 public import Vegas.Examples.LateOpeningLedger.Separation
+public import Vegas.Examples.LateOpeningLedger.ReadoutDistance
 public import Vegas.Examples.LateOpeningLedger.Settlement
 public import Vegas.Examples.LateOpeningLedger.TimingChoice
 public import Vegas.Examples.LateOpeningLedger.TimingDeviation
