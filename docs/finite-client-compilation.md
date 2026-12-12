@@ -58,7 +58,7 @@ For rational input tables, ask the solver for the hidden action and posterior co
 ```sh
 python3 -m scripts.finite_clients scripts/finite_clients/examples/retained-row.json \
   --rational-witness > /tmp/finite-client-witness.json
-lake env lean --run scripts/check-finite-client-witness.lean \
+lake env lean --run Tools.lean --check-finite-client-witness \
   scripts/finite_clients/examples/retained-row.json /tmp/finite-client-witness.json
 ```
 

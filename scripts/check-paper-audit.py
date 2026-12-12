@@ -40,10 +40,10 @@ def audit_files(files, *, source_override=None):
     ensure_fresh_build()
     files = [Path(f).resolve() for f in files]
     setup = ROOT / '.lake/build-stable/ir/Paper.setup.json'
-    tool_setup = ROOT / '.lake/build-stable/ir/Tools/PaperAudit.setup.json'
+    tool_setup = ROOT / '.lake/build-stable/ir/Tools.setup.json'
     print(f'Auditing {len(files)} file(s); Lean calls have a '
           f'{LEAN_TIMEOUT_SECONDS}s timeout.', file=sys.stderr, flush=True)
-    output = lean(['--setup', tool_setup, '--run', 'Tools/PaperAudit.lean', *files])
+    output = lean(['--setup', tool_setup, '--run', 'Tools.lean', *files])
     headers = json.loads(output.strip().splitlines()[-1])
     groups = {}
     for item in headers:

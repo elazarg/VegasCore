@@ -328,7 +328,7 @@ def PaperAudit.run (env : Environment) (opts : Options) (file : String) : IO Pap
   }
 
 /-- Parse import headers with Lean, for the separate audit driver. -/
-def main (args : List String) : IO UInt32 := do
+def PaperAudit.main (args : List String) : IO UInt32 := do
   let mut result : Array Json := #[]
   for file in args do
     let ctx := Parser.mkInputContext (← IO.FS.readFile file) file
