@@ -7,22 +7,20 @@ public import Vegas.Source.ProtocolChoiceFiniteness
 public import GameTheoryExtensions.Analysis.Protocol.Bayes
 public import GameTheory.Analysis.Protocol.CounterfactualDecomposition
 public import GameTheoryExtensions.Math.Probability.Uniform
-public import Vegas.Source.RevealSequence
 public import GameTheory.Math.Probability.FiniteUniform
 
 @[expose] public section
 
 open GameTheory.Math.Probability
 
-/-! # Source decision depths and finite revelation histories
+/-! # Source decision depths and finite legal histories
 
 The source view identifies its instruction position. Thus every
 decision information set has a common depth and is a history antichain,
 without adding observations or requiring independent initial types.
 
-For reveal-only programs, a fair Boolean policy has full support at every
-source choice. In general, with finite fresh-binding alphabets, the uniform law
-over the legal choices at every information value is a fully mixed reference
+With finite fresh-binding alphabets, the uniform law over the legal choices
+at every information value is a fully mixed reference
 (`Vegas.SourceProgram.Setup.uniformReference`). Bounded execution then gives
 finitely many legal histories under a finitely supported setup law, even when
 the ambient type or configuration carriers are infinite.
@@ -84,32 +82,6 @@ theorem decision_antichain (setup : Setup (Player := Player) (L := L))
   rw [setup.common_decision_depth admission who site first,
     setup.common_decision_depth admission who site second] at lengths
   omega
-
-end Setup
-
-namespace RevealOnly
-
-/-- A fair legal policy for every reveal, including choices off equilibrium. -/
-def uniformPolicy (who : Player) : {Γ : SourceCtx Player L} → {O : Finset VarId} →
-    (program : SourceProgram Player L Γ O) → program.RevealOnly → BehavioralPolicy who program
-  | _, _, .ret _, _ => PUnit.unit
-  | _, _, .sample .., impossible => impossible.elim
-  | _, _, .commit .., impossible => impossible.elim
-  | _, _, .reveal _ _ _ _ _ _ next, reveals =>
-      (fun _ _ _ => uniformLaw Bool, uniformPolicy who next reveals)
-
-/-- A reveal-only program binds nothing, so its fresh-binding alphabets are
-vacuously finite. -/
-theorem finiteBindingTypes : {Γ : SourceCtx Player L} → {O : Finset VarId} →
-    (program : SourceProgram Player L Γ O) → program.RevealOnly → program.FiniteBindingTypes
-  | _, _, .ret _, _ => trivial
-  | _, _, .sample .., impossible => impossible.elim
-  | _, _, .commit .., impossible => impossible.elim
-  | _, _, .reveal _ _ _ _ _ _ next, reveals => finiteBindingTypes next reveals
-
-end RevealOnly
-
-namespace Setup
 
 /-- The uniform law over the legal choices at every information value. -/
 def uniformReference (setup : Setup (Player := Player) (L := L))

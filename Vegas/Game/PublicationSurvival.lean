@@ -5,7 +5,8 @@ module
 public import Vegas.Game.RevealRunCoupling
 public import Vegas.Game.SourceServiceTurnPolicy
 public import Interaction.ReactiveRoundCongruence
-public import Vegas.Game.RevealRunPoint
+public import Vegas.Game.RevealPhaseBoundary
+public import Vegas.EventGraph.RunKey
 public import Vegas.Game.RevealServiceEffectiveTimely
 public import Vegas.Pending.CanonicalOutcomePublication
 public import Vegas.EventGraph.DefaultFailure
@@ -32,6 +33,15 @@ variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
   {setup : Setup (Player := Player) (L := L)} {deps : setup.dataflowGraph.Dependencies}
   {duration : (serviceGraph setup deps).EventId → Nat}
   {leaks : MessageNetwork.ObservationRule Player (WitnessedPacket (serviceGraph setup deps))}
+
+/-- Publications are visible to every player. -/
+theorem fieldVisibleTo_of_publication (who : Player) {event : (serviceGraph setup deps).EventId}
+    (publication : ((serviceGraph setup deps).outputLayout event).IsPublication) :
+    (serviceGraph setup deps).fieldVisibleTo who (.inr event) := by
+  unfold EventGraph.fieldVisibleTo
+  change ((serviceGraph setup deps).outputLayout event).VisibleTo who
+  generalize (serviceGraph setup deps).outputLayout event = field at publication ⊢
+  cases field <;> simp_all [EventField.IsPublication, EventField.VisibleTo]
 
 /-- Against actual effective-opening clients, one raw unilateral public round
 preserves the clear ordinary-opening potential unless it defaults the deviator.
@@ -487,12 +497,10 @@ theorem publication_first_failure_traffic_congr
         currentLaw readyPublic moved with failed | ⟨_clear, advanced⟩
     · exact Or.inl failed
     · exact Or.inr (advanced.trans potential)
-  have leftPoint := leftBoundary.runPoint bound turns (effectiveOpening leftReference) focal
-    deviation
-    relaxed run
-  have rightPoint := rightBoundary.runPoint bound turns (effectiveOpening rightReference)
-    focal deviation
-    relaxed run
+  obtain ⟨leftInside, leftSubmissions⟩ := leftBoundary.reveal_start bound turns
+    (effectiveOpening leftReference) focal deviation relaxed run
+  obtain ⟨rightInside, rightSubmissions⟩ := rightBoundary.reveal_start bound turns
+    (effectiveOpening rightReference) focal deviation relaxed run
   have leftStart : good leftReference left leftDonor (horizon - left.environmentRecall.length)
     left :=
     ⟨leftBoundary.supported, by have := leftBoundary.bounded; omega, .refl, Or.inr leftPotential⟩
@@ -632,7 +640,7 @@ theorem publication_first_failure_traffic_congr
     (horizon - left.environmentRecall.length) 0 0 left right
     (by simpa only [Nat.zero_add] using leftTrace)
     (by rw [lengths]; simpa only [Nat.zero_add] using rightTrace)
-    leftPoint.inside rightPoint.inside leftPoint.submissions rightPoint.submissions
+    leftInside rightInside leftSubmissions rightSubmissions
     (runTurnFacts_roundsFrom relaxed.actorSerial scheduler bound turns (effectiveOpening
       leftReference)
       focal deviation _ _ leftBoundary.supported)

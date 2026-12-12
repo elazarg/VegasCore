@@ -4,6 +4,7 @@ module
 
 public import Vegas.Compile.PublicationPolicy
 public import Vegas.EventGraph.BarrierBlocks
+public import Vegas.EventGraph.RunKey
 public import Vegas.Game.BindingBlockCompletion
 public import Vegas.Game.RevealPhasing
 public import Vegas.Game.RevealServiceEffectiveTimely

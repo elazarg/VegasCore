@@ -4,7 +4,6 @@ module
 
 public import Interaction.ReactiveProvenance
 public import Interaction.ReactiveServiceInvariant
-public import Interaction.ReactiveResponseBudget
 public import Vegas.Pending.ReactivePolicy
 
 @[expose] public section
@@ -258,23 +257,5 @@ theorem reactiveFreshSlot_le_recall (timeouts : EventTimeouts graph)
     exact ⟨_, le_trans (Nat.find_min' existsFresh fresh) bound, rfl⟩
   · rename_i impossible
     exact (impossible ⟨unused, fresh⟩).elim
-
-/-- A horizon of `horizon` scheduler decisions needs at most that many prepared
-serials per player. The final active response is included in this bound. -/
-theorem reactiveFreshSlot_lt_horizon (timeouts : EventTimeouts graph)
-    (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
-    (inputs : PMF graph.Inputs) (horizon : Nat)
-    (scheduler : ((reactiveApplication timeouts) leaks).Scheduler)
-    (control : ((reactiveApplication timeouts) leaks).Control)
-    (trace : (((reactiveApplication timeouts) leaks).protocol (inputs.map State.initial)
-      horizon scheduler).Trace (some control)) (who : Player) (active : control.actor = some who) :
-    ∃ serial, serial < horizon ∧ reactiveFreshSlot
-      (control.execution.observe ((reactiveApplication timeouts) leaks) who).application =
-        some serial := by
-  obtain ⟨serial, bounded, selected⟩ := (reactiveFreshSlot_le_recall timeouts) leaks
-    control.execution who ((candidateRecall_history timeouts) leaks inputs horizon scheduler trace)
-  exact ⟨serial, lt_of_le_of_lt bounded
-    (((reactiveApplication timeouts) leaks).active_recall_lt_horizon (inputs.map State.initial)
-      horizon scheduler control trace who active), selected⟩
 
 end Vegas.EventGraphRuntime

@@ -177,6 +177,12 @@ results, including the different raw reveal-order laws in
 [Event intervals](../Vegas/EventGraph/EventIntervals.lean) identify the next
 public barrier after a private binding and the end of a run of publications.
 The honest-play and unilateral-deviation proofs use the same intervals.
+[Run keys](../Vegas/EventGraph/RunKey.lean) retain the completed cut, store and
+per-event records. The player view is independent of the order of these records
+after normalization. At a [phase boundary](../Vegas/Game/RevealPhaseBoundary.lean),
+the [submission invariant](../Vegas/Game/RevealSubmissions.lean) and the
+unfinished interval supply the starting conditions for the
+[traffic comparison](../Vegas/Game/RevealRunCoupling.lean).
 [Publication timeliness](../Vegas/Game/RevealServiceTimely.lean) proves the
 deadline bound once for policies that open a ready binding unless a
 persistent exception applies. Ordinary openings allow failed bindings.
@@ -235,8 +241,9 @@ at every graph rank and on the full terminal configuration. The inputs can have
 any joint distribution. The hypotheses are the asynchronous service contract
 and its timing budget. Opponents can randomize, including withholding a valid
 opening. Neither the binding policy nor the deviator needs an opening-safety
-condition. The ready owner roster supplies the service and timing guarantees
-for the [effective-opening specialization](../Vegas/Pending/EffectiveOpeningRoster.lean).
+condition. For a ready owner roster, apply this theorem with
+[readyRoster_owner_contract](../Vegas/Pending/ReadyRosterService.lean) and
+[rosterScheduler_asyncTimely](../Vegas/Pending/ServiceRosterAsync.lean).
 [SingleOwnerSimulation](../Vegas/Pending/SingleOwnerSimulation.lean) needs only
 completion when every decision belongs to the deviator. It allows arbitrary
 client timing and interleaved public samples.

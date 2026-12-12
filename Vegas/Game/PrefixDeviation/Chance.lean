@@ -3,6 +3,7 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import GameTheoryExtensions.Math.Probability.JointSupport
+public import Vegas.EventGraph.RunKey
 public import GameTheory.Math.Probability.ConditionalObservation
 public import Vegas.Game.SampleReadout
 public import Vegas.Game.GraphForfeit
@@ -10,6 +11,7 @@ public import Vegas.Game.IntendedPrefixContinuation
 public import Vegas.Game.PrefixDeviation.Boundary
 public import Vegas.Game.RevealPhaseBoundary
 public import Vegas.Pending.FocalTraffic
+public import Vegas.Game.SourceServiceDeviationChoice
 public import Vegas.Game.SourceStateKernel
 
 @[expose] public section

@@ -848,23 +848,15 @@ private theorem phaseBoundary_of_completionBoundary
     (players : Player → (serviceApplication setup deps duration leaks).Policy)
     (execution : (serviceApplication setup deps duration leaks).Execution)
     (boundary : CompletionBoundary setup leaks scheduler players rank execution)
-    (bounded : execution.environmentRecall.length ≤ horizon)
-    (clear : execution.application.config.defaulted = ∅) :
+    (bounded : execution.environmentRecall.length ≤ horizon) :
     PhaseBoundary scheduler players horizon rank execution := by
   refine ⟨boundary.supported, bounded,
-    (fun event lower => (boundary.ordered.2 event).mpr lower), ?_, ?_, ?_⟩
+    (fun event lower => (boundary.ordered.2 event).mpr lower), ?_, ?_⟩
   · intro event later completed
     exact ((Nat.not_lt.mpr later) ((boundary.ordered.2 event).mp completed)).elim
   · intro owner entry member event ready
     by_contra later
     exact boundary.untouched event (Nat.le_of_not_gt later) owner entry member ready
-  · intro completion member owner recorded
-    have defaulted : owner ∈ execution.application.config.defaulted :=
-      (mem_defaulted_iff_completionOf _ _).mpr ⟨completion.event, by
-        rw [(completionOf_eq_some_iff _ _ _).mpr ⟨member, rfl⟩]
-        exact recorded⟩
-    rw [clear] at defaulted
-    simp at defaulted
 
 private theorem canonicalDistribution_eq_of_pure_prefix {graph : EventGraph Player L}
     (profile : graph.BehavioralProfile) (before after : graph.Config) (start finish : Nat)
@@ -1033,16 +1025,8 @@ theorem nativeSourceContinuation_public [Finite Player]
       intendedHistory (atHistory.trans actual.decode.symm)
   have phaseBoundary (seed : Seed) (supported : seed ∈ prior.support) :
       PhaseBoundary scheduler (players seed) horizon start (execution seed) := by
-    obtain ⟨intendedHistory, atHistory⟩ := history seed supported
-    let actual := residualAt frame (source seed) (metadata seed supported) (registry seed supported)
-      (ghost seed) (checkpoint seed supported)
-    have ghostClear := actual.clear_of_intended_history wellFormed intendedHistory
-      (atHistory.trans actual.decode.symm)
-    have clear := defaulted_eq_of_completionOf_eq
-      (congrArg (fun key => key.2.2) (keys seed supported))
-    rw [G.fromSequentialConfig_defaulted, ghostClear] at clear
     exact phaseBoundary_of_completionBoundary scheduler (players seed) (execution seed)
-      (boundary seed supported) (budget seed supported) clear
+      (boundary seed supported) (budget seed supported)
   have potential (seed : Seed) (supported : seed ∈ prior.support) :
       canonicalDistribution profile (execution seed).application.config =
         canonicalDistribution profile (G.fromSequentialConfig (advance

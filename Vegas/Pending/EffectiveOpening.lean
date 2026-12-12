@@ -5,7 +5,6 @@ module
 public import Vegas.Pending.ReactiveGuardConformance
 public import Vegas.EventGraph.SchedulerReplay
 public import Vegas.EventGraph.RevealRelaxedScheduling
-public import Vegas.EventGraph.LastSchedulerErasure
 public import Vegas.EventGraph.FootprintIndependence
 public import Vegas.EventGraph.ErasureTwin
 public import Vegas.Pending.CanonicalKeyPublication

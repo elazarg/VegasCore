@@ -2,7 +2,8 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import Vegas.Game.SourceServiceMenu
+public import Vegas.Game.RevealService
+public import Vegas.Pending.ReactiveCompiledMenu
 public import Vegas.Pending.ServiceRosterAsync
 public import Vegas.Game.SourceServiceFacts
 public import Vegas.Game.AsyncServiceSpec
@@ -62,7 +63,10 @@ section InformationModels
 
 variable [Fintype Player]
 
-abbrev menu := sourceServiceMenu service.setup service.leaks service.bounds
+abbrev menu :
+    (application service.setup (timeouts service.setup) service.leaks).ResponseMenu where
+  actions := service.bounds.compiledActions (timeouts service.setup) service.leaks
+  nonempty := service.bounds.compiledActions_nonempty (timeouts service.setup) service.leaks
 
 abbrev planLength : Nat := (rosterPlan service.setup.dataflowGraph service.rosters).length
 

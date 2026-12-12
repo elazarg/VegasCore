@@ -48,7 +48,6 @@ public import Vegas.Source.ProtocolEvaluation
 public import Vegas.Source.ProtocolState
 public import Vegas.Source.ProtocolTermination
 public import Vegas.Source.Purification
-public import Vegas.Source.RevealSequence
 public import Vegas.Source.Safety
 public import Vegas.Source.Semantics
 public import Vegas.Source.Utility

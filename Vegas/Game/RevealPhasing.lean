@@ -2,7 +2,7 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import Vegas.Game.RevealBlockReflection
+public import Vegas.EventGraph.BarrierBlocks
 public import Vegas.EventGraph.Dependencies
 public import Vegas.EventGraph.EventIntervals
 
@@ -12,8 +12,7 @@ public import Vegas.EventGraph.EventIntervals
 
 Reveal-relaxed public barriers keep every ready event inside an unfinished
 public run and make every later completed event follow the entire earlier
-prefix. Runs may contain several reveals by the same owner. Under exact reveal
-relaxation, a pairwise independent run is additionally a flat block.
+prefix. Runs may contain several reveals by the same owner.
 -/
 
 noncomputable section
@@ -24,54 +23,6 @@ open EventGraph
 
 variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
   {graph : Vegas.EventGraph Player L}
-
-/-- The dependencies are the rank order relaxed exactly between independent
-reveals. -/
-def RelaxedOrder (graph : Vegas.EventGraph Player L) : Prop :=
-  ∀ prior event : graph.EventId,
-    prior ∈ graph.order.predecessors event ↔
-      prior.val < event.val ∧ ¬ graph.IndependentReveals prior event
-
-/-- Exact independent-reveal relaxation retains the weaker public-barrier discipline. -/
-theorem RelaxedOrder.revealRelaxedOrdered (relaxed : RelaxedOrder graph) :
-    graph.RevealRelaxedOrdered := by
-  intro event prior member dependent
-  exact (relaxed prior event).mpr
-    ⟨((mem_barrierOrder graph.outputLayout prior event).mp member).1, dependent⟩
-
-/-- Runs of consecutive reveals are pairwise independent: two reveals with only
-reveals between them are by distinct owners and do not read each other. -/
-def FlatRevealRuns (graph : Vegas.EventGraph Player L) : Prop :=
-  ∀ first last : graph.EventId, first.val < last.val →
-    (∀ between : graph.EventId, first.val ≤ between.val → between.val ≤ last.val →
-      (graph.outputLayout between).IsPublication) →
-    graph.IndependentReveals first last
-
-omit [DecidableEq Player] in
-/-- An event that is not a reveal precedes every later event. -/
-theorem RelaxedOrder.predecessor_of_not_publication (relaxed : RelaxedOrder graph)
-    {prior event : graph.EventId} (notPublication : ¬ (graph.outputLayout prior).IsPublication)
-    (earlier : prior.val < event.val) : prior ∈ graph.order.predecessors event :=
-  (relaxed prior event).mpr ⟨earlier, fun independent => notPublication independent.1⟩
-
-omit [DecidableEq Player] in
-/-- Every earlier event precedes an event that is not a reveal. -/
-theorem RelaxedOrder.predecessor_of_later_not_publication (relaxed : RelaxedOrder graph)
-    {prior event : graph.EventId} (notPublication : ¬ (graph.outputLayout event).IsPublication)
-    (earlier : prior.val < event.val) : prior ∈ graph.order.predecessors event :=
-  (relaxed prior event).mpr ⟨earlier, fun independent => notPublication independent.2.1⟩
-
-omit [DecidableEq Player] in
-/-- A run of reveals is a flat block. -/
-theorem RevealRun.flat {start finish : Nat} (relaxed : RelaxedOrder graph)
-    (runs : FlatRevealRuns graph) (run : RevealRun graph start finish) :
-    BlockFlat (graph := graph) start finish := by
-  intro event prior early late member
-  have priorBefore := graph.order.predecessor_lt member
-  by_contra notBefore
-  push Not at notBefore
-  exact ((relaxed prior event).mp member).2 (runs prior event priorBefore
-    (fun between betweenEarly betweenLate => run.publications between (by omega) (by omega)))
 
 private theorem public_predecessor (relaxed : graph.RevealRelaxedOrdered)
     {prior event : graph.EventId} (earlier : prior.val < event.val)

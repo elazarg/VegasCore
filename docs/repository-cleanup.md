@@ -18,7 +18,7 @@ revision=$(git rev-parse --short=8 HEAD)
 mkdir -p "ephemeral/cleanup/$revision"
 lake --wfail build
 python3 scripts/proof-inventory.py --window 8 --output "ephemeral/cleanup/$revision/inventory"
-python3 scripts/report-unreached.py > "ephemeral/cleanup/$revision/unreached.txt"
+python3 scripts/report-unreached.py --check-review > "ephemeral/cleanup/$revision/unreached.txt"
 ```
 
 Count local modules from *modules.csv*, excluding paths under `.lake/`.
@@ -49,8 +49,10 @@ Use both audits. The import walk finds code outside the paper-and-test
 dependency graph, including standalone examples. At the baseline it finds
 65 local files totaling 14,143 lines, including umbrellas and validator
 modules. Of those, 52 files with recognized proof bodies total 12,522 lines.
-The declaration audit in `report-unreached.py` also treats the examples as
-roots. Its report can identify code imported through an umbrella whose
+The declaration audit in `report-unreached.py` also treats the examples and
+tools as roots. The [module review](module-review.md) records the purpose of
+each file in the union of both queues. The `--check-review` option reports
+missing and stale entries. Its report can identify code imported through an umbrella whose
 declarations are unused. Use both as review queues and check actual callers,
 documentation, frontend consumers, and active research before deleting
 anything.
@@ -85,7 +87,7 @@ The [zero-sender regression](../VegasTests/VenueDeposit.lean) checks arbitrary r
 
 **Done when** every candidate from both audits has a recorded disposition,
 every kept exception has a concrete purpose or consumer, and a fresh audit
-finds zero unreviewed entries. Record modules and lines removed. Finish this
+finds zero unreviewed entries. Record modules and lines removed in the work log. Finish this
 phase before selecting the files for the remaining passes.
 
 ## 1. Consolidate continuation and backtranslation proofs

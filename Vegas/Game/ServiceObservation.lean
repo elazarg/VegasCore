@@ -5,10 +5,10 @@ module
 public import Vegas.Game.RevealService
 public import Vegas.Compile.EventGraphHistory
 public import Vegas.EventGraph.SequentialDistribution
-public import Vegas.Game.SourceServiceCheckpoint
+public import Vegas.Compile.EventGraphCheckpoint
 public import Vegas.EventGraph.PrefixRestriction
 public import Vegas.EventGraph.SequentialNormalization
-public import Vegas.EventGraph.LastKeyTarget
+public import Vegas.EventGraph.RunKey
 public import Vegas.Compile.EventGraphPolicyBacktranslation
 
 @[expose] public section

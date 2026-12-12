@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Report modules none of whose declarations Paper.lean, a test or an example uses.
+"""Report modules none of whose declarations the paper, tests, examples or tools use.
 
-From every declaration of Paper.lean, the test libraries and `Vegas.Examples`
+From every declaration of Paper.lean, the tools, test libraries and `Vegas.Examples`
 (which apply the theorems to concrete programs), follow the constants each
 declaration uses through the project libraries. A module with declarations but
 none reached is reported with its line count. Generated names, aggregators and
@@ -15,9 +15,11 @@ owners. Uses through notation or tactics in other modules stay invisible.
 
 The script elaborates a small Lean program against the built project with
 `lake env lean`, so run it after `lake --wfail build`. It reports only; `--strict`
-makes a nonempty report fail.
+makes a nonempty report fail. `--check-review` compares the union of this
+report and the modules outside paper/test imports with the retention guide.
 """
 
+import argparse
 import importlib.util
 import pathlib
 import re
@@ -27,17 +29,27 @@ import tempfile
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 ROOT_SOURCES = ["Paper.lean", "VegasTests", "InteractionTests", "GameTheoryExtensionsTests",
-                "Vegas/Examples"]
+                "Vegas/Examples", "Tools.lean", "Tools"]
 IDENTIFIER = re.compile(
-    r"(?<![\w'.!?])[^\W\d][\w'!?]*(?:\.[^\W\d][\w'!?]*)*")
+    r"(?:(?<![\w'.!?])|(?<=[)\]}]\.))[^\W\d][\w'!?]*(?:\.[^\W\d][\w'!?]*)*")
 
-SPEC = importlib.util.spec_from_file_location(
-    "lean_options", pathlib.Path(__file__).with_name("check-lean-options.py"))
-OPTIONS = importlib.util.module_from_spec(SPEC)
-SPEC.loader.exec_module(OPTIONS)
+IMPORT_ROOTS = ["Paper", "VegasTests", "InteractionTests", "GameTheoryExtensionsTests"]
+
+
+def load_script(filename):
+    path = pathlib.Path(__file__).with_name(filename)
+    spec = importlib.util.spec_from_file_location(path.stem, path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+OPTIONS = load_script("check-lean-options.py")
+BOUNDARIES = load_script("check-module-boundaries.py")
 
 LEAN = r'''
 import Paper
+import Tools
 import Vegas
 import Interaction
 import GameTheoryExtensions
@@ -48,11 +60,11 @@ import GameTheoryExtensionsTests
 open Lean Elab Command
 
 def projectPrefixes : List Name :=
-  [`Vegas, `Interaction, `GameTheoryExtensions, `Paper, `VegasTests, `InteractionTests,
+  [`Vegas, `Interaction, `GameTheoryExtensions, `Paper, `Tools, `VegasTests, `InteractionTests,
     `GameTheoryExtensionsTests]
 
 def rootPrefixes : List Name :=
-  [`Paper, `Vegas.Examples, `VegasTests, `InteractionTests, `GameTheoryExtensionsTests]
+  [`Paper, `Tools, `Vegas.Examples, `VegasTests, `InteractionTests, `GameTheoryExtensionsTests]
 
 def mentionsFile : System.FilePath := "MENTIONS_FILE"
 
@@ -160,8 +172,32 @@ def mentioned_names() -> list[str]:
     return sorted(names)
 
 
+def outside_imports(root: pathlib.Path) -> set[str]:
+    """Use the same tracked source set and import parser as the proof inventory."""
+    paths = subprocess.check_output(
+        ["git", "ls-files", "-z", "--", "*.lean"], cwd=root, text=True
+    ).split("\0")
+    modules = {}
+    for path in filter(None, paths):
+        source = (root / path).read_text(encoding="utf-8-sig")
+        name = path.removesuffix(".lean").replace("/", ".")
+        modules[name] = BOUNDARIES.imports(OPTIONS.strip_lean_comments_and_strings(source))
+    return modules.keys() - BOUNDARIES.reachable(modules, IMPORT_ROOTS)
+
+
+def review_errors(candidates: set[str], guide: str) -> list[str]:
+    """Each local Lean link in the guide identifies a retained module."""
+    listed = {p.replace("/", ".") for p in re.findall(r"\]\(\.\./([\w/]+)\.lean\)", guide)}
+    return ([f"Unreviewed module: {m}" for m in sorted(candidates - listed)] +
+            [f"Stale review entry: {m}" for m in sorted(listed - candidates)])
+
+
 def main() -> int:
-    strict = "--strict" in sys.argv[1:]
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--strict", action="store_true", help="fail on any unreached module")
+    parser.add_argument("--check-review", action="store_true",
+                        help="check both review queues against docs/module-review.md")
+    args = parser.parse_args()
     with tempfile.TemporaryDirectory() as directory:
         mentions = pathlib.Path(directory) / "mentions.txt"
         mentions.write_text("\n".join(mentioned_names()) + "\n", encoding="utf-8")
@@ -185,8 +221,16 @@ def main() -> int:
     for lines, module, declared in rows:
         print(f"{lines:>7} lines  {declared:>4} declarations  {module}")
     print(f"{len(rows)} of {total_modules} modules with declarations are unreached from "
-          f"Paper, the tests and the examples ({sum(row[0] for row in rows):,} lines).")
-    return 1 if strict and rows else 0
+          f"Paper, tests, examples and tools ({sum(row[0] for row in rows):,} lines).")
+    if args.check_review:
+        candidates = outside_imports(ROOT) | {module for _, module, _ in rows}
+        guide = (ROOT / "docs/module-review.md").read_text(encoding="utf-8")
+        errors = review_errors(candidates, guide)
+        if errors:
+            print("\n".join(errors), file=sys.stderr)
+            return 1
+        print(f"All {len(candidates)} candidates from both audits have review entries.")
+    return 1 if args.strict and rows else 0
 
 
 if __name__ == "__main__":

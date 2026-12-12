@@ -7,6 +7,7 @@ public import Vegas.Game.SourceTerminalReadout
 public import Vegas.Game.OnePacket.History.DecodedActor
 public import Vegas.Game.OnePacket.Incentives.ChanceStoppedDistribution
 public import Vegas.Game.OnePacket.Beliefs.DistributionApproximation
+public import GameTheoryExtensions.Analysis.Protocol.StoppedTerminalBound
 
 @[expose] public section
 

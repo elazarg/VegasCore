@@ -2,7 +2,8 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 public import Vegas.Game.OnePacket.History.StoppedAcceptance
-public import Vegas.Game.SourceServiceCheckpoint
+public import Vegas.Compile.EventGraphCheckpoint
+public import Vegas.Game.RevealService
 public import Vegas.Compile.EventGraphDistribution
 public import Vegas.Game.SourceServiceContinuation
 public import Vegas.Game.OnePacket.Choice.IntendedProjection

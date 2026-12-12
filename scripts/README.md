@@ -52,8 +52,11 @@ Documentation checks resolve active citations and Markdown paths; external
 sources pinned by full commit IDs refer to their own tree.
 
 `python scripts/report-unreached.py` reports declaration reachability from
-Paper, examples and tests. Its lexical approximations are investigation leads;
-the build validates removals. `python scripts/proof-inventory.py --help` describes
+Paper, examples, tests and tools. Use `--check-review` to compare this set
+and the files outside the paper and test import graph with the
+[module review](../docs/module-review.md). Use `--strict` to fail on any
+unreached declaration module, including reviewed ones. The report uses
+approximate name matching for anonymous examples. Verify removals by building. `python scripts/proof-inventory.py --help` describes
 the declaration and proof-window inventory. `python lean-defs.py <files>`
 prints declaration surfaces without proofs.
 

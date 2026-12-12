@@ -123,6 +123,17 @@ def layer_edge(source: str, target: str, modules: set[str]) -> tuple[str, str] |
     return ".".join(left[:common + 1]), ".".join(right[:common + 1])
 
 
+def reachable(modules: dict[str, list[str]], starts: list[str]) -> set[str]:
+    seen: set[str] = set()
+    pending = list(starts)
+    while pending:
+        module = pending.pop()
+        if module not in seen and module in modules:
+            seen.add(module)
+            pending.extend(modules[module])
+    return seen
+
+
 def check(root: Path) -> list[str]:
     config = tomllib.loads((root / "lakefile.toml").read_text(encoding="utf-8"))
     libraries = config.get("lean_lib", [])
@@ -244,20 +255,10 @@ def check(root: Path) -> list[str]:
             if under(module, "VegasTests") and under(dependency, "Paper"):
                 failures.append(f"{module}: test imports paper audit {dependency}")
 
-    def reachable(starts: list[str]) -> set[str]:
-        seen: set[str] = set()
-        pending = list(starts)
-        while pending:
-            module = pending.pop()
-            if module not in seen and module in modules:
-                seen.add(module)
-                pending.extend(modules[module])
-        return seen
-
     starts: list[str] = []
     for target in config.get("defaultTargets", []):
         starts.extend(library_roots.get(target, [target]))
-    covered = reachable(starts)
+    covered = reachable(modules, starts)
     for module in sorted(modules.keys() - covered):
         failures.append(f"{module}: unreachable from default build roots")
 
@@ -266,7 +267,7 @@ def check(root: Path) -> list[str]:
     for aggregator in sorted(modules):
         if not any(module.startswith(aggregator + ".") for module in modules):
             continue
-        covered = reachable([aggregator])
+        covered = reachable(modules, [aggregator])
         for module in sorted(modules):
             if under(module, aggregator) and module not in covered:
                 failures.append(f"{module}: absent from {aggregator} aggregator")

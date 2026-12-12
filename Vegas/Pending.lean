@@ -31,7 +31,6 @@ public import Vegas.Pending.ForeignBindingPhase
 public import Vegas.Pending.ForeignOwnedPhase
 public import Vegas.Pending.ForeignPublicationPhase
 public import Vegas.Pending.ForeignPublicationTraffic
-public import Vegas.Pending.EffectiveOpeningRoster
 public import Vegas.Pending.EffectiveOpeningSimulation
 public import Vegas.Pending.ForeignPolicyStep
 public import Vegas.Pending.ForeignPublicationObservation
@@ -67,8 +66,6 @@ public import Vegas.Pending.CanonicalOutcomePublication
 public import Vegas.Pending.CanonicalOutcomeHead
 public import Vegas.Pending.ChanceContinuation
 public import Vegas.Pending.ChanceCompletionConfig
-public import Vegas.Pending.LastKeyDistribution
-public import Vegas.Pending.LastErasedKeyDistribution
 public import Vegas.Pending.EffectiveOpening
 public import Vegas.Pending.AcceptedPublications
 public import Vegas.Pending.CanonicalOutcomeAccepted
@@ -216,7 +213,6 @@ public import Vegas.Pending.ReactiveValueSwap
 public import Vegas.Pending.RecordedBinding
 public import Vegas.Pending.RecordedResponseOrigin
 public import Vegas.Pending.RecordedCall
-public import Vegas.Pending.RevealTranscript
 public import Vegas.Pending.ServicePlan
 public import Vegas.Pending.SilentAction
 public import Vegas.Pending.SilentContinuation

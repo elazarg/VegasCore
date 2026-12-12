@@ -86,7 +86,6 @@ public import Interaction.ReactiveReceipts
 public import GameTheoryExtensions.Protocol.TracePrefix
 public import Interaction.ReactiveRecovery
 public import Interaction.ReactiveResponseAccounting
-public import Interaction.ReactiveResponseBudget
 public import Interaction.ReactiveResponseCount
 public import Interaction.ReactiveResponseEmbedding
 public import Interaction.ReactiveResponseEvaluation

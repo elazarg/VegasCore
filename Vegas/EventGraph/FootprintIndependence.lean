@@ -3,7 +3,6 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import Vegas.EventGraph.RevealRelaxedScheduling
-public import Vegas.EventGraph.LastSchedulerErasure
 
 @[expose] public section
 
@@ -14,8 +13,7 @@ publication depends on the observation only through the observed store on the
 publication's read footprint. That footprint has completed whenever the
 publication is ready, so completing a concurrently ready event leaves it
 unchanged. On a graph whose only concurrency is between independent reveals,
-the normalization of such a profile is therefore ready independent, and away
-from one player when only the other players are footprint oblivious.
+the normalization of such a profile is therefore ready independent.
 -/
 
 noncomputable section
@@ -121,62 +119,6 @@ theorem RevealsOnlyConcurrent.readyIndependent_normalizeProfile_of_footprint
             dite_eq_right inactive]
           exact normalize_footprint_stable profile footprint config eventReady otherReady action
             value trivial ownerEq publication _ _
-  congr {left right} same event := by
-    have records : completionOf left = completionOf right := congrArg (fun key => key.2.2) same
-    have defaulted := defaulted_eq_of_completionOf_eq records
-    cases ownerEq : (graph.nodes event).actor with
-    | none =>
-        rw [actionDistribution_of_ownerless _ _ ownerEq, actionDistribution_of_ownerless _ _
-          ownerEq]
-    | some owner =>
-        rw [actionDistribution_of_actor _ _ ownerEq, actionDistribution_of_actor _ _ ownerEq]
-        by_cases inactive : owner ∈ left.defaulted
-        · rw [dite_eq_left inactive, dite_eq_left (defaulted ▸ inactive)]
-        · rw [dite_eq_right inactive, dite_eq_right (defaulted ▸ inactive)]
-          exact policy_congr _ event ownerEq
-            (graph.normalizeObservation_playerObserve_congr owner (congrArg Prod.snd same)) _ _
-
-/-- **Footprint-oblivious normalizations are ready independent away from one
-player.** Only the other players need to be footprint oblivious. -/
-theorem RevealsOnlyConcurrent.lastIndependent_normalizeProfile_of_footprint
-    (only : graph.RevealsOnlyConcurrent) (profile : graph.BehavioralProfile) (who : Player)
-    (footprint : graph.FootprintOblivious profile fun owner => owner ≠ who) :
-    LastIndependent (graph.normalizeProfile profile) who where
-  actorsDiffer config left right leftReady rightReady different := by
-    rcases only config.cut leftReady rightReady different with independent | independent
-    · exact independent.actorsDiffer
-    · exact independent.actorsDiffer.symm
-  stable config event other eventReady otherReady different movable action value := by
-    have independent : graph.IndependentReveals other event ∨
-        graph.IndependentReveals event other :=
-      only config.cut otherReady eventReady different
-    have publication : (graph.outputLayout event).IsPublication := by
-      rcases independent with independent | independent
-      · exact independent.2.1
-      · exact independent.1
-    have actorsNe : graph.actor? other ≠ graph.actor? event := by
-      rcases independent with independent | independent
-      · exact independent.2.2.2
-      · exact Ne.symm independent.2.2.2
-    cases ownerEq : (graph.nodes event).actor with
-    | none =>
-        rw [actionDistribution_of_ownerless _ _ ownerEq, actionDistribution_of_ownerless _ _
-          ownerEq]
-    | some owner =>
-        rw [actionDistribution_of_actor _ _ ownerEq, actionDistribution_of_actor _ _ ownerEq]
-        have member := mem_defaulted_complete_of_actor_ne config other otherReady action value
-          owner (fun otherActor => actorsNe (otherActor.trans ownerEq.symm))
-        by_cases inactive : owner ∈ config.defaulted
-        · rw [dite_eq_left (member.mpr inactive), dite_eq_left inactive]
-        · rw [dite_eq_right (fun active => inactive (member.mp active)),
-            dite_eq_right inactive]
-          have ownerNe : owner ≠ who := by
-            rintro rfl
-            rcases movable with foreign | defaulted
-            · exact foreign ownerEq
-            · exact inactive defaulted
-          exact normalize_footprint_stable profile footprint config eventReady otherReady action
-            value ownerNe ownerEq publication _ _
   congr {left right} same event := by
     have records : completionOf left = completionOf right := congrArg (fun key => key.2.2) same
     have defaulted := defaulted_eq_of_completionOf_eq records

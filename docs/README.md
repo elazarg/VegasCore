@@ -8,6 +8,7 @@ The maintained development centers on checked non-concurrent SE preservation.
 * [Certified disclosure and the necessary sender deposit](venue-disclosure-argument.md).
 * [Correlated priors and the common-signal preservation theorem](sequential-correlated-prior-analysis.md).
 * [Module ownership and reuse](module-architecture.md).
+* [Standalone results, tools and public imports](module-review.md).
 * [Repository cleanup plan](repository-cleanup.md).
 * [Event dependencies, information order and actor service](event-graph-dependencies.md).
 * [Concurrent commitments: graph and native Nash preservation](concurrent-commitment-preservation.md).

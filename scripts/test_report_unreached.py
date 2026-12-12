@@ -1,6 +1,8 @@
 import importlib.util
 from pathlib import Path
+import tempfile
 import unittest
+from unittest.mock import patch
 
 
 SPEC = importlib.util.spec_from_file_location(
@@ -52,8 +54,34 @@ class MentionTests(unittest.TestCase):
         self.assertIn("outcome", names)
         self.assertNotIn("terminal", names)
 
+    def test_field_after_parenthesized_receiver_is_a_mention(self):
+        text = "(service bonus).firstTurnClientProfile_outcome_distribution admission"
+        self.assertIn("firstTurnClientProfile_outcome_distribution", REPORT.mentions_in(text))
+
     def test_qualified_names_after_a_dot_are_not_split_out(self):
         self.assertNotIn("alice", REPORT.mentions_in("(.alice) x.lookup\n"))
+
+
+class ReviewTests(unittest.TestCase):
+    def test_import_walk_includes_transitive_imports_and_skips_external_packages(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            sources = {"Paper": "public import Middle", "Middle": "import Leaf Mathlib",
+                       "Leaf": "", "StandAlone": "-- import Paper", "VegasTests": ""}
+            for module, text in sources.items():
+                (root / f"{module}.lean").write_text(text)
+            tracked = "".join(f"{m}.lean\0" for m in sources)
+            with patch.object(REPORT.subprocess, "check_output", return_value=tracked):
+                self.assertEqual(REPORT.outside_imports(root), {"StandAlone"})
+
+    def test_missing_and_stale_reviews_are_both_reported(self):
+        guide = "[First](../Vegas/First.lean) and [Old](../Vegas/Old.lean)"
+        self.assertEqual(REPORT.review_errors({"Vegas.First", "Vegas.New"}, guide),
+                         ["Unreviewed module: Vegas.New", "Stale review entry: Vegas.Old"])
+
+    def test_repeated_references_and_non_source_links_do_not_change_coverage(self):
+        guide = "[X](../Vegas/Game.lean) [Y](../Vegas/Game.lean) [guide](guide.md)"
+        self.assertEqual(REPORT.review_errors({"Vegas.Game"}, guide), [])
 
 
 if __name__ == "__main__":

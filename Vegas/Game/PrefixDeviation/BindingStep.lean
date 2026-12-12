@@ -3,6 +3,7 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import GameTheoryExtensions.Math.Probability.JointSupport
+public import Vegas.EventGraph.RunKey
 public import Vegas.EventGraph.PrefixDeviation
 public import Vegas.Game.BindingBlockCompletion
 public import Vegas.Game.IntendedPrefixContinuation

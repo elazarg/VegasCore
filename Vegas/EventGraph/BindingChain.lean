@@ -2,7 +2,7 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import Vegas.EventGraph.ActionTable
+public import Vegas.EventGraph.OwnedStep
 public import Vegas.EventGraph.BindingSubmission
 public import Vegas.EventGraph.CanonicalStep
 public import Vegas.EventGraph.PrefixRestriction
@@ -510,83 +510,6 @@ theorem runPlan_submitted_binding_frame
   intro event lower upper
   obtain ⟨owner, payload, binding, result, _, record, stored⟩ := frame event lower upper
   exact ⟨owner, payload, binding, result, record, stored⟩
-
-/-- The same local interval induction retains the deterministic table action. -/
-theorem runPlan_actionTable_binding_frame
-    (table : (event : graph.EventId) → graph.Action event)
-    (count start : Nat) (origin : graph.Config)
-    (ordered : origin.cut.IsPrefix start) (clear : origin.defaulted = ∅)
-    (bounded : start + count ≤ graph.order.eventCount)
-    (submitted : ∀ event : graph.EventId, start ≤ event.val → event.val < start + count →
-      (graph.outputLayout event).Submitted (table event))
-    (bindings : ∀ event : graph.EventId, start ≤ event.val → event.val < start + count →
-      ∃ owner payload, graph.outputLayout event = .binding owner payload)
-    (final : graph.Config) (supported : final ∈ (graph.runPlan
-      (graph.policyPlan (actionTableProfile table) graph.canonicalScheduler) count
-      origin).support) :
-    final.cut.IsPrefix (start + count) ∧ Relation.ReflTransGen Config.Step origin final ∧
-      final.defaulted = ∅ ∧ final.NoBindingDefaults ∧
-      ∀ event : graph.EventId, start ≤ event.val → event.val < start + count →
-        ∃ value : (graph.outputLayout event).Value,
-          completionOf final event =
-              some (EventGraph.completion graph event (some (table event)) value) ∧
-            final.outputs event = some value := by
-  have permitted (event : graph.EventId) (lower : start ≤ event.val)
-      (upper : event.val < start + count) (owner) (actor) (observation) (active) (action)
-      (member : action ∈ (actionTableProfile table owner event actor observation active).support) :
-      (graph.outputLayout event).Submitted action ∧ action = table event := by
-    cases (PMF.mem_support_pure_iff _ _).mp member
-    exact ⟨submitted event lower upper, rfl⟩
-  obtain ⟨prefixConfig, path, finalClear, finalClean, frame⟩ :=
-    runPlan_binding_frame_of_allowed (actionTableProfile table)
-      (fun event action => action = table event) count start origin ordered clear bounded permitted
-      bindings final supported
-  refine ⟨prefixConfig, path, finalClear, finalClean, ?_⟩
-  intro event lower upper
-  obtain ⟨owner, payload, binding, result, actionEq, record, stored⟩ := frame event lower upper
-  refine ⟨cast (congrArg EventField.Value binding.symm) result, ?_, stored⟩
-  simpa only [actionEq] using record
-
-/-- The existing deterministic action-table runner gives a genuine cropped fill. -/
-theorem exists_submitted_actionTable_prefix
-    (table : (event : graph.EventId) → graph.Action event)
-    (count start : Nat) (origin : graph.Config) (ordered : origin.cut.IsPrefix start)
-    (clear : origin.defaulted = ∅) (bounded : start + count ≤ graph.order.eventCount)
-    (submitted : ∀ event : graph.EventId, start ≤ event.val → event.val < start + count →
-      (graph.outputLayout event).Submitted (table event))
-    (bindings : ∀ event : graph.EventId, start ≤ event.val → event.val < start + count →
-      ∃ owner payload, graph.outputLayout event = .binding owner payload) :
-    ∃ filled,
-      graph.runPlan (graph.policyPlan (actionTableProfile table) graph.canonicalScheduler)
-          count origin = PMF.pure filled ∧
-      filled.cut.IsPrefix (start + count) ∧
-      Relation.ReflTransGen Config.Step origin filled ∧ filled.defaulted = ∅ ∧
-      filled.NoBindingDefaults ∧
-      (∀ event : graph.EventId, start ≤ event.val → event.val < start + count →
-        ∃ value : (graph.outputLayout event).Value,
-          completionOf filled event =
-              some (EventGraph.completion graph event (some (table event)) value) ∧
-            filled.outputs event = some value) ∧
-      ∀ smaller, smaller ≤ count → ∃ prefixConfig,
-        graph.runPlan (graph.policyPlan (actionTableProfile table) graph.canonicalScheduler)
-            smaller origin = PMF.pure prefixConfig ∧
-          prefixConfig.RestrictionOf (fun event => event.val < start + smaller) filled := by
-  have owned (event : graph.EventId) (lower : start ≤ event.val)
-      (upper : event.val < start + count) : ∃ owner, graph.actor? event = some owner := by
-    obtain ⟨owner, payload, binding⟩ := bindings event lower upper
-    exact ⟨owner, EventCode.actor_eq_of_binding (graph.nodes event) binding⟩
-  obtain ⟨filled, law, _prefixConfig, _path, restrictions⟩ :=
-    runPlan_actionTable_prefix table count start origin ordered bounded owned
-  have supported : filled ∈ (graph.runPlan
-      (graph.policyPlan (actionTableProfile table) graph.canonicalScheduler) count
-      origin).support := by
-    rw [law]
-    exact (PMF.mem_support_pure_iff _ _).mpr rfl
-  obtain ⟨prefixConfig, path, finalClear, finalClean, frame⟩ :=
-    runPlan_actionTable_binding_frame table count start origin ordered clear bounded submitted
-      bindings filled supported
-  exact ⟨filled, law, prefixConfig, path, finalClear, finalClean, frame, restrictions⟩
-
 
 /-- The placeholder submits an accepted failure at each owned binding. -/
 theorem submittedFailurePolicy_binding (owner : Player) (event : graph.EventId)

@@ -26,15 +26,11 @@ public import Vegas.EventGraph.RankedConfig
 public import Vegas.EventGraph.SchedulerErasure
 public import Vegas.EventGraph.RevealRelaxedScheduling
 public import Vegas.EventGraph.SolitaryEvent
-public import Vegas.EventGraph.LastScheduler
-public import Vegas.EventGraph.LastSchedulerErasure
 public import Vegas.EventGraph.PolicyPatch
 public import Vegas.EventGraph.DeviationContinuation
 public import Vegas.EventGraph.TrafficPolicy
-public import Vegas.EventGraph.LastErasedDistribution
 public import Vegas.EventGraph.NormalizedRestriction
-public import Vegas.EventGraph.LastKeyTarget
-public import Vegas.EventGraph.HonestClosure
+public import Vegas.EventGraph.RunKey
 public import Vegas.EventGraph.PrefixRestriction
 public import Vegas.EventGraph.CompletionObservation
 public import Vegas.EventGraph.PrefixConfiguration
@@ -70,7 +66,6 @@ public import Vegas.EventGraph.Validation
 public import Vegas.EventGraph.RecordedReplay
 public import Vegas.EventGraph.BindingPrefixObservation
 public import Vegas.EventGraph.BindingChain
-public import Vegas.EventGraph.ActionTable
 public import Vegas.EventGraph.StoredBindingProfile
 
 @[expose] public section
