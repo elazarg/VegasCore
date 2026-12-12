@@ -30,16 +30,22 @@ out every more restrictive implementation of that law.
 
 The [Nash and SE adapters](../GameTheoryExtensions/Analysis/Protocol/Implementation.lean)
 allow stochastic observations and separate the payoff from the readout.
-For deterministic readouts with the corresponding payoffs, their exact
-outcome-only propositions are equivalent to existence of the respective
-`NashImplementation` and `SequentialImplementation` witnesses.
+For a deterministic readout use a point mass at the observed value.
+`GameForm.preserves_of_gain_coverage` uses a source response to bound each
+target deviation. `InformationModel.preserves_of_rootOrUnreached` uses
+consistent target beliefs and comparisons at the root and unreached sites.
+The sequential law uses terminal play, so it also covers well-founded
+protocols without a uniform horizon. Both the
+[fair wager](../Vegas/Examples/ArrivalIncentives.lean) and
+[informed disclosure](../GameTheoryExtensions/Analysis/Protocol/DisclosureObstruction.lean)
+obstructions directly negate `Implements`.
 
 ## Choosing the target and fidelity
 
 | Target | Equilibrium and fidelity | Checked result |
 | --- | --- | --- |
-| [Native forfeit game](../Vegas/Game/NashImplementation.lean) | ε-Nash against arbitrary raw policies, prescribed first-turn clients, clean completion | `native_compileIntendedExtension_implements` preserves the joint configuration and forfeited-payoff law. |
-| Same native game with deferral | Prescribed clients, payoff width W and deferral error δ | `native_compileIntendedExtension_approximates` gives observation error δ and Nash tolerance ε + 2δW. |
+| [Native forfeit game](../Vegas/Game/NashImplementation.lean) | ε-Nash against arbitrary raw policies, prescribed first-turn clients, clean completion | [`native_compileIntendedExtension_implements`](../Vegas/Game/PrefixClientNash.lean) preserves the joint configuration and forfeited-payoff law. |
+| Same native game with deferral | Prescribed clients, payoff width W and deferral error δ | [`native_compileIntendedExtension_approximates`](../Vegas/Game/PrefixClientDeferral.lean) gives observation error δ and Nash tolerance ε + 2δW. |
 | [Audited ledger](../Vegas/Game/ClientImplementation.lean) | Bounded raw-menu SE, native assessment refinement, native SE, settled continuation correctness and clean supported play | `ClientSpec.preserves` implements every intended SE with `AssessmentFaithful`. |
 | [Shared initial signal](../Vegas/Game/SharedSignalImplementation.lean) | Global bounded raw-menu SE and clean supported play | `SharesInitialSignal.preservesImplementation` combines component specifications with common evidence and deposits. It preserves the joint law without asserting global assessment refinement. |
 
@@ -49,8 +55,8 @@ with the source configuration. Its incentive calculation uses expected
 audited utility. One can therefore state an obstruction for a particular
 game before proving anything about service, priors or funding.
 
-A `ClientSpec` supplies sufficient compiler hypotheses. For `ClientSpec.game`,
-`ClientSpec.implements_with_iff` turns faithful implementation with any
+A `ClientSpec` contains this game and certifies its service, prior and funding
+conditions. `ClientSpec.implements_with_iff` turns faithful implementation with any
 additional predicate on the assessment into existence of a
 `ClientCompilation` whose assessment satisfies that predicate. This is how
 the rational-row obstruction applies to **all** faithful witnesses.
@@ -66,7 +72,7 @@ smallest feasible error. With compactness, exact impossibility is equivalent
 to exclusion of some positive error radius. If no candidate qualifies, every
 radius is excluded and there is no nearest candidate.
 
-For a bounded sequential game with finite players and histories, closedness
+For a well-founded sequential game with finite players and histories, closedness
 of fidelity under convergence at decision sites suffices. The terminal
 observation kernel may have an arbitrary discrete output type.
 `ClientGame.not_implements_iff` applies this to outcome-only implementation
@@ -110,8 +116,15 @@ Two applications identify what can go wrong with a proposed construction.
 With finite histories and observations and decision recall,
 [BehavioralAssessment.exists_charges_iff](../GameTheoryExtensions/Analysis/Protocol/CommonCharge.lean)
 characterizes enforcement of a fixed assessment by one bounded terminal
-charge per player. It requires consistency and the aggregate test for each
+charge per player. It requires consistency and
+`BehavioralAssessment.SwitchGainsCovered`, the aggregate test for each
 player's conditional pure switches, including at unreached sites.
+Each player can have a different set of exempt observations. Taking every
+exemption set empty gives the unrestricted total variation test.
+In the [single-observation test](../GameTheoryExtensionsTests/SequentialIncentiveTransfer.lean),
+both assessments exit immediately. Their root comparisons agree. Exempting
+the only observation leaves no way to deter a profitable switch at the
+unreached decision, so only the assessment prescribing reward passes.
 
 For a given intended law, `exists_clean_implementation_iff` eliminates the
 unknown charge from the implementation question. A faithful, consistent

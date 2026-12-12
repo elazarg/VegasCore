@@ -53,7 +53,7 @@ theorem ClientAssessmentRefinement.continuation_settlement
       (bounds.onePacketRestriction timeouts leaks Initial horizon scheduler).history nativeStart) :
     (∀ final ∈ ((raw).runFrom Initial horizon scheduler target.strategy rawStart).support,
       ∀ who, TerminalAudit.charge (app).stateTraffic
-        ((countAudit timeouts) leaks spec.evidenceService.sample) final.state who = 0) ∧
+        ((countAudit timeouts) leaks spec.game.evidenceService.sample) final.state who = 0) ∧
     ((raw).runFrom Initial horizon scheduler target.strategy rawStart).bind (fun final =>
       (spec.game.settlement final.state).map fun payoffs =>
         (((reactiveNormalization timeouts) leaks).history (raw)
@@ -72,7 +72,7 @@ theorem ClientAssessmentRefinement.continuation_settlement
     refinement.continuation nativeStart rawStart same
   have chargeZero (final : (RP).History) (supported : final ∈ rawRun.support) (who : Player) :
       TerminalAudit.charge (app).stateTraffic
-        ((countAudit timeouts) leaks spec.evidenceService.sample) final.state who = 0 := by
+        ((countAudit timeouts) leaks spec.game.evidenceService.sample) final.state who = 0 := by
     have member : normalize final ∈ (nativeRun.map embed).support := by
       rw [← histories]
       exact (PMF.mem_support_map_iff _ _ _).mpr ⟨final, supported, rfl⟩
@@ -80,7 +80,7 @@ theorem ClientAssessmentRefinement.continuation_settlement
     have stateEq : sourceFinal.state = ((reactiveNormalization timeouts) leaks).state
         final.state := congrArg History.state sourceEq
     have clean := bounds.onePacketMenu_countCharge_zero timeouts leaks Initial horizon scheduler
-      spec.evidenceService sourceFinal who
+      spec.game.evidenceService sourceFinal who
     rw [stateEq] at clean
     simpa only [TerminalAudit.charge, (app).stateTraffic_normalization
       ((reactiveNormalization timeouts) leaks)] using clean
@@ -95,8 +95,8 @@ theorem ClientAssessmentRefinement.continuation_settlement
       intro final supported
       have settled : spec.game.settlement final.state = PMF.pure (base final.state) :=
         TerminalAudit.settlement_clean base (app).stateTraffic
-          ((countAudit timeouts) leaks spec.evidenceService.sample) spec.deposit final.state
-            (chargeZero final supported)
+          ((countAudit timeouts) leaks spec.game.evidenceService.sample)
+          spec.game.deposit final.state (chargeZero final supported)
       rw [settled, PMF.pure_map]
       rfl
     _ = _ := by
@@ -316,7 +316,7 @@ theorem ClientAssessmentRefinement.physical_continuation_noCharges
       ((raw).decodeProfile Initial horizon scheduler target.strategy) rawStart.state).support)
     (who : Player) :
     TerminalAudit.charge (app).stateTraffic
-      ((countAudit timeouts) leaks spec.evidenceService.sample) outcome who = 0 := by
+      ((countAudit timeouts) leaks spec.game.evidenceService.sample) outcome who = 0 := by
   rw [← (raw).runFrom_stateDistribution Initial horizon scheduler target.strategy rawStart]
     at supported
   obtain ⟨final, member, current⟩ := (PMF.mem_support_map_iff _ _ _).mp supported

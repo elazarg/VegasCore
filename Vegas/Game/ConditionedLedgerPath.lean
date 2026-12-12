@@ -87,7 +87,7 @@ defaults and incur no charge under the common count-evidence service. -/
 theorem ledger_componentCompilation_clean
     (compiled : ∀ k, ClientCompilation (spec k) (intended k))
     (evidence : EvidenceReportService (CountEvidence setup.informationGraph))
-    (audit : ∀ k, (spec k).evidenceService = evidence)
+    (audit : ∀ k, (spec k).game.evidenceService = evidence)
     (h : ((raw).protocol globalLaw horizon scheduler).History)
     (reached : h ∈ ((raw).run globalLaw horizon scheduler
       (ledger_componentAssessment (raw) supported read observed

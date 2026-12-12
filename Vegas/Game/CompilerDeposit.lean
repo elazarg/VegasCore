@@ -47,7 +47,7 @@ def ClientSpec.ImplementsAtDeposit (spec : ClientSpec setup timeouts leaks bound
     a.IsSequentialEquilibrium ((raw).decisionInformationAntichain Initial horizon scheduler)
       ((raw).bounded Initial horizon scheduler).wellFoundedHistories (fun who h =>
         TerminalAudit.utility (exclusionBase setup timeouts parameter utility excludedPayoff leaks)
-          (app).stateTraffic ((countAudit timeouts) leaks spec.evidenceService.sample)
+          (app).stateTraffic ((countAudit timeouts) leaks spec.game.evidenceService.sample)
           deposit h.state who) ∧
     ((raw).run Initial horizon scheduler a.strategy).map
       (fun h => sourceReadout setup timeouts leaks h.state) =
@@ -72,7 +72,7 @@ theorem ClientCompilation.typedReadout_eq {intended : setup.intendedModel.Behavi
 
 theorem ClientCompilation.implementsAtDeposit {intended : setup.intendedModel.BehavioralAssessment}
     (compiled : ClientCompilation spec intended) :
-    spec.ImplementsAtDeposit intended spec.deposit :=
+    spec.ImplementsAtDeposit intended spec.game.deposit :=
   ⟨compiled.assessment, compiled.equilibrium, compiled.typedReadout_eq⟩
 
 /-- Against compiled clients, every admissible physical deviation's gross gain
@@ -91,7 +91,8 @@ theorem ClientCompilation.deviation_gain_le_expected_charge
         (fun h => (setup.protocolReadout h.state).elim 0
           (fun t => utility (setup.parameterOutcome parameter t) who)) ≤
       expect law (fun s => TerminalAudit.charge (app).stateTraffic
-        ((countAudit timeouts) leaks spec.evidenceService.sample) s who) * spec.deposit who := by
+        ((countAudit timeouts) leaks spec.game.evidenceService.sample) s who) *
+        spec.game.deposit who := by
   classical
   let := spec.finiteNature
   let : Finite ((raw).protocol Initial horizon scheduler).History := (raw).finite_history ..
@@ -106,11 +107,11 @@ theorem ClientCompilation.deviation_gain_le_expected_charge
   have nash := ((a.isSequentialEquilibriumFor_iff_nash_and_unreached (model) memory bound
     payoff).mp trunc).2.1
   have compared := native_deviation_gain_le_audit spec.wellFormed intended a.strategy
-    ((countAudit timeouts) leaks spec.evidenceService.sample) spec.deposit 0
+    ((countAudit timeouts) leaks spec.game.evidenceService.sample) spec.game.deposit 0
     ((isNash_iff_isεNash_zero _ _).mp nash) compiled.typedReadout_eq who alternative admitted
   have clear : expect ((raw).run Initial horizon scheduler a.strategy)
       (fun h => TerminalAudit.charge (app).stateTraffic
-        ((countAudit timeouts) leaks spec.evidenceService.sample) h.state who) = 0 := by
+        ((countAudit timeouts) leaks spec.game.evidenceService.sample) h.state who) = 0 := by
     rw [expect_congr_on_support (fun h reached => compiled.noCharges h reached who),
       expect_constant]
   dsimp only at compared
@@ -132,7 +133,7 @@ def UniformCompilerBudget (budget : ℝ → ℝ) : Prop :=
     (spec : ClientSpec setup timeouts leaks bounds horizon scheduler parameter utility exit)
     (intended : setup.intendedModel.BehavioralAssessment),
     setup.IntendedSequentialEquilibrium parameter utility intended →
-      ∃ deposit, (∀ who, 0 ≤ deposit who ∧ deposit who ≤ budget (spec.deposit who)) ∧
+      ∃ deposit, (∀ who, 0 ≤ deposit who ∧ deposit who ≤ budget (spec.game.deposit who)) ∧
         spec.ImplementsAtDeposit intended deposit
 
 /-- The sequential compiler meets the original certified budget on every input. -/
@@ -140,7 +141,8 @@ theorem certified_uniformCompilerBudget : UniformCompilerBudget id := by
   intro Player dec finite L types setup timeouts leaks bounds horizon scheduler Parameter
     parameter utility exit spec intended equilibrium
   obtain ⟨compiled⟩ := intended_raw_sequentialEquilibrium_preserved spec intended equilibrium
-  exact ⟨spec.deposit, fun i => ⟨spec.deposit_nonnegative i, le_rfl⟩, compiled.implementsAtDeposit⟩
+  exact ⟨spec.game.deposit, fun i => ⟨spec.deposit_nonnegative i, le_rfl⟩,
+    compiled.implementsAtDeposit⟩
 
 omit [Fintype Player] in
 /-- Ordinary payoffs, default payoffs and collateral can all be expressed in
@@ -168,8 +170,8 @@ def ClientSpec.scaleUtilities (spec : ClientSpec setup timeouts leaks bounds hor
     ClientSpec setup timeouts leaks bounds horizon scheduler parameter
       (fun o i => scale i * utility o i) (fun i => scale i * excludedPayoff i) where
   __ := spec
+  game := ⟨spec.game.evidenceService, fun i => scale i * spec.game.deposit i⟩
   exitBelow h t read i := mul_le_mul_of_nonneg_left (spec.exitBelow h t read i) (pos i)
-  deposit i := scale i * spec.deposit i
   deposit_nonnegative i := mul_nonneg (pos i) (spec.deposit_nonnegative i)
   funded compliant dev i := by
     rw [exclusionBase_scale, exclusionBase_scale, ← mul_sub]
@@ -216,7 +218,8 @@ theorem UniformCompilerBudget.le_of_necessary_deposit {budget : ℝ → ℝ}
     (eq : setup.IntendedSequentialEquilibrium parameter utility intended) (who : Player) (floor : ℝ)
     (necessary : ∀ deposit : Player → ℝ, (∀ i, 0 ≤ deposit i) →
       spec.ImplementsAtDeposit intended deposit → floor ≤ deposit who)
-    (scale : ℝ) (positive : 0 < scale) : scale * floor ≤ budget (scale * spec.deposit who) := by
+    (scale : ℝ) (positive : 0 < scale) :
+    scale * floor ≤ budget (scale * spec.game.deposit who) := by
   let factor := fun _ : Player => scale
   obtain ⟨deposit, bounds, realizes⟩ :=
     guarantee (spec.scaleUtilities factor (fun _ => positive.le)) intended

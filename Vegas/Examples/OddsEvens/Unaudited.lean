@@ -58,7 +58,8 @@ theorem fair_unaudited_onePacket_equilibrium :
 This lower bound is about the certificate, independently of actual incentives to disclose. -/
 theorem fair_payoffs_force_funding (spec : ClientSpec OddsEvens.setup rt leaks
     OddsEvens.bounds horizon builder (fun _ => ()) OddsEvens.sourceUtility (fun _ => 0))
-    (who : Bool) : 52 ≤ spec.observationRate who * spec.deliveryRate who * spec.deposit who := by
+    (who : Bool) :
+    52 ≤ spec.observationRate who * spec.deliveryRate who * spec.game.deposit who := by
   obtain ⟨target, _, fair⟩ := fair_unaudited_onePacket_equilibrium
   let bound := (one).bounded initial horizon builder
   have attained (e o : Bool) :

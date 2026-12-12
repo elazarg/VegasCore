@@ -205,7 +205,7 @@ theorem clients_noCharges (state : (app).ProtocolState)
     (supported : state ∈ ((app).finish Initial horizon scheduler compiled.clients none).support)
     (who : Player) :
     TerminalAudit.charge (app).stateTraffic
-      ((countAudit timeouts) leaks spec.evidenceService.sample) state who = 0 := by
+      ((countAudit timeouts) leaks spec.game.evidenceService.sample) state who = 0 := by
   rw [← compiled.clients_stateDistribution] at supported
   obtain ⟨history, reached, rfl⟩ := (PMF.mem_support_map_iff _ _ _).mp supported
   exact compiled.noCharges history reached who
@@ -267,7 +267,7 @@ theorem ledgerClients_noCharges
     (supported : state ∈ ((app).finish Initial horizon scheduler
       compiled.ledgerClients none).support) (who : Player) :
     TerminalAudit.charge (app).stateTraffic
-      ((countAudit timeouts) leaks spec.evidenceService.sample) state who = 0 := by
+      ((countAudit timeouts) leaks spec.game.evidenceService.sample) state who = 0 := by
   rw [compiled.ledgerClients_finish_eq_clients unobserved] at supported
   exact compiled.clients_noCharges state supported who
 

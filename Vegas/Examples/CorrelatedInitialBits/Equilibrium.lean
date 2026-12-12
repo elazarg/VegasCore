@@ -3,7 +3,7 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import Vegas.Examples.CorrelatedInitialBits.Service
-public import Vegas.Game.ObservedComponentEquilibrium
+public import Vegas.Game.SharedSignalImplementation
 public import GameTheory.Analysis.Protocol.SequentialExistence
 
 @[expose] public section
@@ -69,10 +69,14 @@ theorem sequentialEquilibrium_preserved (intended : setup.intendedModel.Behavior
         (specification false).game.observation h.state) =
         (setup.intendedModel.runBehavioral intended.strategy (instructionCount program + 1)).map
           (intendedReadoutExclusion setup (fun _ => ()) utility (fun _ => 0)) := by
-  exact ⟨_, Setup.compileComponent_sequentialEquilibrium (setup := setup) (timeouts := timeouts)
-    (leaks := leaks) (bounds := bounds) (horizon := horizon) (scheduler := scheduler)
-    (parameter := fun _ => ()) (utility := utility) (exit := fun _ => 0) signal signal_supported
-    informationFiber_component specification intended equilibrium false ledgerBit ledgerBit_observe
-    (fun _ => rfl) (fun _ => rfl)⟩
+  obtain ⟨a, _, law, se⟩ := sharedSignal.preservesImplementation signal_supported
+    specification false (fun _ => rfl) (fun _ => rfl) intended equilibrium
+  rw [ClientGame.implementationProblem_law] at law
+  refine ⟨a, ?_, ?_⟩
+  · simpa only [ClientGame.implementationProblem,
+      GameTheory.Protocol.InformationModel.sequentialProblem, ClientGame.payoff,
+      Setup.conditionInitial_exclusionBase] using! se
+  · simpa only [Setup.intendedImplementationProblem, ClientGame.observation, ClientGame.settlement,
+      Setup.conditionInitial_exclusionBase] using! law
 
 end Vegas.Examples.CorrelatedInitialBits.Service

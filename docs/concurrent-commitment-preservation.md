@@ -2,7 +2,7 @@
 
 The graph theorem is checked in
 [SourcePrefixForfeit](../Vegas/Game/SourcePrefixForfeit.lean). The native
-capstone `Vegas.native_compileIntendedExtension_preserved` is in
+capstone `Vegas.native_compileIntendedExtension_implements` is in
 [PrefixClientNash](../Vegas/Game/PrefixClientNash.lean). Both are pinned in
 [Paper.lean](../Paper.lean), including the concrete combined binding/reveal
 relaxation. The native theorem uses the existing dependency-parametric

@@ -91,7 +91,7 @@ theorem intended_outcomeDistributions_subset (spec : ClientSpec setup timeouts l
           control.execution.application.config.defaulted = ∅) ∧
       (∀ final ∈ ((raw).run Initial horizon scheduler target.strategy).support,
         ∀ who, TerminalAudit.charge (app).stateTraffic
-          ((countAudit timeouts) leaks spec.evidenceService.sample) final.state who = 0) ∧
+          ((countAudit timeouts) leaks spec.game.evidenceService.sample) final.state who = 0) ∧
       ((raw).run Initial horizon scheduler target.strategy).bind
         (fun final => spec.game.observation final.state) = law} := by
   rintro law ⟨intended, equilibrium, rfl⟩

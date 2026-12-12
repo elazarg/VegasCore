@@ -272,22 +272,4 @@ theorem wellFormed : setup.WellFormed where
     intro initial _
     exact ⟨⟨false, rfl⟩, fun _ _ => ⟨⟨false, rfl⟩, fun _ _ => trivial⟩⟩
 
-/-- Each player's actual initial observation determines the common bit on
-the prior's support, despite the absence of public initial cells. -/
-theorem signal_eq_of_initial_observe_eq (who : Player)
-    {first second : State simpleExpr context}
-    (firstMember : first ∈ setup.initialDistribution.support)
-    (secondMember : second ∈ setup.initialDistribution.support)
-    (observed : sourceObserve who first = sourceObserve who second) :
-    signal first = signal second := by
-  obtain ⟨first, rfl⟩ := initialDistribution_support first firstMember
-  obtain ⟨second, rfl⟩ := initialDistribution_support second secondMember
-  cases who
-  · have bits := congrArg (fun view : SourceObservation simpleExpr false context =>
-      view.cells 0 (.privateInput false .bool) .here) observed
-    exact Option.some.inj bits
-  · have bits := congrArg (fun view : SourceObservation simpleExpr true context =>
-      view.cells 1 (.privateInput true .bool) (.there .here)) observed
-    exact Option.some.inj bits
-
 end Vegas.Examples.CorrelatedInitialBits

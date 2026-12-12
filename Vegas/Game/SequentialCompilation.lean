@@ -83,9 +83,9 @@ theorem intended_raw_sequentialEquilibrium_preserved
   obtain ⟨target, refinement, targetSE, clean, states, joint⟩ :=
     intended_raw_sequentialEquilibrium_of_onePacket (timeouts := timeouts) (initial := Initial)
       parameter utility excludedPayoff intended native nativeSE nativeDistribution
-        spec.evidenceService
+        spec.game.evidenceService
       spec.observationRate spec.deliveryRate spec.delivery_nonnegative spec.coverage
-      spec.deposit spec.deposit_nonnegative spec.funded
+      spec.game.deposit spec.deposit_nonnegative spec.funded
   have fullSE := (target.isSequentialEquilibrium_iff_truncated_of_bounded _ _
     ((bounds.rawMenu timeouts leaks).bounded Initial horizon scheduler).wellFoundedHistories
     ((bounds.rawMenu timeouts leaks).bounded Initial horizon scheduler) _).mpr targetSE

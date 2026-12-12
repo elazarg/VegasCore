@@ -2,7 +2,7 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import GameTheoryExtensions.Analysis.Protocol.OutcomeImplementation
+public import GameTheoryExtensions.Analysis.Protocol.Implementation
 public import GameTheoryExtensions.Analysis.Protocol.BoundedSequentialIncentives
 
 @[expose] public section
@@ -92,18 +92,17 @@ theorem no_sequential_implementation_of_informed_response
                 (Profile.update profile sender replacement) history
              recipientReward ≤ expect continuation (fun h => utility (readout h) recipient) →
                senderFloor ≤ expect continuation (fun h => utility (readout h) sender))) :
-    IsEmpty (M.SequentialImplementation horizon.wellFoundedHistories readout memory
-      utility intended) := by
+    ¬ (M.sequentialProblem horizon.wellFoundedHistories memory.decisionInformationAntichain
+      (fun i h => utility (readout h) i) (PMF.pure ∘ readout)).Implements
+        intended (fun _ => True) := by
   classical
   let : Fintype Outcome := Fintype.ofFinite Outcome
-  constructor
-  intro implementation
+  rintro ⟨assessment, _, law, eq⟩
   let ends := horizon.wellFoundedHistories
-  let assessment := implementation.assessment
   let payoff := fun who h => utility (readout h) who
   have rational : assessment.IsSequentiallyRational ends payoff :=
-    implementation.equilibrium.1
-  have consistent := implementation.equilibrium.2
+    eq.1
+  have consistent := eq.2
   obtain ⟨replacement, informed⟩ := disclose assessment.strategy
   let deviated := Profile.update (sig := M.behavioralSignature)
     assessment.strategy sender replacement
@@ -143,7 +142,7 @@ theorem no_sequential_implementation_of_informed_response
     expect ((M.runBehavioralTerminalFrom ends assessment.strategy E.initHistory).map readout)
       (utility · sender) at h
   rw [show (M.runBehavioralTerminalFrom ends assessment.strategy E.initHistory).map readout =
-    intended from implementation.outcome_eq, expect_map] at h
+    intended from law, expect_map] at h
   exact advantage.not_ge (reachedReward.trans h)
 
 /-- With a shared payoff, if a sender can always reach an informed recipient
@@ -165,8 +164,9 @@ theorem no_sequential_implementation_of_disclosure
             M.infoOf recipient history.trace = site.1 ∧
             Nonempty (ObservedPayoffChoice M horizon.wellFoundedHistories (utility ∘ readout)
               reward recipient site)) :
-    IsEmpty (M.SequentialImplementation horizon.wellFoundedHistories readout memory
-      (fun result _ => utility result) intended) := by
+    ¬ (M.sequentialProblem horizon.wellFoundedHistories memory.decisionInformationAntichain
+      (fun _ h => utility (readout h)) (PMF.pure ∘ readout)).Implements
+        intended (fun _ => True) := by
   apply M.no_sequential_implementation_of_informed_response readout (fun result _ => utility result)
     bound (fun result _ => bounded result) memory horizon sender recipient distinct intended
     reward reward advantage beforeReply

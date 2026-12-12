@@ -21,7 +21,7 @@ variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
 /-- With per-event randomized deferral, the concurrent ledger approximates the intended
 joint readout and payoff law. If each player's native payoffs lie in an interval of width
 `width`, the Nash error grows by at most twice that width times the deferral error. -/
-theorem native_compileIntendedExtension_deferred
+theorem native_compileIntendedExtension_approximates
     (setup : Setup (Player := Player) (L := L)) [Finite Player]
     (deps : setup.dataflowGraph.Dependencies)
     (relaxed : (serviceGraph setup deps).RevealRelaxedOrdered)
@@ -53,36 +53,37 @@ theorem native_compileIntendedExtension_deferred
     (bounded : ∀ who config,
       setup.graphForfeitConfigPayoff deps parameter utility forfeit config who ∈
         Set.Icc (low who) (low who + width)) :
-    let app := serviceApplication setup deps duration leaks
     let source := setup.decodeBehavioralProfile (CommitmentInterface.forfeiture setup.program)
       target
     let reference := effectiveOpening (compilePrescribedProfile setup.program deps source)
     let clients := turnPolicy (serviceTimeouts setup deps duration) leaks bound turns timing
       reference
-    let pay := setup.graphForfeitConfigPayoff deps parameter utility forfeit
     let error := timing.deferralError
-    IsεNash (serviceGame setup deps duration leaks scheduler horizon) pay
-        (ε + (error + error) * width) clients ∧
-      PMF.WithinTV error
-        ((app.roundsFrom (serviceInitialDistribution setup deps) scheduler clients horizon).map
-          fun e => (serviceRankedReadout setup deps duration leaks (app.finished e),
-            pay e.application.config))
-        ((setup.intendedModel.runBehavioral intended (instructionCount setup.program + 1)).map
-          fun h => (setup.protocolReadout h.state, fun who => (setup.protocolReadout h.state).elim 0
-            (fun state => utility (setup.parameterOutcome parameter state) who))) := by
-  intro app source reference clients pay error
+    (nativeForfeitNashProblem setup deps parameter utility forfeit duration leaks scheduler horizon
+      (ε + (error + error) * width)).Approximates
+        (setup.intendedReadoutPayoffLaw parameter utility intended)
+        (fun candidate => candidate = clients) error := by
+  intro source reference clients error
   let initial := serviceInitialDistribution setup deps
   let first := turnPolicy (serviceTimeouts setup deps duration) leaks bound turns
     (firstTurnTiming setup turns deps) reference
   let game := serviceGame setup deps duration leaks scheduler horizon
-  obtain ⟨nash, _, exactLaw⟩ := native_compileIntendedExtension_preserved (turns := turns)
-    setup deps relaxed finite wellFormed parameter utility forfeit range intended target agrees ε
-    equilibrium duration leaks scheduler bound contract timely
+  let pay := setup.graphForfeitConfigPayoff deps parameter utility forfeit
+  obtain ⟨_, ⟨rfl, _⟩, exactLaw, nash⟩ :=
+    native_compileIntendedExtension_implements (turns := turns) setup deps relaxed finite
+      wellFormed parameter utility forfeit range intended target agrees ε equilibrium duration leaks
+      scheduler bound contract timely
   have honest := turnPolicy_roundsFrom_bind_within initial scheduler horizon bound timing
     reference PMF.pure
   simp only [PMF.bind_pure] at honest
-  constructor
-  · apply GameForm.isεNash_of_readout_withinTV (form := game) (target := game)
+  refine ⟨clients, rfl, ?_, ?_⟩
+  · rw [← exactLaw]
+    simpa only [nativeForfeitNashProblem] using honest.map
+      (fun final => (serviceRankedReadout setup deps duration leaks
+        ((serviceApplication setup deps duration leaks).finished final),
+        pay final.application.config))
+  · change IsεNash game pay (ε + (error + error) * width) clients
+    apply GameForm.isεNash_of_readout_withinTV (form := game) (target := game)
       (profile := first) id id pay low width error error bounded nash
     · simp only [PMF.map_id]
       exact honest.map (fun e => e.application.config)
@@ -93,7 +94,5 @@ theorem native_compileIntendedExtension_deferred
       simp only [PMF.bind_pure] at changed
       simp only [PMF.map_id]
       exact changed.map (fun e => e.application.config)
-  · rw [← exactLaw]
-    exact honest.map _
 
 end Vegas

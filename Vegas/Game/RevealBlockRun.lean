@@ -68,20 +68,7 @@ theorem blockRun_facts
         (serviceInitialDistribution setup deps) horizon scheduler delay bound)
     (timely : AsyncTimely (serviceTimeouts setup deps duration) delay bound)
     (reference : (serviceGraph setup deps).BehavioralProfile)
-    (decides : ∀ (config : (serviceGraph setup deps).Config)
-      (event : (serviceGraph setup deps).EventId) (owner : Player) (payload : L.Ty)
-      (binding : FieldRef (serviceGraph setup deps).layout (.binding owner payload))
-      (checks : List (GuardCheck (serviceGraph setup deps).layout payload))
-      (outputEq : (serviceGraph setup deps).outputLayout event = .publication payload)
-      (codeEq : cast (congrArg (EventCode (serviceGraph setup deps).layout) outputEq)
-        ((serviceGraph setup deps).nodes event) = .resolve owner payload binding checks),
-      nodeView (serviceGraph setup deps) event =
-        .resolve owner payload binding checks outputEq codeEq →
-      ∀ (actor : (serviceGraph setup deps).actor? event = some owner)
-        (active : owner ∉ ((serviceGraph setup deps).playerObserve owner config).defaulted),
-        reference owner event actor ((serviceGraph setup deps).playerObserve owner config)
-          active = PMF.pure (cast (congrArg EventField.Action outputEq.symm)
-            (openingAccepted event config.store)))
+    (decides : OpensAcceptedPublications reference)
     (who : Player) (deviation : (serviceApplication setup deps duration leaks).Policy)
     (start finish : Nat) (shaped : BlockShaped (graph := serviceGraph setup deps) start finish)
     (publications : ∀ event : (serviceGraph setup deps).EventId, start ≤ event.val →

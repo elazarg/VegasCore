@@ -64,12 +64,11 @@ def boundedSpecification
   outputValues := Vegas.Examples.OddsEvens.outputValues
   inputValues := Vegas.Examples.OddsEvens.inputValues
   capacity := Vegas.Examples.OddsEvens.candidateCapacity
-  evidenceService := evidenceService
+  game := ⟨evidenceService, fun _ => stake⟩
   observationRate := fun _ => halfRate.val
   deliveryRate := fun _ => halfRate.val
   delivery_nonnegative := fun _ => by norm_num [halfRate]
   coverage := thinnedCountEvidence_coverage halfRate halfRate
-  deposit := fun _ => stake
   deposit_nonnegative := fun _ => by linarith
   funded compliant deviating who := by
     have compared := ClientSpec.basePayoffGap_le_of_readoutBounds

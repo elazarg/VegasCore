@@ -129,8 +129,8 @@ def specification (service : EvidenceReportService (CountEvidence graph))
     bound := fun _ => 0, opportunity := contract.opportunity, inclusion := contract.inclusion,
     completes := contract.completes, timely := rosterScheduler_asyncTimely setup.dataflowGraph,
     exitBelow := fun _ _ _ _ => le_rfl, outputValues := ?_, inputValues := ?_, capacity := ?_,
-    evidenceService := service, observationRate := obs, deliveryRate := del,
-    delivery_nonnegative := hdel, coverage := covered, deposit := fun _ => 1,
+    game := ⟨service, fun _ => 1⟩, observationRate := obs, deliveryRate := del,
+    delivery_nonnegative := hdel, coverage := covered,
     deposit_nonnegative := fun _ => zero_le_one, funded := ?_ }
   · have inst := rosterScheduler_finiteNature setup.dataflowGraph
       (setup.initialDistribution.map setup.eventInputs) leaks roster network

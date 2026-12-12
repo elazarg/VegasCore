@@ -98,7 +98,7 @@ variable {Param : Type} {parameter : State L setup.context → Param}
   (spec : ClientSpec setup timeouts leaks bounds horizon scheduler parameter utility exit)
 
 local notation "base" => exclusionBase setup timeouts parameter utility exit leaks
-local notation "audit" => (countAudit timeouts) leaks spec.evidenceService.sample
+local notation "audit" => (countAudit timeouts) leaks spec.game.evidenceService.sample
 
 open Classical in
 /-- Two finite root tests complete the certificate. Every endpoint carrying defaults

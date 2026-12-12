@@ -66,25 +66,10 @@ theorem publication_round_clear_or_focal_default
       (next.application.config.defaulted = ∅ ∧ canonicalDistribution profile
         next.application.config =
         canonicalDistribution profile current.application.config) := by
-  let G := serviceGraph setup deps
   let players := Function.update (turnPolicy (serviceTimeouts setup deps duration) leaks bound turns
     (firstTurnTiming setup turns deps) (effectiveOpening reference)) focal deviation
-  have decides : ∀ (config : G.Config) (event : G.EventId) (owner : Player) (payload : L.Ty)
-      (binding : FieldRef G.layout (.binding owner payload))
-      (checks : List (GuardCheck G.layout payload))
-      (outputEq : G.outputLayout event = .publication payload)
-      (codeEq : cast (congrArg (EventCode G.layout) outputEq) (G.nodes event) =
-        .resolve owner payload binding checks),
-      nodeView G event = .resolve owner payload binding checks outputEq codeEq →
-      ∀ (actor : G.actor? event = some owner)
-        (active : owner ∉ (G.playerObserve owner config).defaulted),
-      effectiveOpening reference owner event actor (G.playerObserve owner config) active =
-        PMF.pure (cast (congrArg EventField.Action outputEq.symm)
-          (openingAccepted event config.store)) := by
-    intro config event owner payload binding checks outputEq codeEq node actor active
-    rw [effectiveOpening_of_resolve reference node actor]
-    change PMF.pure (cast _ (openingAccepted event (G.playerStore owner config.store))) = _
-    rw [openingAccepted_playerStore event actor]
+  have decides : OpensAcceptedPublications (effectiveOpening reference) :=
+    effectiveOpening_opensAccepted reference
   apply reactive_round_publication_clear_or_focal_default independent opens
     (serviceTimeouts setup deps duration) leaks scheduler players current next focal law
     publications _ moved
@@ -442,22 +427,8 @@ theorem publication_first_failure_traffic_congr
     (outcomeDistribution_eq_of_canonicalDistribution_eq Config.defaulted
       (fun _ _ equal => defaulted_eq_of_completionOf_eq (congrArg (fun key => key.2.2) equal))
       potential).trans law
-  have decides : ∀ (config : G.Config) (event : G.EventId) (owner : Player) (payload : L.Ty)
-      (binding : FieldRef G.layout (.binding owner payload))
-      (checks : List (GuardCheck G.layout payload))
-      (outputEq : G.outputLayout event = .publication payload)
-      (codeEq : cast (congrArg (EventCode G.layout) outputEq) (G.nodes event) =
-        .resolve owner payload binding checks),
-      nodeView G event = .resolve owner payload binding checks outputEq codeEq →
-      ∀ (actor : G.actor? event = some owner)
-        (active : owner ∉ (G.playerObserve owner config).defaulted),
-      effectiveOpening leftReference owner event actor (G.playerObserve owner config) active =
-        PMF.pure (cast (congrArg EventField.Action outputEq.symm)
-          (openingAccepted event config.store)) := by
-    intro config event owner payload binding checks outputEq codeEq node actor active
-    rw [effectiveOpening_of_resolve leftReference node actor]
-    change PMF.pure (cast _ (openingAccepted event (G.playerStore owner config.store))) = _
-    rw [openingAccepted_playerStore event actor]
+  have decides : OpensAcceptedPublications (effectiveOpening leftReference) :=
+    effectiveOpening_opensAccepted leftReference
   have observedStop (current other : app.Execution) (same : traffic current = traffic other) :
       stop current ↔ stop other := by
     have publics : current.application.publicView = other.application.publicView :=

@@ -54,7 +54,7 @@ theorem uniformCompilerBudget_iff (budget : ℝ → ℝ) :
   intro enough Player dec finite L types setup timeouts leaks bounds horizon scheduler Parameter
     parameter utility exit spec intended equilibrium
   obtain ⟨compiled⟩ := intended_raw_sequentialEquilibrium_preserved spec intended equilibrium
-  exact ⟨spec.deposit, fun i => ⟨spec.deposit_nonnegative i,
+  exact ⟨spec.game.deposit, fun i => ⟨spec.deposit_nonnegative i,
     enough _ (spec.deposit_nonnegative i)⟩, compiled.implementsAtDeposit⟩
 
 /-- One is the attained minimum uniform collateral fraction. -/

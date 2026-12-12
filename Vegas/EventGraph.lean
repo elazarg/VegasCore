@@ -6,6 +6,7 @@ public import Vegas.EventGraph.BarrierBlocks
 public import Vegas.EventGraph.ActorTurns
 public import Vegas.EventGraph.BarrierInformation
 public import Vegas.EventGraph.Barriers
+public import Vegas.EventGraph.EventIntervals
 public import Vegas.EventGraph.Basic
 public import Vegas.EventGraph.BindingRefinement
 public import Vegas.EventGraph.DependencyRelaxation

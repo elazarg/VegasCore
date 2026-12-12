@@ -6,7 +6,7 @@ public import Vegas.Game.AsyncDeviationForeign
 public import Vegas.Game.LastOwnedPhase
 public import Vegas.EventGraph.BarrierBlocks
 public import Vegas.Pending.CanonicalKeyPublication
-public import Vegas.Pending.EffectiveOpening
+public import Vegas.Pending.AcceptedPublications
 
 @[expose] public section
 
@@ -617,20 +617,7 @@ theorem honest_block_matched_of_turns {horizon leftRemaining rightRemaining : Na
     {scheduler : (serviceApplication setup deps duration leaks).Scheduler}
     (bound : (serviceGraph setup deps).EventId → Nat) (turns : Nat)
     (reference : (serviceGraph setup deps).BehavioralProfile)
-    (decides : ∀ (config : (serviceGraph setup deps).Config)
-      (event : (serviceGraph setup deps).EventId) (owner : Player) (payload : L.Ty)
-      (binding : FieldRef (serviceGraph setup deps).layout (.binding owner payload))
-      (checks : List (GuardCheck (serviceGraph setup deps).layout payload))
-      (outputEq : (serviceGraph setup deps).outputLayout event = .publication payload)
-      (codeEq : cast (congrArg (EventCode (serviceGraph setup deps).layout) outputEq)
-        ((serviceGraph setup deps).nodes event) = .resolve owner payload binding checks),
-      nodeView (serviceGraph setup deps) event =
-        .resolve owner payload binding checks outputEq codeEq →
-      ∀ (actor : (serviceGraph setup deps).actor? event = some owner)
-        (active : owner ∉ ((serviceGraph setup deps).playerObserve owner config).defaulted),
-        reference owner event actor ((serviceGraph setup deps).playerObserve owner config)
-          active = PMF.pure (cast (congrArg EventField.Action outputEq.symm)
-            (openingAccepted event config.store))) (who : Player)
+    (decides : OpensAcceptedPublications reference) (who : Player)
     (deviation : (serviceApplication setup deps duration leaks).Policy)
     {left right : (serviceApplication setup deps duration leaks).Execution}
     (sameTraffic : (bindingTraffic (serviceTimeouts setup deps duration)) leaks who left =
@@ -890,20 +877,7 @@ theorem honest_block_matched_of {horizon leftRemaining rightRemaining : Nat}
     {scheduler : (serviceApplication setup deps duration leaks).Scheduler}
     (bound : (serviceGraph setup deps).EventId → Nat) (turns : Nat)
     (reference : (serviceGraph setup deps).BehavioralProfile)
-    (decides : ∀ (config : (serviceGraph setup deps).Config)
-      (event : (serviceGraph setup deps).EventId) (owner : Player) (payload : L.Ty)
-      (binding : FieldRef (serviceGraph setup deps).layout (.binding owner payload))
-      (checks : List (GuardCheck (serviceGraph setup deps).layout payload))
-      (outputEq : (serviceGraph setup deps).outputLayout event = .publication payload)
-      (codeEq : cast (congrArg (EventCode (serviceGraph setup deps).layout) outputEq)
-        ((serviceGraph setup deps).nodes event) = .resolve owner payload binding checks),
-      nodeView (serviceGraph setup deps) event =
-        .resolve owner payload binding checks outputEq codeEq →
-      ∀ (actor : (serviceGraph setup deps).actor? event = some owner)
-        (active : owner ∉ ((serviceGraph setup deps).playerObserve owner config).defaulted),
-        reference owner event actor ((serviceGraph setup deps).playerObserve owner config)
-          active = PMF.pure (cast (congrArg EventField.Action outputEq.symm)
-            (openingAccepted event config.store))) (who : Player)
+    (decides : OpensAcceptedPublications reference) (who : Player)
     (deviation : (serviceApplication setup deps duration leaks).Policy)
     {left right : (serviceApplication setup deps duration leaks).Execution}
     (sameTraffic : (bindingTraffic (serviceTimeouts setup deps duration)) leaks who left =
@@ -974,20 +948,7 @@ theorem honest_block_matched {horizon leftRemaining rightRemaining : Nat}
     {scheduler : (serviceApplication setup deps duration leaks).Scheduler}
     (bound : (serviceGraph setup deps).EventId → Nat) (turns : Nat)
     (reference : (serviceGraph setup deps).BehavioralProfile)
-    (decides : ∀ (config : (serviceGraph setup deps).Config)
-      (event : (serviceGraph setup deps).EventId) (owner : Player) (payload : L.Ty)
-      (binding : FieldRef (serviceGraph setup deps).layout (.binding owner payload))
-      (checks : List (GuardCheck (serviceGraph setup deps).layout payload))
-      (outputEq : (serviceGraph setup deps).outputLayout event = .publication payload)
-      (codeEq : cast (congrArg (EventCode (serviceGraph setup deps).layout) outputEq)
-        ((serviceGraph setup deps).nodes event) = .resolve owner payload binding checks),
-      nodeView (serviceGraph setup deps) event =
-        .resolve owner payload binding checks outputEq codeEq →
-      ∀ (actor : (serviceGraph setup deps).actor? event = some owner)
-        (active : owner ∉ ((serviceGraph setup deps).playerObserve owner config).defaulted),
-        reference owner event actor ((serviceGraph setup deps).playerObserve owner config)
-          active = PMF.pure (cast (congrArg EventField.Action outputEq.symm)
-            (openingAccepted event config.store))) (who : Player)
+    (decides : OpensAcceptedPublications reference) (who : Player)
     (deviation : (serviceApplication setup deps duration leaks).Policy)
     {left right : (serviceApplication setup deps duration leaks).Execution}
     (same : blockReadout who left = blockReadout who right)
@@ -1130,20 +1091,7 @@ theorem block_stopped_readout_congr {horizon : Nat}
     (scheduler : (serviceApplication setup deps duration leaks).Scheduler)
     (bound : (serviceGraph setup deps).EventId → Nat) (turns : Nat)
     (reference : (serviceGraph setup deps).BehavioralProfile)
-    (decides : ∀ (config : (serviceGraph setup deps).Config)
-      (event : (serviceGraph setup deps).EventId) (owner : Player) (payload : L.Ty)
-      (binding : FieldRef (serviceGraph setup deps).layout (.binding owner payload))
-      (checks : List (GuardCheck (serviceGraph setup deps).layout payload))
-      (outputEq : (serviceGraph setup deps).outputLayout event = .publication payload)
-      (codeEq : cast (congrArg (EventCode (serviceGraph setup deps).layout) outputEq)
-        ((serviceGraph setup deps).nodes event) = .resolve owner payload binding checks),
-      nodeView (serviceGraph setup deps) event =
-        .resolve owner payload binding checks outputEq codeEq →
-      ∀ (actor : (serviceGraph setup deps).actor? event = some owner)
-        (active : owner ∉ ((serviceGraph setup deps).playerObserve owner config).defaulted),
-        reference owner event actor ((serviceGraph setup deps).playerObserve owner config)
-          active = PMF.pure (cast (congrArg EventField.Action outputEq.symm)
-            (openingAccepted event config.store))) (who : Player)
+    (decides : OpensAcceptedPublications reference) (who : Player)
     (deviation : (serviceApplication setup deps duration leaks).Policy)
     (start finish : Nat) (shaped : BlockShaped (graph := serviceGraph setup deps) start finish)
     (publications : ∀ event : (serviceGraph setup deps).EventId, start ≤ event.val →
@@ -1287,20 +1235,7 @@ activation with a response that submits an event only when that event is its
 own ready reveal and its opening is accepted. -/
 theorem honest_block_submits_accepted (bound : (serviceGraph setup deps).EventId → Nat)
     (turns : Nat) (reference : (serviceGraph setup deps).BehavioralProfile)
-    (decides : ∀ (config : (serviceGraph setup deps).Config)
-      (event : (serviceGraph setup deps).EventId) (owner : Player) (payload : L.Ty)
-      (binding : FieldRef (serviceGraph setup deps).layout (.binding owner payload))
-      (checks : List (GuardCheck (serviceGraph setup deps).layout payload))
-      (outputEq : (serviceGraph setup deps).outputLayout event = .publication payload)
-      (codeEq : cast (congrArg (EventCode (serviceGraph setup deps).layout) outputEq)
-        ((serviceGraph setup deps).nodes event) = .resolve owner payload binding checks),
-      nodeView (serviceGraph setup deps) event =
-        .resolve owner payload binding checks outputEq codeEq →
-      ∀ (actor : (serviceGraph setup deps).actor? event = some owner)
-        (active : owner ∉ ((serviceGraph setup deps).playerObserve owner config).defaulted),
-        reference owner event actor ((serviceGraph setup deps).playerObserve owner config)
-          active = PMF.pure (cast (congrArg EventField.Action outputEq.symm)
-            (openingAccepted event config.store)))
+    (decides : OpensAcceptedPublications reference)
     (execution : (serviceApplication setup deps duration leaks).Execution) (owner : Player)
     (quiescent : ∀ query, ¬ execution.application.AutomaticReady query)
     (publications : ∀ event, execution.application.config.cut.Ready event →

@@ -4,7 +4,7 @@ module
 
 public import Vegas.Examples.OddsEvens.TimedDelivery
 public import GameTheory.Core.Equilibrium
-public import GameTheoryExtensions.Analysis.Protocol.OutcomeImplementation
+public import GameTheoryExtensions.Analysis.Protocol.Implementation
 public import GameTheoryExtensions.Analysis.SignalRefinement
 public import GameTheory.Math.Probability.FiniteUniform
 public import GameTheory.Math.Probability.ExpectationCommutation
@@ -163,8 +163,8 @@ theorem no_fair_implementation_of_opposite_response (target : GameForm Player)
       ∃ response : target.sig.Strategy OddsEvens.odd,
         ∀ final ∈ (target.play (Profile.update profile OddsEvens.odd response)).support,
           (readout final).2 = !(readout final).1) :
-    ¬ ∃ profile, (target.play profile).map readout = fairReadout ∧
-      IsεNash target (fun final => bindingPayoff (readout final)) error profile := by
+    ¬ (target.nashProblem (bindingPayoff ∘ readout) error (PMF.pure ∘ readout)).Implements
+      fairReadout (fun _ => True) := by
   apply target.no_nash_implementation_of_deviation readout fairReadout bindingPayoff error
   intro profile exactLaw
   obtain ⟨response, wins⟩ := opposite profile exactLaw
@@ -210,7 +210,7 @@ theorem no_nash_implements_fair_at_middle :
   have impossible := no_fair_implementation_of_opposite_response (bindingForm 1) id
     (error := 0) (by norm_num) (fun profile _ => actionable_at_middle profile)
   rintro ⟨profile, nash, exactLaw⟩
-  exact impossible ⟨profile, (PMF.map_id _).trans exactLaw,
+  exact impossible ⟨profile, trivial, (PMF.map_id _).trans exactLaw,
     (isNash_iff_isεNash_zero (bindingForm 1) bindingPayoff).mp nash⟩
 
 local notation "Publication" => PublicationResult Bool

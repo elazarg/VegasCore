@@ -47,21 +47,7 @@ under a reference whose honest owners open a reveal exactly when its opening is
 accepted, each step completing a new event is the settling of that event, or
 records a decision at an event of the deviator. -/
 theorem run_step_settles (base : (serviceGraph setup deps).BehavioralProfile)
-    (decides : ∀ (config : (serviceGraph setup deps).Config)
-      (event : (serviceGraph setup deps).EventId) (owner : Player) (payload : L.Ty)
-      (binding : FieldRef (serviceGraph setup deps).layout (.binding owner payload))
-      (checks : List (GuardCheck (serviceGraph setup deps).layout payload))
-      (outputEq : (serviceGraph setup deps).outputLayout event = .publication payload)
-      (codeEq : cast (congrArg (EventCode (serviceGraph setup deps).layout) outputEq)
-        ((serviceGraph setup deps).nodes event) = .resolve owner payload binding checks),
-      nodeView (serviceGraph setup deps) event =
-        .resolve owner payload binding checks outputEq codeEq →
-      ∀ (actor : (serviceGraph setup deps).actor? event = some owner)
-        (active : owner ∉ ((serviceGraph setup deps).playerObserve owner config).defaulted),
-        (serviceGraph setup deps).normalizeProfile base owner event actor
-          ((serviceGraph setup deps).playerObserve owner config) active =
-          PMF.pure (cast (congrArg EventField.Action outputEq.symm)
-            (openingAccepted event config.store)))
+    (decides : OpensAcceptedPublications ((serviceGraph setup deps).normalizeProfile base))
     (who : Player) {start finish : Nat}
     {origin before after final : (serviceGraph setup deps).Config}
     {event : (serviceGraph setup deps).EventId} {ready : before.cut.Ready event}
@@ -202,21 +188,7 @@ until `target` completes, and afterwards is the key of the closure after
 completing `target` from the starting closure with the recorded action and
 output. -/
 theorem run_path_closure (base : (serviceGraph setup deps).BehavioralProfile)
-    (decides : ∀ (config : (serviceGraph setup deps).Config)
-      (event : (serviceGraph setup deps).EventId) (owner : Player) (payload : L.Ty)
-      (binding : FieldRef (serviceGraph setup deps).layout (.binding owner payload))
-      (checks : List (GuardCheck (serviceGraph setup deps).layout payload))
-      (outputEq : (serviceGraph setup deps).outputLayout event = .publication payload)
-      (codeEq : cast (congrArg (EventCode (serviceGraph setup deps).layout) outputEq)
-        ((serviceGraph setup deps).nodes event) = .resolve owner payload binding checks),
-      nodeView (serviceGraph setup deps) event =
-        .resolve owner payload binding checks outputEq codeEq →
-      ∀ (actor : (serviceGraph setup deps).actor? event = some owner)
-        (active : owner ∉ ((serviceGraph setup deps).playerObserve owner config).defaulted),
-        (serviceGraph setup deps).normalizeProfile base owner event actor
-          ((serviceGraph setup deps).playerObserve owner config) active =
-          PMF.pure (cast (congrArg EventField.Action outputEq.symm)
-            (openingAccepted event config.store)))
+    (decides : OpensAcceptedPublications ((serviceGraph setup deps).normalizeProfile base))
     (independent : ReadyIndependent ((serviceGraph setup deps).normalizeProfile base))
     (who : Player) {start finish : Nat} {origin final : (serviceGraph setup deps).Config}
     (sound : BlockRecordsSound who start finish origin final)

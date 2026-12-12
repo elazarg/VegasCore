@@ -103,12 +103,11 @@ def fundedSpecification (prior : PMF (Player → Bid)) (rt : EventTimeouts graph
   outputValues := outputValues
   inputValues := inputValues
   capacity := candidateCapacity
-  evidenceService := evidenceService
+  game := ⟨evidenceService, fun _ => 48⟩
   observationRate := fun _ => halfRate.val
   deliveryRate := fun _ => halfRate.val
   delivery_nonnegative := fun _ => by norm_num [halfRate]
   coverage := thinnedFirstCountReports_coverage halfRate halfRate
-  deposit := fun _ => 48
   deposit_nonnegative := fun _ => by norm_num
   funded compliant deviating who := by
     have compared := ClientSpec.basePayoffGap_le_of_readoutBounds
@@ -134,14 +133,14 @@ theorem shifted_utility_deposit (who : Player)
     (deviating : ((bounds.rawMenu timeouts leaks).protocol initialDistribution horizon
       scheduler).TerminalHistory) :
     let shifted := specification.addUtilityConstant (fun _ => 100)
-    shifted.deposit who = 48 ∧
+    shifted.game.deposit who = 48 ∧
     exclusionBase game timeouts values (fun outcome i => utility outcome i + 100)
       (fun _ => -6 + 100) leaks deviating.1.state who -
     exclusionBase game timeouts values (fun outcome i => utility outcome i + 100)
       (fun _ => -6 + 100) leaks compliant.1.state who ≤
-        shifted.observationRate who * shifted.deliveryRate who * shifted.deposit who ∧
+        shifted.observationRate who * shifted.deliveryRate who * shifted.game.deposit who ∧
     ∀ lower upper : ℝ,
-      halfRate.val * halfRate.val * shifted.deposit who <
+      halfRate.val * halfRate.val * shifted.game.deposit who <
         max 0 (max ((-6 : ℝ) + 100) upper) - min 0 (min ((-6 : ℝ) + 100) lower) := by
   let shifted := specification.addUtilityConstant (fun _ => 100)
   refine ⟨rfl, shifted.funded compliant deviating who, ?_⟩
@@ -150,7 +149,7 @@ theorem shifted_utility_deposit (who : Player)
     (le_max_left _ _).trans (le_max_right _ _)
   have zeroIncluded : min 0 (min ((-6 : ℝ) + 100) lower) ≤ 0 := min_le_left _ _
   calc
-    halfRate.val * halfRate.val * shifted.deposit who = 12 := by
+    halfRate.val * halfRate.val * shifted.game.deposit who = 12 := by
       change halfRate.val * halfRate.val * 48 = 12
       norm_num [halfRate]
     _ < (-6 : ℝ) + 100 := by norm_num
@@ -184,7 +183,7 @@ def valuationExitSpecification : ClientSpec game timeouts leaks bounds horizon s
     values (netOfInitialExit utility valuationExit) (fun _ => 0) where
   __ := specification
   exitBelow := fun _ terminal _ who => (netValuationExit_bounds _ who).1
-  deposit := fun _ => 72
+  game := ⟨specification.game.evidenceService, fun _ => 72⟩
   deposit_nonnegative := fun _ => by norm_num
   funded compliant deviating who := by
     have compared := ClientSpec.basePayoffGap_le_of_readoutBounds
@@ -201,7 +200,7 @@ Its actual audited settlement has the truthful joint law in the auction's origin
 theorem truthful_valuationExit_equilibrium :
     let base := initialExitBase (setup := game) (timeouts := timeouts) (leaks := leaks)
       values utility valuationExit
-    let audit := (countAudit timeouts) leaks valuationExitSpecification.evidenceService.sample
+    let audit := (countAudit timeouts) leaks valuationExitSpecification.game.evidenceService.sample
     ∃ compiled : ClientCompilation valuationExitSpecification (truthfulAssessment uniformPrior),
       compiled.assessment.IsSequentialEquilibrium
         (raw.decisionInformationAntichain initialDistribution horizon scheduler)
@@ -330,7 +329,7 @@ private theorem raw_clean
       refine ⟨control, _, rfl, terminal, readAt,
         compilation.noDefaults final supported control current,
         game.intended_no_failed_reveals (wellFormed uniformPrior) source sourceRead, ?_⟩
-      have evidenceSame : specification.evidenceService = evidenceService := rfl
+      have evidenceSame : specification.game.evidenceService = evidenceService := rfl
       simpa only [current, evidenceSame] using compilation.noCharges final supported
 
 private theorem physical_clean (state : app.ProtocolState)

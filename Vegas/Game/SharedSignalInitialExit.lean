@@ -80,19 +80,20 @@ theorem SharesInitialSignal.preservesSequentialEquilibrium_initialExit
     (spec : ∀ key, ClientSpec (part key) timeouts leaks bounds horizon scheduler parameter
       (netOfInitialExit utility exit) (fun _ => 0))
     (baseKey : Signal)
-    (audit : ∀ key, (spec key).evidenceService = (spec baseKey).evidenceService)
-    (deposits : ∀ key, (spec key).deposit = (spec baseKey).deposit)
+    (audit : ∀ key, (spec key).game.evidenceService = (spec baseKey).game.evidenceService)
+    (deposits : ∀ key, (spec key).game.deposit = (spec baseKey).game.deposit)
     (intended : setup.intendedModel.BehavioralAssessment)
     (equilibrium : setup.IntendedSequentialEquilibrium parameter utility intended) :
     let base := initialExitBase (timeouts := timeouts) (leaks := leaks) parameter utility exit
-    let alarm := (countAudit timeouts) leaks (spec baseKey).evidenceService.sample
+    let alarm := (countAudit timeouts) leaks (spec baseKey).game.evidenceService.sample
     ∃ A : ((raw).information full horizon scheduler).BehavioralAssessment,
       A.IsSequentialEquilibrium ((raw).decisionInformationAntichain full horizon scheduler)
         ((raw).bounded full horizon scheduler).wellFoundedHistories
         (fun who h => TerminalAudit.utility base (app).stateTraffic alarm
-          (spec baseKey).deposit h.state who) ∧
+          (spec baseKey).game.deposit h.state who) ∧
       (((raw).run full horizon scheduler A.strategy).bind fun h =>
-        (TerminalAudit.settlement base (app).stateTraffic alarm (spec baseKey).deposit h.state).map
+        (TerminalAudit.settlement base (app).stateTraffic alarm
+          (spec baseKey).game.deposit h.state).map
           fun payoffs => (sourceReadout setup timeouts leaks h.state, payoffs)) =
         (setup.intendedModel.runBehavioral intended.strategy
           (instructionCount setup.program + 1)).map (fun final =>
@@ -124,13 +125,13 @@ theorem SharesInitialSignal.preservesSequentialEquilibrium_initialExit
   · refine ledger_componentAssessment_rational (raw) reader components supported read common.native
       (fun _ _ _ => rfl)
       (fun who state => TerminalAudit.utility base (app).stateTraffic alarm
-        (spec baseKey).deposit state who) ?_
+        (spec baseKey).game.deposit state who) ?_
     intro k
     have localOptimal := (optimal k).1
     rw [audit k, deposits k] at localOptimal
     exact localOptimal
   · let observation := fun state : (app).ProtocolState =>
-      (TerminalAudit.settlement base (app).stateTraffic alarm (spec baseKey).deposit state).map
+      (TerminalAudit.settlement base (app).stateTraffic alarm (spec baseKey).game.deposit state).map
         fun payoffs => (sourceReadout setup timeouts leaks state, payoffs)
     let outcome := fun readout : Option (Config Player L setup.program.terminalCtx) =>
       (readout, fun who => readout.elim 0
@@ -148,7 +149,7 @@ theorem SharesInitialSignal.preservesSequentialEquilibrium_initialExit
       (spec := spec) (intended := fun k =>
         setup.conditionInitial_assessment signal k (supported k) (inside k) intended)
       supported read common.native reader (fun _ _ _ => rfl) compiled
-      (spec baseKey).evidenceService audit h reached
+      (spec baseKey).game.evidenceService audit h reached
   · intro who source
     exact componentAssessment_source_belief_covered (setup := setup) (signal := signal)
       (bounds := bounds) (parameter := parameter) (utility := netOfInitialExit utility exit)

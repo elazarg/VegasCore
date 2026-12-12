@@ -128,7 +128,7 @@ private theorem funded_survivor (u : Unit × PublicOutcome program → Bool → 
     (spec : ClientSpec setup rt leaks bounds horizon wire (fun _ => ()) u (fun _ => 0))
     (who : Bool) :
     u (setup.parameterOutcome (fun _ => ()) (aloneConfig who)) who ≤
-      spec.observationRate who * spec.deliveryRate who * spec.deposit who := by
+      spec.observationRate who * spec.deliveryRate who * spec.game.deposit who := by
   obtain ⟨low, zero⟩ := silent_low u who
   obtain ⟨high, top⟩ := survivor_high u who
   have gap := spec.funded low high who
@@ -138,21 +138,21 @@ private theorem funded_survivor (u : Unit × PublicOutcome program → Bool → 
 With quarter coverage the least deposit passing this comparison is eighty. -/
 theorem coordination_funding_floor (spec : ClientSpec setup rt leaks bounds horizon wire
     (fun _ => ()) CoordinationService.utility (fun _ => 0)) (who : Bool) :
-    20 ≤ spec.observationRate who * spec.deliveryRate who * spec.deposit who := by
+    20 ≤ spec.observationRate who * spec.deliveryRate who * spec.game.deposit who := by
   have floor := funded_survivor _ spec who
   cases who <;> exact floor
 
 /-- The full two-hundred-unit pot occurs opposite a zero compliant payoff, for either player. -/
 theorem odds_evens_funding_floor (spec : ClientSpec setup rt leaks bounds horizon wire
     (fun _ => ()) sourceUtility (fun _ => 0)) (who : Bool) :
-    200 ≤ spec.observationRate who * spec.deliveryRate who * spec.deposit who := by
+    200 ≤ spec.observationRate who * spec.deliveryRate who * spec.game.deposit who := by
   have floor := funded_survivor _ spec who
   cases who <;> exact floor
 
 /-- Deposits attainable by the uniform certificate at one-quarter coverage for a player. -/
 def quarterDeposits (u : Unit × PublicOutcome program → Bool → ℝ) (who : Bool) : Set ℝ :=
   {d | ∃ spec : ClientSpec setup rt leaks bounds horizon wire (fun _ => ()) u (fun _ => 0),
-    spec.observationRate who * spec.deliveryRate who = 1 / 4 ∧ spec.deposit who = d}
+    spec.observationRate who * spec.deliveryRate who = 1 / 4 ∧ spec.game.deposit who = d}
 
 theorem least_coordination_deposit (who : Bool) :
     IsLeast (quarterDeposits CoordinationService.utility who) 80 := by

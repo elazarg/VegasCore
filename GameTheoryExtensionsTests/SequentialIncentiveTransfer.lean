@@ -3,7 +3,7 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import GameTheory.Analysis.Protocol.SequentialOneShotTest
-public import GameTheoryExtensions.Analysis.Protocol.SequentialIncentiveTransfer
+public import GameTheoryExtensions.Analysis.Protocol.CommonCharge
 
 @[expose] public section
 
@@ -65,6 +65,17 @@ theorem root_comparison_eq (who : Unit) (deviation : model.BehavioralPolicy who)
     simp only [Profile.update_same]
   simp only [behavioralRootComparison, prescribed_eq, updated]
 
+private theorem rewarding_equilibrium :
+    rewardingAssessment.IsSequentialEquilibrium decisionRecall.decisionInformationAntichain
+      arena_wellFoundedHistories (fun who history => utility (observe history) who) := by
+  have payoffEq : (fun who history => utility (observe history) who) =
+      GameTheory.Tests.SequentialOneShot.sePayoff := by
+    funext who
+    cases who
+    exact utility_observe
+  rw [payoffEq]
+  exact rewardingAssessment_isSequentialEquilibrium
+
 /-- The unreached continuation gives a concrete failure of the exact
 cross-assessment certificate despite agreement of the entire root family. -/
 theorem transfer_fails :
@@ -74,16 +85,32 @@ theorem transfer_fails :
   intro implies
   have sourceHolds := (model.sequentialEquilibrium_iff_holds_rootOrUnreached
     arena_wellFoundedHistories observe rewardingAssessment decisionRecall
-    rewardingAssessment_consistent utility).mp (by
-      have payoffEq : (fun who history => utility (observe history) who) =
-          GameTheory.Tests.SequentialOneShot.sePayoff := by
-        funext who
-        cases who
-        exact utility_observe
-      rw [payoffEq]
-      exact rewardingAssessment_isSequentialEquilibrium)
+    rewardingAssessment_consistent utility).mp rewarding_equilibrium
   exact decision_fails (implies utility sourceHolds ()
     (.inr ⟨(decisionSite, rewardingPolicy.toBehavioral), decisionSite_mass⟩))
+
+/-- The audit sees only one observation. At every deposit the clean implementation
+test accepts rewarding and rejects punishing, despite identical initialized play. -/
+theorem clean_charge_test_separates {deposit : ℝ} (nonneg : 0 ≤ deposit) :
+    let passes := fun a : model.BehavioralAssessment =>
+      a.IsSequentiallyConsistent decisionRecall.decisionInformationAntichain ∧
+      a.SwitchGainsCovered arena_wellFoundedHistories (fun who h => utility (observe h) who)
+        (fun _ => ()) (fun _ => Set.univ) (fun _ => deposit)
+    passes rewardingAssessment ∧ ¬ passes assessment := by
+  intro passes
+  have criterion (a : model.BehavioralAssessment) := a.exists_charges_iff decisionRecall
+    arena_wellFoundedHistories (fun who h => utility (observe h) who) (fun _ => ())
+    (fun _ => Set.univ) (fun _ => deposit) (fun _ => nonneg)
+  constructor
+  · refine (criterion rewardingAssessment).mp ⟨fun _ _ => 0, fun _ _ => ⟨le_rfl, nonneg⟩,
+      fun _ _ _ => rfl, ?_⟩
+    simpa only [sub_zero] using rewarding_equilibrium
+  · intro accepted
+    obtain ⟨charge, _, silent, eq⟩ := (criterion assessment).mpr accepted
+    have zero (who : Unit) := silent who () (Set.mem_univ _)
+    simp only [zero, sub_zero] at eq
+    exact decision_fails ((model.isSequentiallyRational_iff_holds arena_wellFoundedHistories
+      observe assessment utility).mp eq.1 () (decisionSite, rewardingPolicy.toBehavioral))
 
 /-! A normal-form source has one binary decision and no continuation game.
 The target has a distinct, unreached decision after entering. Its readout

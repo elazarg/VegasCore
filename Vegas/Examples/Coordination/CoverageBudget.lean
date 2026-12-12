@@ -24,14 +24,13 @@ def rareOperaSpecAtCoverage (t : Set.Ioo (0 : ℝ) 1) (q : Set.Ioc (0 : ℝ) 1) 
     ClientSpec setup rt leaks bounds OddsEvensService.horizon OddsEvensService.scheduler
       (fun _ => ()) (publicationUtility (rareOperaCash t)) (fun _ => 0) where
   __ := rareOperaSpec t
-  evidenceService := EvidenceReportService.thinned ⟨q.val, q.property.1.le, q.property.2⟩
-    ⟨1, zero_le_one, le_rfl⟩
+  game := ⟨EvidenceReportService.thinned ⟨q.val, q.property.1.le, q.property.2⟩
+    ⟨1, zero_le_one, le_rfl⟩, fun _ => 20 / q.val⟩
   observationRate := fun _ => q.val
   deliveryRate := fun _ => 1
   delivery_nonnegative := fun _ => zero_le_one
   coverage := thinnedCountEvidence_coverage ⟨q.val, q.property.1.le, q.property.2⟩
     ⟨1, zero_le_one, le_rfl⟩
-  deposit := fun _ => 20 / q.val
   deposit_nonnegative := fun _ => div_nonneg (by norm_num) q.property.1.le
   funded c d who := by
     have gap := (rareOperaSpec t).funded c d who
@@ -56,10 +55,10 @@ theorem rareOpera_deposit_at_coverage (t : Set.Ioo (0 : ℝ) 1) (q : Set.Ioc (0 
     have same (i : Player) (state : app.ProtocolState) :
         TerminalAudit.utility (exclusionBase setup rt (fun _ => ())
           (publicationUtility (rareOperaCash t)) (fun _ => 0) leaks) app.stateTraffic
-          ((countAudit rt) leaks (rareOperaSpec t).evidenceService.sample) converted state i =
+          ((countAudit rt) leaks (rareOperaSpec t).game.evidenceService.sample) converted state i =
         TerminalAudit.utility (exclusionBase setup rt (fun _ => ())
           (publicationUtility (rareOperaCash t)) (fun _ => 0) leaks) app.stateTraffic
-          ((countAudit rt) leaks (rareOperaSpecAtCoverage t q).evidenceService.sample)
+          ((countAudit rt) leaks (rareOperaSpecAtCoverage t q).game.evidenceService.sample)
             deposit state i := by
       unfold TerminalAudit.utility TerminalAudit.charge
       simp only [rareOperaSpec, OddsEvensRaw.boundedSpecification, rareOperaSpecAtCoverage,

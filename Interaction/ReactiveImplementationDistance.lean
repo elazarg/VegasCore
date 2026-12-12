@@ -35,12 +35,14 @@ def physicalProblem :
 theorem physicalProblem_eq :
     menu.physicalProblem initial horizon scheduler payoff readout =
       (menu.information initial horizon scheduler).sequentialProblem
-        (menu.bounded initial horizon scheduler)
+        (menu.bounded initial horizon scheduler).wellFoundedHistories
         (menu.decisionInformationAntichain initial horizon scheduler)
         (fun i h => payoff h.state i) (fun h => PMF.pure (readout h.state)) := by
   unfold physicalProblem InformationModel.sequentialProblem
   congr 1
   funext a
+  rw [InformationModel.runBehavioralTerminalFrom_initHistory _ _ _
+    (menu.bounded initial horizon scheduler)]
   have h := menu.runFrom_stateDistribution initial horizon scheduler a.strategy
     (menu.protocol initial horizon scheduler).initHistory
   have states : (menu.run initial horizon scheduler a.strategy).map History.state =

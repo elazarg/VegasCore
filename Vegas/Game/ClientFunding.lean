@@ -35,23 +35,23 @@ same source, runtime and evidence service. No sign assumption on the old observa
 lower bound is needed. The resulting completion may differ off path. -/
 def withDeposit (spec : ClientSpec setup timeouts leaks bounds horizon scheduler
     parameter utility excludedPayoff) (deposit : Player → ℝ)
-    (larger : ∀ who, spec.deposit who ≤ deposit who) :
+    (larger : ∀ who, spec.game.deposit who ≤ deposit who) :
     ClientSpec setup timeouts leaks bounds horizon scheduler
       parameter utility excludedPayoff where
   __ := spec
+  game := { spec.game with deposit := deposit }
   observationRate := fun who => max 0 (spec.observationRate who)
   coverage := by
     intro actual who witnessed
     obtain ⟨observed, delivered⟩ := spec.coverage actual who witnessed
     exact ⟨max_le ENNReal.toReal_nonneg observed, delivered⟩
-  deposit := deposit
   deposit_nonnegative := fun who => (spec.deposit_nonnegative who).trans (larger who)
   funded := by
     intro compliant deviating who
     refine (spec.funded compliant deviating who).trans ?_
     calc
-      spec.observationRate who * spec.deliveryRate who * spec.deposit who ≤
-          max 0 (spec.observationRate who) * spec.deliveryRate who * spec.deposit who :=
+      spec.observationRate who * spec.deliveryRate who * spec.game.deposit who ≤
+          max 0 (spec.observationRate who) * spec.deliveryRate who * spec.game.deposit who :=
         mul_le_mul_of_nonneg_right
           (mul_le_mul_of_nonneg_right (le_max_right _ _) (spec.delivery_nonnegative who))
           (spec.deposit_nonnegative who)
@@ -121,6 +121,7 @@ def addUtilityConstant
       (fun outcome who => utility outcome who + constant who)
       (fun who => excludedPayoff who + constant who) :=
   { spec with
+    game := ⟨spec.game.evidenceService, spec.game.deposit⟩
     exitBelow := fun history source read who =>
       add_le_add_left (spec.exitBelow history source read who) _
     funded := by

@@ -580,7 +580,7 @@ such a service. An [explicit event-tagged roster](../Vegas/Examples/Auction/Boun
 satisfies those conditions for every joint valuation prior. The separately instantiated
 periodic service uses uniform private values.
 
-For a builder offering retries, an [observed common signal](../Vegas/Game/ObservedComponentEquilibrium.lean)
+For a builder offering retries, an [observed common signal](../Vegas/Game/SharedSignalImplementation.lean)
 can account for additional correlation. Every player must determine the same
 signal from its own initial observation, and each supported conditional prior
 must satisfy the component compiler's hypotheses under the shared service,

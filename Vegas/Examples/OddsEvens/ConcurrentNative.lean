@@ -77,10 +77,11 @@ theorem native_equilibrium :
     ∀ who, expect native (fun final => setup.graphForfeitConfigPayoff dependencies (fun _ => ())
       sourceUtility 200 final.application.config who) = 100 := by
   intro app native
-  obtain ⟨nash, clean, law⟩ := native_compileIntendedExtension_preserved (turns := 0)
+  obtain ⟨_, ⟨rfl, clean⟩, law, nash⟩ := native_compileIntendedExtension_implements (turns := 0)
     setup dependencies relaxed finiteBindingTypes wellFormed (fun _ => ()) sourceUtility 200
     utility_spread uniformAssessment.strategy target target_extends 0 uniform_isNash
     serviceDuration leaks serviceScheduler (fun _ => 2) serviceContract serviceTimely
+  simp only [nativeForfeitNashProblem, Setup.intendedReadoutPayoffLaw] at law nash
   have exactLaw := law.trans uniform_joint_distribution
   refine ⟨nash, fun final reached => clean final ?_, exactLaw, ?_⟩
   · -- Compare the laws, not the memberships, which would evaluate the concrete game.

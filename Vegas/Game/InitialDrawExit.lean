@@ -175,15 +175,15 @@ theorem intended_raw_sequentialEquilibrium_initialExit
     (intended : setup.intendedModel.BehavioralAssessment)
     (equilibrium : setup.IntendedSequentialEquilibrium parameter utility intended) :
     let base := initialExitBase (timeouts := timeouts) (leaks := leaks) parameter utility exit
-    let audit := (countAudit timeouts) leaks spec.evidenceService.sample
+    let audit := (countAudit timeouts) leaks spec.game.evidenceService.sample
     ∃ compiled : ClientCompilation spec intended,
       compiled.assessment.IsSequentialEquilibrium
         ((raw).decisionInformationAntichain Initial horizon scheduler)
         ((raw).bounded Initial horizon scheduler).wellFoundedHistories
-        (fun who final => TerminalAudit.utility base (app).stateTraffic audit spec.deposit
+        (fun who final => TerminalAudit.utility base (app).stateTraffic audit spec.game.deposit
           final.state who) ∧
       ((raw).run Initial horizon scheduler compiled.assessment.strategy).bind (fun final =>
-        (TerminalAudit.settlement base (app).stateTraffic audit spec.deposit final.state).map
+        (TerminalAudit.settlement base (app).stateTraffic audit spec.game.deposit final.state).map
           fun payoffs => (sourceReadout setup timeouts leaks final.state, payoffs)) =
         (setup.intendedModel.runBehavioral intended.strategy
           (instructionCount setup.program + 1)).map (fun final =>
@@ -206,7 +206,7 @@ theorem intended_raw_sequentialEquilibrium_initialExit
     refine ⟨exit (parameter draw) who, ?_⟩
     intro profile final supported
     obtain ⟨result, read, original⟩ := retained profile final supported
-    dsimp only [base, audit, TerminalAudit.utility, ClientGame.payoff, ClientSpec.game]
+    dsimp only [base, audit, TerminalAudit.utility, ClientGame.payoff]
     rw [initialExitBase_eq_add parameter utility exit, read]
     simp only [Option.elim_some, Setup.parameterOutcome, original]
     ring
@@ -219,7 +219,7 @@ theorem intended_raw_sequentialEquilibrium_initialExit
     refine Eq.trans ?_ (joint.trans ?_)
     · congr 1
       funext final
-      simp only [ClientGame.observation, ClientGame.settlement, ClientSpec.game,
+      simp only [ClientGame.observation, ClientGame.settlement,
         TerminalAudit.settlement, PMF.map_comp, Function.comp_def, restore, base, audit]
       apply congrArg (fun f => PMF.map f _)
       funext verdict

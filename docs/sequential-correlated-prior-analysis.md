@@ -16,7 +16,8 @@ componentwise. The [specification adapter](../Vegas/Game/ConditionedClientSpecif
 restricts a global service and its other certification hypotheses to the
 conditional initial laws once the component prior conditions have been proved.
 
-`SharesInitialSignal.preservesSequentialEquilibrium` yields one assessment of the
+[SharesInitialSignal.preservesImplementation](../Vegas/Game/SharedSignalImplementation.lean)
+yields one assessment of the
 original bounded raw ledger game for each supplied intended sequential equilibrium.
 The assessment is sequentially rational against whole-policy deviations, has
 consistent beliefs at every decision, and preserves the intended joint law of

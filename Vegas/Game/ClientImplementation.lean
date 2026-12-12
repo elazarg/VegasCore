@@ -59,9 +59,19 @@ variable (game : ClientGame setup timeouts leaks bounds horizon scheduler
 
 /-- The raw-menu sequential game with stochastic settlement as its observation. -/
 def implementationProblem : ImplementationProblem (model).BehavioralAssessment Outcome :=
-  (model).sequentialProblem ((raw).bounded Initial horizon scheduler)
+  (model).sequentialProblem ((raw).bounded Initial horizon scheduler).wellFoundedHistories
     ((raw).decisionInformationAntichain Initial horizon scheduler)
     (fun who final => game.payoff who final.state) (fun final => game.observation final.state)
+
+/-- The terminal law is the menu execution at the certified service horizon. -/
+theorem implementationProblem_law (a : (model).BehavioralAssessment) :
+    game.implementationProblem.law a =
+      ((raw).run Initial horizon scheduler a.strategy).bind
+        (fun h => game.observation h.state) := by
+  simp only [implementationProblem, InformationModel.sequentialProblem,
+    InformationModel.runBehavioralTerminalFrom_initHistory _ _ _
+      ((raw).bounded Initial horizon scheduler)]
+  rfl
 
 /-- Every supported initialized run avoids both defaults and audit charges. -/
 def Clean (assessment : (model).BehavioralAssessment) : Prop :=
@@ -112,13 +122,15 @@ theorem implements_with_iff (intended : setup.intendedModel.BehavioralAssessment
       ∃ compiled : ClientCompilation spec intended, eligible compiled.assessment := by
   constructor
   · rintro ⟨a, ⟨⟨refinement, nativeEquilibrium, continuation, clean⟩, admissible⟩, law, eq⟩
+    rw [ClientGame.implementationProblem_law] at law
     exact ⟨⟨a, refinement, nativeEquilibrium, eq, continuation,
       fun h seen => (clean h seen).1, fun h seen => (clean h seen).2, law⟩, admissible⟩
   · rintro ⟨compiled, admissible⟩
     exact ⟨compiled.assessment, ⟨⟨compiled.refinement, compiled.nativeEquilibrium,
       compiled.continuation, fun h seen => ⟨compiled.noDefaults h seen,
         compiled.noCharges h seen⟩⟩, admissible⟩,
-      compiled.outcomeDistribution_eq, compiled.equilibrium⟩
+      (spec.game.implementationProblem_law _).trans compiled.outcomeDistribution_eq,
+      compiled.equilibrium⟩
 
 /-- A faithful raw implementation is precisely a sequential compilation certificate. -/
 theorem implements_iff_nonempty_compilation

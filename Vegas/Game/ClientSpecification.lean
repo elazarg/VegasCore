@@ -93,6 +93,7 @@ every intended equilibrium of the game. Catalogue coverage includes every
 off-path payload value and therefore entails finite binding and publication
 value carriers. -/
 structure ClientSpec where
+  game : ClientGame setup timeouts leaks bounds horizon scheduler parameter utility excludedPayoff
   /-- Every physical nature kernel has finite support. -/
   finiteNature : (app).FiniteNature Initial scheduler
   wellFormed : setup.WellFormed
@@ -112,30 +113,23 @@ structure ClientSpec where
   /-- Every value of each initial binding input type belongs to the catalogue. -/
   inputValues : bounds.CoversInputValues
   capacity : ∀ who, bindingEventCount setup.informationGraph who < bounds.candidateCount
-  evidenceService : EvidenceReportService (CountEvidence setup.informationGraph)
   observationRate : Player → ℝ
   deliveryRate : Player → ℝ
   delivery_nonnegative : ∀ who, 0 ≤ deliveryRate who
-  coverage : CountEvidenceCoverage evidenceService observationRate deliveryRate
-  deposit : Player → ℝ
-  deposit_nonnegative : ∀ who, 0 ≤ deposit who
+  coverage : CountEvidenceCoverage game.evidenceService observationRate deliveryRate
+  deposit_nonnegative : ∀ who, 0 ≤ game.deposit who
   /-- The guaranteed expected charge covers the gain between any terminal
   one-packet history and any terminal raw history, measured in base payoffs. -/
   funded : ∀ (compliant : ((one).protocol Initial horizon scheduler).TerminalHistory)
     (deviating : ((raw).protocol Initial horizon scheduler).TerminalHistory) who,
     exclusionBase setup timeouts parameter utility excludedPayoff leaks deviating.1.state who -
       exclusionBase setup timeouts parameter utility excludedPayoff leaks compliant.1.state who ≤
-      observationRate who * deliveryRate who * deposit who
+      observationRate who * deliveryRate who * game.deposit who
 
 variable {setup timeouts leaks bounds horizon scheduler parameter utility excludedPayoff}
 
 variable (spec : ClientSpec setup timeouts leaks bounds horizon scheduler
   parameter utility excludedPayoff)
-
-/-- The ledger game certified by the specification. -/
-def ClientSpec.game :
-    ClientGame setup timeouts leaks bounds horizon scheduler parameter utility excludedPayoff :=
-  ⟨spec.evidenceService, spec.deposit⟩
 
 variable (setup timeouts leaks bounds horizon scheduler)
 
@@ -237,7 +231,7 @@ structure ClientCompilation (intended : setup.intendedModel.BehavioralAssessment
     ∀ control, final.state = some control → control.execution.application.config.defaulted = ∅
   noCharges : ∀ final ∈ ((raw).run Initial horizon scheduler assessment.strategy).support,
     ∀ who, TerminalAudit.charge (app).stateTraffic
-      ((countAudit timeouts) leaks spec.evidenceService.sample) final.state who = 0
+      ((countAudit timeouts) leaks spec.game.evidenceService.sample) final.state who = 0
   outcomeDistribution_eq : ((raw).run Initial horizon scheduler assessment.strategy).bind
       (fun final => spec.game.observation final.state) =
     (setup.intendedModel.runBehavioral intended.strategy

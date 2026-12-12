@@ -4,6 +4,7 @@ module
 
 public import Vegas.Game.RevealBlockReflection
 public import Vegas.EventGraph.Dependencies
+public import Vegas.EventGraph.EventIntervals
 
 @[expose] public section
 
@@ -59,55 +60,6 @@ theorem RelaxedOrder.predecessor_of_later_not_publication (relaxed : RelaxedOrde
     {prior event : graph.EventId} (notPublication : ¬ (graph.outputLayout event).IsPublication)
     (earlier : prior.val < event.val) : prior ∈ graph.order.predecessors event :=
   (relaxed prior event).mpr ⟨earlier, fun independent => notPublication independent.2.1⟩
-
-/-- A run of reveals from `start` to `finish`: every event in between is a
-reveal, and the run ends at the last event or at an event that is not a reveal. -/
-structure RevealRun (graph : Vegas.EventGraph Player L) (start finish : Nat) : Prop where
-  nonempty : start < finish
-  bounded : finish ≤ graph.order.eventCount
-  publications : ∀ event : graph.EventId, start ≤ event.val → event.val < finish →
-    (graph.outputLayout event).IsPublication
-  closed : ∀ event : graph.EventId, event.val = finish →
-    ¬ (graph.outputLayout event).IsPublication
-
-omit [DecidableEq Player] in
-/-- A reveal starts a run of reveals. -/
-theorem exists_revealRun {start : graph.EventId}
-    (publication : (graph.outputLayout start).IsPublication) :
-    ∃ finish, RevealRun graph start.val finish := by
-  classical
-  let Ending := fun finish : Nat => start.val < finish ∧ (graph.order.eventCount ≤ finish ∨
-      ∃ event : graph.EventId, event.val = finish ∧ ¬ (graph.outputLayout event).IsPublication)
-  have exists_end : ∃ finish, Ending finish := ⟨graph.order.eventCount, start.isLt, Or.inl le_rfl⟩
-  obtain ⟨finish, ⟨after, ending⟩, minimal⟩ : ∃ finish, Ending finish ∧
-      ∀ smaller < finish, ¬ Ending smaller :=
-    ⟨Nat.find exists_end, Nat.find_spec exists_end, fun _ below => Nat.find_min exists_end below⟩
-  have inside (smaller : Nat) (below : smaller < finish) (beyond : start.val < smaller) :
-      smaller < graph.order.eventCount ∧ ∀ event : graph.EventId, event.val = smaller →
-        (graph.outputLayout event).IsPublication := by
-    have notEnd := minimal smaller below
-    simp only [Ending, not_and, not_or, not_exists, not_le] at notEnd
-    obtain ⟨small, everyPublication⟩ := notEnd beyond
-    exact ⟨small, fun event same => by simpa using everyPublication event same⟩
-  have bounded : finish ≤ graph.order.eventCount := by
-    rcases ending with large | ⟨event, same, _⟩
-    · by_contra above
-      push Not at above
-      obtain ⟨small, _⟩ := inside graph.order.eventCount above start.isLt
-      omega
-    · have := event.isLt
-      omega
-  refine ⟨finish, after, bounded, fun event early late => ?_, fun event same => ?_⟩
-  · rcases Nat.lt_or_ge start.val event.val with beyond | atStart
-    · exact (inside event.val late beyond).2 event rfl
-    · have same : event = start := Fin.ext (le_antisymm atStart early)
-      rw [same]
-      exact publication
-  · rcases ending with large | ⟨other, otherSame, notPublication⟩
-    · exact absurd event.isLt (by omega)
-    · have equal : event = other := Fin.ext (same.trans otherSame.symm)
-      rw [equal]
-      exact notPublication
 
 omit [DecidableEq Player] in
 /-- A run of reveals is a flat block. -/

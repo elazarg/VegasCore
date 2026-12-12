@@ -91,22 +91,21 @@ variable {Player O : Type*} [DecidableEq Player] [Finite Player] {E : ExecutionP
 
 /-- Closed fidelity on decision-site coordinates gives compact equilibrium laws.
 A single subsequence carries strategies, beliefs and settlement together. -/
-theorem sequentialProblem_compactLaws {fuel : ℕ} (bounded : E.BoundedHorizon fuel)
+theorem sequentialProblem_compactLaws (ends : E.WellFoundedHistories)
     (anti : M.DecisionInformationAntichain) (payoff : Player → E.History → ℝ)
     (observe : E.History → PMF O) (faithful : M.BehavioralAssessment → Prop)
     (closed : ∀ (seq : ℕ → M.BehavioralAssessment) (a : M.BehavioralAssessment),
       BehavioralAssessmentConvergesPointwise seq a → (∀ n, faithful (seq n)) → faithful a) :
-    (M.sequentialProblem bounded anti payoff observe).CompactLaws faithful := by
+    (M.sequentialProblem ends anti payoff observe).CompactLaws faithful := by
   intro seq valid eq
   obtain ⟨a, k, grows, conv⟩ :=
     exists_subseq_behavioralAssessmentConvergesPointwise_atSites_of_uniformlyTight seq
       (fun _ _ => uniformlyTight_of_finite _) (fun _ _ => uniformlyTight_of_finite _)
   refine ⟨a, closed _ _ conv (fun n => valid (k n)), ?_, k, grows, ?_⟩
-  · exact conv.equilibrium_payoff_limit M anti bounded.wellFoundedHistories payoff
+  · exact conv.equilibrium_payoff_limit M anti ends payoff
       (fun _ => payoff) (fun _ => 0) tendsto_const_nhds (by simp) (fun n => eq (k n))
-  · have runs := M.runBehavioralTerminalFrom_convergesPointwise bounded.wellFoundedHistories
+  · have runs := M.runBehavioralTerminalFrom_convergesPointwise ends
       conv.1 E.initHistory
-    simp only [M.runBehavioralTerminalFrom_eq_runBehavioralFrom_of_bounded _ bounded] at runs
     exact runs.bind (kernel := fun _ => observe) (targetKernel := observe)
       (fun h => pmfConvergesPointwise_const (observe h))
 

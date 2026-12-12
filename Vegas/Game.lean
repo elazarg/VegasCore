@@ -15,7 +15,6 @@ public import Vegas.Game.UnauditedIntendedNash
 public import Vegas.Game.UnilateralSettlement
 public import Vegas.Game.FiniteClientCompilation
 public import Vegas.Game.FirstTurnOnPath
-public import Vegas.Game.NashImplementation
 public import Vegas.Game.AsyncServiceRawNash
 public import Vegas.Game.AsyncServiceSpec
 public import Vegas.Game.BindingWindowTransport
@@ -191,6 +190,7 @@ public import Vegas.Game.PublicationSurvival
 
 public import Vegas.Game.NativeForfeitContinuation
 
+public import Vegas.Game.NashImplementation
 public import Vegas.Game.PrefixClientDeviation
 public import Vegas.Game.PrefixClientDeferral
 public import Vegas.Game.PrefixClientNash

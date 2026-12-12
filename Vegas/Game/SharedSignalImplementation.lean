@@ -34,30 +34,33 @@ theorem SharesInitialSignal.preservesImplementation {Signal : Type*}
     (supported : ∀ key, key ∈ (setup.initialDistribution.map signal).support)
     (spec : ∀ key, ClientSpec (setup.conditionInitial signal key) timeouts leaks bounds horizon
       scheduler parameter utility excludedPayoff) (baseKey : Signal)
-    (audit : ∀ key, (spec key).evidenceService = (spec baseKey).evidenceService)
-    (deposits : ∀ key, (spec key).deposit = (spec baseKey).deposit) :
+    (audit : ∀ key, (spec key).game.evidenceService = (spec baseKey).game.evidenceService)
+    (deposits : ∀ key, (spec key).game.deposit = (spec baseKey).game.deposit) :
     let game : ClientGame setup timeouts leaks bounds horizon scheduler
-      parameter utility excludedPayoff := ⟨(spec baseKey).evidenceService, (spec baseKey).deposit⟩
+      parameter utility excludedPayoff :=
+      ⟨(spec baseKey).game.evidenceService, (spec baseKey).game.deposit⟩
     (setup.intendedImplementationProblem parameter utility excludedPayoff).Preserves
       game.implementationProblem (fun _ => game.Clean) := by
   intro game intended equilibrium
-  obtain ⟨assessment, sequential, law, clean⟩ :=
-    SharesInitialSignal.preservesSequentialEquilibrium (signal := signal) (supported := supported)
-      (spec := spec) (intended := intended) (equilibrium := equilibrium) (baseKey := baseKey)
-      common audit deposits
+  let fibers := fun k => common.sourceFiber k (supported k)
+  let reader := nativeInitialSignal (setup := setup) (timeouts := timeouts) (leaks := leaks) signal
+  let assessment := compiledComponentAssessment signal supported fibers spec intended equilibrium
+    baseKey reader common.native
+  obtain ⟨sequential, law⟩ := compileComponent_sequentialEquilibrium signal supported fibers spec
+    intended equilibrium baseKey reader common.native audit deposits
+  have clean := compiledComponent_clean signal supported fibers spec intended equilibrium
+    baseKey reader common.native audit
   have observation : (spec baseKey).game.observation = game.observation := by
     funext state
-    simp only [ClientGame.observation, ClientGame.settlement, ClientSpec.game,
+    simp only [ClientGame.observation, ClientGame.settlement,
       conditionInitial_exclusionBase, game]
     rfl
   have payoff : (spec baseKey).game.payoff = game.payoff := by
     funext who state
-    simp only [ClientGame.payoff, ClientSpec.game, conditionInitial_exclusionBase, game]
+    simp only [ClientGame.payoff, conditionInitial_exclusionBase, game]
   refine ⟨assessment, clean, ?_, ?_⟩
-  · simpa only [ClientGame.implementationProblem, InformationModel.sequentialProblem,
-      intendedImplementationProblem, ReactiveApplication.ResponseMenu.run,
-      ReactiveApplication.ResponseMenu.runFrom, InformationModel.runBehavioral, observation]
-      using law
+  · rw [ClientGame.implementationProblem_law]
+    simpa only [intendedImplementationProblem, observation] using law
   · simpa only [ClientGame.implementationProblem, InformationModel.sequentialProblem,
       payoff] using sequential
 

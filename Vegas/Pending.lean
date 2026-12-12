@@ -70,6 +70,7 @@ public import Vegas.Pending.ChanceCompletionConfig
 public import Vegas.Pending.LastKeyDistribution
 public import Vegas.Pending.LastErasedKeyDistribution
 public import Vegas.Pending.EffectiveOpening
+public import Vegas.Pending.AcceptedPublications
 public import Vegas.Pending.CanonicalOutcomeAccepted
 public import Vegas.Pending.CompletionTraffic
 public import Vegas.Pending.ConfigDrain

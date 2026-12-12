@@ -80,12 +80,11 @@ def conditionInitial_clientSpec
   outputValues := outputs
   inputValues := inputs
   capacity := capacity
-  evidenceService := evidence
+  game := ⟨evidence, deposit⟩
   observationRate := capture
   deliveryRate := delivery
   delivery_nonnegative := deliveryNonneg
   coverage := coverage
-  deposit := deposit
   deposit_nonnegative := depositNonneg
   funded compliant deviating who := by
     have included := setup.conditionInitial_ledgerSupport signal key supported
@@ -103,20 +102,21 @@ variable {signal parameter utility exit} {first second : Signal}
 /-- Components using the same deposit and report service have identical physical observations,
 including the joint distribution of all realized payoffs. -/
 theorem conditionInitial_observation_eq
-    (evidence : spec₁.evidenceService = spec₂.evidenceService)
-    (deposit : spec₁.deposit = spec₂.deposit) :
+    (evidence : spec₁.game.evidenceService = spec₂.game.evidenceService)
+    (deposit : spec₁.game.deposit = spec₂.game.deposit) :
     spec₁.game.observation = spec₂.game.observation := by
   funext state
   unfold ClientGame.observation ClientGame.settlement
-  simp only [ClientSpec.game, conditionInitial_exclusionBase, evidence, deposit]
+  simp only [conditionInitial_exclusionBase, evidence, deposit]
   rfl
 
 /-- With the same audit service and deposits, expected native utilities also agree off path. -/
 theorem conditionInitial_payoff_eq
-    (evidence : spec₁.evidenceService = spec₂.evidenceService)
-    (deposit : spec₁.deposit = spec₂.deposit) : spec₁.game.payoff = spec₂.game.payoff := by
+    (evidence : spec₁.game.evidenceService = spec₂.game.evidenceService)
+    (deposit : spec₁.game.deposit = spec₂.game.deposit) :
+    spec₁.game.payoff = spec₂.game.payoff := by
   funext who state
   unfold ClientGame.payoff
-  simp only [ClientSpec.game, conditionInitial_exclusionBase, evidence, deposit]
+  simp only [conditionInitial_exclusionBase, evidence, deposit]
 
 end Vegas.SourceProgram.Setup

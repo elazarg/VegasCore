@@ -50,8 +50,8 @@ def ClientSpec.programPaymentObservation
   (TerminalAudit.settlement
     (exclusionBase setup timeouts parameter (fun outcome who => setup.transfers outcome.2 who)
       (fun who => (setup.exitTransfers who : ℝ)) leaks)
-    (app).stateTraffic ((countAudit timeouts) leaks spec.evidenceService.sample)
-    spec.deposit state).map fun receipts =>
+    (app).stateTraffic ((countAudit timeouts) leaks spec.game.evidenceService.sample)
+    spec.game.deposit state).map fun receipts =>
       TerminalObservation.read setup
         ((sourceReadout setup timeouts leaks state).map
           (fun config => (config.state, config.defaults))) receipts

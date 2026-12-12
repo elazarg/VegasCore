@@ -127,7 +127,7 @@ theorem clients_continuation_at_sourceBoundary
         control.execution.application.config.defaulted = ∅ ∧
         (∀ who, failedReveals setup.program who (publicOutcome setup.program terminal) = 0) ∧
         ∀ who, TerminalAudit.charge (app).stateTraffic
-          ((countAudit timeouts) leaks spec.evidenceService.sample) outcome who = 0 := by
+          ((countAudit timeouts) leaks spec.game.evidenceService.sample) outcome who = 0 := by
   refine ⟨compiled.refinement.physical_continuation_source_settlement spec nativeStart rawStart same
     rank anchor state boundary point decoded pointIntended, ?_⟩
   intro outcome supported

@@ -44,12 +44,12 @@ theorem uniformDepositCap_of_div_le {spread coverage cap : ℝ} (nonnegative : 0
     parameter utility exit spec intended equilibrium rates gap
   let spec' : ClientSpec setup timeouts leaks bounds horizon scheduler parameter utility exit :=
     { spec with
-      deposit := fun _ => spread / coverage
+      game := { spec.game with deposit := fun _ => spread / coverage }
       deposit_nonnegative := fun _ => div_nonneg nonnegative positive.le
       funded := fun c d who => (gap c d who).trans_eq
         (by rw [rates, mul_div_cancel₀ _ positive.ne']) }
   obtain ⟨compiled⟩ := intended_raw_sequentialEquilibrium_preserved spec' intended equilibrium
-  exact ⟨spec'.deposit, fun _ => ⟨div_nonneg nonnegative positive.le, enough⟩,
+  exact ⟨spec'.game.deposit, fun _ => ⟨div_nonneg nonnegative positive.le, enough⟩,
     compiled.implementsAtDeposit⟩
 
 end Vegas

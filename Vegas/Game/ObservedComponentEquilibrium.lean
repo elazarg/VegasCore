@@ -162,8 +162,8 @@ def compiledComponentAssessment :=
 view, component compilation with the same audit and deposits yields a sequential
 equilibrium of the original raw ledger game with its exact intended joint law. -/
 theorem compileComponent_sequentialEquilibrium
-    (audit : ∀ key, (spec key).evidenceService = (spec baseKey).evidenceService)
-    (deposits : ∀ key, (spec key).deposit = (spec baseKey).deposit) :
+    (audit : ∀ key, (spec key).game.evidenceService = (spec baseKey).game.evidenceService)
+    (deposits : ∀ key, (spec key).game.deposit = (spec baseKey).game.deposit) :
     let A := compiledComponentAssessment signal supported inside spec intended equilibrium
       baseKey read observed
     A.IsSequentialEquilibrium ((raw).decisionInformationAntichain globalLaw horizon scheduler)
@@ -249,8 +249,8 @@ the original intended continuation's full configuration and realized payoff
 law. Every supported continuation has a complete readout, no defaults or
 failed reveals, and zero audit charges. -/
 theorem compiledComponent_continuation_at_sourceBoundary
-    (audit : ∀ key, (spec key).evidenceService = (spec baseKey).evidenceService)
-    (deposits : ∀ key, (spec key).deposit = (spec baseKey).deposit)
+    (audit : ∀ key, (spec key).game.evidenceService = (spec baseKey).game.evidenceService)
+    (deposits : ∀ key, (spec key).game.deposit = (spec baseKey).game.deposit)
     (key : Signal) (rank : Nat)
     (nativeStart : ((one).protocol (componentLaw key) horizon scheduler).History)
     (localStart : ((raw).protocol (componentLaw key) horizon scheduler).History)
@@ -279,7 +279,7 @@ theorem compiledComponent_continuation_at_sourceBoundary
         control.execution.application.config.defaulted = ∅ ∧
         (∀ who, failedReveals setup.program who (publicOutcome setup.program terminal) = 0) ∧
         ∀ who, TerminalAudit.charge (app).stateTraffic
-          ((countAudit timeouts) leaks (spec baseKey).evidenceService.sample)
+          ((countAudit timeouts) leaks (spec baseKey).game.evidenceService.sample)
           final.state who = 0 := by
   have normState := congrArg ExecutionProtocol.History.state matched
   change ((reactiveNormalization timeouts) leaks).state localStart.state = nativeStart.state
@@ -326,8 +326,8 @@ theorem compiledComponent_continuation_at_sourceBoundary
 the combined assessment's decoded physical clients preserve the intended continuation's
 joint law and clean play. The initializing component is recovered from the raw trace itself. -/
 theorem compiledComponent_continuation_at_globalSourceBoundary
-    (audit : ∀ key, (spec key).evidenceService = (spec baseKey).evidenceService)
-    (deposits : ∀ key, (spec key).deposit = (spec baseKey).deposit)
+    (audit : ∀ key, (spec key).game.evidenceService = (spec baseKey).game.evidenceService)
+    (deposits : ∀ key, (spec key).game.deposit = (spec baseKey).game.deposit)
     (rank : Nat)
     (nativeStart : ((one).protocol globalLaw horizon scheduler).History)
     (globalStart : ((raw).protocol globalLaw horizon scheduler).History)
@@ -353,7 +353,7 @@ theorem compiledComponent_continuation_at_globalSourceBoundary
         control.execution.application.config.defaulted = ∅ ∧
         (∀ who, failedReveals setup.program who (publicOutcome setup.program terminal) = 0) ∧
         ∀ who, TerminalAudit.charge (app).stateTraffic
-          ((countAudit timeouts) leaks (spec baseKey).evidenceService.sample)
+          ((countAudit timeouts) leaks (spec baseKey).game.evidenceService.sample)
           final who = 0 := by
   have normalizedState := congrArg ExecutionProtocol.History.state matched
   change ((reactiveNormalization timeouts) leaks).state globalStart.state = nativeStart.state
@@ -412,43 +412,13 @@ theorem compiledComponent_source_belief_covered {who : Player}
 
 /-- The combined assessment's supported initialized paths have no defaults or audit charges. -/
 theorem compiledComponent_clean
-    (audit : ∀ key, (spec key).evidenceService = (spec baseKey).evidenceService)
+    (audit : ∀ key, (spec key).game.evidenceService = (spec baseKey).game.evidenceService)
     (h : ((raw).protocol globalLaw horizon scheduler).History)
     (reached : h ∈ ((raw).run globalLaw horizon scheduler (globalAssessment).strategy).support) :
     (∀ control, h.state = some control → control.execution.application.config.defaulted = ∅) ∧
       ∀ who, TerminalAudit.charge (app).stateTraffic
-        ((countAudit timeouts) leaks (spec baseKey).evidenceService.sample) h.state who = 0 :=
+        ((countAudit timeouts) leaks (spec baseKey).game.evidenceService.sample) h.state who = 0 :=
   ledger_componentCompilation_clean supported infoRead observed read (fun _ _ _ => rfl)
-    (compiled) (spec baseKey).evidenceService audit h reached
-
-include supported equilibrium in
-/-- A single source-observation premise suffices for every player to select its
-component. Every supported ledger outcome of the resulting equilibrium is clean. -/
-theorem SharesInitialSignal.preservesSequentialEquilibrium
-    (common : setup.SharesInitialSignal signal)
-    (audit : ∀ key, (spec key).evidenceService = (spec baseKey).evidenceService)
-    (deposits : ∀ key, (spec key).deposit = (spec baseKey).deposit) :
-    ∃ A : ((raw).information globalLaw horizon scheduler).BehavioralAssessment,
-      A.IsSequentialEquilibrium ((raw).decisionInformationAntichain globalLaw horizon scheduler)
-        ((raw).bounded globalLaw horizon scheduler).wellFoundedHistories
-        (fun who h => (spec baseKey).game.payoff who h.state) ∧
-      (((raw).run globalLaw horizon scheduler A.strategy).bind fun h =>
-        (spec baseKey).game.observation h.state) =
-        (setup.intendedModel.runBehavioral intended.strategy
-          (instructionCount setup.program + 1)).map
-          (intendedReadoutExclusion setup parameter utility exit) ∧
-      ∀ h ∈ ((raw).run globalLaw horizon scheduler A.strategy).support,
-        (∀ control, h.state = some control → control.execution.application.config.defaulted = ∅) ∧
-        ∀ who, TerminalAudit.charge (application setup timeouts leaks).stateTraffic
-          ((countAudit timeouts) leaks (spec baseKey).evidenceService.sample) h.state who = 0 := by
-  let fibers := fun k => common.sourceFiber k (supported k)
-  let reader := nativeInitialSignal (setup := setup) (timeouts := timeouts) (leaks := leaks) signal
-  let A := compiledComponentAssessment signal supported fibers spec intended equilibrium
-    baseKey reader common.native
-  obtain ⟨se, outcome⟩ := compileComponent_sequentialEquilibrium signal supported fibers spec
-    intended equilibrium baseKey reader common.native audit deposits
-  refine ⟨A, se, outcome, ?_⟩
-  exact compiledComponent_clean signal supported fibers spec intended equilibrium
-    baseKey reader common.native audit
+    (compiled) (spec baseKey).game.evidenceService audit h reached
 
 end Vegas.SourceProgram.Setup

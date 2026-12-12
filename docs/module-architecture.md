@@ -152,9 +152,9 @@ recipient. The context is a function of the scheduler's recall and view, so
 hidden states that the scheduler cannot distinguish have the same delivery
 law; the operational comparisons use exactly this fact. Sampling from the
 pending list alone is the special case `ObservationRule.fromPending`.
-[OutcomeImplementation](../GameTheoryExtensions/Analysis/Protocol/OutcomeImplementation.lean)
-attaches exact initialized readout and incentive certificates to a target's
-own behavior. It composes across different legal action and history types.
+The [Nash and sequential problems](../GameTheoryExtensions/Analysis/Protocol/Implementation.lean)
+use the same implementation relation. The transfer theorems compare games
+with different legal actions and histories through a common readout.
 The [bounded-payoff SE proof](../GameTheoryExtensions/Analysis/Protocol/BoundedSequentialIncentives.lean)
 can use Nash and optimality at unreached sites on infinite history carriers.
 [DisclosureObstruction](../GameTheoryExtensions/Analysis/Protocol/DisclosureObstruction.lean)
@@ -174,13 +174,23 @@ law](../Interaction/ReactiveRestrictedContinuation.lean) transports physical
 execution results to that run. The lower graph APIs retain genuinely nonordered
 results, including the different raw reveal-order laws in
 [ConcurrentRevealOrderDistribution](../Vegas/Examples/ConcurrentRevealOrderDistribution.lean).
+[Event intervals](../Vegas/EventGraph/EventIntervals.lean) identify the next
+public barrier after a private binding and the end of a run of publications.
+The honest-play and unilateral-deviation proofs use the same intervals.
+[Publication timeliness](../Vegas/Game/RevealServiceTimely.lean) proves the
+deadline bound once for policies that open a ready binding unless a
+persistent exception applies. Ordinary openings allow failed bindings.
+[Effective openings](../Vegas/Game/RevealServiceEffectiveTimely.lean) allow
+rejected openings, using the [acceptance test](../Vegas/Pending/AcceptedPublications.lean)
+on the owner's observation.
+
 The dependency-parametric graph result in
 [SourcePrefixForfeit](../Vegas/Game/SourcePrefixForfeit.lean) covers independent
 bindings and reveals under `RevealRelaxedOrdered`. Its source-prefix clients
 always submit bindings and disclose active reveals; deviations retain their
 actual observations.
 [PrefixClientNash](../Vegas/Game/PrefixClientNash.lean) proves
-`Vegas.native_compileIntendedExtension_preserved` for the same dependency
+`Vegas.native_compileIntendedExtension_implements` for the same dependency
 condition, including the combined binding/reveal relaxation. Every supplied
 intended extension has first-turn effective-opening source-prefix clients with
 the same ε-Nash error against arbitrary raw native policies, no supported
@@ -294,7 +304,8 @@ sequential preservation and the uniform semantic client compiler use
 this same runtime and preserve the complete source configuration and payoff law.
 
 Start with [sequential preservation](../Vegas/Game/SequentialCompilation.lean),
-[observed-component preservation](../Vegas/Game/ObservedComponentEquilibrium.lean),
+[shared signals](../Vegas/Game/SharedSignalImplementation.lean) and
+[component continuations](../Vegas/Game/ObservedComponentEquilibrium.lean),
 [initial-draw outside options](../Vegas/Game/InitialDrawExit.lean) and their
 [shared-signal implementation](../Vegas/Game/SharedSignalInitialExit.lean),
 [monetary preservation](../Vegas/Game/PaymentPreservation.lean) and

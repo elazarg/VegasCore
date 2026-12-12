@@ -13,7 +13,7 @@ public import Vegas.Game.SourcePrefixNash
 public import Vegas.Game.SourceServiceCompletion
 public import Vegas.Pending.CanonicalOutcomeAccepted
 public import Vegas.Pending.CanonicalOutcomePublication
-public import Vegas.Pending.EffectiveOpening
+public import Vegas.Pending.AcceptedPublications
 
 @[expose] public section
 
@@ -120,22 +120,8 @@ theorem effective_publication_block_outcomeDistribution
     refine ⟨Nat.le_of_not_gt fun earlier => ready.1 (current.1 event earlier), ?_⟩
     exact (relaxed.ready_lt_of_within_publications within barrier publications ready).resolve_right
       running
-  have decides : ∀ (config : G.Config) (event : G.EventId) (owner : Player) (payload : L.Ty)
-      (binding : FieldRef G.layout (.binding owner payload))
-      (checks : List (GuardCheck G.layout payload))
-      (outputEq : G.outputLayout event = .publication payload)
-      (codeEq : cast (congrArg (EventCode G.layout) outputEq) (G.nodes event) =
-        .resolve owner payload binding checks),
-      nodeView G event = .resolve owner payload binding checks outputEq codeEq →
-      ∀ (actor : G.actor? event = some owner)
-        (active : owner ∉ (G.playerObserve owner config).defaulted),
-      effectiveOpening profile owner event actor (G.playerObserve owner config) active =
-        PMF.pure (cast (congrArg EventField.Action outputEq.symm)
-          (openingAccepted event config.store)) := by
-    intro config event owner payload binding checks outputEq codeEq node actor active
-    rw [effectiveOpening_of_resolve profile node actor]
-    change PMF.pure (cast _ (openingAccepted event (G.playerStore owner config.store))) = _
-    rw [openingAccepted_playerStore event actor]
+  have decides : OpensAcceptedPublications (effectiveOpening profile) :=
+    effectiveOpening_opensAccepted profile
   let holds := fun (remaining : Nat) (current : app.Execution) =>
     current ∈ (app.roundsFrom (serviceInitialDistribution setup deps) scheduler clients
       current.environmentRecall.length).support ∧
@@ -180,55 +166,6 @@ theorem effective_publication_block_outcomeDistribution
     (fun current terminal event _ => by rw [terminal]; exact Finset.mem_univ event)
     origin supported bounded final reached
   exact ⟨done, law⟩
-
-omit [DecidableEq Player] in
-private theorem exists_binding_interval {graph : Vegas.EventGraph Player L}
-    (start : graph.EventId) (privateOutput : ¬ (graph.outputLayout start).IsPublic) :
-    ∃ finish, start.val < finish ∧ finish ≤ graph.order.eventCount ∧
-      (∀ event : graph.EventId, start.val ≤ event.val → event.val < finish →
-        ∃ owner payload, graph.outputLayout event = .binding owner payload) ∧
-      ∀ event : graph.EventId, event.val = finish → (graph.outputLayout event).IsPublic := by
-  classical
-  let Ending := fun finish : Nat => start.val < finish ∧ (graph.order.eventCount ≤ finish ∨
-      ∃ event : graph.EventId, event.val = finish ∧ (graph.outputLayout event).IsPublic)
-  have existsEnd : ∃ finish, Ending finish := ⟨graph.order.eventCount, start.isLt, Or.inl le_rfl⟩
-  obtain ⟨finish, ⟨after, ending⟩, minimal⟩ : ∃ finish, Ending finish ∧
-      ∀ smaller < finish, ¬ Ending smaller :=
-    ⟨Nat.find existsEnd, Nat.find_spec existsEnd, fun _ below => Nat.find_min existsEnd below⟩
-  have inside (smaller : Nat) (below : smaller < finish) (beyond : start.val < smaller) :
-      smaller < graph.order.eventCount ∧ ∀ event : graph.EventId, event.val = smaller →
-        ¬ (graph.outputLayout event).IsPublic := by
-    have notEnd := minimal smaller below
-    simp only [Ending, not_and, not_or, not_exists, not_le] at notEnd
-    obtain ⟨small, everyPrivate⟩ := notEnd beyond
-    exact ⟨small, fun event same => by simpa using everyPrivate event same⟩
-  have bounded : finish ≤ graph.order.eventCount := by
-    rcases ending with large | ⟨event, same, _⟩
-    · by_contra above
-      push Not at above
-      obtain ⟨small, _⟩ := inside graph.order.eventCount above start.isLt
-      omega
-    · have := event.isLt
-      omega
-  refine ⟨finish, after, bounded, ?_, ?_⟩
-  · intro event lower upper
-    have hidden : ¬ (graph.outputLayout event).IsPublic := by
-      rcases Nat.lt_or_ge start.val event.val with beyond | atStart
-      · exact (inside event.val upper beyond).2 event rfl
-      · have same : event = start := Fin.ext (le_antisymm atStart lower)
-        rwa [same]
-    cases actor : graph.actor? event with
-    | none => exact (hidden (EventCode.output_public_of_actor_none (graph.nodes event) actor)).elim
-    | some owner =>
-        obtain ⟨payload, binding⟩ :=
-          (EventCode.output_public_or_binding_of_actor (graph.nodes event) owner actor).resolve_left
-            hidden
-        exact ⟨owner, payload, binding⟩
-  · intro event same
-    rcases ending with large | ⟨other, otherSame, publicOutput⟩
-    · exact (Nat.not_lt.mpr large (same ▸ event.isLt)).elim
-    · have equal : event = other := Fin.ext (same.trans otherSame.symm)
-      rwa [equal]
 
 private theorem continuation_pure_of_bind {α β : Type*} (law : PMF α) (next : α → PMF β)
     (point : β) (same : law.bind next = PMF.pure point) (value : α)

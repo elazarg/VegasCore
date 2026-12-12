@@ -96,8 +96,8 @@ abbrev compiled (intended : setup.intendedModel.BehavioralAssessment)
     (equilibrium : setup.IntendedSequentialEquilibrium (fun _ => ()) utility intended) :=
   Setup.compileComponent (setup := setup) (bounds := bounds) (timeouts := timeouts)
     (leaks := leaks) (scheduler := scheduler) (horizon := horizon) (parameter := fun _ => ())
-    (utility := utility) (exit := fun _ => 0) signal signal_supported informationFiber_component
-    specification
+    (utility := utility) (exit := fun _ => 0) signal signal_supported
+    (fun bit => sharedSignal.sourceFiber bit (signal_supported bit)) specification
     intended equilibrium
 
 /-- A periodically scheduled ledger realizes every intended sequential equilibrium's
@@ -113,8 +113,9 @@ theorem clients_outcomeDistribution (intended : setup.intendedModel.BehavioralAs
   Setup.compileComponent_outcomeDistribution (setup := setup) (bounds := bounds)
     (timeouts := timeouts)
     (leaks := leaks) (scheduler := scheduler) (horizon := horizon) (parameter := fun _ => ())
-    (utility := utility) (exit := fun _ => 0) signal signal_supported informationFiber_component
-    specification intended equilibrium ledgerBit ledgerBit_observe wellFormed
+    (utility := utility) (exit := fun _ => 0) signal signal_supported
+    (fun bit => sharedSignal.sourceFiber bit (signal_supported bit)) specification
+    intended equilibrium ledgerBit ledgerBit_observe wellFormed
     (specification false).game.observation (fun key => Setup.conditionInitial_observation_eq
       (setup := setup) (signal := signal) (specification key) (specification false) rfl rfl)
 

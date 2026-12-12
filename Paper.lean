@@ -438,9 +438,11 @@ theorem Vegas.Paper.intended_concurrent_ledger
         (setup.intendedModel.runBehavioral intended horizon).map
           (fun final => (setup.protocolReadout final.state,
             readoutPayoff setup base final.state)) := by
-  exact native_compileIntendedExtension_preserved setup deps relaxed finite wellFormed parameter
-    utility forfeit range intended target agrees ε equilibrium duration leaks (turns := turns)
-    scheduler bound contract timely
+  obtain ⟨_, ⟨rfl, clean⟩, law, nash⟩ := native_compileIntendedExtension_implements
+    setup deps relaxed finite wellFormed parameter utility forfeit range intended target agrees ε
+    equilibrium duration leaks (turns := turns) scheduler bound contract timely
+  simp only [nativeForfeitNashProblem, Setup.intendedReadoutPayoffLaw] at law nash
+  exact ⟨nash, clean, law⟩
 
 /-- info: 'Vegas.Paper.intended_concurrent_ledger' depends on axioms:
 [propext, Classical.choice, Quot.sound] -/
@@ -487,10 +489,12 @@ theorem Vegas.Paper.intended_concurrent_ledger_deferred
             (app.finished final), pay final.application.config))
         ((setup.intendedModel.runBehavioral intended horizon).map
           fun final => (setup.protocolReadout final.state,
-            readoutPayoff setup base final.state)) :=
-  native_compileIntendedExtension_deferred setup deps relaxed finite wellFormed parameter utility
-    forfeit range intended target agrees ε equilibrium duration leaks scheduler bound contract
-    timely timing low width bounded
+            readoutPayoff setup base final.state)) := by
+  obtain ⟨_, rfl, law, nash⟩ := native_compileIntendedExtension_approximates
+    setup deps relaxed finite wellFormed parameter utility forfeit range intended target agrees ε
+    equilibrium duration leaks scheduler bound contract timely timing low width bounded
+  simp only [nativeForfeitNashProblem, Setup.intendedReadoutPayoffLaw] at law nash
+  exact ⟨nash, law⟩
 
 /-- info: 'Vegas.Paper.intended_concurrent_ledger_deferred' depends on axioms:
 [propext, Classical.choice, Quot.sound] -/
@@ -1407,15 +1411,15 @@ theorem Vegas.Paper.intended_raw_sequentialEquilibrium_initialExit
     (intended : setup.intendedModel.BehavioralAssessment)
     (equilibrium : setup.IntendedSequentialEquilibrium parameter utility intended) :
     let base := initialExitBase (timeouts := timeouts) (leaks := leaks) parameter utility exit
-    let audit := (countAudit timeouts) leaks spec.evidenceService.sample
+    let audit := (countAudit timeouts) leaks spec.game.evidenceService.sample
     ∃ compiled : ClientCompilation spec intended,
       compiled.assessment.IsSequentialEquilibrium
         ((raw).decisionInformationAntichain Initial horizon scheduler)
         ((raw).bounded Initial horizon scheduler).wellFoundedHistories
-        (fun who final => TerminalAudit.utility base (app).stateTraffic audit spec.deposit
+        (fun who final => TerminalAudit.utility base (app).stateTraffic audit spec.game.deposit
           final.state who) ∧
       ((raw).run Initial horizon scheduler compiled.assessment.strategy).bind (fun final =>
-        (TerminalAudit.settlement base (app).stateTraffic audit spec.deposit final.state).map
+        (TerminalAudit.settlement base (app).stateTraffic audit spec.game.deposit final.state).map
           fun payoffs => (sourceReadout setup timeouts leaks final.state, payoffs)) =
         (setup.intendedModel.runBehavioral intended.strategy
           (instructionCount setup.program + 1)).map (fun final =>
@@ -1699,7 +1703,7 @@ theorem Vegas.Paper.clients_continuation
         control.execution.application.config.defaulted = ∅ ∧
         (∀ who, failedReveals setup.program who (publicOutcome setup.program terminal) = 0) ∧
         ∀ who, TerminalAudit.charge (app).stateTraffic
-          ((countAudit timeouts) leaks spec.evidenceService.sample) outcome who = 0 :=
+          ((countAudit timeouts) leaks spec.game.evidenceService.sample) outcome who = 0 :=
   compiled.clients_continuation_at_sourceBoundary rank nativeStart rawStart same anchor state
     boundary point decoded valid
 
@@ -1848,20 +1852,20 @@ theorem Vegas.Paper.sharedSignal_sequentialEquilibrium_initialExit
     (spec : ∀ key, ClientSpec (setup.conditionInitial signal key) timeouts leaks bounds horizon
       scheduler parameter (netOfInitialExit utility outside) (fun _ => 0))
     (baseKey : Signal)
-    (audit : ∀ key, (spec key).evidenceService = (spec baseKey).evidenceService)
-    (deposits : ∀ key, (spec key).deposit = (spec baseKey).deposit)
+    (audit : ∀ key, (spec key).game.evidenceService = (spec baseKey).game.evidenceService)
+    (deposits : ∀ key, (spec key).game.deposit = (spec baseKey).game.deposit)
     (intended : setup.intendedModel.BehavioralAssessment)
     (equilibrium : setup.IntendedSequentialEquilibrium parameter utility intended) :
     let base := initialExitBase (timeouts := timeouts) (leaks := leaks) parameter utility outside
-    let alarm := (countAudit timeouts) leaks (spec baseKey).evidenceService.sample
+    let alarm := (countAudit timeouts) leaks (spec baseKey).game.evidenceService.sample
     ∃ A : ((raw).information fullInitial horizon scheduler).BehavioralAssessment,
       A.IsSequentialEquilibrium ((raw).decisionInformationAntichain fullInitial horizon scheduler)
         ((raw).bounded fullInitial horizon scheduler).wellFoundedHistories
         (fun who h => TerminalAudit.utility base (application setup timeouts leaks).stateTraffic
-          alarm (spec baseKey).deposit h.state who) ∧
+          alarm (spec baseKey).game.deposit h.state who) ∧
       (((raw).run fullInitial horizon scheduler A.strategy).bind fun h =>
         (TerminalAudit.settlement base (application setup timeouts leaks).stateTraffic alarm
-          (spec baseKey).deposit h.state).map
+          (spec baseKey).game.deposit h.state).map
           fun payoffs => (sourceReadout setup timeouts leaks h.state, payoffs)) =
         (setup.intendedModel.runBehavioral intended.strategy
           (instructionCount setup.program + 1)).map (fun final =>
@@ -1891,8 +1895,8 @@ each positive-probability conditional game meets the sequential compiler's
 hypotheses under one service, audit and deposit, the compiled assessment is a
 ledger sequential equilibrium with the exact joint law and clean supported play. -/
 theorem Vegas.Paper.sharedSignal_sequentialEquilibrium_preserved
-    (audit : ∀ key, (spec key).evidenceService = (spec baseKey).evidenceService)
-    (deposits : ∀ key, (spec key).deposit = (spec baseKey).deposit) :
+    (audit : ∀ key, (spec key).game.evidenceService = (spec baseKey).game.evidenceService)
+    (deposits : ∀ key, (spec key).game.deposit = (spec baseKey).game.deposit) :
     (sharedAssessment).IsSequentialEquilibrium
       ((raw).decisionInformationAntichain fullInitial horizon scheduler)
       ((raw).bounded fullInitial horizon scheduler).wellFoundedHistories
@@ -1906,7 +1910,8 @@ theorem Vegas.Paper.sharedSignal_sequentialEquilibrium_preserved
       (∀ control, h.state = some control →
         control.execution.application.config.defaulted = ∅) ∧
       ∀ who, TerminalAudit.charge (application setup timeouts leaks).stateTraffic
-        ((countAudit timeouts) leaks (spec baseKey).evidenceService.sample) h.state who = 0 := by
+        ((countAudit timeouts) leaks (spec baseKey).game.evidenceService.sample)
+        h.state who = 0 := by
   obtain ⟨se, outcome⟩ := Setup.compileComponent_sequentialEquilibrium signal supported
     sharedFibers spec intended equilibrium baseKey sharedReader common.native audit deposits
   exact ⟨se, outcome, Setup.compiledComponent_clean signal supported sharedFibers spec intended
@@ -1939,8 +1944,8 @@ theorem Vegas.Paper.sharedSignal_belief_covered {who : Player}
 boundaries, including off-path ones, preserve the full source configuration and
 ordinary utility, without defaults, failed reveals or audit charges. -/
 theorem Vegas.Paper.sharedSignal_continuation
-    (audit : ∀ key, (spec key).evidenceService = (spec baseKey).evidenceService)
-    (deposits : ∀ key, (spec key).deposit = (spec baseKey).deposit)
+    (audit : ∀ key, (spec key).game.evidenceService = (spec baseKey).game.evidenceService)
+    (deposits : ∀ key, (spec key).game.deposit = (spec baseKey).game.deposit)
     (rank : Nat)
     (nativeStart : ((bounds.onePacketMenu timeouts leaks).protocol fullInitial horizon
       scheduler).History)
@@ -1970,7 +1975,7 @@ theorem Vegas.Paper.sharedSignal_continuation
         control.execution.application.config.defaulted = ∅ ∧
         (∀ who, failedReveals setup.program who (publicOutcome setup.program terminal) = 0) ∧
         ∀ who, TerminalAudit.charge (application setup timeouts leaks).stateTraffic
-          ((countAudit timeouts) leaks (spec baseKey).evidenceService.sample) final who = 0 :=
+          ((countAudit timeouts) leaks (spec baseKey).game.evidenceService.sample) final who = 0 :=
   Setup.compiledComponent_continuation_at_globalSourceBoundary signal supported sharedFibers spec
     intended equilibrium baseKey sharedReader common.native audit deposits rank nativeStart
     rawStart same anchor state boundary point decoded valid
@@ -2240,7 +2245,7 @@ theorem Vegas.Paper.fair_unaudited_physical_nash :
 This lower bound is about the certificate, independently of actual incentives to disclose. -/
 theorem Vegas.Paper.fair_payoffs_force_funding (spec : ClientSpec OddsEvens.setup rt leaks
     OddsEvens.bounds horizon builder (fun _ => ()) OddsEvens.sourceUtility (fun _ => 0))
-    (who : Bool) : 52 ≤ spec.observationRate who * spec.deliveryRate who * spec.deposit who :=
+    (who : Bool) : 52 ≤ spec.observationRate who * spec.deliveryRate who * spec.game.deposit who :=
   OddsEvensRaw.fair_payoffs_force_funding spec who
 
 /-- info: 'Vegas.Paper.fair_payoffs_force_funding' depends on axioms:
@@ -2403,7 +2408,7 @@ theorem Vegas.Paper.privateValueAuction_valuationExit_equilibrium :
     let base := initialExitBase (setup := game) (timeouts := auctionTimeouts)
       (leaks := leaks) values utility valuationExit
     let audit := (countAudit auctionTimeouts) leaks
-      valuationExitSpecification.evidenceService.sample
+      valuationExitSpecification.game.evidenceService.sample
     ∃ compiled : ClientCompilation valuationExitSpecification (truthfulAssessment uniformPrior),
       compiled.assessment.IsSequentialEquilibrium
         (raw.decisionInformationAntichain auctionInitial horizon scheduler)
@@ -2849,7 +2854,7 @@ open Vegas.Examples.CoordinationService in
 theorem Vegas.Paper.coordination_source_and_funded_service :
     Vegas.Examples.OddsEvens.setup.IntendedSequentialEquilibrium (fun _ => ()) utility
         assessment ∧ Nonempty (ClientCompilation specification assessment) ∧
-      ∀ who, specification.deposit who = 80 ∧
+      ∀ who, specification.game.deposit who = 80 ∧
         specification.observationRate who * specification.deliveryRate who = 1 / 4 := by
   refine ⟨source_sequential, funded_equilibrium, fun who => ⟨rfl, ?_⟩⟩
   change Vegas.Examples.OddsEvensRaw.halfRate.val * Vegas.Examples.OddsEvensRaw.halfRate.val = _
@@ -2914,7 +2919,7 @@ theorem Vegas.Paper.rareOpera_funding_witness (t : Set.Ioo (0 : ℝ) 1) :
           (Vegas.Examples.OddsEvens.program.instructionCount + 1))
           (publicationReward (rareOperaCash t) · Vegas.Examples.OddsEvens.even) =
         20 * t.val * (2 - t.val) ∧
-      (∀ who : Vegas.Examples.OddsEvens.Player, (rareOperaSpec t).deposit who = 80 ∧
+      (∀ who : Vegas.Examples.OddsEvens.Player, (rareOperaSpec t).game.deposit who = 80 ∧
         (rareOperaSpec t).observationRate who * (rareOperaSpec t).deliveryRate who = 1 / 4) ∧
       ∀ deposit : Vegas.Examples.OddsEvens.Player → ℝ,
         (∀ i : Vegas.Examples.OddsEvens.Player, 0 ≤ deposit i) →
@@ -3184,9 +3189,10 @@ theorem Vegas.Paper.actionable_signal_no_fair_implementation
         Vegas.Examples.ArrivalIncentives.fairReadout ∧
       IsεNash target
         (fun final => Vegas.Examples.ArrivalIncentives.bindingPayoff (readout final))
-        error profile :=
-  Vegas.Examples.ArrivalIncentives.no_fair_implementation_of_opposite_response target readout
-    small opposite
+        error profile := by
+  rintro ⟨profile, law, equilibrium⟩
+  exact Vegas.Examples.ArrivalIncentives.no_fair_implementation_of_opposite_response target readout
+    small opposite ⟨profile, trivial, law, equilibrium⟩
 
 /-- info: 'Vegas.Paper.actionable_signal_no_fair_implementation' depends on axioms:
 [propext, Classical.choice, Quot.sound] -/
@@ -3337,8 +3343,9 @@ theorem Vegas.Paper.disclosure_no_sequential_implementation
             M.infoOf recipient history.trace = site.1 ∧
             Nonempty (ObservedPayoffChoice M horizon.wellFoundedHistories (utility ∘ readout)
               reward recipient site)) :
-    IsEmpty (M.SequentialImplementation horizon.wellFoundedHistories readout memory
-      (fun result _ => utility result) intended) :=
+    ¬ (M.sequentialProblem horizon.wellFoundedHistories memory.decisionInformationAntichain
+      (fun _ h => utility (readout h)) (PMF.pure ∘ readout)).Implements
+        intended (fun _ => True) :=
   M.no_sequential_implementation_of_disclosure readout utility bound bounded memory horizon
     sender recipient distinct intended reward advantage beforeReply disclose
 
