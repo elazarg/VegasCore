@@ -97,7 +97,10 @@ Two applications identify what can go wrong with a proposed construction.
   Mixing comes before taking distance. In the
   [opposing binary tests](../GameTheoryExtensionsTests/CommonCharge.lean),
   each deviation can be deterred separately, yet their fair mixture has
-  positive gain and identical aggregate laws.
+  positive gain and identical aggregate laws. When some observations are
+  exempt, replace TV by the sum of positive probability increases outside
+  that set. The same tests show that exempting a single observation can make
+  a gain impossible to deter at any deposit.
 * [Pooled decisions](../GameTheoryExtensions/Analysis/Protocol/PooledDecision.lean).
   At fixed beliefs and continuations, one lottery over shared options must
   be within the allowed regret of every pure response at each listed site.
@@ -108,9 +111,17 @@ With finite histories and observations and decision recall,
 [BehavioralAssessment.exists_charges_iff](../GameTheoryExtensions/Analysis/Protocol/CommonCharge.lean)
 characterizes enforcement of a fixed assessment by one bounded terminal
 charge per player. It requires consistency and the aggregate test for each
-player's conditional pure switches, including at unreached sites. A charge
-may also apply on prescribed play. Clean play and implementation by the
-specific count audit require additional evidence.
+player's conditional pure switches, including at unreached sites.
+
+For a given intended law, `exists_clean_implementation_iff` eliminates the
+unknown charge from the implementation question. A faithful, consistent
+assessment must realize the joint readout and base-payoff law and pass the
+aggregate tests after exempting every observation on its initialized
+support. These conditions are also sufficient. The exemption depends on
+the same assessment used to compute the gains. Observations at an unreached
+site can still be exempt if they also arise on supported play. This result
+allows any bounded charge on the specified terminal observation. Realizing
+one through the ledger's count audit requires separate evidence.
 
 For the one-packet compiler,
 [intended_onePacket_assessment_with_unreached_optimality](../Vegas/Game/OnePacket/Incentives/EquilibriumPreservation.lean)

@@ -72,4 +72,27 @@ theorem compatible_common_charge_iff {deposit : ℝ} (nonneg : 0 ≤ deposit) :
       cases i <;> norm_num [compatibleGain, compatibleDeviation, fair, expect_mix_of_finite,
         expect_pure]
 
+/-- The second observation occurs under fair play and is certain after a switch.
+A charge of two on it deters a unit gain. Exempting it eliminates every deterrent. -/
+theorem exempt_observation_prevents_deterrence :
+    (∃ charge : Bool → ℝ, (∀ o, charge o ∈ Set.Icc 0 2) ∧
+      1 ≤ expect (PMF.pure true) charge - expect fair charge) ∧
+    ∀ deposit : ℝ, 0 ≤ deposit →
+      ¬ ∃ charge : Bool → ℝ, (∀ o, charge o ∈ Set.Icc 0 deposit) ∧ charge true = 0 ∧
+        1 ≤ expect (PMF.pure true) charge - expect fair charge := by
+  constructor
+  · refine ⟨fun o => if o then 2 else 0, ?_, ?_⟩
+    · intro o
+      cases o <;> norm_num
+    · norm_num [fair, expect_mix_of_finite, expect_pure]
+  · rintro deposit nonneg ⟨charge, bounds, free, covers⟩
+    have test := (exists_common_charge_exempt_iff {true} (fun _ : Unit => fair)
+      (fun _ => PMF.pure true) (fun _ => 1) deposit nonneg).mp
+      ⟨charge, bounds, by simpa using free, fun _ => covers⟩ (PMF.pure ())
+    have empty : {o | (fair o).toReal < (PMF.pure true o).toReal} \ {true} = ∅ := by
+      ext o
+      cases o <;> simp [PMF.pure_apply, ENNReal.toReal_nonneg]
+    simp only [expect_pure, PMF.pure_bind, chargeableAdvantage, empty] at test
+    norm_num at test
+
 end GameTheoryExtensionsTests.CommonCharge
