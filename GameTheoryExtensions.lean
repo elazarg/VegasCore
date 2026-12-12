@@ -21,6 +21,7 @@ public import GameTheoryExtensions.Analysis.Protocol.FiniteEquilibrium
 public import GameTheoryExtensions.Analysis.Protocol.FreeKeyedPools
 public import GameTheoryExtensions.Analysis.Protocol.GainComparison
 public import GameTheoryExtensions.Analysis.Protocol.Implementation
+public import GameTheoryExtensions.Analysis.Protocol.ImplementationDistance
 public import GameTheoryExtensions.Analysis.Protocol.KeyedPools
 public import GameTheoryExtensions.Analysis.Protocol.LastDecision
 public import GameTheoryExtensions.Analysis.Protocol.LocalSimulationLimit
