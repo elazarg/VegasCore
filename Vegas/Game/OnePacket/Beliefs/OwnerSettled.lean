@@ -49,19 +49,6 @@ variable {Player : Type} [DecidableEq Player] [Fintype Player] {L : IExpr}
 
 section Inputs
 
-omit [DecidableEq Player] [Fintype Player] [IExpr.ResultTypes L] in
-/-- Every position of a context is the position of a variable of it. -/
-private theorem exists_inputId : ∀ (Γ : SourceCtx Player L) (input : Fin Γ.length),
-    ∃ (name : VarId) (kind : CellTy Player L) (source : HasVar Γ name kind),
-      inputId source = input
-  | [], input => Fin.elim0 input
-  | (name, kind) :: Γ, input => by
-      cases input using Fin.cases with
-      | zero => exact ⟨name, kind, .here, rfl⟩
-      | succ input =>
-          obtain ⟨other, otherKind, source, rfl⟩ := exists_inputId Γ input
-          exact ⟨other, otherKind, .there source, rfl⟩
-
 variable (setup timeouts) in
 /-- A failed initial binding of `who` among some inputs. -/
 def InputFailed (who : Player) (inputs : setup.informationGraph.Inputs) : Prop :=
@@ -76,7 +63,7 @@ theorem owesFailure_entry_of_inputFailed {who : Player} (initial : State L setup
     ProtocolState.OwesFailure who setup.program
       (ProtocolState.entry setup.program (Config.initial initial)) := by
   obtain ⟨input, payload, layoutEq, failedValue⟩ := failed
-  obtain ⟨name, kind, source, rfl⟩ := exists_inputId setup.context input
+  obtain ⟨name, kind, source, rfl⟩ := exists_hasVar_of_inputId setup.context input
   have kindEq : cellField kind = .binding who payload :=
     (inputLayout_inputId source).symm.trans layoutEq
   cases kind with

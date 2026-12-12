@@ -29,19 +29,6 @@ open GameTheory GameTheory.Protocol Interaction EventGraphRuntime
 variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
   {setup : Setup (Player := Player) (L := L)}
 
-omit [DecidableEq Player] [IExpr.ResultTypes L] in
-/-- Every position of a context is the position of a variable of it. -/
-private theorem exists_inputId : ∀ (Γ : SourceCtx Player L) (input : Fin Γ.length),
-    ∃ (name : VarId) (kind : CellTy Player L) (source : HasVar Γ name kind),
-      inputId source = input
-  | [], input => Fin.elim0 input
-  | (name, kind) :: Γ, input => by
-      cases input using Fin.cases with
-      | zero => exact ⟨name, kind, .here, rfl⟩
-      | succ input =>
-          obtain ⟨other, otherKind, source, rfl⟩ := exists_inputId Γ input
-          exact ⟨other, otherKind, .there source, rfl⟩
-
 /-- **The inputs private to `who` are those of the cells `who` hides.** -/
 theorem privateTo_inl_iff (who : Player) {name : VarId} {kind : CellTy Player L}
     (source : HasVar setup.context name kind) :
@@ -56,6 +43,14 @@ theorem privateTo_inl_iff (who : Player) {name : VarId} {kind : CellTy Player L}
   | privateInput owner payload | commitment owner payload =>
       simp [cellField, CellTy.hiddenOwner?, EventGraph.EventField.IsPublic,
         EventGraph.EventField.VisibleTo, eq_comm]
+
+/-- An input private to an owner is indexed by a source cell hidden by that owner. -/
+theorem hidden_of_privateTo {who : Player} {input : setup.informationGraph.InputId}
+    (privateTo : PrivateTo who (setup := setup) (.inl input)) :
+    ∃ (name : VarId) (kind : CellTy Player L) (source : HasVar setup.context name kind),
+      inputId source = input ∧ kind.hiddenOwner? = some who := by
+  obtain ⟨name, kind, source, rfl⟩ := exists_hasVar_of_inputId setup.context input
+  exact ⟨name, kind, source, rfl, (privateTo_inl_iff who source).mp privateTo⟩
 
 /-- At a private field where both views hold values that are not failures, the
 owner swap sends the first view's value to the second's. -/
@@ -96,7 +91,7 @@ theorem ownerSwap_inputs_splice (who : Player) {firstView secondView : PlayerVie
     (ownerSwap who firstView secondView).inputs (setup.eventInputs first) =
       setup.eventInputs (splice who second first) := by
   funext input
-  obtain ⟨name, kind, source, rfl⟩ := exists_inputId setup.context input
+  obtain ⟨name, kind, source, rfl⟩ := exists_hasVar_of_inputId setup.context input
   change EventGraph.pairSwap (ownerValuePair who firstView secondView (.inl (inputId source)))
     (setup.eventInputs first (inputId source)) = _
   have layoutEq : setup.informationGraph.layout (.inl (inputId source)) = cellField kind :=

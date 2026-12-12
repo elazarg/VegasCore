@@ -28,19 +28,6 @@ variable {Player : Type} [DecidableEq Player] [Fintype Player]
 
 omit [DecidableEq Player] [Fintype Player] [IExpr.ResultTypes L]
     [DecidableEq (CellTy Player L)] in
-private theorem exists_context_reference : ∀ (Γ : SourceCtx Player L) (input : Fin Γ.length),
-    ∃ (name : VarId) (kind : CellTy Player L) (source : HasVar Γ name kind),
-      inputId source = input
-  | [], input => Fin.elim0 input
-  | (name, kind) :: Γ, input => by
-      cases input using Fin.cases with
-      | zero => exact ⟨name, kind, .here, rfl⟩
-      | succ input =>
-          obtain ⟨other, otherKind, source, rfl⟩ := exists_context_reference Γ input
-          exact ⟨other, otherKind, .there source, rfl⟩
-
-omit [DecidableEq Player] [Fintype Player] [IExpr.ResultTypes L]
-    [DecidableEq (CellTy Player L)] in
 private theorem available_of_binding_read {Field : Type}
     {layout : Field → EventGraph.EventField Player L} {kind : EventGraph.EventField Player L}
     (ref : EventGraph.FieldRef layout kind) (store : EventGraph.Store layout)
@@ -126,7 +113,7 @@ theorem decodedPoint_binding_cell {config : setup.informationGraph.Config}
     | mk field layoutEq =>
       cases field with
       | inl input =>
-          obtain ⟨name, kind, source, rfl⟩ := exists_context_reference setup.context input
+          obtain ⟨name, kind, source, rfl⟩ := exists_hasVar_of_inputId setup.context input
           have kindEq := cellField_eq_binding
             ((inputLayout_inputId source).symm.trans layoutEq)
           subst kind

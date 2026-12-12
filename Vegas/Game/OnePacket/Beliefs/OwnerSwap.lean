@@ -35,6 +35,19 @@ open GameTheory GameTheory.Protocol Interaction EventGraphRuntime
 variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
   {setup : Setup (Player := Player) (L := L)}
 
+omit [DecidableEq Player] [IExpr.ResultTypes L] in
+/-- Every compiled input index is the position of a source context member. -/
+theorem exists_hasVar_of_inputId : ∀ (Γ : SourceCtx Player L) (input : Fin Γ.length),
+    ∃ (name : VarId) (kind : CellTy Player L) (source : HasVar Γ name kind),
+      inputId source = input
+  | [], input => Fin.elim0 input
+  | (name, kind) :: Γ, input => by
+      cases input using Fin.cases with
+      | zero => exact ⟨name, kind, .here, rfl⟩
+      | succ input =>
+          obtain ⟨other, otherKind, source, rfl⟩ := exists_hasVar_of_inputId Γ input
+          exact ⟨other, otherKind, .there source, rfl⟩
+
 /-- A field is private to `who`: `who` sees it and it is not public. -/
 def PrivateTo (who : Player) (field : setup.informationGraph.Field) : Prop :=
   setup.informationGraph.fieldVisibleTo who field ∧ ¬ setup.informationGraph.fieldPublic field

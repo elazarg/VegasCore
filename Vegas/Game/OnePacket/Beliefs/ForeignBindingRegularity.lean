@@ -177,20 +177,7 @@ theorem foreignBinding_reads_not_failure (wellFormed : setup.WellFormed)
   | inl input =>
       obtain ⟨initial, member, inputsEq, -⟩ := initialSlots_of_trace (timeouts := timeouts) trace
         control rfl
-      have positions : ∀ (Γ : SourceCtx Player L) (position : Fin Γ.length),
-          ∃ (name : VarId) (kind : CellTy Player L) (source : HasVar Γ name kind),
-            inputId source = position := by
-        intro Γ
-        induction Γ with
-        | nil => exact fun position => Fin.elim0 position
-        | cons head Γ ih =>
-            intro position
-            cases position using Fin.cases with
-            | zero => exact ⟨head.1, head.2, .here, rfl⟩
-            | succ position =>
-                obtain ⟨name, kind, source, rfl⟩ := ih position
-                exact ⟨name, kind, .there source, rfl⟩
-      obtain ⟨name, kind, source, rfl⟩ := positions setup.context input
+      obtain ⟨name, kind, source, rfl⟩ := exists_hasVar_of_inputId setup.context input
       have kindEq : cellField kind = .binding owner payload :=
         (inputLayout_inputId source).symm.trans layoutEq
       have hidden : kind.hiddenOwner? = some owner := by

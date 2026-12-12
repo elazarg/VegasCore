@@ -121,27 +121,6 @@ theorem eq_initial_of_mem_support {state : EventGraphRuntime.State setup.informa
 
 
 omit [Fintype Player] in
-private theorem hidden_of_privateTo' {who : Player} {input : setup.informationGraph.InputId}
-    (privateTo : PrivateTo who (setup := setup) (.inl input)) :
-    ∃ (name : VarId) (kind : CellTy Player L) (source : HasVar setup.context name kind),
-      inputId source = input ∧ kind.hiddenOwner? = some who := by
-  have positions : ∀ (Γ : SourceCtx Player L) (position : Fin Γ.length),
-      ∃ (name : VarId) (kind : CellTy Player L) (source : HasVar Γ name kind),
-        inputId source = position := by
-    intro Γ
-    induction Γ with
-    | nil => exact fun position => Fin.elim0 position
-    | cons head Γ ih =>
-        intro position
-        cases position using Fin.cases with
-        | zero => exact ⟨head.1, head.2, .here, rfl⟩
-        | succ position =>
-            obtain ⟨other, otherKind, source, rfl⟩ := ih position
-            exact ⟨other, otherKind, .there source, rfl⟩
-  obtain ⟨name, kind, source, rfl⟩ := positions setup.context input
-  exact ⟨name, kind, source, rfl, (privateTo_inl_iff who source).mp privateTo⟩
-
-omit [Fintype Player] in
 /-- Two draws whose inputs agree at every input private to `who` agree on the
 cells `who` hides, and conversely. -/
 theorem hiddenAgree_iff_inputs {who : Player} {first second : State L setup.context} :
@@ -150,7 +129,7 @@ theorem hiddenAgree_iff_inputs {who : Player} {first second : State L setup.cont
         setup.eventInputs first input = setup.eventInputs second input := by
   constructor
   · intro agree input privateTo
-    obtain ⟨name, kind, source, rfl, hidden⟩ := hidden_of_privateTo' privateTo
+    obtain ⟨name, kind, source, rfl, hidden⟩ := hidden_of_privateTo privateTo
     have firstValue := encodeInputs_get first source
     have secondValue := encodeInputs_get second source
     change cast _ (setup.eventInputs first (inputId source)) = _ at firstValue

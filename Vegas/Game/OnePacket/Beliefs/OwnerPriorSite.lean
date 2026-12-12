@@ -65,28 +65,6 @@ variable [Fintype Player] {leaks : MessageNetwork.ObservationRule Player
       {horizon : Nat}
   {scheduler : (application setup timeouts leaks).Scheduler}
 
-omit [Fintype Player] in
-/-- A private input of `who` is the input of a cell `who` hides. -/
-private theorem hidden_of_privateTo {who : Player} {input : setup.informationGraph.InputId}
-    (privateTo : PrivateTo who (setup := setup) (.inl input)) :
-    ∃ (name : VarId) (kind : CellTy Player L) (source : HasVar setup.context name kind),
-      inputId source = input ∧ kind.hiddenOwner? = some who := by
-  have positions : ∀ (Γ : SourceCtx Player L) (position : Fin Γ.length),
-      ∃ (name : VarId) (kind : CellTy Player L) (source : HasVar Γ name kind),
-        inputId source = position := by
-    intro Γ
-    induction Γ with
-    | nil => exact fun position => Fin.elim0 position
-    | cons head Γ ih =>
-        intro position
-        cases position using Fin.cases with
-        | zero => exact ⟨head.1, head.2, .here, rfl⟩
-        | succ position =>
-            obtain ⟨other, otherKind, source, rfl⟩ := ih position
-            exact ⟨other, otherKind, .there source, rfl⟩
-  obtain ⟨name, kind, source, rfl⟩ := positions setup.context input
-  exact ⟨name, kind, source, rfl, (privateTo_inl_iff who source).mp privateTo⟩
-
 /-- **The draw of a site history.** Every history of a decision site of `who`
 ends at a control whose inputs are those of a supported setup draw, and the
 site's view stores that draw's inputs at `who`'s private inputs. -/
