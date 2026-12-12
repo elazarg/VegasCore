@@ -456,17 +456,22 @@ guarantees. Such a default would give an earlier first response outside the
 canonical support on the same history. Together these facts discharge the
 root comparison in the original one-packet game.
 
-The [one-packet assessment theorem](../Vegas/Game/OnePacket/Incentives/EquilibriumPreservation.lean)
-supplies fidelity, consistency, pure-choice bounds, and exact readout for the
-same assessment. The capstone takes its root incentives from the first-turn
-Nash reference and consumes the conditional pure-choice bound only at
-zero-mass sites. The witness construction currently still proves that bound
-at every site.
-The [site limit lemma](../GameTheoryExtensions/Analysis/Protocol/LocalSimulationLimit.lean)
-requires comparison estimates only for the chosen site and alternative.
-It accepts different history types and payoff functions on the two sides.
-The [initialized readout proof](../Vegas/Game/OnePacket/Incentives/ComparisonRetention.lean)
-depends on strategy convergence and the ledger service law.
+The one-packet assessment theorem supplies fidelity, consistency, the exact
+initialized readout law, and pure-choice optimality at every site of zero
+mass under its strategy. The fixed-exit proof combines those local bounds
+with the first-turn Nash comparison for the same assessment.
+[One-packet assessment and preservation](../Vegas/Game/OnePacket/Incentives/EquilibriumPreservation.lean).
+
+Pooled optimality covers free sites, and own source debt gives indifference.
+For a forced site without own debt, the proof selects the keyed or nonlate
+gain comparison for the chosen pure alternative and uses its vanishing
+error. The site limit lemma accepts different source and native history
+types and payoff functions.
+[Site limit lemma](../GameTheoryExtensions/Analysis/Protocol/LocalSimulationLimit.lean).
+
+The initialized readout proof depends on strategy convergence and the ledger
+service law.
+[Initialized readout proof](../Vegas/Game/OnePacket/Incentives/ComparisonRetention.lean).
 
 ## First priority: an explicit audit backend
 

@@ -12,6 +12,7 @@ public import GameTheoryExtensions.Analysis.Protocol.AffineKeyedPools
 public import GameTheoryExtensions.Analysis.Protocol.Bayes
 public import GameTheoryExtensions.Analysis.Protocol.BoundedBayesCompletion
 public import GameTheoryExtensions.Analysis.Protocol.BehavioralContinuity
+public import GameTheoryExtensions.Analysis.Protocol.CommonCharge
 public import GameTheoryExtensions.Analysis.Protocol.ConsistencyCompletion
 public import GameTheoryExtensions.Analysis.Protocol.CoupledContinuations
 public import GameTheoryExtensions.Analysis.Protocol.ContinuationDecision
