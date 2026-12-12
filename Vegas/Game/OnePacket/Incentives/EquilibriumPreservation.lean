@@ -18,9 +18,11 @@ public import GameTheoryExtensions.Analysis.Protocol.GainComparison
 /-! # Intended sequential equilibria in the native one-packet runtime
 
 One common native completion supplies the assessment sequence, operational
-weights and consistent limit used by every local comparison. Its limiting
-sequential equilibrium preserves the complete source configuration and fixed
-exit payoff jointly, and every supported execution remains free of defaults.
+weights and consistent limit used by the local comparisons at unreached
+sites. The first-turn Nash reference supplies the root comparison. The
+resulting sequential equilibrium preserves the joint source configuration
+and fixed-exit payoff law, and every supported execution remains free of
+defaults.
 -/
 
 noncomputable section
@@ -56,7 +58,7 @@ variable {Parameter : Type} (parameter : State L setup.context → Parameter)
   (excludedPayoff : Player → ℝ)
 
 open Classical in
-private theorem exists_onePacket_locallyOptimal_assessment
+private theorem exists_onePacket_assessment_with_unreached_optimality
     (wellFormed : setup.WellFormed)
     (priors : SequentialPriorCondition setup timeouts leaks bounds horizon scheduler)
     {delay bound : setup.informationGraph.EventId → Nat}
@@ -78,7 +80,8 @@ private theorem exists_onePacket_locallyOptimal_assessment
       OnePacketAssessmentFidelity setup timeouts leaks bounds horizon scheduler intended native ∧
       native.IsSequentiallyConsistent ((Menu).decisionInformationAntichain Initial horizon
         scheduler) ∧
-      (∀ who (site : (N).InformationSite who) (choice : (N).Choice who site.1),
+      (∀ who (site : (N).InformationSite who), (N).informationMass native.strategy who site = 0 →
+        ∀ choice : (N).Choice who site.1,
         let context := native.truncatedContinuationContext site
           (fun final => exclusionBase setup timeouts parameter utility excludedPayoff leaks
             final.state who) (2 * horizon + 1)
@@ -132,89 +135,68 @@ private theorem exists_onePacket_locallyOptimal_assessment
     covers coversInputs capacity weights sequence assembledNative distance distanceLimit posterior
     irregularError irregularLimit irregular intended limit sourceConverges index increasing
     converges opportunity inclusion completes timely
-  obtain ⟨valueError, valueLimit, comparisonValues⟩ :=
-    OnePacketComparison.assembled_terminal_stopped_comparison_bounds setup timeouts leaks bounds
-      horizon scheduler parameter utility excludedPayoff wellFormed sourceSequence
-      scale positive le_one vanishes covers capacity weights sequence assembledNative
-      irregularError irregularLimit irregular opportunity inclusion timely completes nonnegative
-      payoffBounded excludedBounded
-  obtain ⟨nonlateError, nonlateLimit, nonlateComparisons⟩ :=
-    OnePacketComparison.assembled_nonlate_local_comparisons setup timeouts leaks bounds horizon
-      scheduler wellFormed covers capacity sourceSequence scale positive le_one weights sequence
-      assembledNative
-      vanishes irregularError irregularLimit irregular distance distanceLimit posterior opportunity
-      inclusion timely
-      completes parameter utility excludedPayoff below upperUtility le_upper nonnegative
-      readoutBounded excludedBounded valueError valueLimit comparisonValues
-  obtain ⟨keyedError, keyedLimit, keyedComparisons⟩ :=
-    if slotsPositive : 0 < bounds.candidateCount then
-      OnePacketComparison.assembled_keyed_local_comparisons setup timeouts leaks bounds horizon
-        scheduler wellFormed priors sourceSequence sourceMixed scale
-        positive le_one (fun _ => rfl) covers coversInputs capacity slotsPositive weights sequence
-        assembledNative mixed bayes vanishes irregularError irregularLimit irregular
-        distance distanceLimit posterior opportunity inclusion timely parameter utility
-        excludedPayoff payoffBound nonnegative completes payoffBounded excludedBounded below
-        upperUtility le_upper
-        readoutBounded valueError valueLimit comparisonValues pooled
-    else
-      ⟨fun _ => 0, tendsto_const_nhds, by
-        intro _ who _ _ _ _ _
-        have impossible := capacity who
-        omega⟩
-  let error := fun n => |nonlateError n| + |keyedError n|
-  have errorVanishes : Tendsto error atTop (nhds 0) := by
-    simpa only [abs_zero, add_zero] using nonlateLimit.abs.add keyedLimit.abs
-  have comparisons : ∀ n who (site : (N).InformationSite who),
-      ¬ FreeAgent setup timeouts leaks bounds Initial horizon scheduler ((N).agentAt site) →
-      ∀ choice : (N).Choice who site.1,
-        localGain (2 * horizon + 1) (fun final => final.state)
-            (exclusionBase setup timeouts parameter utility excludedPayoff leaks)
-              (sequence n) site (PMF.pure choice) ≤ error n ∨
-        ∃ mixture : PMF (setup.intendedModel.AssessmentDeviation who),
-          localGain (2 * horizon + 1) (fun final => final.state)
-              (exclusionBase setup timeouts parameter utility excludedPayoff leaks)
-                (sequence n) site (PMF.pure choice) ≤
-            expect mixture (intendedSiteGain setup parameter utility excludedPayoff
-              (sourceSequence n)) + error n := by
-    intro n who site notFree choice
-    by_cases owing : OwingAgent setup timeouts leaks bounds Initial horizon scheduler
-        ((N).agentAt site)
-    · left
-      rw [owingAgent_localGain_eq_zero setup timeouts leaks bounds horizon scheduler parameter
-        utility excludedPayoff completes (sequence n) site owing]
-      exact add_nonneg (abs_nonneg _) (abs_nonneg _)
-    by_cases keyed : ownedKeyed
-        (FreeAgent setup timeouts leaks bounds Initial horizon scheduler)
-        (LateDeliveryAgent setup timeouts leaks bounds Initial horizon scheduler) ((N).agentAt site)
-    · have bounded := keyedComparisons n who site notFree owing keyed choice
-      exact GainComparison.mono_error bounded (by
-        dsimp only [error]
-        linarith [le_abs_self (keyedError n), abs_nonneg (nonlateError n)])
-    · have bounded := nonlateComparisons n who site notFree owing keyed choice
-      exact GainComparison.mono_error bounded (by
-        dsimp only [error]
-        linarith [le_abs_self (nonlateError n), abs_nonneg (keyedError n)])
-  let sourceObserve := intendedReadoutExclusion setup parameter utility excludedPayoff
-  let targetObserve := readoutExclusion setup timeouts leaks bounds Initial horizon scheduler
-    parameter utility excludedPayoff
   have nativeDistribution := OnePacketComparison.assembled_limit_readout_exclusion setup
     timeouts leaks bounds horizon scheduler wellFormed covers capacity sourceConverges.strategy
     vanishes assembledNative increasing converges.strategy opportunity inclusion timely completes
     parameter utility excludedPayoff
   refine ⟨limit, fidelity, consistent, ?_, nativeDistribution⟩
-  intro who site choice
+  intro who site _unreached choice
   by_cases free : FreeAgent setup timeouts leaks bounds Initial horizon scheduler ((N).agentAt site)
   · dsimp only
     rw [← limit.continuationContext_eq_truncated_of_bounded
       ((Menu).bounded Initial horizon scheduler).wellFoundedHistories
       ((Menu).bounded Initial horizon scheduler)]
     exact freeOptimal who site free (PMF.pure choice)
+  by_cases owing : OwingAgent setup timeouts leaks bounds Initial horizon scheduler
+      ((N).agentAt site)
+  · dsimp only
+    rw [← sub_nonpos]
+    have zero := owingAgent_localGain_eq_zero setup timeouts leaks bounds horizon scheduler
+      parameter utility excludedPayoff completes limit site owing (PMF.pure choice)
+    have nonpositive := zero.le
+    simp only [localGain, assessmentComparisonWith, expect_map, Function.comp_def] at nonpositive
+    exact nonpositive
+  obtain ⟨valueError, valueLimit, comparisonValues⟩ :=
+    OnePacketComparison.assembled_terminal_stopped_comparison_bounds setup timeouts leaks bounds
+      horizon scheduler parameter utility excludedPayoff wellFormed sourceSequence
+      scale positive le_one vanishes covers capacity weights sequence assembledNative
+      irregularError irregularLimit irregular opportunity inclusion timely completes nonnegative
+      payoffBounded excludedBounded
+  obtain ⟨error, errorVanishes, comparisons⟩ :
+      ∃ error : ℕ → ℝ, Tendsto error atTop (nhds 0) ∧
+        ∀ n, GainComparison
+          (localGain (2 * horizon + 1) (fun final => final.state)
+            (exclusionBase setup timeouts parameter utility excludedPayoff leaks)
+            (sequence n) site (PMF.pure choice))
+          (intendedSiteGain setup parameter utility excludedPayoff (sourceSequence n) (who := who))
+          (error n) := by
+    by_cases keyed : ownedKeyed
+        (FreeAgent setup timeouts leaks bounds Initial horizon scheduler)
+        (LateDeliveryAgent setup timeouts leaks bounds Initial horizon scheduler) ((N).agentAt site)
+    · have slotsPositive : 0 < bounds.candidateCount :=
+        (Nat.zero_le _).trans_lt (capacity who)
+      exact OnePacketComparison.assembled_keyed_local_comparison setup timeouts leaks bounds
+        horizon scheduler wellFormed priors sourceSequence sourceMixed scale positive le_one
+        (fun _ => rfl) covers coversInputs capacity slotsPositive weights sequence assembledNative
+        mixed bayes vanishes irregularError irregularLimit irregular distance distanceLimit
+        posterior opportunity inclusion timely parameter utility excludedPayoff payoffBound
+        nonnegative completes payoffBounded excludedBounded below upperUtility le_upper
+        readoutBounded valueError valueLimit comparisonValues pooled site free owing keyed choice
+    · exact OnePacketComparison.assembled_nonlate_local_comparison setup timeouts leaks bounds
+        horizon scheduler wellFormed covers capacity sourceSequence scale positive le_one weights
+        sequence assembledNative vanishes irregularError irregularLimit irregular distance
+        distanceLimit posterior opportunity inclusion timely completes parameter utility
+        excludedPayoff below upperUtility le_upper nonnegative readoutBounded excludedBounded
+        valueError valueLimit comparisonValues site free owing keyed choice
+  let sourceObserve := intendedReadoutExclusion setup parameter utility excludedPayoff
+  let targetObserve := readoutExclusion setup timeouts leaks bounds Initial horizon scheduler
+    parameter utility excludedPayoff
   exact pureChoice_optimal_of_gain_comparison_limit
     (instructionCount setup.program + 1) (2 * horizon + 1)
     (payoffComponent setup ∘ sourceObserve) (payoffComponent setup ∘ targetObserve) who
     sourceConverges (sourceRational who) increasing converges errorVanishes site choice (fun n => by
-      have compared := comparisons n who site free choice
-      unfold intendedSiteGain payoffComponent at compared
+      have compared := comparisons n
+      unfold GainComparison intendedSiteGain payoffComponent at compared
       simp only [localGain, assessmentComparisonWith, expect_map, Function.comp_def] at compared
       exact compared)
 
@@ -248,9 +230,10 @@ private theorem exists_bounded_utility_extension
     exact ite_eq_left ⟨history, observed⟩
 
 open Classical in
-/-- The common one-packet assessment is faithful, consistent, locally optimal
-against pure alternatives, and preserves the initialized joint law. -/
-theorem intended_onePacket_locallyOptimal_assessment
+/-- The common one-packet assessment is faithful and consistent. It is locally
+optimal against pure alternatives at sites of zero mass and preserves the
+initialized joint law. -/
+theorem intended_onePacket_assessment_with_unreached_optimality
     (wellFormed : setup.WellFormed)
     (priors : SequentialPriorCondition setup timeouts leaks bounds horizon scheduler)
     {delay bound : setup.informationGraph.EventId → Nat}
@@ -269,7 +252,8 @@ theorem intended_onePacket_locallyOptimal_assessment
       OnePacketAssessmentFidelity setup timeouts leaks bounds horizon scheduler intended native ∧
       native.IsSequentiallyConsistent ((Menu).decisionInformationAntichain Initial horizon
         scheduler) ∧
-      (∀ who (site : (N).InformationSite who) (choice : (N).Choice who site.1),
+      (∀ who (site : (N).InformationSite who), (N).informationMass native.strategy who site = 0 →
+        ∀ choice : (N).Choice who site.1,
         let context := native.truncatedContinuationContext site
           (fun final => exclusionBase setup timeouts parameter utility excludedPayoff leaks
             final.state who) (2 * horizon + 1)
@@ -321,7 +305,7 @@ theorem intended_onePacket_locallyOptimal_assessment
     rw [sourceAgrees history terminal observed]
     exact below history terminal observed who
   obtain ⟨native, fidelity, consistent, pureOptimal, law⟩ :=
-    exists_onePacket_locallyOptimal_assessment parameter extension
+    exists_onePacket_assessment_with_unreached_optimality parameter extension
       excludedPayoff wellFormed priors opportunity inclusion completes timely
       (fun who => -bound who) bound
       (fun outcome who => (abs_le.mp (bounded outcome who)).1)
@@ -364,14 +348,14 @@ theorem intended_onePacket_locallyOptimal_assessment
     exact congrArg (fun payoff => (setup.protocolReadout history.state, payoff))
       (readoutPayoff (sourceAgrees history))
   refine ⟨native, fidelity, consistent, ?_, ?_⟩
-  · intro who site choice
+  · intro who site unreached choice
     have same : (fun history : (E).History => exclusionBase setup timeouts parameter extension
         excludedPayoff leaks history.state who) =
       (fun history : (E).History => exclusionBase setup timeouts parameter utility
         excludedPayoff leaks history.state who) := by
       funext history
       exact congrFun (nativePayoff history) who
-    have optimal := pureOptimal who site choice
+    have optimal := pureOptimal who site unreached choice
     dsimp only at optimal ⊢
     rwa [same] at optimal
   · rwa [nativeObservation, sourceObservation] at law
@@ -412,7 +396,7 @@ theorem intended_onePacket_sequentialEquilibrium_preserved
           (intendedReadoutExclusion setup parameter utility excludedPayoff) := by
   classical
   obtain ⟨native, fidelity, consistent, pureOptimal, law⟩ :=
-    intended_onePacket_locallyOptimal_assessment parameter utility excludedPayoff
+    intended_onePacket_assessment_with_unreached_optimality parameter utility excludedPayoff
       wellFormed priors opportunity inclusion completes timely below intended equilibrium covers
       coversInputs capacity
   let reference := firstTurnOnePacketProfile (bounds := bounds) (horizon := horizon)
@@ -435,7 +419,7 @@ theorem intended_onePacket_sequentialEquilibrium_preserved
     referenceNash prescribed
     (firstTurnOnePacket_agrees_before_ownExit wellFormed fidelity covers coversInputs capacity
       opportunity inclusion timely horizon)
-    consistent (fun who site _ choice => pureOptimal who site choice)
+    consistent pureOptimal
   refine ⟨native, fidelity, sequential, ?_, law⟩
   have readoutLaw := congrArg (fun law => law.map Prod.fst) law
   simp only [PMF.map_comp, readoutExclusion, intendedReadoutExclusion, Function.comp_def]

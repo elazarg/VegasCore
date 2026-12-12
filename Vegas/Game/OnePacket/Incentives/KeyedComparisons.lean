@@ -182,7 +182,7 @@ private theorem lateChoice_eq_pure_opening
 open Classical in
 /-- Every pure keyed native deviation has vanishing gain or is bounded by an
 original source deviation mixture under the same assessments. -/
-theorem assembled_keyed_local_comparisons
+theorem assembled_keyed_local_comparison
     [(application setup timeouts leaks).FiniteNature (initialDistribution setup) scheduler]
     [Finite setup.intendedProtocol.History]
     [∀ player, DecidableEq ((N).InfoState player)]
@@ -265,31 +265,25 @@ theorem assembled_keyed_local_comparisons
               (fun final => exclusionBase setup timeouts parameter utility excludedPayoff leaks
           final.state
                 agent.1)).value ((targetSequence n).strategy agent.1)
-        else 0) ≤ 0) :
+        else 0) ≤ 0)
+    {who : Player} (site : (N).InformationSite who)
+    (notFree : ¬ FreeAgent setup timeouts leaks bounds (initialDistribution setup) horizon scheduler
+      ((N).agentAt site))
+    (notOwing : ¬ OwingAgent setup timeouts leaks bounds (initialDistribution setup) horizon
+      scheduler ((N).agentAt site))
+    (keyed : ownedKeyed
+      (FreeAgent setup timeouts leaks bounds (initialDistribution setup) horizon scheduler)
+      (LateDeliveryAgent setup timeouts leaks bounds (initialDistribution setup) horizon scheduler)
+      ((N).agentAt site))
+    (choice : (N).Choice who site.1) :
     ∃ error : ℕ → ℝ, Tendsto error atTop (nhds 0) ∧
-      ∀ n who (site : (N).InformationSite who),
-        ¬ FreeAgent setup timeouts leaks bounds (initialDistribution setup) horizon scheduler
-          ((N).agentAt site) →
-        ¬ OwingAgent setup timeouts leaks bounds (initialDistribution setup) horizon scheduler
-          ((N).agentAt site) →
-        ownedKeyed (FreeAgent setup timeouts leaks bounds (initialDistribution setup) horizon
-          scheduler)
-          (LateDeliveryAgent setup timeouts leaks bounds (initialDistribution setup) horizon
-            scheduler)
-          ((N).agentAt site) →
-        ∀ choice : (N).Choice who site.1,
-          localGain (2 * horizon + 1) (fun final => final.state)
-              (exclusionBase setup timeouts parameter utility excludedPayoff leaks)
-                (targetSequence n) site
-              (PMF.pure choice) ≤ error n ∨
-          ∃ mixture : PMF (setup.intendedModel.AssessmentDeviation who),
-            localGain (2 * horizon + 1) (fun final => final.state)
-                (exclusionBase setup timeouts parameter utility excludedPayoff leaks)
-                  (targetSequence n) site
-                (PMF.pure choice) ≤
-              expect mixture (intendedSiteGain setup parameter utility excludedPayoff (sequence
-                n)) +
-                error n := by
+      ∀ n,
+        GainComparison
+          (localGain (2 * horizon + 1) (fun final => final.state)
+            (exclusionBase setup timeouts parameter utility excludedPayoff leaks)
+            (targetSequence n) site (PMF.pure choice))
+          (intendedSiteGain setup parameter utility excludedPayoff (sequence n) (who := who))
+          (error n) := by
   let certificate := ((Menu).bounded (initialDistribution setup) horizon
     scheduler).wellFoundedHistories
   obtain ⟨continuation, score, affineError, affineLimit, scoreUnit, affineValues⟩ :=
@@ -323,7 +317,7 @@ theorem assembled_keyed_local_comparisons
         affineLimit.abs).add (irregularLimit.abs.const_mul (2 * payoffBound))).add
           ((scaleLimit.const_mul 6).mul_const payoffBound))
   refine ⟨error, errorLimit, ?_⟩
-  intro n who site notFree notOwing keyed choice
+  intro n
   have positiveTerms : 0 ≤ 2 * payoffBound * |irregularError n| ∧
       0 ≤ 6 * scale n * payoffBound := by
     have := (positive n).le
@@ -442,7 +436,7 @@ theorem assembled_keyed_local_comparisons
         (memberError n),
         abs_nonneg (affineError n), positiveTerms.1, positiveTerms.2]
     linarith only [gain, bounded, covered]
-  left
+  apply Or.inl
   obtain ⟨response, selected, member⟩ := choice_response setup timeouts leaks bounds horizon
     scheduler
     nativeSite nativeAt nativeChoice

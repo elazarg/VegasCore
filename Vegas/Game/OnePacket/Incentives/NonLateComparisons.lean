@@ -8,6 +8,7 @@ public import Vegas.Game.OnePacket.Incentives.DisclosureComparison
 public import Vegas.Game.OnePacket.Incentives.UnintendedComparison
 public import Vegas.Game.OnePacket.Incentives.NonLateChoices
 public import Vegas.Game.OnePacket.Incentives.StoppedValueComparison
+public import GameTheoryExtensions.Analysis.Protocol.GainComparison
 
 @[expose] public section
 
@@ -358,9 +359,9 @@ theorem assembled_nonlate_pending_comparisons
 
 
 open Classical in
-/-- Every pure nonlate local deviation on the supplied native assessments has
-vanishing gain or is bounded by a source deviation under the same beliefs. -/
-theorem assembled_nonlate_local_comparisons
+/-- A pure nonlate local deviation on the supplied native assessments has
+a vanishing gain bound or is bounded by a source deviation under the same beliefs. -/
+theorem assembled_nonlate_local_comparison
     [(application setup timeouts leaks).FiniteNature (initialDistribution setup) scheduler]
     [Finite setup.intendedProtocol.History]
     [∀ who, DecidableEq ((N).InfoState who)]
@@ -401,50 +402,25 @@ theorem assembled_nonlate_local_comparisons
     (excludedBounded : ∀ who, |excludedPayoff who| ≤ payoffBound)
     (valueError : ℕ → ℝ) (valueLimit : Tendsto valueError atTop (nhds 0))
     (comparisonValues : ∀ n, TerminalStoppedBounds setup timeouts leaks bounds horizon scheduler
-      parameter utility excludedPayoff (targetSequence n) (valueError n)) :
+      parameter utility excludedPayoff (targetSequence n) (valueError n))
+    {who : Player} (site : (N).InformationSite who)
+    (notFree : ¬ Vegas.FreeAgent setup timeouts leaks bounds (initialDistribution setup) horizon
+      scheduler ((N).agentAt site))
+    (notOwing : ¬ Vegas.OwingAgent setup timeouts leaks bounds (initialDistribution setup) horizon
+      scheduler ((N).agentAt site))
+    (notKeyed : ¬ ownedKeyed
+      (Vegas.FreeAgent setup timeouts leaks bounds (initialDistribution setup) horizon scheduler)
+      (LateDeliveryAgent setup timeouts leaks bounds (initialDistribution setup) horizon scheduler)
+      ((N).agentAt site))
+    (choice : (N).Choice who site.1) :
     ∃ error : ℕ → ℝ, Tendsto error atTop (nhds 0) ∧
-      ∀ n who (site : (N).InformationSite who),
-        ¬ Vegas.FreeAgent setup timeouts leaks bounds (initialDistribution setup) horizon scheduler
-          ((N).agentAt site) →
-        ¬ Vegas.OwingAgent setup timeouts leaks bounds (initialDistribution setup) horizon scheduler
-          ((N).agentAt site) →
-        ¬ ownedKeyed
-          (Vegas.FreeAgent setup timeouts leaks bounds (initialDistribution setup) horizon
-            scheduler)
-          (LateDeliveryAgent setup timeouts leaks bounds (initialDistribution setup) horizon
-            scheduler)
-          ((N).agentAt site) →
-        ∀ choice : (N).Choice who site.1,
-          localGain (2 * horizon + 1) (fun final => final.state)
-              (exclusionBase setup timeouts parameter utility excludedPayoff leaks)
-                (targetSequence n) site (PMF.pure choice) ≤ error n ∨
-          ∃ mixture : PMF (setup.intendedModel.AssessmentDeviation who),
-            localGain (2 * horizon + 1) (fun final => final.state)
-                (exclusionBase setup timeouts parameter utility excludedPayoff leaks)
-                  (targetSequence n) site (PMF.pure choice) ≤
-              expect mixture
-                (intendedSiteGain setup parameter utility excludedPayoff (sequence n)) +
-                error n := by
-  obtain ⟨nativeError, nativeLimit, nativeComparisons⟩ :=
-    assembled_nonlate_pending_comparisons setup timeouts leaks bounds horizon scheduler
-      wellFormed covers capacity sequence scale positive le_one weights targetSequence assembled
-      scaleLimit drift driftLimit irregular distance distanceLimit posterior
-      (fun control trace _ => opportunity control
-        ((Menu).toRawTrace (initialDistribution setup) horizon scheduler trace))
-      (fun control trace _ => inclusion control
-        ((Menu).toRawTrace (initialDistribution setup) horizon scheduler trace)) timely
-      (fun control trace _ ended => completes control
-        ((Menu).toRawTrace (initialDistribution setup) horizon scheduler trace) ended)
-      parameter utility excludedPayoff below upper le_upper boundNonneg readoutBounded
-      excludedBounded
-  let error := fun n => |nativeError n| + 2 * |valueError n|
-  have limit : Tendsto error atTop (nhds 0) := by
-    simpa only [abs_zero, zero_mul, mul_zero, add_zero] using
-      nativeLimit.abs.add (valueLimit.abs.const_mul 2)
-  refine ⟨error, limit, ?_⟩
-  intro n who site notFree notOwing notKeyed choice
-  have nonlate : ¬ LateDelivery setup timeouts leaks who site.1 :=
-    fun late => notKeyed ⟨late, notFree⟩
+      ∀ n,
+        GainComparison
+          (localGain (2 * horizon + 1) (fun final => final.state)
+            (exclusionBase setup timeouts parameter utility excludedPayoff leaks)
+            (targetSequence n) site (PMF.pure choice))
+          (intendedSiteGain setup parameter utility excludedPayoff (sequence n) (who := who))
+          (error n) := by
   obtain ⟨past, view, atSite⟩ : ∃ past view, site.1 = some (past, view) := by
     obtain ⟨history, _running, _choice, _legal⟩ := site.2
     have active := InformationSite.active (N) site history
@@ -460,15 +436,33 @@ theorem assembled_nonlate_local_comparisons
       control.execution.observe (application setup timeouts leaks) who, observed.symm⟩
   cases pending : pendingEvent setup timeouts leaks who site.1 with
   | none =>
-      left
+      refine ⟨fun _ => 0, tendsto_const_nhds, fun n => Or.inl ?_⟩
       rw [localGain]
       have zero := withDistribution_eq_self_of_unpending_notOwing (timeouts := timeouts) wellFormed
         site notOwing atSite pending ((targetSequence n).strategy who) (PMF.pure choice)
       rw [zero]
-      simp only [assessmentComparisonWith, sub_self]
-      dsimp only [error]
-      positivity
-  | some event =>
+      simp only [assessmentComparisonWith, sub_self, le_refl]
+  | some _ =>
+      have nonlate : ¬ LateDelivery setup timeouts leaks who site.1 :=
+        fun late => notKeyed ⟨late, notFree⟩
+      obtain ⟨nativeError, nativeLimit, nativeComparisons⟩ :=
+        assembled_nonlate_pending_comparisons setup timeouts leaks bounds horizon scheduler
+          wellFormed covers capacity sequence scale positive le_one weights targetSequence assembled
+          scaleLimit drift driftLimit irregular distance distanceLimit posterior
+          (fun control trace _ => opportunity control
+            ((Menu).toRawTrace (initialDistribution setup) horizon scheduler trace))
+          (fun control trace _ => inclusion control
+            ((Menu).toRawTrace (initialDistribution setup) horizon scheduler trace)) timely
+          (fun control trace _ ended => completes control
+            ((Menu).toRawTrace (initialDistribution setup) horizon scheduler trace) ended)
+          parameter utility excludedPayoff below upper le_upper boundNonneg readoutBounded
+          excludedBounded
+      let error := fun n => |nativeError n| + 2 * |valueError n|
+      have limit : Tendsto error atTop (nhds 0) := by
+        simpa only [abs_zero, zero_mul, mul_zero, add_zero] using
+          nativeLimit.abs.add (valueLimit.abs.const_mul 2)
+      refine ⟨error, limit, ?_⟩
+      intro n
       have pendingAt := pending
       rw [atSite] at pendingAt
       have turn := (pendingEvent_spec (timeouts := timeouts) pendingAt).1
@@ -478,6 +472,7 @@ theorem assembled_nonlate_local_comparisons
       have coversError : nativeError n + 2 * valueError n ≤ error n := by
         dsimp only [error]
         linarith [le_abs_self (nativeError n), le_abs_self (valueError n)]
+      unfold GainComparison
       rcases nativeComparisons n who site choice notFree notOwing nonlate pending with
         bounded | ⟨deviation, bounded⟩
       · left
