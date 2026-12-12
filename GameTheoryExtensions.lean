@@ -33,6 +33,7 @@ public import GameTheoryExtensions.Analysis.Protocol.OutcomeImplementation
 public import GameTheoryExtensions.Analysis.Protocol.ObservableSanctionBound
 public import GameTheoryExtensions.Analysis.Protocol.OwnPlayReach
 public import GameTheoryExtensions.Analysis.Protocol.PassageRestrictionExtension
+public import GameTheoryExtensions.Analysis.Protocol.PooledDecision
 public import GameTheoryExtensions.Analysis.Protocol.Perturbation
 public import GameTheoryExtensions.Analysis.Protocol.PublicPrefixBelief
 public import GameTheoryExtensions.Analysis.Protocol.ProjectedBeliefTransport
@@ -69,6 +70,7 @@ public import GameTheoryExtensions.Analysis.Protocol.UtilityLinearity
 public import GameTheoryExtensions.Analysis.QuasilinearBounds
 public import GameTheoryExtensions.Analysis.QuasilinearSettlement
 public import GameTheoryExtensions.Analysis.SignalRefinement
+public import GameTheoryExtensions.Analysis.SimultaneousComparison
 public import GameTheoryExtensions.Analysis.UtilityComparison
 public import GameTheoryExtensions.Math.FiniteIntervalBounds
 public import GameTheoryExtensions.Math.Probability.ActionSplitting
