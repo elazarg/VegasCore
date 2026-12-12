@@ -3,6 +3,7 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import GameTheoryExtensions.Analysis.Enforcement
+public import GameTheoryExtensions.Analysis.Implementation
 public import GameTheoryExtensions.Analysis.IncentiveReadout
 public import GameTheoryExtensions.Analysis.ObservableEnforcement
 public import GameTheoryExtensions.Analysis.ObservableSanctionBound
