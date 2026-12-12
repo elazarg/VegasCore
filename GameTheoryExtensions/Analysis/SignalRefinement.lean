@@ -3,6 +3,7 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import GameTheory.Analysis.IncentiveCone
+public import GameTheory.Math.Probability.StatisticalDistance
 public import GameTheoryExtensions.Math.Probability.Expectation
 
 @[expose] public section
@@ -163,58 +164,73 @@ end FintypeOutcome
 
 section BinaryDecision
 
-variable {State : Type*} [Finite State]
+variable {State : Type*}
 
-/-- A change in the belief on payoff states can reverse a strict binary
-decision when state-dependent rewards are unrestricted. The reward can use
-only one event of the state space and one constant. -/
-theorem exists_binary_reward_strict_reversal (prior posterior : PMF State)
-    (changed : posterior ≠ prior) :
-    ∃ (utility : State × Bool → ℝ),
-      expect (prior.map (fun state => (state, true))) utility <
-        expect (prior.map (fun state => (state, false))) utility ∧
-      expect (posterior.map (fun state => (state, false))) utility <
-        expect (posterior.map (fun state => (state, true))) utility := by
+/-- A binary reward in the unit interval can give opposite advantages of
+half the statistical distance. The two actions pay an event indicator and
+the midpoint of the two event probabilities. -/
+theorem exists_binary_reward_gap (p q : PMF State) :
+    ∃ reward : Bool → State → ℝ, (∀ b x, reward b x ∈ Set.Icc 0 1) ∧
+      expect p (reward true) - expect p (reward false) = statisticalDistance p q / 2 ∧
+      expect q (reward false) - expect q (reward true) = statisticalDistance p q / 2 := by
   classical
-  have unequal : ∃ state, (posterior state).toReal ≠ (prior state).toReal := by
-    by_contra! equal
-    apply changed
-    ext state
-    exact (ENNReal.toReal_eq_toReal_iff' (posterior.apply_ne_top state)
-      (prior.apply_ne_top state)).mp (equal state)
-  obtain ⟨event, different⟩ := unequal
-  let midpoint := ((prior event).toReal + (posterior event).toReal) / 2
-  let sign : ℝ := if (prior event).toReal < (posterior event).toReal then 1 else -1
-  let utility (outcome : State × Bool) : ℝ :=
-    if outcome.2 then (if event = outcome.1 then sign else 0) - midpoint * sign else 0
-  have baseline (belief : PMF State) :
-      expect (belief.map (fun state => (state, false))) utility = 0 := by
-    rw [expect_map]
-    simp [utility, Function.comp_def, expect_zero]
-  have alternative (belief : PMF State) :
-      expect (belief.map (fun state => (state, true))) utility =
-        ((belief event).toReal - midpoint) * sign := by
-    rw [expect_map]
-    change expect belief (fun state => (if event = state then sign else 0) - midpoint * sign) = _
-    rw [expect_sub (payoffIntegrable_of_finite _ _) (payoffIntegrable_of_finite _ _),
-      expect_ite_eq, expect_constant]
-    ring
-  refine ⟨utility, ?_⟩
-  rw [alternative, baseline, baseline, alternative]
-  by_cases rises : (prior event).toReal < (posterior event).toReal
-  · simp only [sign, rises, ↓reduceIte, mul_one]
-    dsimp [midpoint]
-    constructor <;> linarith
-  · have falls := lt_of_le_of_ne (le_of_not_gt rises) different
-    simp only [sign, rises, ↓reduceIte, mul_neg, mul_one]
-    dsimp [midpoint]
-    constructor <;> linarith
+  let event := {x | (q x).toReal < (p x).toReal}
+  let mass (r : PMF State) := (r.toOuterMeasure event).toReal
+  let midpoint := (mass p + mass q) / 2
+  have bound (r : PMF State) : mass r ∈ Set.Icc 0 1 :=
+    ⟨ENNReal.toReal_nonneg, ENNReal.toReal_le_of_le_ofReal zero_le_one
+      (by simpa using outerMeasure_le_one r event)⟩
+  let reward (b : Bool) (x : State) : ℝ := if b then (if x ∈ event then 1 else 0) else midpoint
+  refine ⟨reward, ?_, ?_⟩
+  · intro b x
+    cases b
+    · change midpoint ∈ Set.Icc 0 1
+      dsimp only [midpoint]
+      constructor <;> linarith [(bound p).1, (bound p).2, (bound q).1, (bound q).2]
+    · change (if x ∈ event then (1 : ℝ) else 0) ∈ Set.Icc 0 1
+      split <;> simp
+  · have gap : statisticalDistance p q = mass p - mass q :=
+      statisticalDistance_eq_positive_event p q
+    simp only [reward, Bool.false_eq_true, ↓reduceIte, expect_indicator, expect_constant, gap]
+    dsimp only [midpoint, mass]
+    constructor <;> ring
+
+/-- For a suitable bounded binary decision, the smallest worst-case regret
+of a single randomized policy under two beliefs is a quarter of their
+statistical distance. The fair lottery attains the bound. -/
+theorem exists_binary_reward_pooled_regret (p q : PMF State) :
+    ∃ reward : Bool → State → ℝ, (∀ b x, reward b x ∈ Set.Icc 0 1) ∧
+      ∀ error : ℝ, (∃ policy : PMF Bool, ∀ belief ∈ ({p, q} : Set (PMF State)), ∀ b,
+        expect belief (reward b) ≤
+          expect policy (fun action => expect belief (reward action)) + error) ↔
+        statisticalDistance p q / 4 ≤ error := by
+  obtain ⟨reward, bounded, first, second⟩ := exists_binary_reward_gap p q
+  refine ⟨reward, bounded, fun error => ?_⟩
+  constructor
+  · rintro ⟨policy, works⟩
+    have hp := works p (by simp) true
+    have hq := works q (by simp) false
+    have total (b : Bool) : expect p (reward b) + expect q (reward b) =
+        expect p (reward true) + expect q (reward true) := by
+      cases b <;> linarith
+    have sum := add_le_add hp hq
+    rw [add_add_add_comm, ← expect_add_of_finite] at sum
+    simp_rw [total, expect_constant] at sum
+    linarith
+  · intro enough
+    refine ⟨mix (1 / 2) (by norm_num) (by norm_num) (PMF.pure true) (PMF.pure false), ?_⟩
+    intro belief member b
+    rw [expect_mix_of_finite, expect_pure, expect_pure]
+    rcases Set.mem_insert_iff.mp member with rfl | last
+    · cases b <;> linarith [statisticalDistance_nonneg belief q]
+    · obtain rfl := Set.mem_singleton_iff.mp last
+      cases b <;> linarith [statisticalDistance_nonneg p belief]
 
 /-- For a binary decision with unrestricted rewards on the state and action,
 revealing a signal preserves all rewards for which the prescribed action is
 optimal exactly when the signal leaves the state law unchanged. The conditional
 laws may already be projected to the states that affect the model's rewards. -/
-theorem binary_signal_preservation_iff (signals : PMF Signal)
+theorem binary_signal_preservation_iff [Finite State] (signals : PMF Signal)
     (posterior : Signal → PMF State) :
     let law := fun signal (action : Bool) => (posterior signal).map (fun state => (state, action))
     (∀ utility : State × Bool → ℝ,
@@ -234,8 +250,10 @@ theorem binary_signal_preservation_iff (signals : PMF Signal)
   constructor
   · intro preserves signal supported
     by_contra changed
-    obtain ⟨utility, wasWorse, becomesBetter⟩ :=
-      exists_binary_reward_strict_reversal prior (posterior signal) changed
+    obtain ⟨reward, -, high, low⟩ := exists_binary_reward_gap (posterior signal) prior
+    have positive := lt_of_le_of_ne (statisticalDistance_nonneg _ _)
+      (Ne.symm (mt (statisticalDistance_eq_zero_iff (posterior signal) prior).mp changed))
+    let utility (outcome : State × Bool) := reward outcome.2 outcome.1
     have source : ∀ action, (signalComparison signals law false (fun _ => action)).Holds
         utility := by
       intro action
@@ -245,10 +263,15 @@ theorem binary_signal_preservation_iff (signals : PMF Signal)
       rw [constantLaw, constantLaw]
       cases action
       · exact le_rfl
-      · exact wasWorse.le
+      · rw [expect_map, expect_map]
+        exact (sub_nonneg.mp (le_trans (half_pos positive).le low.ge))
     have conditional := (all_signalComparisons_hold_iff signals law false utility).mp
       (preserves utility source) signal supported true
-    exact (not_le_of_gt becomesBetter) ((holds_iff _ _).mp conditional)
+    have bound := (holds_iff _ _).mp conditional
+    change expect ((posterior signal).map (fun state => (state, true))) utility ≤
+      expect ((posterior signal).map (fun state => (state, false))) utility at bound
+    rw [expect_map, expect_map] at bound
+    exact (not_le_of_gt (sub_pos.mp ((half_pos positive).trans_eq high.symm))) bound
   · intro unchanged utility source
     apply (all_signalComparisons_hold_iff signals law false utility).mpr
     intro signal supported action

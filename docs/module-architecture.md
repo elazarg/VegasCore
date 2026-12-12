@@ -20,6 +20,14 @@ results and paper-facing results use the same strict proof policy.
 | Tools | Lean-native paper validation; theorem libraries cannot import this layer. |
 | Tests and examples | Retained semantic regressions and concrete consumers. |
 
+Use [ImplementationProblem](../GameTheoryExtensions/Analysis/Implementation.lean)
+to state preservation or impossibility for a specified readout and equilibrium
+predicate. The [strategic implementation guide](strategic-implementation.md)
+maps the general results to the Nash, assessed ledger and physical readout
+adapters. For a new audit obstruction, start with
+[ClientGame](../Vegas/Game/ClientSpecification.lean) so that the question is
+independent of sufficient compiler assumptions.
+
 The [cross-protocol SE interface](../GameTheoryExtensions/Analysis/Protocol/SequentialIncentiveTransfer.lean)
 uses the GameTheory comparison-family implication across runtime
 boundaries. For a fixed utility, [gain coverage](../GameTheoryExtensions/Analysis/UtilityComparison.lean)

@@ -7,6 +7,13 @@ and physical clients realizing that assessment. The SE certificate quantifies
 over behavioral deviations within that finite menu. Arbitrary physical
 `app.Policy` deviations that leave the menu are outside this result.
 
+The [implementation theorem](../Vegas/Game/ClientImplementation.lean)
+`ClientSpec.preserves` supplies a faithful witness in `ClientSpec.game` for every
+intended SE. To ask whether one can also implement it with a particular
+representation of client rows, use `ClientSpec.implements_with_iff`. The
+[implementation guide](strategic-implementation.md) distinguishes the
+restrictions on a witness from the hypotheses for compiling one.
+
 The compiler composes source-to-graph compilation, native equilibrium completion, raw-menu audit extension and physical response
 decoding. The [ledger realization](../Interaction/ReactiveLedgerAssessment.lean)
 supplies the information and continuation bridge for ledger-reading clients.

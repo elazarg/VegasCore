@@ -8,6 +8,11 @@ that support it.
 
 ## Checked preservation results
 
+The [strategic implementation guide](docs/strategic-implementation.md)
+compares exact and approximate preservation with impossibility for the same
+game, observation and fidelity requirements. It covers both Nash and SE,
+including positive distance bounds and the limits of observable charges.
+
 Every paper-stated mathematical result has an exact guarded standard-axiom pin
 in [Paper.lean](Paper.lean). Library and example results build with the same strict
 source policy. The manuscript is maintained separately in `overleaf/`.

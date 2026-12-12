@@ -2,6 +2,7 @@
 
 The maintained development centers on checked non-concurrent SE preservation.
 
+* [Strategic implementation, approximation and impossibility](strategic-implementation.md).
 * [Open problems and exact theorem scope](sequential-se-open-problems.md).
 * [Two-player instance, imperfect audit and funding](sequential-se-instances.md).
 * [Certified disclosure and the necessary sender deposit](venue-disclosure-argument.md).

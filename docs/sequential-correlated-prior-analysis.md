@@ -127,18 +127,25 @@ with probability x, the regrets at types zero and one are respectively
 0.6(1-x) and 0.6x. Their maximum is at least 0.3 for every x. No vanishing
 tremble scale eliminates this fixed loss.
 
-This obstruction is not special to this table. If two conditional laws of B
-differ, some event E has probabilities q0<q1. Compare the option paying
-1_E with the constant option c=(q0+q1)/2. The types have opposite strict
-preferences. A common randomized option has worst-type regret at least
-(q1-q0)/4. Thus agreement of optimizers for every bounded decision problem
-would already force equality of the conditional laws.
+For any two conditional laws p and q, choose an event E attaining their total
+variation distance. Compare the option paying 1_E with a constant paying
+(p(E)+q(E))/2. The advantage under either belief is TV(p,q)/2, with opposite
+choices favored when the laws differ. A fair lottery minimizes worst-type
+regret at exactly TV(p,q)/4. Lean checks this construction in
+[exists_binary_reward_pooled_regret](../GameTheoryExtensions/Analysis/SignalRefinement.lean).
+The 0.3 example above uses two complementary indicators, so its regret can
+exceed the bound for the indicator and constant.
 
-These are obstructions to a universal hidden-type-blind late-pool argument.
-They are not runtime counterexamples: the options must still be realized by
-actual legal runtime decisions and the other source/runtime hypotheses, and
-one must rule out all preserving implementation equilibria. An obstruction to
-one pooled construction does not establish that stronger conclusion.
+For fixed beliefs and continuations, the
+[pooled decision criterion](../GameTheoryExtensions/Analysis/Protocol/PooledDecision.lean)
+covers any finite family of sites and shared options. A lottery of pairs of
+sites and legal pure alternatives refutes pooling if every shared option
+loses too much on average. This also tests sites with zero probability under
+initialized play.
+
+A runtime counterexample would still have to realize those options by legal
+decisions, meet the other source and runtime hypotheses, and rule out every
+[preserving implementation](strategic-implementation.md) of the required kind.
 
 For a fixed selected game, correlation can be harmless. If an available
 operational option dominates the others pointwise in the remaining state,
