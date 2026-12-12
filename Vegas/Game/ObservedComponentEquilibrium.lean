@@ -168,9 +168,9 @@ theorem compileComponent_sequentialEquilibrium
       baseKey read observed
     A.IsSequentialEquilibrium ((raw).decisionInformationAntichain globalLaw horizon scheduler)
         ((raw).bounded globalLaw horizon scheduler).wellFoundedHistories
-        (fun who h => (spec baseKey).payoff who h.state) ∧
+        (fun who h => (spec baseKey).game.payoff who h.state) ∧
       (((raw).run globalLaw horizon scheduler A.strategy).bind fun h =>
-        (spec baseKey).observation h.state) =
+        (spec baseKey).game.observation h.state) =
         (setup.intendedModel.runBehavioral intended.strategy
           (instructionCount setup.program + 1)).map
           (intendedReadoutExclusion setup parameter utility exit) := by
@@ -194,7 +194,7 @@ theorem compileComponent_sequentialEquilibrium
       ((raw).protocol globalLaw horizon scheduler).initHistory
     change ((raw).run globalLaw horizon scheduler A.strategy).map _ = _ at law
     change ((raw).run globalLaw horizon scheduler A.strategy).bind
-      ((spec baseKey).observation ∘ ExecutionProtocol.History.state) = _
+      ((spec baseKey).game.observation ∘ ExecutionProtocol.History.state) = _
     rw [← PMF.bind_map, law]
     change (((application setup timeouts leaks).finish globalLaw horizon scheduler
       ((raw).decodeProfile globalLaw horizon scheduler A.strategy) none).bind _) = _
@@ -203,7 +203,7 @@ theorem compileComponent_sequentialEquilibrium
       read
       observed (wellFormed_of_conditionInitial (signal := signal)
         (fun key _ => (spec key).wellFormed))
-      (spec baseKey).observation (fun key => conditionInitial_observation_eq
+      (spec baseKey).game.observation (fun key => conditionInitial_observation_eq
         (setup := setup) (signal := signal) (spec key) (spec baseKey) (audit key) (deposits key))
 
 local notation "app" => application setup timeouts leaks
@@ -267,7 +267,7 @@ theorem compiledComponent_continuation_at_sourceBoundary
     (decoded : sourceServicePrefix? (component key) rank anchor.application.config = some point)
     (valid : SourceProgram.ProtocolState.Intended setup.program point) :
     ((raw).runFrom globalLaw horizon scheduler (globalAssessment).strategy globalStart).bind
-        (fun final => (spec baseKey).observation final.state) =
+        (fun final => (spec baseKey).game.observation final.state) =
       (setup.continuationDistribution (setup.intendedOpeningProfile intended.strategy)
         (some point)).map
         (fun terminal => (some terminal, utility (setup.parameterOutcome parameter terminal))) ∧
@@ -301,7 +301,7 @@ theorem compiledComponent_continuation_at_sourceBoundary
   · have sameObservation := conditionInitial_observation_eq (setup := setup) (signal := signal)
       (spec key) (spec baseKey) (audit key) (deposits key)
     change ((raw).runFrom globalLaw horizon scheduler (globalAssessment).strategy globalStart).bind
-      ((spec baseKey).observation ∘ ExecutionProtocol.History.state) = _
+      ((spec baseKey).game.observation ∘ ExecutionProtocol.History.state) = _
     rw [← PMF.bind_map, transported, ← sameObservation]
     refine settles.trans ?_
     have profile := setup.conditionInitial_openingProfile signal key intended.strategy
@@ -342,7 +342,7 @@ theorem compiledComponent_continuation_at_globalSourceBoundary
     (valid : SourceProgram.ProtocolState.Intended setup.program point) :
     let clients := (raw).decodeProfile globalLaw horizon scheduler (globalAssessment).strategy
     let continuation := (app).finish globalLaw horizon scheduler clients globalStart.state
-    continuation.bind (spec baseKey).observation =
+    continuation.bind (spec baseKey).game.observation =
       (setup.continuationDistribution (setup.intendedOpeningProfile intended.strategy)
         (some point)).map
         (fun terminal => (some terminal, utility (setup.parameterOutcome parameter terminal))) ∧
@@ -431,9 +431,9 @@ theorem SharesInitialSignal.preservesSequentialEquilibrium
     ∃ A : ((raw).information globalLaw horizon scheduler).BehavioralAssessment,
       A.IsSequentialEquilibrium ((raw).decisionInformationAntichain globalLaw horizon scheduler)
         ((raw).bounded globalLaw horizon scheduler).wellFoundedHistories
-        (fun who h => (spec baseKey).payoff who h.state) ∧
+        (fun who h => (spec baseKey).game.payoff who h.state) ∧
       (((raw).run globalLaw horizon scheduler A.strategy).bind fun h =>
-        (spec baseKey).observation h.state) =
+        (spec baseKey).game.observation h.state) =
         (setup.intendedModel.runBehavioral intended.strategy
           (instructionCount setup.program + 1)).map
           (intendedReadoutExclusion setup parameter utility exit) ∧

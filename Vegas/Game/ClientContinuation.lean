@@ -55,7 +55,7 @@ theorem ClientAssessmentRefinement.continuation_settlement
       ∀ who, TerminalAudit.charge (app).stateTraffic
         ((countAudit timeouts) leaks spec.evidenceService.sample) final.state who = 0) ∧
     ((raw).runFrom Initial horizon scheduler target.strategy rawStart).bind (fun final =>
-      (spec.settlement final.state).map fun payoffs =>
+      (spec.game.settlement final.state).map fun payoffs =>
         (((reactiveNormalization timeouts) leaks).history (raw)
           (bounds.rawMenu_recall timeouts leaks) Initial horizon scheduler final, payoffs)) =
       ((one).runFrom Initial horizon scheduler refinement.native.strategy nativeStart).map
@@ -93,7 +93,7 @@ theorem ClientAssessmentRefinement.continuation_settlement
       rw [← PMF.bind_pure_comp]
       apply bind_congr_on_support
       intro final supported
-      have settled : spec.settlement final.state = PMF.pure (base final.state) :=
+      have settled : spec.game.settlement final.state = PMF.pure (base final.state) :=
         TerminalAudit.settlement_clean base (app).stateTraffic
           ((countAudit timeouts) leaks spec.evidenceService.sample) spec.deposit final.state
             (chargeZero final supported)
@@ -149,7 +149,7 @@ theorem ClientAssessmentRefinement.continuation_source_settlement
     (decoded : sourceServicePrefix? setup rank anchor.application.config = some point)
     (valid : ProtocolState.Intended setup.program point) :
     ((raw).runFrom Initial horizon scheduler target.strategy rawStart).bind
-        (fun final => spec.observation final.state) =
+        (fun final => spec.game.observation final.state) =
       (setup.continuationDistribution (setup.intendedOpeningProfile intended.strategy)
         (some point)).map
         (fun terminal => (some terminal, utility (setup.parameterOutcome parameter terminal))) := by
@@ -173,12 +173,12 @@ theorem ClientAssessmentRefinement.continuation_source_settlement
     rank nativeStart anchor state boundary point decoded valid
   have readoutJoint :
       ((raw).runFrom Initial horizon scheduler target.strategy rawStart).bind
-        (fun final => spec.observation final.state) =
+        (fun final => spec.game.observation final.state) =
       ((one).runFrom Initial horizon scheduler refinement.native.strategy nativeStart).map
         (readoutExclusion setup timeouts leaks bounds Initial horizon scheduler parameter
           utility excludedPayoff) := by
     change ((raw).runFrom Initial horizon scheduler target.strategy rawStart).bind
-        (fun final => (spec.settlement final.state).map
+        (fun final => (spec.game.settlement final.state).map
           (fun payoffs => (sourceReadout setup timeouts leaks final.state, payoffs))) =
       ((one).runFrom Initial horizon scheduler refinement.native.strategy nativeStart).map
         (fun final => (sourceReadout setup timeouts leaks final.state,
@@ -232,9 +232,9 @@ theorem ClientAssessmentRefinement.continuation_source_clean
         some := by
     have projected := congrArg (PMF.map Prod.fst) settled
     have forgetSettlement (final : (RP).History) :
-        (spec.observation final.state).map Prod.fst =
+        (spec.game.observation final.state).map Prod.fst =
           PMF.pure (sourceReadout setup timeouts leaks final.state) := by
-      rw [ClientSpec.observation, PMF.map_comp]
+      rw [ClientGame.observation, PMF.map_comp]
       exact PMF.map_const _ _
     have forgetLaw :
         ((raw).runFrom Initial horizon scheduler target.strategy rawStart).bind
@@ -290,11 +290,11 @@ theorem ClientAssessmentRefinement.physical_continuation_source_settlement
     (valid : ProtocolState.Intended setup.program point) :
     ((app).finish Initial horizon scheduler
       ((raw).decodeProfile Initial horizon scheduler target.strategy) rawStart.state).bind
-        spec.observation =
+        spec.game.observation =
       (setup.continuationDistribution (setup.intendedOpeningProfile intended.strategy)
         (some point)).map
         (fun terminal => (some terminal, utility (setup.parameterOutcome parameter terminal))) := by
-  have physical := congrArg (fun law => law.bind spec.observation)
+  have physical := congrArg (fun law => law.bind spec.game.observation)
     ((raw).runFrom_stateDistribution Initial horizon scheduler target.strategy rawStart)
   rw [PMF.bind_map] at physical
   exact physical.symm.trans (refinement.continuation_source_settlement spec nativeStart rawStart
@@ -363,7 +363,7 @@ theorem ClientAssessmentRefinement.continuation_correct
     {intended : setup.intendedModel.BehavioralAssessment} {target : (R).BehavioralAssessment}
     (refinement : ClientAssessmentRefinement setup timeouts leaks bounds horizon scheduler
       intended target) :
-    ClientContinuationCorrectness spec intended target refinement := by
+    ClientContinuationCorrectness spec.game intended target refinement := by
   intro nativeStart rawStart same
   obtain ⟨charges, histories⟩ := refinement.continuation_settlement spec nativeStart rawStart same
   refine ⟨charges, histories, ?_⟩

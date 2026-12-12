@@ -16,12 +16,12 @@ public import Interaction.ReactiveResponseEvaluation
 
 @[expose] public section
 
-/-! # Specifications and artifacts for native sequential compilation
+/-! # Audited client games and certificates for sequential compilation
 
-One specification states the source, bounded raw-menu service and audit obligations.
-Its funding condition compares terminal base payoffs under the one-packet and
-raw menus. A compiled artifact records native sequential equilibrium and the
-complete source-configuration/payoff law.
+The bounded raw-menu game fixes an evidence service and deposit. A client
+specification supplies the source, service and funding hypotheses for compiling
+an intended assessment. The artifact records native sequential equilibrium and
+the complete source-configuration/payoff law.
 -/
 
 noncomputable section
@@ -47,6 +47,45 @@ local notation "raw" => bounds.rawMenu timeouts leaks
 local notation "one" => bounds.onePacketMenu timeouts leaks
 local notation "model" => ReactiveApplication.ResponseMenu.information
   (bounds.rawMenu timeouts leaks) Initial horizon scheduler
+
+/-- The bounded raw-menu ledger game with a stochastic count audit. -/
+structure ClientGame
+    (setup : Setup (Player := Player) (L := L)) (timeouts : EventTimeouts setup.informationGraph)
+    (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket setup.informationGraph))
+    (bounds : MessageBounds setup.informationGraph) (horizon : Nat)
+    (scheduler : (application setup timeouts leaks).Scheduler)
+    (parameter : State L setup.context → Parameter)
+    (utility : Parameter × PublicOutcome setup.program → Player → ℝ)
+    (excludedPayoff : Player → ℝ) where
+  evidenceService : EvidenceReportService (CountEvidence setup.informationGraph)
+  deposit : Player → ℝ
+
+namespace ClientGame
+
+variable {setup timeouts leaks bounds horizon scheduler parameter utility excludedPayoff}
+  (game : ClientGame setup timeouts leaks bounds horizon scheduler parameter utility excludedPayoff)
+
+/-- The distribution of base utilities after the terminal count-audit deduction. -/
+def settlement : (app).ProtocolState → PMF (Player → ℝ) :=
+  TerminalAudit.settlement
+    (exclusionBase setup timeouts parameter utility excludedPayoff leaks)
+    (app).stateTraffic ((countAudit timeouts) leaks game.evidenceService.sample) game.deposit
+
+/-- The complete source configuration, including default history, jointly with
+the settled-payoff vector of a physical state. -/
+def observation (state : (app).ProtocolState) :
+    PMF (Option (Config Player L setup.program.terminalCtx) × (Player → ℝ)) :=
+  (game.settlement state).map fun payoffs =>
+    (sourceReadout setup timeouts leaks state, payoffs)
+
+/-- A player's expected audited utility at a physical protocol state. -/
+def payoff (who : Player) (state : (app).ProtocolState) : ℝ :=
+  TerminalAudit.utility
+    (exclusionBase setup timeouts parameter utility excludedPayoff leaks)
+    (app).stateTraffic ((countAudit timeouts) leaks game.evidenceService.sample)
+    game.deposit state who
+
+end ClientGame
 
 /-- The checked source, service and enforcement obligations of compilation.
 The source assessment is supplied separately, so one specification serves
@@ -93,29 +132,10 @@ variable {setup timeouts leaks bounds horizon scheduler parameter utility exclud
 variable (spec : ClientSpec setup timeouts leaks bounds horizon scheduler
   parameter utility excludedPayoff)
 
-namespace ClientSpec
-
-/-- The distribution of base utilities after the terminal count-audit deduction. -/
-def settlement : (app).ProtocolState → PMF (Player → ℝ) :=
-  TerminalAudit.settlement
-    (exclusionBase setup timeouts parameter utility excludedPayoff leaks)
-    (app).stateTraffic ((countAudit timeouts) leaks spec.evidenceService.sample) spec.deposit
-
-/-- The complete source configuration, including default history, jointly with
-the settled-payoff vector of a physical state. -/
-def observation (state : (app).ProtocolState) :
-    PMF (Option (Config Player L setup.program.terminalCtx) × (Player → ℝ)) :=
-  (spec.settlement state).map fun payoffs =>
-    (sourceReadout setup timeouts leaks state, payoffs)
-
-/-- A player's expected audited utility at a physical protocol state. -/
-def payoff (who : Player) (state : (app).ProtocolState) : ℝ :=
-  TerminalAudit.utility
-    (exclusionBase setup timeouts parameter utility excludedPayoff leaks)
-    (app).stateTraffic ((countAudit timeouts) leaks spec.evidenceService.sample)
-    spec.deposit state who
-
-end ClientSpec
+/-- The ledger game certified by the specification. -/
+def ClientSpec.game :
+    ClientGame setup timeouts leaks bounds horizon scheduler parameter utility excludedPayoff :=
+  ⟨spec.evidenceService, spec.deposit⟩
 
 variable (setup timeouts leaks bounds horizon scheduler)
 
@@ -157,6 +177,8 @@ histories retain their complete normalized terminal-history/payoff law without
 charges. Clean intended boundaries also retain source readout, ordinary payoff
 and freedom from public defaults and failed reveals. -/
 def ClientContinuationCorrectness
+    (game : ClientGame setup timeouts leaks bounds horizon scheduler
+      parameter utility excludedPayoff)
     (intended : setup.intendedModel.BehavioralAssessment)
     (assessment : (model).BehavioralAssessment)
     (refinement : ClientAssessmentRefinement setup timeouts leaks bounds horizon scheduler
@@ -168,9 +190,9 @@ def ClientContinuationCorrectness
       (bounds.onePacketRestriction timeouts leaks Initial horizon scheduler).history nativeStart →
     (∀ final ∈ ((raw).runFrom Initial horizon scheduler assessment.strategy rawStart).support,
       ∀ who, TerminalAudit.charge (app).stateTraffic
-        ((countAudit timeouts) leaks spec.evidenceService.sample) final.state who = 0) ∧
+        ((countAudit timeouts) leaks game.evidenceService.sample) final.state who = 0) ∧
     ((raw).runFrom Initial horizon scheduler assessment.strategy rawStart).bind (fun final =>
-      (spec.settlement final.state).map fun payoffs =>
+      (game.settlement final.state).map fun payoffs =>
         (((reactiveNormalization timeouts) leaks).history (raw)
           (bounds.rawMenu_recall timeouts leaks) Initial horizon scheduler final, payoffs)) =
       ((one).runFrom Initial horizon scheduler refinement.native.strategy nativeStart).map
@@ -189,7 +211,7 @@ def ClientContinuationCorrectness
           control.execution.application.config.defaulted = ∅ ∧
           ∀ who, failedReveals setup.program who (publicOutcome setup.program terminal) = 0) ∧
       ((raw).runFrom Initial horizon scheduler assessment.strategy rawStart).bind
-          (fun final => spec.observation final.state) =
+          (fun final => game.observation final.state) =
         (setup.continuationDistribution (setup.intendedOpeningProfile intended.strategy)
           (some point)).map
           (fun terminal => (some terminal, utility (setup.parameterOutcome parameter terminal)))
@@ -209,15 +231,15 @@ structure ClientCompilation (intended : setup.intendedModel.BehavioralAssessment
   equilibrium : assessment.IsSequentialEquilibrium
     ((raw).decisionInformationAntichain Initial horizon scheduler)
     ((raw).bounded Initial horizon scheduler).wellFoundedHistories
-    (fun who final => spec.payoff who final.state)
-  continuation : ClientContinuationCorrectness spec intended assessment refinement
+    (fun who final => spec.game.payoff who final.state)
+  continuation : ClientContinuationCorrectness spec.game intended assessment refinement
   noDefaults : ∀ final ∈ ((raw).run Initial horizon scheduler assessment.strategy).support,
     ∀ control, final.state = some control → control.execution.application.config.defaulted = ∅
   noCharges : ∀ final ∈ ((raw).run Initial horizon scheduler assessment.strategy).support,
     ∀ who, TerminalAudit.charge (app).stateTraffic
       ((countAudit timeouts) leaks spec.evidenceService.sample) final.state who = 0
   outcomeDistribution_eq : ((raw).run Initial horizon scheduler assessment.strategy).bind
-      (fun final => spec.observation final.state) =
+      (fun final => spec.game.observation final.state) =
     (setup.intendedModel.runBehavioral intended.strategy
       (instructionCount setup.program + 1)).map
       (intendedReadoutExclusion setup parameter utility excludedPayoff)

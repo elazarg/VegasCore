@@ -64,9 +64,9 @@ theorem sequentialEquilibrium_preserved (intended : setup.intendedModel.Behavior
     ∃ A : (ledger).BehavioralAssessment,
       A.IsSequentialEquilibrium ((raw).decisionInformationAntichain initial horizon scheduler)
         ((raw).bounded initial horizon scheduler).wellFoundedHistories
-        (fun who h => (specification false).payoff who h.state) ∧
+        (fun who h => (specification false).game.payoff who h.state) ∧
       (((raw).run initial horizon scheduler A.strategy).bind fun h =>
-        (specification false).observation h.state) =
+        (specification false).game.observation h.state) =
         (setup.intendedModel.runBehavioral intended.strategy (instructionCount program + 1)).map
           (intendedReadoutExclusion setup (fun _ => ()) utility (fun _ => 0)) := by
   exact ⟨_, Setup.compileComponent_sequentialEquilibrium (setup := setup) (timeouts := timeouts)

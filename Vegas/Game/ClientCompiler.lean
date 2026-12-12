@@ -135,10 +135,10 @@ theorem clients_sequentiallyRational (who : Player) (site : (model).InformationS
     (covered : (raw).Admissible Initial horizon scheduler who alternative) :
     expect ((compiled.assessment.belief who site).bind fun history =>
       (app).finish Initial horizon scheduler (Function.update compiled.clients who alternative)
-        history.1.state) (spec.payoff who) ≤
+        history.1.state) (spec.game.payoff who) ≤
       expect ((compiled.assessment.belief who site).bind fun history =>
         (app).finish Initial horizon scheduler compiled.clients history.1.state)
-        (spec.payoff who) := by
+        (spec.game.payoff who) := by
   let := spec.finiteNature
   have rational := (compiled.assessment.isSequentiallyRational_iff_truncated_of_bounded
     ((raw).bounded Initial horizon scheduler).wellFoundedHistories
@@ -147,7 +147,7 @@ theorem clients_sequentiallyRational (who : Player) (site : (model).InformationS
     compiled.clients compiled.clients_admissible
     (fun history other =>
       congrFun (compiled.clients_strategy other) ((model).infoOf other history.trace))
-    spec.payoff rational who site alternative covered
+    spec.game.payoff rational who site alternative covered
 
 /-- With no pending delivery, ledger clients are rational against every
 menu-admissible physical continuation under the same assessment beliefs. -/
@@ -157,10 +157,10 @@ theorem ledgerClients_sequentiallyRational (unobserved : leaks.DeliversNothing)
     expect ((compiled.assessment.belief who site).bind fun history =>
       (app).finish Initial horizon scheduler
         (Function.update compiled.ledgerClients who alternative) history.1.state)
-        (spec.payoff who) ≤
+        (spec.game.payoff who) ≤
       expect ((compiled.assessment.belief who site).bind fun history =>
         (app).finish Initial horizon scheduler compiled.ledgerClients history.1.state)
-        (spec.payoff who) := by
+        (spec.game.payoff who) := by
   let := spec.finiteNature
   have rational := (compiled.assessment.isSequentiallyRational_iff_truncated_of_bounded
     ((raw).bounded Initial horizon scheduler).wellFoundedHistories
@@ -170,7 +170,7 @@ theorem ledgerClients_sequentiallyRational (unobserved : leaks.DeliversNothing)
     ((raw).ledgerProfile_admissible Initial horizon scheduler unobserved
       compiled.assessment.strategy)
     (fun history other => compiled.ledgerClients_strategy_at_history unobserved history other)
-    spec.payoff rational who site alternative covered
+    spec.game.payoff rational who site alternative covered
 
 /-- Complete physical-state correctness, before applying any outcome reader. -/
 theorem clients_stateDistribution :
@@ -181,11 +181,12 @@ theorem clients_stateDistribution :
 
 /-- Correctness of the physical clients, including joint typed readout and settled payoff. -/
 theorem clients_outcomeDistribution :
-    ((app).finish Initial horizon scheduler compiled.clients none).bind (spec.observation) =
+    ((app).finish Initial horizon scheduler compiled.clients none).bind (spec.game.observation) =
     (setup.intendedModel.runBehavioral intended.strategy
       (instructionCount setup.program + 1)).map
       (intendedReadoutExclusion setup parameter utility excludedPayoff) := by
-  have same := congrArg (fun law => law.bind (spec.observation)) compiled.clients_stateDistribution
+  have same := congrArg (fun law => law.bind spec.game.observation)
+    compiled.clients_stateDistribution
   rw [PMF.bind_map] at same
   exact same.symm.trans compiled.outcomeDistribution_eq
 
@@ -240,7 +241,8 @@ theorem ledgerClients_finish_eq_clients (unobserved : leaks.DeliversNothing) :
 /-- Ledger clients preserve the complete source configuration and settled payoff law. -/
 theorem ledgerClients_outcomeDistribution
     (unobserved : leaks.DeliversNothing) :
-    ((app).finish Initial horizon scheduler compiled.ledgerClients none).bind (spec.observation) =
+    ((app).finish Initial horizon scheduler compiled.ledgerClients none).bind
+      spec.game.observation =
     (setup.intendedModel.runBehavioral intended.strategy
       (instructionCount setup.program + 1)).map
       (intendedReadoutExclusion setup parameter utility excludedPayoff) := by
@@ -283,10 +285,10 @@ theorem compile_correct (intended : setup.intendedModel.BehavioralAssessment)
     compiled.assessment.IsSequentialEquilibrium
       ((raw).decisionInformationAntichain Initial horizon scheduler)
       ((raw).bounded Initial horizon scheduler).wellFoundedHistories
-      (fun who final => spec.payoff who final.state) ∧
+      (fun who final => spec.game.payoff who final.state) ∧
     (∀ who, (raw).restrictPolicy Initial horizon scheduler who (compiled.clients who) =
       compiled.assessment.strategy who) ∧
-    ((app).finish Initial horizon scheduler compiled.clients none).bind (spec.observation) =
+    ((app).finish Initial horizon scheduler compiled.clients none).bind (spec.game.observation) =
       (setup.intendedModel.runBehavioral intended.strategy
         (instructionCount setup.program + 1)).map
         (intendedReadoutExclusion setup parameter utility excludedPayoff) := by
@@ -305,13 +307,14 @@ theorem compile_ledger_correct (intended : setup.intendedModel.BehavioralAssessm
     compiled.assessment.IsSequentialEquilibrium
       ((raw).decisionInformationAntichain Initial horizon scheduler)
       ((raw).bounded Initial horizon scheduler).wellFoundedHistories
-      (fun who final => spec.payoff who final.state) ∧
+      (fun who final => spec.game.payoff who final.state) ∧
     (∀ who, ReactiveApplication.Policy.IgnoresLeakedFields (app) (compiled.ledgerClients who)) ∧
     (∀ (history : ((raw).protocol Initial horizon scheduler).History) who,
       (raw).restrictPolicy Initial horizon scheduler who (compiled.ledgerClients who)
         ((model).infoOf who history.trace) =
       compiled.assessment.strategy who ((model).infoOf who history.trace)) ∧
-    ((app).finish Initial horizon scheduler compiled.ledgerClients none).bind (spec.observation) =
+    ((app).finish Initial horizon scheduler compiled.ledgerClients none).bind
+      spec.game.observation =
       (setup.intendedModel.runBehavioral intended.strategy
         (instructionCount setup.program + 1)).map
         (intendedReadoutExclusion setup parameter utility excludedPayoff) := by

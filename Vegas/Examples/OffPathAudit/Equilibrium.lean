@@ -76,9 +76,9 @@ theorem marked_best_response
       (fun _ => ()) (fun _ _ => 0) (fun _ => 0)}
     (compiled : ClientCompilation spec assessment) (i : Player) (b : Bool) :
     expect (app.finish (initialDistribution setup) horizon builder
-      (Function.update compiled.clients i (fixedBit i b)) markedControl) (spec.payoff i) ≤
+      (Function.update compiled.clients i (fixedBit i b)) markedControl) (spec.game.payoff i) ≤
     expect (app.finish (initialDistribution setup) horizon builder compiled.clients markedControl)
-      (spec.payoff i) := by
+      (spec.game.payoff i) := by
   obtain ⟨site, law⟩ := posterior_control compiled.assessment compiled.equilibrium.2 i
   change _ = cutLaw compiled.clients i at law
   have best := compiled.clients_sequentiallyRational i site (fixedBit i b)

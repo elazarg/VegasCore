@@ -107,7 +107,7 @@ theorem clients_outcomeDistribution (intended : setup.intendedModel.BehavioralAs
     (app.finish (Vegas.initialDistribution setup) horizon scheduler
         (Setup.signalClients (setup := setup) (timeouts := timeouts) (leaks := leaks) ledgerBit
           (fun key => (compiled intended equilibrium key).clients))
-        none).bind (specification false).observation =
+        none).bind (specification false).game.observation =
       (setup.intendedModel.runBehavioral intended.strategy (instructionCount program + 1)).map
         (intendedReadoutExclusion setup (fun _ => ()) utility (fun _ => 0)) :=
   Setup.compileComponent_outcomeDistribution (setup := setup) (bounds := bounds)
@@ -115,7 +115,7 @@ theorem clients_outcomeDistribution (intended : setup.intendedModel.BehavioralAs
     (leaks := leaks) (scheduler := scheduler) (horizon := horizon) (parameter := fun _ => ())
     (utility := utility) (exit := fun _ => 0) signal signal_supported informationFiber_component
     specification intended equilibrium ledgerBit ledgerBit_observe wellFormed
-    (specification false).observation (fun key => Setup.conditionInitial_observation_eq
+    (specification false).game.observation (fun key => Setup.conditionInitial_observation_eq
       (setup := setup) (signal := signal) (specification key) (specification false) rfl rfl)
 
 end Vegas.Examples.CorrelatedInitialBits.Service

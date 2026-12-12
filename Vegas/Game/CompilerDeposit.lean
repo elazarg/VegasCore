@@ -63,9 +63,9 @@ theorem ClientCompilation.typedReadout_eq {intended : setup.intendedModel.Behavi
       (setup.intendedModel.runBehavioral intended.strategy (instructionCount setup.program + 1)).map
         (fun h => setup.protocolReadout h.state) := by
   have projection := congrArg (PMF.map Prod.fst) compiled.outcomeDistribution_eq
-  simp only [PMF.map_bind, ClientSpec.observation, PMF.map_comp, Function.comp_def] at projection
+  simp only [PMF.map_bind, ClientGame.observation, PMF.map_comp, Function.comp_def] at projection
   have fixed (s : (app).ProtocolState) :
-      (spec.settlement s).map (fun _ => sourceReadout setup timeouts leaks s) =
+      (spec.game.settlement s).map (fun _ => sourceReadout setup timeouts leaks s) =
         PMF.pure (sourceReadout setup timeouts leaks s) := PMF.map_const ..
   simp only [fixed] at projection
   exact projection
@@ -98,7 +98,7 @@ theorem ClientCompilation.deviation_gain_le_expected_charge
   let memory := (raw).decisionRecall Initial horizon scheduler
   let bound := (raw).bounded Initial horizon scheduler
   let payoff := fun (h : ((raw).protocol Initial horizon scheduler).History) i =>
-    spec.payoff i h.state
+    spec.game.payoff i h.state
   let a := compiled.assessment
   have trunc := (a.isSequentialEquilibrium_iff_truncated_of_bounded (model)
     memory.decisionInformationAntichain bound.wellFoundedHistories bound

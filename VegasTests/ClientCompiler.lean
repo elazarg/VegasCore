@@ -70,7 +70,7 @@ example (intended : Vegas.Examples.OddsEvens.setup.intendedModel.BehavioralAsses
     (equilibrium : Vegas.Examples.OddsEvens.setup.IntendedSequentialEquilibrium
       (fun _ => ()) Vegas.Examples.OddsEvens.sourceUtility intended) :
     (app.finish initial horizon scheduler (compiled intended equilibrium).ledgerClients none).bind
-      (specification.observation) =
+      (specification.game.observation) =
     (Vegas.Examples.OddsEvens.setup.intendedModel.runBehavioral intended.strategy
       (instructionCount Vegas.Examples.OddsEvens.setup.program + 1)).map
       (Vegas.intendedReadoutExclusion Vegas.Examples.OddsEvens.setup (fun _ => ())
@@ -81,7 +81,7 @@ def fairCompilation := compiled Vegas.Examples.OddsEvens.uniformAssessment
   Vegas.Examples.OddsEvens.uniformAssessment_equilibrium
 
 example : (app.finish initial horizon scheduler fairCompilation.ledgerClients none).bind
-    (specification.observation) =
+    (specification.game.observation) =
       Vegas.Examples.OddsEvens.uniformJointDistribution := by
   exact (fairCompilation.ledgerClients_outcomeDistribution (by intro _ _; rfl)).trans
     Vegas.Examples.OddsEvens.uniform_source_joint_distribution

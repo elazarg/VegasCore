@@ -95,9 +95,9 @@ theorem intended_raw_programPayments_preserved
       source.map (fun final => setup.protocolReadout final.state) := by
     have projected := congrArg (PMF.map Prod.fst) compiled.outcomeDistribution_eq
     have constant (final : ((raw).protocol Initial horizon scheduler).History) :
-        (spec.settlement final.state).map (fun _ => read final.state) =
+        (spec.game.settlement final.state).map (fun _ => read final.state) =
           PMF.pure (read final.state) := PMF.map_const _ _
-    simp only [ClientSpec.observation, PMF.map_bind, PMF.map_comp, Function.comp_def,
+    simp only [ClientGame.observation, PMF.map_bind, PMF.map_comp, Function.comp_def,
       intendedReadoutExclusion] at projected
     simp_rw [constant] at projected
     exact projected

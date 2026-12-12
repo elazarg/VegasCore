@@ -99,12 +99,12 @@ theorem intended_equilibrium_preserved
     let observe := app.stateTraffic
     let audit := countAudit rt leaks
       evidenceService.sample
-    let settle := specification.settlement
+    let settle := specification.game.settlement
     ∃ target : (raw.information initial steps serviceScheduler).BehavioralAssessment,
       target.IsSequentialEquilibrium
         (raw.decisionInformationAntichain initial steps serviceScheduler)
         (raw.bounded initial steps serviceScheduler).wellFoundedHistories
-        (fun who final => specification.payoff who final.state) ∧
+        (fun who final => specification.game.payoff who final.state) ∧
       (∀ final ∈ (raw.run initial steps serviceScheduler target.strategy).support,
         ∀ control, final.state = some control →
           control.execution.application.config.defaulted = ∅) ∧
@@ -137,12 +137,12 @@ theorem fair_equilibrium_exists :
     let observe := app.stateTraffic
     let audit := countAudit rt leaks
       evidenceService.sample
-    let settle := specification.settlement
+    let settle := specification.game.settlement
     ∃ target : (raw.information initial steps serviceScheduler).BehavioralAssessment,
       target.IsSequentialEquilibrium
         (raw.decisionInformationAntichain initial steps serviceScheduler)
         (raw.bounded initial steps serviceScheduler).wellFoundedHistories
-        (fun who final => specification.payoff who final.state) ∧
+        (fun who final => specification.game.payoff who final.state) ∧
       (∀ final ∈ (raw.run initial steps serviceScheduler target.strategy).support,
         ∀ control, final.state = some control →
           control.execution.application.config.defaulted = ∅) ∧

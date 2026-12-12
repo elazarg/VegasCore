@@ -227,7 +227,7 @@ def jointDistribution :
 def rawJointDistribution :
     PMF (Option (Config Player simpleExpr program.terminalCtx) × (Player → ℝ)) :=
   (raw.run initialDistribution horizon scheduler compilation.assessment.strategy).bind
-    (fun final => specification.observation final.state)
+    (fun final => specification.game.observation final.state)
 
 private theorem intended_jointDistribution (prior : PMF (Player → Bid)) :
     (((setup prior).intendedModel.runBehavioral (truthfulAssessment prior).strategy
@@ -258,7 +258,7 @@ theorem truthful_single_opportunity (prior : PMF (Player → Bid)) (rt : EventTi
       (.singleOpportunity (by decide) once)
     ∃ compiled : ClientCompilation spec (truthfulAssessment prior),
       (((bounds.rawMenu rt leaks).run (Vegas.initialDistribution (setup prior)) steps builder
-        compiled.assessment.strategy).bind (fun final => spec.observation final.state)) =
+        compiled.assessment.strategy).bind (fun final => spec.game.observation final.state)) =
           prior.map (fun types => (some (finalConfig types (types .alice) (types .bob)),
             surplus types (types .alice) (types .bob))) := by
   dsimp only
@@ -272,7 +272,7 @@ private theorem raw_jointDistribution : rawJointDistribution = jointDistribution
 
 private theorem physical_jointDistribution :
     ((app.finish initialDistribution horizon scheduler compilation.clients none).bind
-      specification.observation) = jointDistribution :=
+      specification.game.observation) = jointDistribution :=
   compilation.clients_outcomeDistribution.trans (intended_jointDistribution uniformPrior)
 
 private theorem raw_readout_distribution :
@@ -282,10 +282,10 @@ private theorem raw_readout_distribution :
       (instructionCount program + 1)).map (fun final => game.protocolReadout final.state) := by
   have projected := congrArg (PMF.map Prod.fst) compilation.outcomeDistribution_eq
   have constant (final : (raw.protocol initialDistribution horizon scheduler).History) :
-      (specification.settlement final.state).map
+      (specification.game.settlement final.state).map
         (fun _ => sourceReadout game timeouts leaks final.state) =
       PMF.pure (sourceReadout game timeouts leaks final.state) := PMF.map_const _ _
-  simp only [ClientSpec.observation, PMF.map_bind, PMF.map_comp, Function.comp_def,
+  simp only [ClientGame.observation, PMF.map_bind, PMF.map_comp, Function.comp_def,
     intendedReadoutExclusion] at projected
   simp_rw [constant] at projected
   exact projected
@@ -366,7 +366,7 @@ theorem native_equilibrium :
     compilation.assessment.IsSequentialEquilibrium
       (raw.decisionInformationAntichain initialDistribution horizon scheduler)
       (raw.bounded initialDistribution horizon scheduler).wellFoundedHistories
-      (fun who final => specification.payoff who final.state) ∧
+      (fun who final => specification.game.payoff who final.state) ∧
     (∀ who, raw.restrictPolicy initialDistribution horizon scheduler who (compilation.clients who) =
       compilation.assessment.strategy who) ∧
     (∀ final ∈ (raw.run initialDistribution horizon scheduler
@@ -388,10 +388,10 @@ theorem native_equilibrium :
           ((countAudit timeouts) leaks evidenceService.sample) state who = 0) ∧
     rawJointDistribution = jointDistribution ∧
     ((app.finish initialDistribution horizon scheduler compilation.clients none).bind
-      specification.observation) = jointDistribution ∧
+      specification.game.observation) = jointDistribution ∧
     ∀ who, expect rawJointDistribution (fun realized => realized.2 who) = 8 / 7 ∧
       expect ((app.finish initialDistribution horizon scheduler compilation.clients none).bind
-        specification.observation) (fun realized => realized.2 who) = 8 / 7 := by
+        specification.game.observation) (fun realized => realized.2 who) = 8 / 7 := by
   refine ⟨⟨compilation.refinement⟩, compilation.equilibrium, compilation.clients_strategy,
     raw_clean, physical_clean, raw_jointDistribution, physical_jointDistribution, ?_⟩
   intro who

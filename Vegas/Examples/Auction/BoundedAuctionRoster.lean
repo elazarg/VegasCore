@@ -77,7 +77,7 @@ theorem native_equilibrium (prior : PMF (Player → Bid)) :
     ∃ compiled : ClientCompilation (specification prior) (truthfulAssessment prior),
       ((bounds.rawMenu rt leaks).run (Vegas.initialDistribution (setup prior)) steps builder
         compiled.assessment.strategy).bind (fun final =>
-          (specification prior).observation final.state) =
+          (specification prior).game.observation final.state) =
           prior.map (fun types => (some (finalConfig types (types .alice) (types .bob)),
             surplus types (types .alice) (types .bob))) :=
   truthful_single_opportunity prior rt steps builder (finiteNature prior) _ _ (contract prior)

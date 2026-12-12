@@ -206,7 +206,7 @@ theorem intended_raw_sequentialEquilibrium_initialExit
     refine ⟨exit (parameter draw) who, ?_⟩
     intro profile final supported
     obtain ⟨result, read, original⟩ := retained profile final supported
-    dsimp only [base, audit, TerminalAudit.utility, ClientSpec.payoff]
+    dsimp only [base, audit, TerminalAudit.utility, ClientGame.payoff, ClientSpec.game]
     rw [initialExitBase_eq_add parameter utility exit, read]
     simp only [Option.elim_some, Setup.parameterOutcome, original]
     ring
@@ -219,8 +219,8 @@ theorem intended_raw_sequentialEquilibrium_initialExit
     refine Eq.trans ?_ (joint.trans ?_)
     · congr 1
       funext final
-      simp only [ClientSpec.observation, ClientSpec.settlement, TerminalAudit.settlement,
-        PMF.map_comp, Function.comp_def, restore, base, audit]
+      simp only [ClientGame.observation, ClientGame.settlement, ClientSpec.game,
+        TerminalAudit.settlement, PMF.map_comp, Function.comp_def, restore, base, audit]
       apply congrArg (fun f => PMF.map f _)
       funext verdict
       refine Prod.ext ?_ ?_

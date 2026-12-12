@@ -116,7 +116,7 @@ def ClientCompilation.ofFiniteReadout [Fintype (RP).History]
       ((one).bounded Initial horizon scheduler).wellFoundedHistories (fun i h => base h.state i))
     (rawSE : target.IsSequentialEquilibrium ((raw).decisionInformationAntichain Initial horizon
       scheduler) ((raw).bounded Initial horizon scheduler).wellFoundedHistories
-      (fun i h => spec.payoff i h.state))
+      (fun i h => spec.game.payoff i h.state))
     (mass : (RP).History → ℝ)
     (represented : ∀ h, mass h = (((raw).run Initial horizon scheduler target.strategy) h).toReal)
     (clean : ∀ h, 0 < mass h →
@@ -140,13 +140,13 @@ def ClientCompilation.ofFiniteReadout [Fintype (RP).History]
   refine ⟨target, refn, nativeSE, rawSE, refn.continuation_correct spec,
     fun h hit => (clean h (positive hit)).1, fun h hit => (clean h (positive hit)).2, ?_⟩
   let read := fun h : (RP).History => (sourceReadout setup timeouts leaks h.state, base h.state)
-  have push : law.bind (fun h => spec.observation h.state) = law.map read := by
+  have push : law.bind (fun h => spec.game.observation h.state) = law.map read := by
     rw [← PMF.bind_pure_comp]
     apply bind_congr_on_support
     intro h hit
-    have settled : spec.settlement h.state = PMF.pure (base h.state) :=
+    have settled : spec.game.settlement h.state = PMF.pure (base h.state) :=
       TerminalAudit.settlement_clean _ _ _ _ _ (clean h (positive hit)).2
-    rw [ClientSpec.observation, settled, PMF.pure_map]
+    rw [ClientGame.observation, settled, PMF.pure_map]
     rfl
   apply push.trans
   apply (map_eq_iff_fiberWeight ..).mpr

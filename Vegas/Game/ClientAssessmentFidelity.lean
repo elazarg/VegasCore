@@ -116,7 +116,7 @@ theorem clients_continuation_at_sourceBoundary
     (decoded : sourceServicePrefix? setup rank anchor.application.config = some point)
     (pointIntended : ProtocolState.Intended setup.program point) :
     ((app).finish Initial horizon scheduler compiled.clients rawStart.state).bind
-        spec.observation =
+        spec.game.observation =
       (setup.continuationDistribution (setup.intendedOpeningProfile intended.strategy)
         (some point)).map
         (fun terminal => (some terminal, utility (setup.parameterOutcome parameter terminal))) ∧

@@ -70,7 +70,7 @@ open OddsEvensService
 /-- Law observable from any physical client profile on the fixed ledger. -/
 def ledgerBitLaw (players : Player → app.Policy) : PMF Bool :=
   (app.finish initial horizon scheduler players none).bind fun state =>
-    (specification.observation state).map fun out => publishedBit out.1
+    (specification.game.observation state).map fun out => publishedBit out.1
 
 theorem ledgerBitLaw_clients {a : setup.intendedModel.BehavioralAssessment}
     (compiled : ClientCompilation specification a) :
@@ -105,11 +105,11 @@ theorem ledgerBitLaw_finiteRational {players : Player → app.Policy}
     (players := players) (FiniteRational.map (FiniteRational.pure _) _)
     (fun _ _ => FiniteRational.pure _) ?_ (fun _ _ => FiniteRational.pure _) responses none
   · have read (state : app.ProtocolState) :
-        (specification.observation state).map (fun out => publishedBit out.1) =
+        (specification.game.observation state).map (fun out => publishedBit out.1) =
         PMF.pure (publishedBit (sourceReadout setup OddsEvensService.timeouts leaks state)) := by
-      unfold ClientSpec.observation
+      unfold ClientGame.observation
       rw [PMF.map_comp]
-      exact PMF.map_const (specification.settlement state)
+      exact PMF.map_const (specification.game.settlement state)
         (publishedBit (sourceReadout setup OddsEvensService.timeouts leaks state))
     exact run.bind fun s _ => read s ▸ FiniteRational.pure _
   · intro state cmd

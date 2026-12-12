@@ -53,7 +53,7 @@ theorem compileComponent_outcomeDistribution
     (formed : setup.WellFormed)
     (observation : (app).ProtocolState →
       PMF (Option (Config Player L setup.program.terminalCtx) × (Player → ℝ)))
-    (same : ∀ key, (spec key).observation = observation) :
+    (same : ∀ key, (spec key).game.observation = observation) :
     ((app).finish (Vegas.initialDistribution setup) horizon scheduler (signalClients read fun key =>
       (compileComponent signal supported inside spec intended equilibrium key).clients) none).bind
         observation =

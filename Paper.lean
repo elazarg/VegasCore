@@ -1589,10 +1589,10 @@ theorem Vegas.Paper.compile_correct :
     compiled.assessment.IsSequentialEquilibrium
       ((raw).decisionInformationAntichain Initial horizon scheduler)
       ((raw).bounded Initial horizon scheduler).wellFoundedHistories
-      (fun who final => spec.payoff who final.state) ∧
+      (fun who final => spec.game.payoff who final.state) ∧
     (∀ who, (raw).restrictPolicy Initial horizon scheduler who (compiled.clients who) =
       compiled.assessment.strategy who) ∧
-    ((app).finish Initial horizon scheduler compiled.clients none).bind spec.observation =
+    ((app).finish Initial horizon scheduler compiled.clients none).bind spec.game.observation =
       (setup.intendedModel.runBehavioral intended.strategy sourceFuel).map
         (intendedReadoutExclusion setup parameter utility excludedPayoff) := by
   exact spec.compile_correct intended equilibrium
@@ -1687,7 +1687,8 @@ theorem Vegas.Paper.clients_continuation
     (point : ProtocolState setup.program)
     (decoded : sourceServicePrefix? setup rank anchor.application.config = some point)
     (valid : ProtocolState.Intended setup.program point) :
-    ((app).finish Initial horizon scheduler compiled.clients rawStart.state).bind spec.observation =
+    ((app).finish Initial horizon scheduler compiled.clients rawStart.state).bind
+      spec.game.observation =
       (setup.continuationDistribution (setup.intendedOpeningProfile intended.strategy)
         (some point)).map
         (fun terminal => (some terminal, utility (setup.parameterOutcome parameter terminal))) ∧
@@ -1713,10 +1714,10 @@ theorem Vegas.Paper.clients_sequentiallyRational
     (covered : (raw).Admissible Initial horizon scheduler who alternative) :
     expect ((compiled.assessment.belief who site).bind fun history =>
       (app).finish Initial horizon scheduler (Function.update compiled.clients who alternative)
-        history.1.state) (spec.payoff who) ≤
+        history.1.state) (spec.game.payoff who) ≤
     expect ((compiled.assessment.belief who site).bind fun history =>
       (app).finish Initial horizon scheduler compiled.clients history.1.state)
-        (spec.payoff who) := by
+        (spec.game.payoff who) := by
   exact compiled.clients_sequentiallyRational who site alternative covered
 
 /-- info: 'Vegas.Paper.clients_sequentiallyRational' depends on axioms:
@@ -1732,10 +1733,10 @@ theorem Vegas.Paper.ledgerClients_sequentiallyRational
     expect ((compiled.assessment.belief who site).bind fun history =>
       (app).finish Initial horizon scheduler
         (Function.update compiled.ledgerClients who alternative) history.1.state)
-        (spec.payoff who) ≤
+        (spec.game.payoff who) ≤
     expect ((compiled.assessment.belief who site).bind fun history =>
       (app).finish Initial horizon scheduler compiled.ledgerClients history.1.state)
-        (spec.payoff who) := by
+        (spec.game.payoff who) := by
   exact compiled.ledgerClients_sequentiallyRational unobserved who site alternative covered
 
 /-- info: 'Vegas.Paper.ledgerClients_sequentiallyRational' depends on axioms:
@@ -1895,9 +1896,9 @@ theorem Vegas.Paper.sharedSignal_sequentialEquilibrium_preserved
     (sharedAssessment).IsSequentialEquilibrium
       ((raw).decisionInformationAntichain fullInitial horizon scheduler)
       ((raw).bounded fullInitial horizon scheduler).wellFoundedHistories
-      (fun who h => (spec baseKey).payoff who h.state) ∧
+      (fun who h => (spec baseKey).game.payoff who h.state) ∧
     (((raw).run fullInitial horizon scheduler (sharedAssessment).strategy).bind fun h =>
-      (spec baseKey).observation h.state) =
+      (spec baseKey).game.observation h.state) =
       (setup.intendedModel.runBehavioral intended.strategy
         (instructionCount setup.program + 1)).map
         (intendedReadoutExclusion setup parameter utility exit) ∧
@@ -1957,7 +1958,7 @@ theorem Vegas.Paper.sharedSignal_continuation
     let clients := (raw).decodeProfile fullInitial horizon scheduler (sharedAssessment).strategy
     let continuation := (application setup timeouts leaks).finish fullInitial horizon scheduler
       clients rawStart.state
-    continuation.bind (spec baseKey).observation =
+    continuation.bind (spec baseKey).game.observation =
       (setup.continuationDistribution (setup.intendedOpeningProfile intended.strategy)
         (some point)).map
         (fun terminal => (some terminal, utility (setup.parameterOutcome parameter terminal))) ∧
@@ -2114,7 +2115,7 @@ def Vegas.Paper.fairLedgerRun (profile : Profile (fairModel).behavioralSignature
 /-- The concrete fair game's joint source-configuration and audited payoff law. -/
 def Vegas.Paper.fairLedgerJointDistribution (profile : Profile (fairModel).behavioralSignature) :=
   (Vegas.Paper.fairLedgerRun profile).bind fun final =>
-      ((fairSpec).settlement final.state).map fun payoffs =>
+      ((fairSpec).game.settlement final.state).map fun payoffs =>
         (sourceReadout OddsEvens.setup OddsEvensService.timeouts
           OddsEvensService.leaks final.state, payoffs)
 
@@ -2126,7 +2127,7 @@ theorem Vegas.Paper.fair_equilibrium_exists :
           OddsEvensService.horizon OddsEvensService.scheduler)
         ((fairMenu).bounded OddsEvensService.initial OddsEvensService.horizon
           OddsEvensService.scheduler).wellFoundedHistories
-        (fun who final => (fairSpec).payoff who final.state) ∧
+        (fun who final => (fairSpec).game.payoff who final.state) ∧
       (∀ final ∈ (Vegas.Paper.fairLedgerRun target.strategy).support,
         ∀ control, final.state = some control →
           control.execution.application.config.defaulted = ∅) ∧
@@ -2349,7 +2350,7 @@ theorem Vegas.Paper.privateValueAuction_single_opportunity (prior : PMF (auction
       (.singleOpportunity (by decide) once)
     ∃ compiled : ClientCompilation spec (truthfulAssessment prior),
       (((bounds.rawMenu rt leaks).run (Vegas.initialDistribution (setup prior)) steps builder
-        compiled.assessment.strategy).bind (fun final => spec.observation final.state)) =
+        compiled.assessment.strategy).bind (fun final => spec.game.observation final.state)) =
           prior.map (fun types => (some (finalConfig types (types .alice) (types .bob)),
             surplus types (types .alice) (types .bob))) :=
   truthful_single_opportunity prior rt steps builder finiteNature delay bound service timely once
@@ -2369,10 +2370,10 @@ theorem Vegas.Paper.privateValueAuction_native_equilibrium :
       assessment.IsSequentialEquilibrium
         (raw.decisionInformationAntichain auctionInitial horizon scheduler)
         (raw.bounded auctionInitial horizon scheduler).wellFoundedHistories
-        (fun who final => specification.payoff who final.state) ∧
+        (fun who final => specification.game.payoff who final.state) ∧
       (∀ who, raw.restrictPolicy auctionInitial horizon scheduler who (clients who) =
         assessment.strategy who) ∧
-      physical.bind specification.observation = jointDistribution ∧
+      physical.bind specification.game.observation = jointDistribution ∧
       physical.bind specification.programPaymentObservation =
         game.intendedPaymentDistribution (truthfulAssessment uniformPrior) ∧
       ∀ state ∈ physical.support,
@@ -2440,7 +2441,7 @@ theorem Vegas.Paper.privateValueAuction_fixed_builder (prior : PMF (auctionPlaye
     ∃ compiled : ClientCompilation (specification prior) (truthfulAssessment prior),
       ((bounds.rawMenu rt Vegas.Examples.BoundedAuctionService.leaks).run
         (Vegas.initialDistribution (setup prior)) steps builder compiled.assessment.strategy).bind
-          (fun final => (specification prior).observation final.state) =
+          (fun final => (specification prior).game.observation final.state) =
         prior.map (fun types => (some (finalConfig types (types .alice) (types .bob)),
           surplus types (types .alice) (types .bob))) :=
   native_equilibrium prior
@@ -2482,9 +2483,9 @@ theorem Vegas.Paper.correlatedBits_sequentialEquilibrium_preserved
     ∃ A : (ledger).BehavioralAssessment,
       A.IsSequentialEquilibrium ((raw).decisionInformationAntichain initial horizon scheduler)
         ((raw).bounded initial horizon scheduler).wellFoundedHistories
-        (fun who h => (specification false).payoff who h.state) ∧
+        (fun who h => (specification false).game.payoff who h.state) ∧
       (((raw).run initial horizon scheduler A.strategy).bind fun h =>
-        (specification false).observation h.state) =
+        (specification false).game.observation h.state) =
         (setup.intendedModel.runBehavioral intended.strategy (instructionCount program + 1)).map
           (intendedReadoutExclusion setup (fun _ => ()) utility (fun _ => 0)) :=
   sequentialEquilibrium_preserved intended equilibrium

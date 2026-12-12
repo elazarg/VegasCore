@@ -104,18 +104,19 @@ variable {signal parameter utility exit} {first second : Signal}
 including the joint distribution of all realized payoffs. -/
 theorem conditionInitial_observation_eq
     (evidence : spec₁.evidenceService = spec₂.evidenceService)
-    (deposit : spec₁.deposit = spec₂.deposit) : spec₁.observation = spec₂.observation := by
+    (deposit : spec₁.deposit = spec₂.deposit) :
+    spec₁.game.observation = spec₂.game.observation := by
   funext state
-  unfold ClientSpec.observation ClientSpec.settlement
-  simp only [conditionInitial_exclusionBase, evidence, deposit]
+  unfold ClientGame.observation ClientGame.settlement
+  simp only [ClientSpec.game, conditionInitial_exclusionBase, evidence, deposit]
   rfl
 
 /-- With the same audit service and deposits, expected native utilities also agree off path. -/
 theorem conditionInitial_payoff_eq
     (evidence : spec₁.evidenceService = spec₂.evidenceService)
-    (deposit : spec₁.deposit = spec₂.deposit) : spec₁.payoff = spec₂.payoff := by
+    (deposit : spec₁.deposit = spec₂.deposit) : spec₁.game.payoff = spec₂.game.payoff := by
   funext who state
-  unfold ClientSpec.payoff
-  simp only [conditionInitial_exclusionBase, evidence, deposit]
+  unfold ClientGame.payoff
+  simp only [ClientSpec.game, conditionInitial_exclusionBase, evidence, deposit]
 
 end Vegas.SourceProgram.Setup

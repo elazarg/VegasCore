@@ -92,7 +92,7 @@ and the pure score, regardless of the subsequent contents or private response al
 theorem marked_payoff (state : app.ProtocolState) (i : Player)
     (witness : ∃ r ∈ app.stateTraffic state, r.envelope.sender = i ∧
       r.envelope.payload.call = marker i) :
-    auditedSpec.payoff i state =
+    auditedSpec.game.payoff i state =
       (score (trafficBits ((app.stateTraffic state).map
         (countEvidence deadlines leaks (app.stateTraffic state)))) i - 2) / 4 := by
   obtain ⟨r, present, sender, call⟩ := witness

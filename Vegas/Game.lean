@@ -19,6 +19,7 @@ public import Vegas.Game.NashImplementation
 public import Vegas.Game.AsyncServiceRawNash
 public import Vegas.Game.AsyncServiceSpec
 public import Vegas.Game.BindingWindowTransport
+public import Vegas.Game.ClientImplementation
 public import Vegas.Game.CommonInitialSignal
 public import Vegas.Game.ConditionedAssessmentFidelity
 public import Vegas.Game.ConditionedClientCompiler
@@ -35,6 +36,7 @@ public import Vegas.Game.ConditionedSourceReach
 public import Vegas.Game.ConditionedSourceRationality
 public import Vegas.Game.InitialDrawExit
 public import Vegas.Game.SharedSignalInitialExit
+public import Vegas.Game.SharedSignalImplementation
 public import Vegas.Game.ObservedComponentEquilibrium
 public import Vegas.Game.CompiledProfileRealizability
 public import Vegas.Game.CompilerCorrectness

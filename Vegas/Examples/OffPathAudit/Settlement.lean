@@ -156,7 +156,7 @@ theorem marked_readout_law (p : Player → app.Policy) (i : Player)
 /-- The four-ticket settlement pays the affine image of the integer score. -/
 theorem marked_settlement_law (p : Player → app.Policy) (i : Player) :
     (app.finish (initialDistribution setup) horizon builder p markedControl).map
-        (auditedSpec.payoff i) =
+        (auditedSpec.game.payoff i) =
       ((app.runRounds builder p 4 markedRoot).map sentBits).map
         (fun b => ((score b i : ℝ) - 2) / 4) :=
   marked_readout_law p i _ _ (fun state => marked_payoff state i)
@@ -164,7 +164,7 @@ theorem marked_settlement_law (p : Player → app.Policy) (i : Player) :
 open SourceProgram in
 def nativeValue (p : Player → app.Policy) (i : Player) : ℝ :=
   expect (app.finish (initialDistribution setup) horizon builder p markedControl)
-    (auditedSpec.payoff i)
+    (auditedSpec.game.payoff i)
 
 theorem nativeValue_eq (p : Player → app.Policy) (i : Player) :
     nativeValue p i = (continuationScore p i - 2) / 4 := by

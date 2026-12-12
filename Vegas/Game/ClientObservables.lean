@@ -48,7 +48,7 @@ payoff has its intended law; the observation needs no finite-support premise. -/
 theorem clients_postprocessDistribution {Result : Type}
     (read : Option (Config Player L setup.program.terminalCtx) × (Player → ℝ) → PMF Result) :
     ((app).finish Initial horizon scheduler compiled.clients none).bind
-        (fun state => (spec.observation state).bind read) =
+        (fun state => (spec.game.observation state).bind read) =
       (setup.intendedModel.runBehavioral intended.strategy
         (instructionCount setup.program + 1)).bind
         (fun final =>
@@ -60,7 +60,7 @@ theorem clients_postprocessDistribution {Result : Type}
 theorem ledgerClients_postprocessDistribution (unobserved : leaks.DeliversNothing) {Result : Type}
     (read : Option (Config Player L setup.program.terminalCtx) × (Player → ℝ) → PMF Result) :
     ((app).finish Initial horizon scheduler compiled.ledgerClients none).bind
-        (fun state => (spec.observation state).bind read) =
+        (fun state => (spec.game.observation state).bind read) =
       (setup.intendedModel.runBehavioral intended.strategy
         (instructionCount setup.program + 1)).bind
         (fun final =>
@@ -85,7 +85,7 @@ theorem intended_outcomeDistributions_subset (spec : ClientSpec setup timeouts l
       target.IsSequentialEquilibrium
       ((raw).decisionInformationAntichain Initial horizon scheduler)
       ((raw).bounded Initial horizon scheduler).wellFoundedHistories
-      (fun who final => spec.payoff who final.state) ∧
+      (fun who final => spec.game.payoff who final.state) ∧
       (∀ final ∈ ((raw).run Initial horizon scheduler target.strategy).support,
         ∀ control, final.state = some control →
           control.execution.application.config.defaulted = ∅) ∧
@@ -93,7 +93,7 @@ theorem intended_outcomeDistributions_subset (spec : ClientSpec setup timeouts l
         ∀ who, TerminalAudit.charge (app).stateTraffic
           ((countAudit timeouts) leaks spec.evidenceService.sample) final.state who = 0) ∧
       ((raw).run Initial horizon scheduler target.strategy).bind
-        (fun final => spec.observation final.state) = law} := by
+        (fun final => spec.game.observation final.state) = law} := by
   rintro law ⟨intended, equilibrium, rfl⟩
   let compiled := spec.compile intended equilibrium
   exact ⟨compiled.assessment, compiled.equilibrium, compiled.noDefaults,

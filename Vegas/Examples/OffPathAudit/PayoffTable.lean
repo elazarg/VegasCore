@@ -100,7 +100,7 @@ private theorem collected (table : PayoffTable) (actual : List (CountEvidence gr
 private theorem payoff (table : PayoffTable) (i : Player) (state : app.ProtocolState)
     (witness : ∃ r ∈ app.stateTraffic state, r.envelope.sender = i ∧
       r.envelope.payload.call = marker i) :
-    (spec table).payoff i state = (table (trafficBits ((app.stateTraffic state).map
+    (spec table).game.payoff i state = (table (trafficBits ((app.stateTraffic state).map
       (countEvidence deadlines leaks (app.stateTraffic state)))) i).val / 4 - 1 := by
   obtain ⟨r, hit, sender, packet⟩ := witness
   have bad : ((app.stateTraffic state).map (countEvidence deadlines leaks (app.stateTraffic state)))
@@ -127,9 +127,9 @@ theorem pure_comparisons (table : PayoffTable)
     expect (choices (probability compiled.clients)) (fun bits => (table bits i).val) := by
   have value (p : Player → app.Policy) :
       expect (app.finish (initialDistribution setup) horizon builder p markedControl)
-          ((spec table).payoff i) =
+          ((spec table).game.payoff i) =
         (1 / 4) * expect (choices (probability p)) (fun bits => (table bits i).val) - 1 := by
-    have law := marked_readout_law p i ((spec table).payoff i)
+    have law := marked_readout_law p i ((spec table).game.payoff i)
       (fun bits => (table bits i).val / 4 - 1) (payoff table i)
     rw [marked_bits_law] at law
     have eq := congrArg (fun μ : PMF ℝ => expect μ id) law
