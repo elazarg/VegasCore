@@ -3,6 +3,7 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import GameTheoryExtensionsTests.CoalescingEquilibrium
+public import GameTheoryExtensionsTests.CommonCharge
 public import GameTheoryExtensionsTests.ComponentCommunication
 public import GameTheoryExtensionsTests.ComponentCompletion
 public import GameTheoryExtensionsTests.CorrelatedSequentialGap
