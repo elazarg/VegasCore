@@ -347,38 +347,6 @@ theorem Config.erase_complete_of_defaulting (config : graph.Config) (event : gra
   unfold eraseCompletion
   rw [ite_eq_left ⟨owner, owned, member⟩, ite_eq_left ⟨owner, owned, member⟩]
 
-/-- A resolution whose binding failed publishes a failure whatever is disclosed. -/
-theorem Config.step_of_binding_failed (config : graph.Config) (event : graph.EventId)
-    (ready : config.cut.Ready event) {owner : Player} {payload : L.Ty}
-    {binding : FieldRef graph.layout (.binding owner payload)}
-    {checks : List (GuardCheck graph.layout payload)}
-    (outputEq : graph.outputLayout event = .publication payload)
-    (codeEq : cast (congrArg (EventCode graph.layout) outputEq) (graph.nodes event) =
-      .resolve owner payload binding checks)
-    (failed : binding.get? config.store = some .failure) (action : graph.Action event) :
-    config.step event ready action = PMF.pure (config.complete event ready action
-      (cast (congrArg EventField.Value outputEq.symm) .failure)) := by
-  have footprint := EventCode.readFields_cast outputEq (graph.nodes event)
-  rw [codeEq] at footprint
-  have available : ∀ field ∈ insert binding.field (GuardCheck.listReadFields checks),
-      (config.store field).isSome = true := by
-    intro field member
-    apply config.read_available ready
-    rw [← footprint]
-    exact member
-  have anyDisclose (disclose : Bool) :
-      EventCode.resolveOutput? binding checks disclose config.store = some .failure := by
-    rw [← EventCode.resolveOutput?_false_eq_failure binding checks config.store available]
-    unfold EventCode.resolveOutput?
-    rw [failed]
-    cases disclose <;> rfl
-  obtain ⟨disclose, rfl⟩ : ∃ disclose : Bool,
-      action = cast (congrArg EventField.Action outputEq.symm) disclose :=
-    ⟨cast (congrArg EventField.Action outputEq) action, by simp⟩
-  rw [config.step_eq_map_of_code event ready outputEq (.resolve owner payload binding checks)
-    codeEq disclose (PMF.pure .failure) (by rw [EventCode.resolve_eval?, anyDisclose]; rfl),
-    PMF.pure_map]
-
 omit [DecidableEq Player] in
 /-- A failed publication defaults its owner whatever is disclosed. -/
 theorem defaultEvent_of_failed_publication (event : graph.EventId) {owner : Player}
@@ -405,10 +373,9 @@ theorem defaultEvent_of_failed_publication (event : graph.EventId) {owner : Play
   rw [transport outputEq _ codeEq disclose .failure]
   rfl
 
-/-- **Disclosures at a failed binding are interchangeable.** At a ready
-resolution of an active owner whose binding failed, every two disclosures give
-the same law of every readout that ignores the decisions of defaulted players. -/
-theorem runPlan_map_of_binding_failed {Outcome : Type*} (profile : graph.BehavioralProfile)
+/-- After a publication fails, the two recorded decisions have identical continuation
+laws for every readout that ignores the decisions of defaulted owners. -/
+theorem runPlan_map_of_failed_publication {Outcome : Type*} (profile : graph.BehavioralProfile)
     (scheduler : graph.PublicScheduler) (read : graph.Config → Outcome)
     (invariant : ∀ config, read config.erase = read config) (fuel : Nat)
     (config : graph.Config) (event : graph.EventId) (ready : config.cut.Ready event)

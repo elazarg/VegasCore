@@ -91,6 +91,34 @@ theorem reactiveApplication_graphSteps (timeouts : EventTimeouts graph)
     exact (environmentStep_graph_steps timeouts state native command moved).trans
       native.drain_graph_steps
 
+/-- A response can register material but cannot change the graph configuration.
+Consequently every round has the configuration of its environment step. -/
+theorem reactive_round_environment (timeouts : EventTimeouts graph)
+    (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
+    (scheduler : ((reactiveApplication timeouts) leaks).Scheduler)
+    (players : Player → ((reactiveApplication timeouts) leaks).Policy)
+    (before after : ((reactiveApplication timeouts) leaks).Execution)
+    (reached : after ∈ (((reactiveApplication timeouts) leaks).round scheduler players
+      before).support) :
+    ∃ command middle, middle ∈ (before.environmentStep ((reactiveApplication timeouts) leaks)
+      command).support ∧ after.application.config = middle.application.config := by
+  let app := (reactiveApplication timeouts) leaks
+  obtain ⟨command, _, dispatched⟩ := (PMF.mem_support_bind_iff _ _ _).mp reached
+  obtain ⟨middle, moved, resumed⟩ := (PMF.mem_support_bind_iff _ _ _).mp dispatched
+  have configEq : after.application.config = middle.application.config := by
+    cases actor : command.actor? app with
+    | none =>
+        change after ∈ (app.resume players (command.actor? app) middle).support at resumed
+        simp only [actor, ReactiveApplication.resume, PMF.mem_support_pure_iff] at resumed
+        cases resumed
+        rfl
+    | some who =>
+        change after ∈ (app.resume players (command.actor? app) middle).support at resumed
+        rw [actor] at resumed
+        obtain ⟨response, _, rfl⟩ := PMF.support_map .. ▸ resumed
+        exact (reactive_respond_application timeouts leaks middle who response).1
+  exact ⟨command, middle, moved, configEq⟩
+
 /-- A scheduler round follows a finite path of the graph executor, including
 all automatic completions triggered by its command. -/
 theorem reactive_round_graph_steps (timeouts : EventTimeouts graph)
@@ -101,23 +129,11 @@ theorem reactive_round_graph_steps (timeouts : EventTimeouts graph)
     (reached : after ∈ (((reactiveApplication timeouts) leaks).round scheduler players
       before).support) :
     Relation.ReflTransGen Config.Step before.application.config after.application.config := by
-  let app := (reactiveApplication timeouts) leaks
-  obtain ⟨command, _, dispatched⟩ := Set.mem_iUnion₂.mp (PMF.support_bind .. ▸ reached)
-  obtain ⟨middle, moved, resumed⟩ := Set.mem_iUnion₂.mp (PMF.support_bind .. ▸ dispatched)
-  have path := ((reactiveApplication_graphSteps timeouts) leaks).environmentStep
-    before middle command moved
-  cases actor : command.actor? app with
-  | none =>
-      change after ∈ (app.resume players (command.actor? app) middle).support at resumed
-      simp only [actor, ReactiveApplication.resume, PMF.mem_support_pure_iff] at resumed
-      subst after
-      exact path
-  | some who =>
-      change after ∈ (app.resume players (command.actor? app) middle).support at resumed
-      rw [actor] at resumed
-      obtain ⟨response, _, rfl⟩ := PMF.support_map .. ▸ resumed
-      exact path.trans
-        (((reactiveApplication_graphSteps timeouts) leaks).respond middle who response)
+  obtain ⟨command, middle, moved, same⟩ :=
+    reactive_round_environment timeouts leaks scheduler players before after reached
+  rw [same]
+  exact ((reactiveApplication_graphSteps timeouts) leaks).environmentStep before middle
+    command moved
 
 /-- A round cannot change the graph configuration before its unique ready
 event completes, even when the command may perform automatic completion. -/
@@ -179,6 +195,44 @@ theorem reactive_runUntil_graph_steps (timeouts : EventTimeouts graph)
           moved).trans
           (ih middle rest)
 
+/-- Only a handled message or a native environment operation can change the graph.
+Both run automatic service after the native transition. -/
+theorem reactive_environmentStep_native (timeouts : EventTimeouts graph)
+    (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
+    (before after : ((reactiveApplication timeouts) leaks).Execution)
+    (command : ((reactiveApplication timeouts) leaks).Command)
+    (reached : after ∈ (before.environmentStep ((reactiveApplication timeouts) leaks)
+      command).support) :
+    after.application.config = before.application.config ∨
+      ∃ native : State graph, after.application.config = native.drain.config ∧
+        ((∃ message, handle timeouts before.application message = some native) ∨
+          ∃ operation, native ∈
+            (environmentStep timeouts before.application operation).support) := by
+  let app := (reactiveApplication timeouts) leaks
+  apply app.environmentStep_cases before after command reached
+    (predicate := fun _ next => next.application.config = before.application.config ∨
+      ∃ native : State graph, next.application.config = native.drain.config ∧
+        ((∃ message, handle timeouts before.application message = some native) ∨
+          ∃ operation, native ∈ (environmentStep timeouts before.application operation).support))
+  · exact Or.inl rfl
+  · exact fun _ _ _ => Or.inl rfl
+  · intro id
+    simp only [ReactiveApplication.Execution.includePending, MessageNetwork.includePending]
+    cases found : before.network.lookup id with
+    | none => exact Or.inl rfl
+    | some message =>
+      dsimp only
+      cases accepted : app.handle before.application message with
+      | none => exact Or.inl rfl
+      | some state =>
+        obtain ⟨native, handled, drained⟩ := reactiveHandle_call accepted
+        exact Or.inr ⟨native, congrArg State.config drained.symm, Or.inl ⟨_, handled⟩⟩
+  · intro operation state changed
+    change state ∈ ((environmentStep timeouts before.application operation).map
+      State.drain).support at changed
+    obtain ⟨native, moved, rfl⟩ := PMF.support_map .. ▸ changed
+    exact Or.inr ⟨native, rfl, Or.inr ⟨operation, moved⟩⟩
+
 /-- A native command ending before any public default stutters or performs
 one supported graph step. Automatic tails are empty in this internally clear region. -/
 theorem reactive_environmentStep_config_eq_or_step (timeouts : EventTimeouts graph)
@@ -193,77 +247,30 @@ theorem reactive_environmentStep_config_eq_or_step (timeouts : EventTimeouts gra
         (action : graph.Action event),
         next.application.config ∈
           (execution.application.config.step event ready action).support := by
-  have undrained (native state : State graph) (drained : native.drain = state)
-      (empty : state.config.defaulted = ∅) : native.drain = native := by
-    apply native.drain_eq_of_empty
-    have defaults : native.drain.config.defaulted = native.config.defaulted :=
-      native.drainFuel_defaulted native.config.remaining
-    rw [← defaults, drained]
-    exact empty
-  cases command with
-  | wait =>
-      simp only [ReactiveApplication.Execution.environmentStep, PMF.pure_map,
-        PMF.mem_support_pure_iff] at reached
-      subst next
-      exact Or.inl rfl
-  | activate who =>
-      obtain ⟨updated, supported, rfl⟩ := PMF.support_map .. ▸ reached
-      obtain ⟨selected, _, rfl⟩ := PMF.support_map .. ▸ supported
-      exact Or.inl rfl
-  | «include» id =>
-      simp only [ReactiveApplication.Execution.environmentStep, PMF.pure_map,
-        PMF.mem_support_pure_iff] at reached
-      subst next
-      cases found : execution.network.lookup id with
-      | none =>
-          left
-          simp only [ReactiveApplication.Execution.includePending, MessageNetwork.includePending,
-            found]
-      | some message =>
-          cases accepted :
-              ((reactiveApplication timeouts) leaks).handle execution.application message with
-          | none =>
-              left
-              simp only [ReactiveApplication.Execution.includePending,
-                MessageNetwork.includePending,
-                found, accepted, Option.getD_none]
-          | some state =>
-              have empty : state.config.defaulted = ∅ := by
-                simpa only [ReactiveApplication.Execution.includePending,
-                  MessageNetwork.includePending,
-                  found, accepted, Option.getD_some] using clear
-              obtain ⟨native, handled, drained⟩ := reactiveHandle_call accepted
-              obtain ⟨event, _, ready, action, moved⟩ :=
-                handle_config_mem_step timeouts execution.application native _ handled
-              refine Or.inr ⟨event, ready, action, ?_⟩
-              simp only [ReactiveApplication.Execution.includePending,
-                MessageNetwork.includePending,
-                found, accepted, Option.getD_some]
-              rw [← drained, undrained native state drained empty]
-              exact moved
-  | application operation =>
-      obtain ⟨updated, supported, rfl⟩ := PMF.support_map .. ▸ reached
-      obtain ⟨state, changed, rfl⟩ := PMF.support_map .. ▸ supported
-      change state ∈ ((environmentStep timeouts execution.application operation).map
-        State.drain).support at changed
-      obtain ⟨native, moved, rfl⟩ := PMF.support_map .. ▸ changed
-      change native.drain.config.defaulted = ∅ at clear
-      rw [undrained native native.drain rfl clear]
-      cases operation with
-      | advanceClock =>
-          simp only [environmentStep, PMF.mem_support_pure_iff] at moved
-          subst native
-          exact Or.inl rfl
-      | executeSample event =>
-          rcases (environmentStep_executeSample_config_activated timeouts execution.application
-            native event moved).2 with ⟨same, _⟩ | ⟨ready, action, sampled, _⟩
-          · exact Or.inl same
-          · exact Or.inr ⟨event, ready, action, sampled⟩
-      | expire event =>
-          rcases environmentStep_expire_config_eq_or_mem_step timeouts execution.application native
-            event moved with same | ⟨ready, action, expired⟩
-          · exact Or.inl same
-          · exact Or.inr ⟨event, ready, action, expired⟩
+  rcases reactive_environmentStep_native timeouts leaks execution next command reached with
+    same | ⟨native, same, transition⟩
+  · exact Or.inl same
+  rw [same, native.drain_defaulted] at clear
+  rw [same, native.drain_eq_of_empty clear]
+  rcases transition with ⟨message, handled⟩ | ⟨operation, moved⟩
+  · obtain ⟨event, _, ready, action, member⟩ :=
+      handle_config_mem_step timeouts execution.application native message handled
+    exact Or.inr ⟨event, ready, action, member⟩
+  · cases operation with
+    | advanceClock =>
+        simp only [environmentStep, PMF.mem_support_pure_iff] at moved
+        subst native
+        exact Or.inl rfl
+    | executeSample event =>
+        rcases (environmentStep_executeSample_config_activated timeouts execution.application
+          native event moved).2 with ⟨same, _⟩ | ⟨ready, action, sampled, _⟩
+        · exact Or.inl same
+        · exact Or.inr ⟨event, ready, action, sampled⟩
+    | expire event =>
+        rcases environmentStep_expire_config_eq_or_mem_step timeouts execution.application native
+          event moved with same | ⟨ready, action, expired⟩
+        · exact Or.inl same
+        · exact Or.inr ⟨event, ready, action, expired⟩
 
 /-- Arbitrary raw responses and scheduler choices refine finite supported graph paths. -/
 theorem reactive_protocol_graph_steps (timeouts : EventTimeouts graph)
@@ -389,61 +396,29 @@ private theorem environment_primary_or_stutter (timeouts : EventTimeouts graph)
       native.drain.config = before.application.config := by
     rw [native.drain_eq_of_clear (fun event eligible => quiescent event (by
       simpa only [State.AutomaticReady, same] using eligible)), same]
-  cases command with
-  | wait =>
-      simp only [ReactiveApplication.Execution.environmentStep, PMF.pure_map,
-        PMF.mem_support_pure_iff] at reached
-      subst after
-      exact Or.inl rfl
-  | activate who =>
-      obtain ⟨updated, supported, rfl⟩ := PMF.support_map .. ▸ reached
-      obtain ⟨selected, _, rfl⟩ := PMF.support_map .. ▸ supported
-      exact Or.inl rfl
-  | «include» id =>
-      simp only [ReactiveApplication.Execution.environmentStep, PMF.pure_map,
-        PMF.mem_support_pure_iff] at reached
-      subst after
-      cases found : before.network.lookup id with
-      | none =>
-          left
-          simp only [ReactiveApplication.Execution.includePending, MessageNetwork.includePending,
-            found]
-      | some message =>
-          cases accepted :
-              ((reactiveApplication timeouts) leaks).handle before.application message with
-          | none =>
-              left
-              simp only [ReactiveApplication.Execution.includePending,
-                MessageNetwork.includePending, found, accepted, Option.getD_none]
-          | some state =>
-              obtain ⟨native, handled, drained⟩ := reactiveHandle_call accepted
-              obtain ⟨event, _, ready, action, moved⟩ :=
-                handle_config_mem_step timeouts before.application native _ handled
-              refine Or.inr ⟨event, ready, action, native, moved, ?_⟩
-              simp only [ReactiveApplication.Execution.includePending,
-                MessageNetwork.includePending, found, accepted, Option.getD_some]
-              rw [drained]
-  | application operation =>
-      obtain ⟨updated, supported, rfl⟩ := PMF.support_map .. ▸ reached
-      obtain ⟨state, changed, rfl⟩ := PMF.support_map .. ▸ supported
-      change state ∈ ((environmentStep timeouts before.application operation).map
-        State.drain).support at changed
-      obtain ⟨native, moved, rfl⟩ := PMF.support_map .. ▸ changed
-      cases operation with
-      | advanceClock =>
-          simp only [environmentStep, PMF.mem_support_pure_iff] at moved
-          subst native
-          exact Or.inl (drainStutter _ rfl)
-      | executeSample event =>
-          rcases (environmentStep_executeSample_config_activated timeouts before.application
-            native event moved).2 with ⟨same, _⟩ | ⟨ready, action, sampled, _⟩
-          · exact Or.inl (drainStutter native same)
-          · exact Or.inr ⟨event, ready, action, native, sampled, rfl⟩
-      | expire event =>
-          rcases environmentStep_expire_config_eq_or_mem_step timeouts before.application native
-            event moved with same | ⟨ready, action, expired⟩
-          · exact Or.inl (drainStutter native same)
-          · exact Or.inr ⟨event, ready, action, native, expired, rfl⟩
+  rcases reactive_environmentStep_native timeouts leaks before after command reached with
+    same | ⟨native, same, transition⟩
+  · exact Or.inl same
+  rw [same]
+  rcases transition with ⟨message, handled⟩ | ⟨operation, moved⟩
+  · obtain ⟨event, _, ready, action, member⟩ :=
+      handle_config_mem_step timeouts before.application native message handled
+    exact Or.inr ⟨event, ready, action, native, member, rfl⟩
+  · cases operation with
+    | advanceClock =>
+        simp only [environmentStep, PMF.mem_support_pure_iff] at moved
+        subst native
+        exact Or.inl (drainStutter _ rfl)
+    | executeSample event =>
+        rcases (environmentStep_executeSample_config_activated timeouts before.application
+          native event moved).2 with ⟨same, _⟩ | ⟨ready, action, sampled, _⟩
+        · exact Or.inl (drainStutter native same)
+        · exact Or.inr ⟨event, ready, action, native, sampled, rfl⟩
+    | expire event =>
+        rcases environmentStep_expire_config_eq_or_mem_step timeouts before.application native
+          event moved with same | ⟨ready, action, expired⟩
+        · exact Or.inl (drainStutter native same)
+        · exact Or.inr ⟨event, ready, action, native, expired, rfl⟩
 
 private theorem round_primary_or_stutter (timeouts : EventTimeouts graph)
     (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
@@ -458,21 +433,8 @@ private theorem round_primary_or_stutter (timeouts : EventTimeouts graph)
         (action : graph.Action event) (native : State graph),
         native.config ∈ (before.application.config.step event ready action).support ∧
           after.application.config = native.drain.config := by
-  let app := (reactiveApplication timeouts) leaks
-  obtain ⟨command, _, dispatched⟩ := (PMF.mem_support_bind_iff _ _ _).mp reached
-  obtain ⟨middle, moved, resumed⟩ := (PMF.mem_support_bind_iff _ _ _).mp dispatched
-  have configEq : after.application.config = middle.application.config := by
-    cases actor : command.actor? app with
-    | none =>
-        change after ∈ (app.resume players (command.actor? app) middle).support at resumed
-        simp only [actor, ReactiveApplication.resume, PMF.mem_support_pure_iff] at resumed
-        cases resumed
-        rfl
-    | some who =>
-        change after ∈ (app.resume players (command.actor? app) middle).support at resumed
-        rw [actor] at resumed
-        obtain ⟨response, _, rfl⟩ := PMF.support_map .. ▸ resumed
-        exact (reactive_respond_application timeouts leaks middle who response).1
+  obtain ⟨command, middle, moved, configEq⟩ :=
+    reactive_round_environment timeouts leaks scheduler players before after reached
   rw [configEq]
   exact environment_primary_or_stutter timeouts leaks before middle command quiescent moved
 
@@ -676,15 +638,13 @@ theorem reactive_protocol_primary_or_stutter (timeouts : EventTimeouts graph)
           exact environment_primary_or_stutter timeouts leaks execution next command
             quiescent reached
 
-private theorem handle_binding_clear
+private theorem handle_binding_defaulted
     {graph : Vegas.EventGraph Player L} (timeouts : EventTimeouts graph)
     (state next : EventGraphRuntime.State graph) (message : Message Player (Payload graph))
-    (clear : state.config.defaulted = ∅)
     (bindings : ∀ event, state.config.cut.Ready event →
       ∃ owner payload, graph.outputLayout event = .binding owner payload)
     (accepted : handle timeouts state message = some next) :
-    next.config.defaulted = ∅ ∧ ∃ (event : graph.EventId) (ready : state.config.cut.Ready event),
-      next.config.cut = state.config.cut.complete event ready := by
+    next.config.defaulted = state.config.defaulted := by
   rcases message with ⟨id, packet⟩
   cases packet with
   | malformed raw => simp [handle] at accepted
@@ -693,15 +653,14 @@ private theorem handle_binding_clear
         _handleOwner, _vacant, _unused, nextEq⟩ :=
         (handle_commitment_iff timeouts state next id event candidate).mp accepted
       rw [nextEq]
-      refine ⟨?_, event, ready, rfl⟩
       change (state.config.complete event ready
         (cast (congrArg EventField.Action outputEq.symm)
           (some (state.bindingResult candidate payload)))
         (cast (congrArg EventField.Value outputEq.symm)
-          (state.bindingResult candidate payload))).defaults.defaulted = ∅
+          (state.bindingResult candidate payload))).defaults.defaulted = state.config.defaulted
       rw [EventGraph.Config.complete_defaults, state.config.completion_bind_some_defaultEvent
         event owner payload outputEq codeEq, DefaultHistory.defaulted_record_none]
-      exact clear
+      rfl
   | opening event candidate raw =>
       obtain ⟨_active, ready, _timely, owner, payload, binding, checks, outputEq, _codeEq,
         _value, _result, _view, _sender, _handleOwner, _associated, _rawEq, _verified,
@@ -710,91 +669,169 @@ private theorem handle_binding_clear
       obtain ⟨other, ty, kind⟩ := bindings event ready
       cases kind.symm.trans outputEq
 
-private theorem environment_binding_stutters
-    {graph : Vegas.EventGraph Player L} (timeouts : EventTimeouts graph)
-    (state next : EventGraphRuntime.State graph) (command : EnvironmentCommand graph)
-    (bindings : ∀ event, state.config.cut.Ready event →
-      ∃ owner payload, graph.outputLayout event = .binding owner payload)
-    (timely : ∀ event, state.config.cut.Ready event → state.WithinDeadline timeouts event)
-    (reached : next ∈ (environmentStep timeouts state command).support) :
-    next.config = state.config := by
-  cases command with
-  | advanceClock =>
-      cases (PMF.mem_support_pure_iff _ _).mp reached
-      rfl
-  | executeSample event =>
-      by_cases ready : state.config.cut.Ready event
-      · obtain ⟨owner, payload, outputEq⟩ := bindings event ready
-        rw [environmentStep_executeSample_of_nonsample timeouts state event ready] at reached
-        · cases (PMF.mem_support_pure_iff _ _).mp reached
-          rfl
-        · intro ty law kind _code _node
-          cases outputEq.symm.trans kind
-      · rw [environmentStep_executeSample_of_not_ready timeouts state event ready] at reached
-        cases (PMF.mem_support_pure_iff _ _).mp reached
-        rfl
-  | expire event =>
-      by_cases ready : state.config.cut.Ready event
-      · have within := timely event ready
-        have unchanged : expire timeouts state event = state := by
-          unfold expire
-          rw [dite_eq_left ready]
-          cases activated : state.activatedAt event with
-          | none => rfl
-          | some entered =>
-              have early : state.clock - entered < timeouts.duration event := by
-                simpa only [State.WithinDeadline, activated] using within
-              simp only [Nat.not_le.mpr early, ↓reduceDIte]
-        change next ∈ (PMF.pure (expire timeouts state event)).support at reached
-        rw [unchanged, PMF.mem_support_pure_iff] at reached
-        subst next
-        rfl
-      · rw [environmentStep_expire_of_not_ready timeouts state event ready] at reached
-        cases (PMF.mem_support_pure_iff _ _).mp reached
-        rfl
-
-private theorem reactive_environment_bindings_clear
-    {graph : Vegas.EventGraph Player L} (timeouts : EventTimeouts graph)
+/-- A round ending clear has no automatic tail and changes at most one graph event. -/
+theorem reactive_round_config_eq_or_step_of_clear
+    (timeouts : EventTimeouts graph)
     (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
-    (execution next : ((reactiveApplication timeouts) leaks).Execution)
-    (command : ((reactiveApplication timeouts) leaks).Command)
-    (clear : execution.application.config.defaulted = ∅)
+    (scheduler : ((reactiveApplication timeouts) leaks).Scheduler)
+    (players : Player → ((reactiveApplication timeouts) leaks).Policy)
+    (before after : ((reactiveApplication timeouts) leaks).Execution)
+    (reached : after ∈ (((reactiveApplication timeouts) leaks).round scheduler players
+      before).support) (clear : after.application.config.defaulted = ∅) :
+    after.application.config = before.application.config ∨
+      ∃ (event : graph.EventId) (ready : before.application.config.cut.Ready event)
+        (action : graph.Action event), after.application.config ∈
+          (before.application.config.step event ready action).support := by
+  obtain ⟨command, middle, moved, same⟩ :=
+    reactive_round_environment timeouts leaks scheduler players before after reached
+  rw [same] at clear ⊢
+  exact reactive_environmentStep_config_eq_or_step timeouts leaks before middle command moved clear
+
+/-- A ready event has an actual activation time and its time budget has elapsed. -/
+structure State.Due (timeouts : EventTimeouts graph) (state : State graph)
+    (event : graph.EventId) : Prop where
+  ready : state.config.cut.Ready event
+  elapsed : ∃ entered, state.activatedAt event = some entered ∧
+    timeouts.duration event ≤ state.clock - entered
+
+omit [DecidableEq Player] in
+theorem State.Due.not_within {timeouts : EventTimeouts graph} {state : State graph}
+    {event : graph.EventId} (due : state.Due timeouts event) :
+    ¬ state.WithinDeadline timeouts event := by
+  obtain ⟨entered, activated, late⟩ := due.elapsed
+  simpa only [State.WithinDeadline, activated] using Nat.not_lt.mpr late
+
+/-- A scheduler can force any due failure in one round, independently of all clients. -/
+theorem State.Due.exists_round {timeouts : EventTimeouts graph}
+    {leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph)}
+    {execution : ((reactiveApplication timeouts) leaks).Execution} {event : graph.EventId}
+    (due : execution.application.Due timeouts event)
+    (players : Player → ((reactiveApplication timeouts) leaks).Policy) :
+    ∃ scheduler, ∀ next, next ∈ (((reactiveApplication timeouts) leaks).round scheduler players
+        execution).support →
+      next.application.config =
+        (execution.application.completeFailure event due.ready).drain.config := by
+  let app := (reactiveApplication timeouts) leaks
+  let command : app.Command := .application (.expire event)
+  let scheduler : app.Scheduler := fun _ _ => PMF.pure command
+  refine ⟨scheduler, ?_⟩
+  intro next supported
+  have moved : next ∈ (execution.environmentStep app command).support := by
+    have law : app.round scheduler players execution = execution.environmentStep app command := by
+      unfold ReactiveApplication.round scheduler
+      rw [PMF.pure_bind]
+      exact PMF.bind_pure _
+    rwa [law] at supported
+  obtain ⟨_, step, rfl⟩ := PMF.support_map .. ▸ moved
+  obtain ⟨state, changed, rfl⟩ := PMF.support_map .. ▸ step
+  change state ∈ ((environmentStep timeouts execution.application (.expire event)).map
+    State.drain).support at changed
+  obtain ⟨native, expired, rfl⟩ := PMF.support_map .. ▸ changed
+  cases (PMF.mem_support_pure_iff _ _).mp expired
+  obtain ⟨entered, activated, late⟩ := due.elapsed
+  change (expire timeouts execution.application event).drain.config = _
+  unfold expire
+  rw [dite_eq_left due.ready]
+  split
+  · rename_i missing
+    rw [activated] at missing
+    contradiction
+  · rename_i actual entry
+    obtain rfl := Option.some.inj (activated.symm.trans entry)
+    simp only [dite_eq_left late]
+
+/-- At an owned frontier, it suffices to check handled messages and the mechanical
+failures of due events. The predicate must also survive automatic service. -/
+theorem reactive_round_owned_iff (timeouts : EventTimeouts graph)
+    (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
+    (players : Player → ((reactiveApplication timeouts) leaks).Policy)
+    (before : ((reactiveApplication timeouts) leaks).Execution)
+    (owned : ∀ event, before.application.config.cut.Ready event →
+      ∃ owner, graph.actor? event = some owner)
+    (P : graph.Config → Prop) (initial : P before.application.config)
+    (drain : ∀ native : State graph, P native.drain.config ↔ P native.config)
+    (accept : ∀ native message, handle timeouts before.application message = some native →
+      P native.config) :
+    (∀ scheduler after, after ∈ (((reactiveApplication timeouts) leaks).round scheduler players
+      before).support → P after.application.config) ↔
+    ∀ event (due : before.application.Due timeouts event),
+      P (before.application.completeFailure event due.ready).config := by
+  constructor
+  · intro all event due
+    obtain ⟨scheduler, forced⟩ := due.exists_round players
+    obtain ⟨next, reached⟩ :=
+      (((reactiveApplication timeouts) leaks).round scheduler players before).support_nonempty
+    have result := all scheduler next reached
+    rwa [forced next reached, drain] at result
+  intro expiry scheduler after reached
+  obtain ⟨command, middle, moved, same⟩ :=
+    reactive_round_environment timeouts leaks scheduler players before after reached
+  rw [same]
+  rcases reactive_environmentStep_native timeouts leaks before middle command moved with
+    unchanged | ⟨native, result, transition⟩
+  · rwa [unchanged]
+  rw [result]
+  apply (drain native).mpr
+  rcases transition with ⟨message, handled⟩ | ⟨operation, supported⟩
+  · exact accept native message handled
+  cases operation with
+  | advanceClock =>
+    cases (PMF.mem_support_pure_iff _ _).mp supported
+    exact initial
+  | executeSample event =>
+    by_cases ready : before.application.config.cut.Ready event
+    · obtain ⟨owner, actor⟩ := owned event ready
+      rw [environmentStep_executeSample_of_nonsample timeouts _ event ready] at supported
+      · cases (PMF.mem_support_pure_iff _ _).mp supported
+        exact initial
+      · intro payload law outputEq codeEq _
+        rw [nodeView_sample_actor outputEq codeEq] at actor
+        contradiction
+    · rw [environmentStep_executeSample_of_not_ready timeouts _ event ready] at supported
+      cases (PMF.mem_support_pure_iff _ _).mp supported
+      exact initial
+  | expire event =>
+    cases (PMF.mem_support_pure_iff _ _).mp supported
+    by_cases ready : before.application.config.cut.Ready event
+    · unfold expire
+      rw [dite_eq_left ready]
+      cases activated : before.application.activatedAt event with
+      | none => exact initial
+      | some entered =>
+        by_cases late : timeouts.duration event ≤ before.application.clock - entered
+        · simpa only [late, ↓reduceDIte] using expiry event ⟨ready, entered, activated, late⟩
+        · simpa only [late, ↓reduceDIte] using initial
+    · simpa only [expire, dite_eq_right ready] using initial
+
+/-- At a binding frontier, every property of the default set that holds initially
+survives all schedulers exactly when it survives adding each due binding's owner. -/
+theorem reactive_round_binding_defaults_iff (timeouts : EventTimeouts graph)
+    (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
+    (players : Player → ((reactiveApplication timeouts) leaks).Policy)
+    (execution : ((reactiveApplication timeouts) leaks).Execution)
     (bindings : ∀ event, execution.application.config.cut.Ready event →
       ∃ owner payload, graph.outputLayout event = .binding owner payload)
-    (timely : ∀ event, execution.application.config.cut.Ready event →
-      execution.application.WithinDeadline timeouts event)
-    (reached : next ∈ (execution.environmentStep ((reactiveApplication timeouts) leaks)
-      command).support) : next.application.config.defaulted = ∅ := by
-  let app := (reactiveApplication timeouts) leaks
-  apply app.environmentStep_cases execution next command reached
-    (predicate := fun _ next => next.application.config.defaulted = ∅)
-  · exact clear
-  · exact fun _ _ _ => clear
-  · intro id
-    change (execution.includePending app id).application.config.defaulted = ∅
-    unfold ReactiveApplication.Execution.includePending MessageNetwork.includePending
-    cases found : execution.network.lookup id with
-    | none => exact clear
-    | some message =>
-        change (Option.getD (app.handle execution.application message)
-          execution.application).config.defaulted = ∅
-        cases accepted : app.handle execution.application message with
-        | none => exact clear
-        | some state =>
-            obtain ⟨native, handled, drained⟩ := reactiveHandle_call accepted
-            have nativeClear := (handle_binding_clear timeouts execution.application native
-              ⟨message.id, message.payload.call⟩ clear bindings handled).1
-            rw [← drained, native.drain_eq_of_empty nativeClear]
-            exact nativeClear
-  · intro operation state changed
-    change state ∈ ((environmentStep timeouts execution.application operation).map
-      EventGraphRuntime.State.drain).support at changed
-    obtain ⟨native, moved, rfl⟩ := PMF.support_map .. ▸ changed
-    have same := environment_binding_stutters timeouts execution.application native operation
-      bindings timely moved
-    have nativeClear : native.config.defaulted = ∅ := by rw [same]; exact clear
-    rw [native.drain_eq_of_empty nativeClear]
-    exact nativeClear
+    (P : Finset Player → Prop) (initial : P execution.application.config.defaulted) :
+    (∀ scheduler next, next ∈ (((reactiveApplication timeouts) leaks).round scheduler players
+      execution).support → P next.application.config.defaulted) ↔
+    ∀ event owner, execution.application.Due timeouts event → graph.actor? event = some owner →
+      P (insert owner execution.application.config.defaulted) := by
+  have owned event (ready : execution.application.config.cut.Ready event) :
+      ∃ owner, graph.actor? event = some owner := by
+    obtain ⟨owner, _, kind⟩ := bindings event ready
+    exact ⟨owner, (graph.nodes event).actor_eq_of_binding kind⟩
+  rw [reactive_round_owned_iff timeouts leaks players execution owned
+    (fun config => P config.defaulted) initial (fun state => by rw [state.drain_defaulted])
+    (fun native message handled => by
+      rwa [handle_binding_defaulted timeouts _ native message bindings handled])]
+  constructor
+  · intro all event owner due actor
+    rw [← State.completeFailure_defaulted _ event due.ready owner actor]
+    exact all event due
+  · intro all event due
+    obtain ⟨owner, actor⟩ := owned event due.ready
+    rw [State.completeFailure_defaulted _ event due.ready owner actor]
+    exact all event owner due actor
 
 /-- If every currently ready event is a binding within its deadline, one native round
 creates no public default and performs at most one graph completion. -/
@@ -816,60 +853,13 @@ theorem reactive_round_bindings_clear
         ∃ (event : graph.EventId) (ready : execution.application.config.cut.Ready event)
           (action : graph.Action event), next.application.config ∈
             (execution.application.config.step event ready action).support) := by
-  let app := (reactiveApplication timeouts) leaks
-  obtain ⟨command, _, dispatched⟩ := Set.mem_iUnion₂.mp (PMF.support_bind .. ▸ reached)
-  obtain ⟨middle, moved, resumed⟩ := Set.mem_iUnion₂.mp (PMF.support_bind .. ▸ dispatched)
-  have middleClear := reactive_environment_bindings_clear timeouts leaks execution middle command
-    clear bindings timely moved
-  have primary := reactive_environmentStep_config_eq_or_step timeouts leaks execution middle
-    command moved middleClear
-  cases actor : command.actor? app with
-  | none =>
-      rw [show app.resume players (command.actor? app) middle = PMF.pure middle by
-        rw [actor]; rfl, PMF.mem_support_pure_iff] at resumed
-      subst next
-      exact ⟨middleClear, primary⟩
-  | some owner =>
-      change next ∈ (app.resume players (command.actor? app) middle).support at resumed
-      rw [actor] at resumed
-      obtain ⟨response, _, rfl⟩ := PMF.support_map .. ▸ resumed
-      have same := (reactive_respond_application timeouts leaks middle owner response).1
-      rw [same]
-      exact ⟨middleClear, primary⟩
-
-
-/-- A round ending clear has no automatic tail and changes at most one graph event. -/
-theorem reactive_round_config_eq_or_step_of_clear
-    (timeouts : EventTimeouts graph)
-    (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
-    (scheduler : ((reactiveApplication timeouts) leaks).Scheduler)
-    (players : Player → ((reactiveApplication timeouts) leaks).Policy)
-    (before after : ((reactiveApplication timeouts) leaks).Execution)
-    (reached : after ∈ (((reactiveApplication timeouts) leaks).round scheduler players
-      before).support) (clear : after.application.config.defaulted = ∅) :
-    after.application.config = before.application.config ∨
-      ∃ (event : graph.EventId) (ready : before.application.config.cut.Ready event)
-        (action : graph.Action event), after.application.config ∈
-          (before.application.config.step event ready action).support := by
-  let app := (reactiveApplication timeouts) leaks
-  obtain ⟨command, _, dispatched⟩ := Set.mem_iUnion₂.mp (PMF.support_bind .. ▸ reached)
-  obtain ⟨middle, moved, resumed⟩ := Set.mem_iUnion₂.mp (PMF.support_bind .. ▸ dispatched)
-  have same : after.application.config = middle.application.config := by
-    cases actor : command.actor? app with
-    | none =>
-        rw [show app.resume players (command.actor? app) middle = PMF.pure middle by
-          rw [actor]; rfl, PMF.mem_support_pure_iff] at resumed
-        subst after
-        rfl
-    | some who =>
-        change after ∈ (app.resume players (command.actor? app) middle).support at resumed
-        rw [actor] at resumed
-        obtain ⟨response, _, rfl⟩ := PMF.support_map .. ▸ resumed
-        exact (reactive_respond_application timeouts leaks middle who response).1
-  have middleClear : middle.application.config.defaulted = ∅ := by rw [← same]; exact clear
-  have primary := reactive_environmentStep_config_eq_or_step timeouts leaks before middle command
-    moved middleClear
-  rwa [← same] at primary
+  have empty : next.application.config.defaulted = ∅ := by
+    refine (reactive_round_binding_defaults_iff timeouts leaks players execution bindings
+      (· = ∅) clear).mpr ?_ scheduler next reached
+    intro event owner due _
+    exact (due.not_within (timely event due.ready)).elim
+  exact ⟨empty, reactive_round_config_eq_or_step_of_clear timeouts leaks scheduler players
+    execution next reached empty⟩
 
 /-- A stopped block run ending clear remains within its source interval.
 No restriction is placed on the raw native policies. -/
@@ -978,109 +968,6 @@ theorem reactive_runUntil_dependent_pending_of_clear
       · exact ih middle final stopped rest clear
 
 
-private theorem environment_binding_defaulted_subset
-    (timeouts : EventTimeouts graph) (state next : State graph)
-    (command : EnvironmentCommand graph) (focal : Player)
-    (clear : state.config.defaulted = ∅)
-    (bindings : ∀ event, state.config.cut.Ready event →
-      ∃ owner payload, graph.outputLayout event = .binding owner payload)
-    (timely : ∀ event owner, state.config.cut.Ready event → graph.actor? event = some owner →
-      owner ≠ focal → state.WithinDeadline timeouts event)
-    (reached : next ∈ (environmentStep timeouts state command).support) :
-    next.config.defaulted ⊆ {focal} := by
-  cases command with
-  | advanceClock =>
-      cases (PMF.mem_support_pure_iff _ _).mp reached
-      rw [clear]
-      exact Finset.empty_subset _
-  | executeSample event =>
-      by_cases ready : state.config.cut.Ready event
-      · obtain ⟨owner, payload, outputEq⟩ := bindings event ready
-        rw [environmentStep_executeSample_of_nonsample timeouts state event ready] at reached
-        · cases (PMF.mem_support_pure_iff _ _).mp reached
-          rw [clear]
-          exact Finset.empty_subset _
-        · intro ty law kind _code _node
-          cases outputEq.symm.trans kind
-      · rw [environmentStep_executeSample_of_not_ready timeouts state event ready,
-          PMF.mem_support_pure_iff] at reached
-        cases reached
-        rw [clear]
-        exact Finset.empty_subset _
-  | expire event =>
-      rcases environmentStep_expire_config_eq_or_mem_step timeouts state next event reached with
-        unchanged | ⟨ready, action, stepped⟩
-      · rw [unchanged, clear]
-        exact Finset.empty_subset _
-      obtain ⟨owner, payload, binding⟩ := bindings event ready
-      have owned : graph.actor? event = some owner :=
-        EventCode.actor_eq_of_binding (graph.nodes event) binding
-      by_cases same : owner = focal
-      · intro other inactive
-        have active : other ∉ state.config.defaulted := by rw [clear]; simp
-        have actor := state.config.step_new_default_actor next.config event ready action stepped
-          other active inactive
-        have equal : other = owner := Option.some.inj (actor.symm.trans owned)
-        simp only [Finset.mem_singleton]
-        exact equal.trans same
-      · have within := timely event owner ready owned same
-        unfold State.WithinDeadline at within
-        cases activated : state.activatedAt event with
-        | none => rw [activated] at within; exact within.elim
-        | some entered =>
-            rw [activated] at within
-            rw [environmentStep_expire_of_not_due timeouts state event ready entered activated
-              (by omega), PMF.mem_support_pure_iff] at reached
-            cases reached
-            rw [clear]
-            exact Finset.empty_subset _
-
-private theorem reactive_environment_bindings_defaulted_subset
-    (timeouts : EventTimeouts graph)
-    (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
-    (execution next : ((reactiveApplication timeouts) leaks).Execution)
-    (command : ((reactiveApplication timeouts) leaks).Command) (focal : Player)
-    (clear : execution.application.config.defaulted = ∅)
-    (bindings : ∀ event, execution.application.config.cut.Ready event →
-      ∃ owner payload, graph.outputLayout event = .binding owner payload)
-    (timely : ∀ event owner, execution.application.config.cut.Ready event →
-      graph.actor? event = some owner → owner ≠ focal →
-      execution.application.WithinDeadline timeouts event)
-    (reached : next ∈ (execution.environmentStep ((reactiveApplication timeouts) leaks)
-      command).support) : next.application.config.defaulted ⊆ {focal} := by
-  let app := (reactiveApplication timeouts) leaks
-  apply app.environmentStep_cases execution next command reached
-    (predicate := fun _ next => next.application.config.defaulted ⊆ {focal})
-  · rw [clear]; exact Finset.empty_subset _
-  · intro _ _ _; rw [clear]; exact Finset.empty_subset _
-  · intro id
-    change (execution.includePending app id).application.config.defaulted ⊆ {focal}
-    unfold ReactiveApplication.Execution.includePending MessageNetwork.includePending
-    cases found : execution.network.lookup id with
-    | none => rw [clear]; exact Finset.empty_subset _
-    | some message =>
-        change (Option.getD (app.handle execution.application message)
-          execution.application).config.defaulted ⊆ {focal}
-        cases accepted : app.handle execution.application message with
-        | none =>
-            change execution.application.config.defaulted ⊆ {focal}
-            rw [clear]
-            exact Finset.empty_subset _
-        | some state =>
-            change state.config.defaulted ⊆ {focal}
-            obtain ⟨native, handled, drained⟩ := reactiveHandle_call accepted
-            have nativeClear := (handle_binding_clear timeouts execution.application native
-              ⟨message.id, message.payload.call⟩ clear bindings handled).1
-            rw [← drained, native.drain_defaulted, nativeClear]
-            exact Finset.empty_subset _
-  · intro operation state changed
-    change state ∈ ((environmentStep timeouts execution.application operation).map
-      State.drain).support at changed
-    obtain ⟨native, moved, rfl⟩ := PMF.support_map .. ▸ changed
-    rw [native.drain_defaulted]
-    exact environment_binding_defaulted_subset timeouts execution.application native operation
-      focal clear bindings timely moved
-
 /-- Protected foreign bindings leave only the focal owner exposed to default in a round. -/
 theorem reactive_round_bindings_clear_or_focal_default
     (timeouts : EventTimeouts graph)
@@ -1102,32 +989,17 @@ theorem reactive_round_bindings_clear_or_focal_default
           ∃ (event : graph.EventId) (ready : execution.application.config.cut.Ready event)
             (action : graph.Action event), next.application.config ∈
               (execution.application.config.step event ready action).support)) := by
-  let app := (reactiveApplication timeouts) leaks
-  obtain ⟨command, _, dispatched⟩ := Set.mem_iUnion₂.mp (PMF.support_bind .. ▸ reached)
-  obtain ⟨middle, moved, resumed⟩ := Set.mem_iUnion₂.mp (PMF.support_bind .. ▸ dispatched)
-  have middleSubset := reactive_environment_bindings_defaulted_subset timeouts leaks execution
-    middle command focal clear bindings timely moved
-  have same : next.application.config = middle.application.config := by
-    cases actor : command.actor? app with
-    | none =>
-        rw [show app.resume players (command.actor? app) middle = PMF.pure middle by
-          rw [actor]; rfl, PMF.mem_support_pure_iff] at resumed
-        subst next
-        rfl
-    | some owner =>
-        change next ∈ (app.resume players (command.actor? app) middle).support at resumed
-        rw [actor] at resumed
-        obtain ⟨response, _, rfl⟩ := PMF.support_map .. ▸ resumed
-        exact (reactive_respond_application timeouts leaks middle owner response).1
   by_cases failed : focal ∈ next.application.config.defaulted
   · exact Or.inl failed
   have nextClear : next.application.config.defaulted = ∅ := by
-    apply Finset.eq_empty_iff_forall_notMem.mpr
-    intro other inactive
-    rw [same] at inactive
-    have equal := Finset.mem_singleton.mp (middleSubset inactive)
-    subst other
-    exact failed (same ▸ inactive)
+    refine (reactive_round_binding_defaults_iff timeouts leaks players execution bindings
+      (fun defaults => focal ∉ defaults → defaults = ∅)
+      (fun _ => clear)).mpr ?_ scheduler next reached failed
+    intro event owner due actor live
+    exact (due.not_within (timely event owner due.ready actor (by
+      intro same
+      subst owner
+      exact live (Finset.mem_insert_self _ _)))).elim
   exact Or.inr ⟨nextClear, reactive_round_config_eq_or_step_of_clear timeouts leaks scheduler
     players execution next reached nextClear⟩
 

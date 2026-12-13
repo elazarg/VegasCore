@@ -54,6 +54,43 @@ def completeAutomatic (state : State graph) (event : graph.EventId)
     (eligible : state.AutomaticReady event) : State graph :=
   state.completeFailure event eligible.1
 
+/-- A mechanical failure adds exactly the actor to the default set. -/
+theorem completeFailure_defaulted (state : State graph) (event : graph.EventId)
+    (ready : state.config.cut.Ready event) (owner : Player)
+    (acting : graph.actor? event = some owner) :
+    (state.completeFailure event ready).config.defaulted = insert owner state.config.defaulted := by
+  cases node : nodeView graph event with
+  | bind actor payload outputEq codeEq =>
+      have actorEq : graph.actor? event = some actor :=
+        (EventCode.actor_cast outputEq (graph.nodes event)).symm.trans
+          (congrArg EventCode.actor codeEq)
+      have same := Option.some.inj (actorEq.symm.trans acting)
+      subst actor
+      simp only [State.completeFailure, node, State.complete]
+      change (state.config.complete event ready _ _).defaults.defaulted = _
+      rw [Config.complete_defaults, state.config.completion_bind_none_defaultEvent event owner
+        payload outputEq codeEq]
+      by_cases inactive : owner ∈ state.config.defaults.defaulted <;>
+        simp_all [Config.defaulted]
+  | resolve actor payload binding checks outputEq codeEq =>
+      have actorEq : graph.actor? event = some actor :=
+        (EventCode.actor_cast outputEq (graph.nodes event)).symm.trans
+          (congrArg EventCode.actor codeEq)
+      have same := Option.some.inj (actorEq.symm.trans acting)
+      subst actor
+      simp only [State.completeFailure, node, State.complete]
+      change (state.config.complete event ready _ _).defaults.defaulted = _
+      rw [Config.complete_defaults, state.config.completion_resolve_defaultEvent event owner
+        payload binding checks outputEq codeEq]
+      by_cases inactive : owner ∈ state.config.defaults.defaulted <;>
+        simp_all [Config.defaulted, PublicationResult.isFailure]
+  | sample payload law outputEq codeEq =>
+      have ownerless : graph.actor? event = none :=
+        (EventCode.actor_cast outputEq (graph.nodes event)).symm.trans
+          (congrArg EventCode.actor codeEq)
+      rw [ownerless] at acting
+      cases acting
+
 /-- Completing an already defaulted owner records chronology without a new default. -/
 theorem completeFailure_defaults_of_defaulted (state : State graph) (event : graph.EventId)
     (ready : state.config.cut.Ready event) (owner : Player)

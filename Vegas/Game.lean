@@ -115,6 +115,7 @@ public import Vegas.Game.SourceDebtObservation
 public import Vegas.Game.SourceServiceFacts
 public import Vegas.Game.SourceServiceFirstTurnCompletion
 public import Vegas.Game.SourceClientPrefixDistribution
+public import Vegas.Game.SourceServiceFirstTurnDeadline
 public import Vegas.Game.SourceServiceFirstTurnMixture
 public import Vegas.Game.SourceServiceFirstTurnOpportunity
 public import Vegas.Game.SourceServiceOwnerSettled
@@ -147,7 +148,6 @@ public import Vegas.Game.RevealServiceTimely
 public import Vegas.Game.RevealServiceSoleSegment
 public import Vegas.Pending.ChanceContinuation
 public import Vegas.Game.RevealBlockTraffic
-public import Vegas.Game.RevealServiceEffectiveTimely
 public import Vegas.Game.RevealSubmissions
 public import Vegas.Game.RevealPhasing
 public import Vegas.Game.RevealPhaseBoundary

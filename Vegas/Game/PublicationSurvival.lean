@@ -7,7 +7,7 @@ public import Vegas.Game.SourceServiceTurnPolicy
 public import Interaction.ReactiveRoundCongruence
 public import Vegas.Game.RevealPhaseBoundary
 public import Vegas.EventGraph.RunKey
-public import Vegas.Game.RevealServiceEffectiveTimely
+public import Vegas.Game.RevealServiceTimely
 public import Vegas.Pending.CanonicalOutcomePublication
 public import Vegas.EventGraph.DefaultFailure
 public import Vegas.EventGraph.PrefixRestriction
@@ -80,13 +80,18 @@ theorem publication_round_clear_or_focal_default
     (firstTurnTiming setup turns deps) (effectiveOpening reference)) focal deviation
   have decides : OpensAcceptedPublications (effectiveOpening reference) :=
     effectiveOpening_opensAccepted reference
-  apply reactive_round_publication_clear_or_focal_default independent opens
-    (serviceTimeouts setup deps duration) leaks scheduler players current next focal law
-    publications _ moved
-  intro event owner ready actor foreign
+  refine (reactive_round_publication_defaults_iff independent opens
+    (serviceTimeouts setup deps duration) leaks players current law publications
+    (fun defaults => focal ∈ defaults)).mpr ?_ scheduler next moved
+  intro event owner due actor
+  apply Finset.mem_singleton.mpr
+  symm
+  by_contra foreign
+  have ready := due.ready
   have follows : players owner = turnPolicy (serviceTimeouts setup deps duration) leaks bound turns
       (firstTurnTiming setup turns deps) (effectiveOpening reference) owner := by
     simp only [players, Function.update_of_ne foreign]
+  apply due.not_within
   exact effectivePublication_withinDeadline contract timely players owner
     (effectiveOpening reference) decides follows current.environmentRecall.length bounded
     current supported event

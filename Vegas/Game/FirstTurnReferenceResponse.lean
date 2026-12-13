@@ -18,61 +18,6 @@ public import Interaction.ReactivePrefixInvariant
 
 noncomputable section
 
-namespace Vegas.EventGraphRuntime
-
-open Interaction GameTheory.Math.Probability
-
-variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
-  {graph : Vegas.EventGraph Player L} {timeouts : EventTimeouts graph}
-  {leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph)}
-
-local notation "app" => reactiveApplication timeouts leaks
-
-/-- At a fresh first turn, a recovered client implements the canonical action
-law if the inclusion bound fits the deadline and its own recall follows the
-client. -/
-theorem firstTurn_client_actionDistribution (reference : graph.BehavioralProfile)
-    (bound : graph.EventId → Nat) (turns : Nat) (owner : Player)
-    (current : (app).Execution) (event : graph.EventId)
-    (first : turnIndex timeouts leaks owner event (current.logs owner)
-      (current.observe (app) owner) = some 0)
-    (owned : graph.actor? event = some owner)
-    (fresh : eventRecorded timeouts leaks (current.logs owner) event = false)
-    (fits : current.application.publicView.InclusionFitsDeadline timeouts bound event)
-    (consistent : (turnPolicy timeouts leaks bound turns (EventGraphRuntime.firstTurnTiming
-      graph turns)
-      reference owner).Consistent (current.logs owner)) :
-    clientPolicy timeouts leaks bound turns (EventGraphRuntime.firstTurnTiming graph turns)
-        reference owner
-        (current.logs owner) (current.observe (app) owner) =
-      (EventGraph.actionDistribution reference current.application.config event).map
-        (canonicalServiceDecision timeouts leaks owner (current.logs owner)
-          (current.observe (app) owner) event) := by
-  rw [clientPolicy, ReactiveApplication.Policy.recover_eq _ _ _ _ consistent,
-    turnPolicy_first owned first]
-  have opportunity : referenceOpportunity timeouts leaks bound reference owner event
-      (current.logs owner) (current.observe (app) owner) =
-    referencePolicy timeouts leaks reference owner (current.logs owner)
-        (current.observe (app) owner) := by
-    change (if eventRecorded timeouts leaks (current.logs owner) event then
-        (app).silentPolicy (current.logs owner) (current.observe (app) owner)
-      else if current.application.publicView.InclusionFitsDeadline timeouts bound event then _
-      else (app).silentPolicy (current.logs owner) (current.observe (app) owner)) = _
-    simp only [fresh, Bool.false_eq_true, ite_false, ite_eq_left fits]
-    conv_rhs => rw [← PMF.bind_pure (referencePolicy timeouts leaks reference owner
-      (current.logs owner) (current.observe (app) owner))]
-    apply bind_congr_on_support
-    intro response _
-    by_cases silent : response.transmission = none
-    · cases response
-      cases silent
-      rfl
-    · exact ite_eq_right silent
-  rw [opportunity, referencePolicy_actionDistribution timeouts leaks reference owner current event
-    (turnIndex_eq_zero_iff.mp first).1 owned]
-
-end Vegas.EventGraphRuntime
-
 namespace Vegas
 
 open SourceProgram Interaction EventGraphRuntime GameTheory GameTheory.Protocol
@@ -200,11 +145,14 @@ theorem firstTurn_client_eq_honestResponse
       asIfHonestProfile setup timeouts leaks intended who (some (current.logs who, view)) :=
     (actionDistribution_map_decode_of_prefix source ordered point decoded event
       ((current.application.publicView_eventReady event).mp ready) who owned active).trans sourceLaw
-  have referenceLaw := firstTurn_client_actionDistribution
+  have referenceLaw := turnPolicy_first_actionDistribution timeouts leaks
     (compileEventProfile setup.program source) bound turns who current event
-    (first.turnIndex_eq_zero pending) owned fresh fits consistent
+    (first.turnIndex_eq_zero pending) owned fresh fits
   trans graphLaw.map realize
-  · exact referenceLaw
+  · unfold serviceTurnPolicy at consistent
+    rw [serviceClientPolicy, EventGraphRuntime.clientPolicy,
+      ReactiveApplication.Policy.recover_eq _ _ _ _ consistent]
+    exact referenceLaw
   unfold honestResponse
   rw [turn, ← graphDecode]
   simp only [PMF.map_comp]

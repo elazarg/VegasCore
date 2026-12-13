@@ -183,12 +183,47 @@ after normalization. At a [phase boundary](../Vegas/Game/RevealPhaseBoundary.lea
 the [submission invariant](../Vegas/Game/RevealSubmissions.lean) and the
 unfinished interval supply the starting conditions for the
 [traffic comparison](../Vegas/Game/RevealRunCoupling.lean).
-[Publication timeliness](../Vegas/Game/RevealServiceTimely.lean) proves the
-deadline bound once for policies that open a ready binding unless a
-persistent exception applies. Ordinary openings allow failed bindings.
-[Effective openings](../Vegas/Game/RevealServiceEffectiveTimely.lean) allow
-rejected openings, using the [acceptance test](../Vegas/Pending/AcceptedPublications.lean)
-on the owner's observation.
+
+## When can a ledger round change a continuation law?
+
+The [owned-event criterion](../Vegas/Pending/ReactiveGraphSteps.lean)
+applies to any mixture of ready bindings and publications. Fix the current
+execution and arbitrary client policies. Suppose a property holds now, holds
+after every handled message, and is invariant under automatic completion.
+It holds after every supported round under every scheduler **if and only if**
+it holds after mechanically failing each due event separately. An event is due
+when it is ready, has an activation time, and has exhausted its budget.
+A scheduler can force any such failure in one round.
+
+For the publication results, suppose every ready event is a publication.
+Take a ready-independent reference that opens every active publication.
+Each handled opening preserves the full continuation key law, so only due
+events of active owners need checking.
+
+| Observation or property | Exact test for preservation under all schedulers |
+| --- | --- |
+| [Full key law](../Vegas/Pending/CanonicalKeyPublication.lean) | No active publication is due. The recorded decision distinguishes withholding from opening even if both fail. |
+| [Key-determined readout ignoring defaulters' decisions](../Vegas/Pending/CanonicalOutcomeAccepted.lean) | For each due active publication whose opening would succeed, mechanical failure must give the same outcome law as the reference. If the readout distinguishes success from failure, even one such event gives disjoint supports. |
+| [Full key law outside specified defaults](../Vegas/Pending/CanonicalOutcomePublication.lean) | If the reference never defaults, each due owner's singleton default set must be an allowed exception. |
+| [Property of the default set at a binding frontier](../Vegas/Pending/ReactiveGraphSteps.lean) | A property that holds now must still hold after adding each due binding's owner separately. |
+
+The [guard-rejection example](../VegasTests/GuardRejectedTraffic.lean)
+separates full and erased keys at the same deadline. These criteria concern
+one round with arbitrary scheduling. An individual scheduler can refrain
+from expiring a due event.
+
+The [first-turn deadline theorem](../Vegas/Game/SourceServiceFirstTurnDeadline.lean)
+uses the asynchronous service contract to rule out expiry. The owner must
+have no other simultaneously ready event. At earlier configurations where
+the event is ready and its owner active, each supported action must produce
+an effective submission. This allows randomized decisions.
+[Fixed binding clients](../Vegas/Game/BindingBlockCompletion.lean) submit a
+binding. [Publication clients](../Vegas/Game/RevealServiceTimely.lean) can
+remain silent at a failed binding. Effective opening also permits silence at
+a rejected opening. The [acceptance test](../Vegas/Pending/AcceptedPublications.lean)
+uses the owner's observation. Its verdict persists as the store grows.
+
+## Source and runtime preservation
 
 The dependency-parametric graph result in
 [SourcePrefixForfeit](../Vegas/Game/SourcePrefixForfeit.lean) covers independent

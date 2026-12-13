@@ -7,14 +7,12 @@ public import Vegas.EventGraph.BarrierBlocks
 public import Vegas.EventGraph.RunKey
 public import Vegas.Game.BindingBlockCompletion
 public import Vegas.Game.RevealPhasing
-public import Vegas.Game.RevealServiceEffectiveTimely
+public import Vegas.Game.RevealServiceTimely
 public import Vegas.Game.RevealServiceRankedReadout
 public import Vegas.Game.RevealServiceSoleSegment
 public import Vegas.Game.SourcePrefixNash
 public import Vegas.Game.SourceServiceCompletion
 public import Vegas.Pending.CanonicalOutcomeAccepted
-public import Vegas.Pending.CanonicalOutcomePublication
-public import Vegas.Pending.AcceptedPublications
 
 @[expose] public section
 
@@ -138,19 +136,18 @@ theorem effective_publication_block_outcomeDistribution
         (G.outputLayout event).IsPublication := by
       have interval := shaped _ (currentInside running) running event ready
       exact publications event interval.1 interval.2
-    have deadlines : ∀ event owner, current.application.config.cut.Ready event →
-        G.actor? event = some owner → owner ∉ current.application.config.defaulted →
-        openingAccepted event current.application.config.store = true →
-        current.application.WithinDeadline (serviceTimeouts setup deps duration) event := by
-      intro event owner ready actor _active accepted
+    have stepLaw : outcomeDistribution profile read next.application.config =
+        outcomeDistribution profile read current.application.config := by
+      refine (reactive_round_outcome_iff independent opens read keyed invariant
+        (serviceTimeouts setup deps duration) leaks clients current readyPublication).mpr
+        ?_ scheduler next moved
+      intro event owner due actor _active accepted
+      apply False.elim
+      apply due.not_within
       exact effectivePublication_withinDeadline contract timely clients owner
         (effectiveOpening profile) decides rfl current.environmentRecall.length (by omega) current
-        currentSupport event (relaxed.actorSerial event) actor ready (readyPublication event ready)
-        accepted
-    have stepLaw := reactive_round_outcomeDistribution_of_accepted independent opens read keyed
-      invariant
-      (serviceTimeouts setup deps duration) leaks scheduler clients current next readyPublication
-      deadlines moved
+        currentSupport event (relaxed.actorSerial event) actor due.ready
+        (readyPublication event due.ready) accepted
     have length := app.round_environmentRecall_length scheduler clients current next moved
     refine ⟨?_, by omega, ?_, stepLaw.trans currentLaw⟩
     · rw [length, app.roundsFrom_succ]

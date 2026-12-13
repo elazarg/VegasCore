@@ -3,7 +3,7 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import Vegas.Game.RevealBlockTraffic
-public import Vegas.Game.RevealServiceEffectiveTimely
+public import Vegas.Game.RevealServiceTimely
 public import Vegas.Pending.DrainOutputs
 public import Vegas.Pending.ReactiveCompletion
 
@@ -22,26 +22,6 @@ variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
   {deps : setup.dataflowGraph.Dependencies} {duration : (serviceGraph setup deps).EventId → Nat}
   {leaks : MessageNetwork.ObservationRule Player (WitnessedPacket (serviceGraph setup deps))}
 
-/-- An accepted opening with a stored footprint stays accepted while stored
-fields are kept. -/
-theorem openingAccepted_keep {before after : (serviceGraph setup deps).Config}
-    {event : (serviceGraph setup deps).EventId}
-    (kept : ∀ field value, before.store field = some value → after.store field = some value)
-    (available : ∀ field ∈ ((serviceGraph setup deps).nodes event).readFields,
-      (before.store field).isSome)
-    (accepted : openingAccepted event before.store = true) :
-    (∀ field ∈ ((serviceGraph setup deps).nodes event).readFields,
-      (after.store field).isSome) ∧ openingAccepted event after.store = true := by
-  have agree : Store.AgreeOn after.store before.store
-      ((serviceGraph setup deps).nodes event).readFields := by
-    intro field read
-    obtain ⟨value, stored⟩ := Option.isSome_iff_exists.mp (available field read)
-    rw [kept field value stored, stored]
-  refine ⟨fun field read => ?_, by rw [openingAccepted_congr event agree, accepted]⟩
-  obtain ⟨value, stored⟩ := Option.isSome_iff_exists.mp (available field read)
-  rw [kept field value stored]
-  rfl
-
 /-- Every submission of an honest owner for a block reveal names an accepted
 opening with a stored footprint. -/
 def HonestBlockSubmissions (who : Player) (start finish : Nat)
@@ -50,9 +30,7 @@ def HonestBlockSubmissions (who : Player) (start finish : Nat)
     ∀ event : (serviceGraph setup deps).EventId,
     start ≤ event.val → event.val < finish →
     (submittedEvent? (serviceTimeouts setup deps duration)) leaks entry.action = some event →
-    (∀ field ∈ ((serviceGraph setup deps).nodes event).readFields,
-      (execution.application.config.store field).isSome) ∧
-      openingAccepted event execution.application.config.store = true
+    OpeningVerdict true execution.application.config event
 
 /-- At the block start no response has submitted a block reveal, since none
 was seen ready. -/
@@ -99,8 +77,8 @@ theorem honestBlockSubmissions_round {horizon remaining : Nat}
   have middleValid : HonestBlockSubmissions who start finish middle := by
     intro owner different entry member event early late submitted
     rw [recallEq] at member
-    obtain ⟨available, accepted⟩ := valid owner different entry member event early late submitted
-    exact openingAccepted_keep keptMiddle available accepted
+    exact OpeningVerdict.keep keptMiddle (valid owner different entry member event early late
+      submitted)
   rcases cases with ⟨_, rfl⟩ | ⟨actor, active, response, chosen, rfl⟩
   · exact middleValid
   have kept := (keepsStore_step (serviceTimeouts setup deps duration) leaks).respond middle actor
@@ -111,9 +89,8 @@ theorem honestBlockSubmissions_round {horizon remaining : Nat}
     obtain ⟨emitted, recalled, _⟩ := respond_recall_self _ leaks middle owner response
     rw [recalled] at member
     rcases List.mem_append.mp member with old | fresh
-    · obtain ⟨available, accepted⟩ := middleValid owner different entry old event early late
-        submitted
-      exact openingAccepted_keep kept available accepted
+    · exact OpeningVerdict.keep kept (middleValid owner different entry old event early late
+        submitted)
     obtain rfl := List.mem_singleton.mp fresh
     have commandEq : command = .activate owner := by
       cases command <;> simp_all [ReactiveApplication.Command.actor?]
@@ -137,11 +114,10 @@ theorem honestBlockSubmissions_round {horizon remaining : Nat}
       exact publications query bounded.1 bounded.2
     obtain ⟨ready, _, accepted⟩ := honest_block_submits_accepted bound turns reference decides
       middle owner facts.quiescent middlePublications response chosen event submitted
-    exact openingAccepted_keep kept (fun field read =>
-      middle.application.config.read_available ready read) accepted
+    exact OpeningVerdict.keep kept
+      ⟨fun field read => middle.application.config.read_available ready read, accepted⟩
   · rw [app.respond_recall_other middle actor owner same response] at member
-    obtain ⟨available, accepted⟩ := middleValid owner different entry member event early late
-      submitted
-    exact openingAccepted_keep kept available accepted
+    exact OpeningVerdict.keep kept (middleValid owner different entry member event early late
+      submitted)
 
 end Vegas

@@ -258,42 +258,6 @@ theorem submit (valid : ExclusionEvidence low inherited state)
   exact Or.inl ⟨configEq, congrArg PublicView.accepted publicEq,
     congrArg PublicView.activatedAt publicEq⟩
 
-private theorem completeFailure_defaulted (state : State graph) (event : graph.EventId)
-    (ready : state.config.cut.Ready event) (owner : Player)
-    (acting : graph.actor? event = some owner) :
-    (state.completeFailure event ready).config.defaulted = insert owner state.config.defaulted := by
-  cases node : nodeView graph event with
-  | bind actor payload outputEq codeEq =>
-      have actorEq : graph.actor? event = some actor :=
-        (EventCode.actor_cast outputEq (graph.nodes event)).symm.trans
-          (congrArg EventCode.actor codeEq)
-      have same := Option.some.inj (actorEq.symm.trans acting)
-      subst actor
-      simp only [State.completeFailure, node, State.complete]
-      change (state.config.complete event ready _ _).defaults.defaulted = _
-      rw [Config.complete_defaults, state.config.completion_bind_none_defaultEvent event owner
-        payload outputEq codeEq]
-      by_cases inactive : owner ∈ state.config.defaults.defaulted <;>
-        simp_all [Config.defaulted]
-  | resolve actor payload binding checks outputEq codeEq =>
-      have actorEq : graph.actor? event = some actor :=
-        (EventCode.actor_cast outputEq (graph.nodes event)).symm.trans
-          (congrArg EventCode.actor codeEq)
-      have same := Option.some.inj (actorEq.symm.trans acting)
-      subst actor
-      simp only [State.completeFailure, node, State.complete]
-      change (state.config.complete event ready _ _).defaults.defaulted = _
-      rw [Config.complete_defaults, state.config.completion_resolve_defaultEvent event owner
-        payload binding checks outputEq codeEq]
-      by_cases inactive : owner ∈ state.config.defaults.defaulted <;>
-        simp_all [Config.defaulted, PublicationResult.isFailure]
-  | sample payload law outputEq codeEq =>
-      have ownerless : graph.actor? event = none :=
-        (EventCode.actor_cast outputEq (graph.nodes event)).symm.trans
-          (congrArg EventCode.actor codeEq)
-      rw [ownerless] at acting
-      cases acting
-
 /-- An actual owned failure records its owner in the authoritative default history. -/
 theorem completeFailure (valid : ExclusionEvidence low inherited state)
     (event : graph.EventId) (ready : state.config.cut.Ready event) (owner : Player)
@@ -304,7 +268,7 @@ theorem completeFailure (valid : ExclusionEvidence low inherited state)
   apply valid.advance_owned _ (State.completeFailure_completionStep state event ready acting)
     event ready action supported owner acting
   rw [ite_eq_left (State.completeFailure_publicFailure state valid.receipts event ready acting)]
-  exact completeFailure_defaulted state event ready owner acting
+  exact State.completeFailure_defaulted state event ready owner acting
 
 private theorem expired_eq_completeFailure (timeouts : EventTimeouts graph)
     (native next : State graph) (event : graph.EventId)
@@ -355,7 +319,7 @@ theorem defaulted_of_expiry_completion (timeouts : EventTimeouts graph)
     owner ∈ after.config.defaulted := by
   obtain ⟨ready, rfl⟩ := expired_eq_completeFailure timeouts before after event moved
     (fun same => unfinished (same ▸ done)) owner actor
-  rw [completeFailure_defaulted before event ready owner actor]
+  rw [State.completeFailure_defaulted before event ready owner actor]
   exact Finset.mem_insert_self _ _
 
 /-- Native chance, clocks and expiry preserve exact public failure provenance. -/

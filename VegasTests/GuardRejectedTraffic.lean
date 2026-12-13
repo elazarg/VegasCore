@@ -3,7 +3,8 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import Vegas.Pending.ReactiveCanonicalDecision
-public import Vegas.Pending.EffectiveOpening
+public import Vegas.Pending.CanonicalOutcomeAccepted
+public import Vegas.EventGraph.RunKey
 public import Vegas.Pending.EffectiveAction
 public import Vegas.Expr.Simple
 
@@ -180,5 +181,61 @@ theorem realizable (bits : PMF Bool) (reference : graph.BehavioralProfile) :
   · change EffectiveAction config answer action
     rw [EffectiveAction, nodeView_eq_bind (outputEq := rfl) (codeEq := rfl)]
     trivial
+
+/-- At the deadline a rejected opening can expire. The full key detects the different
+recorded action, while erasing the defaulter's decisions preserves the law under
+every scheduler. This holds for either private input and arbitrary clients. -/
+theorem rejected_expiry_visibility (bit : Bool) (players : Bool → app.Policy) :
+    let late : app.Execution := { start bit with
+      application := { (start bit).application with clock := 5 } }
+    ∃ reference : graph.BehavioralProfile, ReadyIndependent reference ∧
+      OpensPublications reference ∧
+      (∃ scheduler next, next ∈ (app.round scheduler players late).support ∧
+        canonicalDistribution reference next.application.config ≠
+          canonicalDistribution reference late.application.config) ∧
+      ∀ scheduler next, next ∈ (app.round scheduler players late).support →
+        outcomeDistribution reference erasedKey next.application.config =
+          outcomeDistribution reference erasedKey late.application.config := by
+  intro late
+  let choices : ∀ who event, graph.actor? event = some who → PMF (graph.Action event) :=
+    fun _ event _ => PMF.pure (Fin.cases (motive := graph.Action) true (fun _ => none) event)
+  let reference : graph.BehavioralProfile := fun who event actor _ _ => choices who event actor
+  have serial : graph.ActorSerial := by
+    intro event cut other who _ _ actor otherActor
+    have equal := actor.trans otherActor.symm
+    fin_cases event <;> fin_cases other <;> first | rfl | cases equal
+  have independent : ReadyIndependent reference :=
+    serial.readyIndependent_of_eventDistributions choices
+  have opens : OpensPublications reference := by
+    intro config event owner actor kind active
+    fin_cases event
+    · rfl
+    · exact kind.elim
+  have only (event : graph.EventId) (pending : late.application.config.cut.Ready event) :
+      event = publication := by
+    fin_cases event
+    · rfl
+    · exact (pending.2 (show publication ∈ order.predecessors answer by decide) |>
+        (ready bit).1).elim
+  have publications event (pending : late.application.config.cut.Ready event) :
+      (graph.outputLayout event).IsPublication := by
+    rw [only event pending]
+    trivial
+  refine ⟨reference, independent, opens, ?_, ?_⟩
+  · by_contra! preserves
+    have inactive := (reactive_round_key_iff independent opens timeouts _ players late
+      publications).mp preserves publication false ⟨ready bit, 0, rfl, Nat.le_refl 5⟩ rfl
+    exact (Finset.notMem_empty false) inactive
+  · apply (reactive_round_visible_iff independent opens erasedKey
+      (fun _ _ => erasedKey_congr) (fun config => by rw [erasedKey, Config.erase_erase]; rfl)
+      timeouts _ players late publications ?_).mpr
+    · intro event owner due _ _
+      rw [only event due.ready]
+      exact opening_rejected bit
+    · intro event _ payload kind value left right failed opened same
+      have equal : left.outputs event = right.outputs event :=
+        congrArg (fun key => key.2.1 (.inr event)) same
+      rw [failed, opened] at equal
+      simp at equal
 
 end VegasTests.GuardRejectedTraffic

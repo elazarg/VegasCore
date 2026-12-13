@@ -414,6 +414,28 @@ theorem Config.runKey_eq_of_canonicalDistribution_eq
     · rw [ite_eq_right done]
       exact (completionOf_eq_none_iff right event).mpr (by rwa [← cuts]) |>.symm
 
+/-- An active owner's recorded decision is recoverable from the entire continuation law,
+even if the two completions are followed by different profiles. -/
+theorem Config.action_eq_of_completion_law
+    (config : graph.Config) (event : graph.EventId) (ready : config.cut.Ready event)
+    (owner : Player) (actor : graph.actor? event = some owner) (active : owner ∉ config.defaulted)
+    {first second : graph.Action event} {left right : (graph.outputLayout event).Value}
+    {one two : graph.BehavioralProfile}
+    (same : canonicalDistribution one (config.complete event ready first left) =
+      canonicalDistribution two (config.complete event ready second right)) :
+    first = second := by
+  have key := Config.runKey_eq_of_canonicalDistribution_eq one two
+    (config.complete event ready first left) (config.complete event ready second right) rfl same
+  have records := congrArg (fun image => image.2.2 event) key
+  change completionOf (config.complete event ready first left) event =
+    completionOf (config.complete event ready second right) event at records
+  rw [completionOf_complete, completionOf_complete, Function.update_self, Function.update_self,
+    config.actualDecision_of_active event owner actor active,
+    config.actualDecision_of_active event owner actor active] at records
+  simp only [EventGraph.completion, Option.some.injEq, EventCompletion.mk.injEq,
+    heq_eq_eq, true_and] at records
+  exact records.1
+
 /-- A ready publication sees the successful binding and guard verdict recorded
 by a donor with the same full canonical continuation law. -/
 theorem Config.Reachable.ready_publication_of_canonicalDistribution_eq

@@ -5,6 +5,7 @@ module
 public import Vegas.Pending.CanonicalKeyDistribution
 public import Vegas.Pending.ReactiveGraphSteps
 public import Vegas.EventGraph.PublicationDecision
+public import Vegas.EventGraph.PrefixRestriction
 
 @[expose] public section
 
@@ -94,166 +95,96 @@ theorem handle_canonicalDistribution_of_publications {profile : graph.Behavioral
           opens state.config event owner acting (publications event ready) inactive, actionEq,
           openAction_eq_cast_true outputEq]
 
-/-- A native environment command at a publication-only configuration preserves
-the canonical key law of a ready-independent profile at every supported
-successor, when no active owner's ready publication is due. -/
-theorem environmentStep_canonicalDistribution_of_publications {profile : graph.BehavioralProfile}
-    (independent : ReadyIndependent profile) (timeouts : EventTimeouts graph)
-    (state next : State graph) (command : EnvironmentCommand graph)
-    (publications : ∀ event, state.config.cut.Ready event →
-      (graph.outputLayout event).IsPublication)
-    (timely : ∀ event owner, state.config.cut.Ready event → graph.actor? event = some owner →
-      owner ∉ state.config.defaulted → state.WithinDeadline timeouts event)
-    (moved : next ∈ (environmentStep timeouts state command).support) :
-    canonicalDistribution profile next.config = canonicalDistribution profile state.config := by
-  cases command with
-  | advanceClock =>
-      simp only [environmentStep, PMF.mem_support_pure_iff] at moved
-      subst next
-      rfl
-  | executeSample event =>
-      by_cases ready : state.config.cut.Ready event
-      · cases view : nodeView graph event with
-        | sample payload law outputEq codeEq =>
-            have publication := publications event ready
-            rw [outputEq] at publication
-            exact publication.elim
-        | bind owner payload outputEq codeEq =>
-            rw [environmentStep_executeSample_of_nonsample timeouts state event ready
-              (fun _ _ _ _ impossible => by rw [view] at impossible; cases impossible),
-              PMF.mem_support_pure_iff] at moved
-            subst next
-            rfl
-        | resolve owner payload binding checks outputEq codeEq =>
-            rw [environmentStep_executeSample_of_nonsample timeouts state event ready
-              (fun _ _ _ _ impossible => by rw [view] at impossible; cases impossible),
-              PMF.mem_support_pure_iff] at moved
-            subst next
-            rfl
-      · rw [environmentStep_executeSample_of_not_ready timeouts state event ready,
-          PMF.mem_support_pure_iff] at moved
-        subst next
-        rfl
-  | expire event =>
-      rcases environmentStep_expire_config_eq_or_mem_step timeouts state next event moved with
-        same | ⟨ready, action, stepped⟩
-      · rw [same]
-      · obtain ⟨owner, acting⟩ := actor_of_publication (publications event ready)
-        by_cases inactive : owner ∈ state.config.defaulted
-        · exact State.canonicalDistribution_of_mem_step_defaulted independent _ _ event ready
-            owner acting inactive action stepped
-        · have within := timely event owner ready acting inactive
-          unfold State.WithinDeadline at within
-          cases activated : state.activatedAt event with
-          | none =>
-              rw [activated] at within
-              exact within.elim
-          | some entered =>
-              rw [activated] at within
-              rw [environmentStep_expire_of_not_due timeouts state event ready entered activated
-                (by omega), PMF.mem_support_pure_iff] at moved
-              subst next
-              rfl
-
-/-- A ledger environment step at a publication-only configuration preserves the
-canonical key law of a ready-independent opening profile at every supported
-successor, when no active owner's ready publication is due. -/
-theorem reactive_environmentStep_canonicalDistribution_of_publications
-    {profile : graph.BehavioralProfile}
+/-- **Exact publication criterion.** For any property admitting the reference key law
+and invariant under automatic service, all schedulers preserve it exactly when each
+due active failure satisfies it. Every local obstruction has a deterministic command. -/
+theorem reactive_round_publication_iff {profile : graph.BehavioralProfile}
     (independent : ReadyIndependent profile) (opens : OpensPublications profile)
     (timeouts : EventTimeouts graph)
     (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
-    (execution next : ((reactiveApplication timeouts) leaks).Execution)
-    (command : ((reactiveApplication timeouts) leaks).Command)
-    (publications : ∀ event, execution.application.config.cut.Ready event →
-      (graph.outputLayout event).IsPublication)
-    (timely : ∀ event owner, execution.application.config.cut.Ready event →
-      graph.actor? event = some owner → owner ∉ execution.application.config.defaulted →
-      execution.application.WithinDeadline timeouts event)
-    (moved : next ∈
-      (execution.environmentStep ((reactiveApplication timeouts) leaks) command).support) :
-    canonicalDistribution profile next.application.config =
-      canonicalDistribution profile execution.application.config := by
-  unfold ReactiveApplication.Execution.environmentStep at moved
-  rw [PMF.support_map] at moved
-  obtain ⟨updated, supported, rfl⟩ := moved
-  cases command with
-  | activate who =>
-      rw [PMF.support_map] at supported
-      obtain ⟨_, _, rfl⟩ := supported
-      rfl
-  | wait =>
-      cases (PMF.mem_support_pure_iff _ _).mp supported
-      rfl
-  | «include» id =>
-      cases (PMF.mem_support_pure_iff _ _).mp supported
-      cases found : execution.network.lookup id with
-      | none =>
-          simp only [ReactiveApplication.Execution.includePending, MessageNetwork.includePending,
-            found]
-      | some message =>
-          cases result : ((reactiveApplication timeouts) leaks).handle execution.application
-              message with
-          | none =>
-              simp only [ReactiveApplication.Execution.includePending,
-                MessageNetwork.includePending, found, result, Option.getD_none]
-          | some after =>
-              simp only [ReactiveApplication.Execution.includePending,
-                MessageNetwork.includePending, found, result, Option.getD_some]
-              obtain ⟨native, handled, drained⟩ := reactiveHandle_call result
-              rw [← drained, State.drain_canonicalDistribution independent]
-              exact handle_canonicalDistribution_of_publications independent opens timeouts _ _ _
-                publications handled
-  | application operation =>
-      rw [PMF.support_map] at supported
-      obtain ⟨state, changed, rfl⟩ := supported
-      change state ∈ ((environmentStep timeouts execution.application operation).map
-        State.drain).support at changed
-      obtain ⟨native, nativeMoved, rfl⟩ := PMF.support_map .. ▸ changed
-      exact (State.drain_canonicalDistribution independent native).trans
-        (environmentStep_canonicalDistribution_of_publications independent timeouts _ _ operation
-          publications timely nativeMoved)
-
-/-- **Publication rounds preserve the canonical key law.** A ledger round at a
-publication-only configuration preserves the canonical key law of a
-ready-independent opening profile at every supported successor, whatever the
-scheduler and player policies, when no active owner's ready publication is
-due. -/
-theorem reactive_round_canonicalDistribution_of_publications {profile : graph.BehavioralProfile}
-    (independent : ReadyIndependent profile) (opens : OpensPublications profile)
-    (timeouts : EventTimeouts graph)
-    (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
-    (scheduler : ((reactiveApplication timeouts) leaks).Scheduler)
     (players : Player → ((reactiveApplication timeouts) leaks).Policy)
-    (execution next : ((reactiveApplication timeouts) leaks).Execution)
+    (execution : ((reactiveApplication timeouts) leaks).Execution)
     (publications : ∀ event, execution.application.config.cut.Ready event →
       (graph.outputLayout event).IsPublication)
-    (timely : ∀ event owner, execution.application.config.cut.Ready event →
+    (P : graph.Config → Prop)
+    (same : ∀ config, canonicalDistribution profile config =
+      canonicalDistribution profile execution.application.config → P config)
+    (drain : ∀ state : State graph, P state.drain.config ↔ P state.config) :
+    (∀ scheduler next, next ∈ (((reactiveApplication timeouts) leaks).round scheduler players
+      execution).support → P next.application.config) ↔
+    ∀ event owner (due : execution.application.Due timeouts event),
       graph.actor? event = some owner → owner ∉ execution.application.config.defaulted →
-      execution.application.WithinDeadline timeouts event)
-    (reached : next ∈
-      (((reactiveApplication timeouts) leaks).round scheduler players execution).support) :
-    canonicalDistribution profile next.application.config =
-      canonicalDistribution profile execution.application.config := by
-  let app := (reactiveApplication timeouts) leaks
-  obtain ⟨command, _, dispatched⟩ := Set.mem_iUnion₂.mp (PMF.support_bind .. ▸ reached)
-  obtain ⟨middle, moved, resumed⟩ := Set.mem_iUnion₂.mp (PMF.support_bind .. ▸ dispatched)
-  have middleLaw := reactive_environmentStep_canonicalDistribution_of_publications independent opens
-    timeouts leaks execution middle command publications timely moved
-  change next ∈ (app.resume players (command.actor? app) middle).support at resumed
-  cases actor : command.actor? app with
-  | none =>
-      rw [actor] at resumed
-      simp only [ReactiveApplication.resume, PMF.mem_support_pure_iff] at resumed
-      subst next
-      exact middleLaw
-  | some who =>
-      rw [actor] at resumed
-      change next ∈ (app.invoke players who middle).support at resumed
-      rw [ReactiveApplication.invoke, PMF.support_map] at resumed
-      obtain ⟨response, _, rfl⟩ := resumed
-      rw [(reactive_respond_application timeouts leaks middle who response).1]
-      exact middleLaw
+        P (execution.application.completeFailure event due.ready).config := by
+  have owned event (ready : execution.application.config.cut.Ready event) :=
+    actor_of_publication (publications event ready)
+  rw [reactive_round_owned_iff timeouts leaks players execution owned P (same _ rfl) drain
+    (fun native message handled => same _ (handle_canonicalDistribution_of_publications
+      independent opens timeouts _ native message publications handled))]
+  refine ⟨fun checked event _ due _ _ => checked event due, ?_⟩
+  intro expiry event due
+  obtain ⟨owner, actor⟩ := owned event due.ready
+  by_cases inactive : owner ∈ execution.application.config.defaulted
+  · obtain ⟨action, moved⟩ := execution.application.completeFailure_step event due.ready actor
+    exact same _ (State.canonicalDistribution_of_mem_step_defaulted independent _ _ event
+      due.ready owner actor inactive action moved)
+  · exact expiry event owner due actor inactive
+
+/-- Every active expiry changes the full key law, including when the opening would fail. -/
+theorem State.completeFailure_changes_key {profile : graph.BehavioralProfile}
+    (independent : ReadyIndependent profile) (opens : OpensPublications profile)
+    (state : State graph) (event : graph.EventId) (ready : state.config.cut.Ready event)
+    (publication : (graph.outputLayout event).IsPublication)
+    (owner : Player) (actor : graph.actor? event = some owner)
+    (active : owner ∉ state.config.defaulted) :
+    canonicalDistribution profile (state.completeFailure event ready).config ≠
+      canonicalDistribution profile state.config := by
+  let opening := EventField.openAction _ publication
+  have prescribed : actionDistribution profile state.config event = PMF.pure opening := by
+    rw [actionDistribution_of_actor profile state.config actor, dite_eq_right active]
+    exact opens state.config event owner actor publication active
+  obtain ⟨next, member⟩ := (state.config.step event ready opening).support_nonempty
+  have law := State.canonicalDistribution_of_mem_step_of_actionDistribution independent _ _
+    event ready owner actor opening prescribed member
+  rw [Config.step, PMF.support_map] at member
+  obtain ⟨value, _, rfl⟩ := member
+  intro same
+  have equal := same.trans law.symm
+  unfold State.completeFailure at equal
+  cases node : nodeView graph event with
+  | bind who payload outputEq codeEq => rw [outputEq] at publication; exact publication.elim
+  | sample payload law outputEq codeEq => rw [outputEq] at publication; exact publication.elim
+  | resolve who payload binding checks outputEq codeEq =>
+    rw [node] at equal
+    have actions := state.config.action_eq_of_completion_law event ready owner actor active equal
+    unfold opening at actions
+    rw [openAction_eq_cast_true outputEq] at actions
+    simp at actions
+
+/-- The full key survives every scheduler exactly when no active publication is due. -/
+theorem reactive_round_key_iff {profile : graph.BehavioralProfile}
+    (independent : ReadyIndependent profile) (opens : OpensPublications profile)
+    (timeouts : EventTimeouts graph)
+    (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
+    (players : Player → ((reactiveApplication timeouts) leaks).Policy)
+    (execution : ((reactiveApplication timeouts) leaks).Execution)
+    (publications : ∀ event, execution.application.config.cut.Ready event →
+      (graph.outputLayout event).IsPublication) :
+    (∀ scheduler next, next ∈ (((reactiveApplication timeouts) leaks).round scheduler players
+      execution).support → canonicalDistribution profile next.application.config =
+        canonicalDistribution profile execution.application.config) ↔
+    ∀ event owner, execution.application.Due timeouts event →
+      graph.actor? event = some owner → owner ∈ execution.application.config.defaulted := by
+  rw [reactive_round_publication_iff independent opens timeouts leaks players execution publications
+    (fun config => canonicalDistribution profile config =
+      canonicalDistribution profile execution.application.config) (fun _ => id)
+    (fun state => by rw [State.drain_canonicalDistribution independent])]
+  constructor
+  · intro preserved event owner due actor
+    by_contra active
+    exact execution.application.completeFailure_changes_key independent opens event due.ready
+      (publications event due.ready) owner actor active (preserved event owner due actor active)
+  · intro inactive event owner due actor active
+    exact (active (inactive event owner due actor)).elim
 
 /-- The existing canonical runner is deterministic throughout a public-only
 source interval; its endpoint is a genuine rank prefix with the same full

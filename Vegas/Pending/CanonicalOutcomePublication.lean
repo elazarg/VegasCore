@@ -10,12 +10,10 @@ public import Vegas.Pending.EffectiveOpening
 
 /-! # Canonical outcome law across publication rounds
 
-Read the canonical run of a ready-independent reference through a readout that
-depends only on the final key and ignores the decisions of defaulted players.
-A publication round preserves this outcome law even when an active owner's
-publication expires, provided its binding failed: the expiry then publishes the
-same failure as the reference's opening and defaults the owner in the same way.
-So only publications whose binding holds a value must be inside their deadline.
+The canonical outcome law observes the final configuration through a readout.
+Equality of full key laws suffices for every key-determined readout. When the
+reference never defaults, protected publication rounds can also be classified
+by the exact sets of defaults permitted as exceptions.
 -/
 
 noncomputable section
@@ -128,267 +126,16 @@ theorem outcomeDistribution_eq_of_canonicalDistribution_eq {Outcome : Type*}
   rw [factor, ← PMF.map_comp, ← PMF.map_comp]
   exact congrArg (PMF.map key) same
 
-/-- An expiry at a failed binding of an active owner preserves the outcome law
-of an opening reference. -/
-theorem outcomeDistribution_of_failed_expiry {Outcome : Type*} {profile : graph.BehavioralProfile}
-    (independent : ReadyIndependent profile) (opens : OpensPublications profile)
-    (read : graph.Config → Outcome)
+/-- Automatic default completion preserves the outcome law of a
+ready-independent profile through a key-determined readout. -/
+theorem outcomeDistribution_drain {Outcome : Type*} {profile : graph.BehavioralProfile}
+    (independent : ReadyIndependent profile) (read : graph.Config → Outcome)
     (keyed : ∀ left right : graph.Config, runKey left = runKey right → read left = read right)
-    (invariant : ∀ config, read config.erase = read config)
-    (config next : graph.Config) (event : graph.EventId) (ready : config.cut.Ready event)
-    {owner : Player} {payload : L.Ty} {binding : FieldRef graph.layout (.binding owner payload)}
-    {checks : List (GuardCheck graph.layout payload)}
-    (outputEq : graph.outputLayout event = .publication payload)
-    (codeEq : cast (congrArg (EventCode graph.layout) outputEq) (graph.nodes event) =
-      .resolve owner payload binding checks)
-    (failed : binding.get? config.store = some .failure)
-    (active : owner ∉ config.defaulted) (action : graph.Action event)
-    (member : next ∈ (config.step event ready action).support) :
-    outcomeDistribution profile read next = outcomeDistribution profile read config := by
-  have owned : graph.actor? event = some owner := nodeView_resolve_actor outputEq codeEq
-  have publication : (graph.outputLayout event).IsPublication := by
-    rw [outputEq]
-    trivial
-  let opening := EventField.openAction _ publication
-  rw [config.step_of_binding_failed event ready outputEq codeEq failed action,
-    PMF.mem_support_pure_iff] at member
-  subst next
-  have openedMember : config.complete event ready opening
-      (cast (congrArg EventField.Value outputEq.symm) .failure) ∈
-        (config.step event ready opening).support := by
-    rw [config.step_of_binding_failed event ready outputEq codeEq failed opening]
-    exact PMF.mem_support_pure_iff _ _ |>.mpr rfl
-  have prescribed : actionDistribution profile config event = PMF.pure opening := by
-    rw [actionDistribution_of_actor profile config owned, dite_eq_right active]
-    exact opens config event owner owned publication active
-  rw [← outcomeDistribution_eq_of_canonicalDistribution_eq read keyed
-    (State.canonicalDistribution_of_mem_step_of_actionDistribution independent _ _ event ready
-      owner owned opening
-      prescribed openedMember)]
-  exact runPlan_map_of_binding_failed profile graph.canonicalScheduler read invariant _ config
-    event ready outputEq codeEq active action opening
-
-/-- A native environment command at a publication-only configuration preserves
-the outcome law of an opening reference at every supported successor, when no
-active owner's ready publication with a holding binding is due. -/
-theorem environmentStep_outcomeDistribution_of_publications {Outcome : Type*}
-    {profile : graph.BehavioralProfile}
-    (independent : ReadyIndependent profile) (opens : OpensPublications profile)
-    (read : graph.Config → Outcome)
-    (keyed : ∀ left right : graph.Config, runKey left = runKey right → read left = read right)
-    (invariant : ∀ config, read config.erase = read config)
-    (timeouts : EventTimeouts graph)
-    (state next : State graph) (command : EnvironmentCommand graph)
-    (publications : ∀ event, state.config.cut.Ready event →
-      (graph.outputLayout event).IsPublication)
-    (timely : ∀ event owner, state.config.cut.Ready event → graph.actor? event = some owner →
-      owner ∉ state.config.defaulted → BindingHolds state.config event →
-      state.WithinDeadline timeouts event)
-    (moved : next ∈ (environmentStep timeouts state command).support) :
-    outcomeDistribution profile read next.config = outcomeDistribution profile read state.config :=
-      by
-  have viaKey (same : canonicalDistribution profile next.config = canonicalDistribution profile
-    state.config) :
-      outcomeDistribution profile read next.config = outcomeDistribution profile read state.config
-        :=
-    outcomeDistribution_eq_of_canonicalDistribution_eq read keyed same
-  cases command with
-  | advanceClock =>
-      simp only [environmentStep, PMF.mem_support_pure_iff] at moved
-      subst next
-      rfl
-  | executeSample event =>
-      by_cases ready : state.config.cut.Ready event
-      · cases view : nodeView graph event with
-        | sample payload law outputEq codeEq =>
-            have publication := publications event ready
-            rw [outputEq] at publication
-            exact publication.elim
-        | bind owner payload outputEq codeEq =>
-            rw [environmentStep_executeSample_of_nonsample timeouts state event ready
-              (fun _ _ _ _ impossible => by rw [view] at impossible; cases impossible),
-              PMF.mem_support_pure_iff] at moved
-            subst next
-            rfl
-        | resolve owner payload binding checks outputEq codeEq =>
-            rw [environmentStep_executeSample_of_nonsample timeouts state event ready
-              (fun _ _ _ _ impossible => by rw [view] at impossible; cases impossible),
-              PMF.mem_support_pure_iff] at moved
-            subst next
-            rfl
-      · rw [environmentStep_executeSample_of_not_ready timeouts state event ready,
-          PMF.mem_support_pure_iff] at moved
-        subst next
-        rfl
-  | expire event =>
-      rcases environmentStep_expire_config_eq_or_mem_step timeouts state next event moved with
-        same | ⟨ready, action, stepped⟩
-      · rw [same]
-      · cases view : nodeView graph event with
-        | bind owner payload outputEq codeEq =>
-            have impossible := publications event ready
-            rw [outputEq] at impossible
-            exact impossible.elim
-        | sample payload law outputEq codeEq =>
-            have impossible := publications event ready
-            rw [outputEq] at impossible
-            exact impossible.elim
-        | resolve owner payload binding checks outputEq codeEq =>
-            have owned := nodeView_resolve_actor outputEq codeEq
-            by_cases inactive : owner ∈ state.config.defaulted
-            · exact viaKey (State.canonicalDistribution_of_mem_step_defaulted independent _ _ event
-              ready
-                owner owned inactive action stepped)
-            by_cases holds : ∃ value, binding.get? state.config.store = some (.success value)
-            · have within := timely event owner ready owned inactive (by
-                unfold BindingHolds
-                rw [view]
-                exact holds)
-              unfold State.WithinDeadline at within
-              cases activated : state.activatedAt event with
-              | none =>
-                  rw [activated] at within
-                  exact within.elim
-              | some entered =>
-                  rw [activated] at within
-                  rw [environmentStep_expire_of_not_due timeouts state event ready entered
-                    activated (by omega), PMF.mem_support_pure_iff] at moved
-                  subst next
-                  rfl
-            · have footprint := EventCode.readFields_cast outputEq (graph.nodes event)
-              rw [codeEq] at footprint
-              have present := binding.get?_isSome state.config.store
-                (state.config.read_available ready (by
-                  rw [← footprint]
-                  exact Finset.mem_insert_self _ _))
-              have failed : binding.get? state.config.store = some .failure := by
-                cases stored : binding.get? state.config.store with
-                | none => rw [stored] at present; cases present
-                | some result =>
-                    cases result with
-                    | failure => rfl
-                    | success value => exact (holds ⟨value, stored⟩).elim
-              exact outcomeDistribution_of_failed_expiry independent opens read keyed invariant _ _
-                event
-                ready outputEq codeEq failed inactive action stepped
-
-/-- A ledger environment step at a publication-only configuration preserves
-the outcome law of an opening reference at every supported successor, when no
-active owner's ready publication with a holding binding is due. -/
-theorem reactive_environmentStep_outcomeDistribution_of_publications {Outcome : Type*}
-    {profile : graph.BehavioralProfile}
-    (independent : ReadyIndependent profile) (opens : OpensPublications profile)
-    (read : graph.Config → Outcome)
-    (keyed : ∀ left right : graph.Config, runKey left = runKey right → read left = read right)
-    (invariant : ∀ config, read config.erase = read config)
-    (timeouts : EventTimeouts graph)
-    (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
-    (execution next : ((reactiveApplication timeouts) leaks).Execution)
-    (command : ((reactiveApplication timeouts) leaks).Command)
-    (publications : ∀ event, execution.application.config.cut.Ready event →
-      (graph.outputLayout event).IsPublication)
-    (timely : ∀ event owner, execution.application.config.cut.Ready event →
-      graph.actor? event = some owner → owner ∉ execution.application.config.defaulted →
-      BindingHolds execution.application.config event →
-      execution.application.WithinDeadline timeouts event)
-    (moved : next ∈
-      (execution.environmentStep ((reactiveApplication timeouts) leaks) command).support) :
-    outcomeDistribution profile read next.application.config =
-      outcomeDistribution profile read execution.application.config := by
-  have viaKey {config : graph.Config}
-      (same : canonicalDistribution profile config = canonicalDistribution profile
-        execution.application.config) :
-      outcomeDistribution profile read config = outcomeDistribution profile read
-        execution.application.config :=
-    outcomeDistribution_eq_of_canonicalDistribution_eq read keyed same
-  unfold ReactiveApplication.Execution.environmentStep at moved
-  rw [PMF.support_map] at moved
-  obtain ⟨updated, supported, rfl⟩ := moved
-  cases command with
-  | activate who =>
-      rw [PMF.support_map] at supported
-      obtain ⟨_, _, rfl⟩ := supported
-      rfl
-  | wait =>
-      cases (PMF.mem_support_pure_iff _ _).mp supported
-      rfl
-  | «include» id =>
-      cases (PMF.mem_support_pure_iff _ _).mp supported
-      cases found : execution.network.lookup id with
-      | none =>
-          simp only [ReactiveApplication.Execution.includePending, MessageNetwork.includePending,
-            found]
-      | some message =>
-          cases result : ((reactiveApplication timeouts) leaks).handle execution.application
-              message with
-          | none =>
-              simp only [ReactiveApplication.Execution.includePending,
-                MessageNetwork.includePending, found, result, Option.getD_none]
-          | some after =>
-              simp only [ReactiveApplication.Execution.includePending,
-                MessageNetwork.includePending, found, result, Option.getD_some]
-              obtain ⟨native, handled, drained⟩ := reactiveHandle_call result
-              apply viaKey
-              rw [← drained, State.drain_canonicalDistribution independent]
-              exact handle_canonicalDistribution_of_publications independent opens timeouts _ _ _
-                publications handled
-  | application operation =>
-      rw [PMF.support_map] at supported
-      obtain ⟨state, changed, rfl⟩ := supported
-      change state ∈ ((environmentStep timeouts execution.application operation).map
-        State.drain).support at changed
-      obtain ⟨native, nativeMoved, rfl⟩ := PMF.support_map .. ▸ changed
-      exact (outcomeDistribution_eq_of_canonicalDistribution_eq read keyed
-        (State.drain_canonicalDistribution independent native)).trans
-        (environmentStep_outcomeDistribution_of_publications independent opens read keyed invariant
-          timeouts _ _ operation publications timely nativeMoved)
-
-/-- **Publication rounds preserve the outcome law.** A ledger round at a
-publication-only configuration preserves the outcome law of a ready-independent
-opening reference at every supported successor, whatever the scheduler and
-player policies, when no active owner's ready publication with a holding
-binding is due. -/
-theorem reactive_round_outcomeDistribution_of_publications {Outcome : Type*}
-    {profile : graph.BehavioralProfile}
-    (independent : ReadyIndependent profile) (opens : OpensPublications profile)
-    (read : graph.Config → Outcome)
-    (keyed : ∀ left right : graph.Config, runKey left = runKey right → read left = read right)
-    (invariant : ∀ config, read config.erase = read config)
-    (timeouts : EventTimeouts graph)
-    (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
-    (scheduler : ((reactiveApplication timeouts) leaks).Scheduler)
-    (players : Player → ((reactiveApplication timeouts) leaks).Policy)
-    (execution next : ((reactiveApplication timeouts) leaks).Execution)
-    (publications : ∀ event, execution.application.config.cut.Ready event →
-      (graph.outputLayout event).IsPublication)
-    (timely : ∀ event owner, execution.application.config.cut.Ready event →
-      graph.actor? event = some owner → owner ∉ execution.application.config.defaulted →
-      BindingHolds execution.application.config event →
-      execution.application.WithinDeadline timeouts event)
-    (reached : next ∈
-      (((reactiveApplication timeouts) leaks).round scheduler players execution).support) :
-    outcomeDistribution profile read next.application.config =
-      outcomeDistribution profile read execution.application.config := by
-  let app := (reactiveApplication timeouts) leaks
-  obtain ⟨command, _, dispatched⟩ := Set.mem_iUnion₂.mp (PMF.support_bind .. ▸ reached)
-  obtain ⟨middle, moved, resumed⟩ := Set.mem_iUnion₂.mp (PMF.support_bind .. ▸ dispatched)
-  have middleLaw := reactive_environmentStep_outcomeDistribution_of_publications independent opens
-    read
-    keyed invariant timeouts leaks execution middle command publications timely moved
-  change next ∈ (app.resume players (command.actor? app) middle).support at resumed
-  cases actor : command.actor? app with
-  | none =>
-      rw [actor] at resumed
-      simp only [ReactiveApplication.resume, PMF.mem_support_pure_iff] at resumed
-      subst next
-      exact middleLaw
-  | some who =>
-      rw [actor] at resumed
-      change next ∈ (app.invoke players who middle).support at resumed
-      rw [ReactiveApplication.invoke, PMF.support_map] at resumed
-      obtain ⟨response, _, rfl⟩ := resumed
-      rw [(reactive_respond_application timeouts leaks middle who response).1]
-      exact middleLaw
+    (state : EventGraphRuntime.State graph) :
+    outcomeDistribution profile read state.drain.config = outcomeDistribution profile read
+      state.config :=
+  outcomeDistribution_eq_of_canonicalDistribution_eq read keyed
+    (EventGraphRuntime.State.drain_canonicalDistribution independent state)
 
 /-- An initial segment of the canonical executor preserves its terminal continuation law. -/
 theorem runPlan_bind_outcomeDistribution {Outcome : Type*} (profile : graph.BehavioralProfile)
@@ -501,199 +248,42 @@ theorem openingAccepted_of_defaultDistribution
   rw [failedClear] at inactive
   simp at inactive
 
-/-- With only publications ready, an environment operation either defaults the
-focal owner or retains a clear ordinary-opening continuation potential. Only
-foreign accepted publications require deadline protection. -/
-theorem environment_publication_clear_or_focal_default
-    {profile : graph.BehavioralProfile} (independent : ReadyIndependent profile)
-    (opens : OpensPublications profile) (timeouts : EventTimeouts graph)
-    (state next : State graph) (command : EnvironmentCommand graph) (focal : Player)
-    (law : outcomeDistribution profile Config.defaulted state.config = PMF.pure ∅)
-    (publications : ∀ event, state.config.cut.Ready event →
-      (graph.outputLayout event).IsPublication)
-    (deadlines : ∀ event owner, state.config.cut.Ready event → graph.actor? event = some owner →
-      owner ≠ focal → state.WithinDeadline timeouts event)
-    (moved : next ∈ (environmentStep timeouts state command).support) :
-    focal ∈ next.config.defaulted ∨
-      (next.config.defaulted = ∅ ∧ canonicalDistribution profile next.config =
-        canonicalDistribution profile state.config) := by
-  classical
-  by_cases failed : focal ∈ next.config.defaulted
-  · exact Or.inl failed
-  right
-  have clear := defaulted_eq_empty_of_outcomeDistribution profile state.config law
-  have same : canonicalDistribution profile next.config = canonicalDistribution profile
-    state.config := by
-    cases command with
-    | advanceClock =>
-      cases (PMF.mem_support_pure_iff _ _).mp moved
-      rfl
-    | executeSample event =>
-      by_cases ready : state.config.cut.Ready event
-      · cases view : nodeView graph event with
-        | sample payload chance outputEq codeEq =>
-          have kind := publications event ready
-          rw [outputEq] at kind
-          exact kind.elim
-        | bind owner payload outputEq codeEq =>
-          rw [environmentStep_executeSample_of_nonsample timeouts state event ready
-            (fun _ _ _ _ impossible => by rw [view] at impossible; cases impossible),
-            PMF.mem_support_pure_iff] at moved
-          cases moved
-          rfl
-        | resolve owner payload binding checks outputEq codeEq =>
-          rw [environmentStep_executeSample_of_nonsample timeouts state event ready
-            (fun _ _ _ _ impossible => by rw [view] at impossible; cases impossible),
-            PMF.mem_support_pure_iff] at moved
-          cases moved
-          rfl
-      · rw [environmentStep_executeSample_of_not_ready timeouts state event ready,
-          PMF.mem_support_pure_iff] at moved
-        cases moved
-        rfl
-    | expire event =>
-      rcases environmentStep_expire_config_eq_or_mem_step timeouts state next event moved with
-        unchanged | ⟨ready, action, stepped⟩
-      · rw [unchanged]
-      obtain ⟨owner, owned⟩ := actor_of_publication (publications event ready)
-      by_cases sameOwner : owner = focal
-      · have nextClear : next.config.defaulted = ∅ := by
-          apply Finset.eq_empty_iff_forall_notMem.mpr
-          intro other inactive
-          have otherActive : other ∉ state.config.defaulted := by rw [clear]; simp
-          have otherOwned := state.config.step_new_default_actor next.config event ready action
-            stepped other otherActive inactive
-          have equal : other = owner := Option.some.inj (otherOwned.symm.trans owned)
-          exact failed (sameOwner ▸ equal ▸ inactive)
-        exact canonicalDistribution_eq_of_clear_publication_step independent opens state.config
-          next.config
-          event ready (publications event ready) action stepped nextClear
-      · have within := deadlines event owner ready owned sameOwner
-        unfold State.WithinDeadline at within
-        cases activated : state.activatedAt event with
-        | none => rw [activated] at within; exact within.elim
-        | some entered =>
-          rw [activated] at within
-          rw [environmentStep_expire_of_not_due timeouts state event ready entered activated
-            (by omega), PMF.mem_support_pure_iff] at moved
-          cases moved
-          rfl
-  exact ⟨defaulted_eq_empty_of_outcomeDistribution profile next.config
-    ((defaultDistribution_eq_of_canonicalDistribution_eq same).trans law), same⟩
-
-/-- Before a focal default, a native public operation preserves the ordinary
-opening potential and cannot default any honest owner with a protected deadline. -/
-theorem reactive_environment_publication_clear_or_focal_default
+/-- When the reference never defaults, a round preserves its full key law outside
+a specified set of exceptional default outcomes exactly when each due owner is an
+allowed singleton. No restriction is placed on the client responses. -/
+theorem reactive_round_publication_defaults_iff
     {profile : graph.BehavioralProfile} (independent : ReadyIndependent profile)
     (opens : OpensPublications profile) (timeouts : EventTimeouts graph)
     (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
-    (execution next : ((reactiveApplication timeouts) leaks).Execution)
-    (command : ((reactiveApplication timeouts) leaks).Command) (focal : Player)
-    (law : outcomeDistribution profile Config.defaulted execution.application.config = PMF.pure ∅)
-    (publications : ∀ event, execution.application.config.cut.Ready event →
-      (graph.outputLayout event).IsPublication)
-    (deadlines : ∀ event owner, execution.application.config.cut.Ready event →
-      graph.actor? event = some owner → owner ≠ focal →
-      execution.application.WithinDeadline timeouts event)
-    (moved : next ∈
-      (execution.environmentStep ((reactiveApplication timeouts) leaks) command).support) :
-    focal ∈ next.application.config.defaulted ∨
-      (next.application.config.defaulted = ∅ ∧ canonicalDistribution profile
-        next.application.config =
-        canonicalDistribution profile execution.application.config) := by
-  classical
-  by_cases failed : focal ∈ next.application.config.defaulted
-  · exact Or.inl failed
-  right
-  have same : canonicalDistribution profile next.application.config =
-      canonicalDistribution profile execution.application.config := by
-    unfold ReactiveApplication.Execution.environmentStep at moved
-    rw [PMF.support_map] at moved
-    obtain ⟨updated, supported, rfl⟩ := moved
-    cases command with
-    | activate who =>
-        rw [PMF.support_map] at supported
-        obtain ⟨_, _, rfl⟩ := supported
-        rfl
-    | wait =>
-        cases (PMF.mem_support_pure_iff _ _).mp supported
-        rfl
-    | «include» id =>
-        cases (PMF.mem_support_pure_iff _ _).mp supported
-        cases found : execution.network.lookup id with
-        | none =>
-            simp only [ReactiveApplication.Execution.includePending, MessageNetwork.includePending,
-              found]
-        | some message =>
-            cases result : ((reactiveApplication timeouts) leaks).handle execution.application
-                message with
-            | none =>
-                simp only [ReactiveApplication.Execution.includePending,
-                  MessageNetwork.includePending, found, result, Option.getD_none]
-            | some after =>
-                simp only [ReactiveApplication.Execution.includePending,
-                  MessageNetwork.includePending, found, result, Option.getD_some]
-                obtain ⟨native, handled, drained⟩ := reactiveHandle_call result
-                rw [← drained, State.drain_canonicalDistribution independent]
-                exact handle_canonicalDistribution_of_publications independent opens timeouts _ _ _
-                  publications handled
-    | application operation =>
-        rw [PMF.support_map] at supported
-        obtain ⟨state, changed, rfl⟩ := supported
-        change state ∈ ((environmentStep timeouts execution.application operation).map
-          State.drain).support at changed
-        obtain ⟨native, nativeMoved, rfl⟩ := PMF.support_map .. ▸ changed
-        rcases environment_publication_clear_or_focal_default independent opens timeouts
-            execution.application native operation focal law publications deadlines nativeMoved with
-          bad | ⟨_clear, same⟩
-        · exfalso
-          apply failed
-          change focal ∈ native.drain.config.defaulted
-          rw [native.drain_defaulted]
-          exact bad
-        · exact (State.drain_canonicalDistribution independent native).trans same
-  exact ⟨defaulted_eq_empty_of_outcomeDistribution profile next.application.config
-    ((defaultDistribution_eq_of_canonicalDistribution_eq same).trans law), same⟩
-
-/-- A whole native public round either defaults the focal player or preserves
-the clear ordinary-opening potential, with arbitrary client responses. -/
-theorem reactive_round_publication_clear_or_focal_default
-    {profile : graph.BehavioralProfile} (independent : ReadyIndependent profile)
-    (opens : OpensPublications profile) (timeouts : EventTimeouts graph)
-    (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
-    (scheduler : ((reactiveApplication timeouts) leaks).Scheduler)
     (players : Player → ((reactiveApplication timeouts) leaks).Policy)
-    (execution next : ((reactiveApplication timeouts) leaks).Execution) (focal : Player)
+    (execution : ((reactiveApplication timeouts) leaks).Execution)
     (law : outcomeDistribution profile Config.defaulted execution.application.config = PMF.pure ∅)
     (publications : ∀ event, execution.application.config.cut.Ready event →
       (graph.outputLayout event).IsPublication)
-    (deadlines : ∀ event owner, execution.application.config.cut.Ready event →
-      graph.actor? event = some owner → owner ≠ focal →
-      execution.application.WithinDeadline timeouts event)
-    (reached : next ∈
-      (((reactiveApplication timeouts) leaks).round scheduler players execution).support) :
-    focal ∈ next.application.config.defaulted ∨
-      (next.application.config.defaulted = ∅ ∧ canonicalDistribution profile
-        next.application.config =
-        canonicalDistribution profile execution.application.config) := by
-  let app := (reactiveApplication timeouts) leaks
-  obtain ⟨command, _, dispatched⟩ := Set.mem_iUnion₂.mp (PMF.support_bind .. ▸ reached)
-  obtain ⟨middle, moved, resumed⟩ := Set.mem_iUnion₂.mp (PMF.support_bind .. ▸ dispatched)
-  have middleLaw := reactive_environment_publication_clear_or_focal_default independent opens
-    timeouts leaks execution middle command focal law publications deadlines moved
-  change next ∈ (app.resume players (command.actor? app) middle).support at resumed
-  cases actor : command.actor? app with
-  | none =>
-    rw [actor] at resumed
-    simp only [ReactiveApplication.resume, PMF.mem_support_pure_iff] at resumed
-    subst next
-    exact middleLaw
-  | some who =>
-    rw [actor] at resumed
-    change next ∈ (app.invoke players who middle).support at resumed
-    rw [ReactiveApplication.invoke, PMF.support_map] at resumed
-    obtain ⟨response, _, rfl⟩ := resumed
-    rw [(reactive_respond_application timeouts leaks middle who response).1]
-    exact middleLaw
+    (exception : Finset Player → Prop) :
+    (∀ scheduler next, next ∈ (((reactiveApplication timeouts) leaks).round scheduler players
+      execution).support →
+      exception next.application.config.defaulted ∨
+        (next.application.config.defaulted = ∅ ∧ canonicalDistribution profile
+          next.application.config = canonicalDistribution profile execution.application.config)) ↔
+    ∀ event owner, execution.application.Due timeouts event →
+      graph.actor? event = some owner → exception {owner} := by
+  have clear := defaulted_eq_empty_of_outcomeDistribution profile execution.application.config law
+  rw [reactive_round_publication_iff independent opens timeouts leaks players execution publications
+    (fun config => exception config.defaulted ∨ (config.defaulted = ∅ ∧
+      canonicalDistribution profile config =
+        canonicalDistribution profile execution.application.config))
+    (fun config same => Or.inr ⟨defaulted_eq_empty_of_outcomeDistribution profile config
+      ((defaultDistribution_eq_of_canonicalDistribution_eq same).trans law), same⟩)
+    (fun state => by rw [state.drain_defaulted, State.drain_canonicalDistribution independent])]
+  constructor
+  · intro checked event owner due actor
+    have result := checked event owner due actor (by rw [clear]; simp)
+    rw [State.completeFailure_defaulted _ _ _ owner actor, clear] at result
+    exact result.resolve_right (fun h => Finset.singleton_ne_empty owner h.1)
+  · intro allowed event owner due actor _
+    left
+    rw [State.completeFailure_defaulted _ _ _ owner actor, clear]
+    exact allowed event owner due actor
 
 end Vegas.EventGraphRuntime

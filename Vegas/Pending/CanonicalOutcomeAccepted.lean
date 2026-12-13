@@ -12,10 +12,10 @@ public import Vegas.Pending.EffectiveOpening
 Effective-opening clients open a publication only when the opening would be
 accepted; at a rejected opening they stay silent and the publication may
 expire. Expiry withholds, which publishes a failure and defaults the owner,
-exactly as the rejected opening of an always-open reference does. So a ledger
-round at a publication-only configuration preserves the outcome law of an
-always-open reference when only accepted openings of active owners are required
-to be within their deadlines.
+exactly as the rejected opening of an always-open reference does. This leaves
+only accepted openings to check when the readout ignores defaulters' decisions.
+If it can also distinguish success from failure, every due accepted opening
+of an active owner is an obstruction.
 -/
 
 noncomputable section
@@ -66,198 +66,176 @@ theorem outcomeDistribution_of_rejected_expiry {Outcome : Type*} {profile : grap
       owner owned opening
       prescribed openedMember)]
   unfold outcomeDistribution
-  exact runPlan_map_of_erase_invariant profile graph.canonicalScheduler read invariant _
-    (Config.erase_complete_of_defaulting config event ready owner owned active action opening _
-      (defaultEvent_of_failed_publication event outputEq codeEq action)
-      (defaultEvent_of_failed_publication event outputEq codeEq opening))
+  exact runPlan_map_of_failed_publication profile graph.canonicalScheduler read invariant _
+    config event ready outputEq codeEq active action opening
 
-/-- A native environment command at a publication-only configuration preserves
-the outcome law of an opening reference at every supported successor, when no
-active owner's ready publication with an accepted opening is due. -/
-theorem environmentStep_outcomeDistribution_of_accepted {Outcome : Type*}
-    {profile : graph.BehavioralProfile}
-    (independent : ReadyIndependent profile) (opens : OpensPublications profile)
-    (read : graph.Config → Outcome)
-    (keyed : ∀ left right : graph.Config, runKey left = runKey right → read left = read right)
-    (invariant : ∀ config, read config.erase = read config)
-    (timeouts : EventTimeouts graph)
-    (state next : State graph) (command : EnvironmentCommand graph)
-    (publications : ∀ event, state.config.cut.Ready event →
-      (graph.outputLayout event).IsPublication)
-    (timely : ∀ event owner, state.config.cut.Ready event → graph.actor? event = some owner →
-      owner ∉ state.config.defaulted → openingAccepted event state.config.store = true →
-      state.WithinDeadline timeouts event)
-    (moved : next ∈ (environmentStep timeouts state command).support) :
-    outcomeDistribution profile read next.config = outcomeDistribution profile read state.config :=
-      by
-  cases command with
-  | expire event =>
-      rcases environmentStep_expire_config_eq_or_mem_step timeouts state next event moved with
-        same | ⟨ready, action, stepped⟩
-      · rw [same]
-      · obtain ⟨owner', payload, binding, checks, outputEq, codeEq, node⟩ :=
-          exists_resolve_of_publication (publications event ready)
-        have owned := nodeView_resolve_actor outputEq codeEq
-        by_cases inactive : owner' ∈ state.config.defaulted
-        · exact outcomeDistribution_eq_of_canonicalDistribution_eq read keyed
-            (State.canonicalDistribution_of_mem_step_defaulted independent _ _ event ready owner'
-              owned
-              inactive action stepped)
-        cases accepted : openingAccepted event state.config.store
-        · exact outcomeDistribution_of_rejected_expiry independent opens read keyed invariant _ _
-            event ready node accepted inactive action stepped
-        · have within := timely event owner' ready owned inactive accepted
-          unfold State.WithinDeadline at within
-          cases activated : state.activatedAt event with
-          | none =>
-              rw [activated] at within
-              exact within.elim
-          | some entered =>
-              rw [activated] at within
-              rw [environmentStep_expire_of_not_due timeouts state event ready entered activated
-                (by omega), PMF.mem_support_pure_iff] at moved
-              subst next
-              rfl
-  | advanceClock =>
-      simp only [environmentStep, PMF.mem_support_pure_iff] at moved
-      subst next
-      rfl
-  | executeSample event =>
-      by_cases ready : state.config.cut.Ready event
-      · cases view : nodeView graph event with
-        | sample payload law outputEq codeEq =>
-            have publication := publications event ready
-            rw [outputEq] at publication
-            exact publication.elim
-        | bind owner payload outputEq codeEq =>
-            rw [environmentStep_executeSample_of_nonsample timeouts state event ready
-              (fun _ _ _ _ impossible => by rw [view] at impossible; cases impossible),
-              PMF.mem_support_pure_iff] at moved
-            subst next
-            rfl
-        | resolve owner payload binding checks outputEq codeEq =>
-            rw [environmentStep_executeSample_of_nonsample timeouts state event ready
-              (fun _ _ _ _ impossible => by rw [view] at impossible; cases impossible),
-              PMF.mem_support_pure_iff] at moved
-            subst next
-            rfl
-      · rw [environmentStep_executeSample_of_not_ready timeouts state event ready,
-          PMF.mem_support_pure_iff] at moved
-        subst next
-        rfl
-
-/-- A ledger environment step at a publication-only configuration preserves
-the outcome law of an opening reference at every supported successor, when no
-active owner's ready publication with an accepted opening is due. -/
-theorem reactive_environmentStep_outcomeDistribution_of_accepted {Outcome : Type*}
-    {profile : graph.BehavioralProfile}
+/-- On erasure-invariant readouts, the only possible obstructions to preserving
+the outcome law are due publications that would actually succeed. The readout
+may give failure and opening the same law. -/
+theorem reactive_round_outcome_iff {Outcome : Type*} {profile : graph.BehavioralProfile}
     (independent : ReadyIndependent profile) (opens : OpensPublications profile)
     (read : graph.Config → Outcome)
     (keyed : ∀ left right : graph.Config, runKey left = runKey right → read left = read right)
     (invariant : ∀ config, read config.erase = read config)
     (timeouts : EventTimeouts graph)
     (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
-    (execution next : ((reactiveApplication timeouts) leaks).Execution)
-    (command : ((reactiveApplication timeouts) leaks).Command)
-    (publications : ∀ event, execution.application.config.cut.Ready event →
-      (graph.outputLayout event).IsPublication)
-    (timely : ∀ event owner, execution.application.config.cut.Ready event →
-      graph.actor? event = some owner → owner ∉ execution.application.config.defaulted →
-      openingAccepted event execution.application.config.store = true →
-      execution.application.WithinDeadline timeouts event)
-    (moved : next ∈
-      (execution.environmentStep ((reactiveApplication timeouts) leaks) command).support) :
-    outcomeDistribution profile read next.application.config =
-      outcomeDistribution profile read execution.application.config := by
-  have viaKey {config : graph.Config}
-      (same : canonicalDistribution profile config = canonicalDistribution profile
-        execution.application.config) :
-      outcomeDistribution profile read config = outcomeDistribution profile read
-        execution.application.config :=
-    outcomeDistribution_eq_of_canonicalDistribution_eq read keyed same
-  unfold ReactiveApplication.Execution.environmentStep at moved
-  rw [PMF.support_map] at moved
-  obtain ⟨updated, supported, rfl⟩ := moved
-  cases command with
-  | activate who =>
-      rw [PMF.support_map] at supported
-      obtain ⟨_, _, rfl⟩ := supported
-      rfl
-  | wait =>
-      cases (PMF.mem_support_pure_iff _ _).mp supported
-      rfl
-  | «include» id =>
-      cases (PMF.mem_support_pure_iff _ _).mp supported
-      cases found : execution.network.lookup id with
-      | none =>
-          simp only [ReactiveApplication.Execution.includePending, MessageNetwork.includePending,
-            found]
-      | some message =>
-          cases result : ((reactiveApplication timeouts) leaks).handle execution.application
-              message with
-          | none =>
-              simp only [ReactiveApplication.Execution.includePending,
-                MessageNetwork.includePending, found, result, Option.getD_none]
-          | some after =>
-              simp only [ReactiveApplication.Execution.includePending,
-                MessageNetwork.includePending, found, result, Option.getD_some]
-              obtain ⟨native, handled, drained⟩ := reactiveHandle_call result
-              apply viaKey
-              rw [← drained, State.drain_canonicalDistribution independent]
-              exact handle_canonicalDistribution_of_publications independent opens timeouts _ _ _
-                publications handled
-  | application operation =>
-      rw [PMF.support_map] at supported
-      obtain ⟨state, changed, rfl⟩ := supported
-      change state ∈ ((environmentStep timeouts execution.application operation).map
-        State.drain).support at changed
-      obtain ⟨native, nativeMoved, rfl⟩ := PMF.support_map .. ▸ changed
-      exact (outcomeDistribution_eq_of_canonicalDistribution_eq read keyed
-        (State.drain_canonicalDistribution independent native)).trans
-        (environmentStep_outcomeDistribution_of_accepted independent opens read keyed invariant
-          timeouts _ _ operation publications timely nativeMoved)
-
-/-- **Publication rounds preserve the outcome law when only accepted openings
-are timely.** -/
-theorem reactive_round_outcomeDistribution_of_accepted {Outcome : Type*}
-    {profile : graph.BehavioralProfile}
-    (independent : ReadyIndependent profile) (opens : OpensPublications profile)
-    (read : graph.Config → Outcome)
-    (keyed : ∀ left right : graph.Config, runKey left = runKey right → read left = read right)
-    (invariant : ∀ config, read config.erase = read config)
-    (timeouts : EventTimeouts graph)
-    (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
-    (scheduler : ((reactiveApplication timeouts) leaks).Scheduler)
     (players : Player → ((reactiveApplication timeouts) leaks).Policy)
-    (execution next : ((reactiveApplication timeouts) leaks).Execution)
+    (execution : ((reactiveApplication timeouts) leaks).Execution)
     (publications : ∀ event, execution.application.config.cut.Ready event →
-      (graph.outputLayout event).IsPublication)
-    (timely : ∀ event owner, execution.application.config.cut.Ready event →
+      (graph.outputLayout event).IsPublication) :
+    (∀ scheduler next, next ∈ (((reactiveApplication timeouts) leaks).round scheduler players
+      execution).support → outcomeDistribution profile read next.application.config =
+        outcomeDistribution profile read execution.application.config) ↔
+    ∀ event owner (due : execution.application.Due timeouts event),
       graph.actor? event = some owner → owner ∉ execution.application.config.defaulted →
       openingAccepted event execution.application.config.store = true →
-      execution.application.WithinDeadline timeouts event)
-    (reached : next ∈
-      (((reactiveApplication timeouts) leaks).round scheduler players execution).support) :
-    outcomeDistribution profile read next.application.config =
-      outcomeDistribution profile read execution.application.config := by
-  let app := (reactiveApplication timeouts) leaks
-  obtain ⟨command, _, dispatched⟩ := Set.mem_iUnion₂.mp (PMF.support_bind .. ▸ reached)
-  obtain ⟨middle, moved, resumed⟩ := Set.mem_iUnion₂.mp (PMF.support_bind .. ▸ dispatched)
-  have middleLaw := reactive_environmentStep_outcomeDistribution_of_accepted independent opens read
-    keyed invariant timeouts leaks execution middle command publications timely moved
-  change next ∈ (app.resume players (command.actor? app) middle).support at resumed
-  cases actor : command.actor? app with
-  | none =>
-      rw [actor] at resumed
-      simp only [ReactiveApplication.resume, PMF.mem_support_pure_iff] at resumed
-      subst next
-      exact middleLaw
-  | some who =>
-      rw [actor] at resumed
-      change next ∈ (app.invoke players who middle).support at resumed
-      rw [ReactiveApplication.invoke, PMF.support_map] at resumed
-      obtain ⟨response, _, rfl⟩ := resumed
-      rw [(reactive_respond_application timeouts leaks middle who response).1]
-      exact middleLaw
+        outcomeDistribution profile read (execution.application.completeFailure event
+          due.ready).config = outcomeDistribution profile read execution.application.config := by
+  rw [reactive_round_publication_iff independent opens timeouts leaks players execution publications
+    (fun config => outcomeDistribution profile read config =
+      outcomeDistribution profile read execution.application.config)
+    (fun _ => outcomeDistribution_eq_of_canonicalDistribution_eq read keyed)
+    (fun state => by rw [outcomeDistribution_drain independent read keyed])]
+  refine ⟨fun checked event owner due actor active _ => checked event owner due actor active, ?_⟩
+  intro checked event owner due actor active
+  cases accepted : openingAccepted event execution.application.config.store with
+  | true => exact checked event owner due actor active accepted
+  | false =>
+    obtain ⟨who, _, _, _, outputEq, codeEq, node⟩ :=
+      exists_resolve_of_publication (publications event due.ready)
+    obtain rfl := Option.some.inj (actor.symm.trans (nodeView_resolve_actor outputEq codeEq))
+    obtain ⟨action, step⟩ := execution.application.completeFailure_step event due.ready actor
+    exact outcomeDistribution_of_rejected_expiry independent opens read keyed invariant _ _
+      event due.ready node accepted active action step
+
+/-- Stored event outputs persist. If a readout separates two such outputs,
+the continuation laws have disjoint supports, even under different profiles. -/
+theorem outcomeDistribution_disjoint_of_outputs {Outcome : Type*} (read : graph.Config → Outcome)
+    (event : graph.EventId) {left right : graph.Config}
+    {first second : (graph.outputLayout event).Value}
+    (stored : left.outputs event = some first) (other : right.outputs event = some second)
+    (separate : ∀ a b : graph.Config, a.outputs event = some first →
+      b.outputs event = some second → read a ≠ read b)
+    (one two : graph.BehavioralProfile) :
+    Disjoint (outcomeDistribution one read left).support
+      (outcomeDistribution two read right).support := by
+  have fixed (profile : graph.BehavioralProfile) (config : graph.Config)
+      (value : (graph.outputLayout event).Value) (known : config.outputs event = some value)
+      (outcome : Outcome) (member : outcome ∈ (outcomeDistribution profile read config).support) :
+      ∃ final, read final = outcome ∧ final.outputs event = some value := by
+    obtain ⟨final, reached, rfl⟩ := PMF.support_map .. ▸ member
+    refine ⟨final, rfl, ?_⟩
+    exact Config.Step.path_store_of_some
+      (runPlan_graph_steps (graph.policyPlan profile graph.canonicalScheduler)
+        _ config final reached) (.inr event) value known
+  apply Set.disjoint_left.mpr
+  intro outcome seen shared
+  obtain ⟨a, aRead, aValue⟩ := fixed one left first stored outcome seen
+  obtain ⟨b, bRead, bValue⟩ := fixed two right second other outcome shared
+  exact separate a b aValue bValue (aRead.trans bRead.symm)
+
+/-- Observing success versus failure suffices. The payload can remain private. -/
+def DistinguishesPublicationFailure {Outcome : Type*} (read : graph.Config → Outcome)
+    (event : graph.EventId) : Prop :=
+  ∀ {payload : L.Ty} (kind : graph.outputLayout event = .publication payload)
+    (value : L.Val payload) (left right : graph.Config),
+    left.outputs event = some (cast (congrArg EventField.Value kind.symm) .failure) →
+    right.outputs event = some (cast (congrArg EventField.Value kind.symm) (.success value)) →
+    read left ≠ read right
+
+/-- For a readout that distinguishes failure from success, expiring an accepted
+opening leaves no possible outcome in common with the reference. -/
+theorem State.completeFailure_disjoint {Outcome : Type*} {profile : graph.BehavioralProfile}
+    (independent : ReadyIndependent profile) (opens : OpensPublications profile)
+    (read : graph.Config → Outcome)
+    (keyed : ∀ left right : graph.Config, runKey left = runKey right → read left = read right)
+    (state : State graph) (event : graph.EventId) (ready : state.config.cut.Ready event)
+    (visible : DistinguishesPublicationFailure read event)
+    (owner : Player) (actor : graph.actor? event = some owner)
+    (active : owner ∉ state.config.defaulted)
+    (accepted : openingAccepted event state.config.store = true) :
+    Disjoint (outcomeDistribution profile read (state.completeFailure event ready).config).support
+      (outcomeDistribution profile read state.config).support := by
+  unfold openingAccepted at accepted
+  cases node : nodeView graph event with
+  | bind | sample => rw [node] at accepted; cases accepted
+  | resolve who payload binding checks outputEq codeEq =>
+    obtain rfl := Option.some.inj (actor.symm.trans (nodeView_resolve_actor outputEq codeEq))
+    rw [node] at accepted
+    dsimp only at accepted
+    obtain ⟨value, result⟩ : ∃ value,
+        EventCode.resolveOutput? binding checks true state.config.store =
+          some (.success value) := by
+      cases evaluated : EventCode.resolveOutput? binding checks true state.config.store with
+      | none => rw [evaluated] at accepted; cases accepted
+      | some output =>
+        cases output with
+        | failure => rw [evaluated] at accepted; cases accepted
+        | success value => exact ⟨value, rfl⟩
+    let action := cast (congrArg EventField.Action outputEq.symm) true
+    let output := cast (congrArg EventField.Value outputEq.symm) (.success value)
+    have publication : (graph.outputLayout event).IsPublication := by rw [outputEq]; trivial
+    have prescribed : actionDistribution profile state.config event = PMF.pure action := by
+      rw [actionDistribution_of_actor profile state.config actor, dite_eq_right active,
+        opens state.config event owner actor publication active,
+        openAction_eq_cast_true outputEq publication]
+    have member : state.config.complete event ready action output ∈
+        (state.config.step event ready action).support := by
+      unfold action output
+      rw [state.config.step_eq_map_of_code event ready outputEq
+        (.resolve owner payload binding checks) codeEq true (PMF.pure (.success value))]
+      · simp
+      · change (EventCode.resolveOutput? binding checks
+          (if owner ∈ state.config.defaulted then false else true) state.config.store).map
+          PMF.pure = _
+        rw [ite_eq_right active, result]
+        rfl
+    have law := outcomeDistribution_eq_of_canonicalDistribution_eq read keyed
+      (State.canonicalDistribution_of_mem_step_of_actionDistribution independent _ _
+        event ready owner actor action prescribed member)
+    rw [← law]
+    unfold State.completeFailure
+    rw [node]
+    exact outcomeDistribution_disjoint_of_outputs read event
+      (state.config.complete_output_same event ready _ _) (state.config.complete_output_same
+        event ready action output) (visible outputEq value) profile profile
+
+/-- **Sharp visibility criterion.** For a key-determined readout ignoring the decisions
+of defaulters and detecting publication failures, universal preservation is
+equivalent to the absence of due, accepted openings of active owners. -/
+theorem reactive_round_visible_iff {Outcome : Type*} {profile : graph.BehavioralProfile}
+    (independent : ReadyIndependent profile) (opens : OpensPublications profile)
+    (read : graph.Config → Outcome)
+    (keyed : ∀ left right : graph.Config, runKey left = runKey right → read left = read right)
+    (invariant : ∀ config, read config.erase = read config)
+    (timeouts : EventTimeouts graph)
+    (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
+    (players : Player → ((reactiveApplication timeouts) leaks).Policy)
+    (execution : ((reactiveApplication timeouts) leaks).Execution)
+    (publications : ∀ event, execution.application.config.cut.Ready event →
+      (graph.outputLayout event).IsPublication)
+    (visible : ∀ event, execution.application.Due timeouts event →
+      DistinguishesPublicationFailure read event) :
+    (∀ scheduler next, next ∈ (((reactiveApplication timeouts) leaks).round scheduler players
+      execution).support → outcomeDistribution profile read next.application.config =
+        outcomeDistribution profile read execution.application.config) ↔
+    ∀ event owner, execution.application.Due timeouts event → graph.actor? event = some owner →
+      owner ∉ execution.application.config.defaulted →
+        openingAccepted event execution.application.config.store = false := by
+  rw [reactive_round_outcome_iff independent opens read keyed invariant timeouts leaks players
+    execution publications]
+  constructor
+  · intro checked event owner due actor active
+    apply Bool.eq_false_iff.mpr
+    intro accepted
+    have apart := execution.application.completeFailure_disjoint independent opens read keyed
+      event due.ready (visible event due) owner actor active accepted
+    rw [checked event owner due actor active accepted] at apart
+    obtain ⟨value, member⟩ :=
+      (outcomeDistribution profile read execution.application.config).support_nonempty
+    exact Set.disjoint_left.mp apart member member
+  · intro rejected event owner due actor active accepted
+    rw [rejected event owner due actor active] at accepted
+    contradiction
 
 end Vegas.EventGraphRuntime

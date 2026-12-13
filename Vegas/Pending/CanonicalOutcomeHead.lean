@@ -25,17 +25,6 @@ open EventGraph GameTheory.Math.Probability
 variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
   {graph : Vegas.EventGraph Player L}
 
-/-- Automatic default completion preserves the outcome law of a
-ready-independent profile through a key-determined readout. -/
-theorem outcomeDistribution_drain {Outcome : Type*} {profile : graph.BehavioralProfile}
-    (independent : ReadyIndependent profile) (read : graph.Config → Outcome)
-    (keyed : ∀ left right : graph.Config, runKey left = runKey right → read left = read right)
-    (state : EventGraphRuntime.State graph) :
-    outcomeDistribution profile read state.drain.config = outcomeDistribution profile read
-      state.config :=
-  outcomeDistribution_eq_of_canonicalDistribution_eq read keyed
-    (EventGraphRuntime.State.drain_canonicalDistribution independent state)
-
 omit [DecidableEq Player] in
 private theorem remaining_succ_of_ready (config : graph.Config) {event : graph.EventId}
     (ready : config.cut.Ready event) : ∃ fuel, config.remaining = fuel + 1 := by

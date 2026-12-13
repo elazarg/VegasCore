@@ -2,13 +2,8 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import Vegas.Game.SourceServiceAsyncTimeliness
-public import Vegas.Game.SourceServiceFirstTurnOpportunity
-public import Vegas.Game.SourceServiceCanonicalAcceptance
-public import Vegas.Game.SourceServiceCanonicalSlots
-public import Vegas.Game.SourceServiceTurnSubmissions
-public import Vegas.Game.SourceServiceFirstTurnMixture
-public import Vegas.Pending.CanonicalOutcomePublication
+public import Vegas.Game.SourceServiceFirstTurnDeadline
+public import Vegas.Pending.AcceptedPublications
 
 @[expose] public section
 
@@ -30,305 +25,7 @@ variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
   {duration : (serviceGraph setup deps).EventId → Nat}
   (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket (serviceGraph setup deps)))
 
-/-- A publication policy opens a ready binding unless an exception applies.
-The exception persists as the store grows. -/
-structure PublicationRule {graph : Vegas.EventGraph Player L}
-    (reference : graph.BehavioralProfile) where
-  exempt : graph.Config → graph.EventId → Prop
-  keep : ∀ {before after : graph.Config} {event : graph.EventId},
-    (∀ field value, before.store field = some value → after.store field = some value) →
-    exempt before event → exempt after event
-  opens : ∀ (config : graph.Config) (event : graph.EventId) (owner : Player)
-    (actor : graph.actor? event = some owner)
-    (publication : (graph.outputLayout event).IsPublication)
-    (active : owner ∉ config.defaulted), config.cut.Ready event →
-      exempt config event ∨ (BindingHolds config event ∧
-        reference owner event actor (graph.playerObserve owner config) active =
-          PMF.pure (EventField.openAction _ publication))
-
-/-- Each turn leaves either a fresh call or a persistent exception. -/
-private def PublicationSettled {reference : (serviceGraph setup deps).BehavioralProfile}
-    (rule : PublicationRule reference) (bound : (serviceGraph setup deps).EventId → Nat)
-    (execution : (serviceApplication setup deps duration leaks).Execution) (owner : Player)
-    (event : (serviceGraph setup deps).EventId) :
-    Prop :=
-  ((serviceGraph setup deps).outputLayout event).IsPublication →
-    (∃ entry ∈ execution.logs owner,
-      entry.beforeView.application.publicView.ownTurn? owner = some event) →
-    (∃ entry ∈ execution.logs owner, ∃ message,
-      FreshCall (serviceTimeouts setup deps duration) leaks owner event bound entry message) ∨
-    rule.exempt execution.application.config event
-
 variable {setup leaks}
-
-/-- A publication whose binding holds a value can be opened. -/
-theorem effectiveAction_of_bindingHolds (config : (serviceGraph setup deps).Config)
-    (event : (serviceGraph setup deps).EventId)
-    (publication : ((serviceGraph setup deps).outputLayout event).IsPublication)
-    (holds : BindingHolds config event) :
-    EffectiveAction config event (EventField.openAction _ publication) := by
-  unfold BindingHolds at holds
-  unfold EffectiveAction
-  cases view : nodeView (serviceGraph setup deps) event with
-  | resolve owner payload binding checks outputEq codeEq =>
-      rw [view] at holds
-      exact fun _ => holds
-  | bind owner payload outputEq codeEq => trivial
-  | sample payload law outputEq codeEq => trivial
-
-/-- The canonical opening of an effective publication transmits. -/
-theorem canonicalServiceDecision_opening_transmits {horizon : Nat}
-    {scheduler : (serviceApplication setup deps duration leaks).Scheduler}
-    (control : (serviceApplication setup deps duration leaks).Control)
-    (trace : ((serviceApplication setup deps duration leaks).protocol
-      (serviceInitialDistribution setup deps) horizon scheduler).Trace (some control))
-    (owner : Player) (event : (serviceGraph setup deps).EventId)
-    (turn : control.execution.application.publicView.ownTurn? owner = some event)
-    (publication : ((serviceGraph setup deps).outputLayout event).IsPublication)
-    (effective : EffectiveAction control.execution.application.config event
-      (EventField.openAction _ publication)) :
-    ∃ material, ((canonicalServiceDecision (serviceTimeouts setup deps duration)) leaks owner
-      (control.execution.logs owner)
-      (control.execution.observe (serviceApplication setup deps duration leaks) owner) event
-        (EventField.openAction _ publication)).transmission = some material := by
-  let app := serviceApplication setup deps duration leaks
-  have facts := legalFacts setup leaks horizon scheduler control trace
-  obtain ⟨readyView, owned⟩ :=
-    control.execution.application.publicView.ownTurn?_spec owner event turn
-  have ready := (control.execution.application.publicView_eventReady event).mp readyView
-  have active := control.execution.application.active_of_ready_owned facts.quiescent ready owned
-  cases node : nodeView (serviceGraph setup deps) event with
-  | sample payload law outputEq codeEq =>
-      have impossible := publication
-      rw [outputEq] at impossible
-      exact impossible.elim
-  | bind actor payload outputEq codeEq =>
-      have impossible := publication
-      rw [outputEq] at impossible
-      exact impossible.elim
-  | resolve actor payload binding checks outputEq codeEq =>
-      have sameActor : actor = owner :=
-        Option.some.inj ((nodeView_resolve_actor outputEq codeEq).symm.trans owned)
-      subst actor
-      have actionEq := openAction_eq_cast_true outputEq publication
-      have successful : ∃ value, binding.get? control.execution.application.config.store =
-          some (.success value) := by
-        have possible : cast (congrArg EventGraph.EventField.Action outputEq)
-            (EventField.openAction _ publication) = true →
-            ∃ value, binding.get? control.execution.application.config.store =
-              some (.success value) := by
-          simpa only [EffectiveAction, node] using effective
-        apply possible
-        rw [actionEq]
-        simp only [cast_cast, cast_eq]
-      obtain ⟨value, stored⟩ := successful
-      obtain ⟨candidate, accepted, candidateOwner, _⟩ :=
-        facts.binding.success_provenance binding value stored
-      have observedStored : binding.get?
-          (control.execution.observe app owner).application.observation.store =
-            some (.success value) := by
-        change binding.get? ((serviceGraph setup deps).playerStore owner
-          control.execution.application.config.store) = _
-        rw [binding.get?_playerStore owner _ rfl, stored]
-      have transmits := (canonicalServiceDecision_openable (serviceTimeouts setup deps duration))
-        leaks owner (control.execution.logs owner) (control.execution.observe app owner) event
-        owner payload binding checks outputEq codeEq node active value observedStored candidate
-        accepted candidateOwner
-      rw [actionEq]
-      cases sent : ((canonicalServiceDecision (serviceTimeouts setup deps duration)) leaks owner
-          (control.execution.logs owner) (control.execution.observe app owner) event
-          (cast (congrArg EventGraph.EventField.Action outputEq.symm) true)).transmission with
-      | none => exact (transmits sent).elim
-      | some material => exact ⟨material, rfl⟩
-
-private theorem publicationSettled_round {event : (serviceGraph setup deps).EventId}
-    (unique : (serviceGraph setup deps).OwnerSolitary event) {horizon : Nat}
-    {scheduler : (serviceApplication setup deps duration leaks).Scheduler}
-    {delay bound : (serviceGraph setup deps).EventId → Nat}
-    (contract : AsyncContract (serviceTimeouts setup deps duration) leaks
-        (serviceInitialDistribution setup deps) horizon scheduler delay bound)
-    (timely : AsyncTimely (serviceTimeouts setup deps duration) delay bound)
-    (players : Player → (serviceApplication setup deps duration leaks).Policy) (owner : Player)
-    {turns : Nat} (reference : (serviceGraph setup deps).BehavioralProfile)
-    (rule : PublicationRule reference)
-    (follows : players owner = turnPolicy (serviceTimeouts setup deps duration) leaks bound turns
-      (firstTurnTiming setup turns deps) reference owner)
-    (count : Nat) (within : count + 1 ≤ horizon)
-    (execution next : (serviceApplication setup deps duration leaks).Execution)
-    (supported : execution ∈ ((serviceApplication setup deps duration leaks).roundsFrom
-      (serviceInitialDistribution setup deps) scheduler players count).support)
-    (called : PublicationSettled setup leaks rule bound execution owner event)
-    (reached : next ∈ ((serviceApplication setup deps duration leaks).round scheduler players
-      execution).support) :
-    PublicationSettled setup leaks rule bound next owner event := by
-  let app := serviceApplication setup deps duration leaks
-  obtain ⟨trace⟩ := app.raw_trace_roundsFrom (serviceInitialDistribution setup deps) horizon
-    scheduler players count (by omega) execution supported
-  rw [show horizon - count = (horizon - (count + 1)) + 1 by omega] at trace
-  have facts := legalFacts setup leaks horizon scheduler _ trace
-  have answered := roundsFrom_activationsAnswered count execution supported
-  have atTurn := SubmitsAtTurn.roundsFrom setup leaks (players := players) (who := owner)
-    (follows ▸ sourceServiceTurnPolicy_submitsAtTurn_reference setup leaks bound turns
-      (firstTurnTiming setup turns deps) reference owner) (serviceInitialDistribution setup deps)
-    count execution supported
-  obtain ⟨command, selected, middle, moved, cases⟩ := round_cases setup leaks reached
-  have recallEq := app.environmentStep_recall execution middle command moved
-  have keptMiddle := (keepsStore_step (serviceTimeouts setup deps duration) leaks).environmentStep
-    execution middle command moved
-  have calledMiddle : PublicationSettled setup leaks rule bound middle owner event := by
-    intro publication turned
-    rw [recallEq] at turned
-    rcases called publication turned with ⟨entry, member, message, call⟩ | failed
-    · exact Or.inl ⟨entry, by rw [recallEq]; exact member, message, call⟩
-    · exact Or.inr (rule.keep keptMiddle failed)
-  rcases cases with ⟨_, rfl⟩ | ⟨who, active, response, chosen, rfl⟩
-  · exact calledMiddle
-  by_cases same : who = owner
-  swap
-  · have recallSame := app.respond_recall_other middle who owner (Ne.symm same) response
-    have kept := (keepsStore_step (serviceTimeouts setup deps duration) leaks).respond middle who
-      response
-    intro publication turned
-    rw [recallSame] at turned
-    rcases calledMiddle publication turned with ⟨entry, member, message, call⟩ | failed
-    · exact Or.inl ⟨entry, by rw [recallSame]; exact member, message, call⟩
-    · exact Or.inr (rule.keep kept failed)
-  subst who
-  obtain ⟨emitted, recalled, _⟩ := respond_recall_self _ leaks middle owner response
-  have kept := (keepsStore_step (serviceTimeouts setup deps duration) leaks).respond middle owner
-    response
-  intro publication ⟨entry, member, turn⟩
-  have old (prior : ∃ entry ∈ middle.logs owner,
-      entry.beforeView.application.publicView.ownTurn? owner = some event) :
-      (∃ entry ∈ (middle.respond app owner response).logs owner, ∃ message,
-        FreshCall (serviceTimeouts setup deps duration) leaks owner event bound entry message) ∨
-      rule.exempt (middle.respond app owner response).application.config event := by
-    rcases calledMiddle publication prior with ⟨call, callMember, message, isCall⟩ | failed
-    · exact Or.inl
-        ⟨call, by rw [recalled]; exact List.mem_append_left _ callMember, message, isCall⟩
-    · exact Or.inr (rule.keep kept failed)
-  rw [recalled] at member
-  rcases List.mem_append.mp member with present | fresh
-  · exact old ⟨entry, present, turn⟩
-  obtain rfl := List.mem_singleton.mp fresh
-  by_cases prior : ∃ entry ∈ middle.logs owner,
-      entry.beforeView.application.publicView.ownTurn? owner = some event
-  · exact old prior
-  have never : ∀ entry ∈ middle.logs owner,
-      entry.beforeView.application.publicView.ownTurn? owner ≠ some event :=
-    fun entry present equal => prior ⟨entry, present, equal⟩
-  have commandEq : command = .activate owner := by
-    cases command <;> simp_all [ReactiveApplication.Command.actor?]
-  subst commandEq
-  have appEq := activation_application setup leaks execution middle owner moved
-  have turnNow : middle.application.publicView.ownTurn? owner = some event := turn
-  obtain ⟨readyView, owned⟩ := middle.application.publicView.ownTurn?_spec owner event turnNow
-  have ready := (middle.application.publicView_eventReady event).mp readyView
-  have readyBefore : execution.application.config.cut.Ready event := by
-    rw [← appEq]
-    exact ready
-  have activeBefore := execution.application.active_of_ready_owned facts.quiescent readyBefore
-    owned
-  have first := (turnIndex_eq_zero_iff (timeouts := serviceTimeouts setup deps duration)
-    (leaks := leaks) (past := middle.logs owner)
-      (view := middle.observe (serviceApplication setup deps duration leaks)
-      owner)).mpr ⟨turnNow, never⟩
-  have firstBefore : turnIndex (serviceTimeouts setup deps duration)
-    leaks owner event (execution.logs owner)
-      (middle.observe app owner) = some 0 := by
-    rw [← recallEq]
-    exact first
-  have fits := firstTurn_inclusionFits unique contract timely trace answered owned readyBefore
-    firstBefore
-  have fitsMiddle : middle.application.publicView.InclusionFitsDeadline
-      (serviceTimeouts setup deps duration) bound event := by
-    rw [appEq]
-    exact fits
-  obtain ⟨middleTrace⟩ := app.raw_trace_environment (serviceInitialDistribution setup deps) horizon
-    scheduler (horizon - (count + 1)) execution middle (.activate owner) trace selected moved
-  rw [active] at middleTrace
-  have activeMiddle : owner ∉ middle.application.config.defaulted := by
-    rw [appEq]
-    exact activeBefore
-  rcases rule.opens middle.application.config event owner owned publication activeMiddle ready with
-    failed | ⟨holds, opened⟩
-  · exact Or.inr (rule.keep kept failed)
-  have effectiveMiddle := effectiveAction_of_bindingHolds middle.application.config event
-    publication holds
-  obtain ⟨material, submits⟩ := canonicalServiceDecision_opening_transmits
-    ⟨horizon - (count + 1), some owner, middle⟩ middleTrace owner event turnNow publication
-    effectiveMiddle
-  have unrecorded : (eventRecorded (serviceTimeouts setup deps duration)) leaks (middle.logs owner)
-      event = false := by
-    apply Bool.eq_false_of_not_eq_true
-    intro recorded
-    obtain ⟨earlier, present, named⟩ :=
-      ((eventRecorded_iff (serviceTimeouts setup deps duration)) leaks _ event).mp recorded
-    have presentBefore : earlier ∈ execution.logs owner := by
-      rw [← recallEq]
-      exact present
-    exact never earlier present (atTurn earlier presentBefore event named)
-  rw [follows, sourceServiceTurnPolicy_firstTurn_reference owned first] at chosen
-  unfold EventGraphRuntime.referenceOpportunity at chosen
-  have fitsView : (middle.observe app owner).application.publicView.InclusionFitsDeadline
-      (serviceTimeouts setup deps duration) bound event := fitsMiddle
-  rw [ite_eq_right (by rw [unrecorded]; exact Bool.false_ne_true), ite_eq_left fitsView,
-    sourceServiceCanonicalPolicy_at_event_reference setup leaks reference owner middle event
-      turnNow owned, dite_eq_right activeMiddle] at chosen
-  simp only [id] at chosen
-  rw [opened, PMF.pure_map, PMF.pure_bind, submits, ite_eq_right (by simp),
-    PMF.mem_support_pure_iff] at chosen
-  subst chosen
-  have shape : (canonicalServiceDecision (serviceTimeouts setup deps duration)) leaks owner
-      (middle.logs owner) (middle.observe app owner) event (EventField.openAction _ publication) =
-        (⟨some material⟩ : app.Action) := by
-    rw [← submits]
-  have call := canonical_freshCall middleTrace bound owner event turnNow fitsMiddle
-    (EventField.openAction _ publication) material submits
-  rw [shape] at call ⊢
-  have recalledExact : (middle.respond app owner ⟨some material⟩).logs owner =
-      middle.logs owner ++ [⟨middle.observe app owner, ⟨some material⟩,
-        some ⟨(owner, middle.network.nextSerial owner), app.packet
-          (app.submit middle.application owner material) owner (middle.network.known owner)
-          material⟩⟩] := by
-    simp only [ReactiveApplication.Execution.respond, ↓reduceIte]
-    rfl
-  rw [recalledExact]
-  exact Or.inl ⟨_, List.mem_append_right _ (List.mem_singleton_self _), _, call⟩
-
-/-- An actor-solitary publication at which a first-turn owner has had a turn carries a
-recorded fresh call, unless the policy permits silence. -/
-private theorem publicationSettled_roundsFrom {event : (serviceGraph setup deps).EventId}
-    (unique : (serviceGraph setup deps).OwnerSolitary event) {horizon : Nat}
-    {scheduler : (serviceApplication setup deps duration leaks).Scheduler}
-    {delay bound : (serviceGraph setup deps).EventId → Nat}
-    (contract : AsyncContract (serviceTimeouts setup deps duration) leaks
-        (serviceInitialDistribution setup deps) horizon scheduler delay bound)
-    (timely : AsyncTimely (serviceTimeouts setup deps duration) delay bound)
-    (players : Player → (serviceApplication setup deps duration leaks).Policy) (owner : Player)
-    {turns : Nat} (reference : (serviceGraph setup deps).BehavioralProfile)
-    (rule : PublicationRule reference)
-    (follows : players owner = turnPolicy (serviceTimeouts setup deps duration) leaks bound turns
-      (firstTurnTiming setup turns deps) reference owner) :
-    ∀ count execution, count ≤ horizon →
-      execution ∈ ((serviceApplication setup deps duration leaks).roundsFrom
-        (serviceInitialDistribution setup deps) scheduler players count).support →
-      PublicationSettled setup leaks rule bound execution owner event := by
-  let app := serviceApplication setup deps duration leaks
-  intro count
-  induction count with
-  | zero =>
-      intro execution _ reached
-      obtain ⟨state, _, supported⟩ := Set.mem_iUnion₂.mp (PMF.support_bind .. ▸ reached)
-      cases (PMF.mem_support_pure_iff _ _).mp supported
-      intro _ ⟨entry, member, _⟩
-      cases member
-  | succ count ih =>
-      intro execution within reached
-      rw [app.roundsFrom_succ] at reached
-      obtain ⟨prior, priorMem, moved⟩ := Set.mem_iUnion₂.mp (PMF.support_bind .. ▸ reached)
-      exact publicationSettled_round unique contract timely players owner reference rule follows
-        count within prior execution priorMem (ih prior (by omega) priorMem) moved
 
 /-- Publication timeliness follows from the first-turn budget before the
 first opportunity and the inclusion guarantee after a fresh call. -/
@@ -355,34 +52,31 @@ theorem publication_withinDeadline {horizon : Nat}
     (required : ¬ rule.exempt execution.application.config event) :
     execution.application.WithinDeadline (serviceTimeouts setup deps duration) event := by
   let app := serviceApplication setup deps duration leaks
+  obtain ⟨state, initial, reached⟩ := (PMF.mem_support_bind_iff _ _ _).mp supported
+  let origin := ReactiveApplication.Execution.initial app state
+  have start : origin ∈ (app.roundsFrom (serviceInitialDistribution setup deps) scheduler
+      players 0).support :=
+    (PMF.mem_support_bind_iff _ _ _).mpr
+      ⟨state, initial, (PMF.mem_support_pure_iff _ _).mpr rfl⟩
   obtain ⟨trace⟩ := app.raw_trace_roundsFrom (serviceInitialDistribution setup deps) horizon
-    scheduler players count within execution supported
-  by_cases turned : ∃ entry ∈ execution.logs owner,
-      entry.beforeView.application.publicView.ownTurn? owner = some event
-  · obtain ⟨entry, member, message, call⟩ | failed := publicationSettled_roundsFrom unique contract
-      timely players owner reference rule follows count execution within supported
-      publication turned
-    swap
-    · exact (required failed).elim
-    obtain ⟨earlier, later, split⟩ := List.mem_iff_append.mp member
-    have once := (sourceServiceTurnPolicy_freshCalls_reference scheduler players owner
-      (firstTurnTiming setup turns deps) reference follows count execution supported).2
-    have sole := FreshCall.sole trace owner event once earlier entry later message split call
-    have settled := settlesFreshCalls_history setup leaks contract.inclusion owner event unique
-      owned trace earlier entry later message split call sole
-    exact FreshCall.withinDeadline setup leaks owner event owned trace
-      (ProtectedInclusion.at (serviceTimeouts setup deps duration) leaks contract.inclusion _ trace)
-      earlier entry later message split call sole settled ready.1
-  · have never : ∀ entry ∈ execution.logs owner,
-        entry.beforeView.application.publicView.ownTurn? owner ≠ some event :=
-      fun entry present equal => turned ⟨entry, present, equal⟩
-    have first := (turnIndex_eq_zero_iff (timeouts := serviceTimeouts setup deps duration)
-      (leaks := leaks) (past := execution.logs owner)
-      (view := execution.observe (serviceApplication setup deps duration leaks)
-        owner)).mpr ⟨execution.application.ownTurn?_of_ready unique ready owned, never⟩
-    exact (firstTurn_inclusionFits unique contract timely trace
-      (roundsFrom_activationsAnswered count execution supported) owned ready
-      first).withinDeadline
+    scheduler players 0 (by omega) origin start
+  rw [show horizon - 0 = horizon - count + count by omega] at trace
+  refine firstTurn_withinDeadline_runRounds contract timely players owner reference event unique
+    follows origin execution trace (by intro _ member; cases member)
+    (roundsFrom_activationsAnswered 0 origin start) (by intro _ member; cases member)
+    (by intro _ member; cases member) owned (by rintro ⟨_, member, _⟩; cases member)
+    ?_ reached ready
+  intro config path pending active action supportedAction
+  rcases rule.opens config event owner owned publication active pending with
+    exception | ⟨holds, opened⟩
+  · exact (required (rule.keep (Config.Step.path_store_of_some path) exception)).elim
+  rw [actionDistribution_of_actor reference config owned, dite_eq_right active, opened,
+    PMF.mem_support_pure_iff] at supportedAction
+  subst action
+  refine ⟨effectiveAction_of_bindingHolds config event publication holds, ?_⟩
+  obtain ⟨_, _, _, _, outputEq, _, node⟩ := exists_resolve_of_publication publication
+  simp only [SilentAction, node, openAction_eq_cast_true outputEq, cast_cast, cast_eq,
+    Bool.true_eq_false, not_false_eq_true]
 
 /-- **Honest publications never expire.** Under the asynchronous contract and
 its timing budget, a ready publication of a first-turn owner of an opening
@@ -410,14 +104,38 @@ theorem honestPublication_withinDeadline {horizon : Nat}
     (publication : ((serviceGraph setup deps).outputLayout event).IsPublication)
     (holds : BindingHolds execution.application.config event) :
     execution.application.WithinDeadline (serviceTimeouts setup deps duration) event := by
-  let rule : PublicationRule reference :=
-    { exempt := BindingFails
-      keep := fun kept failed => BindingFails.keep kept failed
-      opens := fun config e who actor pub active isReady => by
-        rcases bindingHolds_or_fails config e isReady pub with holds | failed
-        · exact Or.inr ⟨holds, opens config e who actor pub active⟩
-        · exact Or.inl failed }
-  exact publication_withinDeadline contract timely players owner reference rule follows count
-    within execution supported event unique owned ready publication holds.not_fails
+  exact publication_withinDeadline contract timely players owner reference
+    opens.publicationRule follows count within execution supported event unique owned ready
+    publication holds.not_fails
+
+/-- A ready, accepted publication of a first-turn effective-opening client
+stays within its deadline at scheduler boundaries. -/
+theorem effectivePublication_withinDeadline {horizon : Nat}
+    {scheduler : (serviceApplication setup deps duration leaks).Scheduler}
+    {delay bound : (serviceGraph setup deps).EventId → Nat}
+    (contract : AsyncContract (serviceTimeouts setup deps duration) leaks
+        (serviceInitialDistribution setup deps) horizon scheduler delay bound)
+    (timely : AsyncTimely (serviceTimeouts setup deps duration) delay bound)
+    (players : Player → (serviceApplication setup deps duration leaks).Policy) (owner : Player)
+    {turns : Nat} (reference : (serviceGraph setup deps).BehavioralProfile)
+    (decides : OpensAcceptedPublications reference)
+    (follows : players owner = turnPolicy (serviceTimeouts setup deps duration) leaks bound turns
+      (firstTurnTiming setup turns deps) reference owner)
+    (count : Nat) (within : count ≤ horizon)
+    (execution : (serviceApplication setup deps duration leaks).Execution)
+    (supported : execution ∈ ((serviceApplication setup deps duration leaks).roundsFrom
+      (serviceInitialDistribution setup deps) scheduler players count).support)
+    (event : (serviceGraph setup deps).EventId)
+    (unique : (serviceGraph setup deps).OwnerSolitary event)
+    (owned : (serviceGraph setup deps).actor? event = some owner)
+    (ready : execution.application.config.cut.Ready event)
+    (publication : ((serviceGraph setup deps).outputLayout event).IsPublication)
+    (accepted : openingAccepted event execution.application.config.store = true) :
+    execution.application.WithinDeadline (serviceTimeouts setup deps duration) event := by
+  apply publication_withinDeadline contract timely players owner reference
+    decides.publicationRule follows count within execution supported event
+    unique owned ready publication
+  intro rejected
+  exact Bool.false_ne_true (rejected.2.symm.trans accepted)
 
 end Vegas
