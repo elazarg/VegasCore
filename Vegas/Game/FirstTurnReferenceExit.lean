@@ -118,7 +118,7 @@ theorem firstTurnOnePacket_clear_before_ownExit
     rw [state]
     change changed.application.config.defaulted = ∅
     by_contra dirty
-    obtain ⟨owner, defaulted⟩ := Finset.nonempty_iff_ne_empty.mpr dirty
+    obtain ⟨owner, defaulted⟩ := Finset.ne_empty_iff_nonempty.mp dirty
     have foreign : owner ≠ focal := by
       intro same
       subst owner

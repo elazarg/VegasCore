@@ -63,7 +63,7 @@ private theorem perturbed_optimum
         congrFun (@PMF.ofSimplex_toReal _ (Fintype.ofFinite _) _ _) a
       simp only [coord]
       exact continuous_const.add (continuous_const.mul ((continuous_apply a).comp
-        ((continuous_apply (⟨i, s⟩ : Coord)).comp continuous_subtype_val)))
+        ((continuous_apply (⟨i, s⟩ : Coord)).comp continuous_subtypeVal)))
     · simp only [p, dite_eq_right hs]
       exact continuous_const
   let score (x : M.DecisionSimplex) (c : Coord) (a : Action c) :=

@@ -75,7 +75,7 @@ theorem rankedHistory_eq_of_rankSort {graph : Vegas.EventGraph Player L}
   change (graph.rankSort (config.history.map EventCompletion.event)).filterMap _ = _
   rw [ordered, List.filterMap_map]
   calc _ = config.history.filterMap some :=
-        List.filterMap_congr fun completion member => records completion member
+        List.filterMap_congr rfl fun completion member => records completion member
     _ = config.history := List.filterMap_some
 
 /-- On a history in instruction order, the ranked and the service readers agree. -/

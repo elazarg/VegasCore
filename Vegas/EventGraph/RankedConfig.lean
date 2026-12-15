@@ -43,7 +43,7 @@ theorem rankedHistory_events {graph : Vegas.EventGraph Player L} (config : graph
     | none => rfl
     | some completion =>
         simp [((completionOf_eq_some_iff config event completion).mp found).2]
-  rw [List.filterMap_congr fun event _ => tagged event]
+  rw [List.filterMap_congr rfl fun event _ => tagged event]
   induction (List.finRange graph.order.eventCount) with
   | nil => rfl
   | cons head tail ih =>
@@ -166,7 +166,7 @@ theorem rankedConfig_fromSequentialConfig
   · change (List.finRange _).filterMap (completionOf config) = config.history
     rw [← events, List.filterMap_map]
     calc _ = config.history.filterMap some :=
-          List.filterMap_congr fun completion member => records completion member
+          List.filterMap_congr rfl fun completion member => records completion member
       _ = config.history := List.filterMap_some
 
 end Vegas.EventGraph

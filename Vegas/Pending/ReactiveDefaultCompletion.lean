@@ -79,7 +79,7 @@ theorem publicDefault_transition
           current after joint realized
       rw [nextEq]
       change next.execution.application.config.defaulted ≠ ∅
-      obtain ⟨owner, member⟩ := Finset.nonempty_iff_ne_empty.mpr defaulted
+      obtain ⟨owner, member⟩ := Finset.ne_empty_iff_nonempty.mp defaulted
       exact Finset.ne_empty_of_mem
         ((reactiveApplication_defaulted_monotone timeouts leaks).transition initial horizon
           scheduler current next joint (nextEq ▸ realized) member)

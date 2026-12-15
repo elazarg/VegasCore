@@ -250,7 +250,7 @@ theorem normalizeObservation_playerObserve_of_rankOrdered (who : Player) (config
       funext event
       cases (completionOf config event) <;> rfl
     rw [restricted, sortedRecords, List.filterMap_map]
-    refine List.filterMap_congr fun completion member => ?_
+    refine List.filterMap_congr rfl fun completion member => ?_
     simp [completionOf, each completion member]
   rw [normalizeObservation_playerObserve]
   apply EventPlayerObservation.ext

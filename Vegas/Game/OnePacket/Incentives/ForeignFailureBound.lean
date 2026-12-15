@@ -728,7 +728,7 @@ private theorem foreign_failure_of_unclear_survival (focal : Player)
         horizon
         scheduler rawTrace
     change control.execution.application.config.defaulted ≠ ∅ at unclear
-    obtain ⟨owner, member⟩ := Finset.nonempty_iff_ne_empty.mpr unclear
+    obtain ⟨owner, member⟩ := Finset.ne_empty_iff_nonempty.mp unclear
     obtain ⟨event, owned, failed⟩ := (evidence.defaulted_zero owner).mp member
     refine ⟨control, owner, event, rfl, ?_, owned, failed⟩
     intro same

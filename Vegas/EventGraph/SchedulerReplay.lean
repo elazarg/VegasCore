@@ -317,7 +317,7 @@ theorem history_filter_eq (config : graph.Config) (keep : graph.Completion → B
   symm
   calc _ = config.history.filterMap (fun completion =>
           if keep completion then some completion else none) :=
-        List.filterMap_congr fun completion member => each completion member
+        List.filterMap_congr rfl fun completion member => each completion member
     _ = _ := by
       induction config.history with
       | nil => rfl

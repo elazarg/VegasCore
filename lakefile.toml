@@ -11,6 +11,11 @@ autoImplicit = false
 relaxedAutoImplicit = false
 weak.linter.mathlibStandardSet = true
 weak.linter.style.header = false
+# Mathlib v4.37.0 added this style linter to its standard set; the code base uses `.1`/`.2` throughout.
+weak.linter.style.numericProjections = false
+# Also new in that set: a 200-line limit per command and a ban on `include_str` (used by replay tests).
+weak.linter.longDeclaration = false
+weak.linter.style.includeStr = false
 maxSynthPendingDepth = 3
 # Concrete compiled games have nested dependent states and bounded raw menus.
 maxRecDepth = 4096
@@ -24,12 +29,12 @@ backward.isDefEq.respectTransparency = false
 [[require]]
 name = "mathlib"
 scope = "leanprover-community"
-rev = "v4.36.0"
+rev = "v4.37.0"
 
 [[require]]
 name = "GameTheory"
 git = "https://github.com/elazarg/GameTheory"
-rev = "v4.36.0"
+rev = "v4.37.0"
 
 [[lean_lib]]
 name = "Vegas"

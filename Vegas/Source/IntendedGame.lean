@@ -59,7 +59,7 @@ theorem intendedValues_nonempty (who : Player) (guard : SourceGuard L Γ owner n
     ∃ value, value ∈ intendedValues who guard observation := by
   by_cases empty : predictedValues who guard observation = ∅
   · exact ⟨L.someValue payload, Or.inr empty⟩
-  · obtain ⟨value, predicted⟩ := Set.nonempty_iff_ne_empty.mpr empty
+  · obtain ⟨value, predicted⟩ := Set.ne_empty_iff_nonempty.mp empty
     exact ⟨value, Or.inl predicted⟩
 
 omit [DecidableEq Player] [IExpr.ResultTypes L] in
@@ -79,7 +79,7 @@ theorem mem_intendedValues_self (guard : SourceGuard L Γ owner name payload)
     value ∈ intendedValues owner guard observation ↔ guard.predicts observation value = true := by
   obtain ⟨witness, accepted⟩ := satisfiable
   have nonempty : predictedValues owner guard observation ≠ ∅ :=
-    Set.nonempty_iff_ne_empty.mp
+    Set.ne_empty_iff_nonempty.mpr
       ⟨witness, (mem_predictedValues_self guard observation _).mpr accepted⟩
   exact (or_iff_left nonempty).trans (mem_predictedValues_self guard observation value)
 

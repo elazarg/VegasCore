@@ -280,7 +280,7 @@ theorem reactive_round_publication_defaults_iff
   · intro checked event owner due actor
     have result := checked event owner due actor (by rw [clear]; simp)
     rw [State.completeFailure_defaulted _ _ _ owner actor, clear] at result
-    exact result.resolve_right (fun h => Finset.singleton_ne_empty owner h.1)
+    exact result.resolve_right (fun h => (Finset.singleton_nonempty owner).ne_empty h.1)
   · intro allowed event owner due actor _
     left
     rw [State.completeFailure_defaulted _ _ _ owner actor, clear]
