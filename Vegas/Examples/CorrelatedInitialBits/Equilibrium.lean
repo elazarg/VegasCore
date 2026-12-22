@@ -4,7 +4,7 @@ module
 
 public import Vegas.Examples.CorrelatedInitialBits.Service
 public import Vegas.Game.SharedSignalImplementation
-public import GameTheory.Analysis.Protocol.SequentialExistence
+public import Vegas.Game.IntendedEquilibriumExistence
 
 @[expose] public section
 
@@ -16,41 +16,10 @@ namespace Vegas.Examples.CorrelatedInitialBits.Service
 
 open SourceProgram
 
-private theorem intendedMenu_nonempty (who : Player) : ∀ {ctx : SourceCtx Player simpleExpr}
-    {owed : Finset VarId} (game : SourceProgram Player simpleExpr ctx owed)
-    (view : ProtocolView who game), ∃ choice, ProtocolView.intendedMenu who game view choice
-  | _, _, .ret _, _ => ⟨none, by simp [ProtocolView.intendedMenu, ProtocolView.actor]⟩
-  | _, _, .sample _ _ _ next, view => by
-    cases view with
-    | inl _ => exact ⟨none, by simp [ProtocolView.intendedMenu, ProtocolView.actor]⟩
-    | inr later => exact intendedMenu_nonempty who next later
-  | _, _, .commit name owner _ guard next, current => by
-    cases current with
-    | inr later => exact intendedMenu_nonempty who next later
-    | inl view =>
-      by_cases active : (if owner ∈ view.defaulted then none else some owner) = some who
-      · obtain ⟨value, member⟩ := intendedValues_nonempty who guard view.observation
-        exact ⟨some (.commit owner name _ (some (.success value))), active, value, member, rfl⟩
-      · exact ⟨none, active⟩
-  | _, _, .reveal _ owner name _ _ _ next, current => by
-    cases current with
-    | inr later => exact intendedMenu_nonempty who next later
-    | inl view =>
-      by_cases active : (if owner ∈ view.defaulted then none else some owner) = some who
-      · exact ⟨some (.reveal owner name true), active, rfl⟩
-      · exact ⟨none, active⟩
-
 /-- At least one intended sequential equilibrium of the concrete game exists. -/
 theorem intended_equilibrium_exists :
-    ∃ assessment, setup.IntendedSequentialEquilibrium (fun _ => ()) utility assessment := by
-  let fallback (who : Player) : setup.intendedModel.Policy who := fun view => by
-    cases view with
-    | none => exact ⟨none, rfl⟩
-    | some view =>
-      exact ⟨(intendedMenu_nonempty who program view).choose,
-        (intendedMenu_nonempty who program view).choose_spec⟩
-  exact setup.intendedModel.exists_sequentialEquilibrium setup.intendedModel_decisionRecall
-    fallback _ setup.intended_bounded.wellFoundedHistories
+    ∃ assessment, setup.IntendedSequentialEquilibrium (fun _ => ()) utility assessment :=
+  setup.exists_intendedSequentialEquilibrium (fun _ => ()) utility
 
 local notation "raw" => bounds.rawMenu timeouts leaks
 local notation "initial" => Vegas.initialDistribution setup

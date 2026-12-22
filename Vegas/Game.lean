@@ -56,6 +56,7 @@ public import Vegas.Game.SourcePrefixNash
 public import Vegas.Game.SourcePrefixForfeit
 public import Vegas.Game.IntendedSourceProfile
 public import Vegas.Game.IntendedPreservation
+public import Vegas.Game.IntendedEquilibriumExistence
 public import Vegas.Game.StrictCountDeterrence
 public import Vegas.Game.ClientAssessmentFidelity
 public import Vegas.Game.ClientContinuation

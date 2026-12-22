@@ -56,6 +56,7 @@ public import GameTheoryExtensions.Analysis.Protocol.DisclosureObstruction
 public import Vegas.Game.SharedSignalInitialExit
 public import Vegas.Game.ObservedComponentEquilibrium
 public import Vegas.Game.ConditionedAssessmentFidelity
+public import Vegas.Examples.TwoGuests
 public import Vegas.Examples.Auction.BoundedAuctionRoster
 public import Vegas.Examples.CorrelatedInitialBits.Equilibrium
 public import Vegas.Examples.CorrelatedInitialBits.Retry
@@ -2100,7 +2101,139 @@ theorem Vegas.Paper.oddsEvens_dependency_rounds :
 #guard_msgs (whitespace := lax) in
 #print axioms Vegas.Paper.oddsEvens_dependency_rounds
 
+/-- The declared reads of the four-event game order each reveal after its own binding only. -/
+theorem Vegas.Paper.oddsEvens_dataflow :
+    ∀ event prior : Fin 4, (show setup.dataflowGraph.EventId from prior) ∈
+        setup.dataflowGraph.order.predecessors event ↔
+      (prior.val, event.val) ∈ [(0, 2), (1, 3)] := by
+  have table : ∀ event prior : Fin 4,
+      decide ((show setup.dataflowGraph.EventId from prior) ∈
+          setup.dataflowGraph.order.predecessors event) =
+        decide ((prior.val, event.val) ∈ [(0, 2), (1, 3)]) := by decide
+  exact fun event prior => decide_eq_decide.1 (table event prior)
+
+/-- info: 'Vegas.Paper.oddsEvens_dataflow' depends on axioms:
+[propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms Vegas.Paper.oddsEvens_dataflow
+
 end ConcurrentOddsEvens
+
+section TwoGuests
+
+open Vegas Vegas.SourceProgram Vegas.EventGraphRuntime Interaction
+open Vegas.Examples.TwoGuests
+
+/-- The declared reads of the twelve events. The binding of the open door reads nothing, and the
+reveal of the car reads the car, both picks and the open door. -/
+theorem Vegas.Paper.twoGuests_dataflow (prior event : dataflow.EventId) :
+    prior ∈ dataflow.order.predecessors event ↔
+      prior.val ∈ (![[], [], [], [1], [2], [], [5], [], [], [6, 7], [6, 8], [0, 3, 4, 6]] :
+        Fin 12 → List Nat) event :=
+  dataflow_predecessors prior event
+
+/-- info: 'Vegas.Paper.twoGuests_dataflow' depends on axioms:
+[propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms Vegas.Paper.twoGuests_dataflow
+
+/-- In the relaxed graph an event waits for exactly the events of the earlier layers. -/
+theorem Vegas.Paper.twoGuests_layers (prior event : relaxed.EventId) :
+    Relation.TransGen (fun prior event => prior ∈ relaxed.order.predecessors event) prior event ↔
+      (![0, 0, 0, 1, 1, 2, 3, 4, 4, 5, 5, 5] : Fin 12 → Fin 6) prior <
+        (![0, 0, 0, 1, 1, 2, 3, 4, 4, 5, 5, 5] : Fin 12 → Fin 6) event :=
+  relaxed_waits_iff prior event
+
+/-- info: 'Vegas.Paper.twoGuests_layers' depends on axioms:
+[propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms Vegas.Paper.twoGuests_layers
+
+/-- Source order needs twelve rounds and the relaxed graph six. -/
+theorem Vegas.Paper.twoGuests_rounds (rounds : Nat) :
+    (sourceOrder.order.FitsRounds rounds ↔ 12 ≤ rounds) ∧
+      (relaxed.order.FitsRounds rounds ↔ 6 ≤ rounds) :=
+  dependency_rounds rounds
+
+/-- info: 'Vegas.Paper.twoGuests_rounds' depends on axioms:
+[propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms Vegas.Paper.twoGuests_rounds
+
+/-- With four doors every guard stays satisfiable; with three doors the host can be stuck. -/
+theorem Vegas.Paper.twoGuests_wellFormed :
+    (Examples.TwoGuests.setup 3).WellFormed ∧ ¬ (Examples.TwoGuests.setup 2).WellFormed :=
+  ⟨wellFormed, three_doors_not_wellFormed⟩
+
+/-- info: 'Vegas.Paper.twoGuests_wellFormed' depends on axioms:
+[propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms Vegas.Paper.twoGuests_wellFormed
+
+/-- The host hides the car behind door zero and opens that door. The door and both final choices
+are published, the reveal of the car fails, only the host defaults, and both guests are paid. -/
+theorem Vegas.Paper.twoGuests_violation :
+    ((program 3).run violation (Env.empty (CellVal simpleExpr))).map (fun final =>
+      let outcome := (program 3).publicOutcome final
+      (outcome.defaulted,
+        (outcome.values.get (.there (.there (.there .here))),
+          outcome.values.get (.there (.there .here)),
+          outcome.values.get (.there .here), outcome.values.get .here),
+        fun who => utility ((), outcome) who)) =
+      PMF.pure ({.host}, (.success (at_ 0), .success (at_ 1), .success (at_ 2), .failure),
+        fun who => match who with | .host => 0 | .ann => 100 | .bob => 100) :=
+  violation_outcome
+
+/-- info: 'Vegas.Paper.twoGuests_violation' depends on axioms:
+[propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms Vegas.Paper.twoGuests_violation
+
+/-- The intended game has a sequential equilibrium. For each one, the compiled clients are a Nash
+equilibrium of the ledger with the intended joint law, on the relaxed graph under every builder
+that meets the timing contract, and in source order under one concrete builder. -/
+theorem Vegas.Paper.twoGuests_preserved :
+    (∃ intended, (Examples.TwoGuests.setup 3).IntendedSequentialEquilibrium (fun _ => ())
+      utility intended) ∧
+    ∀ intended, (Examples.TwoGuests.setup 3).IntendedSequentialEquilibrium (fun _ => ())
+        utility intended →
+      (∀ (duration : relaxed.EventId → Nat)
+          (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket relaxed))
+          (horizon : Nat)
+          (scheduler : (serviceApplication (Examples.TwoGuests.setup 3)
+            Examples.TwoGuests.dependencies duration leaks).Scheduler)
+          (delay bound : relaxed.EventId → Nat),
+        AsyncContract (serviceTimeouts (Examples.TwoGuests.setup 3)
+            Examples.TwoGuests.dependencies duration) leaks
+          (serviceInitialDistribution (Examples.TwoGuests.setup 3)
+            Examples.TwoGuests.dependencies) horizon scheduler delay bound →
+        AsyncTimely (serviceTimeouts (Examples.TwoGuests.setup 3)
+          Examples.TwoGuests.dependencies duration) delay bound →
+        Preserved Examples.TwoGuests.dependencies duration leaks horizon scheduler bound
+          intended.strategy) ∧
+      ∀ (leaks : MessageNetwork.ObservationRule Player
+            (WitnessedPacket (Examples.TwoGuests.setup 3).informationGraph))
+          (network : (NetworkPolicy
+            (rosterTimeouts (Examples.TwoGuests.setup 3).dataflowGraph)) leaks),
+        Preserved (Examples.TwoGuests.setup 3).informationDependencies
+          (fun event => event.val + 1) leaks rosterHorizon (rosterBuilder leaks network)
+          (fun _ => 0) intended.strategy := by
+  refine ⟨(Examples.TwoGuests.setup 3).exists_intendedSequentialEquilibrium _ _,
+    fun intended equilibrium => ⟨?_, fun leaks network =>
+      preserved_by_roster leaks network equilibrium⟩⟩
+  intro duration leaks horizon scheduler delay bound contract timely
+  exact preserved_of_contract Examples.TwoGuests.dependencies
+    (sourceOrder.relaxReveals.relaxBindings_revealRelaxedOrdered
+      (sourceOrder.relaxReveals_revealRelaxedOrdered
+        (toInformationGraph_barrierOrdered (program 3)).revealRelaxedOrdered))
+    duration leaks contract timely equilibrium
+
+/-- info: 'Vegas.Paper.twoGuests_preserved' depends on axioms:
+[propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms Vegas.Paper.twoGuests_preserved
+
+end TwoGuests
 
 section FairLedger
 open Vegas.Examples
