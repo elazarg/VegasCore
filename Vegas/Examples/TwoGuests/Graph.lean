@@ -10,7 +10,8 @@ public import Vegas.EventGraph.DependencyRounds
 /-! # What two-guest Monty Hall compiles to
 
 The twelve instructions become twelve events. The declared reads leave the binding of the open
-door without predecessors, and charge its rule to the reveal of the car. The relaxed graph
+door without predecessors. The reveal of that door carries the two clauses about the picks, and the
+reveal of the car carries the clause about the car. The relaxed graph
 restores the public barriers and runs in six layers.
 -/
 
@@ -35,7 +36,7 @@ theorem event_count : dataflow.order.eventCount = 12 := rfl
 
 /-- The numbers of the events whose outputs each event reads. -/
 def reads : Fin 12 → List Nat :=
-  ![[], [], [], [1], [2], [], [5], [], [], [6, 7], [6, 8], [0, 3, 4, 6]]
+  ![[], [], [], [1], [2], [], [3, 4, 5], [], [], [6, 7], [6, 8], [0, 6]]
 
 theorem dataflow_predecessors (prior event : dataflow.EventId) :
     prior ∈ dataflow.order.predecessors event ↔ prior.val ∈ reads event := by

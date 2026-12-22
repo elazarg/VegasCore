@@ -9,10 +9,10 @@ public import Vegas.Foundation.PartialEnvironment
 
 /-! # Guard code
 
-A guard is typed boolean code over a committed subject and a schema of further
-inputs. It is decided once, when the subject and every input the code reads are
-published, from their published results alone: a failed subject or code-read
-input discharges it (`GuardCode.accepts_subject_failure`,
+The code of a guard clause is a typed boolean expression over a committed subject
+and a schema of further inputs. It is decided once, when the subject and every
+input the code reads are published, from their published results alone: a failed
+subject or code-read input discharges it (`GuardCode.accepts_subject_failure`,
 `GuardCode.accepts_of_failure`); otherwise the code decides it
 (`GuardCode.accepts_success`). `GuardCode.eq_accepts` shows that these cases
 determine `GuardCode.accepts`.
@@ -20,8 +20,8 @@ determine `GuardCode.accepts`.
 
 namespace Vegas
 
-/-- Code for a failure-aware guard on `subject`. The subject heads the code's
-context and is an input of every guard, including constant code. -/
+/-- Code for a failure-aware clause on `subject`. The subject heads the code's
+context and is an input of every clause, including constant code. -/
 structure GuardCode (L : IExpr) (subject : VarId) (payload : L.Ty) where
   schema : Ctx L.Ty
   schemaNames : (schema.map Prod.fst).Nodup
@@ -38,7 +38,7 @@ def values? (deps : Finset VarId) (schema : Ctx L.Ty)
   PartialEnvironment.collect? (fun name _ => name ∈ deps) schema
     (fun ref read => PublicationResult.equivOption (results ref read))
 
-/-- A schema variable never names the subject, so the guard's dependency set
+/-- A schema variable never names the subject, so the clause's dependency set
 flags it exactly when the code reads it. -/
 theorem mem_exprDeps_of_schema (guard : GuardCode L subject payload)
     {x : VarId} {τ : L.Ty} (h : HasVar guard.schema x τ)
@@ -48,7 +48,7 @@ theorem mem_exprDeps_of_schema (guard : GuardCode L subject payload)
   · exact absurd h.mem_map_fst guard.subjectFresh
   · exact flagged
 
-/-- Results for the guard's flagged context: the subject's result in front of
+/-- Results for the clause's flagged context: the subject's result in front of
 the code-read schema results. -/
 def contextResults (guard : GuardCode L subject payload)
     (subjectResult : PublicationResult (L.Val payload))
@@ -61,8 +61,8 @@ def contextResults (guard : GuardCode L subject payload)
     | .here, _ => subjectResult
     | .there h, flagged => results h (guard.mem_exprDeps_of_schema h flagged)
 
-/-- Decide a guard from the published results of its subject and of the inputs
-its code reads. A failed subject or code-read input discharges the guard;
+/-- Decide a clause from the published results of its subject and of the inputs
+its code reads. A failed subject or code-read input discharges the clause;
 otherwise the code is evaluated on the published values. -/
 def accepts (guard : GuardCode L subject payload)
     (subjectResult : PublicationResult (L.Val payload))
@@ -161,7 +161,7 @@ theorem accepts_congr (guard : GuardCode L subject payload)
   unfold accepts
   rw [collected]
 
-/-- A failed subject discharges the guard. -/
+/-- A failed subject discharges the clause. -/
 @[simp] theorem accepts_subject_failure (guard : GuardCode L subject payload)
     (results : ∀ {x τ}, HasVar guard.schema x τ → x ∈ L.exprDeps guard.code →
       PublicationResult (L.Val τ)) :
@@ -171,7 +171,7 @@ theorem accepts_congr (guard : GuardCode L subject payload)
     (Finset.mem_insert_self subject (L.exprDeps guard.code)) rfl
   simp [accepts, collected]
 
-/-- A failed input read by the code discharges the guard. -/
+/-- A failed input read by the code discharges the clause. -/
 theorem accepts_of_failure (guard : GuardCode L subject payload)
     (subjectResult : PublicationResult (L.Val payload))
     (results : ∀ {x τ}, HasVar guard.schema x τ → x ∈ L.exprDeps guard.code →
@@ -214,7 +214,7 @@ theorem accepts_success (guard : GuardCode L subject payload)
   | here => exact (subjectEq hx).symm
   | there h => rfl
 
-/-- The code's value in a full environment decides the guard when the subject and
+/-- The code's value in a full environment decides the clause when the subject and
 every code-read input publish that environment's values. -/
 theorem accepts_eval (guard : GuardCode L subject payload)
     (env : Env L.Val ((subject, payload) :: guard.schema))
@@ -292,7 +292,7 @@ theorem eq_accepts (guard : GuardCode L subject payload)
       rw [success subjectValue results get subjectEq resultsEq,
         guard.accepts_success subjectValue results get subjectEq resultsEq]
 
-/-- A guard accepts when every successful result among its subject and code-read
+/-- A clause accepts when every successful result among its subject and code-read
 inputs agrees with an assignment on which its code holds. -/
 theorem accepts_of_compatible (guard : GuardCode L subject payload)
     (subjectResult : PublicationResult (L.Val payload))

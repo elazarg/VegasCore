@@ -163,16 +163,13 @@ theorem CompiledPolicySuffix.commitTail
       embedding refsBefore offset) :
     let headIndex : Fin (eventCount (.commit name owner fresh guard next)) :=
       ⟨0, by simp [eventCount]⟩
-    let obligation : Obligation _ :=
-      { owner := owner, subject := name, payload := payload, source := .here,
-        guard := guard.weaken }
     let tailEmbedding := embedding.tail next (by simp [eventCount]) (fun _ => rfl)
     let tailRefs := refs.cons (embedding.ref headIndex)
     let tailRefsBefore : ContextRefsBefore tailRefs tailEmbedding := by
       exact refsBefore.tail_cons next (by simp [eventCount]) (fun _ => rfl) _ rfl
     CompiledPolicySuffix whole wholeProfile next
       (afterCommit profile) tailRefs revelations.weaken
-      (obligation :: registry.weaken) tailEmbedding tailRefsBefore (offset + 1) := by
+      (guard.obligations ++ registry.weaken) tailEmbedding tailRefsBefore (offset + 1) := by
   dsimp only
   constructor
   · exact aligned.graphSuffix.commitTail (whole := whole)

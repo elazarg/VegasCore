@@ -249,32 +249,32 @@ def terminalPayoffs : {Γ : SourceCtx Player L} → {O : Finset VarId} →
   | _, _, .commit _ _ _ _ k => terminalPayoffs k
   | _, _, .reveal _ _ _ _ _ _ k => terminalPayoffs k
 
-/-- A guard retained at the commitment of its subject. -/
+/-- A clause of a guard, retained from the commitment of its subject. -/
 structure Obligation (Γ : SourceCtx Player L) where
   owner : Player
   subject : VarId
   payload : L.Ty
   source : HasVar Γ subject (.commitment owner payload)
-  guard : SourceGuard L Γ owner subject payload
+  clause : SourceClause L Γ owner subject payload
 
 namespace Obligation
 
 omit [DecidableEq Player] [IExpr.ResultTypes L]
 
-/-- Whether the subject and every input read by the guard's code are published. -/
+/-- Whether the subject and every input read by the clause's code are published. -/
 def revealed (obligation : Obligation (Player := Player) (L := L) Γ)
     (revelations : Revelations Γ) : Bool :=
-  (revelations obligation.source).isRevealed && obligation.guard.readsRevealed revelations
+  (revelations obligation.source).isRevealed && obligation.clause.readsRevealed revelations
 
 /-- Decide the obligation on the published results of its subject and inputs. -/
 def accepts (obligation : Obligation (Player := Player) (L := L) Γ)
     (revelations : Revelations Γ) (state : State L Γ) : Bool :=
-  obligation.guard.accepts ((revelations obligation.source).result state) revelations state
+  obligation.clause.accepts ((revelations obligation.source).result state) revelations state
 
 def weaken {x c} (obligation : Obligation (Player := Player) (L := L) Γ) :
     Obligation ((x, c) :: Γ) where
   owner := obligation.owner; subject := obligation.subject; payload := obligation.payload
-  source := .there obligation.source; guard := obligation.guard.weaken
+  source := .there obligation.source; clause := obligation.clause.weaken
 
 @[simp] theorem revealed_weaken {x c} (obligation : Obligation (Player := Player) (L := L) Γ)
     (revelations : Revelations Γ) :
@@ -297,18 +297,18 @@ theorem accepts_of_compatible (obligation : Obligation (Player := Player) (L := 
     (revelations : Revelations Γ) (state : State L Γ)
     (subjectValue : L.Val obligation.payload)
     (get : (x : VarId) → (σ : L.Ty) →
-      HasVar ((obligation.subject, obligation.payload) :: obligation.guard.schema) x σ →
-        x ∈ L.exprDeps obligation.guard.code → L.Val σ)
+      HasVar ((obligation.subject, obligation.payload) :: obligation.clause.schema) x σ →
+        x ∈ L.exprDeps obligation.clause.code → L.Val σ)
     (subjectEq : ∀ hx, get obligation.subject obligation.payload .here hx = subjectValue)
     (subjectAgrees : ∀ value,
       (revelations obligation.source).result state = .success value → value = subjectValue)
-    (readsAgree : ∀ {x τ} (h : HasVar obligation.guard.schema x τ)
-      (hx : x ∈ L.exprDeps obligation.guard.code) (value : L.Val τ),
-        (obligation.guard.reads h).result revelations state = .success value →
+    (readsAgree : ∀ {x τ} (h : HasVar obligation.clause.schema x τ)
+      (hx : x ∈ L.exprDeps obligation.clause.code) (value : L.Val τ),
+        (obligation.clause.reads h).result revelations state = .success value →
           value = get x τ (.there h) hx)
-    (valid : L.toBool (L.evalDeps obligation.guard.code get) = true) :
+    (valid : L.toBool (L.evalDeps obligation.clause.code get) = true) :
     obligation.accepts revelations state = true :=
-  obligation.guard.accepts_of_compatible _ _ subjectValue get subjectEq subjectAgrees
+  obligation.clause.accepts_of_compatible _ _ subjectValue get subjectEq subjectAgrees
     readsAgree valid
 
 end Obligation
@@ -342,6 +342,13 @@ theorem revealed_of_mem_completedBy {published : VarId}
   exact completed.2
 
 end Registry
+
+omit [DecidableEq Player] [IExpr.ResultTypes L] in
+/-- The obligations that a new commitment registers: one for each clause of its guard. -/
+def _root_.Vegas.SourceGuard.obligations {owner : Player} {subject : VarId} {payload : L.Ty}
+    (guard : SourceGuard L Γ owner subject payload) :
+    Registry (Player := Player) (L := L) ((subject, .commitment owner payload) :: Γ) :=
+  guard.clauses.map fun clause => ⟨owner, subject, payload, .here, clause.weaken⟩
 
 /-- The authoritative execution configuration, including public absorbing default. -/
 structure Config (Player : Type) (L : IExpr) (Γ : SourceCtx Player L) where
@@ -382,8 +389,7 @@ def commitSuccessor {owner : Player} (name : VarId)
     Config Player L ((name, .commitment owner payload) :: Γ) :=
   let effective := if owner ∈ config.defaulted then none else choice
   ⟨Env.cons (effective.getD .failure) config.state,
-    { owner := owner, subject := name, payload := payload, source := .here,
-      guard := guard.weaken } :: Registry.weaken config.registry,
+    guard.obligations ++ Registry.weaken config.registry,
     Revelations.weaken config.revelations,
     if owner ∈ config.defaulted then config.history else
       Function.update config.history owner

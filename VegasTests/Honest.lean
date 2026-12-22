@@ -26,12 +26,13 @@ abbrev bid : VarId := 0
 abbrev bidOut : VarId := 1
 
 /-- A guard that accepts only a `true` opening. -/
-def trueGuard : SourceGuard (Player := Unit) simpleExpr [] () bid .bool where
-  schema := []
-  schemaNames := by decide
-  subjectFresh := by decide
-  code := .var bid .here
-  reads := fun h => nomatch h
+def trueGuard : SourceGuard (Player := Unit) simpleExpr [] () bid .bool :=
+  .single {
+    schema := []
+    schemaNames := by decide
+    subjectFresh := by decide
+    code := .var bid .here
+    reads := fun h => nomatch h }
 
 def program : SourceProgram Unit simpleExpr [] ∅ :=
   .commit bid () (by decide) trueGuard <|

@@ -79,7 +79,7 @@ theorem Obligation.accepts_congr (obligation : Obligation Γ) (revelations : Rev
     (publicEq : ∀ {x τ} (h : HasVar Γ x (.publicData τ)), left.get h = right.get h)
     (publicationEq : ∀ {x τ} (h : HasVar Γ x (.publication τ)), left.get h = right.get h) :
     obligation.accepts revelations left = obligation.accepts revelations right := by
-  simp only [Obligation.accepts, SourceGuard.accepts,
+  simp only [Obligation.accepts, SourceClause.accepts,
     Revelation.result_congr _ left right publicationEq]
   refine congrArg _ ?_
   funext x τ h hx

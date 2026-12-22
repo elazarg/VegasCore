@@ -23,10 +23,10 @@ binding a value its guard is predicted to reject, owes a failed reveal on every
 continuation, whatever anyone plays
 (`Vegas.SourceProgram.ProtocolState.failedReveals_pos_of_indebted`). A rejected
 binding stays pending (`Vegas.SourceProgram.Config.Indebted`) until the reveal
-that completes its guard, which belongs to the same player because a guard reads
-only its author's commitments; that reveal fails, either because the player
-withholds or because its own revealed commitments publish their bindings and
-the guard rejects. Every commitment is revealed before the program returns, so
+that completes the rejecting clause, which belongs to the same player because a
+guard reads only its author's commitments; that reveal fails, either because the
+player withholds or because its own revealed commitments publish their bindings
+and the clause rejects. Every commitment is revealed before the program returns, so
 the debt is always paid.
 -/
 
@@ -118,12 +118,12 @@ theorem Obligation.owner_eq_of_completedBy {owner : Player} {payload : L.Ty}
     refine ⟨?_, ?_⟩
     · rwa [Revelations.reveal_there_of_ne_owner _ _ _ different,
         Revelation.isRevealed_weaken] at subject
-    · simp only [SourceGuard.readsRevealed, SourceGuard.weaken] at reads ⊢
+    · simp only [SourceClause.readsRevealed, SourceClause.weaken] at reads ⊢
       rw [GuardCode.allReads_iff] at reads ⊢
       intro x τ member used
       have read := reads member used
       revert read
-      cases obligation.guard.reads member with
+      cases obligation.clause.reads member with
       | publicData _ => exact fun _ => rfl
       | publication _ => exact fun _ => rfl
       | commitment cell =>
@@ -154,7 +154,7 @@ structure Intended (unresolved : Finset VarId) (config : Config Player L Γ) : P
   publishes : ∀ who, PublishesBindings who config.revelations config.state
   predicted : ∀ obligation ∈ config.registry, ∀ value,
     config.state.get obligation.source = .success value →
-      obligation.guard.predicts (sourceObserve obligation.owner config.state) value = true
+      obligation.clause.predicts (sourceObserve obligation.owner config.state) value = true
 
 /-- Every owner is still active at an intended configuration. -/
 theorem Intended.not_defaulted {unresolved : Finset VarId} {config : Config Player L Γ}
@@ -173,7 +173,7 @@ structure Indebted (who : Player) (unresolved : Finset VarId) (config : Config P
   pending : ∃ obligation ∈ config.registry, obligation.owner = who ∧
     obligation.revealed config.revelations = false ∧
     ∃ value, config.state.get obligation.source = .success value ∧
-      obligation.guard.predicts (sourceObserve obligation.owner config.state) value = false
+      obligation.clause.predicts (sourceObserve obligation.owner config.state) value = false
 
 variable {config : Config Player L Γ} {unresolved : Finset VarId}
 
@@ -181,11 +181,11 @@ private theorem Intended.predicted_weaken {name : VarId} {cell : CellTy Player L
     (intended : config.Intended unresolved) (head : CellVal L cell) :
     ∀ obligation ∈ (config.registry.weaken (x := name) (c := cell)), ∀ value,
       (Env.cons head config.state).get obligation.source = .success value →
-        obligation.guard.predicts
+        obligation.clause.predicts
           (sourceObserve obligation.owner (Env.cons head config.state)) value = true := by
   intro obligation member value bound
   obtain ⟨original, kept, rfl⟩ := List.mem_map.mp member
-  exact (SourceGuard.predicts_weaken _ _ _ _).trans
+  exact (SourceClause.predicts_weaken _ _ _ _).trans
     (intended.predicted original kept value bound)
 
 /-- The binding of a commitment cell, as the result its opening would publish. -/
@@ -229,11 +229,12 @@ theorem Intended.commit {name : VarId} {owner : Player} {payload : L.Ty}
   publishes who := PublishesBindings.weaken _ (intended.publishes who)
   predicted := by
     intro obligation member bound bindsBound
-    rcases List.mem_cons.mp member with rfl | member
-    · simp only [commitSuccessor, intended.not_defaulted owner, ite_false,
+    rcases List.mem_append.mp member with new | member
+    · obtain ⟨clause, listed, rfl⟩ := List.mem_map.mp new
+      simp only [commitSuccessor, intended.not_defaulted owner, ite_false,
         Option.getD_some, Env.cons_get_here] at bindsBound
       cases bindsBound
-      exact (SourceGuard.predicts_weaken _ _ _ _).trans accepted
+      exact (SourceClause.predicts_weaken _ _ _ _).trans (List.all_eq_true.mp accepted _ listed)
     · exact intended.predicted_weaken _ obligation member bound bindsBound
 
 /-- Every obligation an intended reveal completes accepts the opened binding. -/
@@ -251,7 +252,7 @@ theorem Intended.completed_accept {owner : Player} {payload : L.Ty} {name publis
     (Registry.revealed_of_mem_completedBy _ _ _ member)
     (PublishesBindings.reveal intended.unique source _ (fun _ => rfl)
       (intended.publishes original.owner)) (value := value) bound]
-  exact (SourceGuard.predicts_weaken _ _ _ _).trans
+  exact (SourceClause.predicts_weaken _ _ _ _).trans
     (intended.predicted original (List.mem_filter.mp filtered).1 value bound)
 
 theorem Intended.reveal_state {owner : Player} {payload : L.Ty} {name published : VarId}
@@ -308,7 +309,7 @@ theorem Indebted.sample {who : Player} {name : VarId} {payload : L.Ty}
     obtain ⟨obligation, member, own, unrevealed, value, bound, rejected⟩ := indebted.pending
     exact ⟨obligation.weaken, List.mem_map_of_mem member, own,
       (Obligation.revealed_weaken _ _).trans unrevealed, value, bound,
-      (SourceGuard.predicts_weaken _ _ _ _).trans rejected⟩
+      (SourceClause.predicts_weaken _ _ _ _).trans rejected⟩
 
 theorem Indebted.commit {who owner : Player} {name : VarId} {payload : L.Ty}
     (indebted : config.Indebted who unresolved) (fresh : name ∉ Γ.map Prod.fst)
@@ -320,9 +321,9 @@ theorem Indebted.commit {who owner : Player} {name : VarId} {payload : L.Ty}
   publishes := PublishesBindings.weaken _ indebted.publishes
   pending := by
     obtain ⟨obligation, member, own, unrevealed, value, bound, rejected⟩ := indebted.pending
-    exact ⟨obligation.weaken, List.mem_cons_of_mem _ (List.mem_map_of_mem member), own,
+    exact ⟨obligation.weaken, List.mem_append_right _ (List.mem_map_of_mem member), own,
       (Obligation.revealed_weaken _ _).trans unrevealed, value, bound,
-      (SourceGuard.predicts_weaken _ _ _ _).trans rejected⟩
+      (SourceClause.predicts_weaken _ _ _ _).trans rejected⟩
 
 /-- Binding a value its guard is predicted to reject leaves the owner indebted. -/
 theorem Intended.indebted_commit {who : Player} {name : VarId} {payload : L.Ty}
@@ -334,10 +335,12 @@ theorem Intended.indebted_commit {who : Player} {name : VarId} {payload : L.Ty}
   unique := unique_cons fresh intended.unique
   accounted := Accounted.commit fresh intended.accounted
   publishes := PublishesBindings.weaken _ (intended.publishes who)
-  pending := ⟨Obligation.mk who name payload .here guard.weaken, List.mem_cons_self .., rfl,
-    rfl,
-    value, by simp [commitSuccessor, intended.not_defaulted who],
-    (SourceGuard.predicts_weaken _ _ _ _).trans rejected⟩
+  pending := by
+    obtain ⟨clause, listed, rejects⟩ := SourceGuard.exists_rejecting rejected
+    exact ⟨⟨who, name, payload, .here, clause.weaken⟩,
+      List.mem_append_left _ (List.mem_map_of_mem listed), rfl, rfl, value,
+      by simp [commitSuccessor, intended.not_defaulted who],
+      (SourceClause.predicts_weaken _ _ _ _).trans rejects⟩
 
 omit [DecidableEq Player] in
 private theorem opened_of_ne_failure {α : Type} {accepted : Prop} [Decidable accepted]
@@ -386,7 +389,7 @@ theorem Indebted.reveal {who owner : Player} {payload : L.Ty} {name published : 
             (PublishesBindings.reveal indebted.unique source _ (fun _ => rfl)
               (own ▸ indebted.publishes)) (value := value) bound
           have rejectedHere := accepts.trans
-            ((SourceGuard.predicts_weaken _ _ _ _).trans rejected)
+            ((SourceClause.predicts_weaken _ _ _ _).trans rejected)
           have rejects : (Registry.completedBy (published := published) config.registry
               config.revelations source).all
                 (·.accepts (Revelations.reveal (published := published) config.revelations source)
@@ -406,7 +409,7 @@ theorem Indebted.reveal {who owner : Player} {payload : L.Ty} {name published : 
         accounted := Accounted.reveal source indebted.unique indebted.accounted
         publishes := PublishesBindings.reveal indebted.unique source _ opens indebted.publishes
         pending := ⟨obligation.weaken, List.mem_map_of_mem member, own, stillUnrevealed, value,
-          bound, (SourceGuard.predicts_weaken _ _ _ _).trans rejected⟩ }
+          bound, (SourceClause.predicts_weaken _ _ _ _).trans rejected⟩ }
 
 /-- At the return point every commitment is revealed, so nobody is indebted. -/
 theorem Indebted.not_resolved {who : Player} (indebted : config.Indebted who ∅) : False := by
@@ -414,9 +417,9 @@ theorem Indebted.not_resolved {who : Player} (indebted : config.Indebted who ∅
   have revealed : obligation.revealed config.revelations = true := by
     simp only [Obligation.revealed, Bool.and_eq_true]
     refine ⟨(indebted.accounted obligation.source).mpr (Finset.notMem_empty _), ?_⟩
-    rw [SourceGuard.readsRevealed, GuardCode.allReads_iff]
+    rw [SourceClause.readsRevealed, GuardCode.allReads_iff]
     intro x τ member _
-    cases obligation.guard.reads member with
+    cases obligation.clause.reads member with
     | publicData _ => rfl
     | publication _ => rfl
     | commitment cell => exact (indebted.accounted cell).mpr (Finset.notMem_empty _)

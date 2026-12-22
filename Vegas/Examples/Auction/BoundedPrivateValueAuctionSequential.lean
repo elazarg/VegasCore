@@ -33,16 +33,11 @@ private theorem bid_mem_intended {Γ : SourceCtx Player simpleExpr}
   apply Or.inl
   intro same
   cases same
-  unfold SourceGuard.predicts
-  refine (GuardCode.accepts_success
-    (BoundedPaymentAuction.acceptGuard who name).toGuardCode value _
-    (fun _ _ cell _ => by
-      cases cell with
-      | here => exact value
-      | there absent => cases absent) ?_ ?_).trans ?_
-  · intro _; rfl
-  · intro _ _ cell _; cases cell
-  · rfl
+  let clause : SourceClause simpleExpr Γ who name (.range 0 6) :=
+    (BoundedPaymentAuction.acceptGuard who name).clauses.head (List.cons_ne_nil _ _)
+  let env : Env simpleExpr.Val [(name, .range 0 6)] := Env.cons value (Env.empty _)
+  exact (SourceGuard.predicts_single clause _ _).trans
+    (GuardCode.accepts_eval clause.toGuardCode env _ fun cell _ => nomatch cell)
 
 def intendedBidAction (value : Bid) (who : Player) (view : (setup prior).ProtocolView who) :
     Option (OwnAction Player simpleExpr) :=
@@ -246,16 +241,11 @@ private theorem accepts_bid {Γ : SourceCtx Player simpleExpr} (who : Player)
     (name : VarId) (state : State simpleExpr Γ) (value : Bid) :
     (BoundedPaymentAuction.acceptGuard who name).predicts
       (sourceObserve who state) value = true := by
-  unfold SourceGuard.predicts
-  refine (GuardCode.accepts_success
-    (BoundedPaymentAuction.acceptGuard who name).toGuardCode value _
-    (fun _ _ cell _ => by
-      cases cell with
-      | here => exact value
-      | there absent => cases absent) ?_ ?_).trans ?_
-  · intro _; rfl
-  · intro _ _ cell _; cases cell
-  · rfl
+  let clause : SourceClause simpleExpr Γ who name (.range 0 6) :=
+    (BoundedPaymentAuction.acceptGuard who name).clauses.head (List.cons_ne_nil _ _)
+  let env : Env simpleExpr.Val [(name, .range 0 6)] := Env.cons value (Env.empty _)
+  exact (SourceGuard.predicts_single clause _ _).trans
+    (GuardCode.accepts_eval clause.toGuardCode env _ fun cell _ => nomatch cell)
 
 private abbrev aliceCtx : SourceCtx Player simpleExpr :=
   (0, .commitment .alice (.range 0 6)) :: context

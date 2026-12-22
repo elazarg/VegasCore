@@ -20,12 +20,13 @@ abbrev sourceBindings : SourceCtx Unit simpleExpr :=
   [(1, .commitment () .bool), (0, .commitment () .bool)]
 
 def openGuard {Γ : SourceCtx Unit simpleExpr} (bindingName : VarId) :
-    SourceGuard simpleExpr Γ () bindingName .bool where
-  schema := []
-  schemaNames := by decide
-  subjectFresh := by simp
-  code := .constBool true
-  reads := fun member => nomatch member
+    SourceGuard simpleExpr Γ () bindingName .bool :=
+  .single {
+    schema := []
+    schemaNames := by decide
+    subjectFresh := by simp
+    code := .constBool true
+    reads := fun member => nomatch member }
 
 def twoOpenings : SourceProgram Unit simpleExpr sourceBindings {0, 1} :=
   .reveal 2 () 0 (by decide) (.there .here) (by decide) <|
@@ -97,7 +98,8 @@ private theorem unusable_run :
   simp only [SourceProgram.run, runFrom, twoBindings, unusableThenBind, afterCommit, afterReveal,
     commitKernel, revealKernel, Config.initial, Config.view, commitSuccessor, revealSuccessor,
     Registry.completedBy, Obligation.accepts, openGuard,
-    SourceGuard.accepts, Registry.weaken, PublicationResult.isFailure,
+    SourceGuard.obligations, SourceGuard.single, SourceClause.accepts, Registry.weaken,
+    PublicationResult.isFailure,
     Config.defaulted, DecisionView.defaulted, DefaultHistory.defaulted, DefaultHistory.record]
   simp [PMF.pure_map, bindingSummary, Config.defaulted, DefaultHistory.defaulted]
 
@@ -165,12 +167,13 @@ namespace VegasTests.AbsorbingFailure
 open Vegas Vegas.SourceProgram
 
 def acceptGuard {Γ : SourceCtx Bool simpleExpr} (owner : Bool) (binding : VarId) :
-    SourceGuard simpleExpr Γ owner binding .bool where
-  schema := []
-  schemaNames := by decide
-  subjectFresh := by simp
-  code := .constBool true
-  reads := fun member => nomatch member
+    SourceGuard simpleExpr Γ owner binding .bool :=
+  .single {
+    schema := []
+    schemaNames := by decide
+    subjectFresh := by simp
+    code := .constBool true
+    reads := fun member => nomatch member }
 
 abbrev AliceCtx : SourceCtx Bool simpleExpr := [(0, .commitment false .bool)]
 abbrev BobCtx : SourceCtx Bool simpleExpr :=
@@ -227,12 +230,13 @@ namespace VegasTests.AbsorbingFailure
 open Vegas Vegas.SourceProgram GameTheory.Math.Probability
 
 def observedDefaultGuard {Γ : SourceCtx Bool simpleExpr}
-    (owner : Bool) (binding : VarId) : SourceGuard simpleExpr Γ owner binding .bool where
-  schema := []
-  schemaNames := by decide
-  subjectFresh := by simp
-  code := .constBool true
-  reads := fun member => nomatch member
+    (owner : Bool) (binding : VarId) : SourceGuard simpleExpr Γ owner binding .bool :=
+  .single {
+    schema := []
+    schemaNames := by decide
+    subjectFresh := by simp
+    code := .constBool true
+    reads := fun member => nomatch member }
 
 def foreignOmission : SourceProgram Bool simpleExpr [] ∅ :=
   .commit 0 false (by decide) (observedDefaultGuard false 0) <|

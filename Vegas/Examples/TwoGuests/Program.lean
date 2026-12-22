@@ -13,8 +13,8 @@ public import Vegas.Game.IntendedHistory
 The host hides a car behind one of the doors `0, …, n` while two guests pick doors, and both
 picks are published. The host then opens a door that neither guest picked and that hides no car,
 each guest chooses a final door other than the open one, and finally the car is revealed. The
-rule that the open door hides no car reads the host's own hidden commitment, so it is checked
-only when the car is revealed.
+open door is checked against the picks when it is published. The rule that it hides no car reads
+the host's own hidden commitment, so that rule is checked only when the car is revealed.
 -/
 
 noncomputable section
@@ -38,38 +38,39 @@ abbrev Door (n : Nat) := Val (door n)
 
 /-- Hiding the car and the first picks are unconstrained. -/
 def anyDoor {Γ : SourceCtx Player simpleExpr} (n : Nat) (who : Player) (name : VarId) :
-    SourceGuard simpleExpr Γ who name (door n) where
-  schema := []
-  schemaNames := by simp
-  subjectFresh := by simp
-  code := .constBool true
-  reads := fun cell => nomatch cell
+    SourceGuard simpleExpr Γ who name (door n) :=
+  .single {
+    schema := []
+    schemaNames := by simp
+    subjectFresh := by simp
+    code := .constBool true
+    reads := fun cell => nomatch cell }
 
-/-- The open door differs from both published picks and from the hidden car. -/
+/-- The door in cell `name` differs from the door in cell `other`. -/
+def differs {Γ : SourceCtx Player simpleExpr} (n : Nat) (who : Player) (name other : VarId)
+    (fresh : name ∉ [other]) (read : SourceGuardRead Γ who (door n)) :
+    SourceClause simpleExpr Γ who name (door n) where
+  schema := [(other, door n)]
+  schemaNames := by simp
+  subjectFresh := fresh
+  code := .notBool (.eq (.var name .here) (.var other (.there .here)))
+  reads := fun | .here => read
+
+/-- The open door differs from both published picks and from the hidden car. Each condition is a
+clause of its own, so a missing pick does not discharge the other two. -/
 def goatGuard {Γ : SourceCtx Player simpleExpr} (n : Nat)
     (annPick : HasVar Γ 3 (.publication (door n))) (bobPick : HasVar Γ 4 (.publication (door n)))
     (car : HasVar Γ 0 (.commitment host (door n))) :
     SourceGuard simpleExpr Γ host 5 (door n) where
-  schema := [(3, door n), (4, door n), (0, door n)]
-  schemaNames := by simp
-  subjectFresh := by simp
-  code := .andBool (.notBool (.eq (.var 5 .here) (.var 3 (.there .here))))
-    (.andBool (.notBool (.eq (.var 5 .here) (.var 4 (.there (.there .here)))))
-      (.notBool (.eq (.var 5 .here) (.var 0 (.there (.there (.there .here)))))))
-  reads := fun
-    | .here => .publication annPick
-    | .there .here => .publication bobPick
-    | .there (.there .here) => .commitment car
+  clauses := [differs n host 5 3 (by simp) (.publication annPick),
+    differs n host 5 4 (by simp) (.publication bobPick),
+    differs n host 5 0 (by simp) (.commitment car)]
 
 /-- The final door differs from the published open door. -/
 def finalGuard {Γ : SourceCtx Player simpleExpr} (n : Nat) (who : Player) (name : VarId)
     (fresh : name ∉ [(6 : VarId)]) (goat : HasVar Γ 6 (.publication (door n))) :
-    SourceGuard simpleExpr Γ who name (door n) where
-  schema := [(6, door n)]
-  schemaNames := by simp
-  subjectFresh := fresh
-  code := .notBool (.eq (.var name .here) (.var 6 (.there .here)))
-  reads := fun | .here => .publication goat
+    SourceGuard simpleExpr Γ who name (door n) :=
+  .single (differs n who name 6 fresh (.publication goat))
 
 /-- A guest whose final choice fails is paid nothing. Otherwise it is paid if its door hides the
 car, or if the host failed to reveal the car. -/

@@ -20,12 +20,13 @@ open Vegas Vegas.SourceProgram GameTheory.Math.Probability
 
 noncomputable section
 
-def rejectGuard : SourceGuard (Player := Unit) simpleExpr [] () 0 .bool where
-  schema := []
-  schemaNames := by decide
-  subjectFresh := by decide
-  code := .constBool false
-  reads := fun h => nomatch h
+def rejectGuard : SourceGuard (Player := Unit) simpleExpr [] () 0 .bool :=
+  .single {
+    schema := []
+    schemaNames := by decide
+    subjectFresh := by decide
+    code := .constBool false
+    reads := fun h => nomatch h }
 
 def rejectedOpening : SourceProgram Unit simpleExpr [] ∅ :=
   .commit 0 () (by decide) rejectGuard <|

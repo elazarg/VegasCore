@@ -24,12 +24,13 @@ open Vegas Vegas.SourceProgram Vegas.EventGraphRuntime
   GameTheory.Math.Probability Interaction
 
 def acceptBinding {Γ : SourceCtx Bool simpleExpr} (owner : Bool) (name : VarId) :
-    SourceGuard simpleExpr Γ owner name .bool where
-  schema := []
-  schemaNames := by decide
-  subjectFresh := by simp
-  code := .constBool true
-  reads := fun member => nomatch member
+    SourceGuard simpleExpr Γ owner name .bool :=
+  .single {
+    schema := []
+    schemaNames := by decide
+    subjectFresh := by simp
+    code := .constBool true
+    reads := fun member => nomatch member }
 
 def consecutiveBindings : SourceProgram Bool simpleExpr [] ∅ :=
   .commit 0 false (by decide) (acceptBinding false 0) <|

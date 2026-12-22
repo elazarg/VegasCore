@@ -26,12 +26,13 @@ abbrev even : Player := false
 abbrev odd : Player := true
 
 def acceptGuard {Γ : SourceCtx Player simpleExpr} (who : Player) (name : VarId) :
-    SourceGuard simpleExpr Γ who name .bool where
-  schema := []
-  schemaNames := by decide
-  subjectFresh := by simp
-  code := .constBool true
-  reads := fun cell => nomatch cell
+    SourceGuard simpleExpr Γ who name .bool :=
+  .single {
+    schema := []
+    schemaNames := by decide
+    subjectFresh := by simp
+    code := .constBool true
+    reads := fun cell => nomatch cell }
 
 def cash (re ro : PublicationResult Bool) (who : Player) : Int :=
   match re, ro with

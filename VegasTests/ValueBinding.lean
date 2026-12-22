@@ -29,12 +29,13 @@ abbrev bid : VarId := 0
 abbrev bidOut : VarId := 1
 
 /-- A guard that accepts every opening. -/
-def openGuard : SourceGuard (Player := Unit) simpleExpr [] () bid .bool where
-  schema := []
-  schemaNames := by decide
-  subjectFresh := by decide
-  code := .constBool true
-  reads := fun h => nomatch h
+def openGuard : SourceGuard (Player := Unit) simpleExpr [] () bid .bool :=
+  .single {
+    schema := []
+    schemaNames := by decide
+    subjectFresh := by decide
+    code := .constBool true
+    reads := fun h => nomatch h }
 
 /-- Bind a Boolean, open it, and be paid only for a published value. -/
 def program : SourceProgram Unit simpleExpr [] ∅ :=

@@ -25,12 +25,13 @@ inductive Player where
   | alice
   deriving DecidableEq, Fintype
 
-def acceptGuard : SourceGuard simpleExpr [] Player.alice 0 .bool where
-  schema := []
-  schemaNames := by decide
-  subjectFresh := by simp
-  code := .constBool true
-  reads := fun h => nomatch h
+def acceptGuard : SourceGuard simpleExpr [] Player.alice 0 .bool :=
+  .single {
+    schema := []
+    schemaNames := by decide
+    subjectFresh := by simp
+    code := .constBool true
+    reads := fun h => nomatch h }
 
 /-- A straight-line commit–reveal program with an executable conditional bonus. -/
 def program (bonus : Int) : SourceProgram Player simpleExpr [] ∅ :=

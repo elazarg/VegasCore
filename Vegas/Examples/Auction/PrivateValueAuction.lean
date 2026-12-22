@@ -26,12 +26,13 @@ def context : SourceCtx Player simpleExpr :=
   [(4, .privateInput .alice .int), (5, .privateInput .bob .int)]
 
 def acceptGuard {Γ : SourceCtx Player simpleExpr} (who : Player) (name : VarId) :
-    SourceGuard simpleExpr Γ who name .int where
-  schema := []
-  schemaNames := by decide
-  subjectFresh := by simp
-  code := .constBool true
-  reads := fun h => nomatch h
+    SourceGuard simpleExpr Γ who name .int :=
+  .single {
+    schema := []
+    schemaNames := by decide
+    subjectFresh := by simp
+    code := .constBool true
+    reads := fun h => nomatch h }
 
 /-- Only bids are committed and revealed; valuations have no publication sites. -/
 def program : SourceProgram Player simpleExpr context ∅ :=

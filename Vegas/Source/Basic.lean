@@ -16,7 +16,9 @@ publication obligation and have no direct guard or public-expression reads.
 
 A guard is declared at its subject's commitment, where it constrains the
 committing player: it reads public cells and that player's own commitments.
-It is checked once, at the reveal that publishes the last of its inputs.
+It is a list of clauses. Each clause is checked once, at the reveal that
+publishes the last of its own inputs, and a failed input discharges only the
+clauses that read it.
 `Revelations` records statically where each commitment has been resolved.
 -/
 
@@ -177,41 +179,64 @@ def weaken {x : VarId} {cell : CellTy Player L} :
 
 end SourceGuardRead
 
-/-- A guard retained at a commitment: its code and where each input is read. -/
-structure SourceGuard {Player : Type} (L : IExpr) (Γ : SourceCtx Player L)
+/-- One condition on a committed value: its code and where each input is read. -/
+structure SourceClause {Player : Type} (L : IExpr) (Γ : SourceCtx Player L)
     (author : Player) (subject : VarId) (payload : L.Ty)
     extends GuardCode L subject payload where
   reads : ∀ {x τ}, HasVar schema x τ → SourceGuardRead Γ author τ
+
+namespace SourceClause
+
+variable {Player : Type} {L : IExpr} {Γ : SourceCtx Player L}
+variable {author : Player} {subject : VarId} {payload : L.Ty}
+
+/-- Whether every input read by the code is published. The subject is tracked
+by the obligation that retains the clause. -/
+def readsRevealed (clause : SourceClause L Γ author subject payload)
+    (revelations : Revelations Γ) : Bool :=
+  clause.allReads fun h => (clause.reads h).revealed revelations
+
+/-- Decide the clause on its subject's result and its inputs' published results. -/
+def accepts (clause : SourceClause L Γ author subject payload)
+    (subjectResult : PublicationResult (L.Val payload)) (revelations : Revelations Γ)
+    (state : State L Γ) : Bool :=
+  clause.toGuardCode.accepts subjectResult fun h _ => (clause.reads h).result revelations state
+
+/-- Extend a clause across a newly introduced source cell. -/
+def weaken {name : VarId} {cell : CellTy Player L}
+    (clause : SourceClause L Γ author subject payload) :
+    SourceClause L ((name, cell) :: Γ) author subject payload where
+  toGuardCode := clause.toGuardCode
+  reads := fun h => (clause.reads h).weaken
+
+@[simp] theorem readsRevealed_weaken {name : VarId} {cell : CellTy Player L}
+    (clause : SourceClause L Γ author subject payload) (revelations : Revelations Γ) :
+    (clause.weaken (name := name) (cell := cell)).readsRevealed revelations.weaken =
+      clause.readsRevealed revelations := by
+  simp only [readsRevealed, weaken, SourceGuardRead.revealed_weaken]
+
+end SourceClause
+
+/-- The guard of a commitment: the clauses that its value must all satisfy. Each clause has its
+own completing reveal, and a failed input discharges only the clauses that read it. -/
+structure SourceGuard {Player : Type} (L : IExpr) (Γ : SourceCtx Player L)
+    (author : Player) (subject : VarId) (payload : L.Ty) where
+  clauses : List (SourceClause L Γ author subject payload)
 
 namespace SourceGuard
 
 variable {Player : Type} {L : IExpr} {Γ : SourceCtx Player L}
 variable {author : Player} {subject : VarId} {payload : L.Ty}
 
-/-- Whether every input read by the code is published. The subject is tracked
-by the obligation that retains the guard. -/
-def readsRevealed (guard : SourceGuard L Γ author subject payload)
-    (revelations : Revelations Γ) : Bool :=
-  guard.allReads fun h => (guard.reads h).revealed revelations
-
-/-- Decide the guard on its subject's result and its inputs' published results. -/
-def accepts (guard : SourceGuard L Γ author subject payload)
-    (subjectResult : PublicationResult (L.Val payload)) (revelations : Revelations Γ)
-    (state : State L Γ) : Bool :=
-  guard.toGuardCode.accepts subjectResult fun h _ => (guard.reads h).result revelations state
+/-- A guard with one clause. -/
+def single (clause : SourceClause L Γ author subject payload) :
+    SourceGuard L Γ author subject payload := ⟨[clause]⟩
 
 /-- Extend a guard across a newly introduced source cell. -/
 def weaken {name : VarId} {cell : CellTy Player L}
     (guard : SourceGuard L Γ author subject payload) :
-    SourceGuard L ((name, cell) :: Γ) author subject payload where
-  toGuardCode := guard.toGuardCode
-  reads := fun h => (guard.reads h).weaken
-
-@[simp] theorem readsRevealed_weaken {name : VarId} {cell : CellTy Player L}
-    (guard : SourceGuard L Γ author subject payload) (revelations : Revelations Γ) :
-    (guard.weaken (name := name) (cell := cell)).readsRevealed revelations.weaken =
-      guard.readsRevealed revelations := by
-  simp only [readsRevealed, weaken, SourceGuardRead.revealed_weaken]
+    SourceGuard L ((name, cell) :: Γ) author subject payload :=
+  ⟨guard.clauses.map SourceClause.weaken⟩
 
 end SourceGuard
 

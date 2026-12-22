@@ -38,18 +38,19 @@ abbrev InitialCtx : SourceCtx Player simpleExpr :=
 /-- `choice` is checked against an earlier public flag and Alice's retained
 private seed. The guard is checked when the last of its inputs is revealed. -/
 def choiceGuard :
-    SourceGuard simpleExpr InitialCtx .alice choice (.option .bool) where
-  schema := [(flag, .bool), (seed, .bool)]
-  schemaNames := by decide
-  subjectFresh := by decide
-  code :=
-    .ite
-      (.var flag (.there .here))
-      (.eq (.var choice .here) .none)
-      (.eq (.var choice .here) (.some (.var seed (.there (.there .here)))))
-  reads := fun h => match h with
-    | .here => .publicData (.there .here)
-    | .there .here => .commitment .here
+    SourceGuard simpleExpr InitialCtx .alice choice (.option .bool) :=
+  .single {
+    schema := [(flag, .bool), (seed, .bool)]
+    schemaNames := by decide
+    subjectFresh := by decide
+    code :=
+      .ite
+        (.var flag (.there .here))
+        (.eq (.var choice .here) .none)
+        (.eq (.var choice .here) (.some (.var seed (.there (.there .here)))))
+    reads := fun h => match h with
+      | .here => .publicData (.there .here)
+      | .there .here => .commitment .here }
 
 abbrev AfterRevealsPublicCtx : CtxSimple :=
   [(seedOut, .result .bool), (choiceOut, .result (.option .bool)), (flag, .bool)]
@@ -106,9 +107,8 @@ abbrev ChoiceCtx : SourceCtx Player simpleExpr :=
 abbrev ChoiceOutCtx : SourceCtx Player simpleExpr :=
   (choiceOut, .publication (.option .bool)) :: ChoiceCtx
 
-def choiceObligation : SourceProgram.Registry ChoiceCtx :=
-  [{ owner := .alice, subject := choice, payload := .option .bool, source := .here,
-     guard := choiceGuard.weaken }]
+def choiceObligations : SourceProgram.Registry ChoiceCtx :=
+  choiceGuard.obligations
 
 def afterCommit : Revelations ChoiceCtx :=
   Revelations.weaken (Revelations.initial InitialCtx)
@@ -117,18 +117,19 @@ def choiceRevealed : Revelations ChoiceOutCtx :=
   Revelations.reveal (published := choiceOut) afterCommit .here
 
 /-- Revealing `choice` completes no check: its guard also reads `seed`. -/
-example : (choiceObligation.completedBy (published := choiceOut) afterCommit .here).length = 0 := by
+example :
+    (choiceObligations.completedBy (published := choiceOut) afterCommit .here).length = 0 := by
   rfl
 
 /-- Revealing `seed` completes the check of the guard on `choice`. -/
-example : (choiceObligation.weaken.completedBy (published := seedOut) choiceRevealed
+example : (choiceObligations.weaken.completedBy (published := seedOut) choiceRevealed
     (.there (.there .here))).length = 1 := by
   rfl
 
 /-- Evaluate the guard on `choice` at the reveal of `seed`. -/
 def acceptsAtSeed (published : PublicationResult (Option Bool))
     (proposal : PublicationResult Bool) : Bool :=
-  (choiceObligation.weaken.completedBy (published := seedOut) choiceRevealed
+  (choiceObligations.weaken.completedBy (published := seedOut) choiceRevealed
     (.there (.there .here))).all fun obligation =>
       obligation.accepts (choiceRevealed.reveal (published := seedOut) (.there (.there .here)))
         (Env.cons (x := seedOut) (τ := .publication .bool) proposal <|
@@ -155,21 +156,23 @@ abbrev doomed : VarId := 20
 abbrev doomedOut : VarId := 21
 
 def falseGuard :
-    SourceGuard (Player := Player) simpleExpr [] Player.alice doomed .bool where
-  schema := []
-  schemaNames := by decide
-  subjectFresh := by decide
-  code := .constBool false
-  reads := fun h => nomatch h
+    SourceGuard (Player := Player) simpleExpr [] Player.alice doomed .bool :=
+  .single {
+    schema := []
+    schemaNames := by decide
+    subjectFresh := by decide
+    code := .constBool false
+    reads := fun h => nomatch h }
 
 example : ∀ state : State simpleExpr [],
-    falseGuard.accepts (.success true) (Revelations.initial []) state = false := by
+    falseGuard.clauses.all
+      (·.accepts (.success true) (Revelations.initial []) state) = false := by
   intro state
   rfl
 
 /-- A failed subject discharges even constant-false code. -/
 example : ∀ state : State simpleExpr [],
-    falseGuard.accepts .failure (Revelations.initial []) state = true := by
+    falseGuard.clauses.all (·.accepts .failure (Revelations.initial []) state) = true := by
   intro state
   rfl
 

@@ -27,12 +27,13 @@ open Vegas GameTheory.Math.Probability
 noncomputable section
 
 def unrestricted {Γ : SourceCtx Bool simpleExpr} (owner : Bool) (name : VarId) :
-    SourceGuard simpleExpr Γ owner name .bool where
-  schema := []
-  schemaNames := by simp
-  subjectFresh := by simp
-  code := .constBool true
-  reads := fun source => nomatch source
+    SourceGuard simpleExpr Γ owner name .bool :=
+  .single {
+    schema := []
+    schemaNames := by simp
+    subjectFresh := by simp
+    code := .constBool true
+    reads := fun source => nomatch source }
 
 def pairSource : SourceProgram Bool simpleExpr [] ∅ :=
   .commit 0 false (by decide) (unrestricted false 0) <|

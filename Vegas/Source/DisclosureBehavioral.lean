@@ -110,10 +110,9 @@ def BehavioralPolicy.normalizeDisclosuresFrom {who : Player} :
   | _, _, .ret _, _, _, _ => PUnit.unit
   | _, _, .sample _ _ _ next, registry, revelations, policy =>
       normalizeDisclosuresFrom next registry.weaken revelations.weaken policy
-  | _, _, .commit (payload := payload) name owner _ guard next, registry, revelations, policy =>
+  | _, _, .commit _ _ _ guard next, registry, revelations, policy =>
       (policy.1, normalizeDisclosuresFrom next
-        ({ owner := owner, subject := name, payload := payload, source := .here,
-            guard := guard.weaken } :: registry.weaken) revelations.weaken policy.2)
+        (guard.obligations ++ registry.weaken) revelations.weaken policy.2)
   | _, _, .reveal published _ _ _ selected _ next, registry, revelations, policy =>
       (fun own view active => (policy.1 own view active).map fun disclose =>
         effectiveDisclosureView published (own ▸ selected) registry revelations view disclose,
@@ -217,10 +216,9 @@ def BehavioralPolicy.EffectiveDisclosures {who : Player} :
   | _, _, .ret _, _, _, _ => True
   | _, _, .sample _ _ _ next, registry, revelations, policy =>
       EffectiveDisclosures next registry.weaken revelations.weaken policy
-  | _, _, .commit (payload := payload) name owner _ guard next, registry, revelations, policy =>
+  | _, _, .commit _ _ _ guard next, registry, revelations, policy =>
       EffectiveDisclosures next
-        ({ owner := owner, subject := name, payload := payload, source := .here,
-            guard := guard.weaken } :: registry.weaken) revelations.weaken policy.2
+        (guard.obligations ++ registry.weaken) revelations.weaken policy.2
   | _, _, .reveal published _ _ _ selected _ next, registry, revelations, policy =>
       (∀ own view active disclose, disclose ∈ (policy.1 own view active).support →
         effectiveDisclosureView published (own ▸ selected) registry revelations view disclose =

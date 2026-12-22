@@ -36,11 +36,8 @@ def finalRegistry : {Γ : SourceCtx Player L} → {O : Finset VarId} →
       Registry (terminalCtx program)
   | _, _, .ret _, registry => registry
   | _, _, .sample _ _ _ next, registry => finalRegistry next registry.weaken
-  | _, _, .commit name owner _ guard next, registry =>
-      let obligation : Obligation _ :=
-        { owner := owner, subject := name, payload := _, source := .here,
-          guard := guard.weaken }
-      finalRegistry next (obligation :: registry.weaken)
+  | _, _, .commit _ _ _ guard next, registry =>
+      finalRegistry next (guard.obligations ++ registry.weaken)
   | _, _, .reveal _ _ _ _ _ _ next, registry => finalRegistry next registry.weaken
 
 /-- Every supported terminal configuration retains the syntax-determined

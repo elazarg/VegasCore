@@ -17,12 +17,13 @@ open Vegas Vegas.SourceProgram Vegas.EventGraphRuntime Interaction
   GameTheory GameTheory.Protocol GameTheory.Math.Probability
 open Vegas.Examples.ProgramPayments
 
-def guard : SourceGuard simpleExpr [] Player.alice 0 .bool where
-  schema := []
-  schemaNames := by decide
-  subjectFresh := by simp
-  code := .constBool true
-  reads := fun h => nomatch h
+def guard : SourceGuard simpleExpr [] Player.alice 0 .bool :=
+  .single {
+    schema := []
+    schemaNames := by decide
+    subjectFresh := by simp
+    code := .constBool true
+    reads := fun h => nomatch h }
 
 def cashProgram : SourceProgram Player simpleExpr [] ∅ :=
   .commit 0 .alice (by decide) guard <|

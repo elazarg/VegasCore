@@ -53,9 +53,7 @@ def decodeSourcePrefix? {Field : Type} [DecidableEq Field]
       refs, registry, revelations, outputs, count + 1, store, history, defaults =>
       let headRef : EventGraph.FieldRef layout (.binding owner payload) := by
         simpa [outputLayout, eventCount] using outputs ⟨0, by simp [eventCount]⟩
-      let nextRegistry :=
-        { owner := owner, subject := name, payload := payload, source := HasVar.here,
-          guard := guard.weaken } :: registry.weaken
+      let nextRegistry := guard.obligations ++ registry.weaken
       (decodeSourcePrefix? next (refs.cons headRef) nextRegistry revelations.weaken
         (fun tail => outputs tail.succ) count store history defaults).map Sum.inr
   | _, _, .reveal (payload := payload) _ _ _ _ selected _ next,
@@ -383,8 +381,7 @@ theorem decodeSourcePrefix?_commit
     decodeSourcePrefix? (.commit name owner fresh guard next) refs registry revelations outputs
         (count + 1) store history defaults =
       (decodeSourcePrefix? next (refs.cons (outputs ⟨0, by simp [eventCount]⟩))
-        ({ owner := owner, subject := name, payload := payload, source := HasVar.here,
-           guard := guard.weaken } :: registry.weaken)
+        (guard.obligations ++ registry.weaken)
         revelations.weaken (fun tail => outputs tail.succ) count store history defaults).map
         Sum.inr := rfl
 
@@ -552,9 +549,7 @@ def SourcePrefixCheckpoint (setup : Setup (Player := Player) (L := L))
       let headRef : EventGraph.FieldRef (setup.dataflowGraph.withDependencies deps).layout
           (.binding owner payload) := by
         simpa [outputLayout, eventCount] using outputs ⟨0, by simp [eventCount]⟩
-      let nextRegistry :=
-        { owner := owner, subject := name, payload := payload, source := HasVar.here,
-          guard := guard.weaken } :: registry.weaken
+      let nextRegistry := guard.obligations ++ registry.weaken
       match state with
       | .inl _ => False
       | .inr rest => SourcePrefixCheckpoint setup next (refs.cons headRef) nextRegistry

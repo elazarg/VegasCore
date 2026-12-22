@@ -82,11 +82,11 @@ and publication results unchanged. For a commitment or private-input cell it is
 `some (state.get cell)` when `cell.owner = who`, and `none` otherwise. A decision
 view also carries the public default history and that player's own-choice recall.
 
-An obligation retains a guard and references to its subject and inputs.
-`Vegas.SourceProgram.Obligation.accepts` applies the guard decision
-`Vegas.SourceGuard.accepts` to their published results:
+A guard is a list of clauses. An obligation retains one clause and references to
+its subject and inputs. `Vegas.SourceProgram.Obligation.accepts` applies the decision
+`Vegas.SourceClause.accepts` to their published results:
 a failed subject or code-read input discharges the obligation; otherwise the
-Boolean guard code must hold. This is publication safety, independently of
+Boolean code of the clause must hold. This is publication safety, independently of
 whether the binding was admitted or an owner chose to disclose.
 -/
 
@@ -118,7 +118,7 @@ abbrev Vegas.Paper.terminalRevelations :
     Revelations setup.program.terminalCtx :=
   setup.program.finalRevelations (Revelations.initial setup.context)
 
-/-- A retained guard accepts the terminal published subject and inputs. -/
+/-- A retained guard clause accepts the terminal published subject and inputs. -/
 def Vegas.Paper.PublishedGuardAccepts
     (terminal : TerminalConfig setup) (obligation : Obligation setup.program.terminalCtx) : Prop :=
   obligation.accepts (terminalRevelations setup) terminal.state = true
@@ -2124,11 +2124,11 @@ section TwoGuests
 open Vegas Vegas.SourceProgram Vegas.EventGraphRuntime Interaction
 open Vegas.Examples.TwoGuests
 
-/-- The declared reads of the twelve events. The binding of the open door reads nothing, and the
-reveal of the car reads the car, both picks and the open door. -/
+/-- The declared reads of the twelve events. The binding of the open door reads nothing, its reveal
+reads both picks, and the reveal of the car reads the car and the open door. -/
 theorem Vegas.Paper.twoGuests_dataflow (prior event : dataflow.EventId) :
     prior ∈ dataflow.order.predecessors event ↔
-      prior.val ∈ (![[], [], [], [1], [2], [], [5], [], [], [6, 7], [6, 8], [0, 3, 4, 6]] :
+      prior.val ∈ (![[], [], [], [1], [2], [], [3, 4, 5], [], [], [6, 7], [6, 8], [0, 6]] :
         Fin 12 → List Nat) event :=
   dataflow_predecessors prior event
 
@@ -2170,19 +2170,28 @@ theorem Vegas.Paper.twoGuests_wellFormed :
 #guard_msgs (whitespace := lax) in
 #print axioms Vegas.Paper.twoGuests_wellFormed
 
-/-- The host hides the car behind door zero and opens that door. The door and both final choices
-are published, the reveal of the car fails, only the host defaults, and both guests are paid. -/
-theorem Vegas.Paper.twoGuests_violation :
-    ((program 3).run violation (Env.empty (CellVal simpleExpr))).map (fun final =>
-      let outcome := (program 3).publicOutcome final
-      (outcome.defaulted,
-        (outcome.values.get (.there (.there (.there .here))),
-          outcome.values.get (.there (.there .here)),
-          outcome.values.get (.there .here), outcome.values.get .here),
-        fun who => utility ((), outcome) who)) =
-      PMF.pure ({.host}, (.success (at_ 0), .success (at_ 1), .success (at_ 2), .failure),
-        fun who => match who with | .host => 0 | .ann => 100 | .bob => 100) :=
-  violation_outcome
+/-- The host hides the car behind door zero, the guests pick doors one and two, and the host opens
+either the door of the car or Bob's. The first is published and the reveal of the car then fails;
+the second fails at once. Either way the host defaults, and Bob is paid even when Ann withheld her
+pick. The four results are those of the open door, Ann's and Bob's final doors, and the car. -/
+theorem Vegas.Paper.twoGuests_violation (annReveals : Bool) (opened : Fin 4)
+    (wrong : opened = 0 ∨ opened = 2) :
+    ((program 3).run (violation annReveals opened) (Env.empty (CellVal simpleExpr))).map
+        (fun final =>
+          let outcome := (program 3).publicOutcome final
+          (outcome.defaulted,
+            (outcome.values.get (.there (.there (.there .here))),
+              outcome.values.get (.there (.there .here)),
+              outcome.values.get (.there .here), outcome.values.get .here),
+            fun who => utility ((), outcome) who)) =
+      PMF.pure (if annReveals then {.host} else {.ann, .host},
+        (if opened = 0 then .success (at_ 0) else .failure,
+          if annReveals then .success (at_ 1) else .failure, .success (at_ 2), .failure),
+        fun who => match who with
+          | .host => 0
+          | .ann => if annReveals then 100 else 0
+          | .bob => 100) :=
+  violation_outcome annReveals opened wrong
 
 /-- info: 'Vegas.Paper.twoGuests_violation' depends on axioms:
 [propext, Classical.choice, Quot.sound] -/

@@ -29,12 +29,13 @@ inductive Player where
   deriving DecidableEq, Fintype
 
 def acceptGuard {Γ : SourceCtx Player simpleExpr} (who : Player) (name : VarId) :
-    SourceGuard simpleExpr Γ who name .int where
-  schema := []
-  schemaNames := by decide
-  subjectFresh := by simp
-  code := .constBool true
-  reads := fun h => nomatch h
+    SourceGuard simpleExpr Γ who name .int :=
+  .single {
+    schema := []
+    schemaNames := by decide
+    subjectFresh := by simp
+    code := .constBool true
+    reads := fun h => nomatch h }
 
 /-- Both bids are bound before Alice and then Bob choose whether to disclose. -/
 def program : SourceProgram Player simpleExpr [] ∅ :=

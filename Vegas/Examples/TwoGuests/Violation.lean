@@ -6,10 +6,11 @@ public import Vegas.Examples.TwoGuests.Step
 
 @[expose] public section
 
-/-! # A wrong door is exposed by a later reveal
+/-! # The host opens a wrong door
 
-The host hides the car behind door `0`, the guests pick doors `1` and `2`, and the host opens
-door `0`. The open door is published, and play goes on; the reveal of the car then fails.
+The host hides the car behind door `0` and the guests pick doors `1` and `2`. Then it opens
+either door `0`, which hides the car, or door `2`, which Bob picked. Ann either publishes her pick
+or withholds it. In all four cases the host defaults and Bob is paid.
 -/
 
 noncomputable section
@@ -25,15 +26,16 @@ def at_ (number : Fin 4) : Door 3 := ⟨(number.val : Int), by
   · push_cast
     omega⟩
 
-/-- The host opens the door that hides the car; everyone attempts every reveal. -/
-def violation : BehavioralProfile (program 3)
+/-- The host opens the given door. Ann attempts to publish her pick or withholds it, as the Boolean
+says, and every other reveal is attempted. -/
+def violation (annReveals : Bool) (opened : Fin 4) : BehavioralProfile (program 3)
   | host => (fun _ _ _ => PMF.pure (some (.success (at_ 0))), (fun h => nomatch h),
       (fun h => nomatch h), (fun h => nomatch h), (fun h => nomatch h),
-      fun _ _ _ => PMF.pure (some (.success (at_ 0))), fun _ _ _ => PMF.pure true,
+      fun _ _ _ => PMF.pure (some (.success (at_ opened))), fun _ _ _ => PMF.pure true,
       (fun h => nomatch h), (fun h => nomatch h), (fun h => nomatch h), (fun h => nomatch h),
       fun _ _ _ => PMF.pure true, PUnit.unit)
   | ann => ((fun h => nomatch h), fun _ _ _ => PMF.pure (some (.success (at_ 1))),
-      (fun h => nomatch h), fun _ _ _ => PMF.pure true, (fun h => nomatch h),
+      (fun h => nomatch h), fun _ _ _ => PMF.pure annReveals, (fun h => nomatch h),
       (fun h => nomatch h), (fun h => nomatch h),
       fun _ _ _ => PMF.pure (some (.success (at_ 1))), (fun h => nomatch h),
       fun _ _ _ => PMF.pure true, (fun h => nomatch h), (fun h => nomatch h), PUnit.unit)
@@ -43,143 +45,105 @@ def violation : BehavioralProfile (program 3)
       (fun h => nomatch h), fun _ _ _ => PMF.pure (some (.success (at_ 2))),
       (fun h => nomatch h), fun _ _ _ => PMF.pure true, (fun h => nomatch h), PUnit.unit)
 
-/-- The configuration in which the host's wrong door has been published. -/
-abbrev wrongDoor := revealSuccessor 6 .here (afterOpenDoor (at_ 0) (at_ 1) (at_ 2) (at_ 0)) true
+/-- The configuration after the reveal of the open door. -/
+def doorOpened (annReveals : Bool) (opened : Fin 4) :=
+  let hidden := commitSuccessor 0 (anyDoor 3 host 0)
+    (Config.initial (Env.empty (CellVal simpleExpr))) (some (.success (at_ 0)))
+  let annBound := commitSuccessor 1 (anyDoor 3 ann 1) hidden (some (.success (at_ 1)))
+  let bobBound := commitSuccessor 2 (anyDoor 3 bob 2) annBound (some (.success (at_ 2)))
+  let annPicked := revealSuccessor 3 (.there .here) bobBound annReveals
+  let bobPicked := revealSuccessor 4 (.there .here) annPicked true
+  let chosen := commitSuccessor 5 (goatGuard 3 (.there .here) .here
+    (.there (.there (.there (.there .here))))) bobPicked (some (.success (at_ opened)))
+  revealSuccessor 6 .here chosen true
 
-abbrev finalsBound := commitSuccessor 8 (finalGuard 3 bob 8 (by simp) (.there .here))
-  (commitSuccessor 7 (finalGuard 3 ann 7 (by simp) .here) wrongDoor (some (.success (at_ 1))))
-  (some (.success (at_ 2)))
+/-- The configuration at the end of the run. -/
+def terminal (annReveals : Bool) (opened : Fin 4) :
+    Config Player simpleExpr (program 3).terminalCtx :=
+  let annFinal := commitSuccessor 7 (finalGuard 3 ann 7 (by simp) .here)
+    (doorOpened annReveals opened) (some (.success (at_ 1)))
+  let bobFinal := commitSuccessor 8 (finalGuard 3 bob 8 (by simp) (.there .here)) annFinal
+    (some (.success (at_ 2)))
+  let annShown := revealSuccessor 9 (.there .here) bobFinal true
+  let bobShown := revealSuccessor 10 (.there .here) annShown true
+  revealSuccessor 11
+    (.there (.there (.there (.there (.there (.there (.there (.there (.there (.there .here))))))))))
+    bobShown true
 
-abbrev finalsPublished := revealSuccessor 10 (.there .here)
-  (revealSuccessor 9 (.there .here) finalsBound true) true
+theorem violation_run (annReveals : Bool) (opened : Fin 4) :
+    (program 3).run (violation annReveals opened) (Env.empty (CellVal simpleExpr)) =
+      PMF.pure (terminal annReveals opened) := by
+  refine (runFrom_commit_pure (some (.success (at_ 0))) (by intro; rfl)).trans ?_
+  refine (runFrom_commit_pure (some (.success (at_ 1))) (by intro; rfl)).trans ?_
+  refine (runFrom_commit_pure (some (.success (at_ 2))) (by intro; rfl)).trans ?_
+  refine (runFrom_reveal_pure annReveals (by intro; rfl)).trans ?_
+  refine (runFrom_reveal_pure true (by intro; rfl)).trans ?_
+  refine (runFrom_commit_pure (some (.success (at_ opened))) (by intro; rfl)).trans ?_
+  refine (runFrom_reveal_pure true (by intro; rfl)).trans ?_
+  refine (runFrom_commit_pure (some (.success (at_ 1))) (by intro; rfl)).trans ?_
+  refine (runFrom_commit_pure (some (.success (at_ 2))) (by intro; rfl)).trans ?_
+  refine (runFrom_reveal_pure true (by intro; rfl)).trans ?_
+  refine (runFrom_reveal_pure true (by intro; rfl)).trans ?_
+  exact (runFrom_reveal_pure true (by intro; rfl)).trans rfl
 
-abbrev terminal := revealSuccessor 11
-  (.there (.there (.there (.there (.there (.there (.there (.there (.there (.there .here))))))))))
-  finalsPublished true
+/-- The public results of the open door, the two final doors and the car, in this order. -/
+def results (outcome : PublicOutcome (program 3)) :
+    PublicationResult (Door 3) × PublicationResult (Door 3) × PublicationResult (Door 3) ×
+      PublicationResult (Door 3) :=
+  (outcome.values.get (.there (.there (.there .here))), outcome.values.get (.there (.there .here)),
+    outcome.values.get (.there .here), outcome.values.get .here)
 
-/-- The published doors and the bindings, without the bookkeeping. -/
-theorem wrongDoor_state : wrongDoor.state =
-    Env.cons (Val := CellVal simpleExpr) (x := 6) (τ := .publication (door 3))
-      (.success (at_ 0)) (Env.cons (Val := CellVal simpleExpr) (x := 5)
-        (τ := .commitment host (door 3)) (.success (at_ 0))
-        (afterPicks (at_ 0) (at_ 1) (at_ 2)).state) := by
-  rw [(reveal_success (afterOpenDoor_clean _ _ _ _) (value := at_ 0)
-    (by rw [commit_success (afterPicks_clean _ _ _)]; rfl) rfl).2,
-    commit_success (afterPicks_clean _ _ _)]
+/-- Opening the door that hides the car succeeds, and the reveal of the car then fails. Opening
+Bob's pick fails at once. Either way the host defaults, whether or not Ann published her pick. -/
+theorem terminal_outcome : ∀ (annReveals : Bool) (opened : Fin 4), opened = 0 ∨ opened = 2 →
+    ((program 3).publicOutcome (terminal annReveals opened)).defaulted =
+        (if annReveals then {host} else {ann, host}) ∧
+      results ((program 3).publicOutcome (terminal annReveals opened)) =
+        (if opened = 0 then .success (at_ 0) else .failure,
+          if annReveals then .success (at_ 1) else .failure, .success (at_ 2), .failure) := by
+  decide +kernel
 
-theorem finalsBound_clean : finalsBound.defaulted = ∅ := by
-  rw [commitSuccessor_defaulted_of_accepted, commitSuccessor_defaulted_of_accepted]
-  exact (openDoor_published _ _ _ _).1
+theorem terminal_utility (annReveals : Bool) (opened : Fin 4) (wrong : opened = 0 ∨ opened = 2)
+    (who : Player) :
+    utility ((), (program 3).publicOutcome (terminal annReveals opened)) who =
+      match who with
+      | host => 0
+      | ann => if annReveals then 100 else 0
+      | bob => 100 := by
+  obtain ⟨defaulted, shown⟩ := terminal_outcome annReveals opened wrong
+  generalize (program 3).publicOutcome (terminal annReveals opened) = outcome at defaulted shown
+  simp only [results, Prod.mk.injEq] at shown
+  obtain ⟨-, annFinal, bobFinal, car⟩ := shown
+  have exited (member : who ∈ outcome.defaulted) : utility ((), outcome) who = 0 := by
+    unfold utility Setup.transfers
+    exact (ite_eq_left member).trans (by simp [setup])
+  have paid (active : who ∉ outcome.defaulted) :
+      utility ((), outcome) who = pay (outcome.values.get .here)
+        (outcome.values.get (.there (.there .here))) (outcome.values.get (.there .here)) who := by
+    unfold utility Setup.transfers
+    exact (ite_eq_right active).trans (publicTransfers_eq outcome who)
+  rw [annFinal, bobFinal, car] at paid
+  rw [defaulted] at exited paid
+  cases who <;> cases annReveals <;>
+    simp_all [pay, guestPay, PublicationResult.isFailure]
 
-theorem finalsBound_state : finalsBound.state =
-    Env.cons (Val := CellVal simpleExpr) (x := 8) (τ := .commitment bob (door 3))
-      (.success (at_ 2)) (Env.cons (Val := CellVal simpleExpr) (x := 7)
-        (τ := .commitment ann (door 3)) (.success (at_ 1)) wrongDoor.state) := by
-  rw [commit_success, commit_success (openDoor_published _ _ _ _).1]
-  rw [commitSuccessor_defaulted_of_accepted]
-  exact (openDoor_published _ _ _ _).1
-
-theorem annFinal_published : (revealSuccessor 9 (.there .here) finalsBound true).defaulted = ∅ ∧
-    (revealSuccessor 9 (.there .here) finalsBound true).state =
-      Env.cons (Val := CellVal simpleExpr) (x := 9) (τ := .publication (door 3))
-        (.success (at_ 1)) finalsBound.state := by
-  refine reveal_success finalsBound_clean ?_ ?_
-  · rw [finalsBound_state]; rfl
-  · unfold Accepts
-    rw [finalsBound_state, wrongDoor_state]
-    rfl
-
-theorem bobFinal_published : finalsPublished.defaulted = ∅ ∧ finalsPublished.state =
-    Env.cons (Val := CellVal simpleExpr) (x := 10) (τ := .publication (door 3))
-      (.success (at_ 2)) (revealSuccessor 9 (.there .here) finalsBound true).state := by
-  refine reveal_success annFinal_published.1 ?_ ?_
-  · rw [annFinal_published.2, finalsBound_state]; rfl
-  · unfold Accepts
-    rw [annFinal_published.2, finalsBound_state, wrongDoor_state]
-    rfl
-
-/-- The reveal of the car completes the guard of the open door, which rejects it. -/
-theorem car_rejected : terminal.defaulted = {host} ∧ terminal.state.get .here = .failure := by
-  refine reveal_rejected (value := at_ 0) bobFinal_published.1 ?_ ?_
-  · rw [bobFinal_published.2, annFinal_published.2, finalsBound_state, wrongDoor_state,
-      afterPicks_state]
-    rfl
-  · unfold Accepts
-    rw [bobFinal_published.2, annFinal_published.2, finalsBound_state, wrongDoor_state,
-      afterPicks_state]
-    rfl
-
-theorem violation_run :
-    (program 3).run violation (Env.empty (CellVal simpleExpr)) = PMF.pure terminal := by
-  have picks : (afterPicks (at_ 0) (at_ 1) (at_ 2)).defaulted = ∅ := afterPicks_clean _ _ _
-  have opened := (openDoor_published (at_ 0) (at_ 1) (at_ 2) (at_ 0)).1
-  refine (runFrom_commit_pure rfl (.success (at_ 0)) (by intro; rfl)).trans ?_
-  refine (runFrom_commit_pure rfl (.success (at_ 1)) (by intro; rfl)).trans ?_
-  refine (runFrom_commit_pure rfl (.success (at_ 2)) (by intro; rfl)).trans ?_
-  refine (runFrom_reveal_pure rfl (by intro; rfl)).trans ?_
-  refine (runFrom_reveal_pure (reveal_success rfl rfl rfl).1 (by intro; rfl)).trans ?_
-  refine (runFrom_commit_pure picks (.success (at_ 0)) (by intro; rfl)).trans ?_
-  refine (runFrom_reveal_pure (afterOpenDoor_clean _ _ _ _) (by intro; rfl)).trans ?_
-  refine (runFrom_commit_pure opened (.success (at_ 1)) (by intro; rfl)).trans ?_
-  refine (runFrom_commit_pure ((commitSuccessor_defaulted_of_accepted _ _ _ _).trans opened)
-    (.success (at_ 2)) (by intro; rfl)).trans ?_
-  refine (runFrom_reveal_pure finalsBound_clean (by intro; rfl)).trans ?_
-  refine (runFrom_reveal_pure annFinal_published.1 (by intro; rfl)).trans ?_
-  exact (runFrom_reveal_pure bobFinal_published.1 (by intro; rfl)).trans rfl
-
-/-- The wrong door and both final doors are published; the car is not. The host has defaulted, and
-each guest is paid as if it had found the car. -/
-theorem violation_outcome :
-    ((program 3).run violation (Env.empty (CellVal simpleExpr))).map (fun final =>
-      let outcome := (program 3).publicOutcome final
-      (outcome.defaulted,
-        (outcome.values.get (.there (.there (.there .here))),
-          outcome.values.get (.there (.there .here)),
-          outcome.values.get (.there .here), outcome.values.get .here),
-        fun who => utility ((), outcome) who)) =
-      PMF.pure ({host}, (.success (at_ 0), .success (at_ 1), .success (at_ 2), .failure),
-        fun who => match who with | host => 0 | ann => 100 | bob => 100) := by
+/-- The host defaults in every case and receives nothing. Bob is paid even when Ann withheld her
+pick, because only the clause that reads her pick is discharged. -/
+theorem violation_outcome (annReveals : Bool) (opened : Fin 4) (wrong : opened = 0 ∨ opened = 2) :
+    ((program 3).run (violation annReveals opened) (Env.empty (CellVal simpleExpr))).map
+        (fun final =>
+          let outcome := (program 3).publicOutcome final
+          (outcome.defaulted, results outcome, fun who => utility ((), outcome) who)) =
+      PMF.pure (if annReveals then {host} else {ann, host},
+        (if opened = 0 then .success (at_ 0) else .failure,
+          if annReveals then .success (at_ 1) else .failure, .success (at_ 2), .failure),
+        fun who => match who with
+          | host => 0
+          | ann => if annReveals then 100 else 0
+          | bob => 100) := by
   rw [violation_run]
-  refine (PMF.pure_map _ _).trans (congrArg PMF.pure ?_)
-  have opened : ((program 3).publicOutcome terminal).values.get (.there (.there (.there .here))) =
-      .success (at_ 0) := by
-    change finalsPublished.state.get (.there (.there (.there (.there .here)))) = _
-    rw [bobFinal_published.2, annFinal_published.2, finalsBound_state, wrongDoor_state]
-    rfl
-  have annFinal : ((program 3).publicOutcome terminal).values.get (.there (.there .here)) =
-      .success (at_ 1) := by
-    change finalsPublished.state.get (.there .here) = _
-    rw [bobFinal_published.2, annFinal_published.2]
-    rfl
-  have bobFinal : ((program 3).publicOutcome terminal).values.get (.there .here) =
-      .success (at_ 2) := by
-    change finalsPublished.state.get .here = _
-    rw [bobFinal_published.2]
-    rfl
-  have car : ((program 3).publicOutcome terminal).values.get .here = .failure :=
-    car_rejected.2
-  have defaulted : ((program 3).publicOutcome terminal).defaulted = {host} := car_rejected.1
-  refine Prod.ext defaulted (Prod.ext (Prod.ext opened (Prod.ext annFinal
-    (Prod.ext bobFinal car))) (funext fun who => ?_))
-  have paid (who : Player) (active : who ≠ host) :
-      utility ((), (program 3).publicOutcome terminal) who =
-        pay (.failure : PublicationResult (Door 3)) (.success (at_ 1)) (.success (at_ 2)) who := by
-    unfold utility Setup.transfers
-    rw [ite_eq_right (by
-      change who ∉ ((program 3).publicOutcome terminal).defaulted
-      simp [defaulted, active])]
-    have amount := publicTransfers_eq ((program 3).publicOutcome terminal) who
-    rw [car, annFinal, bobFinal] at amount
-    exact amount
-  have exited : utility ((), (program 3).publicOutcome terminal) host = 0 := by
-    unfold utility Setup.transfers
-    rw [ite_eq_left (by
-      change host ∈ ((program 3).publicOutcome terminal).defaulted
-      simp [defaulted])]
-    simp [setup]
-  cases who
-  · exact exited
-  · exact (paid ann (by decide)).trans (by simp [pay, guestPay, PublicationResult.isFailure])
-  · exact (paid bob (by decide)).trans (by simp [pay, guestPay, PublicationResult.isFailure])
+  rw [PMF.pure_map]
+  obtain ⟨defaulted, shown⟩ := terminal_outcome annReveals opened wrong
+  simp only [defaulted, shown, terminal_utility annReveals opened wrong]
 
 end Vegas.Examples.TwoGuests

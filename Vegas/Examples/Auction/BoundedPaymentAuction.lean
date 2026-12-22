@@ -112,12 +112,13 @@ theorem eval_cashExpr {Γ : CtxSimple} (penalty : Int) (who : Player)
   · exact List.mem_product.mpr ⟨mem_publications _, mem_publications _⟩
 
 def acceptGuard {Γ : SourceCtx Player simpleExpr} (who : Player) (name : VarId) :
-    SourceGuard simpleExpr Γ who name (.range 0 6) where
-  schema := []
-  schemaNames := by decide
-  subjectFresh := by simp
-  code := .constBool true
-  reads := fun h => nomatch h
+    SourceGuard simpleExpr Γ who name (.range 0 6) :=
+  .single {
+    schema := []
+    schemaNames := by decide
+    subjectFresh := by simp
+    code := .constBool true
+    reads := fun h => nomatch h }
 
 /-- The terminal instructions compute the actual second-price receipts. -/
 def program (penalty : Int) : SourceProgram Player simpleExpr [] ∅ :=

@@ -201,7 +201,7 @@ theorem compileGuard_eval? {Field : Type} [DecidableEq Field]
       (.commitment obligation.source) _
   · intro name input source read
     exact compileGuardRead_get refs state store agree proposal revealed
-      (obligation.guard.reads source) _
+      (obligation.clause.reads source) _
 
 omit [DecidableEq Player] in
 /-- The compiled resolution node exactly implements the source reveal: its

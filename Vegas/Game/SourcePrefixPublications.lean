@@ -558,14 +558,14 @@ theorem intendedAvailable_of_decode_intendedFor {Field : Type} [DecidableEq Fiel
                   obtain ⟨value, succeeded⟩ := afterConfig.bound .here
                   simp [commitSuccessor, before.active] at succeeded
               | success value =>
-                  have prediction := afterConfig.predicted
-                    { owner := owner, subject := name, payload := payload, source := .here,
-                      guard := guard.weaken }
-                    (List.mem_cons_self ..) rfl value
-                    (by simp [commitSuccessor, before.active])
                   have accepted : guard.predicts (sourceObserve owner cells) value = true := by
+                    refine List.all_eq_true.mpr fun clause listed => ?_
+                    have prediction := afterConfig.predicted
+                      ⟨owner, name, payload, .here, clause.weaken⟩
+                      (List.mem_append_left _ (List.mem_map_of_mem listed)) rfl value
+                      (by simp [commitSuccessor, before.active])
                     simpa only [commitSuccessor, before.active, ite_false, Option.getD_some,
-                      SourceGuard.predicts_weaken] using prediction
+                      SourceClause.predicts_weaken] using prediction
                   exact ⟨_, rfl, value,
                     Or.inl ((mem_predictedValues_self guard _ value).mpr accepted), rfl⟩
       | succ count =>

@@ -54,7 +54,7 @@ structure IntendedFor (who : Player) (unresolved : Finset VarId) (config : Confi
   publishes : PublishesBindings who config.revelations config.state
   predicted : ∀ obligation ∈ config.registry, obligation.owner = who → ∀ value,
     config.state.get obligation.source = .success value →
-      obligation.guard.predicts (sourceObserve obligation.owner config.state) value = true
+      obligation.clause.predicts (sourceObserve obligation.owner config.state) value = true
 
 variable {config : Config Player L Γ} {unresolved : Finset VarId} {who : Player}
 
@@ -80,11 +80,11 @@ private theorem IntendedFor.predicted_weaken {name : VarId} {cell : CellTy Playe
     (intended : config.IntendedFor who unresolved) (head : CellVal L cell) :
     ∀ obligation ∈ (config.registry.weaken (x := name) (c := cell)), obligation.owner = who →
       ∀ value, (Env.cons head config.state).get obligation.source = .success value →
-        obligation.guard.predicts
+        obligation.clause.predicts
           (sourceObserve obligation.owner (Env.cons head config.state)) value = true := by
   intro obligation member own value bound
   obtain ⟨original, kept, rfl⟩ := List.mem_map.mp member
-  exact (SourceGuard.predicts_weaken _ _ _ _).trans
+  exact (SourceClause.predicts_weaken _ _ _ _).trans
     (intended.predicted original kept own value bound)
 
 omit [IExpr.ResultTypes L] in
@@ -127,8 +127,9 @@ theorem IntendedFor.commit_other {name : VarId} {owner : Player} {payload : L.Ty
   publishes := PublishesBindings.weaken _ intended.publishes
   predicted := by
     intro obligation member own bound bindsBound
-    rcases List.mem_cons.mp member with rfl | member
-    · exact (different own).elim
+    rcases List.mem_append.mp member with new | member
+    · obtain ⟨clause, listed, rfl⟩ := List.mem_map.mp new
+      exact (different own).elim
     · exact intended.predicted_weaken _ obligation member own bound bindsBound
 
 omit [IExpr.ResultTypes L] in
@@ -150,11 +151,12 @@ theorem IntendedFor.commit_own {name : VarId} {payload : L.Ty}
   publishes := PublishesBindings.weaken _ intended.publishes
   predicted := by
     intro obligation member own bound bindsBound
-    rcases List.mem_cons.mp member with rfl | member
-    · simp only [commitSuccessor, intended.active, ite_false,
+    rcases List.mem_append.mp member with new | member
+    · obtain ⟨clause, listed, rfl⟩ := List.mem_map.mp new
+      simp only [commitSuccessor, intended.active, ite_false,
         Option.getD_some, Env.cons_get_here] at bindsBound
       cases bindsBound
-      exact (SourceGuard.predicts_weaken _ _ _ _).trans accepted
+      exact (SourceClause.predicts_weaken _ _ _ _).trans (List.all_eq_true.mp accepted _ listed)
     · exact intended.predicted_weaken _ obligation member own bound bindsBound
 
 omit [IExpr.ResultTypes L] in
@@ -169,9 +171,12 @@ theorem IntendedFor.indebted_commit {name : VarId} {payload : L.Ty}
   unique := unique_cons' fresh intended.unique
   accounted := Accounted.commit fresh intended.accounted
   publishes := PublishesBindings.weaken _ intended.publishes
-  pending := ⟨Obligation.mk who name payload .here guard.weaken, List.mem_cons_self .., rfl,
-    rfl, value, by simp [commitSuccessor, intended.active],
-    (SourceGuard.predicts_weaken _ _ _ _).trans rejected⟩
+  pending := by
+    obtain ⟨clause, listed, rejects⟩ := SourceGuard.exists_rejecting rejected
+    exact ⟨⟨who, name, payload, .here, clause.weaken⟩,
+      List.mem_append_left _ (List.mem_map_of_mem listed), rfl, rfl, value,
+      by simp [commitSuccessor, intended.active],
+      (SourceClause.predicts_weaken _ _ _ _).trans rejects⟩
 
 omit [IExpr.ResultTypes L] in
 /-- Every obligation a reveal of the player completes accepts the opened
@@ -194,7 +199,7 @@ theorem IntendedFor.completed_accept {payload : L.Ty} {name published : VarId}
     (Registry.revealed_of_mem_completedBy _ _ _ member)
     (PublishesBindings.reveal intended.unique source _ (fun _ => rfl) intended.publishes)
     (value := value) bound]
-  exact (SourceGuard.predicts_weaken _ _ _ _).trans
+  exact (SourceClause.predicts_weaken _ _ _ _).trans
     (intended.predicted original (List.mem_filter.mp filtered).1 rfl value bound)
 
 omit [IExpr.ResultTypes L] in

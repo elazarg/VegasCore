@@ -50,12 +50,13 @@ def initialCtx : SourceCtx Player simpleExpr :=
   [(0, .commitment alice .bool), (1, .privateInput alice (.range 0 2))]
 
 def answerGuard : SourceGuard simpleExpr ((2, .publication .bool) :: initialCtx)
-    bob 3 (.range 0 5) where
-  schema := []
-  schemaNames := by decide
-  subjectFresh := by decide
-  code := .constBool true
-  reads := fun cell => nomatch cell
+    bob 3 (.range 0 5) :=
+  .single {
+    schema := []
+    schemaNames := by decide
+    subjectFresh := by decide
+    code := .constBool true
+    reads := fun cell => nomatch cell }
 
 def program : SourceProgram Player simpleExpr initialCtx {0} :=
   .reveal 2 alice 0 (by decide) .here (by decide) <|

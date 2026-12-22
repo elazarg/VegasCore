@@ -25,7 +25,9 @@ ordinary client correctness, unilateral deviation backtranslation and intended
 sequential-equilibrium compilation. Operational graph paths and probability
 laws have separate capstones with their stated service and strategic premises.
 
-Guards read permitted public data and their author's commitment. Executable
+A guard is a list of clauses, which read permitted public data and their author's
+commitments. Each clause is checked at the reveal that publishes the last of its
+inputs, and a failed input discharges only the clauses that read it. Executable
 transfers and an external valuation are separate utility components. A
 publicly defaulted player's source utility is its specified fixed exit value;
 the monetary compiler preserves the corresponding settlement and cash law.

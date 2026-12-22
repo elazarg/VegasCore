@@ -28,12 +28,13 @@ abbrev secretOut : VarId := 3
 abbrev InitialCtx : SourceCtx Player simpleExpr :=
   [(secret, .commitment .alice .bool)]
 
-def guessGuard : SourceGuard simpleExpr InitialCtx .bob guess .bool where
-  schema := []
-  schemaNames := by decide
-  subjectFresh := by decide
-  code := .constBool true
-  reads := fun h => nomatch h
+def guessGuard : SourceGuard simpleExpr InitialCtx .bob guess .bool :=
+  .single {
+    schema := []
+    schemaNames := by decide
+    subjectFresh := by decide
+    code := .constBool true
+    reads := fun h => nomatch h }
 
 def program : SourceProgram Player simpleExpr InitialCtx {secret} :=
   .commit guess .bob (by decide) guessGuard <|

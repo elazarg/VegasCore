@@ -36,12 +36,13 @@ abbrev bob : Player := 1
 def initialCtx : SourceCtx Player simpleExpr := [(0, .privateInput bob .bool)]
 
 def acceptGuard {Γ : SourceCtx Player simpleExpr} (who : Player) (name : VarId) :
-    SourceGuard simpleExpr Γ who name .bool where
-  schema := []
-  schemaNames := by decide
-  subjectFresh := by simp
-  code := .constBool true
-  reads := fun cell => nomatch cell
+    SourceGuard simpleExpr Γ who name .bool :=
+  .single {
+    schema := []
+    schemaNames := by decide
+    subjectFresh := by simp
+    code := .constBool true
+    reads := fun cell => nomatch cell }
 
 def program : SourceProgram Player simpleExpr initialCtx ∅ :=
   .commit 1 alice (by decide) (acceptGuard alice 1) <|

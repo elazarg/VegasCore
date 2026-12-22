@@ -30,10 +30,9 @@ def BehavioralPolicy.OpensEffectively {who : Player} :
   | _, _, .ret _, _, _, _ => True
   | _, _, .sample _ _ _ next, registry, revelations, policy =>
       OpensEffectively next registry.weaken revelations.weaken policy
-  | _, _, .commit (payload := payload) name owner _ guard next, registry, revelations, policy =>
+  | _, _, .commit _ _ _ guard next, registry, revelations, policy =>
       OpensEffectively next
-        ({ owner := owner, subject := name, payload := payload, source := .here,
-            guard := guard.weaken } :: registry.weaken) revelations.weaken policy.2
+        (guard.obligations ++ registry.weaken) revelations.weaken policy.2
   | _, _, .reveal published _ _ _ selected _ next, registry, revelations, policy =>
       (∀ own view active, policy.1 own view active = PMF.pure
         (effectiveDisclosureView published (own ▸ selected) registry revelations view true)) ∧

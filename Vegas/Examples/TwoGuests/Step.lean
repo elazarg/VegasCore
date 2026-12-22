@@ -51,43 +51,38 @@ theorem reveal_success {source : HasVar Γ name (.commitment owner payload)}
     simpa [Config.defaulted, PublicationResult.isFailure] using clean'
   · simp only [revealSuccessor, active, ite_false, ite_true, bound, accepted]
 
-theorem reveal_rejected {source : HasVar Γ name (.commitment owner payload)}
-    (clean : config.defaulted = ∅) {value : simpleExpr.Val payload}
-    (bound : config.state.get source = .success value)
-    (rejected : Accepts published config source (.success value) = false) :
-    (revealSuccessor published source config true).defaulted = {owner} ∧
-      (revealSuccessor published source config true).state.get .here = .failure := by
-  have active : owner ∉ config.defaulted := by simp [clean]
-  have failed : (revealSuccessor published source config true).state.get .here = .failure := by
-    unfold Accepts at rejected
-    simp only [revealSuccessor, active, ite_false, ite_true, bound, rejected]
-    rfl
-  exact ⟨by rw [revealSuccessor_defaulted_of_failure _ _ _ _ failed, clean]; rfl, failed⟩
-
+/-- A commitment whose active owner submits a fixed result has one successor. A defaulted owner
+submits nothing, and `commitSuccessor` then ignores the choice. -/
 theorem runFrom_commit_pure {Open : Finset VarId} {fresh : name ∉ Γ.map Prod.fst}
     {guard : SourceGuard simpleExpr Γ owner name payload}
     {next : SourceProgram Player simpleExpr ((name, .commitment owner payload) :: Γ)
       (insert name Open)}
     {profile : BehavioralProfile (.commit name owner fresh guard next)}
-    (clean : config.defaulted = ∅) (result : PublicationResult (simpleExpr.Val payload))
-    (chosen : ∀ active, commitKernel profile (config.view owner) active =
-      PMF.pure (some result)) :
+    (choice : Option (PublicationResult (simpleExpr.Val payload)))
+    (chosen : ∀ active, commitKernel profile (config.view owner) active = PMF.pure choice) :
     runFrom (.commit name owner fresh guard next) profile config =
-      runFrom next (afterCommit profile) (commitSuccessor name guard config (some result)) := by
-  have active : owner ∉ config.defaulted := by simp [clean]
-  rw [runFrom_commit, dite_eq_right active, chosen, PMF.pure_bind]
+      runFrom next (afterCommit profile) (commitSuccessor name guard config choice) := by
+  rw [runFrom_commit]
+  split_ifs with defaulted
+  · rw [PMF.pure_bind]
+    simp only [commitSuccessor, defaulted, ite_true]
+  · exact (congrArg (PMF.bind · _) (chosen defaulted)).trans (PMF.pure_bind _ _)
 
 theorem runFrom_reveal_pure {Open : Finset VarId} {fresh : published ∉ Γ.map Prod.fst}
     {source : HasVar Γ name (.commitment owner payload)} {unresolved : name ∈ Open}
     {next : SourceProgram Player simpleExpr ((published, .publication payload) :: Γ)
       (Open.erase name)}
     {profile : BehavioralProfile (.reveal published owner name fresh source unresolved next)}
-    (clean : config.defaulted = ∅)
-    (chosen : ∀ active, revealKernel profile (config.view owner) active = PMF.pure true) :
+    (disclose : Bool)
+    (chosen : ∀ active, revealKernel profile (config.view owner) active = PMF.pure disclose) :
     runFrom (.reveal published owner name fresh source unresolved next) profile config =
-      runFrom next (afterReveal profile) (revealSuccessor published source config true) := by
-  have active : owner ∉ config.defaulted := by simp [clean]
-  rw [runFrom_reveal, dite_eq_right active, chosen, PMF.pure_bind]
+      runFrom next (afterReveal profile)
+        (revealSuccessor published source config disclose) := by
+  rw [runFrom_reveal]
+  split_ifs with defaulted
+  · rw [PMF.pure_bind]
+    simp only [revealSuccessor, defaulted, ite_true]
+  · exact (congrArg (PMF.bind · _) (chosen defaulted)).trans (PMF.pure_bind _ _)
 
 /-- The configuration after both picks are published. -/
 abbrev afterPicks (car annPick bobPick : Door 3) :=
@@ -125,15 +120,20 @@ theorem afterOpenDoor_clean (car annPick bobPick opened : Door 3) :
     (afterOpenDoor car annPick bobPick opened).defaulted = ∅ :=
   (commitSuccessor_defaulted_of_accepted _ _ _ _).trans (afterPicks_clean _ _ _)
 
-/-- The open door is published whatever it hides: the guard that involves the car is not
-complete yet. -/
-theorem openDoor_published (car annPick bobPick opened : Door 3) :
+/-- An open door that neither guest picked is published, whatever it hides: the clause about the
+car is not complete yet. -/
+theorem openDoor_published (car annPick bobPick opened : Door 3)
+    (unpicked : opened ≠ annPick ∧ opened ≠ bobPick) :
     (revealSuccessor 6 .here (afterOpenDoor car annPick bobPick opened) true).defaulted = ∅ ∧
       (revealSuccessor 6 .here (afterOpenDoor car annPick bobPick opened) true).state.get .here =
         .success opened := by
   have published := reveal_success (published := 6) (source := .here)
     (afterOpenDoor_clean car annPick bobPick opened) (value := opened)
-    (by rw [commit_success (afterPicks_clean car annPick bobPick)]; rfl) rfl
+    (by rw [commit_success (afterPicks_clean car annPick bobPick)]; rfl) (by
+      unfold Accepts
+      rw [commit_success (afterPicks_clean car annPick bobPick), afterPicks_state]
+      change (!decide (opened = annPick) && (!decide (opened = bobPick) && true)) = true
+      simp [unpicked])
   exact ⟨published.1, by rw [published.2]; rfl⟩
 
 end Vegas.Examples.TwoGuests

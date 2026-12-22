@@ -22,15 +22,11 @@ private theorem false_mem_intended {Γ : SourceCtx Player simpleExpr}
   apply Or.inl
   intro same
   cases same
-  unfold SourceGuard.predicts
-  refine (GuardCode.accepts_success (acceptGuard who name).toGuardCode false _
-    (fun _ _ cell _ => by
-    cases cell with
-    | here => exact false
-    | there absent => cases absent) ?_ ?_).trans ?_
-  · intro _; rfl
-  · intro _ _ cell _; cases cell
-  · rfl
+  let clause : SourceClause simpleExpr Γ who name (.bool) :=
+    (acceptGuard who name).clauses.head (List.cons_ne_nil _ _)
+  let env : Env simpleExpr.Val [(name, .bool)] := Env.cons false (Env.empty _)
+  exact (SourceGuard.predicts_single clause _ _).trans
+    (GuardCode.accepts_eval clause.toGuardCode env _ fun cell _ => nomatch cell)
 
 def intendedFallbackAction (who : Player) (view : setup.ProtocolView who) :
     Option (OwnAction Player simpleExpr) :=

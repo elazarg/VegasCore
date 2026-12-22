@@ -216,14 +216,14 @@ def compileGuard {Field : Type} [DecidableEq Field]
     Vegas.EventGraph.GuardCheck layout payload :=
   let published := (Bool.and_eq_true _ _).mp isRevealed
   let subjectRead := compileGuardRead refs revealed (.commitment obligation.source) published.1
-  let reads : ∀ {name input}, HasVar obligation.guard.schema name input →
-      name ∈ L.exprDeps obligation.guard.code →
+  let reads : ∀ {name input}, HasVar obligation.clause.schema name input →
+      name ∈ L.exprDeps obligation.clause.code →
         Vegas.EventGraph.GuardOperand layout payload input :=
-    fun source read => compileGuardRead refs revealed (obligation.guard.reads source)
+    fun source read => compileGuardRead refs revealed (obligation.clause.reads source)
       ((GuardCode.allReads_iff _ _).mp published.2 source read)
   { subject := obligation.subject
     payload := obligation.payload
-    code := obligation.guard.toGuardCode
+    code := obligation.clause.toGuardCode
     subjectRead := subjectRead
     reads := reads
     readFields := operandField subjectRead ∪ guardReadFields _ _ reads
@@ -245,9 +245,9 @@ theorem compileGuard_read_origin {Field : Type} [DecidableEq Field]
     let complete := (Bool.and_eq_true _ _).mp isRevealed
     (compileGuardRead refs revealed (.commitment obligation.source) complete.1).field? =
       some field ∨
-      ∃ (name : VarId) (input : L.Ty) (source : HasVar obligation.guard.schema name input)
-        (used : name ∈ L.exprDeps obligation.guard.code),
-        (compileGuardRead refs revealed (obligation.guard.reads source)
+      ∃ (name : VarId) (input : L.Ty) (source : HasVar obligation.clause.schema name input)
+        (used : name ∈ L.exprDeps obligation.clause.code),
+        (compileGuardRead refs revealed (obligation.clause.reads source)
           ((GuardCode.allReads_iff _ _).mp complete.2 source used)).field? = some field := by
   dsimp only
   rw [compileGuard, Finset.mem_union] at member
@@ -591,9 +591,6 @@ def compileRankedNodes {inputCount totalCount : Nat}
       let head : RankedNode inputs outputs (embedding.event headIndex) (.binding owner _) :=
         { code := .bind owner _
           reads_before := by simp [Vegas.EventGraph.EventCode.readFields] }
-      let obligation : Obligation _ :=
-        { owner := owner, subject := name, payload := _, source := .here,
-          guard := guard.weaken }
       let tailEmbedding := embedding.tail next rfl (fun _ => rfl)
       let tailRefs := refs.cons (embedding.ref headIndex)
       let tailRefsBefore : ContextRefsBefore tailRefs tailEmbedding := by
@@ -607,7 +604,7 @@ def compileRankedNodes {inputCount totalCount : Nat}
         | there source => exact refsBefore source (Fin.succ remaining)
       Fin.cases head
         (compileRankedNodes next tailRefs revelations.weaken
-          (obligation :: registry.weaken) tailEmbedding tailRefsBefore) index
+          (guard.obligations ++ registry.weaken) tailEmbedding tailRefsBefore) index
   | Γ, _, .reveal published owner name fresh selected unresolved next, refs,
       revelations, registry, embedding, refsBefore, index =>
       let headIndex : Fin (eventCount

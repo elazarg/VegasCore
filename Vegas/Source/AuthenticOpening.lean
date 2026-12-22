@@ -57,11 +57,10 @@ def StaticAt : {Γ : SourceCtx Player L} → {O : Finset VarId} →
   | _, _, .sample _ _ _ next, registry, revelations =>
       Sum.elim (fun config => config.registry = registry ∧ @config.revelations = @revelations)
         (StaticAt next registry.weaken revelations.weaken)
-  | _, _, .commit (payload := payload) name owner _ guard next, registry, revelations =>
+  | _, _, .commit _ _ _ guard next, registry, revelations =>
       Sum.elim (fun config => config.registry = registry ∧ @config.revelations = @revelations)
         (StaticAt next
-          ({ owner := owner, subject := name, payload := payload, source := .here,
-              guard := guard.weaken } :: registry.weaken) revelations.weaken)
+          (guard.obligations ++ registry.weaken) revelations.weaken)
   | _, _, .reveal published _ _ _ selected _ next, registry, revelations =>
       Sum.elim (fun config => config.registry = registry ∧ @config.revelations = @revelations)
         (StaticAt next registry.weaken (revelations.reveal (published := published) selected))
