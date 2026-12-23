@@ -166,6 +166,33 @@ theorem exists_protocolReadout_of_terminal (admission : CommitmentInterface setu
   | none => exact stopped.elim
   | some state => exact ProtocolState.exists_readout_of_terminal setup.program state stopped
 
+private theorem terminal_of_readout : {Γ : SourceCtx Player L} → {O : Finset VarId} →
+    (program : SourceProgram Player L Γ O) → (state : SourceProgram.ProtocolState program) →
+    {terminal : Config Player L program.terminalCtx} →
+    ProtocolState.readout program state = some terminal → ProtocolState.terminal program state
+  | _, _, .ret _, _, _, _ => trivial
+  | _, _, .sample _ _ _ next, state, _, read => by
+      cases state with
+      | inl _ => cases read
+      | inr rest => exact terminal_of_readout next rest read
+  | _, _, .commit _ _ _ _ next, state, _, read => by
+      cases state with
+      | inl _ => cases read
+      | inr rest => exact terminal_of_readout next rest read
+  | _, _, .reveal _ _ _ _ _ _ next, state, _, read => by
+      cases state with
+      | inl _ => cases read
+      | inr rest => exact terminal_of_readout next rest read
+
+/-- A state with a terminal readout is terminal. -/
+theorem terminal_of_protocolReadout (admission : CommitmentInterface setup.program)
+    {state : setup.ProtocolState} {terminal : Config Player L setup.program.terminalCtx}
+    (read : setup.protocolReadout state = some terminal) :
+    (setup.executionProtocol admission).terminal state := by
+  cases state with
+  | none => cases read
+  | some state => exact terminal_of_readout setup.program state read
+
 theorem not_terminal_of_active (admission : CommitmentInterface setup.program)
     {state : setup.ProtocolState} {who : Player}
     (active : (setup.executionProtocol admission).active state who) :

@@ -3,22 +3,28 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import Vegas.Game.IntendedPreservation
+public import Vegas.Game.IntendedSourceProfile
+public import GameTheoryExtensions.Analysis.UtilityComparison
 public import GameTheoryExtensions.Analysis.Protocol.RetainedDeviation
 
 @[expose] public section
 
-/-! # Approximate Nash preservation under public default
+/-! # Nash correspondence between intended play and play with defaults
 
-Every source profile extending an intended ε-Nash equilibrium remains an
-ε-Nash equilibrium under fixed exit utility, when the declared exit payoff
-is below every actual intended terminal payoff. The source profile has the
-intended joint readout/payoff law, with no public default or failed reveal.
+Defaults are unprofitable when a player that has defaulted receives no more than
+it would in any completed intended play from the same initial state. Under this
+condition an intended profile and each of its source extensions have the same
+Nash error, for one utility on both sides. The condition concerns the declared
+payoffs only: failure payouts, exit transfers, a forfeit and a fixed exit utility
+are all ways to meet it. The source extension has the intended joint
+readout/payoff law, with no public default or failed reveal.
 
 The retained-deviation theorem compares a source deviation with its law
 conditioned on intended actions. Every reached history outside the intended
 game carries the deviator's owed failure. Actual trace provenance makes that
-owner publicly default at every terminal continuation. An optional count-penalty
-result instead compares the forfeit with the terminal legal-history payoff spread.
+owner publicly default at every terminal continuation. The initial draw has the
+same law under every profile, so subtracting a value fixed by the draw changes no
+gain from deviating, and payoffs are compared for each initial state separately.
 -/
 
 noncomputable section
@@ -92,6 +98,353 @@ theorem owesFailure_of_extra (admission : CommitmentInterface setup.program)
     (setup.intendedState_trace wellFormed original.trace)
     _ _ spelled missing target realized
 
+/-- A player that has defaulted, and so failed a reveal, receives at most its payoff in
+every completed intended play from the same initial state. -/
+def DefaultsUnprofitable (admission : CommitmentInterface setup.program) {Parameter : Type}
+    (parameter : State L setup.context → Parameter)
+    (utility : Parameter × PublicOutcome setup.program → Player → ℝ) : Prop :=
+  ∀ (failing : (setup.executionProtocol admission).History)
+    (completing : setup.intendedProtocol.History) failed completed,
+    setup.protocolReadout failing.state = some failed →
+    setup.protocolReadout completing.state = some completed →
+    initialState setup.program failed.state = initialState setup.program completed.state →
+    ∀ who ∈ failed.defaulted,
+      1 ≤ failedReveals setup.program who (publicOutcome setup.program failed) →
+      utility (setup.parameterOutcome parameter failed) who ≤
+        utility (setup.parameterOutcome parameter completed) who
+
+private theorem exists_separating {lower upper : Set ℝ} (finiteLower : lower.Finite)
+    (finiteUpper : upper.Finite) (ordered : ∀ low ∈ lower, ∀ high ∈ upper, low ≤ high) :
+    ∃ value, (∀ low ∈ lower, low ≤ value) ∧ ∀ high ∈ upper, value ≤ high := by
+  by_cases nonempty : lower.Nonempty
+  · exact ⟨sSup lower, fun _ member => le_csSup finiteLower.bddAbove member,
+      fun high member => csSup_le nonempty fun low below => ordered low below high member⟩
+  · exact ⟨sInf upper, fun low member => (nonempty ⟨low, member⟩).elim,
+      fun _ member => csInf_le finiteUpper.bddBelow member⟩
+
+/-- The terminal utility of a history, zero before play completes. -/
+private def readoutUtility {Parameter : Type} (parameter : State L setup.context → Parameter)
+    (utility : Parameter × PublicOutcome setup.program → Player → ℝ)
+    (state : setup.ProtocolState) (who : Player) : ℝ :=
+  (setup.protocolReadout state).elim 0
+    (fun terminal => utility (setup.parameterOutcome parameter terminal) who)
+
+/-- A value fixed by the initial draw, zero before play completes. -/
+private def drawValue (value : State L setup.context → Player → ℝ) (state : setup.ProtocolState)
+    (who : Player) : ℝ :=
+  (setup.protocolReadout state).elim 0
+    (fun terminal => value (initialState setup.program terminal.state) who)
+
+/-- The initial draw keeps its law under every source profile. -/
+private theorem expect_drawValue [Finite Player] (admission : CommitmentInterface setup.program)
+    (value : State L setup.context → Player → ℝ) (who : Player)
+    (profile : Profile (setup.informationModel admission).behavioralSignature) :
+    expect ((setup.informationModel admission).runBehavioral profile
+        (instructionCount setup.program + 1))
+      (fun final => setup.drawValue value final.state who) =
+      expect setup.initialDistribution (value · who) := by
+  let draw := fun output : Option (Config Player L setup.program.terminalCtx) =>
+    output.elim 0 (fun terminal => value (initialState setup.program terminal.state) who)
+  have readout : ((setup.informationModel admission).runBehavioral profile
+      (instructionCount setup.program + 1)).map
+        (fun final => setup.protocolReadout final.state) =
+      (setup.run (setup.decodeBehavioralProfile admission profile)).map some :=
+    setup.runBehavioralFrom_readout admission profile (instructionCount setup.program + 1)
+      (setup.executionProtocol admission).initHistory (Nat.le_refl _)
+  have drawn : (setup.run (setup.decodeBehavioralProfile admission profile)).map
+      (fun terminal => initialState setup.program terminal.state) = setup.initialDistribution := by
+    rw [run, PMF.map_bind]
+    calc
+      _ = setup.initialDistribution.bind PMF.pure := by
+        apply bind_congr_on_support _
+        intro initial _
+        exact (map_congr_on_support _ fun terminal reached =>
+          initialState_runFrom setup.program _ (Config.initial initial) terminal reached).trans
+            (PMF.map_const _ _)
+      _ = _ := PMF.bind_pure _
+  calc
+    _ = expect (((setup.informationModel admission).runBehavioral profile
+          (instructionCount setup.program + 1)).map
+            (fun final => setup.protocolReadout final.state)) draw := (expect_map _ _ _).symm
+    _ = expect ((setup.run (setup.decodeBehavioralProfile admission profile)).map
+          (fun terminal => initialState setup.program terminal.state)) (value · who) := by
+        rw [readout, expect_map, expect_map]
+        rfl
+    _ = _ := by rw [drawn]
+
+/-- **Nash correspondence for unprofitable defaults.** In a well-formed setup whose
+defaults are unprofitable, an intended profile is an `ε`-Nash equilibrium exactly when
+its source extension is one, for the same utility and under any admission rule. -/
+theorem intended_isεNash_iff_of_defaultsUnprofitable [Finite Player]
+    (admission : CommitmentInterface setup.program)
+    (finite : setup.program.FiniteBindingTypes) [setup.FiniteInitialSupport]
+    (wellFormed : setup.WellFormed) {Parameter : Type}
+    (parameter : State L setup.context → Parameter)
+    (utility : Parameter × PublicOutcome setup.program → Player → ℝ)
+    (unprofitable : setup.DefaultsUnprofitable admission parameter utility)
+    (intended : Profile setup.intendedModel.behavioralSignature)
+    (target : Profile (setup.informationModel admission).behavioralSignature)
+    (agrees : (setup.intendedRestriction admission).ExtendsProfile intended target) (ε : ℝ) :
+    IsεNash (setup.intendedModel.toBehavioralGameForm (instructionCount setup.program + 1))
+        (fun final who => (setup.protocolReadout final.state).elim 0
+          (fun terminal => utility (setup.parameterOutcome parameter terminal) who)) ε intended ↔
+      IsεNash ((setup.informationModel admission).toBehavioralGameForm
+          (instructionCount setup.program + 1))
+        (fun final who => (setup.protocolReadout final.state).elim 0
+          (fun terminal => utility (setup.parameterOutcome parameter terminal) who)) ε target := by
+  classical
+  have : Finite (setup.executionProtocol admission).History := setup.finite_history finite _
+  have : Finite setup.intendedProtocol.History :=
+    Finite.of_injective _ (setup.intendedRestriction admission).history.injective
+  have : Finite (setup.intendedModel.toBehavioralGameForm
+      (instructionCount setup.program + 1)).sig.Outcome := this
+  have : Finite ((setup.informationModel admission).toBehavioralGameForm
+      (instructionCount setup.program + 1)).sig.Outcome :=
+    setup.finite_history finite _
+  constructor
+  · intro equilibrium
+    have separated : ∀ initial who, ∃ value : ℝ,
+        (∀ (failing : (setup.executionProtocol admission).History) failed,
+          setup.protocolReadout failing.state = some failed →
+          initialState setup.program failed.state = initial → who ∈ failed.defaulted →
+          1 ≤ failedReveals setup.program who (publicOutcome setup.program failed) →
+          utility (setup.parameterOutcome parameter failed) who ≤ value) ∧
+        ∀ (completing : setup.intendedProtocol.History) completed,
+          setup.protocolReadout completing.state = some completed →
+          initialState setup.program completed.state = initial →
+          value ≤ utility (setup.parameterOutcome parameter completed) who := by
+      intro initial who
+      let lower := {payoff | ∃ (failing : (setup.executionProtocol admission).History) (failed : _),
+        setup.protocolReadout failing.state = some failed ∧
+        initialState setup.program failed.state = initial ∧ who ∈ failed.defaulted ∧
+        1 ≤ failedReveals setup.program who (publicOutcome setup.program failed) ∧
+        setup.readoutUtility parameter utility failing.state who = payoff}
+      let upper := {payoff | ∃ (completing : setup.intendedProtocol.History) (completed : _),
+        setup.protocolReadout completing.state = some completed ∧
+        initialState setup.program completed.state = initial ∧
+        setup.readoutUtility parameter utility completing.state who = payoff}
+      have finiteLower : lower.Finite :=
+        (Set.finite_range fun final : (setup.executionProtocol admission).History =>
+          setup.readoutUtility parameter utility final.state who).subset (by
+            rintro _ ⟨failing, _, _, _, _, _, rfl⟩
+            exact ⟨failing, rfl⟩)
+      have finiteUpper : upper.Finite :=
+        (Set.finite_range fun final : setup.intendedProtocol.History =>
+          setup.readoutUtility parameter utility final.state who).subset (by
+            rintro _ ⟨completing, _, _, _, rfl⟩
+            exact ⟨completing, rfl⟩)
+      obtain ⟨value, above, below⟩ := exists_separating finiteLower finiteUpper (by
+        rintro _ ⟨failing, failed, read, start, defaulted, count, rfl⟩ _
+          ⟨completing, completed, readCompleted, startCompleted, rfl⟩
+        simp only [readoutUtility, read, readCompleted, Option.elim_some]
+        exact unprofitable failing completing failed completed read readCompleted
+          (start.trans startCompleted.symm) who defaulted count)
+      refine ⟨value, fun failing failed read start defaulted count => ?_,
+        fun completing completed read start => ?_⟩
+      · have bound := above _ ⟨failing, failed, read, start, defaulted, count, rfl⟩
+        simpa only [readoutUtility, read, Option.elim_some] using bound
+      · have bound := below _ ⟨completing, completed, read, start, rfl⟩
+        simpa only [readoutUtility, read, Option.elim_some] using bound
+    choose value above below using separated
+    let net := fun (state : setup.ProtocolState) (who : Player) =>
+      setup.readoutUtility parameter utility state who - setup.drawValue value state who
+    let draws := fun who => expect setup.initialDistribution (value · who)
+    have targetNet (profile : Profile (setup.informationModel admission).behavioralSignature)
+        (who : Player) :
+        expect ((setup.informationModel admission).runBehavioral profile
+            (instructionCount setup.program + 1)) (fun final => net final.state who) =
+          expect ((setup.informationModel admission).runBehavioral profile
+            (instructionCount setup.program + 1))
+              (fun final => setup.readoutUtility parameter utility final.state who) -
+            draws who := by
+      change _ = _ - expect setup.initialDistribution (value · who)
+      rw [← setup.expect_drawValue admission value who profile]
+      exact expect_sub (payoffIntegrable_of_finite _ _) (payoffIntegrable_of_finite _ _)
+    have intendedNet (profile : Profile setup.intendedModel.behavioralSignature)
+        (who : Player) :
+        expect (setup.intendedModel.runBehavioral profile
+            (instructionCount setup.program + 1)) (fun final => net final.state who) =
+          expect (setup.intendedModel.runBehavioral profile
+            (instructionCount setup.program + 1))
+              (fun final => setup.readoutUtility parameter utility final.state who) -
+            draws who := by
+      have law := (setup.intendedRestriction admission).initialized_law profile _
+        (setup.intendedSourceProfile_extends admission profile) (instructionCount setup.program + 1)
+      have moved := targetNet (setup.intendedSourceProfile admission profile) who
+      rw [← law, expect_map, expect_map] at moved
+      exact moved
+    have netIntended : IsεNash (setup.intendedModel.toBehavioralGameForm
+        (instructionCount setup.program + 1)) (fun final who => net final.state who) ε
+          intended := by
+      rw [isεNash_iff_expect_le_of_finite] at equilibrium ⊢
+      intro who replacement
+      have bound := equilibrium who replacement
+      have left := intendedNet (Profile.update intended who replacement) who
+      have right := intendedNet intended who
+      change expect (setup.intendedModel.runBehavioral _ _) _ ≤
+        expect (setup.intendedModel.runBehavioral _ _) _ + ε
+      rw [left, right]
+      change expect (setup.intendedModel.runBehavioral _ _)
+          (fun final => setup.readoutUtility parameter utility final.state who) ≤
+        expect (setup.intendedModel.runBehavioral _ _)
+          (fun final => setup.readoutUtility parameter utility final.state who) + ε at bound
+      linarith only [bound]
+    have netTarget : IsεNash ((setup.informationModel admission).toBehavioralGameForm
+        (instructionCount setup.program + 1)) (fun final who => net final.state who) ε target := by
+      apply (setup.intendedRestriction admission).isεNash_extends_of_debt
+        (setup.protocol_bounded _)
+        ((setup.informationModel admission).menuRestriction_reflecting setup.intendedMenu
+          (setup.intendedMenu_adequate admission) (setup.intendedMenu_subset admission))
+        intended target agrees (fun who => setup.OwesFailureState who)
+        (fun who => setup.owesFailure_localStep admission who)
+        (fun who original choices next running _ extra reached =>
+          setup.owesFailure_of_extra admission wellFormed who original choices next running extra
+            reached)
+        (fun final who => net final.state who) (fun final who => net final.state who)
+        (fun _ _ => payoffIntegrable_of_finite _ _) (fun _ _ => payoffIntegrable_of_finite _ _)
+        (fun _ _ => rfl) ?_ ε netIntended
+      intro who indebted history owing stopped intendedStopped
+      obtain ⟨completed, completedRead⟩ :=
+        setup.exists_protocolReadout_of_terminal admission intendedStopped
+      have upper : 0 ≤ net history.state who := by
+        simp only [net, readoutUtility, drawValue, completedRead, Option.elim_some]
+        exact sub_nonneg.mpr (below _ who history completed completedRead rfl)
+      refine le_trans ?_ upper
+      cases finalState : indebted.state with
+      | none =>
+          rw [finalState] at owing
+          exact owing.elim
+      | some state =>
+          rw [finalState] at owing stopped
+          obtain ⟨failed, read⟩ :=
+            ProtocolState.exists_readout_of_terminal setup.program state stopped
+          have trace := indebted.trace
+          rw [finalState] at trace
+          have defaulted := setup.defaulted_of_owesFailure_trace admission trace who owing read
+          have failedRead : setup.protocolReadout indebted.state = some failed := by
+            rw [finalState]
+            exact read
+          rw [← finalState]
+          simp only [net, readoutUtility, drawValue, failedRead, Option.elim_some]
+          exact sub_nonpos.mpr (above _ who indebted failed failedRead rfl defaulted
+            (ProtocolState.failedReveals_pos_of_owesFailure who setup.program state owing read))
+    rw [isεNash_iff_expect_le_of_finite] at netTarget ⊢
+    intro who replacement
+    have bound := netTarget who replacement
+    have left := targetNet (Profile.update target who replacement) who
+    have right := targetNet target who
+    change expect ((setup.informationModel admission).runBehavioral _ _) _ ≤
+      expect ((setup.informationModel admission).runBehavioral _ _) _ + ε at bound
+    rw [left, right] at bound
+    change expect ((setup.informationModel admission).runBehavioral _ _)
+        (fun final => setup.readoutUtility parameter utility final.state who) ≤
+      expect ((setup.informationModel admission).runBehavioral _ _)
+        (fun final => setup.readoutUtility parameter utility final.state who) + ε
+    linarith only [bound]
+  · intro equilibrium
+    exact (setup.intendedRestriction admission).isεNash_of_extension intended target agrees _ _ ε
+      equilibrium
+
+/-- A source extension keeps the joint law of terminal configuration and payoff of the
+intended profile. No equilibrium or payoff condition is needed. -/
+theorem intended_extension_distribution [Finite Player]
+    (admission : CommitmentInterface setup.program) {Parameter : Type}
+    (parameter : State L setup.context → Parameter)
+    (utility : Parameter × PublicOutcome setup.program → Player → ℝ)
+    (intended : Profile setup.intendedModel.behavioralSignature)
+    (target : Profile (setup.informationModel admission).behavioralSignature)
+    (agrees : (setup.intendedRestriction admission).ExtendsProfile intended target) :
+    ((setup.informationModel admission).runBehavioral target
+        (instructionCount setup.program + 1)).map
+        (fun final => (setup.protocolReadout final.state,
+          fun who => (setup.protocolReadout final.state).elim 0
+            (fun terminal => utility (setup.parameterOutcome parameter terminal) who))) =
+      (setup.intendedModel.runBehavioral intended (instructionCount setup.program + 1)).map
+        (fun final => (setup.protocolReadout final.state,
+          fun who => (setup.protocolReadout final.state).elim 0
+            (fun terminal => utility (setup.parameterOutcome parameter terminal) who))) := by
+  rw [← (setup.intendedRestriction admission).initialized_law intended target agrees
+    (instructionCount setup.program + 1), PMF.map_comp]
+  rfl
+
+/-- No player defaults and no reveal fails when a source extension of intended play is
+followed. -/
+theorem intended_extension_clean [Finite Player] (admission : CommitmentInterface setup.program)
+    (wellFormed : setup.WellFormed)
+    (intended : Profile setup.intendedModel.behavioralSignature)
+    (target : Profile (setup.informationModel admission).behavioralSignature)
+    (agrees : (setup.intendedRestriction admission).ExtendsProfile intended target) :
+    ∀ final ∈ ((setup.informationModel admission).runBehavioral
+        target (instructionCount setup.program + 1)).support,
+      ∀ terminal, setup.protocolReadout final.state = some terminal →
+        terminal.defaulted = ∅ ∧
+          ∀ who, failedReveals setup.program who (publicOutcome setup.program terminal) = 0 := by
+  intro final reached terminal read
+  rw [← (setup.intendedRestriction admission).initialized_law intended target agrees
+    (instructionCount setup.program + 1), PMF.support_map] at reached
+  obtain ⟨intendedFinal, _, rfl⟩ := reached
+  have known := setup.intendedState_trace wellFormed intendedFinal.trace
+  exact ⟨Finset.eq_empty_iff_forall_notMem.mpr fun who =>
+      setup.not_defaulted_of_intendedState known who read,
+    fun who => setup.failedReveals_eq_zero_of_intendedState known who read⟩
+
+/-- The forfeit is zero on completed intended play. -/
+theorem forfeitUtility_of_intended (wellFormed : setup.WellFormed) {Parameter : Type}
+    (parameter : State L setup.context → Parameter)
+    (utility : Parameter × PublicOutcome setup.program → Player → ℝ) (forfeit : ℝ)
+    (completing : setup.intendedProtocol.History) {completed}
+    (read : setup.protocolReadout completing.state = some completed) (who : Player) :
+    forfeitUtility setup.program forfeit utility (setup.parameterOutcome parameter completed) who =
+      utility (setup.parameterOutcome parameter completed) who := by
+  have zero := setup.failedReveals_eq_zero_of_intendedState
+    (setup.intendedState_trace wellFormed completing.trace) who read
+  simp only [forfeitUtility, parameterOutcome] at zero ⊢
+  simp [zero]
+
+/-- A forfeit covering the spread of terminal payoffs makes defaults unprofitable. -/
+theorem defaultsUnprofitable_of_spread (admission : CommitmentInterface setup.program)
+    (wellFormed : setup.WellFormed) {Parameter : Type}
+    (parameter : State L setup.context → Parameter)
+    (utility : Parameter × PublicOutcome setup.program → Player → ℝ) (forfeit : ℝ)
+    (range : ∀ (failing : (setup.executionProtocol admission).History)
+      (completing : setup.intendedProtocol.History) failed completed,
+      setup.protocolReadout failing.state = some failed →
+      setup.protocolReadout completing.state = some completed →
+      initialState setup.program failed.state = initialState setup.program completed.state →
+      ∀ who ∈ failed.defaulted, utility (setup.parameterOutcome parameter failed) who -
+        utility (setup.parameterOutcome parameter completed) who ≤ forfeit)
+    (nonnegative : Player → 0 ≤ forfeit) :
+    setup.DefaultsUnprofitable admission parameter
+      (forfeitUtility setup.program forfeit utility) := by
+  intro failing completing failed completed read readCompleted start who defaulted count
+  rw [setup.forfeitUtility_of_intended wellFormed parameter utility forfeit completing
+    readCompleted who]
+  have spread := range failing completing failed completed read readCompleted start who defaulted
+  have one : (1 : ℝ) ≤ failedReveals setup.program who
+      (setup.parameterOutcome parameter failed).2 := Nat.one_le_cast.mpr count
+  have := nonnegative who
+  simp only [forfeitUtility]
+  nlinarith
+
+/-- A fixed exit utility no larger than any completed intended payoff makes defaults
+unprofitable. -/
+theorem defaultsUnprofitable_of_exit (admission : CommitmentInterface setup.program)
+    (wellFormed : setup.WellFormed) {Parameter : Type}
+    (parameter : State L setup.context → Parameter)
+    (utility : Parameter × PublicOutcome setup.program → Player → ℝ) (exit : Player → ℝ)
+    (below : ∀ (completing : setup.intendedProtocol.History) completed,
+      setup.protocolReadout completing.state = some completed →
+        ∀ who, exit who ≤ utility (setup.parameterOutcome parameter completed) who) :
+    setup.DefaultsUnprofitable admission parameter
+      (exclusionUtility setup.program exit utility) := by
+  intro _ completing failed completed _ readCompleted _ who defaulted _
+  rw [exclusionUtility_of_defaulted (outcome := setup.parameterOutcome parameter failed)
+      setup.program exit utility defaulted,
+    exclusionUtility_of_not_defaulted (outcome := setup.parameterOutcome parameter completed)
+      setup.program exit utility (setup.not_defaulted_of_intendedState
+        (setup.intendedState_trace wellFormed completing.trace) who readCompleted)]
+  exact below completing completed readCompleted who
+
 /-- **Approximate Nash preservation for the intended game.** For a well-formed
 setup with any commitment admission interface, finite commitment payload types
 and a finite initial law, and a
@@ -137,106 +490,43 @@ theorem intended_forfeit_isεNash_preserved [Finite Player]
         (fun final => (setup.protocolReadout final.state,
           fun who => (setup.protocolReadout final.state).elim 0
             (fun state => utility (setup.parameterOutcome parameter state) who))) := by
-  classical
-  have : Finite (setup.executionProtocol admission).History :=
-    setup.finite_history finite _
-  have : Finite setup.intendedProtocol.History :=
-    Finite.of_injective _ (setup.intendedRestriction
-      admission).history.injective
-  let sourcePayoff := fun (final : setup.intendedProtocol.History) (who : Player) =>
-    (setup.protocolReadout final.state).elim 0
-      (fun state => utility (setup.parameterOutcome parameter state) who)
-  let targetPayoff := fun (final : (setup.executionProtocol
-      admission).History) (who : Player) =>
-    (setup.protocolReadout final.state).elim 0
-      (fun state => forfeitUtility setup.program forfeit utility
-        (setup.parameterOutcome parameter state) who)
-  have matching : ∀ history who,
-      targetPayoff ((setup.intendedRestriction admission).history history) who =
-        sourcePayoff history who := by
-    intro history who
-    change (setup.protocolReadout history.state).elim 0 _ =
-      (setup.protocolReadout history.state).elim 0 _
-    cases read : setup.protocolReadout history.state with
+  have same : (fun (final : setup.intendedProtocol.History) (who : Player) =>
+      (setup.protocolReadout final.state).elim 0 (fun state => forfeitUtility setup.program
+        forfeit utility (setup.parameterOutcome parameter state) who)) =
+      fun final who => (setup.protocolReadout final.state).elim 0
+        (fun state => utility (setup.parameterOutcome parameter state) who) := by
+    funext final who
+    cases read : setup.protocolReadout final.state with
     | none => rfl
-    | some terminal =>
-        have zero := setup.failedReveals_eq_zero_of_intendedState
-          (setup.intendedState_trace wellFormed history.trace) who read
-        change forfeitUtility setup.program forfeit utility
-          (setup.parameterOutcome parameter terminal) who =
-            utility (setup.parameterOutcome parameter terminal) who
-        simp only [forfeitUtility, parameterOutcome] at zero ⊢
-        simp [zero]
-  have forfeits : ∀ who indebted (history : setup.intendedProtocol.History),
-      setup.OwesFailureState who indebted.state →
-      (setup.executionProtocol admission).terminal
-        indebted.state →
-      setup.intendedProtocol.terminal history.state →
-      targetPayoff indebted who ≤ sourcePayoff history who := by
-    intro who indebted history owing stopped intendedStopped
-    obtain ⟨intendedTerminal, intendedRead⟩ :=
-      setup.exists_protocolReadout_of_terminal admission
-        intendedStopped
-    cases finalState : indebted.state with
-    | none =>
-        rw [finalState] at owing
-        exact owing.elim
-    | some state =>
-        rw [finalState] at owing stopped
-        obtain ⟨terminal, read⟩ :=
-          ProtocolState.exists_readout_of_terminal setup.program state stopped
-        have positive :=
-          ProtocolState.failedReveals_pos_of_owesFailure who setup.program state owing read
-        change (setup.protocolReadout indebted.state).elim 0 _ ≤
-          (setup.protocolReadout history.state).elim 0 _
-        have read' : setup.protocolReadout indebted.state = some terminal := by
-          rw [finalState]
-          exact read
-        rw [read', intendedRead]
-        change forfeitUtility setup.program forfeit utility
-          (setup.parameterOutcome parameter terminal) who ≤
-            utility (setup.parameterOutcome parameter intendedTerminal) who
-        have fullyStopped :
-            (setup.executionProtocol admission).terminal
-              indebted.state := by
-          rw [finalState]
-          exact stopped
-        have spread := range indebted
-          ((setup.intendedRestriction admission).history history)
-          fullyStopped intendedStopped who
-        have nonnegative := range indebted indebted fullyStopped fullyStopped who
-        have lowerRead : setup.protocolReadout
-            ((setup.intendedRestriction admission).history
-              history).state = some intendedTerminal := intendedRead
-        simp only [read', lowerRead, Option.elim_some] at spread
-        simp only [read', Option.elim_some, sub_self] at nonnegative
-        have count : (1 : ℝ) ≤ (failedReveals setup.program who
-            (setup.parameterOutcome parameter terminal).2 : ℝ) :=
-          Nat.one_le_cast.mpr positive
-        simp only [forfeitUtility]
-        nlinarith
-  have law := (setup.intendedRestriction admission).initialized_law intended target agrees
-    (instructionCount setup.program + 1)
-  refine ⟨?_, ?_, ?_⟩
-  · exact (setup.intendedRestriction admission).isεNash_extends_of_debt (setup.protocol_bounded _)
-      ((setup.informationModel _).menuRestriction_reflecting _ _ (setup.intendedMenu_subset
-        admission))
-      intended target agrees (fun who => setup.OwesFailureState who)
-      (fun who => setup.owesFailure_localStep admission who)
-      (fun who original choices next running _ extra reached =>
-        setup.owesFailure_of_extra admission wellFormed who
-          original choices next running extra reached)
-      sourcePayoff targetPayoff (fun _ _ => payoffIntegrable_of_finite _ _)
-      (fun _ _ => payoffIntegrable_of_finite _ _) matching forfeits ε equilibrium
-  · intro final reached terminal read who
-    rw [← law, PMF.support_map] at reached
-    obtain ⟨intendedFinal, _, rfl⟩ := reached
-    exact setup.failedReveals_eq_zero_of_intendedState
-      (setup.intendedState_trace wellFormed intendedFinal.trace) who read
-  · rw [← law, PMF.map_comp]
-    apply map_congr_on_support _
-    intro final _
-    exact Prod.ext rfl (funext fun who => matching final who)
+    | some completed =>
+        exact setup.forfeitUtility_of_intended wellFormed parameter utility forfeit final read who
+  have unprofitable : setup.DefaultsUnprofitable admission parameter
+      (forfeitUtility setup.program forfeit utility) := by
+    intro failing completing failed completed read readCompleted
+    have stopped {state : setup.ProtocolState} {terminal}
+        (read : setup.protocolReadout state = some terminal) :
+        (setup.executionProtocol admission).terminal state :=
+      setup.terminal_of_protocolReadout admission read
+    have nonnegative := range failing failing (stopped read) (stopped read)
+    refine setup.defaultsUnprofitable_of_spread admission wellFormed parameter utility forfeit
+      (fun first last final ending readFinal readEnding _ who _ => ?_)
+      (fun who => ?_) failing completing failed completed read readCompleted
+    · have spread := range first ((setup.intendedRestriction admission).history last)
+        (stopped readFinal) (stopped readEnding) who
+      have readLast : setup.protocolReadout
+          ((setup.intendedRestriction admission).history last).state = some ending := readEnding
+      simpa only [readFinal, readLast, Option.elim_some] using spread
+    · simpa only [sub_self] using nonnegative who
+  have correspondence := setup.intended_isεNash_iff_of_defaultsUnprofitable admission finite
+    wellFormed parameter _ unprofitable intended target agrees ε
+  have law := setup.intended_extension_distribution admission parameter
+    (forfeitUtility setup.program forfeit utility) intended target agrees
+  refine ⟨correspondence.mp (same ▸ equilibrium), fun final reached terminal read who =>
+    (setup.intended_extension_clean admission wellFormed intended target agrees final reached
+      terminal read).2 who, law.trans ?_⟩
+  exact congrArg (fun payoff : setup.intendedProtocol.History → Player → ℝ =>
+    (setup.intendedModel.runBehavioral intended (instructionCount setup.program + 1)).map
+      (fun final => (setup.protocolReadout final.state, payoff final))) same
 
 /-- Every source profile extending an intended ε-Nash equilibrium is an ε-Nash
 source profile with fixed exit utility, under any binding admission interface.
@@ -282,89 +572,27 @@ theorem intended_isεNash_preserved [Finite Player]
         (fun final => (setup.protocolReadout final.state,
           fun who => (setup.protocolReadout final.state).elim 0
             (fun state => utility (setup.parameterOutcome parameter state) who))) := by
-  classical
-  have : Finite (setup.executionProtocol admission).History :=
-    setup.finite_history finite _
-  have : Finite setup.intendedProtocol.History :=
-    Finite.of_injective _ (setup.intendedRestriction
-      admission).history.injective
-  let sourcePayoff := fun (final : setup.intendedProtocol.History) (who : Player) =>
-    (setup.protocolReadout final.state).elim 0
-      (fun state => utility (setup.parameterOutcome parameter state) who)
-  let targetPayoff := fun (final : (setup.executionProtocol
-      admission).History) (who : Player) =>
-    (setup.protocolReadout final.state).elim 0
-      (fun state => exclusionUtility setup.program excludedPayoff utility
-        (setup.parameterOutcome parameter state) who)
-  have matching : ∀ history who,
-      targetPayoff ((setup.intendedRestriction admission).history history) who =
-        sourcePayoff history who := by
-    intro history who
-    change (setup.protocolReadout history.state).elim 0 _ =
-      (setup.protocolReadout history.state).elim 0 _
-    cases read : setup.protocolReadout history.state with
+  have same : (fun (final : setup.intendedProtocol.History) (who : Player) =>
+      (setup.protocolReadout final.state).elim 0 (fun state => exclusionUtility setup.program
+        excludedPayoff utility (setup.parameterOutcome parameter state) who)) =
+      fun final who => (setup.protocolReadout final.state).elim 0
+        (fun state => utility (setup.parameterOutcome parameter state) who) := by
+    funext final who
+    cases read : setup.protocolReadout final.state with
     | none => rfl
-    | some terminal =>
+    | some completed =>
         exact exclusionUtility_of_not_defaulted setup.program excludedPayoff utility
           (setup.not_defaulted_of_intendedState
-            (setup.intendedState_trace wellFormed history.trace) who read)
-  have forfeits : ∀ who indebted (history : setup.intendedProtocol.History),
-      setup.OwesFailureState who indebted.state →
-      (setup.executionProtocol admission).terminal
-        indebted.state →
-      setup.intendedProtocol.terminal history.state →
-      targetPayoff indebted who ≤ sourcePayoff history who := by
-    intro who indebted history owing stopped intendedStopped
-    obtain ⟨intendedTerminal, intendedRead⟩ :=
-      setup.exists_protocolReadout_of_terminal admission
-        intendedStopped
-    cases finalState : indebted.state with
-    | none =>
-        rw [finalState] at owing
-        exact owing.elim
-    | some state =>
-        rw [finalState] at owing stopped
-        obtain ⟨terminal, read⟩ :=
-          ProtocolState.exists_readout_of_terminal setup.program state stopped
-        have trace := indebted.trace
-        rw [finalState] at trace
-        have defaulted := setup.defaulted_of_owesFailure_trace admission trace who owing read
-        change (setup.protocolReadout indebted.state).elim 0 _ ≤
-          (setup.protocolReadout history.state).elim 0 _
-        have read' : setup.protocolReadout indebted.state = some terminal := by
-          rw [finalState]
-          exact read
-        rw [read', intendedRead]
-        calc
-          exclusionUtility setup.program excludedPayoff utility
-              (setup.parameterOutcome parameter terminal) who = excludedPayoff who :=
-            exclusionUtility_of_defaulted setup.program excludedPayoff utility defaulted
-          _ ≤ utility (setup.parameterOutcome parameter intendedTerminal) who :=
-            below history intendedTerminal intendedRead who
-  have law := (setup.intendedRestriction admission).initialized_law intended target agrees
-    (instructionCount setup.program + 1)
-  refine ⟨?_, ?_, ?_⟩
-  · exact (setup.intendedRestriction admission).isεNash_extends_of_debt (setup.protocol_bounded _)
-      ((setup.informationModel admission).menuRestriction_reflecting setup.intendedMenu
-        (setup.intendedMenu_adequate admission) (setup.intendedMenu_subset admission))
-      intended target agrees (fun who => setup.OwesFailureState who)
-      (fun who => setup.owesFailure_localStep admission who)
-      (fun who original choices next running _ extra reached =>
-        setup.owesFailure_of_extra admission wellFormed who original choices next running extra
-          reached)
-      sourcePayoff targetPayoff (fun _ _ => payoffIntegrable_of_finite _ _)
-      (fun _ _ => payoffIntegrable_of_finite _ _) matching forfeits ε equilibrium
-  · intro final reached terminal read
-    rw [← law, PMF.support_map] at reached
-    obtain ⟨intendedFinal, _, rfl⟩ := reached
-    have known := setup.intendedState_trace wellFormed intendedFinal.trace
-    refine ⟨Finset.eq_empty_iff_forall_notMem.mpr (fun who =>
-      setup.not_defaulted_of_intendedState known who read), ?_⟩
-    intro who
-    exact setup.failedReveals_eq_zero_of_intendedState known who read
-  · rw [← law, PMF.map_comp]
-    apply map_congr_on_support _
-    intro final _
-    exact Prod.ext rfl (funext fun who => matching final who)
+            (setup.intendedState_trace wellFormed final.trace) who read)
+  have correspondence := setup.intended_isεNash_iff_of_defaultsUnprofitable admission finite
+    wellFormed parameter _ (setup.defaultsUnprofitable_of_exit admission wellFormed parameter
+      utility excludedPayoff below) intended target agrees ε
+  have law := setup.intended_extension_distribution admission parameter
+    (exclusionUtility setup.program excludedPayoff utility) intended target agrees
+  refine ⟨correspondence.mp (same ▸ equilibrium),
+    setup.intended_extension_clean admission wellFormed intended target agrees, law.trans ?_⟩
+  exact congrArg (fun payoff : setup.intendedProtocol.History → Player → ℝ =>
+    (setup.intendedModel.runBehavioral intended (instructionCount setup.program + 1)).map
+      (fun final => (setup.protocolReadout final.state, payoff final))) same
 
 end Vegas.SourceProgram.Setup

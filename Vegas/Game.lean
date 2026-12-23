@@ -48,6 +48,7 @@ public import Vegas.Game.IntendedHistory
 public import Vegas.Game.IntendedChoiceReach
 public import Vegas.Game.IntendedCommitGain
 public import Vegas.Game.IntendedAuthenticOpening
+public import Vegas.Game.IntendedLedgerNash
 public import Vegas.Game.IntendedNash
 public import Vegas.Game.IntendedOpeningContinuation
 public import Vegas.Game.GraphPayoff
