@@ -5,6 +5,7 @@ module
 public import Vegas.Compile.PublicationPolicy
 public import Vegas.Source.Safety
 public import Vegas.Game.IntendedNash
+public import Vegas.Game.IntendedEquilibriumExistence
 public import Vegas.Game.IntendedLedgerNash
 public import Vegas.Game.PrefixClientNash
 public import Vegas.Game.SourcePrefixCorrespondence
@@ -177,6 +178,19 @@ theorem Vegas.Paper.intended_no_failed_reveals (wellFormed : setup.WellFormed)
 [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms Vegas.Paper.intended_no_failed_reveals
+
+/-- A game with finitely many histories has a sequential equilibrium. -/
+theorem Vegas.Paper.intended_sequentialEquilibrium_exists [Finite Player]
+    [Finite setup.intendedProtocol.History] {Parameter : Type}
+    (parameter : State L setup.context → Parameter)
+    (utility : Parameter × PublicOutcome setup.program → Player → ℝ) :
+    ∃ assessment, setup.IntendedSequentialEquilibrium parameter utility assessment :=
+  setup.exists_intendedSequentialEquilibrium parameter utility
+
+/-- info: 'Vegas.Paper.intended_sequentialEquilibrium_exists' depends on axioms:
+[propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms Vegas.Paper.intended_sequentialEquilibrium_exists
 
 theorem Vegas.Paper.revealed {owner : Player} {payload : L.Ty} {name : VarId}
     (binding : HasVar setup.program.terminalCtx name (.commitment owner payload)) :
