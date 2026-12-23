@@ -174,11 +174,10 @@ theorem utility_bounds {n : Nat} (result : Unit × PublicOutcome (program n)) (w
     unfold pay hostPay guestPay
     cases who <;> dsimp only <;> split_ifs <;> norm_num
 
-theorem utility_spread {n : Nat} (high low : Unit × PublicOutcome (program n)) (who : Player) :
-    utility high who - utility low who ≤ 200 := by
-  have := (utility_bounds high who).2
-  have := (utility_bounds low who).1
-  linarith
+theorem utility_bounded {n : Nat} (who : Player) :
+    ∃ bound, ∀ outcome, |utility (n := n) outcome who| ≤ bound :=
+  ⟨200, fun outcome => abs_le.mpr
+    ⟨by linarith [(utility_bounds outcome who).1], (utility_bounds outcome who).2⟩⟩
 
 instance (n : Nat) : (setup n).FiniteInitialSupport where
   support_finite := by change (PMF.pure _).support.Finite; simp

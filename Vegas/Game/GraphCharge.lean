@@ -153,6 +153,23 @@ theorem failedReveals_pos_of_graph_defaulted (setup : Setup (Player := Player) (
   exact failedReveals_pos_of_failed_output setup.program _ reveal who publication
     ((eventOwner?_eq_actor setup.program reveal).trans actor) failed
 
+/-- A player with a failed reveal in the readout of a reachable graph terminal configuration
+has defaulted. -/
+theorem graph_defaulted_of_failedReveals (setup : Setup (Player := Player) (L := L))
+    (deps : setup.dataflowGraph.Dependencies)
+    {inputs : (setup.dataflowGraph.withDependencies deps).Inputs}
+    {config : (setup.dataflowGraph.withDependencies deps).Config}
+    (reach : Config.Reachable inputs config) (terminal : config.cut.Terminal) {who : Player}
+    (failed : 1 ≤ failedReveals setup.program who (publicOutcome setup.program
+      (setup.graphReadout deps ⟨config, terminal⟩))) :
+    who ∈ config.defaulted := by
+  obtain ⟨reveal, publication, owned, output⟩ := exists_failed_output_of_failedReveals
+    setup.program ⟨rankedConfig (graph := (setup.dataflowGraph.withDependencies deps)) config
+      terminal, rankedConfig_terminal
+        (graph := (setup.dataflowGraph.withDependencies deps)) config terminal⟩ who failed
+  exact reach.defaulted_of_failed_publication (graph := setup.dataflowGraph.withDependencies deps)
+    reveal who ((eventOwner?_eq_actor setup.program reveal).symm.trans owned) publication output
+
 /-- A supported graph outcome is reachable from its initial inputs. -/
 theorem graph_play_reachable (setup : Setup (Player := Player) (L := L))
     (deps : setup.dataflowGraph.Dependencies)
@@ -170,7 +187,7 @@ theorem graph_play_reachable (setup : Setup (Player := Player) (L := L))
   exact ⟨initial,
     (setup.dataflowGraph.withDependencies deps).run_reachable initial _ outcome.1 inRun⟩
 
-/-- The payoff `charged` leaves a player with a failed reveal at most its exit value,
+/-- The payoff `charged` leaves a defaulted player with a failed reveal at most its exit value,
 never exceeds `utility`, and equals it when no reveal fails. -/
 structure ChargesFailures (setup : Setup (Player := Player) (L := L)) {Parameter : Type}
     (parameter : State L setup.context → Parameter)
@@ -178,7 +195,7 @@ structure ChargesFailures (setup : Setup (Player := Player) (L := L)) {Parameter
     (excluded : Player → ℝ) : Prop where
   floor : ∀ outcome who, excluded who ≤ utility outcome who
   le : ∀ outcome who, charged outcome who ≤ utility outcome who
-  failed : ∀ (terminal : Config Player L setup.program.terminalCtx) (who : Player),
+  failed : ∀ terminal : Config Player L setup.program.terminalCtx, ∀ who ∈ terminal.defaulted,
     1 ≤ failedReveals setup.program who (publicOutcome setup.program terminal) →
       charged (setup.parameterOutcome parameter terminal) who ≤ excluded who
   clean : ∀ terminal : Config Player L setup.program.terminalCtx,
@@ -200,16 +217,20 @@ theorem excluded_le_graphPayoff (setup : Setup (Player := Player) (L := L))
   setup.le_graphPayoff deps parameter utility excluded who
     (fun outcome => charge.floor outcome who) config
 
-/-- One failed reveal bounds the charged payoff by the exit value. -/
+/-- One failed reveal of a defaulted player bounds the charged payoff by the exit value. -/
 theorem graphTerminalPayoff_le_excluded_of_failed (setup : Setup (Player := Player) (L := L))
     (deps : setup.dataflowGraph.Dependencies) (parameter : State L setup.context → Parameter)
     {charged utility : Parameter × PublicOutcome setup.program → Player → ℝ}
     {excluded : Player → ℝ} (charge : setup.ChargesFailures parameter charged utility excluded)
     (outcome : (setup.dataflowGraph.withDependencies deps).gameSignature.Outcome) (who : Player)
+    (defaulted : who ∈ outcome.1.defaulted)
     (failed : 1 ≤ failedReveals setup.program who
       (publicOutcome setup.program (setup.graphReadout deps outcome))) :
-    setup.graphTerminalPayoff deps parameter charged outcome who ≤ excluded who :=
-  charge.failed (setup.graphReadout deps outcome) who failed
+    setup.graphTerminalPayoff deps parameter charged outcome who ≤ excluded who := by
+  refine charge.failed (setup.graphReadout deps outcome) who ?_ failed
+  change who ∈ (rankedConfig (graph := (setup.dataflowGraph.withDependencies deps))
+    outcome.1 outcome.2).defaulted
+  rwa [defaulted_rankedConfig]
 
 /-- With no default or failed reveal in the source readout, the charged payoff is the
 fixed-exit payoff of the comparison utility. -/
@@ -242,6 +263,7 @@ theorem graphTerminalPayoff_le (setup : Setup (Player := Player) (L := L))
       setup.graphPayoff deps parameter utility excluded who outcome.1 := by
   by_cases defaulted : who ∈ outcome.1.defaulted
   · exact (setup.graphTerminalPayoff_le_excluded_of_failed deps parameter charge outcome who
+      defaulted
       (setup.failedReveals_pos_of_graph_defaulted deps reach outcome.2 defaulted)).trans
         (setup.excluded_le_graphPayoff deps parameter charge who outcome.1)
   · have active : who ∉ (setup.graphReadout deps outcome).defaulted := by

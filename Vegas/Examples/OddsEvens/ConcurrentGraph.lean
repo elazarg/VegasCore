@@ -183,7 +183,7 @@ theorem uniform_joint_distribution :
 
 /-- The declared payouts leave a player that fails a reveal at most what it gets otherwise. -/
 theorem failures_unprofitable : setup.FailuresUnprofitable (fun _ => ()) sourceUtility :=
-  fun failing completing _ who failed _ =>
+  fun failing completing _ who _ failed _ =>
     (cash_zero_of_failedReveals (setup.parameterOutcome (fun _ => ()) failing) who failed).trans_le
       (sourceUtility_bounds (setup.parameterOutcome (fun _ => ()) completing) who).1
 

@@ -288,6 +288,20 @@ theorem Vegas.Paper.failures_unprofitable_of_forfeit
 #print axioms Vegas.Paper.failures_unprofitable_of_forfeit
 
 omit [Finite Player] initialFinite in
+/-- When utility is the money received, an exit transfer no larger than the payouts of any outcome
+without failed reveals makes failures unprofitable. -/
+theorem Vegas.Paper.failures_unprofitable_of_exitTransfers
+    (below : ∀ outcome, (∀ other, setup.program.failedReveals other outcome = 0) →
+      ∀ who, (setup.exitTransfers who : ℝ) ≤ setup.program.publicTransfers outcome who) :
+    setup.FailuresUnprofitable parameter (fun outcome who => setup.transfers outcome.2 who) :=
+  setup.failuresUnprofitable_of_exitTransfers parameter below
+
+/-- info: 'Vegas.Paper.failures_unprofitable_of_exitTransfers' depends on axioms:
+[propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms Vegas.Paper.failures_unprofitable_of_exitTransfers
+
+omit [Finite Player] initialFinite in
 /-- A fixed payoff after a failed reveal, no larger than any payoff without one, makes failures
 unprofitable. -/
 theorem Vegas.Paper.failures_unprofitable_of_exit (exit : Player → ℝ)
@@ -2266,7 +2280,8 @@ theorem Vegas.Paper.twoGuests_violation (annReveals : Bool) (opened : Fin 4)
 #print axioms Vegas.Paper.twoGuests_violation
 
 /-- The intended game has a sequential equilibrium. For each one, the compiled clients are a Nash
-equilibrium of the ledger with the intended joint law, on the relaxed graph under every builder
+equilibrium of the ledger for the money received, with no forfeit and the intended joint law, on
+the relaxed graph under every builder
 that meets the timing contract, and in source order under one concrete builder. -/
 theorem Vegas.Paper.twoGuests_preserved :
     (∃ intended, (Examples.TwoGuests.setup 3).IntendedSequentialEquilibrium (fun _ => ())

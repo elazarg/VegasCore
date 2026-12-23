@@ -45,7 +45,7 @@ include range in
 /-- A forfeit covering the utility spread makes failed reveals unprofitable. -/
 theorem failuresUnprofitable_of_forfeit :
     setup.FailuresUnprofitable parameter (forfeitUtility setup.program forfeit utility) := by
-  intro failing completing _ who failed clean
+  intro failing completing _ who _ failed clean
   have spread := range (setup.parameterOutcome parameter failing)
     (setup.parameterOutcome parameter completing) who
   have self := range (setup.parameterOutcome parameter failing)

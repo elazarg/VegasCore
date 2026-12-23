@@ -23,6 +23,13 @@ open SourceProgram EventGraph EventGraphRuntime Interaction GameTheory GameTheor
 instance : Finite (setup 3).intendedProtocol.History :=
   (setup 3).intended_finite_history (finiteBindingTypes 3)
 
+/-- A player that defaults receives its exit transfer of zero, and nobody receives less. -/
+theorem failures_unprofitable : (setup 3).FailuresUnprofitable (fun _ => ()) utility := by
+  intro failing completing _ who defaulted _ _
+  have exit : utility ((setup 3).parameterOutcome (fun _ => ()) failing) who = 0 :=
+    (ite_eq_left defaulted).trans Int.cast_zero
+  exact exit.trans_le (utility_bounds _ who).1
+
 /-- The clients compiled from an intended profile, for a choice of dependencies. -/
 abbrev clients (deps : (setup 3).dataflowGraph.Dependencies)
     (duration : (serviceGraph (setup 3) deps).EventId → Nat)
@@ -37,7 +44,7 @@ abbrev clients (deps : (setup 3).dataflowGraph.Dependencies)
         ((setup 3).intendedSourceProfile (CommitmentInterface.forfeiture (setup 3).program)
           intended))))
 
-/-- The compiled clients of `intended` are a Nash equilibrium of the ledger with forfeit `200`,
+/-- The compiled clients of `intended` are a Nash equilibrium of the ledger for the money received,
 nobody defaults when all of them play, and outcomes and payoffs have their intended law. -/
 def Preserved (deps : (setup 3).dataflowGraph.Dependencies)
     (duration : (serviceGraph (setup 3) deps).EventId → Nat)
@@ -48,7 +55,7 @@ def Preserved (deps : (setup 3).dataflowGraph.Dependencies)
   let app := serviceApplication (setup 3) deps duration leaks
   let players := clients deps duration leaks bound intended
   let native := app.roundsFrom (serviceInitialDistribution (setup 3) deps) scheduler players horizon
-  let payoff := (setup 3).graphForfeitConfigPayoff deps (fun _ => ()) utility 200
+  let payoff := (setup 3).graphConfigPayoff deps (fun _ => ()) utility
   IsεNash (serviceGame (setup 3) deps duration leaks scheduler horizon) payoff 0 players ∧
     (∀ final ∈ native.support, final.application.config.cut.Terminal ∧
       final.application.config.defaulted = ∅) ∧
@@ -74,12 +81,14 @@ theorem preserved_of_contract (deps : (setup 3).dataflowGraph.Dependencies)
     (equilibrium : (setup 3).IntendedSequentialEquilibrium (fun _ => ()) utility intended) :
     Preserved deps duration leaks horizon scheduler bound intended.strategy := by
   have nash := isNash_iff_isεNash_zero _ _ |>.mp equilibrium.isNash
-  obtain ⟨_, ⟨rfl, clean⟩, law, preserved⟩ :=
-    native_compileIntendedExtension_implements (setup 3) deps duration leaks scheduler bound
-      contract relaxed wellFormed timely (fun _ => ()) utility intended.strategy _
-      ((setup 3).intendedSourceProfile_extends _ intended.strategy) (finiteBindingTypes 3) 0 200
-      utility_spread 0 nash
-  simp only [nativeNashProblem, Setup.intendedReadoutPayoffLaw] at law preserved
+  have agrees := (setup 3).intendedSourceProfile_extends
+    (CommitmentInterface.forfeiture (setup 3).program) intended.strategy
+  obtain ⟨clean, law⟩ := native_compileIntendedExtension_payoff_distribution (setup 3) deps
+    duration leaks scheduler bound contract relaxed wellFormed timely (fun _ => ()) utility
+    intended.strategy _ agrees 0
+  have preserved := (native_compileIntendedExtension_isεNash_iff (setup 3) deps duration leaks
+    scheduler bound contract relaxed wellFormed timely (fun _ => ()) utility intended.strategy _
+    agrees (finiteBindingTypes 3) utility_bounded failures_unprofitable 0 0).mp nash
   exact ⟨preserved, fun final reached => ⟨(clean final reached).1, (clean final reached).2.1⟩, law⟩
 
 /-- One builder for the source-order graph: it wakes the owner of the current event, includes

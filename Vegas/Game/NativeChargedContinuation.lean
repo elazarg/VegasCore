@@ -87,12 +87,12 @@ private theorem runToHorizon_charged_floor_of_defaulted
       excluded focal := by
   obtain ⟨terminal, path, inputs, reachable⟩ := runToHorizon_terminal_path scheduler contract
     players current final supported bounded reached
-  have failed := setup.failedReveals_pos_of_graph_defaulted deps reachable terminal
-    (Config.Step.path_defaulted_mono path defaulted)
+  have finalDefaulted := Config.Step.path_defaulted_mono path defaulted
+  have failed := setup.failedReveals_pos_of_graph_defaulted deps reachable terminal finalDefaulted
   exact (congrFun (setup.graphConfigPayoff_terminal deps parameter charged
     final.application.config terminal) focal).trans_le
       (setup.graphTerminalPayoff_le_excluded_of_failed deps parameter charge
-        ⟨final.application.config, terminal⟩ focal failed)
+        ⟨final.application.config, terminal⟩ focal finalDefaulted failed)
 
 /-- Actual public default bounds every raw native continuation in expectation.
 The charge derives integrability without a finiteness premise. -/
@@ -185,7 +185,7 @@ theorem SourceResidual.expect_runToHorizon_charged_le_of_matching_binding_record
     exact same ▸ residual.checkpoint.ordered.2 event
   have below (final : app.Execution) (reached : final ∈ law.support) :
       value final ≤ excluded focal := by
-    obtain ⟨terminal, path, _inputs, _reachable⟩ := runToHorizon_terminal_path scheduler contract
+    obtain ⟨terminal, path, _inputs, reachable⟩ := runToHorizon_terminal_path scheduler contract
       players current final supported bounded reached
     have finalRecords : ∀ event : (serviceGraph setup deps).EventId,
         start ≤ event.val → event.val < rank → (serviceGraph setup deps).actor? event = some focal →
@@ -202,7 +202,8 @@ theorem SourceResidual.expect_runToHorizon_charged_le_of_matching_binding_record
     exact (congrFun (setup.graphConfigPayoff_terminal deps parameter charged
       final.application.config terminal) focal).trans_le
         (setup.graphTerminalPayoff_le_excluded_of_failed deps parameter charge
-          ⟨final.application.config, terminal⟩ focal failed)
+          ⟨final.application.config, terminal⟩ focal
+          (setup.graph_defaulted_of_failedReveals deps reachable terminal failed) failed)
   obtain ⟨payoffBound, _nonnegative, payoffBounded⟩ :=
     setup.graphConfigPayoff_abs_bound deps parameter charge focal
   have integrable : PayoffIntegrable law value :=

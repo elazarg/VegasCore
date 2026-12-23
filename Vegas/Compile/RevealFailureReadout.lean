@@ -89,6 +89,33 @@ theorem exists_revealCell_of_event {Field : Type} [DecidableEq Field]
             exists_revealCell_of_event (layout := layout) next _ _ tail who publication owned
           exact ⟨cell, List.mem_cons_of_mem _ member, cellOwner, field⟩
 
+/-- Every reveal cell is written by a reveal event of the same owner, whose output field is
+the cell's terminal reference. -/
+theorem exists_event_of_revealCell {Field : Type} [DecidableEq Field]
+    {layout : Field → EventField Player L} :
+    {Γ : SourceCtx Player L} → {openNames : Finset VarId} →
+    (program : SourceProgram Player L Γ openNames) → (refs : ContextRefs layout Γ) →
+    (outputs : ∀ event, FieldRef layout (outputLayout program event)) →
+    (cell : RevealCell program.terminalCtx) → cell ∈ revealCells program →
+      ∃ event : Fin (eventCount program), (outputLayout program event).IsPublication ∧
+        eventOwner? program event = some cell.owner ∧
+        ((terminalRefsWith program refs outputs).get cell.cell).field = (outputs event).field
+  | _, _, .ret _, _, _, _, member => nomatch member
+  | _, _, .sample _ _ _ next, _, _, cell, member =>
+      let ⟨event, found⟩ := exists_event_of_revealCell (layout := layout) next _ _ cell member
+      ⟨event.succ, found⟩
+  | _, _, .commit _ _ _ _ next, _, _, cell, member =>
+      let ⟨event, found⟩ := exists_event_of_revealCell (layout := layout) next _ _ cell member
+      ⟨event.succ, found⟩
+  | _, _, .reveal _ _ _ _ _ _ next, refs, outputs, cell, member => by
+      rcases List.mem_cons.mp member with rfl | later
+      · refine ⟨⟨0, Nat.succ_pos _⟩, trivial, rfl, ?_⟩
+        change ((terminalRefsWith next _ _).get (terminalRef next .here)).field = _
+        rw [terminalRefsWith_get_terminalRef (Field := Field) next _ _ HasVar.here]
+        rfl
+      · obtain ⟨event, found⟩ := exists_event_of_revealCell (layout := layout) next _ _ cell later
+        exact ⟨event.succ, found⟩
+
 omit [DecidableEq Player] R in
 private theorem get?_heq {Field : Type} {layout : Field → EventField Player L}
     {first second : EventField Player L} (left : FieldRef layout first)
@@ -149,5 +176,46 @@ theorem failedReveals_pos_of_failed_output {Γ : SourceCtx Player L} {openNames 
   | success inner =>
       rw [stored] at cellFailed
       simp [PublicationResult.isFailure] at cellFailed
+
+/-- **Failed reveals are failed publications.** A failed reveal in the decoded public outcome of a
+terminal configuration is a failed output at a reveal event of the same player. -/
+theorem exists_failed_output_of_failedReveals {Γ : SourceCtx Player L}
+    {openNames : Finset VarId} (program : SourceProgram Player L Γ openNames)
+    (result : {config : (toInformationGraph program).Config // config.cut.Terminal})
+    (who : Player)
+    (failed : 1 ≤ failedReveals program who (publicOutcome program
+      (terminalConfig program result))) :
+    ∃ event : (toInformationGraph program).EventId,
+      ((toInformationGraph program).outputLayout event).IsPublication ∧
+      eventOwner? program event = some who ∧
+      ∃ value, result.1.outputs event = some value ∧
+        EventGraph.EventField.FailedValue _ value := by
+  obtain ⟨cell, member⟩ := List.exists_mem_of_length_pos failed
+  rw [List.mem_filter, Bool.and_eq_true, decide_eq_true_eq] at member
+  obtain ⟨member, cellOwner, cellFailed⟩ := member
+  obtain ⟨event, publication, owned, field⟩ := exists_event_of_revealCell program
+    (ContextRefs.initial Γ (outputLayout program)) (outputRef program) cell member
+  obtain ⟨state, decoded, agrees⟩ := exists_decodeState_agrees (terminalRefs program)
+    result.1.store (fun field => result.1.store_available_of_terminal result.2 field)
+  have stateEq : terminalState program result = state := by
+    unfold terminalState
+    simp only [decoded, Option.get_some]
+  have read := agrees cell.cell
+  obtain ⟨kinds, sameRef⟩ := fieldRef_heq_of_field_eq ((terminalRefs program).get cell.cell)
+    (outputRef program event) field
+  have reads := get?_heq _ _ kinds sameRef result.1.store
+  rw [read] at reads
+  refine ⟨event, publication, owned.trans (congrArg some cellOwner),
+    failed_of_heq kinds.symm _ _ reads.symm ⟨_, rfl, ?_⟩⟩
+  unfold RevealCell.failed at cellFailed
+  change (!(R.valueEquiv cell.payload ((sourcePublicEnv (terminalState program result)).get
+    (publicRef cell.cell))).isSuccess) = true at cellFailed
+  rw [stateEq, sourcePublicEnv_get_publicRef, Equiv.apply_symm_apply] at cellFailed
+  change (state.get cell.cell).isFailure = true
+  cases stored : state.get cell.cell with
+  | failure => rfl
+  | success inner =>
+      rw [stored] at cellFailed
+      simp [PublicationResult.isSuccess] at cellFailed
 
 end Vegas
