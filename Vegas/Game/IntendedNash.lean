@@ -187,6 +187,35 @@ theorem expect_intended_drawValue [Finite Player]
   rw [← law, expect_map] at drawn
   exact drawn
 
+/-- A Nash error of a source extension is one of the intended profile. Defaults may be
+profitable. -/
+theorem isεNash_of_intended_extension [Finite Player]
+    (admission : CommitmentInterface setup.program)
+    (finite : setup.program.FiniteBindingTypes) [setup.FiniteInitialSupport]
+    {Parameter : Type} (parameter : State L setup.context → Parameter)
+    (utility : Parameter × PublicOutcome setup.program → Player → ℝ)
+    (intended : Profile setup.intendedModel.behavioralSignature)
+    (target : Profile (setup.informationModel admission).behavioralSignature)
+    (agrees : (setup.intendedRestriction admission).ExtendsProfile intended target) (ε : ℝ)
+    (equilibrium : IsεNash ((setup.informationModel admission).toBehavioralGameForm
+        (instructionCount setup.program + 1))
+      (fun final who => (setup.protocolReadout final.state).elim 0
+        (fun terminal => utility (setup.parameterOutcome parameter terminal) who)) ε target) :
+    IsεNash (setup.intendedModel.toBehavioralGameForm (instructionCount setup.program + 1))
+      (fun final who => (setup.protocolReadout final.state).elim 0
+        (fun terminal => utility (setup.parameterOutcome parameter terminal) who)) ε intended := by
+  classical
+  have : Finite (setup.executionProtocol admission).History := setup.finite_history finite _
+  have : Finite setup.intendedProtocol.History :=
+    Finite.of_injective _ (setup.intendedRestriction admission).history.injective
+  have : Finite (setup.intendedModel.toBehavioralGameForm
+      (instructionCount setup.program + 1)).sig.Outcome := this
+  have : Finite ((setup.informationModel admission).toBehavioralGameForm
+      (instructionCount setup.program + 1)).sig.Outcome :=
+    setup.finite_history finite _
+  exact (setup.intendedRestriction admission).isεNash_of_extension intended target agrees _ _ ε
+    equilibrium
+
 /-- **Nash correspondence for unprofitable defaults.** In a well-formed setup whose
 defaults are unprofitable, an intended profile is an `ε`-Nash equilibrium exactly when
 its source extension is one, for the same utility and under any admission rule. -/
@@ -319,9 +348,8 @@ theorem intended_isεNash_iff_of_defaultsUnprofitable [Finite Player]
     intro profile who
     rw [← setup.expect_drawValue admission value who profile]
     exact expect_sub (payoffIntegrable_of_finite _ _) (payoffIntegrable_of_finite _ _)
-  · intro equilibrium
-    exact (setup.intendedRestriction admission).isεNash_of_extension intended target agrees _ _ ε
-      equilibrium
+  · exact setup.isεNash_of_intended_extension admission finite parameter utility intended target
+      agrees ε
 
 /-- A source extension keeps the joint law of terminal configuration and payoff of the
 intended profile. No equilibrium or payoff condition is needed. -/

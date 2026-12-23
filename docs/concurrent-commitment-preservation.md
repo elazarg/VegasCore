@@ -4,9 +4,9 @@ The graph correspondence is checked in
 [SourcePrefixCorrespondence](../Vegas/Game/SourcePrefixCorrespondence.lean). The native
 correspondence `Vegas.native_compileIntendedExtension_isεNash_iff` is in
 [PrefixClientCorrespondence](../Vegas/Game/PrefixClientCorrespondence.lean), with the
-forfeit instance `Vegas.native_compileIntendedExtension_implements`. The forfeit
-instances are pinned in [Paper.lean](../Paper.lean), including the concrete combined
-binding/reveal relaxation. The native theorem uses the existing dependency-parametric
+forfeit instance `Vegas.native_compileIntendedExtension_implements`. The
+correspondences are pinned in [Paper.lean](../Paper.lean), which also states that the
+concrete combined binding/reveal relaxation is a dependency choice. The native theorem uses the existing dependency-parametric
 `Vegas.serviceGame` and application.
 
 ## Checked scope
@@ -25,7 +25,7 @@ which no reveal failed. Then an intended profile is an ε-Nash equilibrium exact
 when its clients are one, for the same payoffs. The converse needs no payoff
 condition. A forfeit covering the utility spread, failure payouts and a low exit
 payoff all meet the condition;
-[Odds-Evens](../Vegas/Examples/OddsEvens/ConcurrentPayouts.lean) meets it with its
+[Odds-Evens](../Vegas/Examples/OddsEvens/ConcurrentNative.lean) meets it with its
 declared payouts alone.
 
 For every intended ε-Nash equilibrium and every supplied extension under the

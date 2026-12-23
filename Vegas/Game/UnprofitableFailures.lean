@@ -3,6 +3,7 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import Vegas.Game.GraphCharge
+public import Vegas.Game.IntendedNash
 
 @[expose] public section
 
@@ -33,6 +34,32 @@ def FailuresUnprofitable : Prop :=
         (publicOutcome setup.program completing) = 0) →
       utility (setup.parameterOutcome parameter failing) who ≤
         utility (setup.parameterOutcome parameter completing) who
+
+variable {parameter utility} in
+/-- Unprofitable failures make defaults unprofitable in every play. -/
+theorem FailuresUnprofitable.defaultsUnprofitable
+    (unprofitable : setup.FailuresUnprofitable parameter utility) (wellFormed : setup.WellFormed)
+    (admission : CommitmentInterface setup.program) :
+    setup.DefaultsUnprofitable admission parameter utility :=
+  fun _ completing failed completed _ readCompleted start who _ count =>
+    unprofitable failed completed start who count
+      (setup.intended_no_failed_reveals wellFormed completing readCompleted)
+
+/-- A fixed payoff for every player with a failed reveal, no larger than any payoff without
+one, makes failures unprofitable. -/
+theorem failuresUnprofitable_of_exit (exit : Player → ℝ)
+    (below : ∀ outcome, (∀ other, failedReveals setup.program other outcome.2 = 0) →
+      ∀ who, exit who ≤ utility outcome who) :
+    setup.FailuresUnprofitable parameter (fun outcome who =>
+      if failedReveals setup.program who outcome.2 = 0 then utility outcome who else exit who) := by
+  intro failing completing _ who failed clean
+  have positive : failedReveals setup.program who
+      (setup.parameterOutcome parameter failing).2 ≠ 0 := Nat.one_le_iff_ne_zero.mp failed
+  have zero : failedReveals setup.program who
+      (setup.parameterOutcome parameter completing).2 = 0 := clean who
+  change (if _ then _ else _) ≤ (if _ then _ else _)
+  rw [ite_eq_right positive, ite_eq_left zero]
+  exact below _ clean who
 
 /-- The utility less a value fixed by the initial state, which is kept in the outcome. -/
 def netUtility (value : State L setup.context → Player → ℝ)

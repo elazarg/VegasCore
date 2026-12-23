@@ -59,13 +59,14 @@ def clients : Player → (serviceApplication setup dependencies serviceDuration 
   turnPolicy (serviceTimeouts setup dependencies serviceDuration) leaks (fun _ => 2) 0
     (firstTurnTiming setup 0 dependencies) (effectiveOpening graphClients)
 
-/-- The compiled periodic application preserves the fair Nash equilibrium and its full law. -/
+/-- The compiled periodic application preserves the fair Nash equilibrium for the declared
+payouts alone, with its full law. -/
 theorem native_equilibrium :
     let app := serviceApplication setup dependencies serviceDuration leaks
     let native := app.roundsFrom (serviceInitialDistribution setup dependencies) serviceScheduler
       clients serviceHorizon
     IsεNash (serviceGame setup dependencies serviceDuration leaks serviceScheduler serviceHorizon)
-      (setup.graphForfeitConfigPayoff dependencies (fun _ => ()) sourceUtility 200) 0 clients ∧
+      (setup.graphConfigPayoff dependencies (fun _ => ()) sourceUtility) 0 clients ∧
     (∀ final ∈ native.support,
       final.application.config.cut.Terminal ∧ final.application.config.defaulted = ∅ ∧
         ∃ terminal,
@@ -74,16 +75,19 @@ theorem native_equilibrium :
               failedReveals program who (publicOutcome program terminal) = 0) ∧
     native.map (fun final =>
       (serviceRankedReadout setup dependencies serviceDuration leaks (app.finished final),
-        setup.graphForfeitConfigPayoff dependencies (fun _ => ()) sourceUtility 200
+        setup.graphConfigPayoff dependencies (fun _ => ()) sourceUtility
           final.application.config)) = uniformJointDistribution ∧
-    ∀ who, expect native (fun final => setup.graphForfeitConfigPayoff dependencies (fun _ => ())
-      sourceUtility 200 final.application.config who) = 100 := by
+    ∀ who, expect native (fun final => setup.graphConfigPayoff dependencies (fun _ => ())
+      sourceUtility final.application.config who) = 100 := by
   intro app native
-  obtain ⟨_, ⟨rfl, clean⟩, law, nash⟩ := native_compileIntendedExtension_implements
+  obtain ⟨clean, law⟩ := native_compileIntendedExtension_payoff_distribution
     setup dependencies serviceDuration leaks serviceScheduler (fun _ => 2) serviceContract relaxed
     wellFormed serviceTimely (fun _ => ()) sourceUtility uniformAssessment.strategy target
-    target_extends finiteBindingTypes 0 200 utility_spread 0 uniform_isNash
-  simp only [nativeNashProblem, Setup.intendedReadoutPayoffLaw] at law nash
+    target_extends 0
+  have nash := (native_compileIntendedExtension_isεNash_iff setup dependencies serviceDuration
+    leaks serviceScheduler (fun _ => 2) serviceContract relaxed wellFormed serviceTimely
+    (fun _ => ()) sourceUtility uniformAssessment.strategy target target_extends finiteBindingTypes
+    utility_bounded failures_unprofitable 0 0).mp uniform_isNash
   have exactLaw := law.trans uniform_joint_distribution
   refine ⟨nash, fun final reached => clean final ?_, exactLaw, ?_⟩
   · -- Compare the laws, not the memberships, which would evaluate the concrete game.

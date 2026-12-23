@@ -2,7 +2,7 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import Vegas.Examples.OddsEvens.FairDistribution
+public import Vegas.Examples.OddsEvens.FullSource
 public import Vegas.Game.IntendedSourceProfile
 public import Vegas.Game.SourcePrefixCorrespondence
 public import Vegas.Game.RevealService
@@ -135,12 +135,6 @@ theorem reveals_enabled_after_bindings (evenBit oddBit : Bool) :
   · exact (EventOrder.Cut.mem_enabled _ _).2 (reveals_ready_after_bindings _ _).1
   · exact (EventOrder.Cut.mem_enabled _ _).2 (reveals_ready_after_bindings _ _).2
 
-theorem utility_spread (high low : Unit × PublicOutcome program) (who : Player) :
-    sourceUtility high who - sourceUtility low who ≤ 200 := by
-  have highBound := (sourceUtility_bounds high who).2
-  have lowBound := (sourceUtility_bounds low who).1
-  linarith
-
 private theorem sourceUtility_integrable (law : PMF setup.intendedProtocol.History)
     (who : Player) : PayoffIntegrable law (terminalUtility who) :=
   payoffIntegrable_of_finite_support _ _ (Set.toFinite _)
@@ -187,9 +181,20 @@ theorem uniform_joint_distribution :
   exact (setup.intended_exclusionReadoutUtility wellFormed (fun _ => ()) sourceUtility
     (fun _ => 0) final who).symm
 
+/-- The declared payouts leave a player that fails a reveal at most what it gets otherwise. -/
+theorem failures_unprofitable : setup.FailuresUnprofitable (fun _ => ()) sourceUtility :=
+  fun failing completing _ who failed _ =>
+    (cash_zero_of_failedReveals (setup.parameterOutcome (fun _ => ()) failing) who failed).trans_le
+      (sourceUtility_bounds (setup.parameterOutcome (fun _ => ()) completing) who).1
+
+theorem utility_bounded (who : Player) : ∃ bound, ∀ outcome, |sourceUtility outcome who| ≤ bound :=
+  ⟨200, fun outcome => abs_le.mpr
+    ⟨by linarith [(sourceUtility_bounds outcome who).1], (sourceUtility_bounds outcome who).2⟩⟩
+
+/-- Every public scheduler preserves the fair equilibrium for the declared payouts alone. -/
 theorem graph_equilibrium (scheduler : graph.PublicScheduler) :
     IsεNash (graph.gameForm (setup.graphInputs dependencies) scheduler)
-      (setup.graphForfeitPayoff dependencies (fun _ => ()) sourceUtility 200) 0 graphClients ∧
+      (setup.graphTerminalPayoff dependencies (fun _ => ()) sourceUtility) 0 graphClients ∧
     (∀ outcome ∈ ((graph.gameForm (setup.graphInputs dependencies) scheduler).play
         graphClients).support,
       (setup.graphReadout dependencies outcome).defaulted = ∅ ∧
@@ -197,16 +202,19 @@ theorem graph_equilibrium (scheduler : graph.PublicScheduler) :
           (publicOutcome program (setup.graphReadout dependencies outcome)) = 0) ∧
     (((graph.gameForm (setup.graphInputs dependencies) scheduler).play graphClients).map
       (fun outcome => (some (setup.graphReadout dependencies outcome),
-        setup.graphForfeitPayoff dependencies (fun _ => ()) sourceUtility 200 outcome))) =
+        setup.graphTerminalPayoff dependencies (fun _ => ()) sourceUtility outcome))) =
       uniformJointDistribution ∧
     ∀ who, expect ((graph.gameForm (setup.graphInputs dependencies) scheduler).play graphClients)
-      (fun outcome => setup.graphForfeitPayoff dependencies (fun _ => ()) sourceUtility 200
+      (fun outcome => setup.graphTerminalPayoff dependencies (fun _ => ()) sourceUtility
         outcome who) = 100 := by
-  obtain ⟨nash, clean, law⟩ := setup.compileIntendedExtension_forfeit dependencies relaxed
-    finiteBindingTypes wellFormed (fun _ => ()) sourceUtility uniformAssessment.strategy target
-    target_extends source_disclosing scheduler 200 utility_spread 0 uniform_isNash
-  have exactLaw := law.trans uniform_joint_distribution
-  refine ⟨nash, clean, exactLaw, ?_⟩
+  have exactLaw := (setup.compileIntendedExtension_payoff_distribution dependencies relaxed
+    wellFormed (fun _ => ()) sourceUtility uniformAssessment.strategy target target_extends
+    source_disclosing scheduler).trans uniform_joint_distribution
+  refine ⟨(setup.compileIntendedExtension_isεNash_iff dependencies relaxed finiteBindingTypes
+      wellFormed (fun _ => ()) sourceUtility uniformAssessment.strategy target target_extends
+      source_disclosing scheduler utility_bounded failures_unprofitable 0).mp uniform_isNash,
+    setup.compileIntendedExtension_clean dependencies relaxed wellFormed
+      uniformAssessment.strategy target target_extends source_disclosing scheduler, exactLaw, ?_⟩
   intro who
   have expected := congrArg (fun law => expect law (fun observed => observed.2 who)) exactLaw
   rw [expect_map] at expected

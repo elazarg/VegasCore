@@ -5,6 +5,7 @@ module
 public import Vegas.Compile.PublicationPolicy
 public import Vegas.Source.Safety
 public import Vegas.Game.IntendedNash
+public import Vegas.Game.IntendedLedgerNash
 public import Vegas.Game.PrefixClientNash
 public import Vegas.Game.SourcePrefixCorrespondence
 public import Vegas.Game.IntendedSourceProfile
@@ -221,30 +222,24 @@ local notation "base" => sourcePayoff setup parameter utility
 local notation "penalized" => forfeitPayoff setup parameter utility forfeit
 
 include finite wellFormed initialFinite in
-theorem Vegas.Paper.intended_forfeit_isεNash_preserved
-    (admission : CommitmentInterface setup.program)
-    (range : setup.TerminalPayoffSpread admission parameter utility forfeit)
+/-- When defaults are unprofitable, a profile is an approximate Nash equilibrium of the game
+exactly when its extension is one of the game with defaults, under every admission rule. -/
+theorem Vegas.Paper.defaults_game_nash_iff (admission : CommitmentInterface setup.program)
+    (unprofitable : setup.DefaultsUnprofitable admission parameter utility)
     (intended : Profile setup.intendedModel.behavioralSignature)
     (target : Profile (setup.informationModel admission).behavioralSignature)
-    (agrees : (setup.intendedRestriction admission).ExtendsProfile intended target) (ε : ℝ)
-    (equilibrium : IsεNash (setup.intendedModel.toBehavioralGameForm horizon)
-      (fun final => readoutPayoff setup base final.state) ε intended) :
-    IsεNash ((setup.informationModel admission).toBehavioralGameForm horizon)
-        (fun final => readoutPayoff setup penalized final.state) ε target ∧
-      (∀ final ∈ ((setup.informationModel admission).runBehavioral target horizon).support,
-        ∀ terminal,
-        setup.protocolReadout final.state = some terminal → NoFailedReveals setup terminal) ∧
-      ((setup.informationModel admission).runBehavioral target horizon).map
-          (fun final => readoutAndPayoff setup penalized final.state) =
-        (setup.intendedModel.runBehavioral intended horizon).map
-          (fun final => readoutAndPayoff setup base final.state) := by
-  exact setup.intended_forfeit_isεNash_preserved admission finite wellFormed parameter utility
-    forfeit range intended target agrees ε equilibrium
+    (agrees : (setup.intendedRestriction admission).ExtendsProfile intended target) (ε : ℝ) :
+    IsεNash (setup.intendedModel.toBehavioralGameForm horizon)
+        (fun final => readoutPayoff setup base final.state) ε intended ↔
+      IsεNash ((setup.informationModel admission).toBehavioralGameForm horizon)
+        (fun final => readoutPayoff setup base final.state) ε target :=
+  setup.intended_isεNash_iff_of_defaultsUnprofitable admission finite wellFormed parameter utility
+    unprofitable intended target agrees ε
 
-/-- info: 'Vegas.Paper.intended_forfeit_isεNash_preserved' depends on axioms:
+/-- info: 'Vegas.Paper.defaults_game_nash_iff' depends on axioms:
 [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
-#print axioms Vegas.Paper.intended_forfeit_isεNash_preserved
+#print axioms Vegas.Paper.defaults_game_nash_iff
 
 include finite wellFormed initialFinite in
 theorem Vegas.Paper.intended_forfeit_sequentialEquilibrium_preserved
@@ -280,281 +275,283 @@ theorem Vegas.Paper.intended_forfeit_sequentialEquilibrium_preserved
 #guard_msgs (whitespace := lax) in
 #print axioms Vegas.Paper.intended_forfeit_sequentialEquilibrium_preserved
 
+omit [Finite Player] initialFinite in
+/-- Subtracting a forfeit that covers the range of the utilities makes failures unprofitable. -/
+theorem Vegas.Paper.failures_unprofitable_of_forfeit
+    (range : ∀ high low who, utility high who - utility low who ≤ forfeit) :
+    setup.FailuresUnprofitable parameter (setup.program.forfeitUtility forfeit utility) :=
+  setup.failuresUnprofitable_of_forfeit parameter range
+
+/-- info: 'Vegas.Paper.failures_unprofitable_of_forfeit' depends on axioms:
+[propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms Vegas.Paper.failures_unprofitable_of_forfeit
+
+omit [Finite Player] initialFinite in
+/-- A fixed payoff after a failed reveal, no larger than any payoff without one, makes failures
+unprofitable. -/
+theorem Vegas.Paper.failures_unprofitable_of_exit (exit : Player → ℝ)
+    (below : ∀ outcome, (∀ other, setup.program.failedReveals other outcome.2 = 0) →
+      ∀ who, exit who ≤ utility outcome who) :
+    setup.FailuresUnprofitable parameter (fun outcome who =>
+      if setup.program.failedReveals who outcome.2 = 0 then utility outcome who else exit who) :=
+  setup.failuresUnprofitable_of_exit parameter utility exit below
+
+/-- info: 'Vegas.Paper.failures_unprofitable_of_exit' depends on axioms:
+[propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms Vegas.Paper.failures_unprofitable_of_exit
+
+omit [Finite Player] initialFinite in
+include wellFormed in
+/-- When failures are unprofitable in all outcomes, defaults are unprofitable in every play. -/
+theorem Vegas.Paper.defaults_unprofitable_of_failures
+    (admission : CommitmentInterface setup.program)
+    (unprofitable : setup.FailuresUnprofitable parameter utility) :
+    setup.DefaultsUnprofitable admission parameter utility :=
+  unprofitable.defaultsUnprofitable setup wellFormed admission
+
+/-- info: 'Vegas.Paper.defaults_unprofitable_of_failures' depends on axioms:
+[propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms Vegas.Paper.defaults_unprofitable_of_failures
+
 local notation "forfeiture" => CommitmentInterface.forfeiture setup.program
 
-include finite wellFormed initialFinite in
-/-- Prescribed clients of every disclosing intended extension preserve its Nash error,
-complete configuration/payoff law and clean play for all dependency choices retaining
-reveal-relaxed barriers, including concurrent private bindings and reveals. -/
-theorem Vegas.Paper.intended_concurrent_forfeit
-    (deps : setup.dataflowGraph.Dependencies)
-    (relaxed : (setup.dataflowGraph.withDependencies deps).RevealRelaxedOrdered)
-    (range : ∀ high low who, utility high who - utility low who ≤ forfeit)
-    (intended : Profile setup.intendedModel.behavioralSignature)
-    (target : Profile (setup.informationModel forfeiture).behavioralSignature)
-    (agrees : (setup.intendedRestriction forfeiture).ExtendsProfile intended target) (ε : ℝ)
-    (equilibrium : IsεNash (setup.intendedModel.toBehavioralGameForm horizon)
-      (fun final => readoutPayoff setup base final.state) ε intended)
-    (disclosing : ∀ who, Disclosing setup.program
-      (setup.decodeBehavioralProfile forfeiture target who))
-    (scheduler : (setup.dataflowGraph.withDependencies deps).PublicScheduler) :
-    IsεNash ((setup.dataflowGraph.withDependencies deps).gameForm (setup.graphInputs deps)
-        scheduler) (setup.graphForfeitPayoff deps parameter utility forfeit) ε
-        (compilePrescribedProfile setup.program deps
-          (setup.decodeBehavioralProfile forfeiture target)) ∧
-      (∀ outcome ∈ (((setup.dataflowGraph.withDependencies deps).gameForm (setup.graphInputs deps)
-          scheduler).play (compilePrescribedProfile setup.program deps
-            (setup.decodeBehavioralProfile forfeiture target))).support,
-        (setup.graphReadout deps outcome).defaulted = ∅ ∧
-          NoFailedReveals setup (setup.graphReadout deps outcome)) ∧
-      (((setup.dataflowGraph.withDependencies deps).gameForm (setup.graphInputs deps)
-          scheduler).play (compilePrescribedProfile setup.program deps
-            (setup.decodeBehavioralProfile forfeiture target))).map
-          (fun outcome => (some (setup.graphReadout deps outcome),
-            setup.graphForfeitPayoff deps parameter utility forfeit outcome)) =
-        (setup.intendedModel.runBehavioral intended horizon).map
-          (fun final => (setup.protocolReadout final.state,
-            readoutPayoff setup base final.state)) ∧
-      (setup.dataflowGraph.withDependencies deps).SubmitsBindings
-        (compilePrescribedProfile setup.program deps
-          (setup.decodeBehavioralProfile forfeiture target)) ∧
-      (∀ who event (actor : (setup.dataflowGraph.withDependencies deps).actor? event = some who),
-        (publication : ((setup.dataflowGraph.withDependencies deps).outputLayout
-          event).IsPublication) →
-          ∀ (observation : (setup.dataflowGraph.withDependencies deps).PlayerObservation who)
-            (active : who ∉ observation.defaulted),
-            compilePrescribedProfile setup.program deps
-              (setup.decodeBehavioralProfile forfeiture target) who event actor observation active =
-                PMF.pure (EventGraph.EventField.openAction _ publication)) := by
-  obtain ⟨nash, clean, law⟩ := setup.compileIntendedExtension_forfeit deps relaxed finite wellFormed
-    parameter utility intended target agrees disclosing scheduler forfeit range ε equilibrium
-  exact ⟨nash, clean, law,
-    compilePrescribedProfile_submits setup.program deps _,
-    fun who event actor publication observation active =>
-      compilePrescribedProfile_publication setup.program deps _ disclosing who event actor
-        publication observation active⟩
-
-/-- info: 'Vegas.Paper.intended_concurrent_forfeit' depends on axioms:
-[propext, Classical.choice, Quot.sound] -/
-#guard_msgs (whitespace := lax) in
-#print axioms Vegas.Paper.intended_concurrent_forfeit
-
-local notation "bindingRevealDeps" =>
+local notation "relaxedDependencies" =>
   setup.dataflowGraph.bindingDependencies setup.revealDependencies
 
-local notation "bindingRevealGraph" =>
-  setup.dataflowGraph.withDependencies bindingRevealDeps
+omit [Finite Player] initialFinite in
+/-- The relaxed graph, which orders neither independent bindings nor independent reveals, is a
+dependency choice. -/
+theorem Vegas.Paper.relaxed_graph_dependency_choice :
+    (setup.dataflowGraph.withDependencies relaxedDependencies).RevealRelaxedOrdered :=
+  setup.informationGraph.relaxReveals.relaxBindings_revealRelaxedOrdered
+    (setup.informationGraph.relaxReveals_revealRelaxedOrdered
+      (toInformationGraph_barrierOrdered setup.program).revealRelaxedOrdered)
 
-include finite wellFormed initialFinite in
-/-- The combined binding/reveal relaxation is a concrete instance of intended
-forfeiture preservation, with the complete payoff law and prescribed-client discipline. -/
-theorem Vegas.Paper.intended_bindingReveal_forfeit
-    (range : ∀ high low who, utility high who - utility low who ≤ forfeit)
-    (intended : Profile setup.intendedModel.behavioralSignature)
-    (target : Profile (setup.informationModel forfeiture).behavioralSignature)
-    (agrees : (setup.intendedRestriction forfeiture).ExtendsProfile intended target) (ε : ℝ)
-    (equilibrium : IsεNash (setup.intendedModel.toBehavioralGameForm horizon)
-      (fun final => readoutPayoff setup base final.state) ε intended)
-    (disclosing : ∀ who, Disclosing setup.program
-      (setup.decodeBehavioralProfile forfeiture target who))
-    (scheduler : (bindingRevealGraph).PublicScheduler) :
-    IsεNash ((bindingRevealGraph).gameForm (setup.graphInputs bindingRevealDeps) scheduler)
-        (setup.graphForfeitPayoff bindingRevealDeps parameter utility forfeit) ε
-        (compilePrescribedProfile setup.program bindingRevealDeps
-          (setup.decodeBehavioralProfile forfeiture target)) ∧
-      (∀ outcome ∈ (((bindingRevealGraph).gameForm (setup.graphInputs bindingRevealDeps)
-          scheduler).play (compilePrescribedProfile setup.program bindingRevealDeps
-            (setup.decodeBehavioralProfile forfeiture target))).support,
-        (setup.graphReadout bindingRevealDeps outcome).defaulted = ∅ ∧
-          NoFailedReveals setup (setup.graphReadout bindingRevealDeps outcome)) ∧
-      (((bindingRevealGraph).gameForm (setup.graphInputs bindingRevealDeps) scheduler).play
-          (compilePrescribedProfile setup.program bindingRevealDeps
-            (setup.decodeBehavioralProfile forfeiture target))).map
-          (fun outcome => (some (setup.graphReadout bindingRevealDeps outcome),
-            setup.graphForfeitPayoff bindingRevealDeps parameter utility forfeit outcome)) =
-        (setup.intendedModel.runBehavioral intended horizon).map
-          (fun final => (setup.protocolReadout final.state,
-            readoutPayoff setup base final.state)) ∧
-      (bindingRevealGraph).SubmitsBindings
-        (compilePrescribedProfile setup.program bindingRevealDeps
-          (setup.decodeBehavioralProfile forfeiture target)) ∧
-      (∀ who event (actor : (bindingRevealGraph).actor? event = some who),
-        (publication : ((bindingRevealGraph).outputLayout event).IsPublication) →
-          ∀ (observation : (bindingRevealGraph).PlayerObservation who)
-            (active : who ∉ observation.defaulted),
-            compilePrescribedProfile setup.program bindingRevealDeps
-              (setup.decodeBehavioralProfile forfeiture target) who event actor observation active =
-                PMF.pure (EventGraph.EventField.openAction _ publication)) := by
-  have relaxed : (bindingRevealGraph).RevealRelaxedOrdered :=
-    setup.informationGraph.relaxReveals.relaxBindings_revealRelaxedOrdered
-      (setup.informationGraph.relaxReveals_revealRelaxedOrdered
-        (toInformationGraph_barrierOrdered setup.program).revealRelaxedOrdered)
-  exact Vegas.Paper.intended_concurrent_forfeit (setup := setup) (parameter := parameter)
-    (utility := utility) (finite := finite) (wellFormed := wellFormed) (forfeit := forfeit)
-    bindingRevealDeps relaxed range intended target agrees ε equilibrium disclosing scheduler
-
-/-- info: 'Vegas.Paper.intended_bindingReveal_forfeit' depends on axioms:
+/-- info: 'Vegas.Paper.relaxed_graph_dependency_choice' depends on axioms:
 [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
-#print axioms Vegas.Paper.intended_bindingReveal_forfeit
+#print axioms Vegas.Paper.relaxed_graph_dependency_choice
 
-include finite wellFormed initialFinite in
-/-- Effective-opening source-prefix clients preserve the intended Nash error,
-actual full readout/payoff law and clean play under concurrent bindings and reveals. -/
-theorem Vegas.Paper.intended_concurrent_ledger
-    (deps : setup.dataflowGraph.Dependencies)
-    (relaxed : (serviceGraph setup deps).RevealRelaxedOrdered)
-    (range : ∀ high low who, utility high who - utility low who ≤ forfeit)
-    (intended : Profile setup.intendedModel.behavioralSignature)
-    (target : Profile (setup.informationModel forfeiture).behavioralSignature)
-    (agrees : (setup.intendedRestriction forfeiture).ExtendsProfile intended target) (ε : ℝ)
-    (equilibrium : IsεNash (setup.intendedModel.toBehavioralGameForm horizon)
-      (fun final => readoutPayoff setup base final.state) ε intended)
-    (duration : (serviceGraph setup deps).EventId → Nat)
-    (leaks : MessageNetwork.ObservationRule Player
-      (WitnessedPacket (serviceGraph setup deps)))
-    {ledgerHorizon turns : Nat}
-    {scheduler : (serviceApplication setup deps duration leaks).Scheduler}
-    {delay bound : (serviceGraph setup deps).EventId → Nat}
-    (contract : AsyncContract (serviceTimeouts setup deps duration) leaks
-      (serviceInitialDistribution setup deps) ledgerHorizon scheduler delay bound)
-    (timely : AsyncTimely (serviceTimeouts setup deps duration) delay bound) :
-    let app := serviceApplication setup deps duration leaks
-    let clients := turnPolicy (serviceTimeouts setup deps duration) leaks bound turns
-      (firstTurnTiming setup turns deps)
-      (effectiveOpening (compilePrescribedProfile setup.program deps
-        (setup.decodeBehavioralProfile forfeiture target)))
-    let native := app.roundsFrom (serviceInitialDistribution setup deps) scheduler clients
-      ledgerHorizon
-    IsεNash (serviceGame setup deps duration leaks scheduler ledgerHorizon)
-        (setup.graphForfeitConfigPayoff deps parameter utility forfeit) ε clients ∧
-      (∀ final ∈ native.support,
-        final.application.config.cut.Terminal ∧ final.application.config.defaulted = ∅ ∧
-          ∃ terminal, serviceRankedReadout setup deps duration leaks (app.finished final) =
-            some terminal ∧ NoFailedReveals setup terminal) ∧
-      native.map (fun final =>
-        (serviceRankedReadout setup deps duration leaks (app.finished final),
-          setup.graphForfeitConfigPayoff deps parameter utility forfeit
-            final.application.config)) =
-        (setup.intendedModel.runBehavioral intended horizon).map
-          (fun final => (setup.protocolReadout final.state,
-            readoutPayoff setup base final.state)) := by
-  obtain ⟨_, ⟨rfl, clean⟩, law, nash⟩ := native_compileIntendedExtension_implements
-    setup deps duration leaks scheduler bound contract relaxed wellFormed timely parameter utility
-    intended target agrees finite turns forfeit range ε equilibrium
-  simp only [nativeNashProblem, Setup.intendedReadoutPayoffLaw] at law nash
-  exact ⟨nash, clean, law⟩
+section ConcurrentGraph
 
-/-- info: 'Vegas.Paper.intended_concurrent_ledger' depends on axioms:
+variable (deps : setup.dataflowGraph.Dependencies)
+  (relaxed : (setup.dataflowGraph.withDependencies deps).RevealRelaxedOrdered)
+  (intended : Profile setup.intendedModel.behavioralSignature)
+  (target : Profile (setup.informationModel
+    (CommitmentInterface.forfeiture setup.program)).behavioralSignature)
+  (agrees : (setup.intendedRestriction
+    (CommitmentInterface.forfeiture setup.program)).ExtendsProfile intended target)
+  (disclosing : ∀ who, Disclosing setup.program
+    (setup.decodeBehavioralProfile (CommitmentInterface.forfeiture setup.program) target who))
+  (scheduler : (setup.dataflowGraph.withDependencies deps).PublicScheduler)
+
+local notation "clients" => compilePrescribedProfile setup.program deps
+  (setup.decodeBehavioralProfile (CommitmentInterface.forfeiture setup.program) target)
+local notation "graphGame" => EventGraph.gameForm (setup.dataflowGraph.withDependencies deps)
+  (setup.graphInputs deps) scheduler
+
+include finite wellFormed initialFinite relaxed agrees disclosing in
+/-- When failures are unprofitable, a profile is an approximate Nash equilibrium of the game
+exactly when its translation is one of the graph game, for every dependency choice and public
+scheduler and for the same payoffs. -/
+theorem Vegas.Paper.concurrent_graph_nash_iff
+    (bounded : ∀ who, ∃ bound, ∀ outcome, |utility outcome who| ≤ bound)
+    (unprofitable : setup.FailuresUnprofitable parameter utility) (ε : ℝ) :
+    IsεNash (setup.intendedModel.toBehavioralGameForm horizon)
+        (fun final => readoutPayoff setup base final.state) ε intended ↔
+      IsεNash graphGame (setup.graphTerminalPayoff deps parameter utility) ε clients :=
+  setup.compileIntendedExtension_isεNash_iff deps relaxed finite wellFormed parameter utility
+    intended target agrees disclosing scheduler bounded unprofitable ε
+
+/-- info: 'Vegas.Paper.concurrent_graph_nash_iff' depends on axioms:
 [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
-#print axioms Vegas.Paper.intended_concurrent_ledger
+#print axioms Vegas.Paper.concurrent_graph_nash_iff
 
-include finite wellFormed initialFinite in
-/-- Deferring effective-opening source-prefix clients keep the intended Nash error up to
-twice the payoff width times the deferral error, and the joint readout/payoff law within the
-deferral error in total variation. -/
-theorem Vegas.Paper.intended_concurrent_ledger_deferred
-    (deps : setup.dataflowGraph.Dependencies)
-    (relaxed : (serviceGraph setup deps).RevealRelaxedOrdered)
-    (range : ∀ high low who, utility high who - utility low who ≤ forfeit)
-    (intended : Profile setup.intendedModel.behavioralSignature)
-    (target : Profile (setup.informationModel forfeiture).behavioralSignature)
-    (agrees : (setup.intendedRestriction forfeiture).ExtendsProfile intended target) (ε : ℝ)
-    (equilibrium : IsεNash (setup.intendedModel.toBehavioralGameForm horizon)
-      (fun final => readoutPayoff setup base final.state) ε intended)
-    (duration : (serviceGraph setup deps).EventId → Nat)
-    (leaks : MessageNetwork.ObservationRule Player
-      (WitnessedPacket (serviceGraph setup deps)))
-    {ledgerHorizon turns : Nat}
-    (scheduler : (serviceApplication setup deps duration leaks).Scheduler)
-    (bound : (serviceGraph setup deps).EventId → Nat)
-    {delay : (serviceGraph setup deps).EventId → Nat}
-    (contract : AsyncContract (serviceTimeouts setup deps duration) leaks
-      (serviceInitialDistribution setup deps) ledgerHorizon scheduler delay bound)
-    (timely : AsyncTimely (serviceTimeouts setup deps duration) delay bound)
+include finite wellFormed initialFinite relaxed agrees disclosing in
+/-- An approximate Nash equilibrium of the graph game comes from one of the game, even when
+failures are profitable. -/
+theorem Vegas.Paper.nash_of_concurrent_graph (ε : ℝ)
+    (equilibrium : IsεNash graphGame (setup.graphTerminalPayoff deps parameter utility) ε clients) :
+    IsεNash (setup.intendedModel.toBehavioralGameForm horizon)
+      (fun final => readoutPayoff setup base final.state) ε intended :=
+  setup.isεNash_of_compileIntendedExtension deps relaxed finite wellFormed parameter utility
+    intended target agrees disclosing scheduler ε equilibrium
+
+/-- info: 'Vegas.Paper.nash_of_concurrent_graph' depends on axioms:
+[propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms Vegas.Paper.nash_of_concurrent_graph
+
+include wellFormed relaxed agrees disclosing in
+omit initialFinite in
+/-- The translation of every profile keeps its joint law of terminal configuration and payoffs,
+and on its plays no player defaults and no reveal fails. -/
+theorem Vegas.Paper.concurrent_graph_distribution :
+    (∀ outcome ∈ ((graphGame).play clients).support,
+      (setup.graphReadout deps outcome).defaulted = ∅ ∧
+        NoFailedReveals setup (setup.graphReadout deps outcome)) ∧
+      ((graphGame).play clients).map (fun outcome => (some (setup.graphReadout deps outcome),
+          setup.graphTerminalPayoff deps parameter utility outcome)) =
+        (setup.intendedModel.runBehavioral intended horizon).map
+          (fun final => (setup.protocolReadout final.state,
+            readoutPayoff setup base final.state)) :=
+  ⟨setup.compileIntendedExtension_clean deps relaxed wellFormed intended target agrees disclosing
+      scheduler,
+    setup.compileIntendedExtension_payoff_distribution deps relaxed wellFormed parameter utility
+      intended target agrees disclosing scheduler⟩
+
+/-- info: 'Vegas.Paper.concurrent_graph_distribution' depends on axioms:
+[propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms Vegas.Paper.concurrent_graph_distribution
+
+end ConcurrentGraph
+
+section ConcurrentLedger
+
+variable (deps : setup.dataflowGraph.Dependencies)
+  (relaxed : (serviceGraph setup deps).RevealRelaxedOrdered)
+  (intended : Profile setup.intendedModel.behavioralSignature)
+  (target : Profile (setup.informationModel
+    (CommitmentInterface.forfeiture setup.program)).behavioralSignature)
+  (agrees : (setup.intendedRestriction
+    (CommitmentInterface.forfeiture setup.program)).ExtendsProfile intended target)
+  (duration : (serviceGraph setup deps).EventId → Nat)
+  (leaks : MessageNetwork.ObservationRule Player
+    (WitnessedPacket (serviceGraph setup deps)))
+  {ledgerHorizon turns : Nat}
+  (scheduler : (serviceApplication setup deps duration leaks).Scheduler)
+  (bound : (serviceGraph setup deps).EventId → Nat)
+  {delay : (serviceGraph setup deps).EventId → Nat}
+  (contract : AsyncContract (serviceTimeouts setup deps duration) leaks
+    (serviceInitialDistribution setup deps) ledgerHorizon scheduler delay bound)
+  (timely : AsyncTimely (serviceTimeouts setup deps duration) delay bound)
+
+/-- Play of the concurrent ledger under given ledger strategies. -/
+abbrev Vegas.Paper.concurrentRun
+    (players : Player → (serviceApplication setup deps duration leaks).Policy) :=
+  (serviceApplication setup deps duration leaks).roundsFrom (serviceInitialDistribution setup deps)
+    scheduler players ledgerHorizon
+
+/-- The terminal configuration decoded from a play, with completions in program order. -/
+abbrev Vegas.Paper.concurrentReadout
+    (final : (serviceApplication setup deps duration leaks).Execution) :=
+  serviceRankedReadout setup deps duration leaks
+    ((serviceApplication setup deps duration leaks).finished final)
+
+/-- The prefix clients of a profile, deciding at the turns that `timing` selects. -/
+abbrev Vegas.Paper.concurrentClients (timing : TurnTiming setup turns deps) :=
+  turnPolicy (serviceTimeouts setup deps duration) leaks bound turns timing
+    (effectiveOpening (compilePrescribedProfile setup.program deps
+      (setup.decodeBehavioralProfile (CommitmentInterface.forfeiture setup.program) target)))
+
+local notation "firstTurn" => firstTurnTiming setup turns deps
+local notation "ledgerGame" => serviceGame setup deps duration leaks scheduler ledgerHorizon
+local notation "ledgerPayoff" => setup.graphConfigPayoff deps parameter utility
+
+include finite wellFormed initialFinite relaxed agrees contract timely in
+/-- When failures are unprofitable, a profile is an approximate Nash equilibrium of the game
+exactly when its prefix clients are one of the concurrent ledger game, against arbitrary ledger
+strategies and for the same payoffs. -/
+theorem Vegas.Paper.concurrent_ledger_nash_iff
+    (bounded : ∀ who, ∃ bound, ∀ outcome, |utility outcome who| ≤ bound)
+    (unprofitable : setup.FailuresUnprofitable parameter utility) (ε : ℝ) :
+    IsεNash (setup.intendedModel.toBehavioralGameForm horizon)
+        (fun final => readoutPayoff setup base final.state) ε intended ↔
+      IsεNash ledgerGame ledgerPayoff ε
+        (concurrentClients setup deps target duration leaks bound firstTurn) :=
+  native_compileIntendedExtension_isεNash_iff setup deps duration leaks scheduler bound contract
+    relaxed wellFormed timely parameter utility intended target agrees finite bounded unprofitable
+    turns ε
+
+/-- info: 'Vegas.Paper.concurrent_ledger_nash_iff' depends on axioms:
+[propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms Vegas.Paper.concurrent_ledger_nash_iff
+
+include finite wellFormed initialFinite relaxed agrees contract timely in
+/-- An approximate Nash equilibrium of prefix clients comes from one of the game, even when
+failures are profitable. -/
+theorem Vegas.Paper.nash_of_concurrent_ledger
+    (bounded : ∀ who, ∃ bound, ∀ outcome, |utility outcome who| ≤ bound) (ε : ℝ)
+    (equilibrium : IsεNash ledgerGame ledgerPayoff ε
+      (concurrentClients setup deps target duration leaks bound firstTurn)) :
+    IsεNash (setup.intendedModel.toBehavioralGameForm horizon)
+      (fun final => readoutPayoff setup base final.state) ε intended :=
+  isεNash_of_native_compileIntendedExtension setup deps duration leaks scheduler bound contract
+    relaxed wellFormed timely parameter utility intended target agrees finite bounded turns ε
+    equilibrium
+
+/-- info: 'Vegas.Paper.nash_of_concurrent_ledger' depends on axioms:
+[propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms Vegas.Paper.nash_of_concurrent_ledger
+
+include wellFormed relaxed agrees contract timely in
+omit initialFinite in
+/-- The prefix clients of every profile keep its joint law of terminal configuration and payoffs,
+and on their plays every event completes, no player defaults and no reveal fails. -/
+theorem Vegas.Paper.concurrent_ledger_distribution :
+    let run := concurrentRun setup deps duration leaks (ledgerHorizon := ledgerHorizon) scheduler
+      (concurrentClients setup deps target duration leaks bound firstTurn)
+    (∀ final ∈ run.support,
+      final.application.config.cut.Terminal ∧ final.application.config.defaulted = ∅ ∧
+        ∃ terminal, concurrentReadout setup deps duration leaks final = some terminal ∧
+          NoFailedReveals setup terminal) ∧
+      run.map (fun final =>
+        (concurrentReadout setup deps duration leaks final,
+          (ledgerPayoff) final.application.config)) =
+        (setup.intendedModel.runBehavioral intended horizon).map
+          (fun final => (setup.protocolReadout final.state,
+            readoutPayoff setup base final.state)) :=
+  native_compileIntendedExtension_payoff_distribution setup deps duration leaks scheduler bound
+    contract relaxed wellFormed timely parameter utility intended target agrees turns
+
+/-- info: 'Vegas.Paper.concurrent_ledger_distribution' depends on axioms:
+[propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms Vegas.Paper.concurrent_ledger_distribution
+
+include finite wellFormed initialFinite relaxed agrees contract timely in
+/-- Prefix clients that defer satisfy both directions up to twice the deferral times the width
+of the payoffs, and keep the joint law within the deferral in total variation. -/
+theorem Vegas.Paper.concurrent_ledger_deferred
+    (bounded : ∀ who, ∃ bound, ∀ outcome, |utility outcome who| ≤ bound)
+    (unprofitable : setup.FailuresUnprofitable parameter utility)
     (timing : TurnTiming setup turns deps) (low : Player → ℝ) (width : ℝ)
-    (bounded : ∀ who config,
-      setup.graphForfeitConfigPayoff deps parameter utility forfeit config who ∈
-        Set.Icc (low who) (low who + width)) :
-    let app := serviceApplication setup deps duration leaks
-    let clients := turnPolicy (serviceTimeouts setup deps duration) leaks bound turns timing
-      (effectiveOpening (compilePrescribedProfile setup.program deps
-        (setup.decodeBehavioralProfile forfeiture target)))
-    let pay := setup.graphForfeitConfigPayoff deps parameter utility forfeit
-    IsεNash (serviceGame setup deps duration leaks scheduler ledgerHorizon) pay
-        (ε + (timing.deferralError + timing.deferralError) * width) clients ∧
+    (within : ∀ who config,
+      (ledgerPayoff) config who ∈ Set.Icc (low who) (low who + width)) (ε : ℝ) :
+    let deferring := concurrentClients setup deps target duration leaks bound timing
+    let slack := (timing.deferralError + timing.deferralError) * width
+    let gameNash := IsεNash (setup.intendedModel.toBehavioralGameForm horizon)
+      (fun final => readoutPayoff setup base final.state)
+    (gameNash ε intended → IsεNash ledgerGame ledgerPayoff (ε + slack) deferring) ∧
+      (IsεNash ledgerGame ledgerPayoff ε deferring → gameNash (ε + slack) intended) ∧
       PMF.WithinTV timing.deferralError
-        ((app.roundsFrom (serviceInitialDistribution setup deps) scheduler clients
-          ledgerHorizon).map fun final => (serviceRankedReadout setup deps duration leaks
-            (app.finished final), pay final.application.config))
+        ((concurrentRun setup deps duration leaks (ledgerHorizon := ledgerHorizon) scheduler
+          deferring).map fun final =>
+          (concurrentReadout setup deps duration leaks final,
+            (ledgerPayoff) final.application.config))
         ((setup.intendedModel.runBehavioral intended horizon).map
           fun final => (setup.protocolReadout final.state,
             readoutPayoff setup base final.state)) := by
-  obtain ⟨_, rfl, law, nash⟩ := native_compileIntendedExtension_approximates
-    setup deps duration leaks scheduler bound contract relaxed wellFormed timely parameter utility
-    intended target agrees timing finite low width forfeit range bounded ε equilibrium
-  simp only [nativeNashProblem, Setup.intendedReadoutPayoffLaw] at law nash
-  exact ⟨nash, law⟩
+  have both := native_compileIntendedExtension_isεNash_approximate setup deps duration leaks
+    scheduler bound contract relaxed wellFormed timely parameter utility intended target agrees
+    timing finite bounded low width within unprofitable ε
+  exact ⟨both.1, both.2, native_compileIntendedExtension_payoff_withinTV setup deps duration leaks
+    scheduler bound contract relaxed wellFormed timely parameter utility intended target agrees
+    timing⟩
 
-/-- info: 'Vegas.Paper.intended_concurrent_ledger_deferred' depends on axioms:
+/-- info: 'Vegas.Paper.concurrent_ledger_deferred' depends on axioms:
 [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
-#print axioms Vegas.Paper.intended_concurrent_ledger_deferred
+#print axioms Vegas.Paper.concurrent_ledger_deferred
 
-include finite wellFormed initialFinite in
-/-- Effective-opening source-prefix clients preserve the intended Nash error,
-actual full readout/payoff law and clean play under concurrent bindings and reveals. -/
-theorem Vegas.Paper.intended_bindingReveal_ledger
-    (range : ∀ high low who, utility high who - utility low who ≤ forfeit)
-    (intended : Profile setup.intendedModel.behavioralSignature)
-    (target : Profile (setup.informationModel forfeiture).behavioralSignature)
-    (agrees : (setup.intendedRestriction forfeiture).ExtendsProfile intended target) (ε : ℝ)
-    (equilibrium : IsεNash (setup.intendedModel.toBehavioralGameForm horizon)
-      (fun final => readoutPayoff setup base final.state) ε intended)
-    (duration : (serviceGraph setup bindingRevealDeps).EventId → Nat)
-    (leaks : MessageNetwork.ObservationRule Player
-      (WitnessedPacket (serviceGraph setup bindingRevealDeps)))
-    {ledgerHorizon turns : Nat}
-    {scheduler : (serviceApplication setup bindingRevealDeps duration leaks).Scheduler}
-    {delay bound : (serviceGraph setup bindingRevealDeps).EventId → Nat}
-    (contract : AsyncContract (serviceTimeouts setup bindingRevealDeps duration) leaks
-      (serviceInitialDistribution setup bindingRevealDeps) ledgerHorizon scheduler delay bound)
-    (timely : AsyncTimely (serviceTimeouts setup bindingRevealDeps duration) delay bound) :
-    let app := serviceApplication setup bindingRevealDeps duration leaks
-    let clients := turnPolicy (serviceTimeouts setup bindingRevealDeps duration) leaks bound turns
-      (firstTurnTiming setup turns bindingRevealDeps)
-      (effectiveOpening (compilePrescribedProfile setup.program bindingRevealDeps
-        (setup.decodeBehavioralProfile forfeiture target)))
-    let native := app.roundsFrom (serviceInitialDistribution setup bindingRevealDeps)
-      scheduler clients ledgerHorizon
-    IsεNash (serviceGame setup bindingRevealDeps duration leaks scheduler ledgerHorizon)
-        (setup.graphForfeitConfigPayoff bindingRevealDeps parameter utility forfeit) ε clients ∧
-      (∀ final ∈ native.support,
-        final.application.config.cut.Terminal ∧ final.application.config.defaulted = ∅ ∧
-          ∃ terminal, serviceRankedReadout setup bindingRevealDeps duration leaks
-              (app.finished final) =
-            some terminal ∧ NoFailedReveals setup terminal) ∧
-      native.map (fun final =>
-        (serviceRankedReadout setup bindingRevealDeps duration leaks (app.finished final),
-          setup.graphForfeitConfigPayoff bindingRevealDeps parameter utility forfeit
-            final.application.config)) =
-        (setup.intendedModel.runBehavioral intended horizon).map
-          (fun final => (setup.protocolReadout final.state,
-            readoutPayoff setup base final.state)) := by
-  have relaxed : (serviceGraph setup bindingRevealDeps).RevealRelaxedOrdered :=
-    setup.informationGraph.relaxReveals.relaxBindings_revealRelaxedOrdered
-      (setup.informationGraph.relaxReveals_revealRelaxedOrdered
-        (toInformationGraph_barrierOrdered setup.program).revealRelaxedOrdered)
-  exact Vegas.Paper.intended_concurrent_ledger (setup := setup) (parameter := parameter)
-    (utility := utility) (finite := finite) (wellFormed := wellFormed) (forfeit := forfeit)
-    (turns := turns) bindingRevealDeps relaxed range intended target agrees ε equilibrium
-    duration leaks contract timely
-
-/-- info: 'Vegas.Paper.intended_bindingReveal_ledger' depends on axioms:
-[propext, Classical.choice, Quot.sound] -/
-#guard_msgs (whitespace := lax) in
-#print axioms Vegas.Paper.intended_bindingReveal_ledger
+end ConcurrentLedger
 
 omit [Finite Player] initialFinite in
 /-- Every intended profile has an extension that opens at every reveal. -/
@@ -1299,60 +1296,120 @@ theorem Vegas.Paper.payment_firstTurnClientProfile_settlement_distribution_eq
 include nonnegative
 
 section Intended
-variable (wellFormed : service.setup.WellFormed) (forfeit : ℝ)
-  (range : service.setup.TerminalPayoffSpread
-    (CommitmentInterface.values service.setup.program) parameter utility forfeit)
-  (low : Player → ℝ) (spread : ℝ)
-  (within : service.SettlementRange parameter
-    (forfeitUtility service.setup.program forfeit utility) sample deposit low (fun _ => spread))
+variable (wellFormed : service.setup.WellFormed)
+  (unprofitable : service.setup.DefaultsUnprofitable admission parameter utility)
   (intended : Profile service.setup.intendedModel.behavioralSignature)
-  (source : Profile (service.sourceModel
-    (CommitmentInterface.values service.setup.program)).behavioralSignature)
-  (agrees : (service.setup.intendedRestriction
-    (CommitmentInterface.values service.setup.program)).ExtendsProfile intended source)
-  (ε : ℝ) (equilibrium : intendedNash service parameter utility ε intended)
+  (source : Profile (service.sourceModel admission).behavioralSignature)
+  (agrees : (service.setup.intendedRestriction admission).ExtendsProfile intended source)
 
-include authentic nonnegative wellFormed range within agrees equilibrium
+include agrees
 
-/-- Intended Nash equilibria compile with explicit deferral error and joint-law error. -/
-theorem Vegas.Paper.intended_rawClientProfile_isεNash
-    {turns : Nat} (timing : TurnTiming service.setup turns service.setup.informationDependencies) :
-    let clients := service.clientProfile (CommitmentInterface.values service.setup.program)
-      service.rawMenu timing source
-    let forfeited := forfeitUtility service.setup.program forfeit utility
-    ledgerNash service parameter forfeited sample deposit
-      (ε + 2 * timing.deferralError * spread) clients ∧
+include wellFormed unprofitable in
+omit authentic nonnegative in
+/-- When defaults are unprofitable, a profile is an approximate Nash equilibrium of the game
+exactly when its clients are one of the ledger game with no deposits and no audit, against
+arbitrary ledger strategies and for the same payoffs. -/
+theorem Vegas.Paper.unaudited_ledger_nash_iff (turns : Nat) (ε : ℝ) :
+    IsεNash service.physicalGame
+        (serviceBaseUtility service.setup service.setup.informationDependencies service.duration
+          service.leaks
+          (fun terminal => utility (service.setup.parameterOutcome parameter terminal)))
+        ε (service.physicalClients admission turns source) ↔
+      intendedNash service parameter utility ε intended :=
+  service.intended_unaudited_physicalClients_isεNash_iff admission wellFormed parameter utility
+    unprofitable intended source agrees turns ε
+
+/-- info: 'Vegas.Paper.unaudited_ledger_nash_iff' depends on axioms:
+[propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms Vegas.Paper.unaudited_ledger_nash_iff
+
+include wellFormed unprofitable in
+/-- The same equivalence for settled payoffs, under an authentic audit and nonnegative deposits. -/
+theorem Vegas.Paper.audited_ledger_nash_iff (turns : Nat) (ε : ℝ) :
+    IsεNash service.physicalGame (ledgerUtility service parameter utility sample deposit) ε
+        (service.physicalClients admission turns source) ↔
+      intendedNash service parameter utility ε intended :=
+  service.intended_physicalClients_isεNash_iff admission wellFormed parameter utility unprofitable
+    sample authentic deposit nonnegative intended source agrees turns ε
+
+/-- info: 'Vegas.Paper.audited_ledger_nash_iff' depends on axioms:
+[propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms Vegas.Paper.audited_ledger_nash_iff
+
+include wellFormed unprofitable in
+/-- The same equivalence when every ledger strategy is confined to the raw menu. -/
+theorem Vegas.Paper.raw_menu_nash_iff (turns : Nat) (ε : ℝ) :
+    ledgerNash service parameter utility sample deposit ε
+        (service.clientProfile admission service.rawMenu
+          (firstTurnTiming service.setup turns service.setup.informationDependencies) source) ↔
+      intendedNash service parameter utility ε intended :=
+  service.intended_firstTurnClientProfile_isεNash_iff admission wellFormed parameter utility
+    unprofitable sample authentic deposit nonnegative intended source agrees turns ε
+
+/-- info: 'Vegas.Paper.raw_menu_nash_iff' depends on axioms:
+[propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms Vegas.Paper.raw_menu_nash_iff
+
+/-- An approximate Nash equilibrium of clients comes from one of the game, even when failures
+are profitable. -/
+theorem Vegas.Paper.nash_of_ledger_clients (turns : Nat) (ε : ℝ)
+    (equilibrium : IsεNash service.physicalGame
+      (ledgerUtility service parameter utility sample deposit) ε
+      (service.physicalClients admission turns source)) :
+    intendedNash service parameter utility ε intended :=
+  service.intended_isεNash_of_physicalClients admission parameter utility sample authentic deposit
+    nonnegative intended source agrees turns ε equilibrium
+
+/-- info: 'Vegas.Paper.nash_of_ledger_clients' depends on axioms:
+[propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms Vegas.Paper.nash_of_ledger_clients
+
+omit nonnegative in
+/-- The clients of every profile keep its joint law of readout and settled payoffs. -/
+theorem Vegas.Paper.ledger_clients_distribution (turns : Nat) :
+    ledgerJointDistribution service parameter utility sample deposit
+        (service.clientProfile admission service.rawMenu
+          (firstTurnTiming service.setup turns service.setup.informationDependencies) source) =
+      intendedJointDistribution service parameter utility intended :=
+  service.intended_firstTurnClientProfile_distribution admission parameter utility sample authentic
+    deposit intended source agrees turns
+
+/-- info: 'Vegas.Paper.ledger_clients_distribution' depends on axioms:
+[propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms Vegas.Paper.ledger_clients_distribution
+
+include wellFormed unprofitable in
+/-- Clients that defer satisfy both directions up to twice the deferral times the width of the
+settled payoffs, and keep the joint law within the deferral in total variation. -/
+theorem Vegas.Paper.deferring_ledger_nash {turns : Nat}
+    (timing : TurnTiming service.setup turns service.setup.informationDependencies)
+    (low : Player → ℝ) (width : ℝ)
+    (within : service.SettlementRange parameter utility sample deposit low (fun _ => width))
+    (ε : ℝ) :
+    let clients := service.clientProfile admission service.rawMenu timing source
+    let slack := 2 * timing.deferralError * width
+    (intendedNash service parameter utility ε intended →
+        ledgerNash service parameter utility sample deposit (ε + slack) clients) ∧
+      (ledgerNash service parameter utility sample deposit ε clients →
+        intendedNash service parameter utility (ε + slack) intended) ∧
       PMF.WithinTV timing.deferralError
-        (ledgerJointDistribution service parameter forfeited sample deposit clients)
+        (ledgerJointDistribution service parameter utility sample deposit clients)
         (intendedJointDistribution service parameter utility intended) := by
-  exact service.intended_rawClientProfile_isεNash wellFormed parameter utility forfeit
-    range sample authentic deposit nonnegative timing low spread within intended source agrees
-    ε equilibrium
+  have both := service.intended_rawClientProfile_isεNash_approximate admission wellFormed parameter
+    utility unprofitable sample authentic deposit nonnegative intended source agrees timing low
+    width within ε
+  exact ⟨both.1, both.2, service.intended_rawClientProfile_withinTV admission parameter utility
+    sample authentic deposit intended source agrees timing⟩
 
-/-- info: 'Vegas.Paper.intended_rawClientProfile_isεNash' depends on axioms:
+/-- info: 'Vegas.Paper.deferring_ledger_nash' depends on axioms:
 [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
-#print axioms Vegas.Paper.intended_rawClientProfile_isεNash
-
-omit within
-
-/-- First-opportunity clients retain the intended Nash error and exact joint payoff law. -/
-theorem Vegas.Paper.intended_firstTurnClientProfile_isεNash (turns : Nat) :
-    let clients := service.clientProfile (CommitmentInterface.values service.setup.program)
-      service.rawMenu (firstTurnTiming service.setup turns service.setup.informationDependencies)
-        source
-    let forfeited := forfeitUtility service.setup.program forfeit utility
-    ledgerNash service parameter forfeited sample deposit ε clients ∧
-      ledgerJointDistribution service parameter forfeited sample deposit clients =
-        intendedJointDistribution service parameter utility intended := by
-  exact service.intended_firstTurnClientProfile_isεNash wellFormed parameter utility
-    forfeit range sample authentic deposit nonnegative turns intended source
-    agrees ε equilibrium
-
-/-- info: 'Vegas.Paper.intended_firstTurnClientProfile_isεNash' depends on axioms:
-[propext, Classical.choice, Quot.sound] -/
-#guard_msgs (whitespace := lax) in
-#print axioms Vegas.Paper.intended_firstTurnClientProfile_isεNash
+#print axioms Vegas.Paper.deferring_ledger_nash
 
 end Intended
 end Asynchronous
@@ -2040,10 +2097,20 @@ theorem Vegas.Paper.oddsEvens_concurrent_geometry :
 #guard_msgs (whitespace := lax) in
 #print axioms Vegas.Paper.oddsEvens_concurrent_geometry
 
+/-- The declared payouts of Odds-Evens make failures unprofitable. -/
+theorem Vegas.Paper.oddsEvens_failures_unprofitable :
+    setup.FailuresUnprofitable (fun _ => ()) sourceUtility :=
+  failures_unprofitable
+
+/-- info: 'Vegas.Paper.oddsEvens_failures_unprofitable' depends on axioms:
+[propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms Vegas.Paper.oddsEvens_failures_unprofitable
+
 /-- Every public scheduler preserves the fair graph equilibrium and its full joint law. -/
 theorem Vegas.Paper.oddsEvens_concurrent_graph (scheduler : graph.PublicScheduler) :
     IsεNash (graph.gameForm (setup.graphInputs dependencies) scheduler)
-      (setup.graphForfeitPayoff dependencies (fun _ => ()) sourceUtility 200) 0 graphClients ∧
+      (setup.graphTerminalPayoff dependencies (fun _ => ()) sourceUtility) 0 graphClients ∧
     (∀ outcome ∈ ((graph.gameForm (setup.graphInputs dependencies) scheduler).play
         graphClients).support,
       (setup.graphReadout dependencies outcome).defaulted = ∅ ∧
@@ -2051,10 +2118,10 @@ theorem Vegas.Paper.oddsEvens_concurrent_graph (scheduler : graph.PublicSchedule
           (publicOutcome program (setup.graphReadout dependencies outcome)) = 0) ∧
     (((graph.gameForm (setup.graphInputs dependencies) scheduler).play graphClients).map
       (fun outcome => (some (setup.graphReadout dependencies outcome),
-        setup.graphForfeitPayoff dependencies (fun _ => ()) sourceUtility 200 outcome))) =
+        setup.graphTerminalPayoff dependencies (fun _ => ()) sourceUtility outcome))) =
       uniformJointDistribution ∧
     ∀ who, expect ((graph.gameForm (setup.graphInputs dependencies) scheduler).play graphClients)
-      (fun outcome => setup.graphForfeitPayoff dependencies (fun _ => ()) sourceUtility 200
+      (fun outcome => setup.graphTerminalPayoff dependencies (fun _ => ()) sourceUtility
         outcome who) = 100 :=
   graph_equilibrium scheduler
 
@@ -2069,7 +2136,7 @@ theorem Vegas.Paper.oddsEvens_concurrent_ledger :
     let native := app.roundsFrom (serviceInitialDistribution setup dependencies) serviceScheduler
       clients serviceHorizon
     IsεNash (serviceGame setup dependencies serviceDuration leaks serviceScheduler serviceHorizon)
-      (setup.graphForfeitConfigPayoff dependencies (fun _ => ()) sourceUtility 200) 0 clients ∧
+      (setup.graphConfigPayoff dependencies (fun _ => ()) sourceUtility) 0 clients ∧
     (∀ final ∈ native.support,
       final.application.config.cut.Terminal ∧ final.application.config.defaulted = ∅ ∧
         ∃ terminal,
@@ -2078,10 +2145,10 @@ theorem Vegas.Paper.oddsEvens_concurrent_ledger :
               failedReveals program who (publicOutcome program terminal) = 0) ∧
     native.map (fun final =>
       (serviceRankedReadout setup dependencies serviceDuration leaks (app.finished final),
-        setup.graphForfeitConfigPayoff dependencies (fun _ => ()) sourceUtility 200
+        setup.graphConfigPayoff dependencies (fun _ => ()) sourceUtility
           final.application.config)) = uniformJointDistribution ∧
-    ∀ who, expect native (fun final => setup.graphForfeitConfigPayoff dependencies (fun _ => ())
-      sourceUtility 200 final.application.config who) = 100 :=
+    ∀ who, expect native (fun final => setup.graphConfigPayoff dependencies (fun _ => ())
+      sourceUtility final.application.config who) = 100 :=
   native_equilibrium
 
 /-- info: 'Vegas.Paper.oddsEvens_concurrent_ledger' depends on axioms:
@@ -2305,6 +2372,7 @@ theorem Vegas.Paper.collection_probability
 [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms Vegas.Paper.collection_probability
+
 end FairLedger
 
 section UnauditedOddsEvens
@@ -2438,6 +2506,7 @@ theorem Vegas.Paper.uniformJointDistribution_expected_payoff
 [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms Vegas.Paper.uniformJointDistribution_expected_payoff
+
 end FairSource
 
 section PrivateValueAuction
@@ -2711,6 +2780,7 @@ theorem Vegas.Paper.translated_truthful_not_dominant
 [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms Vegas.Paper.translated_truthful_not_dominant
+
 end AuctionObstruction
 
 section DeferralObstruction
@@ -2821,6 +2891,7 @@ theorem Vegas.Paper.lateLeak_sample_result_totalVariation_lower_bound
 [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms Vegas.Paper.lateLeak_sample_result_totalVariation_lower_bound
+
 /-- Both strict separation inequalities still hold when a dropped opening costs nothing. -/
 theorem Vegas.Paper.zero_drop_deferral :
     (⟨2, 6, 0, ⟨99 / 100, by norm_num⟩⟩ : LateLeakParameters).DeferralPays := by

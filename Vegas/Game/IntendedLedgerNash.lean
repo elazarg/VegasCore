@@ -96,6 +96,20 @@ theorem intended_unaudited_physicalClients_isεNash_iff (turns : Nat) (ε : ℝ)
     (service.intended_iff_source admission wellFormed parameter utility unprofitable intended
       source agrees ε).symm
 
+include authentic nonnegative agrees in
+/-- A Nash error of the first-turn clients is one of the intended profile. Defaults may be
+profitable. -/
+theorem intended_isεNash_of_physicalClients (turns : Nat) (ε : ℝ)
+    (equilibrium : IsεNash service.physicalGame payoff ε
+      (service.physicalClients admission turns source)) :
+    service.IntendedNash parameter utility intended ε :=
+  have : service.setup.FiniteInitialSupport := service.initialFinite
+  service.setup.isεNash_of_intended_extension admission
+    (sourceService_finiteBindingTypes service.setup service.bounds service.values)
+    parameter utility intended source agrees ε
+    ((service.isεNash_physicalClients_iff admission parameter utility sample authentic deposit
+      nonnegative turns ε source).mp equilibrium)
+
 include wellFormed unprofitable authentic nonnegative agrees in
 /-- Deferring clients have the intended Nash error, in both directions, up to twice the
 deferral error times the width of the settled payoffs. -/
@@ -119,6 +133,63 @@ theorem intended_rawClientProfile_isεNash_approximate {turns : Nat}
   exact ⟨fun equilibrium => native.1 ((same ε).mp equilibrium),
     fun equilibrium => (same _).mpr (native.2 equilibrium)⟩
 
+include agrees in
+omit [Fintype Player] in
+private theorem source_law_eq_intended [Finite Player] :
+    (service.setup.run (service.setup.decodeBehavioralProfile admission source)).map
+        (fun config => (some (config.state, config.defaults),
+          utility (service.setup.parameterOutcome parameter config))) =
+      (service.setup.intendedModel.runBehavioral intended fuel).map
+        (fun final => ((service.setup.protocolReadout final.state).map
+            (fun config => (config.state, config.defaults)),
+          fun who => (service.setup.protocolReadout final.state).elim 0
+            (fun state => utility (service.setup.parameterOutcome parameter state) who))) := by
+  let observe := fun output : Option (Config Player L service.setup.program.terminalCtx) =>
+    (output.map (fun config => (config.state, config.defaults)), fun who => output.elim 0
+      (fun config => utility (service.setup.parameterOutcome parameter config) who))
+  have decoded : ((service.sourceModel admission).runBehavioral source fuel).map
+        (fun h => service.setup.protocolReadout h.state) =
+      (service.setup.run (service.setup.decodeBehavioralProfile admission source)).map some :=
+    service.setup.runBehavioralFrom_readout admission source fuel
+      (service.setup.executionProtocol admission).initHistory (Nat.le_refl _)
+  have projected := congrArg (PMF.map fun outcome =>
+    (outcome.1.map (fun config => (config.state, config.defaults)), outcome.2))
+      (service.setup.intended_extension_distribution admission parameter utility intended source
+        agrees)
+  simpa only [observe, PMF.map_comp, Function.comp_def, Option.map_some, Option.elim_some]
+    using (congrArg (PMF.map observe) decoded).symm.trans (by
+      simpa only [observe, PMF.map_comp, Function.comp_def] using projected)
+
+include authentic agrees in
+omit [Fintype Player] in
+/-- Deferring clients keep the intended joint law of typed cells, public defaults and settled
+payoffs within the deferral error. No equilibrium or payoff condition is needed. -/
+theorem intended_rawClientProfile_withinTV [Fintype Player] {turns : Nat}
+    (timing : TurnTiming service.setup turns service.setup.informationDependencies) :
+    PMF.WithinTV timing.deferralError
+      ((service.run service.rawMenu (service.clientProfile admission service.rawMenu timing
+        source)).bind
+        (fun final => (TerminalAudit.settlement base auditView audit deposit final.state).map
+          fun payoffs =>
+            ((serviceSourceReadout service.setup service.setup.informationDependencies
+              service.duration service.leaks final.state).map
+                (fun config => (config.state, config.defaults)), payoffs)))
+      ((service.setup.intendedModel.runBehavioral intended fuel).map
+        (fun final => ((service.setup.protocolReadout final.state).map
+            (fun config => (config.state, config.defaults)),
+          fun who => (service.setup.protocolReadout final.state).elim 0
+            (fun state => utility (service.setup.parameterOutcome parameter state) who)))) := by
+  rw [← service.source_law_eq_intended admission parameter utility intended source agrees]
+  exact sourceServiceClients_clientPolicy_settlement_distributionError
+    (fun event => (service.setup.dataflowGraph.sequentialize_solitary event).ownerSolitary)
+    service.contract timing (service.setup.decodeBehavioralProfile admission source)
+    (firstTurn_readout_distribution service.setup service.leaks service.contract service.timely
+      turns _ (fun _ => BehavioralPolicy.normalizeDisclosures_authentic _ _))
+    service.rawMenu (service.rawMenu_admits admission timing source)
+    sample authentic (fun result => utility
+      (parameter (initialState service.setup.program result.1),
+        ⟨sourcePublicEnv result.1, result.2⟩)) deposit
+
 include authentic agrees in
 omit [Fintype Player] in
 /-- First-turn clients keep the intended joint law of typed cells, public defaults and
@@ -136,22 +207,10 @@ theorem intended_firstTurnClientProfile_distribution [Fintype Player] (turns : N
             (fun config => (config.state, config.defaults)),
           fun who => (service.setup.protocolReadout final.state).elim 0
             (fun state => utility (service.setup.parameterOutcome parameter state) who))) := by
-  rw [service.firstTurnClientProfile_settlement_distribution admission parameter utility
-    sample authentic deposit turns source]
-  let observe := fun output : Option (Config Player L service.setup.program.terminalCtx) =>
-    (output.map (fun config => (config.state, config.defaults)), fun who => output.elim 0
-      (fun config => utility (service.setup.parameterOutcome parameter config) who))
-  have decoded : ((service.sourceModel admission).runBehavioral source fuel).map
-        (fun h => service.setup.protocolReadout h.state) =
-      (service.setup.run (service.setup.decodeBehavioralProfile admission source)).map some :=
-    service.setup.runBehavioralFrom_readout admission source fuel
-      (service.setup.executionProtocol admission).initHistory (Nat.le_refl _)
-  have projected := congrArg (PMF.map fun outcome =>
-    (outcome.1.map (fun config => (config.state, config.defaults)), outcome.2))
-      (service.setup.intended_extension_distribution admission parameter utility intended source
-        agrees)
-  simpa only [observe, PMF.map_comp, Function.comp_def, Option.map_some, Option.elim_some]
-    using (congrArg (PMF.map observe) decoded).symm.trans (by
-      simpa only [observe, PMF.map_comp, Function.comp_def] using projected)
+  have close := service.intended_rawClientProfile_withinTV admission parameter utility sample
+    authentic deposit intended source agrees
+    (firstTurnTiming service.setup turns service.setup.informationDependencies)
+  rw [firstTurnTiming_deferralError] at close
+  exact close.eq_of_zero
 
 end Vegas.AsyncServiceSpec
