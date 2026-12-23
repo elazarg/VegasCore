@@ -53,6 +53,20 @@ theorem isεNash_iff_expect_le_of_finite [Finite form.sig.Outcome]
           expect (form.play profile) (utility · who) + ε :=
   isεNash_iff_expect_le_of_integrable utility fun _ _ => payoffIntegrable_of_finite _ _
 
+/-- Payoffs whose expectations differ by a constant under every profile have the same Nash
+errors. -/
+theorem isεNash_iff_of_expect_sub {net utility : form.sig.Outcome → ι → ℝ} (value : ι → ℝ)
+    (netIntegrable : ∀ strategies who, UtilityIntegrable net who (form.play strategies))
+    (integrable : ∀ strategies who, UtilityIntegrable utility who (form.play strategies))
+    (shift : ∀ strategies who, expect (form.play strategies) (net · who) =
+      expect (form.play strategies) (utility · who) - value who) :
+    IsεNash form net ε profile ↔ IsεNash form utility ε profile := by
+  rw [isεNash_iff_expect_le_of_integrable net netIntegrable,
+    isεNash_iff_expect_le_of_integrable utility integrable]
+  refine forall_congr' fun who => forall_congr' fun replacement => ?_
+  rw [shift, shift]
+  constructor <;> intro bound <;> linarith
+
 /-- A whole source replacement can bound the gain of each target
 replacement. The games may have different strategies, outcomes, utilities
 and prescribed values. A uniform comparison error adds to the Nash error. -/

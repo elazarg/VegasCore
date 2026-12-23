@@ -130,13 +130,13 @@ private def readoutUtility {Parameter : Type} (parameter : State L setup.context
     (fun terminal => utility (setup.parameterOutcome parameter terminal) who)
 
 /-- A value fixed by the initial draw, zero before play completes. -/
-private def drawValue (value : State L setup.context → Player → ℝ) (state : setup.ProtocolState)
+def drawValue (value : State L setup.context → Player → ℝ) (state : setup.ProtocolState)
     (who : Player) : ℝ :=
   (setup.protocolReadout state).elim 0
     (fun terminal => value (initialState setup.program terminal.state) who)
 
 /-- The initial draw keeps its law under every source profile. -/
-private theorem expect_drawValue [Finite Player] (admission : CommitmentInterface setup.program)
+theorem expect_drawValue [Finite Player] (admission : CommitmentInterface setup.program)
     (value : State L setup.context → Player → ℝ) (who : Player)
     (profile : Profile (setup.informationModel admission).behavioralSignature) :
     expect ((setup.informationModel admission).runBehavioral profile
@@ -171,6 +171,21 @@ private theorem expect_drawValue [Finite Player] (admission : CommitmentInterfac
         rw [readout, expect_map, expect_map]
         rfl
     _ = _ := by rw [drawn]
+
+/-- The initial draw keeps its law under every intended profile. -/
+theorem expect_intended_drawValue [Finite Player]
+    (value : State L setup.context → Player → ℝ) (who : Player)
+    (profile : Profile setup.intendedModel.behavioralSignature) :
+    expect (setup.intendedModel.runBehavioral profile (instructionCount setup.program + 1))
+      (fun final => setup.drawValue value final.state who) =
+      expect setup.initialDistribution (value · who) := by
+  let admission := CommitmentInterface.forfeiture setup.program
+  have law := (setup.intendedRestriction admission).initialized_law profile _
+    (setup.intendedSourceProfile_extends admission profile) (instructionCount setup.program + 1)
+  have drawn := setup.expect_drawValue admission value who
+    (setup.intendedSourceProfile admission profile)
+  rw [← law, expect_map] at drawn
+  exact drawn
 
 /-- **Nash correspondence for unprofitable defaults.** In a well-formed setup whose
 defaults are unprofitable, an intended profile is an `ε`-Nash equilibrium exactly when
@@ -248,47 +263,16 @@ theorem intended_isεNash_iff_of_defaultsUnprofitable [Finite Player]
     choose value above below using separated
     let net := fun (state : setup.ProtocolState) (who : Player) =>
       setup.readoutUtility parameter utility state who - setup.drawValue value state who
-    let draws := fun who => expect setup.initialDistribution (value · who)
-    have targetNet (profile : Profile (setup.informationModel admission).behavioralSignature)
-        (who : Player) :
-        expect ((setup.informationModel admission).runBehavioral profile
-            (instructionCount setup.program + 1)) (fun final => net final.state who) =
-          expect ((setup.informationModel admission).runBehavioral profile
-            (instructionCount setup.program + 1))
-              (fun final => setup.readoutUtility parameter utility final.state who) -
-            draws who := by
-      change _ = _ - expect setup.initialDistribution (value · who)
-      rw [← setup.expect_drawValue admission value who profile]
-      exact expect_sub (payoffIntegrable_of_finite _ _) (payoffIntegrable_of_finite _ _)
-    have intendedNet (profile : Profile setup.intendedModel.behavioralSignature)
-        (who : Player) :
-        expect (setup.intendedModel.runBehavioral profile
-            (instructionCount setup.program + 1)) (fun final => net final.state who) =
-          expect (setup.intendedModel.runBehavioral profile
-            (instructionCount setup.program + 1))
-              (fun final => setup.readoutUtility parameter utility final.state who) -
-            draws who := by
-      have law := (setup.intendedRestriction admission).initialized_law profile _
-        (setup.intendedSourceProfile_extends admission profile) (instructionCount setup.program + 1)
-      have moved := targetNet (setup.intendedSourceProfile admission profile) who
-      rw [← law, expect_map, expect_map] at moved
-      exact moved
     have netIntended : IsεNash (setup.intendedModel.toBehavioralGameForm
         (instructionCount setup.program + 1)) (fun final who => net final.state who) ε
           intended := by
-      rw [isεNash_iff_expect_le_of_finite] at equilibrium ⊢
-      intro who replacement
-      have bound := equilibrium who replacement
-      have left := intendedNet (Profile.update intended who replacement) who
-      have right := intendedNet intended who
-      change expect (setup.intendedModel.runBehavioral _ _) _ ≤
-        expect (setup.intendedModel.runBehavioral _ _) _ + ε
-      rw [left, right]
-      change expect (setup.intendedModel.runBehavioral _ _)
-          (fun final => setup.readoutUtility parameter utility final.state who) ≤
-        expect (setup.intendedModel.runBehavioral _ _)
-          (fun final => setup.readoutUtility parameter utility final.state who) + ε at bound
-      linarith only [bound]
+      refine (isεNash_iff_of_expect_sub
+        (fun who => expect setup.initialDistribution (value · who))
+        (fun _ _ => payoffIntegrable_of_finite _ _) (fun _ _ => payoffIntegrable_of_finite _ _)
+        ?_).mpr equilibrium
+      intro profile who
+      rw [← setup.expect_intended_drawValue value who profile]
+      exact expect_sub (payoffIntegrable_of_finite _ _) (payoffIntegrable_of_finite _ _)
     have netTarget : IsεNash ((setup.informationModel admission).toBehavioralGameForm
         (instructionCount setup.program + 1)) (fun final who => net final.state who) ε target := by
       apply (setup.intendedRestriction admission).isεNash_extends_of_debt
@@ -328,19 +312,13 @@ theorem intended_isεNash_iff_of_defaultsUnprofitable [Finite Player]
           simp only [net, readoutUtility, drawValue, failedRead, Option.elim_some]
           exact sub_nonpos.mpr (above _ who indebted failed failedRead rfl defaulted
             (ProtocolState.failedReveals_pos_of_owesFailure who setup.program state owing read))
-    rw [isεNash_iff_expect_le_of_finite] at netTarget ⊢
-    intro who replacement
-    have bound := netTarget who replacement
-    have left := targetNet (Profile.update target who replacement) who
-    have right := targetNet target who
-    change expect ((setup.informationModel admission).runBehavioral _ _) _ ≤
-      expect ((setup.informationModel admission).runBehavioral _ _) _ + ε at bound
-    rw [left, right] at bound
-    change expect ((setup.informationModel admission).runBehavioral _ _)
-        (fun final => setup.readoutUtility parameter utility final.state who) ≤
-      expect ((setup.informationModel admission).runBehavioral _ _)
-        (fun final => setup.readoutUtility parameter utility final.state who) + ε
-    linarith only [bound]
+    refine (isεNash_iff_of_expect_sub
+      (fun who => expect setup.initialDistribution (value · who))
+      (fun _ _ => payoffIntegrable_of_finite _ _) (fun _ _ => payoffIntegrable_of_finite _ _)
+      ?_).mp netTarget
+    intro profile who
+    rw [← setup.expect_drawValue admission value who profile]
+    exact expect_sub (payoffIntegrable_of_finite _ _) (payoffIntegrable_of_finite _ _)
   · intro equilibrium
     exact (setup.intendedRestriction admission).isεNash_of_extension intended target agrees _ _ ε
       equilibrium
@@ -400,6 +378,21 @@ theorem forfeitUtility_of_intended (wellFormed : setup.WellFormed) {Parameter : 
     (setup.intendedState_trace wellFormed completing.trace) who read
   simp only [forfeitUtility, parameterOutcome] at zero ⊢
   simp [zero]
+
+/-- The forfeit changes no intended payoff. -/
+theorem forfeitUtility_of_intended_readout (wellFormed : setup.WellFormed) {Parameter : Type}
+    (parameter : State L setup.context → Parameter)
+    (utility : Parameter × PublicOutcome setup.program → Player → ℝ) (forfeit : ℝ) :
+    (fun (final : setup.intendedProtocol.History) (who : Player) =>
+      (setup.protocolReadout final.state).elim 0 (fun state => forfeitUtility setup.program
+        forfeit utility (setup.parameterOutcome parameter state) who)) =
+      fun final who => (setup.protocolReadout final.state).elim 0
+        (fun state => utility (setup.parameterOutcome parameter state) who) := by
+  funext final who
+  cases read : setup.protocolReadout final.state with
+  | none => rfl
+  | some completed =>
+      exact setup.forfeitUtility_of_intended wellFormed parameter utility forfeit final read who
 
 /-- A forfeit covering the spread of terminal payoffs makes defaults unprofitable. -/
 theorem defaultsUnprofitable_of_spread (admission : CommitmentInterface setup.program)
@@ -490,16 +483,7 @@ theorem intended_forfeit_isεNash_preserved [Finite Player]
         (fun final => (setup.protocolReadout final.state,
           fun who => (setup.protocolReadout final.state).elim 0
             (fun state => utility (setup.parameterOutcome parameter state) who))) := by
-  have same : (fun (final : setup.intendedProtocol.History) (who : Player) =>
-      (setup.protocolReadout final.state).elim 0 (fun state => forfeitUtility setup.program
-        forfeit utility (setup.parameterOutcome parameter state) who)) =
-      fun final who => (setup.protocolReadout final.state).elim 0
-        (fun state => utility (setup.parameterOutcome parameter state) who) := by
-    funext final who
-    cases read : setup.protocolReadout final.state with
-    | none => rfl
-    | some completed =>
-        exact setup.forfeitUtility_of_intended wellFormed parameter utility forfeit final read who
+  have same := setup.forfeitUtility_of_intended_readout wellFormed parameter utility forfeit
   have unprofitable : setup.DefaultsUnprofitable admission parameter
       (forfeitUtility setup.program forfeit utility) := by
     intro failing completing failed completed read readCompleted

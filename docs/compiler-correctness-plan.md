@@ -136,7 +136,7 @@ another runtime or make this extension a prerequisite for the basic capstones.
 
 Full-source compiler laws on further DAGs, joint backtranslation of arbitrary
 Interaction profiles, and concurrent raw-runtime SE are separate targets.
-The [source-prefix native theorem](../Vegas/Game/PrefixClientNash.lean) already
+The [source-prefix native theorem](../Vegas/Game/PrefixClientCorrespondence.lean) already
 preserves intended Nash equilibrium under the allowed binding and reveal
 relaxations. The unilateral physical deviation law above covers arbitrary
 policies against compiled first-turn opponents on the information graph.

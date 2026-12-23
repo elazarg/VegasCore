@@ -1,11 +1,12 @@
 # Concurrent commitment preservation
 
-The graph theorem is checked in
-[SourcePrefixForfeit](../Vegas/Game/SourcePrefixForfeit.lean). The native
-capstone `Vegas.native_compileIntendedExtension_implements` is in
-[PrefixClientNash](../Vegas/Game/PrefixClientNash.lean). Both are pinned in
-[Paper.lean](../Paper.lean), including the concrete combined binding/reveal
-relaxation. The native theorem uses the existing dependency-parametric
+The graph correspondence is checked in
+[SourcePrefixCorrespondence](../Vegas/Game/SourcePrefixCorrespondence.lean). The native
+correspondence `Vegas.native_compileIntendedExtension_isεNash_iff` is in
+[PrefixClientCorrespondence](../Vegas/Game/PrefixClientCorrespondence.lean), with the
+forfeit instance `Vegas.native_compileIntendedExtension_implements`. The forfeit
+instances are pinned in [Paper.lean](../Paper.lean), including the concrete combined
+binding/reveal relaxation. The native theorem uses the existing dependency-parametric
 `Vegas.serviceGame` and application.
 
 ## Checked scope
@@ -17,16 +18,25 @@ independent reveals to complete in either order. The combined instance is
 `setup.dataflowGraph.bindingDependencies setup.revealDependencies`.
 Private inputs may be correlated.
 
+Payoffs are arbitrary up to one condition,
+`Vegas.SourceProgram.Setup.FailuresUnprofitable`: a player that failed a reveal
+receives at most its payoff in every completed play from the same initial state in
+which no reveal failed. Then an intended profile is an ε-Nash equilibrium exactly
+when its clients are one, for the same payoffs. The converse needs no payoff
+condition. A forfeit covering the utility spread, failure payouts and a low exit
+payoff all meet the condition;
+[Odds-Evens](../Vegas/Examples/OddsEvens/ConcurrentPayouts.lean) meets it with its
+declared payouts alone.
+
 For every intended ε-Nash equilibrium and every supplied extension under the
 full commitment interface, the native first-turn effective-opening source-prefix
 clients preserve the same ε against arbitrary raw native policies. The joint
-law uses the actual `Vegas.serviceRankedReadout` and actual forfeited payoff
-vector. It equals the intended law of the complete terminal source configuration
+law uses the actual `Vegas.serviceRankedReadout` and actual payoff vector. It equals the intended law of the complete terminal source configuration
 and ordinary payoff vector. Supported native runs terminate without public
 defaults or failed reveals.
 
 The native theorem assumes well formedness, finite players, finite binding
-payload types and initial support, a forfeit at least the utility spread, and
+payload types and initial support, bounded payoffs with unprofitable failures, and
 the existing asynchronous service and timeliness contracts. There is no source
 disclosure, independent-prior, audit, deposit or finite raw-menu premise.
 The graph result uses every disclosing extension and every public scheduler.
@@ -59,13 +69,14 @@ source information-graph game that bounds the expected native deviation payoff.
 Its conditional sampling retains the full source state and remaining honest suffix
 jointly with native traffic; no product prior is assumed. Intermediate native
 cuts need not be source prefixes. Actual defaults and source debt are connected
-to failed native publications before applying the forfeiture bound.
+to failed native publications before bounding the payoff of a failure.
 
 [PrefixClientNash](../Vegas/Game/PrefixClientNash.lean) derives binding repair
 and forced source disclosure internally, retaining the original effective-opening
-clients, and combines the deviation bound with the honest full law. The source
-fixed-exit comparator is internal; the native equilibrium and final joint law
-use the actual forfeited payoff.
+clients, and combines the deviation bound with the honest full law. A value fixed by
+the initial state separates the payoffs of failures from those of completed play.
+Subtracting it gives an internal comparison with a fixed exit; the native equilibrium
+and final joint law use the declared payoffs.
 
 Full-source exact correspondence under relaxed dependencies and concurrent
 sequential-equilibrium preservation remain separate questions. The checked SE

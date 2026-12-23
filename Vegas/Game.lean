@@ -52,9 +52,11 @@ public import Vegas.Game.IntendedLedgerNash
 public import Vegas.Game.IntendedNash
 public import Vegas.Game.IntendedOpeningContinuation
 public import Vegas.Game.GraphPayoff
+public import Vegas.Game.GraphCharge
 public import Vegas.Game.GraphForfeit
+public import Vegas.Game.UnprofitableFailures
 public import Vegas.Game.SourcePrefixNash
-public import Vegas.Game.SourcePrefixForfeit
+public import Vegas.Game.SourcePrefixCorrespondence
 public import Vegas.Game.IntendedSourceProfile
 public import Vegas.Game.IntendedPreservation
 public import Vegas.Game.IntendedEquilibriumExistence
@@ -170,11 +172,12 @@ public import Vegas.Game.PrefixClientOutcomeDistribution
 public import Vegas.Game.IntendedPrefixContinuation
 public import Vegas.Game.PublicationSurvival
 
-public import Vegas.Game.NativeForfeitContinuation
+public import Vegas.Game.NativeChargedContinuation
 
 public import Vegas.Game.NashImplementation
 public import Vegas.Game.PrefixClientDeviation
 public import Vegas.Game.PrefixClientDeferral
+public import Vegas.Game.PrefixClientCorrespondence
 public import Vegas.Game.PrefixClientNash
 
 @[expose] public section

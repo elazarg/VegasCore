@@ -13,6 +13,7 @@ public import Vegas.Examples.OddsEvens.CommitmentObservation
 public import Vegas.Examples.OddsEvens.CommitmentPayoff
 public import Vegas.Examples.OddsEvens.ConcurrentGraph
 public import Vegas.Examples.OddsEvens.ConcurrentNative
+public import Vegas.Examples.OddsEvens.ConcurrentPayouts
 public import Vegas.Examples.OddsEvens.Equilibrium
 public import Vegas.Examples.OddsEvens.ExecutableClient
 public import Vegas.Examples.OddsEvens.FairDecode

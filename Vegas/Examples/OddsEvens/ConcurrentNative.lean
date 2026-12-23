@@ -3,7 +3,7 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import Vegas.Examples.OddsEvens.ConcurrentGraph
-public import Vegas.Game.PrefixClientNash
+public import Vegas.Game.PrefixClientCorrespondence
 public import Vegas.Pending.PeriodicServiceCompletion
 public import Interaction.MessageNetworkObservation
 
@@ -30,7 +30,8 @@ abbrev serviceHorizon := PeriodicService.horizon
 def serviceScheduler : (serviceApplication setup dependencies serviceDuration leaks).Scheduler :=
   PeriodicService.scheduler graph (Equiv.refl Bool) leaks
 
-private theorem serviceContract :
+/-- The periodic builder meets the asynchronous service contract. -/
+theorem serviceContract :
     AsyncContract (serviceTimeouts setup dependencies serviceDuration) leaks
       (serviceInitialDistribution setup dependencies) serviceHorizon serviceScheduler
       (fun _ => 3) (fun _ => 2) := by
@@ -48,7 +49,8 @@ private theorem serviceContract :
     PeriodicService.timeouts, PeriodicService.initial, serviceInitialDistribution,
     PMF.map_comp, Function.comp_def] using supplied
 
-private theorem serviceTimely :
+/-- Every owned move fits before its deadline. -/
+theorem serviceTimely :
     AsyncTimely (serviceTimeouts setup dependencies serviceDuration)
       (fun _ => 3) (fun _ => 2) := PeriodicService.timely (graph := graph)
 
@@ -77,11 +79,11 @@ theorem native_equilibrium :
     ∀ who, expect native (fun final => setup.graphForfeitConfigPayoff dependencies (fun _ => ())
       sourceUtility 200 final.application.config who) = 100 := by
   intro app native
-  obtain ⟨_, ⟨rfl, clean⟩, law, nash⟩ := native_compileIntendedExtension_implements (turns := 0)
-    setup dependencies relaxed finiteBindingTypes wellFormed (fun _ => ()) sourceUtility 200
-    utility_spread uniformAssessment.strategy target target_extends 0 uniform_isNash
-    serviceDuration leaks serviceScheduler (fun _ => 2) serviceContract serviceTimely
-  simp only [nativeForfeitNashProblem, Setup.intendedReadoutPayoffLaw] at law nash
+  obtain ⟨_, ⟨rfl, clean⟩, law, nash⟩ := native_compileIntendedExtension_implements
+    setup dependencies serviceDuration leaks serviceScheduler (fun _ => 2) serviceContract relaxed
+    wellFormed serviceTimely (fun _ => ()) sourceUtility uniformAssessment.strategy target
+    target_extends finiteBindingTypes 0 200 utility_spread 0 uniform_isNash
+  simp only [nativeNashProblem, Setup.intendedReadoutPayoffLaw] at law nash
   have exactLaw := law.trans uniform_joint_distribution
   refine ⟨nash, fun final reached => clean final ?_, exactLaw, ?_⟩
   · -- Compare the laws, not the memberships, which would evaluate the concrete game.

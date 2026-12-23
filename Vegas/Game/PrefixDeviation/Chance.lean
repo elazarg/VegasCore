@@ -6,7 +6,7 @@ public import GameTheoryExtensions.Math.Probability.JointSupport
 public import Vegas.EventGraph.RunKey
 public import GameTheory.Math.Probability.ConditionalObservation
 public import Vegas.Game.SampleReadout
-public import Vegas.Game.GraphForfeit
+public import Vegas.Game.GraphCharge
 public import Vegas.Game.IntendedPrefixContinuation
 public import Vegas.Game.PrefixDeviation.Boundary
 public import Vegas.Game.RevealPhaseBoundary
@@ -824,23 +824,24 @@ theorem nativeSourceContinuation_terminal
     (reference : setup.informationGraph.BehavioralProfile) (focal : Player)
     (deviation : (serviceApplication setup deps duration leaks).Policy)
     {Parameter : Type} (parameter : State L setup.context → Parameter)
-    (utility : Parameter × PublicOutcome setup.program → Player → ℝ) (forfeit : ℝ)
-    (spread : ∀ high low who, utility high who - utility low who ≤ forfeit)
+    (utility charged : Parameter × PublicOutcome setup.program → Player → ℝ)
+    (excluded : Player → ℝ)
+    (charge : setup.ChargesFailures parameter charged utility excluded)
     {rank : Nat} {point : setup.informationGraph.Config}
     (frame : SourceResidual setup wholeProfile rank point) (ended : eventCount frame.program = 0) :
     nativeSourceContinuation setup deps duration leaks horizon scheduler bound turns wholeProfile
       reference focal deviation
-      (fun final => setup.graphForfeitConfigPayoff deps parameter utility forfeit
+      (fun final => setup.graphConfigPayoff deps parameter charged
         final.application.config focal)
       (setup.graphPayoff setup.informationDependencies parameter utility
-        (Setup.leastUtility utility) focal) frame := by
+        excluded focal) frame := by
   classical
   let G := serviceGraph setup deps
   let app := serviceApplication setup deps duration leaks
   let nativeValue := fun config : G.Config =>
-    setup.graphForfeitConfigPayoff deps parameter utility forfeit config focal
+    setup.graphConfigPayoff deps parameter charged config focal
   let sourceValue := setup.graphPayoff setup.informationDependencies parameter utility
-    (Setup.leastUtility utility) focal
+    excluded focal
   intro _covered Seed prior _source ghost _revelations _registry _checkpoints reachable _histories
     members _submitting _future execution players boundary budget keys _noise _factor
   have atEnd : rank = G.order.eventCount := by
@@ -877,16 +878,16 @@ theorem nativeSourceContinuation_terminal
     rw [serviceInitialDistribution_eq_inputs setup] at trace
     obtain ⟨inputs, _, facts⟩ := reactive_history_invariant (serviceTimeouts setup deps duration)
       leaks (setup.initialDistribution.map setup.eventInputs) horizon scheduler trace
-    change setup.graphForfeitConfigPayoff deps parameter utility forfeit
+    change setup.graphConfigPayoff deps parameter charged
       (execution seed).application.config focal ≤ sourceValue (ghost seed)
-    rw [Setup.graphForfeitConfigPayoff_terminal _ _ _ _ _ _ (terminal seed supported)]
-    have less := setup.graphForfeitPayoff_le deps parameter utility spread
+    rw [Setup.graphConfigPayoff_terminal _ _ _ _ _ (terminal seed supported)]
+    have less := setup.graphTerminalPayoff_le deps parameter charge
       ⟨(execution seed).application.config, terminal seed supported⟩ facts.reachable focal
     refine less.trans_eq ?_
-    rw [setup.graphPayoff_factors deps parameter utility (Setup.leastUtility utility) focal _ _
+    rw [setup.graphPayoff_factors deps parameter utility excluded focal _ _
       (keys seed supported)]
     obtain ⟨_, ghostReach⟩ := reachable seed supported
-    exact graphPayoff_fromSequentialConfig setup deps parameter utility (Setup.leastUtility utility)
+    exact graphPayoff_fromSequentialConfig setup deps parameter utility excluded
       focal (ghost seed) ghostReach
   refine ⟨reference focal, ?_⟩
   have sourceDistribution : (prior.bind fun seed => setup.informationGraph.runPlan
@@ -900,9 +901,9 @@ theorem nativeSourceContinuation_terminal
   change expect _ (nativeValue ∘ fun final : app.Execution => final.application.config) ≤ _
   rw [← expect_map, nativeDistribution, expect_map, expect_map]
   obtain ⟨nativeBound, _, nativeBounded⟩ :=
-    setup.graphForfeitConfigPayoff_abs_bound deps parameter utility spread focal
+    setup.graphConfigPayoff_abs_bound deps parameter charge focal
   obtain ⟨sourceBound, _, sourceBounded⟩ :=
-    setup.graphPayoff_abs_bound setup.informationDependencies parameter utility spread focal
+    setup.graphPayoff_abs_bound setup.informationDependencies parameter charge focal
   exact expect_mono comparison
     (payoffIntegrable_of_bounded prior _ fun seed => nativeBounded _)
     (payoffIntegrable_of_bounded prior _ fun seed => sourceBounded _)

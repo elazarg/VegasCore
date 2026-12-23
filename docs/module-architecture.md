@@ -226,17 +226,17 @@ uses the owner's observation. Its verdict persists as the store grows.
 ## Source and runtime preservation
 
 The dependency-parametric graph result in
-[SourcePrefixForfeit](../Vegas/Game/SourcePrefixForfeit.lean) covers independent
+[SourcePrefixCorrespondence](../Vegas/Game/SourcePrefixCorrespondence.lean) covers independent
 bindings and reveals under `RevealRelaxedOrdered`. Its source-prefix clients
 always submit bindings and disclose active reveals; deviations retain their
 actual observations.
-[PrefixClientNash](../Vegas/Game/PrefixClientNash.lean) proves
-`Vegas.native_compileIntendedExtension_implements` for the same dependency
-condition, including the combined binding/reveal relaxation. Every supplied
+[PrefixClientCorrespondence](../Vegas/Game/PrefixClientCorrespondence.lean) proves
+`Vegas.native_compileIntendedExtension_isεNash_iff` for the same dependency
+condition and any payoffs under which failed reveals are unprofitable, including the combined binding/reveal relaxation. Every supplied
 intended extension has first-turn effective-opening source-prefix clients with
 the same ε-Nash error against arbitrary raw native policies, no supported
 defaults or failed reveals, and the intended joint law of the actual full
-runtime readout and true forfeited payoff vector. No caller disclosure,
+runtime readout and payoff vector. No caller disclosure,
 independent-prior, audit or deposit premise is needed.
 [PrefixClientDeviation](../Vegas/Game/PrefixClientDeviation.lean) owns the
 native-deviation comparison with the existing information-graph game. Its

@@ -3,7 +3,7 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import GameTheoryExtensions.Analysis.Implementation
-public import Vegas.Game.GraphForfeit
+public import Vegas.Game.GraphCharge
 public import Vegas.Game.RevealServiceRankedReadout
 public import Vegas.Source.IntendedGame
 
@@ -31,12 +31,12 @@ def SourceProgram.Setup.intendedReadoutPayoffLaw (setup : Setup (Player := Playe
       (readout, fun who => readout.elim 0
         (fun terminal => utility (setup.parameterOutcome parameter terminal) who))
 
-/-- The native ledger observes its actual ranked source readout and forfeited payoffs.
+/-- The native ledger observes its actual ranked source readout and payoffs.
 Its Nash condition ranges over all raw unilateral policies. -/
-def nativeForfeitNashProblem (setup : Setup (Player := Player) (L := L))
+def nativeNashProblem (setup : Setup (Player := Player) (L := L))
     (deps : setup.dataflowGraph.Dependencies) {Parameter : Type}
     (parameter : State L setup.context → Parameter)
-    (utility : Parameter × PublicOutcome setup.program → Player → ℝ) (forfeit : ℝ)
+    (utility : Parameter × PublicOutcome setup.program → Player → ℝ)
     (duration : (serviceGraph setup deps).EventId → Nat)
     (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket (serviceGraph setup deps)))
     (scheduler : (serviceApplication setup deps duration leaks).Scheduler) (horizon : Nat)
@@ -47,8 +47,8 @@ def nativeForfeitNashProblem (setup : Setup (Player := Player) (L := L))
     let app := serviceApplication setup deps duration leaks
     (app.roundsFrom (serviceInitialDistribution setup deps) scheduler clients horizon).map
       fun final => (serviceRankedReadout setup deps duration leaks (app.finished final),
-        setup.graphForfeitConfigPayoff deps parameter utility forfeit final.application.config)
+        setup.graphConfigPayoff deps parameter utility final.application.config)
   equilibrium := IsεNash (serviceGame setup deps duration leaks scheduler horizon)
-    (setup.graphForfeitConfigPayoff deps parameter utility forfeit) ε
+    (setup.graphConfigPayoff deps parameter utility) ε
 
 end Vegas

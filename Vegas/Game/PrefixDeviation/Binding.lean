@@ -456,17 +456,18 @@ theorem nativeBindingContinuation_binding_interval [Finite Player]
     (submits : ∀ who, SourceProgram.SubmitsBindings setup.program (setup.decodeBehavioralProfile
       (CommitmentInterface.forfeiture setup.program) target who))
     {Parameter : Type} (parameter : State L setup.context → Parameter)
-    (utility : Parameter × PublicOutcome setup.program → Player → ℝ) (forfeit : ℝ)
-    (spread : ∀ high low who, utility high who - utility low who ≤ forfeit)
+    (utility charged : Parameter × PublicOutcome setup.program → Player → ℝ)
+    (excluded : Player → ℝ)
+    (charge : setup.ChargesFailures parameter charged utility excluded)
     (focal : Player) (deviation : (serviceApplication setup deps duration leaks).Policy)
     (start finish : Nat) :
     let whole := setup.decodeBehavioralProfile (CommitmentInterface.forfeiture setup.program)
       target
     let reference := setup.informationGraph.submitProfile (compileEventProfile setup.program whole)
     let nativePayoff := fun final : (serviceApplication setup deps duration leaks).Execution =>
-      setup.graphForfeitConfigPayoff deps parameter utility forfeit final.application.config focal
+      setup.graphConfigPayoff deps parameter charged final.application.config focal
     let sourcePayoff := setup.graphPayoff setup.informationDependencies parameter utility
-      (Setup.leastUtility utility) focal
+      excluded focal
     start < finish → finish ≤ (serviceGraph setup deps).order.eventCount →
     (∀ event : (serviceGraph setup deps).EventId, start ≤ event.val → event.val < finish →
       ∃ owner payload, (serviceGraph setup deps).outputLayout event = .binding owner payload) →
@@ -482,7 +483,7 @@ theorem nativeBindingContinuation_binding_interval [Finite Player]
   intro whole reference nativePayoff sourcePayoff later bounded bindings barrier outer
   classical
   obtain ⟨nativeBound, _nonnegative, nativeBounded⟩ :=
-    setup.graphForfeitConfigPayoff_abs_bound deps parameter utility spread focal
+    setup.graphConfigPayoff_abs_bound deps parameter charge focal
   let property := fun (rank : Nat) (origin : setup.informationGraph.Config)
       (frame : SourceResidual setup whole rank origin) =>
     nativeBindingContinuation setup deps duration leaks horizon scheduler bound turns whole
@@ -507,8 +508,9 @@ theorem nativeBindingContinuation_binding_interval [Finite Player]
     · subst owner
       exact nativeBindingContinuation_owned setup deps duration leaks wellFormed horizon scheduler
         bound turns relaxed contract timely whole reference
-        (submitsBindings_submitProfile setup.informationGraph _) focal deviation parameter utility
-        forfeit spread start finish frame fresh guard next programEq below tail
+        (submitsBindings_submitProfile setup.informationGraph _) focal deviation parameter
+        utility charged excluded
+        charge start finish frame fresh guard next programEq below tail
     · exact nativeBindingContinuation_foreign setup deps duration leaks wellFormed intended target
         agrees submits horizon scheduler bound turns reference rfl focal deviation nativePayoff
         nativeBound (fun final => nativeBounded final.application.config) sourcePayoff start finish

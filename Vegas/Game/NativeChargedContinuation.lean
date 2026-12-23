@@ -2,17 +2,17 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import Vegas.Game.GraphForfeit
+public import Vegas.Game.GraphCharge
 public import Vegas.Game.SourceReplayDebt
 public import Vegas.Game.SourceServiceCompletion
 
 @[expose] public section
 
-/-! # Native forfeiture after irrevocable failure
+/-! # Native payoffs after irrevocable failure
 
 An actual public default or source debt witnessed by matching own binding
 records bounds every later raw native continuation by the source exit utility.
-The runtime contract supplies terminal support; the utility spread supplies
+The runtime contract supplies terminal support; the charge supplies
 integrability for arbitrary physical traffic and behavioral policies.
 -/
 
@@ -65,15 +65,16 @@ private theorem runToHorizon_terminal_path
   exact reactive_runRounds_graph_steps (serviceTimeouts setup deps duration) leaks scheduler
     players count current final rounds
 
-private theorem runToHorizon_forfeit_floor_of_defaulted
+private theorem runToHorizon_charged_floor_of_defaulted
     {horizon : Nat} (scheduler : (serviceApplication setup deps duration leaks).Scheduler)
     {delay bound : (serviceGraph setup deps).EventId → Nat}
     (contract : AsyncContract (serviceTimeouts setup deps duration) leaks
       (serviceInitialDistribution setup deps) horizon scheduler delay bound)
     (players : Player → (serviceApplication setup deps duration leaks).Policy)
     {Parameter : Type} (parameter : State L setup.context → Parameter)
-    (utility : Parameter × PublicOutcome setup.program → Player → ℝ) {forfeit : ℝ}
-    (range : ∀ high low who, utility high who - utility low who ≤ forfeit)
+    {utility charged : Parameter × PublicOutcome setup.program → Player → ℝ}
+    {excluded : Player → ℝ}
+    (charge : setup.ChargesFailures parameter charged utility excluded)
     (focal : Player) (current final : (serviceApplication setup deps duration leaks).Execution)
     (supported : current ∈ ((serviceApplication setup deps duration leaks).roundsFrom
       (serviceInitialDistribution setup deps) scheduler players
@@ -82,28 +83,29 @@ private theorem runToHorizon_forfeit_floor_of_defaulted
     (defaulted : focal ∈ current.application.config.defaulted)
     (reached : final ∈ ((serviceApplication setup deps duration leaks).runToHorizon scheduler
       players horizon current).support) :
-    setup.graphForfeitConfigPayoff deps parameter utility forfeit final.application.config focal ≤
-      leastUtility utility focal := by
+    setup.graphConfigPayoff deps parameter charged final.application.config focal ≤
+      excluded focal := by
   obtain ⟨terminal, path, inputs, reachable⟩ := runToHorizon_terminal_path scheduler contract
     players current final supported bounded reached
-  have charged := setup.failedReveals_pos_of_graph_defaulted deps reachable terminal
+  have failed := setup.failedReveals_pos_of_graph_defaulted deps reachable terminal
     (Config.Step.path_defaulted_mono path defaulted)
-  exact (congrFun (setup.graphForfeitConfigPayoff_terminal deps parameter utility forfeit
+  exact (congrFun (setup.graphConfigPayoff_terminal deps parameter charged
     final.application.config terminal) focal).trans_le
-      (setup.graphForfeitPayoff_le_leastUtility_of_failed deps parameter utility range
-        ⟨final.application.config, terminal⟩ focal charged)
+      (setup.graphTerminalPayoff_le_excluded_of_failed deps parameter charge
+        ⟨final.application.config, terminal⟩ focal failed)
 
 /-- Actual public default bounds every raw native continuation in expectation.
-The utility spread derives integrability without a finiteness premise. -/
-theorem expect_runToHorizon_forfeit_le_of_defaulted
+The charge derives integrability without a finiteness premise. -/
+theorem expect_runToHorizon_charged_le_of_defaulted
     {horizon : Nat} (scheduler : (serviceApplication setup deps duration leaks).Scheduler)
     {delay bound : (serviceGraph setup deps).EventId → Nat}
     (contract : AsyncContract (serviceTimeouts setup deps duration) leaks
       (serviceInitialDistribution setup deps) horizon scheduler delay bound)
     (players : Player → (serviceApplication setup deps duration leaks).Policy)
     {Parameter : Type} (parameter : State L setup.context → Parameter)
-    (utility : Parameter × PublicOutcome setup.program → Player → ℝ) {forfeit : ℝ}
-    (range : ∀ high low who, utility high who - utility low who ≤ forfeit)
+    {utility charged : Parameter × PublicOutcome setup.program → Player → ℝ}
+    {excluded : Player → ℝ}
+    (charge : setup.ChargesFailures parameter charged utility excluded)
     (focal : Player) (current : (serviceApplication setup deps duration leaks).Execution)
     (supported : current ∈ ((serviceApplication setup deps duration leaks).roundsFrom
       (serviceInitialDistribution setup deps) scheduler players
@@ -112,27 +114,27 @@ theorem expect_runToHorizon_forfeit_le_of_defaulted
     (defaulted : focal ∈ current.application.config.defaulted) :
     expect ((serviceApplication setup deps duration leaks).runToHorizon scheduler players horizon
       current) (fun final =>
-        setup.graphForfeitConfigPayoff deps parameter utility forfeit final.application.config
-          focal) ≤ leastUtility utility focal := by
+        setup.graphConfigPayoff deps parameter charged final.application.config
+          focal) ≤ excluded focal := by
   let app := serviceApplication setup deps duration leaks
   let law := app.runToHorizon scheduler players horizon current
-  let value := fun final : app.Execution => setup.graphForfeitConfigPayoff deps parameter utility
-    forfeit final.application.config focal
+  let value := fun final : app.Execution => setup.graphConfigPayoff deps parameter charged
+    final.application.config focal
   obtain ⟨payoffBound, _nonnegative, payoffBounded⟩ :=
-    setup.graphForfeitConfigPayoff_abs_bound deps parameter utility range focal
+    setup.graphConfigPayoff_abs_bound deps parameter charge focal
   have integrable : PayoffIntegrable law value :=
     payoffIntegrable_of_bounded law value (fun final => payoffBounded final.application.config)
   have estimate := expect_mono (μ := law) (f := value)
-    (g := fun _ => leastUtility utility focal) (by
+    (g := fun _ => excluded focal) (by
       intro final reached
-      exact runToHorizon_forfeit_floor_of_defaulted scheduler contract players parameter utility
-        range focal current final supported bounded defaulted reached) integrable
-    (payoffIntegrable_constant law (leastUtility utility focal))
+      exact runToHorizon_charged_floor_of_defaulted scheduler contract players parameter
+        charge focal current final supported bounded defaulted reached) integrable
+    (payoffIntegrable_constant law (excluded focal))
   simpa only [expect_constant] using estimate
 
 /-- Source debt witnessed by matching own binding records bounds every later
 raw native continuation, even if foreign private bindings differ or remain pending. -/
-theorem SourceResidual.expect_runToHorizon_forfeit_le_of_matching_binding_records
+theorem SourceResidual.expect_runToHorizon_charged_le_of_matching_binding_records
     (serial : (serviceGraph setup deps).ActorSerial)
     {profile : BehavioralProfile setup.program} {rank : Nat}
     {sourceGhost : setup.informationGraph.Config}
@@ -156,8 +158,9 @@ theorem SourceResidual.expect_runToHorizon_forfeit_le_of_matching_binding_record
       (serviceInitialDistribution setup deps) horizon scheduler delay bound)
     (players : Player → (serviceApplication setup deps duration leaks).Policy)
     {Parameter : Type} (parameter : State L setup.context → Parameter)
-    (utility : Parameter × PublicOutcome setup.program → Player → ℝ) {forfeit : ℝ}
-    (range : ∀ high low who, utility high who - utility low who ≤ forfeit)
+    {utility charged : Parameter × PublicOutcome setup.program → Player → ℝ}
+    {excluded : Player → ℝ}
+    (charge : setup.ChargesFailures parameter charged utility excluded)
     (current : (serviceApplication setup deps duration leaks).Execution)
     (supported : current ∈ ((serviceApplication setup deps duration leaks).roundsFrom
       (serviceInitialDistribution setup deps) scheduler players
@@ -169,19 +172,19 @@ theorem SourceResidual.expect_runToHorizon_forfeit_le_of_matching_binding_record
       completionOf ghost event = completionOf current.application.config event) :
     expect ((serviceApplication setup deps duration leaks).runToHorizon scheduler players horizon
       current) (fun final =>
-        setup.graphForfeitConfigPayoff deps parameter utility forfeit final.application.config
-          focal) ≤ leastUtility utility focal := by
+        setup.graphConfigPayoff deps parameter charged final.application.config
+          focal) ≤ excluded focal := by
   let app := serviceApplication setup deps duration leaks
   let law := app.runToHorizon scheduler players horizon current
-  let value := fun final : app.Execution => setup.graphForfeitConfigPayoff deps parameter utility
-    forfeit final.application.config focal
+  let value := fun final : app.Execution => setup.graphConfigPayoff deps parameter charged
+    final.application.config focal
   have ghostOrdered : ghost.cut.IsPrefix rank := by
     refine ⟨residual.checkpoint.ordered.1, ?_⟩
     intro event
     have same := congrArg (fun key => event ∈ key.1.completed) ghostKey
     exact same ▸ residual.checkpoint.ordered.2 event
   have below (final : app.Execution) (reached : final ∈ law.support) :
-      value final ≤ leastUtility utility focal := by
+      value final ≤ excluded focal := by
     obtain ⟨terminal, path, _inputs, _reachable⟩ := runToHorizon_terminal_path scheduler contract
       players current final supported bounded reached
     have finalRecords : ∀ event : (serviceGraph setup deps).EventId,
@@ -193,19 +196,19 @@ theorem SourceResidual.expect_runToHorizon_forfeit_le_of_matching_binding_record
       rw [found]
       exact (Config.Step.path_completionOf_of_some path event completion
         ((records event lower upper actor).symm.trans found)).symm
-    have charged := residual.failedReveals_of_matching_binding_records deps serial initial focal
+    have failed := residual.failedReveals_of_matching_binding_records deps serial initial focal
       origin ghost final.application.config start originReach before ghostPath ghostKey
       (currentPath.trans path) terminal bindings finalRecords owed
-    exact (congrFun (setup.graphForfeitConfigPayoff_terminal deps parameter utility forfeit
+    exact (congrFun (setup.graphConfigPayoff_terminal deps parameter charged
       final.application.config terminal) focal).trans_le
-        (setup.graphForfeitPayoff_le_leastUtility_of_failed deps parameter utility range
-          ⟨final.application.config, terminal⟩ focal charged)
+        (setup.graphTerminalPayoff_le_excluded_of_failed deps parameter charge
+          ⟨final.application.config, terminal⟩ focal failed)
   obtain ⟨payoffBound, _nonnegative, payoffBounded⟩ :=
-    setup.graphForfeitConfigPayoff_abs_bound deps parameter utility range focal
+    setup.graphConfigPayoff_abs_bound deps parameter charge focal
   have integrable : PayoffIntegrable law value :=
     payoffIntegrable_of_bounded law value (fun final => payoffBounded final.application.config)
   have estimate := expect_mono below integrable
-    (payoffIntegrable_constant law (leastUtility utility focal))
+    (payoffIntegrable_constant law (excluded focal))
   simpa only [expect_constant] using estimate
 
 end Vegas

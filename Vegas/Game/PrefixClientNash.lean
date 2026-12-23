@@ -12,7 +12,7 @@ public import GameTheory.Core.UtilityTransfer
 /-! # Intended Nash equilibrium on the native source-prefix service
 
 The canonical source game bounds each native deviation. Honest native play has the
-intended complete source-configuration law and no failed reveals, so the actual forfeited
+intended complete source-configuration law and no failed reveals, so the actual
 payoff agrees with ordinary utility. Binding repair and forced source disclosure leave
 the effective-opening physical clients unchanged, allowing every intended extension.
 -/
@@ -26,7 +26,8 @@ open SourceProgram SourceProgram.Setup EventGraph EventGraphRuntime Interaction 
 
 variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
 
-private theorem graphObservation_read_eq_serviceRankedReadout
+/-- The configuration read by the graph observation is the ranked service readout. -/
+theorem graphObservation_read_eq_serviceRankedReadout
     (setup : Setup (Player := Player) (L := L)) (deps : setup.dataflowGraph.Dependencies)
     (duration : (serviceGraph setup deps).EventId → Nat)
     (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket (serviceGraph setup deps)))
@@ -52,22 +53,22 @@ private theorem graphObservation_read_eq_serviceRankedReadout
     exact decoded.symm
   · simp only [show ¬ final.application.config.cut.Terminal from terminal, ↓reduceDIte, ↓reduceIte]
 
-private theorem graphForfeitConfigPayoff_eq_of_native_clean
+/-- A terminal execution without defaults whose ranked readout has no failed reveal has the
+same graph readout. -/
+theorem graphReadout_of_native_clean
     (setup : Setup (Player := Player) (L := L)) (deps : setup.dataflowGraph.Dependencies)
     (duration : (serviceGraph setup deps).EventId → Nat)
     (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket (serviceGraph setup deps)))
-    {Parameter : Type} (parameter : State L setup.context → Parameter)
-    (utility : Parameter × PublicOutcome setup.program → Player → ℝ) (forfeit : ℝ)
-    (excluded : Player → ℝ) (final : (serviceApplication setup deps duration leaks).Execution)
+    (final : (serviceApplication setup deps duration leaks).Execution)
     (terminal : final.application.config.cut.Terminal)
     (clear : final.application.config.defaulted = ∅)
     (source : Config Player L setup.program.terminalCtx)
     (read : serviceRankedReadout setup deps duration leaks
       ((serviceApplication setup deps duration leaks).finished final) = some source)
     (clean : ∀ who, failedReveals setup.program who (publicOutcome setup.program source) = 0) :
-    setup.graphForfeitConfigPayoff deps parameter utility forfeit final.application.config =
-      fun who => setup.graphPayoff deps parameter utility excluded who
-        final.application.config := by
+    (setup.graphReadout deps ⟨final.application.config, terminal⟩).defaulted = ∅ ∧
+      ∀ who, failedReveals setup.program who (publicOutcome setup.program
+        (setup.graphReadout deps ⟨final.application.config, terminal⟩)) = 0 := by
   let G := serviceGraph setup deps
   let outcome : G.gameSignature.Outcome := ⟨final.application.config, terminal⟩
   let ranked := rankedConfig (graph := G) final.application.config terminal
@@ -83,28 +84,28 @@ private theorem graphForfeitConfigPayoff_eq_of_native_clean
     ite_eq_left terminal] at read
   have sourceEq : setup.graphReadout deps outcome = source :=
     Option.some.inj (decoded.symm.trans read)
-  have sourceClear : (setup.graphReadout deps outcome).defaulted = ∅ := by
-    change ranked.defaulted = ∅
-    rw [defaulted_rankedConfig]
-    exact clear
-  rw [setup.graphForfeitConfigPayoff_terminal deps parameter utility forfeit _ terminal]
-  funext who
-  exact setup.graphForfeitPayoff_eq_graphPayoff_of_clean deps parameter utility forfeit excluded
-    outcome who (by rw [sourceClear]; simp) (by rw [sourceEq]; exact clean who)
+  refine ⟨?_, fun who => by
+    change failedReveals setup.program who
+      (publicOutcome setup.program (setup.graphReadout deps outcome)) = 0
+    rw [sourceEq]
+    exact clean who⟩
+  change ranked.defaulted = ∅
+  rw [defaulted_rankedConfig]
+  exact clear
 
-/-- Effective-opening prescribed clients of every intended extension preserve its Nash
-error against all raw native policies. Supported honest runs are terminal and have neither
-defaults nor failed reveals; the actual ranked source readout and forfeited payoff vector
-have exactly the intended joint law. No disclosure premise is required of the extension. -/
-theorem native_compileIntendedExtension_implements
+/-- When payoffs charge failures, effective-opening prescribed clients of every intended
+extension preserve its Nash error for the comparison payoff against all raw native policies.
+No disclosure premise is required of the extension. -/
+theorem native_compileIntendedExtension_isεNash_of_charge
     (setup : Setup (Player := Player) (L := L)) [Finite Player]
     (deps : setup.dataflowGraph.Dependencies)
     (relaxed : (serviceGraph setup deps).RevealRelaxedOrdered)
     (finite : setup.program.FiniteBindingTypes) [setup.FiniteInitialSupport]
     (wellFormed : setup.WellFormed) {Parameter : Type}
     (parameter : State L setup.context → Parameter)
-    (utility : Parameter × PublicOutcome setup.program → Player → ℝ) (forfeit : ℝ)
-    (range : ∀ high low who, utility high who - utility low who ≤ forfeit)
+    {utility charged : Parameter × PublicOutcome setup.program → Player → ℝ}
+    {excluded : Player → ℝ}
+    (charge : setup.ChargesFailures parameter charged utility excluded)
     (intended : Profile setup.intendedModel.behavioralSignature)
     (target : Profile (setup.informationModel
       (CommitmentInterface.forfeiture setup.program)).behavioralSignature)
@@ -124,23 +125,16 @@ theorem native_compileIntendedExtension_implements
     (contract : AsyncContract (serviceTimeouts setup deps duration) leaks
       (serviceInitialDistribution setup deps) horizon scheduler delay bound)
     (timely : AsyncTimely (serviceTimeouts setup deps duration) delay bound) :
-    let app := serviceApplication setup deps duration leaks
     let admission := CommitmentInterface.forfeiture setup.program
     let source := setup.decodeBehavioralProfile admission target
     let clients := turnPolicy (serviceTimeouts setup deps duration) leaks bound turns
       (firstTurnTiming setup turns deps)
       (effectiveOpening (compilePrescribedProfile setup.program deps source))
-    (nativeForfeitNashProblem setup deps parameter utility forfeit duration leaks scheduler horizon
-      ε).Implements (setup.intendedReadoutPayoffLaw parameter utility intended)
-        (fun candidate => candidate = clients ∧
-          ∀ final ∈ (app.roundsFrom (serviceInitialDistribution setup deps) scheduler candidate
-            horizon).support,
-            final.application.config.cut.Terminal ∧ final.application.config.defaulted = ∅ ∧
-              ∃ terminal, serviceRankedReadout setup deps duration leaks (app.finished final) =
-                some terminal ∧ ∀ who,
-                  failedReveals setup.program who (publicOutcome setup.program terminal) = 0) := by
+    IsεNash (serviceGame setup deps duration leaks scheduler horizon)
+      (setup.graphConfigPayoff deps parameter charged) ε clients := by
   classical
-  intro app admission source clients
+  intro admission source clients
+  let app := serviceApplication setup deps duration leaks
   let forced := setup.disclosingSourceProfile target
   let repaired := setup.submittedSourceProfile forced
   let repairedSource := setup.decodeBehavioralProfile admission repaired
@@ -155,9 +149,9 @@ theorem native_compileIntendedExtension_implements
     (setup.graphInputs setup.informationDependencies) setup.informationGraph.canonicalScheduler
   let sourceProfile := setup.informationGraph.prefixProfile reference
   let sourceUtility := fun outcome : sourceGame.sig.Outcome => fun who =>
-    setup.graphPayoff setup.informationDependencies parameter utility (leastUtility utility) who
+    setup.graphPayoff setup.informationDependencies parameter utility excluded who
       outcome.1
-  let nativeUtility := setup.graphForfeitConfigPayoff deps parameter utility forfeit
+  let nativeUtility := setup.graphConfigPayoff deps parameter charged
   have repairedAgrees : (setup.intendedRestriction admission).ExtendsProfile intended repaired :=
     setup.submittedSourceProfile_extends intended forced
       (setup.disclosingSourceProfile_extends intended target agrees)
@@ -179,28 +173,33 @@ theorem native_compileIntendedExtension_implements
     setup.dataflowGraph.sequentialize_barrierOrdered.revealRelaxedOrdered
   have sourceNash : IsεNash sourceGame sourceUtility ε sourceProfile :=
     setup.isεNash_compileIntendedExtension setup.informationDependencies infoRelaxed finite
-      wellFormed parameter utility (leastUtility utility)
-      (fun outcome who => leastUtility_le utility range who outcome)
+      wellFormed parameter utility excluded
+      charge.floor
       intended repaired repairedAgrees repairedDisclosing ε equilibrium
       setup.informationGraph.canonicalScheduler
   have nativeDistribution := native_compileIntendedExtension_distribution
     (turns := turns) setup deps relaxed
-    wellFormed parameter utility (leastUtility utility) intended target agrees duration leaks
+    wellFormed parameter utility excluded intended target agrees duration leaks
     scheduler bound contract timely
   have graphLaw := setup.compileIntendedExtension_distribution setup.informationDependencies
     infoRelaxed
-    wellFormed parameter utility (leastUtility utility) intended repaired repairedAgrees
+    wellFormed parameter utility excluded intended repaired repairedAgrees
     repairedDisclosing setup.informationGraph.canonicalScheduler
   have nativeClean (final : app.Execution)
       (supported : final ∈ (app.roundsFrom (serviceInitialDistribution setup deps) scheduler clients
         horizon).support) : nativeUtility final.application.config =
-        fun who => setup.graphPayoff deps parameter utility (leastUtility utility) who
+        fun who => setup.graphPayoff deps parameter utility excluded who
           final.application.config := by
     obtain ⟨terminal, clear, source, read, clean⟩ := nativeDistribution.1 final supported
-    exact graphForfeitConfigPayoff_eq_of_native_clean setup deps duration leaks parameter utility
-      forfeit (leastUtility utility) final terminal clear source read clean
+    obtain ⟨sourceClear, sourceClean⟩ := graphReadout_of_native_clean setup deps duration leaks
+      final terminal clear source read clean
+    funext who
+    exact (congrFun (setup.graphConfigPayoff_terminal deps parameter charged _ terminal) who).trans
+      (setup.graphTerminalPayoff_eq_graphPayoff_of_clean deps parameter charge
+        ⟨final.application.config, terminal⟩ who (by rw [sourceClear]; exact Finset.notMem_empty _)
+          sourceClean)
   have honestLaw : ((nativeGame.play clients).map fun config =>
-      ((setup.graphObservation deps parameter utility (leastUtility utility) config).1,
+      ((setup.graphObservation deps parameter utility excluded config).1,
         nativeUtility config)) =
       (sourceGame.play sourceProfile).map fun outcome =>
         (some (setup.graphReadout setup.informationDependencies outcome),
@@ -210,88 +209,64 @@ theorem native_compileIntendedExtension_implements
     rw [PMF.map_comp]
     have same : (app.roundsFrom (serviceInitialDistribution setup deps) scheduler clients
       horizon).map
-        (fun final => ((setup.graphObservation deps parameter utility (leastUtility utility)
+        (fun final => ((setup.graphObservation deps parameter utility excluded
           final.application.config).1, nativeUtility final.application.config)) =
         (app.roundsFrom (serviceInitialDistribution setup deps) scheduler clients horizon).map
-          (fun final => setup.graphObservation deps parameter utility (leastUtility utility)
+          (fun final => setup.graphObservation deps parameter utility excluded
             final.application.config) := by
       apply map_congr_on_support _
       intro final supported
       exact Prod.ext rfl (nativeClean final supported)
     exact same.trans (nativeDistribution.2.trans graphLaw.symm)
   have nativeIntegral (who : Player) (law : PMF G.Config) :
-      UtilityIntegrable nativeUtility who law :=
-    setup.graphForfeitConfigPayoff_integrable deps parameter utility range who law
+      UtilityIntegrable nativeUtility who law := by
+    obtain ⟨payoffBound, _, bounded⟩ := setup.graphConfigPayoff_abs_bound deps parameter charge who
+    exact payoffIntegrable_of_bounded law _ bounded
   have sourceIntegral (who : Player) (law : PMF sourceGame.sig.Outcome) :
       UtilityIntegrable sourceUtility who law := by
     obtain ⟨payoffBound, _nonnegative, bounded⟩ := setup.graphPayoff_abs_bound
-      setup.informationDependencies parameter utility range who
+      setup.informationDependencies parameter charge who
     exact payoffIntegrable_of_bounded law _ (fun outcome => bounded outcome.1)
   have sourceExpect (players : setup.informationGraph.BehavioralProfile) (who : Player) :
       expect (sourceGame.play players) (fun outcome => sourceUtility outcome who) =
         expect ((setup.graphInputs setup.informationDependencies).bind
           (setup.informationGraph.runPolicies setup.informationGraph.canonicalScheduler players))
           (setup.graphPayoff setup.informationDependencies parameter utility
-            (leastUtility utility) who) := by
+            excluded who) := by
     have law := congrArg (fun law => expect law (setup.graphPayoff setup.informationDependencies
-      parameter utility (leastUtility utility) who))
+      parameter utility excluded who))
       (setup.informationGraph.gameForm_play_map_val
         (setup.graphInputs setup.informationDependencies)
         setup.informationGraph.canonicalScheduler players)
     simp only [expect_map, Function.comp_def] at law
     exact law
-  have equilibriumNative : IsεNash nativeGame nativeUtility ε clients := by
-    apply GameForm.isεNash_of_deviation_bounds (source := sourceGame) (target := nativeGame)
-      sourceProfile clients
-      (sourceUtility := sourceUtility) (targetUtility := nativeUtility) _ _ ε sourceNash
-    · intro who _hasExpectation
-      refine ⟨(nativeIntegral who _).hasExpectation, ?_⟩
-      rw [extendedExpectedUtility_eq (nativeIntegral who _),
-        extendedExpectedUtility_eq (sourceIntegral who _)]
-      have values := congrArg (fun law => expect law (fun observed => observed.2 who)) honestLaw
-      simp only [expect_map, Function.comp_def] at values
-      exact congrArg (fun value : ℝ => (value : EReal)) values
-    · intro who replacement
-      obtain ⟨policy, compared⟩ := native_prefix_deviation_bound setup deps duration leaks
-        horizon scheduler bound turns wellFormed relaxed contract timely intended repaired
-        repairedAgrees repairedSubmits repairedDisclosing parameter utility forfeit range who
-        replacement
-      change expect (app.roundsFrom (serviceInitialDistribution setup deps) scheduler
-        (Function.update repairedClients who replacement) horizon)
-        (fun final => nativeUtility final.application.config who) ≤ _ at compared
-      rw [clientsEq] at compared
-      refine ⟨policy, fun _hasExpectation => ⟨(nativeIntegral who _).hasExpectation, ?_⟩⟩
-      rw [extendedExpectedUtility_eq (nativeIntegral who _),
-        extendedExpectedUtility_eq (sourceIntegral who _)]
-      apply EReal.coe_le_coe_iff.mpr
-      change expect ((app.roundsFrom (serviceInitialDistribution setup deps) scheduler
-        (Function.update clients who replacement) horizon).map
-          (fun final => final.application.config)) (fun config => nativeUtility config who) ≤ _
-      rw [expect_map]
-      exact compared.trans_eq (sourceExpect (Function.update sourceProfile who policy) who).symm
-  refine ⟨clients, ⟨rfl, nativeDistribution.1⟩, ?_, equilibriumNative⟩
-  have graphObservationLaw :
-      (app.roundsFrom (serviceInitialDistribution setup deps) scheduler clients horizon).map
-        (fun final => ((setup.graphObservation deps parameter utility (leastUtility utility)
-          final.application.config).1, nativeUtility final.application.config)) =
-        setup.intendedReadoutPayoffLaw parameter utility intended := by
-    have result : ((app.roundsFrom (serviceInitialDistribution setup deps) scheduler clients
-      horizon).map
-        (fun final => final.application.config)).map (fun config =>
-          ((setup.graphObservation deps parameter utility (leastUtility utility) config).1,
-            nativeUtility config)) = _ := honestLaw.trans graphLaw
-    simpa only [PMF.map_comp, Function.comp_def, Setup.intendedReadoutPayoffLaw] using result
-  change (app.roundsFrom (serviceInitialDistribution setup deps) scheduler clients horizon).map
-    (fun final => (serviceRankedReadout setup deps duration leaks (app.finished final),
-      nativeUtility final.application.config)) = _
-  calc
-    _ = (app.roundsFrom (serviceInitialDistribution setup deps) scheduler clients horizon).map
-        (fun final => ((setup.graphObservation deps parameter utility (leastUtility utility)
-          final.application.config).1, nativeUtility final.application.config)) := by
-      apply map_congr_on_support _
-      intro final _
-      exact Prod.ext (graphObservation_read_eq_serviceRankedReadout setup deps duration leaks
-        parameter utility (leastUtility utility) final).symm rfl
-    _ = _ := graphObservationLaw
+  apply GameForm.isεNash_of_deviation_bounds (source := sourceGame) (target := nativeGame)
+    sourceProfile clients
+    (sourceUtility := sourceUtility) (targetUtility := nativeUtility) _ _ ε sourceNash
+  · intro who _hasExpectation
+    refine ⟨(nativeIntegral who _).hasExpectation, ?_⟩
+    rw [extendedExpectedUtility_eq (nativeIntegral who _),
+      extendedExpectedUtility_eq (sourceIntegral who _)]
+    have values := congrArg (fun law => expect law (fun observed => observed.2 who)) honestLaw
+    simp only [expect_map, Function.comp_def] at values
+    exact congrArg (fun value : ℝ => (value : EReal)) values
+  · intro who replacement
+    obtain ⟨policy, compared⟩ := native_prefix_deviation_bound setup deps duration leaks
+      horizon scheduler bound turns wellFormed relaxed contract timely intended repaired
+      repairedAgrees repairedSubmits repairedDisclosing parameter utility charged excluded
+      charge who replacement
+    change expect (app.roundsFrom (serviceInitialDistribution setup deps) scheduler
+      (Function.update repairedClients who replacement) horizon)
+      (fun final => nativeUtility final.application.config who) ≤ _ at compared
+    rw [clientsEq] at compared
+    refine ⟨policy, fun _hasExpectation => ⟨(nativeIntegral who _).hasExpectation, ?_⟩⟩
+    rw [extendedExpectedUtility_eq (nativeIntegral who _),
+      extendedExpectedUtility_eq (sourceIntegral who _)]
+    apply EReal.coe_le_coe_iff.mpr
+    change expect ((app.roundsFrom (serviceInitialDistribution setup deps) scheduler
+      (Function.update clients who replacement) horizon).map
+        (fun final => final.application.config)) (fun config => nativeUtility config who) ≤ _
+    rw [expect_map]
+    exact compared.trans_eq (sourceExpect (Function.update sourceProfile who policy) who).symm
 
 end Vegas

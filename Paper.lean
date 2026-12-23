@@ -6,7 +6,7 @@ public import Vegas.Compile.PublicationPolicy
 public import Vegas.Source.Safety
 public import Vegas.Game.IntendedNash
 public import Vegas.Game.PrefixClientNash
-public import Vegas.Game.SourcePrefixForfeit
+public import Vegas.Game.SourcePrefixCorrespondence
 public import Vegas.Game.IntendedSourceProfile
 public import Vegas.Game.SourceProtocolNash
 public import Vegas.Compile.EventGraphScheduling
@@ -327,7 +327,7 @@ theorem Vegas.Paper.intended_concurrent_forfeit
               (setup.decodeBehavioralProfile forfeiture target) who event actor observation active =
                 PMF.pure (EventGraph.EventField.openAction _ publication)) := by
   obtain ⟨nash, clean, law⟩ := setup.compileIntendedExtension_forfeit deps relaxed finite wellFormed
-    parameter utility forfeit range intended target agrees disclosing ε equilibrium scheduler
+    parameter utility intended target agrees disclosing scheduler forfeit range ε equilibrium
   exact ⟨nash, clean, law,
     compilePrescribedProfile_submits setup.program deps _,
     fun who event actor publication observation active =>
@@ -440,9 +440,9 @@ theorem Vegas.Paper.intended_concurrent_ledger
           (fun final => (setup.protocolReadout final.state,
             readoutPayoff setup base final.state)) := by
   obtain ⟨_, ⟨rfl, clean⟩, law, nash⟩ := native_compileIntendedExtension_implements
-    setup deps relaxed finite wellFormed parameter utility forfeit range intended target agrees ε
-    equilibrium duration leaks (turns := turns) scheduler bound contract timely
-  simp only [nativeForfeitNashProblem, Setup.intendedReadoutPayoffLaw] at law nash
+    setup deps duration leaks scheduler bound contract relaxed wellFormed timely parameter utility
+    intended target agrees finite turns forfeit range ε equilibrium
+  simp only [nativeNashProblem, Setup.intendedReadoutPayoffLaw] at law nash
   exact ⟨nash, clean, law⟩
 
 /-- info: 'Vegas.Paper.intended_concurrent_ledger' depends on axioms:
@@ -492,9 +492,9 @@ theorem Vegas.Paper.intended_concurrent_ledger_deferred
           fun final => (setup.protocolReadout final.state,
             readoutPayoff setup base final.state)) := by
   obtain ⟨_, rfl, law, nash⟩ := native_compileIntendedExtension_approximates
-    setup deps relaxed finite wellFormed parameter utility forfeit range intended target agrees ε
-    equilibrium duration leaks scheduler bound contract timely timing low width bounded
-  simp only [nativeForfeitNashProblem, Setup.intendedReadoutPayoffLaw] at law nash
+    setup deps duration leaks scheduler bound contract relaxed wellFormed timely parameter utility
+    intended target agrees timing finite low width forfeit range bounded ε equilibrium
+  simp only [nativeNashProblem, Setup.intendedReadoutPayoffLaw] at law nash
   exact ⟨nash, law⟩
 
 /-- info: 'Vegas.Paper.intended_concurrent_ledger_deferred' depends on axioms:

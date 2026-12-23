@@ -42,16 +42,17 @@ private theorem nativeSourceContinuation_of_private_blocks [Finite Player]
     (disclosing : ∀ who, Disclosing setup.program (setup.decodeBehavioralProfile
       (CommitmentInterface.forfeiture setup.program) target who))
     {Parameter : Type} (parameter : State L setup.context → Parameter)
-    (utility : Parameter × PublicOutcome setup.program → Player → ℝ) (forfeit : ℝ)
-    (spread : ∀ high low who, utility high who - utility low who ≤ forfeit)
+    (utility charged : Parameter × PublicOutcome setup.program → Player → ℝ)
+    (excluded : Player → ℝ)
+    (charge : setup.ChargesFailures parameter charged utility excluded)
     (focal : Player) (deviation : (serviceApplication setup deps duration leaks).Policy) :
     let whole := setup.decodeBehavioralProfile (CommitmentInterface.forfeiture setup.program)
       target
     let reference := setup.informationGraph.submitProfile (compileEventProfile setup.program whole)
     let nativePayoff := fun final : (serviceApplication setup deps duration leaks).Execution =>
-      setup.graphForfeitConfigPayoff deps parameter utility forfeit final.application.config focal
+      setup.graphConfigPayoff deps parameter charged final.application.config focal
     let sourcePayoff := setup.graphPayoff setup.informationDependencies parameter utility
-      (Setup.leastUtility utility) focal
+      excluded focal
     (∀ start finish {point : setup.informationGraph.Config}
       (frame : SourceResidual setup whole start point),
       start < finish → finish ≤ (serviceGraph setup deps).order.eventCount →
@@ -93,7 +94,7 @@ private theorem nativeSourceContinuation_of_private_blocks [Finite Player]
     by_cases ended : eventCount frame.program = 0
     · exact nativeSourceContinuation_terminal setup deps duration leaks horizon scheduler bound
         turns
-        whole reference focal deviation parameter utility forfeit spread frame ended
+        whole reference focal deviation parameter utility charged excluded charge frame ended
     have active : rank < G.order.eventCount := by
       have countEq := frame.aligned.graphSuffix.countEq
       change rank + eventCount frame.program = G.order.eventCount at countEq
@@ -155,7 +156,7 @@ private theorem nativeSourceContinuation_of_private_blocks [Finite Player]
         obtain ⟨finish, run⟩ := exists_revealRun publication
         rw [atRank] at run
         exact nativeSourceContinuation_public scheduler bound relaxed contract timely wellFormed
-          intended target agrees submits disclosing parameter utility spread focal deviation frame
+          intended target agrees submits disclosing parameter charge focal deviation frame
           run
           (tailOf finish run.nonempty run.bounded)
 
@@ -295,16 +296,17 @@ theorem native_prefix_deviation_bound [Finite Player]
     (disclosing : ∀ who, Disclosing setup.program (setup.decodeBehavioralProfile
       (CommitmentInterface.forfeiture setup.program) target who))
     {Parameter : Type} (parameter : State L setup.context → Parameter)
-    (utility : Parameter × PublicOutcome setup.program → Player → ℝ) (forfeit : ℝ)
-    (spread : ∀ high low who, utility high who - utility low who ≤ forfeit)
+    (utility charged : Parameter × PublicOutcome setup.program → Player → ℝ)
+    (excluded : Player → ℝ)
+    (charge : setup.ChargesFailures parameter charged utility excluded)
     (focal : Player) (deviation : (serviceApplication setup deps duration leaks).Policy) :
     let whole := setup.decodeBehavioralProfile (CommitmentInterface.forfeiture setup.program)
       target
     let reference := setup.informationGraph.submitProfile (compileEventProfile setup.program whole)
     let nativePayoff := fun final : (serviceApplication setup deps duration leaks).Execution =>
-      setup.graphForfeitConfigPayoff deps parameter utility forfeit final.application.config focal
+      setup.graphConfigPayoff deps parameter charged final.application.config focal
     let sourcePayoff := setup.graphPayoff setup.informationDependencies parameter utility
-      (Setup.leastUtility utility) focal
+      excluded focal
     ∃ policy : setup.informationGraph.BehavioralPolicy focal,
       expect ((serviceApplication setup deps duration leaks).roundsFrom
         (serviceInitialDistribution setup deps) scheduler
@@ -323,11 +325,13 @@ theorem native_prefix_deviation_bound [Finite Player]
         reference focal deviation nativePayoff sourcePayoff frame :=
     nativeSourceContinuation_of_private_blocks setup deps duration leaks horizon scheduler bound
       turns wellFormed relaxed contract timely intended target agrees submits disclosing parameter
-      utility forfeit spread focal deviation (by
-        intro start finish point frame later bounded bindings barrier outer
+      utility charged excluded charge focal deviation (by
+        intro start finish point frame later bounded
+          bindings barrier outer
         exact nativeBindingContinuation_binding_interval setup deps duration leaks horizon scheduler
           bound turns wellFormed relaxed contract timely intended target agrees submits parameter
-          utility forfeit spread focal deviation start finish later bounded bindings barrier outer
+          utility charged excluded charge focal deviation start finish later bounded
+          bindings barrier outer
           frame)
   obtain ⟨policy, comparison⟩ := nativeSourceContinuation_initialized setup deps duration leaks
     horizon scheduler bound turns whole reference

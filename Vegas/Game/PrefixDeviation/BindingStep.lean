@@ -7,7 +7,7 @@ public import Vegas.EventGraph.RunKey
 public import Vegas.EventGraph.PrefixDeviation
 public import Vegas.Game.BindingBlockCompletion
 public import Vegas.Game.IntendedPrefixContinuation
-public import Vegas.Game.NativeForfeitContinuation
+public import Vegas.Game.NativeChargedContinuation
 public import Vegas.Game.PrefixDeviation.BindingFrame
 public import Vegas.Game.PrefixDeviation.Boundary
 public import Vegas.Game.RevealPhaseBoundary
@@ -1991,7 +1991,7 @@ variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
 
 open SourceProgram.Setup
 
-private theorem native_owned_binding_bad_forfeit
+private theorem native_owned_binding_bad_charged
     (setup : Setup (Player := Player) (L := L)) (deps : setup.dataflowGraph.Dependencies)
     (duration : (serviceGraph setup deps).EventId → Nat)
     (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket (serviceGraph setup deps)))
@@ -2002,8 +2002,9 @@ private theorem native_owned_binding_bad_forfeit
       (serviceInitialDistribution setup deps) horizon scheduler delay bound)
     (players : Player → (serviceApplication setup deps duration leaks).Policy)
     {Parameter : Type} (parameter : State L setup.context → Parameter)
-    (utility : Parameter × PublicOutcome setup.program → Player → ℝ) {forfeit : ℝ}
-    (spread : ∀ high low who, utility high who - utility low who ≤ forfeit)
+    {utility charged : Parameter × PublicOutcome setup.program → Player → ℝ}
+    {excluded : Player → ℝ}
+    (charge : setup.ChargesFailures parameter charged utility excluded)
     (wholeProfile : BehavioralProfile setup.program)
     (focal : Player) (event : (serviceGraph setup deps).EventId)
     {point : setup.informationGraph.Config}
@@ -2052,8 +2053,8 @@ private theorem native_owned_binding_bad_forfeit
       (some (lifted (.inr (ProtocolState.entry next
         (commitSuccessor name guard source choice)))))) →
     expect ((serviceApplication setup deps duration leaks).runToHorizon scheduler players horizon
-      final) (fun ending => setup.graphForfeitConfigPayoff deps parameter utility forfeit
-        ending.application.config focal) ≤ leastUtility utility focal := by
+      final) (fun ending => setup.graphConfigPayoff deps parameter charged
+        ending.application.config focal) ≤ excluded focal := by
   classical
   rcases frame with ⟨Γ, names, program, profile, original, refs, embedding, refsBefore,
     aligned, admitted, authentic, supports, disclosing, lift, commutes, steps, injective,
@@ -2072,8 +2073,8 @@ private theorem native_owned_binding_bad_forfeit
     (some (lift (.inr (ProtocolState.entry next
       (commitSuccessor name guard source choice))))) at bad
   by_cases defaulted : focal ∈ final.application.config.defaulted
-  · exact expect_runToHorizon_forfeit_le_of_defaulted scheduler contract players parameter utility
-      spread focal final supported bounded defaulted
+  · exact expect_runToHorizon_charged_le_of_defaulted scheduler contract players parameter
+      charge focal final supported bounded defaulted
   let index : Fin (eventCount (.commit name focal fresh guard next)) :=
     ⟨0, by simp [eventCount]⟩
   have headEq : embedding.event index = event := Fin.ext (by
@@ -2136,10 +2137,10 @@ private theorem native_owned_binding_bad_forfeit
   obtain ⟨nextNative, nextPath, nextKey, nextOwn⟩ := owned_binding_native_frame_successor origin
     native before.application.config final.application.config ghost ghostPath ghostKey clear event
     ready checkpoint.ordered focal payload binding result phasePath priorOwn record
-  apply tail.expect_runToHorizon_forfeit_le_of_matching_binding_records serial initial focal origin
+  apply tail.expect_runToHorizon_charged_le_of_matching_binding_records serial initial focal origin
     nextNative start originReach ordered nextPath nextKey
     (fun node lower earlier => bindings node lower (by omega)) debt scheduler contract players
-    parameter utility spread final supported bounded (beforePath.trans phasePath)
+    parameter charge final supported bounded (beforePath.trans phasePath)
   intro node lower earlier actor
   have records := congrFun (congrArg (fun key => key.2.2) nextKey) node
   exact records.trans (nextOwn node earlier actor).symm
@@ -2161,12 +2162,13 @@ private theorem nativeBindingContinuation_owned_expected
     (referenceSubmits : setup.informationGraph.SubmitsBindings reference)
     (focal : Player) (deviation : (serviceApplication setup deps duration leaks).Policy)
     {Parameter : Type} (parameter : State L setup.context → Parameter)
-    (utility : Parameter × PublicOutcome setup.program → Player → ℝ) {forfeit : ℝ}
-    (spread : ∀ high low who, utility high who - utility low who ≤ forfeit) :
+    {utility charged : Parameter × PublicOutcome setup.program → Player → ℝ}
+    {excluded : Player → ℝ}
+    (charge : setup.ChargesFailures parameter charged utility excluded) :
     let nativePayoff := fun ending : (serviceApplication setup deps duration leaks).Execution =>
-      setup.graphForfeitConfigPayoff deps parameter utility forfeit ending.application.config focal
+      setup.graphConfigPayoff deps parameter charged ending.application.config focal
     let sourcePayoff := setup.graphPayoff setup.informationDependencies parameter utility
-      (leastUtility utility) focal
+      excluded focal
     ∀ (start finish : Nat) (event : (serviceGraph setup deps).EventId)
     {point : setup.informationGraph.Config}
     (frame : SourceResidual setup wholeProfile event.val point)
@@ -2331,11 +2333,11 @@ private theorem nativeBindingContinuation_owned_expected
     rw [hiddenMarginal]
     exact factor
   obtain ⟨nativeBound, nativeNonnegative, nativeBounded⟩ :=
-    setup.graphForfeitConfigPayoff_abs_bound deps parameter utility spread focal
+    setup.graphConfigPayoff_abs_bound deps parameter charge focal
   have nativeAbs (ending : app.Execution) : |nativePayoff ending| ≤ nativeBound :=
     nativeBounded ending.application.config
   obtain ⟨sourceBound, _sourceNonnegative, sourceBounded⟩ :=
-    setup.graphPayoff_abs_bound setup.informationDependencies parameter utility spread focal
+    setup.graphPayoff_abs_bound setup.informationDependencies parameter charge focal
   have currentSupported (seed : Seed) (member : seed ∈ prior.support) :
       execution seed ∈ (app.roundsFrom (serviceInitialDistribution setup deps) scheduler
         (players seed)
@@ -2401,9 +2403,9 @@ private theorem nativeBindingContinuation_owned_expected
     (fun seed member => by obtain ⟨initial, reach⟩ := anchorInitial seed member; exact ⟨_, reach⟩)
     anchorOrdered currentPath ghostPath ghostKey priorOwn noise factorGeneric checkpoint ghostReach
     (fun seed _ => Config.NoBindingDefaults.of_clear (ghost seed).2.2.2)
-    sourcePayoff phaseValue good (leastUtility utility focal) sourceBound sourceBounded
-    (fun config => setup.leastUtility_le_graphPayoff setup.informationDependencies parameter utility
-      spread focal config) ?_ ?_ ?_
+    sourcePayoff phaseValue good (excluded focal) sourceBound sourceBounded
+    (fun config => setup.excluded_le_graphPayoff setup.informationDependencies parameter
+      charge focal config) ?_ ?_ ?_
   · exact payoffIntegrable_of_bounded staged phaseValue fun point =>
       expect_abs_le_of_bounded nativeNonnegative nativeAbs
   · intro point present failed
@@ -2420,8 +2422,8 @@ private theorem nativeBindingContinuation_owned_expected
     have path := reactive_runUntil_graph_steps (serviceTimeouts setup deps duration) leaks scheduler
       (players seed) (fun current => event ∈ current.application.config.cut.completed)
       (horizon - (execution seed).environmentRecall.length) (execution seed) final reached
-    apply native_owned_binding_bad_forfeit setup deps duration leaks relaxed.actorSerial scheduler
-      contract (players seed) parameter utility spread wholeProfile focal event frame fresh guard
+    apply native_owned_binding_bad_charged setup deps duration leaks relaxed.actorSerial scheduler
+      contract (players seed) parameter charge wholeProfile focal event frame fresh guard
       next programEq binding (source seed).1 (revelations seed member) (registry seed member)
       (source seed).2 (ghost seed).1 (checkpoint seed member) (ghost seed).2.1
       (ghost seed).2.2.2 initial (anchor seed).application.config (nativeGhost seed) start finish
@@ -2491,8 +2493,9 @@ theorem nativeBindingContinuation_owned
     (referenceSubmits : setup.informationGraph.SubmitsBindings reference)
     (focal : Player) (deviation : (serviceApplication setup deps duration leaks).Policy)
     {Parameter : Type} (parameter : State L setup.context → Parameter)
-    (utility : Parameter × PublicOutcome setup.program → Player → ℝ) (forfeit : ℝ)
-    (spread : ∀ high low who, utility high who - utility low who ≤ forfeit)
+    (utility charged : Parameter × PublicOutcome setup.program → Player → ℝ)
+    (excluded : Player → ℝ)
+    (charge : setup.ChargesFailures parameter charged utility excluded)
     (start finish : Nat) {rank : Nat} {point : setup.informationGraph.Config}
     (frame : SourceResidual setup wholeProfile rank point)
     {name : VarId} {payload : L.Ty} (fresh : name ∉ frame.Γ.map Prod.fst)
@@ -2502,9 +2505,9 @@ theorem nativeBindingContinuation_owned
     (programEq : frame.program = .commit name focal fresh guard next)
     (below : rank < finish) :
     let nativePayoff := fun final : (serviceApplication setup deps duration leaks).Execution =>
-      setup.graphForfeitConfigPayoff deps parameter utility forfeit final.application.config focal
+      setup.graphConfigPayoff deps parameter charged final.application.config focal
     let sourcePayoff := setup.graphPayoff setup.informationDependencies parameter utility
-      (Setup.leastUtility utility) focal
+      excluded focal
     nativeBindingContinuation setup deps duration leaks horizon scheduler bound turns
       wholeProfile reference focal deviation nativePayoff sourcePayoff start finish
         (representativeCommitTail frame fresh guard next programEq) →
@@ -2617,7 +2620,7 @@ theorem nativeBindingContinuation_owned
       countEq] using projected
   obtain ⟨policy, comparison⟩ := nativeBindingContinuation_owned_expected setup deps duration leaks
     wellFormed horizon scheduler bound turns relaxed contract timely wholeProfile reference
-    referenceSubmits focal deviation parameter utility spread start finish event frame fresh
+    referenceSubmits focal deviation parameter charge start finish event frame fresh
     guard next rfl binding tail (by omega) (by omega) bounded covered bindings barrier
     supportedPrior
     currentSource currentGhost (fun seed => table seed.1) (fun seed => members seed.1)
@@ -2683,7 +2686,7 @@ theorem nativeBindingContinuation_owned
       horizon (execution seed.1)) nativePayoff =
         expect staged (fun point => expect (suffixRun point) nativePayoff)
     have boundNative :=
-      setup.graphForfeitConfigPayoff_abs_bound deps parameter utility spread focal
+      setup.graphConfigPayoff_abs_bound deps parameter charge focal
     obtain ⟨payoffBound, _nonnegative, payoffBounded⟩ := boundNative
     rw [← expect_bind_tower staged suffixRun nativePayoff (payoffIntegrable_of_bounded _ _
       (fun final => payoffBounded final.application.config))]

@@ -6,7 +6,7 @@ public import Vegas.Examples.TwoGuests.WellFormed
 public import Vegas.Game.FixedExitNash
 public import Vegas.Game.IntendedEquilibriumExistence
 public import Vegas.Game.IntendedSourceProfile
-public import Vegas.Game.PrefixClientNash
+public import Vegas.Game.PrefixClientCorrespondence
 public import Vegas.Pending.ReadyRosterService
 
 @[expose] public section
@@ -75,11 +75,11 @@ theorem preserved_of_contract (deps : (setup 3).dataflowGraph.Dependencies)
     Preserved deps duration leaks horizon scheduler bound intended.strategy := by
   have nash := isNash_iff_isεNash_zero _ _ |>.mp equilibrium.isNash
   obtain ⟨_, ⟨rfl, clean⟩, law, preserved⟩ :=
-    native_compileIntendedExtension_implements (turns := 0) (setup 3) deps relaxed
-      (finiteBindingTypes 3) wellFormed (fun _ => ()) utility 200 utility_spread intended.strategy
-      _ ((setup 3).intendedSourceProfile_extends _ intended.strategy) 0 nash duration leaks
-      scheduler bound contract timely
-  simp only [nativeForfeitNashProblem, Setup.intendedReadoutPayoffLaw] at law preserved
+    native_compileIntendedExtension_implements (setup 3) deps duration leaks scheduler bound
+      contract relaxed wellFormed timely (fun _ => ()) utility intended.strategy _
+      ((setup 3).intendedSourceProfile_extends _ intended.strategy) (finiteBindingTypes 3) 0 200
+      utility_spread 0 nash
+  simp only [nativeNashProblem, Setup.intendedReadoutPayoffLaw] at law preserved
   exact ⟨preserved, fun final reached => ⟨(clean final reached).1, (clean final reached).2.1⟩, law⟩
 
 /-- One builder for the source-order graph: it wakes the owner of the current event, includes

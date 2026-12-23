@@ -4,7 +4,7 @@ module
 
 public import Vegas.Examples.OddsEvens.FairDistribution
 public import Vegas.Game.IntendedSourceProfile
-public import Vegas.Game.SourcePrefixForfeit
+public import Vegas.Game.SourcePrefixCorrespondence
 public import Vegas.Game.RevealService
 
 @[expose] public section
@@ -203,8 +203,8 @@ theorem graph_equilibrium (scheduler : graph.PublicScheduler) :
       (fun outcome => setup.graphForfeitPayoff dependencies (fun _ => ()) sourceUtility 200
         outcome who) = 100 := by
   obtain ⟨nash, clean, law⟩ := setup.compileIntendedExtension_forfeit dependencies relaxed
-    finiteBindingTypes wellFormed (fun _ => ()) sourceUtility 200 utility_spread
-    uniformAssessment.strategy target target_extends source_disclosing 0 uniform_isNash scheduler
+    finiteBindingTypes wellFormed (fun _ => ()) sourceUtility uniformAssessment.strategy target
+    target_extends source_disclosing scheduler 200 utility_spread 0 uniform_isNash
   have exactLaw := law.trans uniform_joint_distribution
   refine ⟨nash, clean, exactLaw, ?_⟩
   intro who

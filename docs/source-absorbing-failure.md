@@ -72,7 +72,7 @@ declared-read dataflow graph and the source information graph. The full-source
 laws below use the information graph's total source order. Public omission is
 observable: a later player can condition on an earlier player's default, so
 moving a decision before that public cause can change the game.
-[Source-prefix native preservation](../Vegas/Game/PrefixClientNash.lean)
+[Source-prefix native preservation](../Vegas/Game/PrefixClientCorrespondence.lean)
 separately preserves intended Nash equilibrium under the allowed independent
 binding and reveal relaxations.
 
