@@ -20,6 +20,7 @@ The maintained development centers on checked non-concurrent SE preservation.
 * [Compiler correctness completion plan](compiler-correctness-plan.md).
 * [Uniform semantic client compiler and realization proofs](semantic-client-compiler.md).
 * [Ideal authentication and commitments](ideal-commitment-capabilities.md).
+* [Commitment and distance](commitment-and-distance.md), a discussion of what hides a move.
 * [Archived research and restart material](archives.md).
 
 [Paper.lean](../Paper.lean) contains the exact paper-facing statements and guarded
