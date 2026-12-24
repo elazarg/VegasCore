@@ -423,6 +423,20 @@ equality with terminal play at every legal starting history. Compiler artifacts
 and paper-facing results use complete execution and full sequential equilibrium;
 finite-prefix fuel remains local to the corresponding proof adapters.
 
+## Record games
+
+A [record game](../Vegas/Game/RecordGame/Basic.lean) has a finite public tree
+and one private record for each player. It is an abstract game class for studying
+a single compilation step, and compiled programs are not connected to it.
+[Protocol](../Vegas/Game/RecordGame/Protocol.lean) presents it as a protocol
+with perfect recall, [Play](../Vegas/Game/RecordGame/Play.lean) and
+[Beliefs](../Vegas/Game/RecordGame/Beliefs.lean) reduce outcomes and Bayes
+beliefs to recursions on the tree, and
+[Equilibrium](../Vegas/Game/RecordGame/Equilibrium.lean) characterizes sequential
+equilibria by limits of tables. The
+[late-turn theorem](../Vegas/Game/RecordGame/LateTurn/Preservation.lean) is
+discussed in [Adding ledger operations one at a time](gradual-compilation.md).
+
 ## One-packet assessment layers
 
 The [one-packet library](../Vegas/Game/OnePacket.lean) uses a single acyclic

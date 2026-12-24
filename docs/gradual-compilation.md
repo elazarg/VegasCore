@@ -64,6 +64,46 @@ and it restricts how private inputs are correlated. In the example a
 player withholds in play, and the insider's information is correlated with the
 sender's commitment.
 
+## When the step does preserve results
+
+The step preserves every law of results if two conditions hold. Private records
+are independent given public information, and a failure gives its owner a fixed
+payoff. The equilibrium of the smaller game may include intentional failures.
+
+A [record game](../Vegas/Game/RecordGame/Basic.lean) builds in the first
+condition. Play moves through a finite public tree, and each player also has a
+private record. A move can change the public node and the mover's own record. Its
+probabilities depend only on the node, that record and the action. Private
+draws, commitments, openings, silence and public draws all have this form.
+Showing something to some of the other players only does not.
+
+A [late turn](../Vegas/Game/RecordGame/LateTurn/Basic.lean) adds one second
+chance at one node. An action there is included with a positive probability and
+then has the same consequences as a timely one. Otherwise it is lost. Silence
+and loss end the owner's moves and pay it an amount that depends on its own
+record only. Others may see that an action was late. The smaller game is the
+same game with only silence allowed at the second turn.
+
+**Theorem** (`Vegas.RecordGame.LateTurn.exists_same_outcome`). For every
+sequential equilibrium of the smaller game, the larger game has a sequential
+equilibrium with the same law over final states.
+
+The proof makes late play a vanishing copy of timely play: every record delays
+the same small share of every action. A late success then carries the same belief
+as a timely one. Waiting is a lottery between the timely value and the exit
+payoff, so it never pays. If the smaller game expected some silence, a loss does
+not change the belief that silence carries. If it did not, a failure is
+unexpected, and play after it is chosen again. This is where decisions can
+change. The owner does not mind, because its exit payoff is fixed. The others do
+not mind, because they give the failure probability zero.
+
+The two conditions correspond to the two ways in which the example breaks. In
+`Vegas.LateDrop.exists_result_lost`, the insider knows something about the
+sender's record, so it can expect a failure that others do not expect.
+
+The theorem covers one late turn. No instance with several late turns, and no
+connection to compiled programs, is checked yet.
+
 ## What this means for the split
 
 * The relation carried from step to step cannot be "the same decisions and
@@ -73,16 +113,15 @@ sender's commitment.
   disqualification needs a condition on private information. The condition that
   the paper places on the ledger already belongs to this step.
 * Steps do not compose freely. The first step produces equilibria with
-  withholding, and those are the ones that the second step can lose.
+  withholding, and those are the ones that the second step can lose when private
+  information is correlated. With independent records it cannot lose their
+  results.
 
 Not checked, and argued only by hand:
 
 * If failing costs the sender a forfeit $D$ in the example, waiting stops being
   tempting once $3q-(1-q)D\le 1$. The bound on $D$ grows without limit as $q$
   approaches 1.
-* **Conjecture.** Suppose a failure gives its owner a fixed payoff, and private
-  inputs are independent given public information. Then every sequential
-  equilibrium of the smaller game, including one with withholding, has a
-  sequential equilibrium of the larger game with the same law of results. The
-  idea is to make late play a vanishing scaled copy of timely play, so that a
-  late success carries the same belief as a timely one.
+* Several late turns can be added one at a time, starting at the root. While the
+  later ones are still forbidden, the play after a late success is a copy of the
+  play after a timely one.

@@ -53,6 +53,26 @@ and the [architecture guide](module-architecture.md) for the main proof paths.
 | [Off-path audit](../Vegas/Examples/OffPathAudit/Implementation.lean) | The same game and law admit faithful implementation and exclude faithful implementation with entirely rational strategy rows. |
 | [Payment runtime](../Vegas/Examples/ProgramPayments/Runtime.lean) and [native representation](../Vegas/Examples/ProgramPayments/NativeRepresentation.lean) | Compare source and runtime Nash choices as the bonus changes. Two actual executions with equal graph configurations require different handles, so the configuration cannot determine the callback observation or opening. |
 
+| [Late, droppable message](../Vegas/Examples/LateDrop.lean): [game](../Vegas/Examples/LateDrop/Game.lean), [limits](../Vegas/Examples/LateDrop/Limits.lean), [beliefs](../Vegas/Examples/LateDrop/Beliefs.lean), [rationality](../Vegas/Examples/LateDrop/Rationality.lean) and [equilibria](../Vegas/Examples/LateDrop/Equilibria.lean) | Two versions of one game that differ only in a late opening. Offering it removes the decisions of a sequential equilibrium, and its result law when the insider's information is correlated with the sender's. |
+
+### Record games
+
+These modules prove that one [late turn](../Vegas/Game/RecordGame/LateTurn/Basic.lean)
+preserves the law over final states of every sequential equilibrium when
+records are independent and failures pay their owner a fixed amount. No paper
+result uses them. They state the positive half of the late-message comparison.
+
+* [Equilibrium](../Vegas/Game/RecordGame/Equilibrium.lean) passes between
+  sequential equilibria and limits of tables.
+* [Weights](../Vegas/Game/RecordGame/LateTurn/Weights.lean),
+  [shares](../Vegas/Game/RecordGame/LateTurn/Shares.lean),
+  [values](../Vegas/Game/RecordGame/LateTurn/Values.lean) and
+  [rates](../Vegas/Game/RecordGame/LateTurn/Rates.lean) compare timely play with
+  its delayed copy.
+* [Passage](../Vegas/Game/RecordGame/LateTurn/Passage.lean) takes the limit, and
+  [preservation](../Vegas/Game/RecordGame/LateTurn/Preservation.lean) proves the
+  theorem.
+
 ### Odds–Evens
 
 * [Commitment observation](../Vegas/Examples/OddsEvens/CommitmentObservation.lean)
