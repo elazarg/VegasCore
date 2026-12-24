@@ -42,6 +42,14 @@ corresponds to this core. A comment at the top of its main LaTeX file names the
 VegasCore commit it describes. The broader manuscript that stated the concurrent
 theorem is Overleaf commit `82bf748` and the local archive bundles.
 
+## Paper checkpoints
+
+Tag `paper-2026-12-24`, commit
+`3411a5d101561e012530d0cfd9b26bc830dd1442`, holds the code that the
+December 2026 manuscript describes. Its message names the Overleaf commit, the
+VegasCore revision cited in the bibliography and the toolchain. The Lean files
+at the tag and at the cited revision are identical.
+
 ## Standalone proof developments
 
 The concurrent reveal closure and deviation simulation have a self-contained

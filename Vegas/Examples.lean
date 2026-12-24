@@ -18,6 +18,7 @@ public import Vegas.Examples.ConcurrentRevealOrderDistribution
 public import Vegas.Examples.TwoBindingFunding
 public import Vegas.Examples.MontyHall
 public import Vegas.Examples.TwoGuests
+public import Vegas.Examples.LateDrop
 public import Vegas.Examples.LateLeak
 public import Vegas.Examples.WithholdingForfeit
 
