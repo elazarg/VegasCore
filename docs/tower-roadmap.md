@@ -27,7 +27,7 @@ source programs.
 | Step adds | Condition | What it keeps | Deadline games | Programs |
 | --- | --- | --- | --- | --- |
 | omitting and withholding | nobody prefers to fail | results, and play before a failure | checked | checked, with a forfeit as large as the payoff range |
-| late messages that can be lost | independent private information, a fixed payoff after a failure | results | checked, one late chance per event | only together with the next step, and only for play that follows the rules |
+| late messages that can be lost | independent private information, a fixed payoff after a failure | results | checked, one late chance per event | checked for Odds–Evens through its deadline game; otherwise only together with the next step, and only for play that follows the rules |
 | seeing pending messages | not known separately | not known separately | not expressible | only together with the step before |
 | forbidden packets | a funded audit | play, up to renamed packets | not needed | checked, from any equilibrium of the game above it |
 
@@ -48,6 +48,10 @@ new actions.
 
 These results restrict the design of every later step.
 
+* **Forced moves do not matter.** Turns with one option can be added or removed
+  without changing the results in sequential equilibrium
+  (`GameTheory.Protocol.InformationModel.Reading.Pads.results_eq`). So the two
+  levels of a step may differ in such turns.
 * **Decisions and beliefs cannot be carried through the late-message step.** Only
   results can (`Vegas.LateDrop.exists_decisions_lost`).
 * **Results can be lost there too** if private information is correlated and
@@ -64,25 +68,30 @@ These results restrict the design of every later step.
 
 The order is by dependency. Each item says when it is done.
 
-### 1. One program as a deadline game (next)
+### 1. One program as a deadline game (done)
 
-Relate the Odds–Evens source program to
-[Odds–Evens with deadlines](../Vegas/Examples/DeadlineOddsEvens.lean).
+The Odds–Evens program, in which a player may fail at each instruction, and
+[its deadline game](../Vegas/Examples/DeadlineOddsEvens/Game.lean) without late
+messages have the same laws of results in sequential equilibrium
+(`Vegas.DeadlineOddsEvens.program_results`). So each of these laws is also one of
+the deadline game with late messages
+(`Vegas.DeadlineOddsEvens.program_results_subset`).
 
-*Done when* the game with disqualification of the program and the deadline game
-without late messages have the same laws of results in sequential equilibrium.
+The definitions disagreed in these places:
 
-The point is to find where the two definitions disagree. Differences known so
-far:
+| Difference | How it is resolved |
+| --- | --- |
+| A deadline game lets a player wait first and fail in a second turn | the second turn is forced, and forced moves do not change results |
+| The program completes the events of a failed player by itself; a deadline game gives them to a third player | a skipped event now offers one action, so this move is forced too |
+| The program starts with a silent draw of the initial state | the deadline game starts after it, which is allowed if only one initial state is possible |
+| The program can offer a binding that cannot be opened | excluded by the admission rule |
 
-* The source draws private inputs together at the start. A deadline game starts
-  with empty private logs, so each input has to become a first event of its owner.
-* The source completes the events of a failed player as failures. A deadline game
-  gives them a fixed result.
-* The source can offer an unopenable binding. A deadline game cannot, so the
-  comparison should use the admission rule without it.
+Two facts proved for this hold in general: the theorem about forced moves
+(`GameTheory.Protocol.InformationModel.Reading.Pads.results_eq`), and the fact
+that a state of any source program determines its history
+(`Vegas.SourceProgram.Setup.protocol_state_injective`).
 
-### 2. A class of programs
+### 2. A class of programs (next)
 
 Turn every program of a class into a deadline game. The first class to try has
 program order, private inputs that are independent given the public ones, guards
@@ -91,6 +100,21 @@ payoff after a failure.
 
 *Done when* the first two steps of the table hold for these programs, as
 corollaries of the deadline-game theorems.
+
+Odds–Evens leaves these questions open, because it has no private inputs, no
+public randomness, and guards that accept everything:
+
+* The source draws private inputs together at the start. A deadline game starts
+  with empty private logs, so each input has to become a first event of its
+  owner. That splits one draw into several steps, which the theorem about forced
+  moves does not cover.
+* A guard can reject an opening, and then the player fails although it acted. A
+  deadline game has no such event.
+* The proof for Odds–Evens lists the stages of play. For a class it has to go by
+  recursion on the program.
+
+It is best to start with programs that have neither private inputs nor rejecting
+guards. That tests the recursion alone.
 
 ### 3. Several late chances
 
@@ -151,7 +175,8 @@ should follow from `Vegas.RecordGame.Exit.exists_same_play`. Not started.
   equilibrium (`Vegas.Paper.concurrent_ledger_nash_iff`). Sequential equilibrium
   is open. The tower stays in program order until it reaches the ledger.
 * **New equilibria.** No step says whether the added operation creates results
-  that the smaller game did not have.
+  that the smaller game did not have. The passage from the Odds–Evens program to
+  its deadline game creates none.
 * **Necessity.** It is open whether the first step needs that nobody prefers to
   fail, and whether the late-message step needs the fixed payoff when no pending
   message is shown.

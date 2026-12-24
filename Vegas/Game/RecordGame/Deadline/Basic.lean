@@ -71,8 +71,8 @@ structure DeadlineGame where
   length : ℕ
   /-- The player whose event is next. -/
   schedule : List (Signal ⊕ Option Residue) → Player
-  /-- The player who takes over the events of players that are out. It has no
-  influence at these events, and none of its own events has a deadline. -/
+  /-- The player who takes over the events of players that are out. It has
+  nothing to decide at these events, and none of its own events has a deadline. -/
   bystander : Player
   /-- The result of a skipped event. -/
   idle : Signal × Private
@@ -137,6 +137,18 @@ variable (D) in
 /-- The result of an action. Skipped events have a fixed result. -/
 def act (past : D.Past) (log : D.Log) (action : D.Action) : PMF (D.Signal × D.Private) :=
   if D.schedule past ∈ out past then PMF.pure D.idle else D.perform past log action
+
+variable (D) in
+/-- What the owner of the next event can do. There is nothing to decide at a
+skipped event. -/
+def options (past : D.Past) (log : D.Log) : Set D.Action :=
+  if D.schedule past ∈ out past then {(D.menu_nonempty past log).some} else D.menu past log
+
+theorem options_nonempty (past : D.Past) (log : D.Log) : (D.options past log).Nonempty := by
+  unfold options
+  split_ifs
+  · exact Set.singleton_nonempty _
+  · exact D.menu_nonempty past log
 
 /-- The player completed the action. -/
 def Fact.completed : Fact D.Action D.Private → Bool
@@ -313,7 +325,7 @@ wait there, or may not act late if it has waited. -/
 def offers (closed : Set D.Node) (node : D.Node) (record : D.Record) : Set (Option D.Action) :=
   {choice | match choice with
     | none => waiting node.1 = true ∨ D.timed (past node.1) ∧ node ∉ closed
-    | some action => action ∈ D.menu (past node.1) record.1 ∧
+    | some action => action ∈ D.options (past node.1) record.1 ∧
         (waiting node.1 = true → node ∉ closed)}
 
 theorem pass_mem {closed : Set D.Node} {node : D.Node} {record : D.Record} :
@@ -321,7 +333,7 @@ theorem pass_mem {closed : Set D.Node} {node : D.Node} {record : D.Record} :
       waiting node.1 = true ∨ D.timed (past node.1) ∧ node ∉ closed := Iff.rfl
 
 theorem act_mem {closed : Set D.Node} {node : D.Node} {record : D.Record} {action : D.Action} :
-    some action ∈ offers closed node record ↔ action ∈ D.menu (past node.1) record.1 ∧
+    some action ∈ offers closed node record ↔ action ∈ D.options (past node.1) record.1 ∧
       (waiting node.1 = true → node ∉ closed) := Iff.rfl
 
 /-- The node before the last step. -/
@@ -483,7 +495,7 @@ variable (D)
     cases waits : waiting node.1 with
     | true => exact ⟨none, pass_mem.mpr (.inl waits)⟩
     | false =>
-        obtain ⟨action, offered⟩ := D.menu_nonempty (past node.1) record.1
+        obtain ⟨action, offered⟩ := options_nonempty (past node.1) record.1
         exact ⟨some action, act_mem.mpr ⟨offered, by simp [waits]⟩⟩
   enters child offered reached := move_child (running child) offered reached
   held_start _ := Nat.zero_le _

@@ -120,8 +120,9 @@ shrinks along the way (`Vegas.DeadlineGame.results_open`). It is not empty at th
 start, because every record game has a sequential equilibrium
 (`Vegas.RecordGame.results_nonempty`).
 
-[Odds–Evens with deadlines](../Vegas/Examples/DeadlineOddsEvens.lean) is an
-instance with two bindings, two openings and four deadlines.
+[Odds–Evens with deadlines](../Vegas/Examples/DeadlineOddsEvens/Game.lean) is an
+instance with two bindings, two openings and four deadlines. It is the deadline
+game of a source program, as shown [below](#from-a-program-to-its-deadline-game).
 
 ### Withholding as the step before
 
@@ -161,10 +162,45 @@ has to act is one of the game with withholding and late messages.
 
 The first step needs the payoff after a failure to be low enough. The second only
 needs it to be fixed. In Odds–Evens with deadlines a failed player's whole payoff
-is minus the forfeit, so in the paper's terms it is a disqualification utility and
-not a deduction from the player's winnings. A forfeit of 1 is enough for the first
-step, for every inclusion probability
-(`Vegas.DeadlineOddsEvens.results_subset_of_covers`).
+is zero, so in the paper's terms it is a disqualification utility and not a
+deduction from the player's winnings. Nobody ever receives less than zero, so the
+first step holds for every inclusion probability
+(`Vegas.DeadlineOddsEvens.results_subset_of_deterrent`).
+
+### From a program to its deadline game
+
+The steps above are about deadline games. For one program they are also about the
+program. In the game of the [Odds–Evens program](../Vegas/Examples/OddsEvens/Setup.lean)
+a player may fail at each instruction, and its settlement pays a failed player
+nothing. Every accepted binding can be opened.
+
+**Theorem** (`Vegas.DeadlineOddsEvens.program_results`). The program and its
+deadline game without late messages have the same laws of final states in
+sequential equilibrium. The states of the deadline game are read as states of the
+program.
+
+With the late-message theorem, every such law of the program is also one of the
+deadline game with late messages (`Vegas.DeadlineOddsEvens.program_results_subset`).
+
+The two games are not the same. The deadline game has more moves: a player that
+has waited must fail in a second turn, and a third player takes over the events
+of a player that failed. The program has a first step in which nobody acts. All
+the extra moves have one option only. The general fact behind the theorem is that
+such moves do not matter.
+
+**Theorem** (`GameTheory.Protocol.InformationModel.Reading.Pads.results_eq`).
+Suppose that every step of one game either has one possible outcome and only one
+option for whoever moves, or corresponds to one step of a second game, with the
+same options and the same information for the player who decides. Both games are
+finite, one player moves at a time, players remember their play, and a state
+determines its history. The payoffs at corresponding final states are equal. Then
+the two games have the same laws of final states in sequential equilibrium.
+
+This is an equality, so the deadline game adds no equilibrium results at this
+step. The proof goes through a stronger statement, which carries whole equilibria
+with their strategies and beliefs
+(`GameTheory.Protocol.InformationModel.SharedDecisions.exists_right` and
+`GameTheory.Protocol.InformationModel.SharedDecisions.exists_left`).
 
 ### How the two conditions matter
 
@@ -173,8 +209,8 @@ but the insider knows something about the sender's record. The insider then
 expects a failure that others do not expect. So the first condition cannot
 simply be dropped. No example here shows that the second one is needed.
 
-The theorems do not say that the added options create no new equilibria. They also
-do not connect deadline games to compiled programs.
+The theorems do not say that withholding and late messages create no new
+equilibria. Only one program is connected to its deadline game so far.
 
 ## What this means for the split
 

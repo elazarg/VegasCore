@@ -61,9 +61,8 @@ These modules prove that adding [late turns](../Vegas/Game/RecordGame/LateTurn/B
 preserves the law over final states of every sequential equilibrium when
 records are independent and failures pay their owner a fixed amount. No paper
 result uses them. They state the positive half of the late-message comparison.
-The example [Odds–Evens with deadlines](../Vegas/Examples/DeadlineOddsEvens.lean)
-is an instance. The step before it, which
-only offers to leave, also preserves decisions and beliefs.
+The step before it, which only offers to leave, also preserves decisions and
+beliefs.
 
 * [Basic](../Vegas/Game/RecordGame/Basic.lean) defines the games,
   [protocol](../Vegas/Game/RecordGame/Protocol.lean) gives their histories and
@@ -87,6 +86,24 @@ only offers to leave, also preserves decisions and beliefs.
 * [Passage](../Vegas/Game/RecordGame/LateTurn/Passage.lean) takes the limit, and
   [preservation](../Vegas/Game/RecordGame/LateTurn/Preservation.lean) proves the
   theorem.
+
+[Odds–Evens with deadlines](../Vegas/Examples/DeadlineOddsEvens.lean) connects one
+source program to its deadline game. Both have the same laws of results.
+
+* [Shared decisions](../GameTheoryExtensions/Analysis/Protocol/SharedDecisions.lean)
+  carries sequential equilibria between two games with the same decisions, and
+  [padding](../GameTheoryExtensions/Analysis/Protocol/Padding.lean) derives this
+  from conditions on single steps when the games differ in forced moves.
+* [The source protocol's tree](../Vegas/Source/ProtocolTree.lean) shows that a state
+  of any source program determines its history.
+* The [game](../Vegas/Examples/DeadlineOddsEvens/Game.lean) is played in
+  [stages](../Vegas/Examples/DeadlineOddsEvens/Stages.lean), which describe its
+  [moves](../Vegas/Examples/DeadlineOddsEvens/Moves.lean) and the
+  [states of the program](../Vegas/Examples/DeadlineOddsEvens/Source.lean).
+* The [views](../Vegas/Examples/DeadlineOddsEvens/Views.lean) in both games carry the
+  same information, so one game can be
+  [read](../Vegas/Examples/DeadlineOddsEvens/Reading.lean) as the other, and the
+  [results](../Vegas/Examples/DeadlineOddsEvens/Results.lean) agree.
 
 ### Odds–Evens
 

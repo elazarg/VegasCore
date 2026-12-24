@@ -41,6 +41,7 @@ public import Vegas.Source.PrivateInputs
 public import Vegas.Source.PrivateInputsIndependent
 public import Vegas.Source.PublicObservation
 public import Vegas.Source.Protocol
+public import Vegas.Source.ProtocolTree
 public import Vegas.Source.ProtocolBehavioralEvaluation
 public import Vegas.Source.ProtocolBehavioralPolicy
 public import Vegas.Source.ProtocolChoiceFiniteness

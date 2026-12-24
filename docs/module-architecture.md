@@ -427,7 +427,10 @@ finite-prefix fuel remains local to the corresponding proof adapters.
 
 A [record game](../Vegas/Game/RecordGame/Basic.lean) has a finite public tree
 and one private record for each player. It is an abstract game class for studying
-a single compilation step, and compiled programs are not connected to it.
+a single compilation step. One source program is connected to it, by
+[reading](../Vegas/Examples/DeadlineOddsEvens/Reading.lean) the deadline game's
+states as those of the program and removing its
+[forced moves](../GameTheoryExtensions/Analysis/Protocol/Padding.lean).
 [Protocol](../Vegas/Game/RecordGame/Protocol.lean) presents it as a protocol
 with perfect recall, [Play](../Vegas/Game/RecordGame/Play.lean) and
 [Beliefs](../Vegas/Game/RecordGame/Beliefs.lean) reduce outcomes and Bayes
