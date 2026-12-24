@@ -13,11 +13,40 @@ one theorem per step, and each condition appears at the step that needs it.
 
 The paper already has an end-to-end theorem for equilibria in which everyone
 follows the rules (`Vegas.Paper.intended_raw_sequentialEquilibrium_preserved`).
-The tower should add two things to it:
+**The tower is meant to replace its proof, not to stand next to it.** It should
+also explain which ledger operation needs which condition, and cover equilibria
+in which players withhold on purpose. The paper leaves those open for sequential
+equilibrium.
 
-* an explanation of which ledger operation needs which condition;
-* equilibria in which players withhold on purpose. The paper leaves these open
-  for sequential equilibrium.
+### What gets replaced
+
+The paper's proof has two stages. The second, from the one-packet game to the raw
+ledger, is already one step of the tower and stays. The first,
+`Vegas.intended_onePacket_sequentialEquilibrium_preserved`, goes from the program
+to the one-packet game at once. It handles withholding, late messages and pending
+messages together, and it is the part to replace.
+
+The transition is finished when
+
+1. the paper's theorem is proved through the steps of the tower;
+2. no result of the paper uses the direct first stage;
+3. the code that only the direct stage needed is deleted.
+
+Counting whole files, the third point covers at most about 80,000 of the 270,000
+lines behind the paper's results. The rest of what the direct stage uses also
+serves other results.
+
+At present nothing is replaced. No module of the tower occurs in the proof of the
+paper's theorem.
+
+### What could prevent it
+
+* The step for pending messages may be false in the form that is needed. Then the
+  direct proof has to stay for that part.
+* The paper's theorem keeps the decisions and beliefs of the original
+  equilibrium. The late-message step keeps results only. For play that follows the
+  rules, the tower needs a stronger form of that step, or the paper has to claim
+  less. Whether the stronger form holds is open.
 
 ## The steps
 
@@ -66,7 +95,7 @@ These results restrict the design of every later step.
 
 ## Route
 
-The order is by dependency. Each item says when it is done.
+The order is by risk first and then by dependency. Each item says when it is done.
 
 ### 1. One program as a deadline game (done)
 
@@ -91,7 +120,33 @@ Two facts proved for this hold in general: the theorem about forced moves
 that a state of any source program determines its history
 (`Vegas.SourceProgram.Setup.protocol_state_injective`).
 
-### 2. A class of programs (next)
+### 2. Seeing pending messages (next)
+
+Let some players see a message before it is included or lost. A record game
+cannot express this, because one move would then change several private records.
+
+*Done when* there is either a theorem with a stated condition or a small
+counterexample. Start with a counterexample search on one late event with one
+observer. This is the most uncertain item, and the shape of the final theorem
+depends on it. It comes first because a counterexample would change the plan, and
+the search needs none of the later items.
+
+### 3. Several late chances
+
+The ledger activates a player repeatedly before a deadline. Deadline games give
+one late chance per event, with an inclusion probability that depends only on
+public history.
+
+*Done when* the late-message theorem covers finitely many chances per event, and
+the resulting game of a program is its one-packet game with no pending message
+shown.
+
+*Risk:* the time of a late message can carry information. In the late-opening
+ledger, types separate by when they send
+([timing](../Vegas/Examples/LateOpeningLedger/TimingChoice.lean)). That game has a
+forfeit and visible pending messages, so it does not refute this step.
+
+### 4. A class of programs
 
 Turn every program of a class into a deadline game. The first class to try has
 program order, private inputs that are independent given the public ones, guards
@@ -116,37 +171,21 @@ public randomness, and guards that accept everything:
 It is best to start with programs that have neither private inputs nor rejecting
 guards. That tests the recursion alone.
 
-### 3. Several late chances
-
-The ledger activates a player repeatedly before a deadline. Deadline games give
-one late chance per event, with an inclusion probability that depends only on
-public history.
-
-*Done when* the late-message theorem covers finitely many chances per event, and
-the resulting game of a program is its one-packet game with no pending message
-shown.
-
-*Risk:* the time of a late message can carry information. In the late-opening
-ledger, types separate by when they send
-([timing](../Vegas/Examples/LateOpeningLedger/TimingChoice.lean)). That game has a
-forfeit and visible pending messages, so it does not refute this step.
-
-### 4. Seeing pending messages
-
-Let some players see a message before it is included or lost. A record game
-cannot express this, because one move would then change several private records.
-
-*Done when* there is either a theorem with a stated condition or a small
-counterexample. Start with a counterexample search on one late event with one
-observer. This is the most uncertain item, and the shape of the final theorem
-depends on it.
+*Replaces* the hand-written stages of Odds–Evens. The files of
+[that example](../Vegas/Examples/DeadlineOddsEvens.lean) other than the game and
+its results are deleted when the general theorem covers it.
 
 ### 5. Composition
 
 Join the result with the checked step for forbidden packets.
 
-*Done when* the destination theorem is checked, and a comparison with the paper's
-theorem says which programs and equilibria each one covers.
+*Done when* the paper's theorem follows from the tower with its present statement,
+or the statement is changed on purpose.
+
+### 6. Removal
+
+*Done when* the direct first stage and the code that only it used are gone, and
+the paper describes the new proof.
 
 ## Clients
 
@@ -187,3 +226,7 @@ A commit that checks, refutes or reorders a step updates this page as well. "Che
 means a Lean theorem that is named here. Anything else is marked as open, as a
 hand argument or as a guess. A refuted item moves to "What is settled" with the
 theorem that refutes it.
+
+New code for the tower names what it will replace. If it replaces nothing, this
+page says why it is needed. An item that has a replacement is not done until the
+old code is deleted.
