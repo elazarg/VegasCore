@@ -152,15 +152,43 @@ theorem is named.
 
 So for this kind of play one theorem should cover late messages, repeated chances
 and pending messages, and it should keep decisions and beliefs. It needs no
-independence of private information, and neither does the direct stage any more: its
-sums over delivery histories are the same for every history of the program
-(`Vegas.fiber_sum_eq_between`). This is the factorization described in the third
-point, proved for compiled programs.
+independence of private information.
 
-*Done when* a theorem about a game combined with a delivery process has the direct
-stage as an instance, and the code it covers is deleted.
+**The theorem.** A *delivered game* is a game together with a *delivery process*. At
+a history in which everyone followed the rules, the state is a pair: a history of the
+program and a delivery record. An automatic step moves the record by a law that
+depends on the record only. It may fail, or let the program make its next random
+draw. A player whose turn it is picks a delivery option, and also a program action if
+the option sends something. Whatever else a player can do makes it fail for sure.
 
-*Replaces* the direct stage.
+The theorem says that every sequential equilibrium of the program is played by one of
+the delivered game, with the same decisions, beliefs and results. It assumes that
+nobody prefers to fail and that a message sent at the first opportunity arrives. The
+argument has three parts:
+
+1. *Beliefs factor.* The probability of a pair is the probability of the program
+   history times a weight of the record. So at a player's turn, the belief about the
+   program is the one the program's equilibrium has.
+2. *Values factor.* An option is worth $e+(1-f)(v-e)$: $e$ is the payoff after a
+   failure, $v\ge e$ the program's continuation value, and $f$ the probability that
+   the option fails, which depends on the record only.
+3. *One lottery serves all.* Players who see the same deliveries share one lottery
+   over options, whatever else they know. If the lottery is best on average, it is
+   best for each of them, because $f$ is the same for all and $v\ge e$.
+
+Then a ledger only has to be shown to be such a game, one step at a time. The direct
+stage proves these three parts as well, but on the ledger itself, with estimates
+along the way and by exchanging hidden values between histories.
+
+*Done when* the direct stage is an instance of this theorem and the code it covers is
+deleted.
+
+*Replaces* the direct stage: most of the
+[beliefs](../Vegas/Game/OnePacket/Beliefs.lean) and
+[incentives](../Vegas/Game/OnePacket/Incentives.lean) of the one-packet game, and the
+exchange of hidden values in packets, states and histories.
+
+*Status:* a plan, checked by hand against the definitions of the one-packet game.
 
 *Open:* the same step for equilibria in which players withhold on purpose. There
 only results can be kept, and correlated information is known to break it
@@ -224,6 +252,11 @@ or the statement is changed on purpose.
 
 *Done when* the direct first stage and the code that only it used are gone, and
 the paper describes the new proof.
+
+The theorems about [shared signals](../Vegas/Game/SharedSignalImplementation.lean)
+and the [example with correlated bits](../Vegas/Examples/CorrelatedInitialBits.lean)
+go in this step too. They served to get around a condition on private information
+that the paper's theorem no longer has.
 
 ## Clients
 
