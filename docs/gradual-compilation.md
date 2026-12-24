@@ -14,6 +14,8 @@ expressible, so a strategy of a smaller game is a strategy of a larger one.
 | send forbidden packets | the funded audit | checked for the ledger |
 | repeat a packet under another name | nothing | checked for the ledger |
 
+The [road map](tower-roadmap.md) lists the steps that are still missing.
+
 What the network shows to a player is a parameter of every game in the list. It
 is not an operation that one step adds.
 
@@ -157,9 +159,11 @@ fail, and the two steps compose.
 game, each law over final states of a sequential equilibrium in which everyone
 has to act is one of the game with withholding and late messages.
 
-The first step uses the size of the forfeit, and the second does not. In
-Odds–Evens with deadlines a forfeit of 1 is enough for the
-first step, for every inclusion probability
+The first step needs the payoff after a failure to be low enough. The second only
+needs it to be fixed. In Odds–Evens with deadlines a failed player's whole payoff
+is minus the forfeit, so in the paper's terms it is a disqualification utility and
+not a deduction from the player's winnings. A forfeit of 1 is enough for the first
+step, for every inclusion probability
 (`Vegas.DeadlineOddsEvens.results_subset_of_covers`).
 
 ### How the two conditions matter
