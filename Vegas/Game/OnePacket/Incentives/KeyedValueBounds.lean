@@ -331,7 +331,6 @@ theorem assembled_keyed_value_bounds
     [∀ who, DecidableEq ((N).InfoState who)]
     [Finite setup.intendedProtocol.History]
     (wellFormed : setup.WellFormed)
-    (priors : SequentialPriorCondition setup timeouts leaks bounds horizon scheduler)
     (sequence : ℕ → setup.intendedModel.BehavioralAssessment)
     (sourceMixed : ∀ n, (sequence n).IsFullyMixed)
     (scale : ℕ → ℝ) (positive : ∀ n, 0 < scale n) (le_one : ∀ n, scale n ≤ 1)
@@ -420,7 +419,7 @@ theorem assembled_keyed_value_bounds
     target assembled mixed bayes
   obtain ⟨score, scoreError, scoreLimit, scoreUnit, scoreNear⟩ :=
     keyed_failure_bounds_of_assembled setup timeouts leaks bounds horizon scheduler
-      wellFormed priors sequence sourceMixed inputs.scale positive le_one
+      wellFormed sequence sourceMixed inputs.scale positive le_one
       (fun _ => rfl) covers coversInputs capacity slots_pos
       weights
       target assembled mixed bayes unforcedDrift unforcedLimit irregular

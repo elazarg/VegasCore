@@ -223,21 +223,4 @@ theorem repeated_opportunity :
   · obtain ⟨entry, mem, activated⟩ := priorState.passed (by decide)
     exact ⟨entry, logs ▸ mem, activated⟩
 
-/-- The concrete correlated-bit ledger falls outside the single-opportunity prior
-alternative of the prior preservation theorem. -/
-theorem not_singleSubmissionOpportunity :
-    ¬ SingleSubmissionOpportunity setup timeouts leaks bounds horizon scheduler := by
-  obtain ⟨site, late⟩ := repeated_opportunity
-  exact fun once => once false site late
-
-/-- The original prior condition fails on the concrete periodic service: no public initial
-signal renders these private inputs independent, and the first binding has a retry. -/
-theorem not_sequentialPriorCondition :
-    ¬ SequentialPriorCondition setup timeouts leaks bounds horizon scheduler := by
-  intro prior
-  cases prior with
-  | independent observed independent visible =>
-    exact not_independent_of_publicSignal observed visible independent
-  | singleOpportunity _ once => exact not_singleSubmissionOpportunity once
-
 end Vegas.Examples.CorrelatedInitialBits.Service

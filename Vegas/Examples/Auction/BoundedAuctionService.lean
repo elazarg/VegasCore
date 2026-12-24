@@ -87,12 +87,10 @@ def fundedSpecification (prior : PMF (Player → Bid)) (rt : EventTimeouts graph
       builder) (delay bound : graph.EventId → Nat)
     (service : AsyncContract rt leaks (Vegas.initialDistribution
       (setup prior)) steps builder delay bound)
-    (timely : AsyncTimely rt delay bound)
-    (priors : SequentialPriorCondition (setup prior) rt leaks bounds steps builder) :
+    (timely : AsyncTimely rt delay bound) :
     ClientSpec (setup prior) rt leaks bounds steps builder values utility (fun _ => -6) where
   finiteNature := finiteNature
   wellFormed := wellFormed prior
-  prior := priors
   delay := delay
   bound := bound
   opportunity := service.opportunity
@@ -122,7 +120,7 @@ def specification : ClientSpec game timeouts leaks bounds horizon scheduler
     values utility (fun _ => -6) :=
   fundedSpecification uniformPrior timeouts horizon scheduler
     (inferInstanceAs (app.FiniteNature initialDistribution scheduler)) _ _ contract
-    (PeriodicService.timely (graph := graph)) (.independent signal independent observable)
+    (PeriodicService.timely (graph := graph))
 
 /-- Shifting the auction's utility origin by 100 preserves its deposit of 48.
 A funding interval forced to contain both zero and the shifted exit utility
@@ -243,18 +241,16 @@ private theorem intended_jointDistribution (prior : PMF (Player → Bid)) :
     (fun _ => -6) final who
 
 /-- For every joint valuation prior, including priors with missing type pairs,
-a timely single-opportunity service realizes the truthful auction's exact joint law. -/
-theorem truthful_single_opportunity (prior : PMF (Player → Bid)) (rt : EventTimeouts graph)
+every timely service realizes the truthful auction's exact joint law. -/
+theorem truthful_every_prior (prior : PMF (Player → Bid)) (rt : EventTimeouts graph)
     (steps : Nat) (builder : ((reactiveApplication rt) leaks).Scheduler)
     (finiteNature : ((reactiveApplication rt) leaks).FiniteNature (Vegas.initialDistribution
       (setup prior))
       builder) (delay bound : graph.EventId → Nat)
     (service : AsyncContract rt leaks (Vegas.initialDistribution
       (setup prior)) steps builder delay bound)
-    (timely : AsyncTimely rt delay bound)
-    (once : SingleSubmissionOpportunity (setup prior) rt leaks bounds steps builder) :
+    (timely : AsyncTimely rt delay bound) :
     let spec := fundedSpecification prior rt steps builder finiteNature delay bound service timely
-      (.singleOpportunity (by decide) once)
     ∃ compiled : ClientCompilation spec (truthfulAssessment prior),
       (((bounds.rawMenu rt leaks).run (Vegas.initialDistribution (setup prior)) steps builder
         compiled.assessment.strategy).bind (fun final => spec.game.observation final.state)) =
@@ -262,7 +258,6 @@ theorem truthful_single_opportunity (prior : PMF (Player → Bid)) (rt : EventTi
             surplus types (types .alice) (types .bob))) := by
   dsimp only
   let spec := fundedSpecification prior rt steps builder finiteNature delay bound service timely
-    (.singleOpportunity (by decide) once)
   let compiled := spec.compile (truthfulAssessment prior) (truthfulAssessment_equilibrium prior)
   exact ⟨compiled, compiled.outcomeDistribution_eq.trans (intended_jointDistribution prior)⟩
 

@@ -48,7 +48,6 @@ a continuation value above the declared exit payoff, up to a vanishing error. -/
 theorem assembled_keyed_component_value_bounds
     [∀ who, DecidableEq ((N).InfoState who)]
     (wellFormed : setup.WellFormed)
-    (priors : SequentialPriorCondition setup timeouts leaks bounds horizon scheduler)
     (sequence : ℕ → setup.intendedModel.BehavioralAssessment)
     (sourceMixed : ∀ n, (sequence n).IsFullyMixed)
     (scale : ℕ → ℝ) (positive : ∀ n, 0 < scale n) (le_one : ∀ n, scale n ≤ 1)
@@ -96,7 +95,7 @@ theorem assembled_keyed_component_value_bounds
         (le_one n) (continuation n) (score n) (error n) := by
   obtain ⟨failureScore, stoppedError, stoppedLimit, scoreUnit, stoppedValues⟩ :=
     Vegas.assembled_keyed_value_bounds setup timeouts leaks bounds horizon scheduler wellFormed
-      priors sequence sourceMixed scale positive le_one scaleEq covers coversInputs
+      sequence sourceMixed scale positive le_one scaleEq covers coversInputs
       capacity slotsPositive weights targetSequence assembled mixed bayes
       unforcedDrift unforcedLimit irregular
       (fun control trace _ => opportunity control

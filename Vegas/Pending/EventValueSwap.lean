@@ -491,28 +491,25 @@ theorem playerObserve_swap (swap : graph.ValueSwap) (who : Player) (config : gra
       List.filter_map, Function.comp_def, ValueSwap.completion, Option.isSome_map]
   · exact Config.swap_defaults swap config
 
-/-- A swap fixing every field visible to a player and its actions fixes its
-observations. -/
-theorem PlayerObservation.swap_eq_self {who : Player} (swap : graph.ValueSwap)
-    (fixedValues : ∀ field, graph.fieldVisibleTo who field → swap.value field = id)
-    (fixedActions : ∀ event, graph.actor? event = some who → swap.action event = id)
+/-- Swaps agreeing at every field visible to a player and on its actions act alike
+on its observations. -/
+theorem PlayerObservation.swap_congr {who : Player} {first second : graph.ValueSwap}
+    (values : ∀ field, graph.fieldVisibleTo who field → first.value field = second.value field)
+    (actions : ∀ event, graph.actor? event = some who → first.action event = second.action event)
     (config : graph.Config) :
-    (graph.playerObserve who config).swap swap = graph.playerObserve who config := by
+    (graph.playerObserve who config).swap first = (graph.playerObserve who config).swap second := by
   apply EventPlayerObservation.ext
   · rfl
   · funext field
     simp only [PlayerObservation.swap, playerObserve, ValueSwap.store, playerStore]
     split
     · rename_i visible
-      rw [fixedValues field visible, Option.map_id, id_eq]
+      rw [values field visible]
     · rfl
   · simp only [PlayerObservation.swap, playerObserve, ownCompletions]
-    conv_rhs => rw [← List.map_id (List.filter _ config.history)]
     refine List.map_congr_left fun completion member => ?_
     have owned := of_decide_eq_true (List.mem_filter.mp member).2
-    simp only [ValueSwap.completion, fixedActions completion.event owned.1, Option.map_id]
-    cases completion
-    rfl
+    simp only [ValueSwap.completion, actions completion.event owned.1]
   · rfl
 
 end Vegas.EventGraph
@@ -578,13 +575,15 @@ namespace HiddenSwap
 
 variable (swap : HiddenSwap graph)
 
-/-- The swap **fixes a player** when it fixes every field visible to the player,
-every action at the player's events and the value at every handle of the
+/-- Two swaps **agree on a player** when they agree at every field visible to the
+player, on every action at the player's events and at every handle of the
 player. -/
-def Fixes (who : Player) : Prop :=
-  (∀ field, graph.fieldVisibleTo who field → swap.values.value field = id) ∧
-    (∀ event, graph.actor? event = some who → swap.values.action event = id) ∧
-    ∀ slot, swap.raw (who, slot) = id
+def AgreesOn (first second : HiddenSwap graph) (who : Player) : Prop :=
+  (∀ field, graph.fieldVisibleTo who field →
+      first.values.value field = second.values.value field) ∧
+    (∀ event, graph.actor? event = some who →
+      first.values.action event = second.values.action event) ∧
+    ∀ slot, first.raw (who, slot) = second.raw (who, slot)
 
 /-- The swap of a candidate catalogue, handle by handle. -/
 def candidates (catalogue : CommitmentCandidates Player (CandidateSlot graph) (Raw L)) :

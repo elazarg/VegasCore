@@ -6,12 +6,10 @@ public import Vegas.Game.OnePacket.History.ExclusionPayoff
 public import Vegas.Game.OnePacket.Incentives.AssessmentFidelity
 public import Vegas.Game.OnePacket.Raw.AssessmentExtension
 public import Vegas.Game.OnePacket.Raw.RawCoverage
-public import Vegas.Game.SequentialPrior
 public import Vegas.Game.OnePacket.History.Retention
 public import Vegas.Game.OnePacket.Beliefs.SwapFiberSum
 public import Vegas.Pending.ReactiveAsyncContract
 public import Vegas.Pending.ReactiveOnePacketMenu
-public import Vegas.Source.PrivateInputsIndependent
 public import Interaction.ReactiveResponseEvaluation
 
 @[expose] public section
@@ -97,7 +95,6 @@ structure ClientSpec where
   /-- Every physical nature kernel has finite support. -/
   finiteNature : (app).FiniteNature Initial scheduler
   wellFormed : setup.WellFormed
-  prior : SequentialPriorCondition setup timeouts leaks bounds horizon scheduler
   delay : setup.informationGraph.EventId → Nat
   bound : setup.informationGraph.EventId → Nat
   opportunity : Opportunity timeouts leaks Initial horizon scheduler delay

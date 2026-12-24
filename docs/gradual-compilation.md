@@ -61,10 +61,8 @@ There are two consequences.
   equilibrium's law of results (`Vegas.LateDrop.exists_result_lost`).
 
 The second example does not contradict the preservation theorem of the paper.
-That theorem starts from an equilibrium in which every player follows the rules,
-and it restricts how private inputs are correlated. In the example a
-player withholds in play, and the insider's information is correlated with the
-sender's commitment.
+That theorem allows correlated private inputs, but it starts from an equilibrium in
+which every player follows the rules. In the example a player withholds in play.
 
 ## When the step does preserve results
 
@@ -218,8 +216,8 @@ equilibria. Only one program is connected to its deadline game so far.
   beliefs". At this step it can only be the law of results, together with
   decisions and beliefs at information sets that no unexplained failure reaches.
 * A step that starts from an arbitrary equilibrium of the game with
-  disqualification needs a condition on private information. The condition that
-  the paper places on the ledger already belongs to this step.
+  disqualification needs a condition on private information. A step that starts from
+  play that follows the rules needs none.
 * Steps do not compose freely. The first step produces equilibria with
   withholding, and those are the ones that the second step can lose when private
   information is correlated. In a deadline game it cannot lose their results, so

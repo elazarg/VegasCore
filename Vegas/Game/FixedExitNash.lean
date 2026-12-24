@@ -7,7 +7,7 @@ public import Vegas.Game.IntendedNash
 public import Vegas.Game.OnePacket.History.ExclusionPayoff
 public import Vegas.Game.OnePacket.Choice.CanonicalPermits
 public import Vegas.Game.OnePacket.Beliefs.DistributionApproximation
-public import Vegas.Game.OnePacket.Incentives.OwnerBase
+public import Vegas.Game.OnePacket.Beliefs.SwapBounds
 public import Vegas.Game.OnePacket.History.ReplayInputs
 public import Vegas.Game.OnePacket.History.Retention
 public import GameTheoryExtensions.Analysis.Protocol.SequentialFromNash

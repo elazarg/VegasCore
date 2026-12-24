@@ -55,9 +55,9 @@ A [ClientGame](../Vegas/Game/ClientSpecification.lean) fixes evidence and
 deposits for the given runtime. Its observation samples settlement jointly
 with the source configuration. Its incentive calculation uses expected
 audited utility. One can therefore state an obstruction for a particular
-game before proving anything about service, priors or funding.
+game before proving anything about service or funding.
 
-A `ClientSpec` contains this game and certifies its service, prior and funding
+A `ClientSpec` contains this game and certifies its service and funding
 conditions. `ClientSpec.implements_with_iff` turns faithful implementation with any
 additional predicate on the assessment into existence of a
 `ClientCompilation` whose assessment satisfies that predicate. This is how
@@ -141,6 +141,7 @@ one through the ledger's count audit requires separate evidence.
 For the one-packet compiler,
 [intended_onePacket_assessment_with_unreached_optimality](../Vegas/Game/OnePacket/Incentives/EquilibriumPreservation.lean)
 retains a single consistent assessment and isolates pure comparisons at
-zero-mass sites. The [correlated-prior analysis](sequential-correlated-prior-analysis.md)
+zero-mass sites. The
+[analysis of correlated private information](sequential-correlated-prior-analysis.md)
 explains why a failure to pool across particular sites still leaves open
 the possibility of other preserving equilibria.

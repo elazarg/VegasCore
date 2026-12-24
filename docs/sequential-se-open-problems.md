@@ -2,9 +2,9 @@
 
 The retained target is compilation of an intended commit–reveal game to the
 actual bounded message runtime. The checked non-concurrent results already
-allow partial pending observation. Their main open questions concern the prior,
-service and evidence assumptions, and operational realizations of those
-assumptions. No counterexample below refutes the checked statements.
+allow partial pending observation and every law of the initial draw. Their main open
+questions concern the service and evidence assumptions, and operational realizations
+of those assumptions. No counterexample below refutes the checked statements.
 
 The [two-player instance](sequential-se-instances.md) exercises positive latency
 and imperfect audit coverage on the same forced-exit runtime as monetary preservation.
@@ -17,10 +17,9 @@ under no pending delivery. Its catalogue premises require finite binding, public
 initial-input value types. The [diagnostic client analysis](ledger-client-correctness.md)
 isolates the belief obligation for a manually prescribed policy; it is not an
 additional premise of the semantic compiler.
-With at most two players and a single submission opportunity per event, the capstone
-accepts arbitrary private priors. The [correlated-prior analysis](sequential-correlated-prior-analysis.md)
-describes the observed-common-signal theorem for services with repeated opportunities
-and the remaining problem of private correlation within each signal component.
+The capstone accepts arbitrary private priors. The
+[analysis of correlated private information](sequential-correlated-prior-analysis.md)
+explains why, and where correlation does matter.
 
 ## Checked starting points
 
@@ -562,51 +561,7 @@ conditional on each supported observation containing a witness. The existing
 enforcement theorem then uses the product of those bounds. Establishing them
 for a specified deployment is a separate obligation from the preservation proof.
 
-## Second priority: weaken the private-prior condition
-
-The checked [prior condition](../Vegas/Game/SequentialPrior.lean) admits every joint
-prior, including priors with impossible type pairs, for at most two players with a
-single submission opportunity per event. An owner may wait, but cannot then receive
-another opportunity to submit for that same pending event. The condition ranges over
-off-path decisions too. Raw deviations still use the full bounded message menu.
-
-Beliefs at first turns need no condition on the prior
-(`Vegas.exists_irregularReachBound`). The condition serves only late decisions,
-where the proof compares posterior weights across the owner's private types. A
-single opportunity rules these decisions out.
-The [bounded auction](../Vegas/Examples/Auction/BoundedAuctionService.lean) consequently
-preserves the truthful joint outcome and surplus law under any valuation prior on
-such a service. An [explicit event-tagged roster](../Vegas/Examples/Auction/BoundedAuctionRoster.lean)
-satisfies those conditions for every joint valuation prior. The separately instantiated
-periodic service uses uniform private values.
-
-For a builder offering retries, an [observed common signal](../Vegas/Game/SharedSignalImplementation.lean)
-can account for additional correlation. Every player must determine the same
-signal from its own initial observation, and each supported conditional prior
-must satisfy the component compiler's hypotheses under the shared service,
-evidence rule and deposits. The resulting raw sequential equilibrium preserves
-the initialized joint configuration/payoff law, with no defaults or charges on
-supported paths. The [correlated-bit game](../Vegas/Examples/CorrelatedInitialBits/Equilibrium.lean)
-instantiates this theorem on a periodic ledger with full pending observation.
-Each intended information site has a global raw counterpart recovering its intended
-posterior, and first-decision action fidelity holds for the assembled clients.
-[Global assessment fidelity](../Vegas/Game/ConditionedAssessmentFidelity.lean)
-A global raw start sharing the control of a represented clean component
-boundary preserves the original intended continuation's full configuration
-and settled-payoff law. Its supported continuations have complete readout,
-no defaults or failed reveals, and zero audit charges.
-[Shared-signal continuation](../Vegas/Game/ObservedComponentEquilibrium.lean)
-The complete normalized-history guarantee in `ClientCompilation` still applies
-to the component compilations. A global certificate of that guarantee remains
-a separate target.
-
-A correlated prior with a connected support graph can leave every shared
-statistic constant. For retries with arbitrary residual correlation, the
-comparison of off-path incentives across hidden types at late decisions remains
-open.
-[Prior analysis](sequential-correlated-prior-analysis.md)
-
-## Third priority: a physical clock and service realization
+## Second priority: a physical clock and service realization
 
 Relative deadlines are already configurable; the source-rank calendar is only
 an instance. The checked timing condition is

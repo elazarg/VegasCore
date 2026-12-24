@@ -146,5 +146,45 @@ abbrev application (timeouts : EventTimeouts setup.informationGraph)
 abbrev initialDistribution : PMF (EventGraphRuntime.State setup.informationGraph) :=
   serviceInitialDistribution setup setup.informationDependencies
 
+variable {setup}
+
+/-- Setup draws are determined by their encoded inputs. -/
+theorem eventInputs_injective :
+    Function.Injective (setup.eventInputs (Player := Player) (L := L)) := by
+  intro first second same
+  funext name kind source
+  have firstValue := encodeInputs_get first source
+  have secondValue := encodeInputs_get second source
+  change cast _ (setup.eventInputs first (inputId source)) = _ at firstValue
+  change cast _ (setup.eventInputs second (inputId source)) = _ at secondValue
+  rw [same, secondValue] at firstValue
+  change cellValue (second name kind source) = cellValue (first name kind source) at firstValue
+  cases kind <;> exact firstValue.symm
+
+/-- The mass of the initial state of a draw is the mass of the draw. -/
+theorem initialDistribution_initial (draw : State L setup.context) :
+    initialDistribution setup (EventGraphRuntime.State.initial (graph := setup.informationGraph)
+        (setup.eventInputs draw)) =
+      setup.initialDistribution draw := by
+  have injective : Function.Injective fun draw : State L setup.context =>
+      EventGraphRuntime.State.initial (graph := setup.informationGraph) (setup.eventInputs draw) :=
+        by
+    intro first second same
+    apply eventInputs_injective
+    exact congrArg (fun state : EventGraphRuntime.State setup.informationGraph =>
+      state.config.inputs)
+      same
+  exact GameTheory.Math.Probability.pmf_map_apply_of_injective setup.initialDistribution injective
+    draw
+
+/-- A state of the initial law's support is the initial state of its inputs. -/
+theorem eq_initial_of_mem_support {state : EventGraphRuntime.State setup.informationGraph}
+    (member : state ∈ (initialDistribution setup).support) :
+    ∃ draw ∈ setup.initialDistribution.support,
+      state = EventGraphRuntime.State.initial (graph := setup.informationGraph) (setup.eventInputs
+        draw) := by
+  rw [initialDistribution, serviceInitialDistribution, PMF.support_map] at member
+  obtain ⟨draw, drawMember, rfl⟩ := member
+  exact ⟨draw, drawMember, rfl⟩
 
 end Vegas

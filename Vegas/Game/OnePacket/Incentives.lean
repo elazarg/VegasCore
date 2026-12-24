@@ -19,7 +19,6 @@ public import Vegas.Game.OnePacket.Incentives.ComparisonRetention
 public import Vegas.Game.OnePacket.Incentives.CompletionDistribution
 public import Vegas.Game.OnePacket.Incentives.CompletionPoint
 public import Vegas.Game.OnePacket.Incentives.CompletionPotential
-public import Vegas.Game.OnePacket.Incentives.ConditionalPrior
 public import Vegas.Game.OnePacket.Incentives.ContinuationFidelity
 public import Vegas.Game.OnePacket.Incentives.DebtFreeResponse
 public import Vegas.Game.OnePacket.Incentives.DebtRouting
@@ -42,7 +41,6 @@ public import Vegas.Game.OnePacket.Incentives.IntendedCommitmentComparison
 public import Vegas.Game.OnePacket.Incentives.KeyedCommitmentComparisons
 public import Vegas.Game.OnePacket.Incentives.KeyedComparisons
 public import Vegas.Game.OnePacket.Incentives.KeyedFailure
-public import Vegas.Game.OnePacket.Incentives.KeyedScaling
 public import Vegas.Game.OnePacket.Incentives.KeyedValueBounds
 public import Vegas.Game.OnePacket.Incentives.LateBadMass
 public import Vegas.Game.OnePacket.Incentives.LateCertificate
@@ -68,12 +66,9 @@ public import Vegas.Game.OnePacket.Incentives.OpenableCommitment
 public import Vegas.Game.OnePacket.Incentives.OpeningDistribution
 public import Vegas.Game.OnePacket.Incentives.OwingOptimality
 public import Vegas.Game.OnePacket.Incentives.OwnDisclosure
-public import Vegas.Game.OnePacket.Incentives.OwnerBase
-public import Vegas.Game.OnePacket.Incentives.OwnerBounds
+public import Vegas.Game.OnePacket.Incentives.LateBaseLaws
 public import Vegas.Game.OnePacket.Incentives.OwnerDistributions
 public import Vegas.Game.OnePacket.Incentives.OwnerInfoSite
-public import Vegas.Game.OnePacket.Incentives.OwnerKeyed
-public import Vegas.Game.OnePacket.Incentives.OwnerKeyedLate
 public import Vegas.Game.OnePacket.Incentives.PendingFailure
 public import Vegas.Game.OnePacket.Incentives.PendingPhaseValue
 public import Vegas.Game.OnePacket.Incentives.PendingValueAffine

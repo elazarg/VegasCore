@@ -2,7 +2,7 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import Vegas.Game.DecodedRevelations
+public import Vegas.Game.DecodedCells
 
 @[expose] public section
 
@@ -11,9 +11,14 @@ public import Vegas.Game.DecodedRevelations
 At a table of accepted handles, the swap between two source points swaps the
 value prepared at a handle accepted for a commitment cell whose values at the
 two points are two different successes: the transposition of the two typed
-values (`Vegas.betweenHandlePairs`). Every handle accepted at a binding event of
-an injective table is then compatible with the swap
-(`Vegas.bindCompatible_betweenHandlePairs`).
+values (`Vegas.betweenHandlePairs`).
+
+Any handle pairs that carry this transposition at every accepted handle
+(`Vegas.ReadsAccepted`) fit the swap of the cells between the two points: every
+handle accepted at a binding event is compatible with the swap
+(`Vegas.bindCompatible_of_readsAccepted`), so are the initial handles
+(`Vegas.initialHandlesCompatible_of_readsAccepted`), and a reveal of a binding
+both points hold alike is fixed (`Vegas.revealFixed_of_readsAccepted`).
 -/
 
 noncomputable section
@@ -87,55 +92,52 @@ theorem betweenPair_eq {field : setup.informationGraph.Field} {name : VarId} {ki
     rfl
   exact general _ _ cell
 
-/-- **Accepted handles are compatible with the swap between two points.** -/
-theorem bindCompatible_betweenHandlePairs {table : AcceptedHandles setup.informationGraph}
-    (injective : AcceptedInjective table) {event : setup.informationGraph.EventId}
-    {handle : Handle setup.informationGraph} (accepted : table (.inr event) = some handle) :
-    BindCompatible (HiddenSwap.ofPairs (betweenPairs publicAgree succeed)
-      (betweenHandlePairs setup first second table)) event handle := by
-  intro owner payload outputEq candidate
-  have cellKind : (eventCell setup.program event).2 = .commitment owner payload := by
-    have layoutEq := (outputLayout_eventCell setup.program event).symm.trans outputEq
-    revert layoutEq
-    rcases (eventCell setup.program event).2 with _ | _ | _ | _
-    all_goals intro layoutEq
-    all_goals cases layoutEq
-    rfl
-  rcases cellEq : eventCell setup.program event with ⟨name, kind⟩
-  rw [cellEq] at cellKind
-  change kind = _ at cellKind
-  subst cellKind
-  have pairEq := betweenPair_eq (first := first) (second := second)
-    (field := .inr event) cellEq outputEq
-  have handleEq := betweenHandlePairs_of_accepted (first := first) (second := second) injective
-    accepted
-  change _ = commitmentRawPair setup first second (eventCell setup.program event) at handleEq
-  rw [cellEq] at handleEq
-  cases foundFirst : ProtocolState.cell? setup.program first name (.commitment owner payload)
-    with
+variable (setup first second) in
+/-- Handle pairs **read the accepted handles** of a table when the pair at every
+accepted handle is the pair of the commitment cell accepting it. -/
+def ReadsAccepted (table : AcceptedHandles setup.informationGraph)
+    (handlePairs : Handle setup.informationGraph → Option (Raw L × Raw L)) : Prop :=
+  ∀ field handle, table field = some handle →
+    handlePairs handle = commitmentRawPair setup first second (fieldCell setup field)
+
+/-- **The pairs of a binding field and of its commitment cell match**: both are
+absent, or they are two typed successes and their raw values. -/
+theorem betweenPair_binding (succeed : CommitmentCellsSucceed setup first second)
+    {field : setup.informationGraph.Field} {owner : Player} {payload : L.Ty}
+    (layoutEq : setup.informationGraph.layout field = .binding owner payload) :
+    (betweenPair setup first second field = none ∧
+        commitmentRawPair setup first second (fieldCell setup field) = none) ∨
+      ∃ left right : L.Val payload,
+        betweenPair setup first second field =
+          some (cast (congrArg EventGraph.EventField.Value layoutEq.symm) (.success left),
+            cast (congrArg EventGraph.EventField.Value layoutEq.symm) (.success right)) ∧
+        commitmentRawPair setup first second (fieldCell setup field) =
+          some (⟨payload, left⟩, ⟨payload, right⟩) := by
+  have kind := cellField_eq_binding ((layout_fieldCell setup field).symm.trans layoutEq)
+  have cell : fieldCell setup field =
+      ((fieldCell setup field).1, .commitment owner payload) := Prod.ext rfl kind
+  generalize (fieldCell setup field).1 = name at cell
+  have pairEq := betweenPair_eq (first := first) (second := second) cell layoutEq
+  rw [cell]
+  cases foundFirst : ProtocolState.cell? setup.program first name (.commitment owner payload) with
   | none =>
       rw [foundFirst] at pairEq
-      simp only [commitmentRawPair, foundFirst] at handleEq
-      exact HiddenSwap.bindCompatible_ofPairs_none _ _ (pairEq.trans (transportPair_none _))
-        handleEq owner payload outputEq candidate
+      exact Or.inl ⟨pairEq.trans (transportPair_none _), by
+        simp only [commitmentRawPair, foundFirst]⟩
   | some firstValue =>
       cases foundSecond : ProtocolState.cell? setup.program second name
           (.commitment owner payload) with
       | none =>
           rw [foundFirst, foundSecond] at pairEq
-          simp only [commitmentRawPair, foundFirst, foundSecond] at handleEq
-          exact HiddenSwap.bindCompatible_ofPairs_none _ _
-            (pairEq.trans (transportPair_none _)) handleEq owner payload outputEq candidate
+          exact Or.inl ⟨pairEq.trans (transportPair_none _), by
+            simp only [commitmentRawPair, foundFirst, foundSecond]⟩
       | some secondValue =>
           rw [foundFirst, foundSecond] at pairEq
           by_cases same : firstValue = secondValue
           · subst same
             simp only [cellPair, ↓reduceIte] at pairEq
-            have handleNone : betweenHandlePairs setup first second table handle = none := by
-              rw [handleEq]
-              cases firstValue <;> simp [commitmentRawPair, foundFirst, foundSecond]
-            exact HiddenSwap.bindCompatible_ofPairs_none _ _
-              (pairEq.trans (transportPair_none _)) handleNone owner payload outputEq candidate
+            refine Or.inl ⟨pairEq.trans (transportPair_none _), ?_⟩
+            cases firstValue <;> simp [commitmentRawPair, foundFirst, foundSecond]
           · obtain ⟨firstOk, secondOk⟩ := succeed name owner payload firstValue secondValue
               foundFirst foundSecond same
             cases firstValue with
@@ -146,13 +148,41 @@ theorem bindCompatible_betweenHandlePairs {table : AcceptedHandles setup.informa
                 | success right =>
                     have distinct : left ≠ right := fun equal => same (by rw [equal])
                     simp only [cellPair, same, ↓reduceIte, transportPair_some] at pairEq
-                    have handlePair : betweenHandlePairs setup first second table handle =
-                        some (⟨payload, left⟩, ⟨payload, right⟩) := by
-                      rw [handleEq]
-                      simp only [commitmentRawPair, foundFirst, foundSecond, distinct,
-                        ↓reduceIte]
-                    exact HiddenSwap.bindCompatible_ofPairs _ _ outputEq left right pairEq
-                      handlePair owner payload outputEq candidate
+                    refine Or.inr ⟨left, right, pairEq, ?_⟩
+                    simp only [commitmentRawPair, foundFirst, foundSecond, distinct, ↓reduceIte]
+
+/-- **Accepted handles are compatible with the swap between two points.** -/
+theorem bindCompatible_of_readsAccepted {table : AcceptedHandles setup.informationGraph}
+    {handlePairs : Handle setup.informationGraph → Option (Raw L × Raw L)}
+    (reads : ReadsAccepted setup first second table handlePairs)
+    {event : setup.informationGraph.EventId} {handle : Handle setup.informationGraph}
+    (accepted : table (.inr event) = some handle) :
+    BindCompatible (HiddenSwap.ofPairs (betweenPairs publicAgree succeed) handlePairs)
+      event handle := by
+  intro owner payload outputEq candidate
+  have handleEq := reads _ _ accepted
+  rcases betweenPair_binding succeed (field := .inr event) outputEq with
+    ⟨eventNone, rawNone⟩ | ⟨left, right, eventPair, rawPair⟩
+  · exact HiddenSwap.bindCompatible_ofPairs_none _ _ eventNone (handleEq.trans rawNone) owner
+      payload outputEq candidate
+  · exact HiddenSwap.bindCompatible_ofPairs _ _ outputEq left right eventPair
+      (handleEq.trans rawPair) owner payload outputEq candidate
+
+/-- **Initial handles are compatible with the swap** at a table accepting every
+initial binding input's handle. -/
+theorem initialHandlesCompatible_of_readsAccepted
+    {table : AcceptedHandles setup.informationGraph}
+    {handlePairs : Handle setup.informationGraph → Option (Raw L × Raw L)}
+    (reads : ReadsAccepted setup first second table handlePairs)
+    (initialAccepted : ∀ input owner payload,
+      setup.informationGraph.inputLayout input = .binding owner payload →
+        table (.inl input) = some (owner, .initial input)) :
+    (HiddenSwap.ofPairs (betweenPairs publicAgree succeed)
+      handlePairs).InitialHandlesCompatible := by
+  apply HiddenSwap.initialHandlesCompatible_ofPairs
+  intro input owner payload layoutEq
+  rw [reads _ _ (initialAccepted input owner payload layoutEq)]
+  exact betweenPair_binding succeed (field := .inl input) layoutEq
 
 /-- A swap pair at a field whose cells agree at both points is absent. -/
 theorem betweenPair_eq_none_of_agree {field : setup.informationGraph.Field} {name : VarId}
@@ -179,71 +209,11 @@ theorem commitmentRawPair_eq_none_of_agree {name : VarId} {owner : Player} {payl
   | none => rfl
   | some value => cases value <;> simp
 
-section Fixes
-
-variable {publicAgree : PublicCellsAgree setup first second}
-  {succeed : CommitmentCellsSucceed setup first second}
-
-/-- A field a player sees has no pair between two points agreeing on the cells
-the player sees. -/
-private theorem betweenPairs_of_visible {who : Player}
-    (visibleAgree : ∀ name {kind : CellTy Player L}, (cellField kind).VisibleTo who →
-      ProtocolState.cell? setup.program first name kind =
-        ProtocolState.cell? setup.program second name kind)
-    {field : setup.informationGraph.Field} (visible : setup.informationGraph.fieldVisibleTo who
-      field) :
-    (betweenPairs publicAgree succeed).pair field = none := by
-  have seen : (cellField (fieldCell setup field).2).VisibleTo who :=
-    (layout_fieldCell setup field) ▸ visible
-  exact betweenPair_eq_none_of_agree (field := field) rfl (visibleAgree _ seen)
-
-/-- **The swap between two points agreeing on the cells a player sees fixes the
-player** when every accepted handle belongs to the owner of its field. -/
-theorem fixes_between_of_visible {who : Player}
-    (visibleAgree : ∀ name {kind : CellTy Player L}, (cellField kind).VisibleTo who →
-      ProtocolState.cell? setup.program first name kind =
-        ProtocolState.cell? setup.program second name kind)
-    {table : AcceptedHandles setup.informationGraph}
-    (owned : ∀ field handle, table field = some handle →
-      ∃ payload, setup.informationGraph.layout field = .binding handle.1 payload) :
-    (HiddenSwap.ofPairs (betweenPairs publicAgree succeed)
-      (betweenHandlePairs setup first second table)).Fixes who := by
-  refine ⟨fun field visible => ?_, fun event acting => ?_, fun slot => ?_⟩
-  · change EventGraph.pairSwap ((betweenPairs publicAgree succeed).pair field) = id
-    rw [betweenPairs_of_visible visibleAgree visible]
-    rfl
-  · change (betweenPairs publicAgree succeed).action event = id
-    unfold EventGraph.SwapPairs.action
-    cases nodeView setup.informationGraph event with
-    | resolve | sample => rfl
-    | bind owner payload outputEq codeEq =>
-        rw [nodeView_bind_actor outputEq codeEq] at acting
-        cases Option.some.inj acting
-        have visible : setup.informationGraph.fieldVisibleTo who (.inr event) := by
-          change (setup.informationGraph.outputLayout event).VisibleTo who
-          rw [outputEq]
-          rfl
-        rw [betweenPairs_of_visible visibleAgree visible]
-        funext original
-        simp [EventGraph.pairSwap]
-  · change EventGraph.pairSwap (betweenHandlePairs setup first second table (who, slot)) = id
-    unfold betweenHandlePairs
-    split_ifs with found
-    · obtain ⟨payload, layoutEq⟩ := owned _ _ found.choose_spec
-      have kind := cellField_eq_binding
-        ((layout_fieldCell setup found.choose).symm.trans layoutEq)
-      have cell : fieldCell setup found.choose =
-          ((fieldCell setup found.choose).1, .commitment who payload) := Prod.ext rfl kind
-      rw [cell, commitmentRawPair_eq_none_of_agree
-        (visibleAgree _ (show (cellField (CellTy.commitment who payload)).VisibleTo who from rfl))]
-      rfl
-    · rfl
-
-end Fixes
-
 /-- **The swap between two points fixes every reveal of a binding they agree on.** -/
-theorem revealFixed_between {table : AcceptedHandles setup.informationGraph}
-    (injective : AcceptedInjective table) (state : EventGraphRuntime.State setup.informationGraph)
+theorem revealFixed_of_readsAccepted {table : AcceptedHandles setup.informationGraph}
+    {handlePairs : Handle setup.informationGraph → Option (Raw L × Raw L)}
+    (reads : ReadsAccepted setup first second table handlePairs)
+    (state : EventGraphRuntime.State setup.informationGraph)
     (kept : ∀ field handle, state.accepted field = some handle → table field = some handle)
     (event : setup.informationGraph.EventId)
     (agree : ∀ owner payload binding checks outputEq codeEq,
@@ -253,8 +223,8 @@ theorem revealFixed_between {table : AcceptedHandles setup.informationGraph}
           (.commitment owner payload) =
         ProtocolState.cell? setup.program second (fieldCell setup binding.field).1
           (.commitment owner payload)) :
-    RevealFixed (HiddenSwap.ofPairs (betweenPairs publicAgree succeed)
-      (betweenHandlePairs setup first second table)) state event := by
+    RevealFixed (HiddenSwap.ofPairs (betweenPairs publicAgree succeed) handlePairs)
+      state event := by
   unfold RevealFixed
   cases view : nodeView setup.informationGraph event with
   | bind | sample => trivial
@@ -266,9 +236,8 @@ theorem revealFixed_between {table : AcceptedHandles setup.informationGraph}
       · change EventGraph.pairSwap (betweenPair setup first second binding.field) = id
         rw [betweenPair_eq_none_of_agree cell same]
         rfl
-      · change EventGraph.pairSwap (betweenHandlePairs setup first second table handle) = id
-        rw [betweenHandlePairs_of_accepted injective (kept _ _ accepted), cell,
-          commitmentRawPair_eq_none_of_agree same]
+      · change EventGraph.pairSwap (handlePairs handle) = id
+        rw [reads _ _ (kept _ _ accepted), cell, commitmentRawPair_eq_none_of_agree same]
         rfl
 
 end Vegas

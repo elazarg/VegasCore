@@ -4,7 +4,8 @@ module
 
 public import Interaction.ReactiveConditionedReach
 public import Vegas.Game.ConditionedLedgerClients
-public import Vegas.Game.OnePacket.Incentives.OwnerBase
+public import Vegas.Game.RevealService
+public import Vegas.Game.SourceServiceFacts
 
 @[expose] public section
 
@@ -45,10 +46,8 @@ private theorem ledger_component_atom (st : (application setup timeouts leaks).S
     (setup := setup.conditionInitial signal key) member
   have same := (mem_support_fiberPosterior supported present).1
   rw [initialDistribution_initial (setup := setup.conditionInitial signal key)]
-  change Vegas.initialDistribution setup (EventGraphRuntime.State.initial
-    (setup.eventInputs draw)) = _
-  rw [initialDistribution_initial]
-  exact (setup.conditionInitial_initialDistribution_scale signal key supported draw same).symm
+  exact (initialDistribution_initial (setup := setup) draw).trans
+    (setup.conditionInitial_initialDistribution_scale signal key supported draw same).symm
 
 include observed supported in
 /-- Every active menu decision on a component history identifies its initializing signal. -/

@@ -60,7 +60,6 @@ variable {Parameter : Type} (parameter : State L setup.context → Parameter)
 open Classical in
 private theorem exists_onePacket_assessment_with_unreached_optimality
     (wellFormed : setup.WellFormed)
-    (priors : SequentialPriorCondition setup timeouts leaks bounds horizon scheduler)
     {delay bound : setup.informationGraph.EventId → Nat}
     (opportunity : Opportunity timeouts leaks Initial horizon scheduler delay)
     (inclusion : ProtectedInclusion timeouts leaks Initial horizon scheduler bound)
@@ -176,7 +175,7 @@ private theorem exists_onePacket_assessment_with_unreached_optimality
     · have slotsPositive : 0 < bounds.candidateCount :=
         (Nat.zero_le _).trans_lt (capacity who)
       exact OnePacketComparison.assembled_keyed_local_comparison setup timeouts leaks bounds
-        horizon scheduler wellFormed priors sourceSequence sourceMixed scale positive le_one
+        horizon scheduler wellFormed sourceSequence sourceMixed scale positive le_one
         (fun _ => rfl) covers coversInputs capacity slotsPositive weights sequence assembledNative
         mixed bayes vanishes irregularError irregularLimit irregular distance distanceLimit
         posterior opportunity inclusion timely parameter utility excludedPayoff payoffBound
@@ -235,7 +234,6 @@ optimal against pure alternatives at sites of zero mass and preserves the
 initialized joint law. -/
 theorem intended_onePacket_assessment_with_unreached_optimality
     (wellFormed : setup.WellFormed)
-    (priors : SequentialPriorCondition setup timeouts leaks bounds horizon scheduler)
     {delay bound : setup.informationGraph.EventId → Nat}
     (opportunity : Opportunity timeouts leaks Initial horizon scheduler delay)
     (inclusion : ProtectedInclusion timeouts leaks Initial horizon scheduler bound)
@@ -306,7 +304,7 @@ theorem intended_onePacket_assessment_with_unreached_optimality
     exact below history terminal observed who
   obtain ⟨native, fidelity, consistent, pureOptimal, law⟩ :=
     exists_onePacket_assessment_with_unreached_optimality parameter extension
-      excludedPayoff wellFormed priors opportunity inclusion completes timely
+      excludedPayoff wellFormed opportunity inclusion completes timely
       (fun who => -bound who) bound
       (fun outcome who => (abs_le.mp (bounded outcome who)).1)
       (fun outcome who => (abs_le.mp (bounded outcome who)).2)
@@ -365,7 +363,6 @@ open Classical in
 implementation with the same joint configuration and base payoff law. -/
 theorem intended_onePacket_sequentialEquilibrium_preserved
     (wellFormed : setup.WellFormed)
-    (priors : SequentialPriorCondition setup timeouts leaks bounds horizon scheduler)
     {delay bound : setup.informationGraph.EventId → Nat}
     (opportunity : Opportunity timeouts leaks Initial horizon scheduler delay)
     (inclusion : ProtectedInclusion timeouts leaks Initial horizon scheduler bound)
@@ -397,7 +394,7 @@ theorem intended_onePacket_sequentialEquilibrium_preserved
   classical
   obtain ⟨native, fidelity, consistent, pureOptimal, law⟩ :=
     intended_onePacket_assessment_with_unreached_optimality parameter utility excludedPayoff
-      wellFormed priors opportunity inclusion completes timely below intended equilibrium covers
+      wellFormed opportunity inclusion completes timely below intended equilibrium covers
       coversInputs capacity
   let reference := firstTurnOnePacketProfile (bounds := bounds) (horizon := horizon)
     (scheduler := scheduler) bound horizon intended.strategy

@@ -4,7 +4,6 @@ module
 
 public import Vegas.Expr.Simple
 public import Vegas.Game.RevealService
-public import Vegas.Game.OnePacket.Beliefs.PublicInitialSignal
 public import Vegas.Game.OnePacket.Beliefs.SwapFiberSum
 public import Vegas.Game.ProgramPayoffs
 public import Vegas.Game.IntendedHistory
@@ -127,20 +126,6 @@ theorem wellFormed : setup.WellFormed where
   guardsSatisfiable := by
     intro initial _
     exact ⟨⟨false, rfl⟩, fun _ _ => ⟨⟨false, rfl⟩, fun _ _ => trivial⟩⟩
-
-def signal (_state : State simpleExpr setup.context) : Unit := ()
-
-private theorem empty_state_eq (first second : State simpleExpr setup.context) :
-    first = second := by
-  funext name kind cell
-  cases cell
-
-theorem independent : setup.PrivateInputsIndependentGiven signal := by
-  intro who first second _
-  rw [empty_state_eq (splice who first second) first,
-    empty_state_eq (splice who second first) second]
-
-theorem observable : setup.PublicInitialSignal signal := by intro _ _ _; rfl
 
 def bounds : MessageBounds compiled where
   candidateCount := 2

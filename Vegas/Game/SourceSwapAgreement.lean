@@ -6,13 +6,12 @@ public import Vegas.Game.OnePacket.History.SwapRegular
 
 @[expose] public section
 
-/-! # What two indistinguishable source points share
+/-! # What two source points share
 
 Two program points one player observes alike are at the same position and give
 that player the same source observation of the current configuration, so every
 cell visible to the player, found by name and kind, has the same value at both
-(`Vegas.visibleCellsAgree_of_observe`); in particular every public cell does
-(`Vegas.publicCellsAgree_of_observe`).
+(`Vegas.visibleCellsAgree_of_observe`).
 
 At a point of the intended game every commitment cell holds a value
 (`Vegas.SourceProgram.ProtocolState.cell?_commitment_success`), so two such
@@ -22,9 +21,10 @@ points have only successful commitment cells
 A commitment is revealed at a point when the publication status of the current
 configuration records it as published into a publication cell
 (`Vegas.SourceProgram.ProtocolState.RevealedInto`). An intended reveal publishes
-the binding, and two intended points one player cannot tell apart differ by a
-cell swap, which keeps the publication status; so a commitment revealed at one
-has the same value at both (`Vegas.revealedCellsAgree_of_observe`).
+the binding, and the ends of two intended histories of equal length differ by a
+cell swap, which keeps the publication status; so a commitment revealed at one,
+whose publication both ends hold alike, has the same value at both
+(`Vegas.revealedCellsAgree`).
 -/
 
 noncomputable section
@@ -267,12 +267,6 @@ open SourceProgram
 variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
   {setup : Setup (Player := Player) (L := L)} [DecidableEq (CellTy Player L)]
 
-omit [DecidableEq Player] [IExpr.ResultTypes L] [DecidableEq (CellTy Player L)] in
-private theorem visibleTo_of_isPublic {kind : CellTy Player L} (who : Player)
-    (isPublic : (cellField kind).IsPublic) : (cellField kind).VisibleTo who := by
-  cases kind <;> simp_all [cellField, EventGraph.EventField.IsPublic,
-    EventGraph.EventField.VisibleTo]
-
 /-- **Indistinguishable points agree on visible cells.** At two program points
 one player observes alike, every cell visible to that player has the same
 lookup. -/
@@ -283,16 +277,6 @@ theorem visibleCellsAgree_of_observe {p q : ProtocolState setup.program} {who : 
     ProtocolState.cell? setup.program p name kind =
       ProtocolState.cell? setup.program q name kind :=
   ProtocolState.cell?_eq_of_observe visible setup.program sameView
-
-/-- **Indistinguishable points agree on public cells.** -/
-theorem publicCellsAgree_of_observe {p q : ProtocolState setup.program} {who : Player}
-    (sameView : ProtocolState.observe who setup.program p =
-      ProtocolState.observe who setup.program q) :
-    PublicCellsAgree setup p q := by
-  intro name kind isPublic left right leftFound rightFound
-  have same := visibleCellsAgree_of_observe sameView name (visibleTo_of_isPublic who isPublic)
-  rw [leftFound, rightFound] at same
-  exact Option.some.inj same
 
 /-- **Intended points have successful commitment cells.** -/
 theorem commitmentCellsSucceed_of_intended (wellFormed : setup.WellFormed)
@@ -306,28 +290,35 @@ theorem commitmentCellsSucceed_of_intended (wellFormed : setup.WellFormed)
     (intended_of_history wellFormed second.trace q secondState) rightFound
   exact ⟨by rintro ⟨⟩, by rintro ⟨⟩⟩
 
-/-- **Indistinguishable intended points agree on revealed commitments.** A
-commitment revealed at one of two intended points one player observes alike has
-the same lookup at both: both reveal it into the same publication cell, which
-holds its binding and is public. -/
-theorem revealedCellsAgree_of_observe (wellFormed : setup.WellFormed)
+/-- **Intended points of equal length agree on revealed commitments** once they
+agree on the publication: both points reveal the commitment into the same
+publication cell, which holds its binding. -/
+theorem revealedCellsAgree (wellFormed : setup.WellFormed)
     {first second : setup.intendedProtocol.History} {p q : ProtocolState setup.program}
-    (firstState : first.state = some p) (secondState : second.state = some q) (who : Player)
-    (sameView : ProtocolState.observe who setup.program p =
-      ProtocolState.observe who setup.program q)
+    (firstState : first.state = some p) (secondState : second.state = some q)
+    (sameLength : first.trace.length = second.trace.length)
     {owner : Player} {payload : L.Ty} {name published : VarId}
-    (revealed : ProtocolState.RevealedInto setup.program p owner payload name published) :
+    (revealed : ProtocolState.RevealedInto setup.program p owner payload name published)
+    (samePublication : ProtocolState.cell? setup.program p published (.publication payload) =
+      ProtocolState.cell? setup.program q published (.publication payload)) :
     ProtocolState.cell? setup.program p name (.commitment owner payload) =
       ProtocolState.cell? setup.program q name (.commitment owner payload) := by
   have firstIntended := intended_of_history wellFormed first.trace p firstState
   have secondIntended := intended_of_history wellFormed second.trace q secondState
-  have swapped := setup.intended_eq_between_of_observe firstState secondState who sameView
+  have sameDefaults : ProtocolState.defaults setup.program p =
+      ProtocolState.defaults setup.program q := by
+    have firstDefaults := (congrArg setup.protocolDefaults firstState).symm.trans
+      (intended_defaults_trace wellFormed first.trace)
+    have secondDefaults := (congrArg setup.protocolDefaults secondState).symm.trans
+      (intended_defaults_trace wellFormed second.trace)
+    exact firstDefaults.trans (by rw [sameLength]; exact secondDefaults.symm)
+  have swapped := setup.intended_eq_between_of_defaults firstState secondState sameLength
+    sameDefaults
   have secondRevealed :
       ProtocolState.RevealedInto setup.program q owner payload name published := by
     rw [swapped]
     exact (ProtocolState.revealedInto_swap _ setup.program p).mpr revealed
   rw [ProtocolState.cell?_eq_of_revealedInto firstIntended revealed,
-    ProtocolState.cell?_eq_of_revealedInto secondIntended secondRevealed]
-  exact visibleCellsAgree_of_observe sameView published trivial
+    ProtocolState.cell?_eq_of_revealedInto secondIntended secondRevealed, samePublication]
 
 end Vegas

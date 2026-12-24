@@ -187,7 +187,6 @@ theorem assembled_keyed_local_comparison
     [Finite setup.intendedProtocol.History]
     [∀ player, DecidableEq ((N).InfoState player)]
     (wellFormed : setup.WellFormed)
-    (priors : SequentialPriorCondition setup timeouts leaks bounds horizon scheduler)
     (sequence : ℕ → setup.intendedModel.BehavioralAssessment)
     (sourceMixed : ∀ n, (sequence n).IsFullyMixed)
     (scale : ℕ → ℝ) (positive : ∀ n, 0 < scale n) (le_one : ∀ n, scale n ≤ 1)
@@ -288,7 +287,7 @@ theorem assembled_keyed_local_comparison
     scheduler).wellFoundedHistories
   obtain ⟨continuation, score, affineError, affineLimit, scoreUnit, affineValues⟩ :=
     assembled_keyed_component_value_bounds setup timeouts leaks bounds horizon scheduler
-      wellFormed priors sequence sourceMixed scale positive le_one scaleEq covers
+      wellFormed sequence sourceMixed scale positive le_one scaleEq covers
       coversInputs capacity slots_pos weights targetSequence assembled mixed bayes
       irregularError irregularLimit irregular opportunity
       inclusion timely completes parameter utility excludedPayoff payoffBound nonnegative

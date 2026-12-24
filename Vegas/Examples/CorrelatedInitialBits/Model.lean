@@ -13,7 +13,6 @@ public import Vegas.Source.Exclusion
 Each player initially observes its own private copy of one common bit. Both
 players subsequently make fresh Boolean commitments and reveal them, with the
 Odds–Evens settlement. The bit is never inserted into a public observation.
-This file checks prior and information facts, not raw-runtime SE preservation.
 -/
 
 noncomputable section
@@ -66,26 +65,6 @@ theorem sourceState_eq_iff (first second otherFirst otherSecond : Bool) :
 theorem sourceState_exists (initial : State simpleExpr context) :
     ∃ first second, sourceState first second = initial := by
   refine ⟨initial.get .here, initial.get (.there .here), ?_⟩
-  funext name kind cell
-  cases cell with
-  | here => rfl
-  | there cell =>
-      cases cell with
-      | here => rfl
-      | there cell => cases cell
-
-theorem splice_false (a b c d : Bool) :
-    splice false (sourceState a b) (sourceState c d) = sourceState a d := by
-  funext name kind cell
-  cases cell with
-  | here => rfl
-  | there cell =>
-      cases cell with
-      | here => rfl
-      | there cell => cases cell
-
-theorem splice_true (a b c d : Bool) :
-    splice true (sourceState a b) (sourceState c d) = sourceState c b := by
   funext name kind cell
   cases cell with
   | here => rfl
@@ -147,110 +126,6 @@ theorem signal_supported (bit : Bool) : bit ∈ (setup.initialDistribution.map s
   rw [PMF.mem_support_iff]
   change setup.initialDistribution (sourceState bit bit) ≠ 0
   exact ne_of_eq_of_ne (initialDistribution_apply bit bit) (by norm_num)
-
-theorem not_independent : ¬ setup.PrivateInputsIndependentGiven (fun _ => ()) := by
-  intro independent
-  have forbidden := independent false (sourceState false false) (sourceState true true) rfl
-  have left : setup.initialDistribution (splice false (sourceState false false)
-    (sourceState true true)) *
-      setup.initialDistribution (splice false (sourceState true true)
-        (sourceState false false)) = 0 := by
-    calc
-      _ = setup.initialDistribution (sourceState false true) *
-          setup.initialDistribution (sourceState true false) := congrArg₂ (· * ·)
-        (congrArg (fun state => setup.initialDistribution state)
-          (splice_false false false true true))
-        (congrArg (fun state => setup.initialDistribution state)
-          (splice_false true true false false))
-      _ = (0 : ℝ≥0∞) * 0 :=
-        congrArg₂ (· * ·) (initialDistribution_apply false true)
-          (initialDistribution_apply true false)
-      _ = 0 := by simp
-  have right : setup.initialDistribution (sourceState false false) *
-      setup.initialDistribution (sourceState true true) = (1 / 2 : ℝ≥0∞) * (1 / 2) :=
-    congrArg₂ (· * ·) (initialDistribution_apply false false) (initialDistribution_apply true true)
-  have impossible := left.symm.trans (forbidden.trans right)
-  norm_num at impossible
-
-private theorem no_public_initial_input (input : setup.informationGraph.InputId) :
-    ¬ setup.informationGraph.fieldPublic (.inl input) := by
-  intro visible
-  fin_cases input <;> change False at visible <;> exact visible
-
-/-- The actual public initializer has no cells carrying the common bit. -/
-theorem publicSignal_constant {Public : Type*} (observed : State simpleExpr context → Public)
-    (observable : setup.PublicInitialSignal observed) (first second : State simpleExpr context) :
-    observed first = observed second :=
-  observable first second (fun input visible => False.elim (no_public_initial_input input visible))
-
-theorem signal_not_public : ¬ setup.PublicInitialSignal signal := by
-  intro observable
-  have impossible := publicSignal_constant signal observable
-    (sourceInitial false) (sourceInitial true)
-  cases impossible
-
-/-- No alternative signal determined by the existing public initial inputs
-can make this prior satisfy the retained independence hypothesis. -/
-theorem not_independent_of_publicSignal {Public : Type*}
-    (observed : State simpleExpr context → Public)
-    (observable : setup.PublicInitialSignal observed) :
-    ¬ setup.PrivateInputsIndependentGiven observed := by
-  intro independent
-  apply not_independent
-  intro who first second _
-  exact independent who first second (publicSignal_constant observed observable first second)
-
-theorem conditioned_initialDistribution (bit : Bool) :
-    (setup.conditionInitial signal bit).initialDistribution = PMF.pure (sourceInitial bit) := by
-  apply pmf_eq_pure_of_support_subset_singleton
-  intro initial member
-  have info := mem_support_fiberPosterior (signal_supported bit) member
-  obtain ⟨other, rfl⟩ := initialDistribution_support initial info.2
-  have same := info.1
-  change other = bit at same
-  cases same
-  rfl
-
-theorem conditioned_independent (bit : Bool) :
-    (setup.conditionInitial signal bit).PrivateInputsIndependentGiven (fun _ => ()) := by
-  classical
-  intro who first second _
-  obtain ⟨a, b, rfl⟩ := sourceState_exists first
-  obtain ⟨c, d, rfl⟩ := sourceState_exists second
-  simp only [conditioned_initialDistribution]
-  have factor (first second : Bool) :
-      (PMF.pure (sourceInitial bit)) (sourceState first second) =
-        (if first = bit then (1 : ℝ≥0∞) else 0) *
-          (if second = bit then 1 else 0) := by
-    exact (pure_sourceState_apply first second bit bit).trans (by
-      by_cases hfirst : first = bit <;> by_cases hsecond : second = bit <;>
-        simp [hfirst, hsecond])
-  cases who
-  · calc
-      _ = (PMF.pure (sourceInitial bit)) (sourceState a d) *
-          (PMF.pure (sourceInitial bit)) (sourceState c b) := congrArg₂ (· * ·)
-        (congrArg (fun state => (PMF.pure (sourceInitial bit)) state) (splice_false a b c d))
-        (congrArg (fun state => (PMF.pure (sourceInitial bit)) state) (splice_false c d a b))
-      _ = _ := by
-        have first := congrArg₂ (· * ·) (factor a d) (factor c b)
-        have second := congrArg₂ (· * ·) (factor a b) (factor c d)
-        refine first.trans (Eq.trans ?_ second.symm)
-        ac_rfl
-  · calc
-      _ = (PMF.pure (sourceInitial bit)) (sourceState c b) *
-          (PMF.pure (sourceInitial bit)) (sourceState a d) := congrArg₂ (· * ·)
-        (congrArg (fun state => (PMF.pure (sourceInitial bit)) state) (splice_true a b c d))
-        (congrArg (fun state => (PMF.pure (sourceInitial bit)) state) (splice_true c d a b))
-      _ = _ := by
-        have first := congrArg₂ (· * ·) (factor c b) (factor a d)
-        have second := congrArg₂ (· * ·) (factor a b) (factor c d)
-        refine first.trans (Eq.trans ?_ second.symm)
-        ac_rfl
-
-theorem conditioned_observable (bit : Bool) :
-    (setup.conditionInitial signal bit).PublicInitialSignal (fun _ => ()) := by
-  intro _ _ _
-  rfl
 
 instance : setup.FiniteInitialSupport where
   support_finite := (Set.finite_range sourceInitial).subset fun initial member =>

@@ -2,8 +2,7 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import Vegas.Game.SequentialPrior
-public import Vegas.Game.OnePacket.Incentives.OwnerKeyedLate
+public import Vegas.Game.OnePacket.Incentives.LateBaseLaws
 public import Vegas.Game.OnePacket.Beliefs.BaseAssembly
 public import GameTheoryExtensions.Math.Probability.ApproximateLumping
 
@@ -16,12 +15,11 @@ nor owing, the beliefs' laws of operational records give every unit payoff of
 the record expectations within twice the irregular ratio's share of the final
 mass plus twice the factorization error over one less it: the reach of a regular history is its
 factored weight, the owner mass of the site's recall times a base weight, the
-base laws of the two sites agree by the owner's hidden swap, and the irregular
-histories carry little reach (`Vegas.keyedRecord_near`). So, with hidden initial cells
-independent given a public initial signal, the law of records at
-a fixed late delivery of each key serves every late delivery with that key, up to
-a vanishing drift (`Vegas.OnePacketBaseInputs.lateRecords_of_keyed`). A single submission
-opportunity rules out the first late site in the comparison.
+base laws of the two sites agree by the exchange of all hidden values between
+their histories, and the irregular histories carry little reach
+(`Vegas.keyedRecord_near`). So the law of records at a fixed late delivery of each
+key serves every late delivery with that key, up to a vanishing drift
+(`Vegas.OnePacketBaseInputs.lateRecords_of_keyed`).
 -/
 
 noncomputable section
@@ -41,6 +39,7 @@ variable {Player : Type} [DecidableEq Player] [Fintype Player] {L : IExpr}
   (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket setup.informationGraph))
   (bounds : MessageBounds setup.informationGraph) (horizon : Nat)
   (scheduler : (application setup timeouts leaks).Scheduler)
+  [Finite setup.intendedProtocol.History]
 
 local notation "onePacketN" =>
   onePacketModel setup timeouts leaks bounds (initialDistribution setup) horizon scheduler
@@ -48,31 +47,33 @@ local notation "onePacketN" =>
 variable {setup timeouts leaks bounds horizon scheduler} in
 open Classical in
 /-- **Record laws at two late deliveries with one key.** At two late deliveries
-of `who` with the same late-delivery key at which `who` owes no failure, under a
-fully mixed Bayes assessment at stage `n` with operational steps and a
-bound on irregular histories at both sites, and a factorization error below one, the beliefs'
-laws of operational records give every unit payoff of the record expectations
+of `who` with the same late-delivery key, forced and without debt, under fully
+mixed intended and Bayes assessments at stage `n` with operational steps and a bound
+on irregular histories at both sites, and a factorization error below one, the
+beliefs' laws of operational records give every unit payoff of the record expectations
 within `2 ρ / (1 + ρ) + 2 ε / (1 - ε)`, where `ρ` is the sum of the sites'
 irregular ratios and `ε` is the factorization error. -/
 theorem keyedRecord_near
     [Finite ((bounds.onePacketMenu timeouts leaks).protocol (initialDistribution setup) horizon
       scheduler).History]
     (wellFormed : setup.WellFormed)
-    (priors : SequentialPriorCondition setup timeouts leaks bounds horizon scheduler)
-    (coversInputs : bounds.CoversInputValues)
+    (covered : BindingFieldsCovered bounds)
     {sequence : ℕ → setup.intendedModel.BehavioralAssessment}
     {targetSequence : ℕ → (onePacketN).BehavioralAssessment} (n : ℕ)
+    (sourceMixed : (sequence n).IsFullyMixed)
     (mixed : (targetSequence n).IsFullyMixed)
     {antichain : (onePacketN).DecisionInformationAntichain}
     (bayes : BehavioralAssessment.IsBayesConsistent (onePacketN) (targetSequence n) antichain)
     {who : Player}
     {site₁ site₂ : (onePacketN).InformationSite who}
+    {sourceSite₁ sourceSite₂ : setup.intendedModel.InformationSite who}
     {past₁ past₂ : List (application setup timeouts leaks).PlayerEntry}
     {view₁ view₂ : (application setup timeouts leaks).PlayerView}
-    (firstSite : site₁.1 = some (past₁, view₁)) (secondSite : site₂.1 = some (past₂, view₂))
+    (firstTurn : OwnTurnSite setup timeouts leaks bounds horizon scheduler site₁ sourceSite₁ past₁
+      view₁)
+    (secondTurn : OwnTurnSite setup timeouts leaks bounds horizon scheduler site₂ sourceSite₂ past₂
+      view₂)
     (sameKey : lateKey setup timeouts leaks who site₁.1 = lateKey setup timeouts leaks who site₂.1)
-    (firstDebtFree : SiteDebtFree setup timeouts leaks bounds horizon scheduler site₁)
-    (secondDebtFree : SiteDebtFree setup timeouts leaks bounds horizon scheduler site₂)
     (firstLate : LateDelivery setup timeouts leaks who site₁.1)
     (secondLate : LateDelivery setup timeouts leaks who site₂.1)
     (steps : OperationalSteps setup timeouts leaks bounds horizon scheduler sequence
@@ -95,9 +96,6 @@ theorem keyedRecord_near
       2 * ρ / (1 + ρ) +
       2 * ((1 + steps.error n) ^ (2 * horizon + 1) - 1) /
         (1 - ((1 + steps.error n) ^ (2 * horizon + 1) - 1)) := by
-  cases priors
-  case singleOpportunity _ once => exact (once who site₁ firstLate).elim
-  rename_i Public signal independent observable
   let menu := bounds.onePacketMenu timeouts leaks
   let ε := (1 + steps.error n) ^ (2 * horizon + 1) - 1
   have εNonneg : 0 ≤ ε := by
@@ -239,8 +237,8 @@ theorem keyedRecord_near
       sum_nonneg fun history _ => by split_ifs <;> simp [baseNonneg]
     exact ⟨pos_of_mul_pos_left product baseSumNonneg, pos_of_mul_pos_right product
       (scaleNonneg past)⟩
-  obtain ⟨scale₁Pos, base₁Pos⟩ := positiveBase site₁ firstSite first
-  obtain ⟨scale₂Pos, base₂Pos⟩ := positiveBase site₂ secondSite second
+  obtain ⟨scale₁Pos, base₁Pos⟩ := positiveBase site₁ firstTurn.decision first
+  obtain ⟨scale₂Pos, base₂Pos⟩ := positiveBase site₂ secondTurn.decision second
   set ρ₁ := (Nat.card ((onePacketN).InformationHistory who site₁.1) : ℝ) *
     first.ratio n
   set ρ₂ := (Nat.card ((onePacketN).InformationHistory who site₂.1) : ℝ) *
@@ -261,19 +259,15 @@ theorem keyedRecord_near
     intro site ratio le bound
     refine bound.trans (mul_le_mul_of_nonneg_right le ?_)
     exact tsum_nonneg fun history => by split_ifs <;> simp [reach]
-  have agree := ownerSwap_BaseExpectationAgrees_late (timeouts := timeouts) signal wellFormed
-    independent
-    observable
-    coversInputs (sequence n)
-    (operationalWeight setup timeouts leaks who (steps.mass n)) firstSite
-      secondSite
-    sameKey firstDebtFree secondDebtFree firstLate secondLate payoff
+  have agree := baseExpectationAgrees_of_late (timeouts := timeouts) wellFormed sourceMixed covered
+    (operationalWeight setup timeouts leaks who (steps.mass n)) firstTurn secondTurn sameKey
+    firstLate secondLate payoff
   exact record_expectations_close_of_baseExpectationAgrees (timeouts := timeouts)
     (targetSequence n) site₁ site₂ reach base
     regular
     (fun _ => ENNReal.toReal_nonneg) (fun history _ => baseNonneg history) bayesAt
     (scaleOf past₁) (scaleOf past₂) ε (ρ₁ + ρ₂) scale₁Pos scale₂Pos small
-    (closeAt site₁ firstSite) (closeAt site₂ secondSite)
+    (closeAt site₁ firstTurn.decision) (closeAt site₂ secondTurn.decision)
     (widen site₁ ρ₁ (by linarith) (irregularAt site₁ first))
     (widen site₂ ρ₂ (by linarith) (irregularAt site₂ second)) payoff unit base₁Pos base₂Pos agree
 
@@ -289,7 +283,7 @@ theorem OnePacketBaseInputs.lateRecords_of_keyed
     {sequence : ℕ → setup.intendedModel.BehavioralAssessment} {slots : Nat}
     (inputs : OnePacketBaseInputs setup timeouts leaks bounds horizon scheduler sequence slots)
     (wellFormed : setup.WellFormed)
-    (priors : SequentialPriorCondition setup timeouts leaks bounds horizon scheduler)
+    (sourceMixed : ∀ n, (sequence n).IsFullyMixed)
     (weights : ℕ → ∀ p, PMF (OnePacketPart setup timeouts leaks bounds (initialDistribution setup)
       horizon scheduler slots p))
     (targetSequence : ℕ → (onePacketN).BehavioralAssessment)
@@ -372,6 +366,10 @@ theorem OnePacketBaseInputs.lateRecords_of_keyed
       obtain ⟨⟨notFree', notOwing', keyed'⟩, foundKey⟩ := found.choose_spec
       obtain ⟨⟨past', view'⟩, atSite', event', turn'⟩ := lateDelivery_input setup timeouts leaks
         keyed'.1
+      have decision' := projectedDecision_of_forcedAgent (timeouts := timeouts) wellFormed
+        (forcedAgent_of_not_free setup timeouts leaks bounds (initialDistribution setup) horizon
+          scheduler notFree') atSite' turn'
+        (siteDebtFree_of_not_owing setup timeouts leaks bounds horizon scheduler notOwing')
       let second := inputs.irregularInputs weights targetSequence assembled
         mixed bayes who
         found.choose notFree' notOwing' atSite' turn'
@@ -407,12 +405,15 @@ theorem OnePacketBaseInputs.lateRecords_of_keyed
         rw [lawEq]
         by_cases smallAt : ε n < 1
         · simp only [smallAt, ↓reduceIte]
-          exact keyedRecord_near (timeouts := timeouts) wellFormed priors
-            inputs.coversInputs n (mixed n)
-            (bayes n) atSite atSite' (siteKey.trans foundKey.symm) debtFree
-            (siteDebtFree_of_not_owing setup timeouts leaks bounds horizon scheduler notOwing')
-              keyed.1
-            keyed'.1 own.steps first second smallAt payoff unit
+          exact keyedRecord_near (timeouts := timeouts) wellFormed
+            (bindingFieldsCovered_of_covers inputs.covers inputs.coversInputs) n (sourceMixed n)
+            (mixed n) (bayes n)
+            (ownTurnSite_of_not_owing (sourceSite := projectedSite setup timeouts leaks decision)
+              notFree notOwing atSite rfl turn)
+            (ownTurnSite_of_not_owing (sourceSite := projectedSite setup timeouts leaks decision')
+              notFree' notOwing' atSite' rfl turn')
+            (siteKey.trans foundKey.symm) keyed.1 keyed'.1 own.steps first second smallAt payoff
+            unit
         · simp only [smallAt, ↓reduceIte]
           have := expect_mem_unit (((targetSequence n).belief who site).map
             fun history => operationalRecord setup timeouts leaks bounds horizon scheduler

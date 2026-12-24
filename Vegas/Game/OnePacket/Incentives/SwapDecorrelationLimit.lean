@@ -73,26 +73,18 @@ variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
 open Classical in
 /-- **Vanishing decorrelation at an own turn.** Along native assessments playing
 the native profiles, fully mixed and Bayes consistent, with the forced-belief
-inputs, own completions intended and a fully mixed intended assessment at every
-stage, and a vanishing ratio, the beliefs at an own-turn site decorrelate the
-operational record from the decoded point up to a vanishing bound. -/
+inputs and a fully mixed intended assessment at every stage, and a vanishing
+ratio, the beliefs at a debt-free forced turn decorrelate the operational record
+from the decoded point up to a vanishing bound. -/
 theorem tendsto_beliefDecorrelated
     [Finite (setup.intendedModel.InformationHistory who sourceSite.1)]
-    (wellFormed : setup.WellFormed) (decision : site.1 = some (past, view))
-    (projected : sourceSite.1 = projectView setup timeouts leaks who site.1)
+    (wellFormed : setup.WellFormed)
+    (atTurn : OwnTurnSite setup timeouts leaks bounds horizon scheduler site sourceSite past view)
     (inputs : ∀ n, ForcedBeliefInputs setup timeouts leaks bounds horizon scheduler sequence
       profiles steps
       site sourceSite (replayProjection setup timeouts leaks bounds horizon scheduler sourceSite
-        site
-        decision projected) ratio n)
-    (ownIntended : ∀ n, ∀ history : (onePacketInformation setup timeouts leaks bounds horizon
-        scheduler).InformationHistory who site.1,
-      RegularTrace setup timeouts leaks bounds horizon scheduler (sequence n) who history.1.trace →
-      OwnCompletionsIntended (timeouts := timeouts) (bounds := bounds) (horizon := horizon)
-        (scheduler := scheduler)
-        who history.1.trace)
-    (mixed : ∀ n, (sequence n).IsFullyMixed) {event : setup.informationGraph.EventId}
-    (turn : view.application.publicView.ownTurn? who = some event)
+        site atTurn.decision atTurn.projected) ratio n)
+    (mixed : ∀ n, (sequence n).IsFullyMixed)
     (covered : BindingFieldsCovered bounds)
     {targetSequence : ℕ →
       (onePacketInformation setup timeouts leaks bounds horizon scheduler).BehavioralAssessment}
@@ -133,9 +125,7 @@ theorem tendsto_beliefDecorrelated
     simp only [smallAt, ↓reduceIte]
   · by_cases smallAt : error n < 1
     · simp only [smallAt, ↓reduceIte]
-      exact (inputs n).beliefDecorrelated wellFormed decision projected
-        (ownIntended n)
-        (mixed n) turn covered (played n) (bayes n)
+      exact (inputs n).beliefDecorrelated wellFormed atTurn (mixed n) covered (played n) (bayes n)
         (InformationModel.informationMass_pos_of_fullSupport _ _ (targetMixed n) who site)
         smallAt
     · simp only [smallAt, ↓reduceIte]

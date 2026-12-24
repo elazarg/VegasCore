@@ -77,8 +77,8 @@ omit [∀ who, DecidableEq ((onePacketModel setup timeouts leaks bounds
     (initialDistribution setup) horizon
     scheduler).InfoState who)] in
 open Classical in
-/-- **Vanishing decorrelation at a forced own-turn site.** At a forced site of
-`who` at its own turn whose projected view is an intended site, along a fully
+/-- **Vanishing decorrelation at a forced own-turn site.** At a debt-free forced
+turn of `who` whose projected view is an intended site, along a fully
 mixed source sequence and a fully mixed Bayes target sequence with the
 forced-belief inputs, the beliefs decorrelate the operational records and the
 decoded points up to a vanishing error. -/
@@ -94,31 +94,22 @@ theorem OnePacketBeliefInputs.tendsto_decorrelated (wellFormed : setup.WellForme
     {sourceSite : setup.intendedModel.InformationSite who}
     {past : List (application setup timeouts leaks).PlayerEntry}
     {view : (application setup timeouts leaks).PlayerView}
-    (decision : site.1 = some (past, view))
-    (projected : sourceSite.1 = projectView setup timeouts leaks who site.1)
-    (forced : forcedAgent (timeouts := timeouts) (bounds.onePacketMenu timeouts leaks)
-      (initialDistribution
-      setup) horizon
-      scheduler who site.1)
-    {event : setup.informationGraph.EventId} (turn : view.application.publicView.ownTurn? who =
-      some event)
+    (atTurn : OwnTurnSite setup timeouts leaks bounds horizon scheduler site sourceSite past view)
     (covered : BindingFieldsCovered bounds)
     (inputs : OnePacketBeliefInputs setup timeouts leaks bounds horizon scheduler sequence
-      targetSequence
-      site sourceSite decision projected) :
+      targetSequence site sourceSite atTurn.decision atTurn.projected) :
     ∃ error : ℕ → ℝ, Tendsto error atTop (nhds 0) ∧ ∀ n,
       BeliefDecorrelated ((targetSequence n).belief who site)
         (fun history => operationalRecord setup timeouts leaks bounds horizon scheduler
           history.1.trace)
         (fun history => nativeDecodedState setup timeouts leaks history.1.state) (error n) := by
   let := Fintype.ofFinite (setup.intendedModel.InformationHistory who sourceSite.1)
-  exact tendsto_beliefDecorrelated (timeouts := timeouts) wellFormed decision projected
+  obtain ⟨event, turn⟩ := atTurn.turn
+  exact tendsto_beliefDecorrelated (timeouts := timeouts) wellFormed atTurn
     (fun n => ForcedBeliefInputs.ofRegularHistories (timeouts := timeouts) (n := n) wellFormed
-      forced decision turn
-      projected (sourceMixed n) (inputs.ownIntended n) (inputs.fiberMass n) (inputs.fiber n)
-      (inputs.irregular n))
-    inputs.ownIntended sourceMixed turn covered (fun _ => rfl) mixed bayes
-      inputs.vanishing
+      atTurn.forced atTurn.decision turn atTurn.projected (sourceMixed n) (inputs.ownIntended n)
+      (inputs.fiberMass n) (inputs.fiber n) (inputs.irregular n))
+    sourceMixed covered (fun _ => rfl) mixed bayes inputs.vanishing
 
 open Classical in
 /-- **Decorrelation vanishes uniformly at late deliveries.** For a well-formed
@@ -171,16 +162,15 @@ theorem OnePacketBaseInputs.lateDecorrelated
         ((onePacketN).agentAt site))
     (fun who site ⟨notFree, notOwing, keyed⟩ => by
       obtain ⟨input, atSite, event, turn⟩ := lateDelivery_input setup timeouts leaks keyed.1
-      have forced := forcedAgent_of_not_free setup timeouts leaks bounds (initialDistribution setup)
-        horizon scheduler notFree
-      have debtFree := siteDebtFree_of_not_owing setup timeouts leaks bounds horizon scheduler
-        notOwing
-      have decision := projectedDecision_of_forcedAgent (timeouts := timeouts) wellFormed forced
-        atSite turn debtFree
+      have decision := projectedDecision_of_forcedAgent (timeouts := timeouts) wellFormed
+        (forcedAgent_of_not_free setup timeouts leaks bounds (initialDistribution setup) horizon
+          scheduler notFree) atSite turn
+        (siteDebtFree_of_not_owing setup timeouts leaks bounds horizon scheduler notOwing)
       exact OnePacketBeliefInputs.tendsto_decorrelated (timeouts := timeouts) wellFormed sourceMixed
-        mixed bayes atSite
-        rfl forced turn (bindingFieldsCovered_of_covers inputs.covers
-          inputs.coversInputs)
+        mixed bayes
+        (ownTurnSite_of_not_owing (sourceSite := projectedSite setup timeouts leaks decision)
+          notFree notOwing atSite rfl turn)
+        (bindingFieldsCovered_of_covers inputs.covers inputs.coversInputs)
         (inputs.beliefInputs setup timeouts leaks bounds horizon scheduler weights targetSequence
           assembled mixed bayes who site notFree notOwing atSite turn decision))
   exact ⟨decorrelation, limit, fun n who site notFree notOwing keyed =>

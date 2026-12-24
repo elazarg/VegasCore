@@ -2,26 +2,29 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import Vegas.Game.OnePacket.Beliefs.SwapFiberSum
-public import Vegas.Game.OnePacket.Beliefs.OwnerSwap
+public import Vegas.Game.OnePacket.Beliefs.SwapGuardSite
 public import Vegas.Pending.ReactiveBoundedValues
 
 @[expose] public section
 
-/-! # The owner swap keeps the message bounds
+/-! # The site swap keeps the message bounds
+
+The message bounds cover the binding fields when they contain every value of
+every binding field (`Vegas.BindingFieldsCovered`), which follows from covering
+every output value and every initial binding input
+(`Vegas.bindingFieldsCovered_of_covers`).
 
 Along every history of the one-packet game, every openable candidate in the
-contract's catalogue is within the message bounds, when the bounds cover every
-value of every initial binding input (`Vegas.candidate_mem_values_of_trace`).
-Initially an openable candidate is the typed value of an initial binding input
-of its owner. Afterwards a value becomes openable only when a submission of the
-menu prepares it, and the menu admits only bounded opening data; freezing only
-makes fresh candidates unopenable, and inclusion and environment service only
-freeze.
+contract's catalogue is then within the message bounds
+(`Vegas.candidate_mem_values_of_trace`). Initially an openable candidate is the
+typed value of an initial binding input of its owner. Afterwards a value becomes
+openable only when a submission of the menu prepares it, and the menu admits
+only bounded opening data; freezing only makes fresh candidates unopenable, and
+inclusion and environment service only freeze.
 
-Hence the owner swap between two views of one player at two histories of the
-one-packet game keeps the message bounds (`Vegas.ownerSwap_bounded`): each pair
-it transposes consists of two openable candidates of the views.
+Hence the site swap between two histories keeps the message bounds
+(`Vegas.siteSwap_bounded`): it transposes openable candidates of the two views,
+or values of a binding field.
 -/
 
 noncomputable section
@@ -36,6 +39,33 @@ open GameTheory GameTheory.Protocol GameTheory.Protocol.ExecutionProtocol Intera
 variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
   {setup : Setup (Player := Player) (L := L)}
   {timeouts : EventTimeouts setup.informationGraph}
+  {bounds : MessageBounds setup.informationGraph}
+
+/-- Every value of the payload type of every binding field is within the message
+bounds. -/
+def BindingFieldsCovered (bounds : MessageBounds setup.informationGraph) : Prop :=
+  ∀ field owner payload, setup.informationGraph.layout field = .binding owner payload →
+    ∀ value : L.Val payload, (⟨payload, value⟩ : Raw L) ∈ bounds.values
+
+/-- The message bounds cover every value of every initial binding input. -/
+def EventGraphRuntime.MessageBounds.CoversInputValues (bounds : MessageBounds
+  setup.informationGraph) :
+    Prop :=
+  ∀ input owner payload, setup.informationGraph.inputLayout input = .binding owner payload →
+    ∀ value : L.Val payload, (⟨payload, value⟩ : Raw L) ∈ bounds.values
+
+/-- **Binding fields are covered** when the bounds cover every output value and
+every value of an initial binding input. -/
+theorem bindingFieldsCovered_of_covers (covers : bounds.CoversOutputValues)
+    (inputs : bounds.CoversInputValues) : BindingFieldsCovered bounds := by
+  intro field owner payload layoutEq
+  cases field with
+  | inl input => exact inputs input owner payload layoutEq
+  | inr event =>
+      have covered := covers event
+      change setup.informationGraph.outputLayout event = .binding owner payload at layoutEq
+      rw [layoutEq] at covered
+      exact covered
 
 omit [IExpr.ResultTypes L] in
 /-- A typed initial value makes openable only a value of a binding field. -/
@@ -55,7 +85,7 @@ private theorem openable_of_candidateOfValue (owner : Player)
 
 variable {leaks : MessageNetwork.ObservationRule Player (WitnessedPacket setup.informationGraph)}
 
-variable {bounds : MessageBounds setup.informationGraph} {horizon : Nat}
+variable {horizon : Nat}
   {scheduler : (application setup timeouts leaks).Scheduler}
 
 /-- Every initial state of the supplied runtime has its openable candidates
@@ -99,26 +129,6 @@ private theorem pairSwap_mem_values {pair : Option (Raw L × Raw L)}
             isLeft isRight]
           exact member
 
-/-- **The owner swap keeps the bounds** when the openable candidates of both
-views are within the bounds. -/
-theorem ownerSwap_bounded_of_candidates (who : Player)
-    (first second : EventGraphRuntime.PlayerView setup.informationGraph)
-    (firstWithin : ∀ slot raw, first.candidates slot = .openable raw → raw ∈ bounds.values)
-    (secondWithin : ∀ slot raw, second.candidates slot = .openable raw → raw ∈ bounds.values) :
-    ∀ handle raw, raw ∈ bounds.values →
-      (ownerSwap who first second).raw handle raw ∈ bounds.values := by
-  intro handle raw member
-  change EventGraph.pairSwap (ownerHandlePairs who first second handle) raw ∈ _
-  refine pairSwap_mem_values (fun left right paired => ?_) member
-  unfold ownerHandlePairs at paired
-  split_ifs at paired
-  split at paired
-  · rename_i firstLeft secondRight firstFound secondFound
-    split_ifs at paired
-    cases paired
-    exact ⟨firstWithin _ _ firstFound, secondWithin _ _ secondFound⟩
-  · cases paired
-
 variable [Fintype Player]
 
 variable (leaks bounds) in
@@ -146,28 +156,64 @@ theorem candidate_mem_values_of_trace (covers : bounds.CoversInputValues)
     {handle : Handle setup.informationGraph} {raw : Raw L}
     (found : control.execution.application.candidates.lookup handle = .openable raw) :
     raw ∈ bounds.values :=
-  (candidateValues_serviceInvariant (timeouts := timeouts) leaks bounds).history
+  (candidateValues_serviceInvariant (timeouts := timeouts) bounds leaks).history
     (initialDistribution setup)
     horizon
     (fun state member => candidateValues_initial covers state member) trace handle raw found
 
-/-- **The owner swap between two views of one-packet histories keeps the
-bounds.** For two histories of the one-packet game, the owner swap between the
-views of `who` at their end states moves values within the message bounds, when
-the bounds cover every value of every initial binding input. -/
-theorem ownerSwap_bounded (covers : bounds.CoversInputValues) (who : Player)
-    {firstControl secondControl : (application setup timeouts leaks).Control}
+variable [DecidableEq (CellTy Player L)]
+
+omit [Fintype Player] in
+/-- Two paired values of a commitment cell are values of its binding field. -/
+private theorem commitmentRawPair_mem_values {p q : ProtocolState setup.program}
+    (covered : BindingFieldsCovered bounds) (field : setup.informationGraph.Field)
+    {left right : Raw L}
+    (paired : commitmentRawPair setup p q (fieldCell setup field) = some (left, right)) :
+    left ∈ bounds.values ∧ right ∈ bounds.values := by
+  have layoutEq := layout_fieldCell setup field
+  generalize fieldCell setup field = cell at layoutEq paired
+  rcases cell with ⟨name, kind⟩
+  cases kind with
+  | publicData | privateInput | publication => cases paired
+  | commitment owner payload =>
+      have all := covered _ owner payload layoutEq
+      simp only [commitmentRawPair] at paired
+      split at paired
+      · split_ifs at paired
+        cases paired
+        exact ⟨all _, all _⟩
+      · cases paired
+
+/-- **The site swap keeps the message bounds** when they cover every binding
+field. -/
+theorem siteSwap_bounded (covered : BindingFieldsCovered bounds) (who : Player)
+    {first second : (application setup timeouts leaks).Control}
     (firstTrace : (onePacketProtocol setup timeouts leaks bounds horizon scheduler).Trace
-      (some firstControl))
+      (some first))
     (secondTrace : (onePacketProtocol setup timeouts leaks bounds horizon scheduler).Trace
-      (some secondControl)) :
+      (some second)) {p q : ProtocolState setup.program}
+    (publicAgree : PublicCellsAgree setup p q) (succeed : CommitmentCellsSucceed setup p q) :
     ∀ handle raw, raw ∈ bounds.values →
-      (ownerSwap who (firstControl.execution.observe (application setup timeouts leaks)
-        who).application
-        (secondControl.execution.observe (application setup timeouts leaks) who).application).raw
-          handle raw ∈ bounds.values :=
-  ownerSwap_bounded_of_candidates who _ _
-    (fun _ _ found => candidate_mem_values_of_trace (timeouts := timeouts) covers firstTrace found)
-    (fun _ _ found => candidate_mem_values_of_trace (timeouts := timeouts) covers secondTrace found)
+      (siteSwap who (first.execution.observe (application setup timeouts leaks) who).application
+        (second.execution.observe (application setup timeouts leaks) who).application publicAgree
+          succeed).raw handle raw ∈ bounds.values := by
+  intro handle raw member
+  have inputs : bounds.CoversInputValues := fun input => covered (.inl input)
+  change EventGraph.pairSwap (siteHandlePairs who _ _ p q handle) raw ∈ _
+  refine pairSwap_mem_values (fun left right paired => ?_) member
+  unfold siteHandlePairs at paired
+  split_ifs at paired with owned
+  · unfold ownerHandlePairs at paired
+    simp only [owned, ↓reduceIte] at paired
+    split at paired
+    · rename_i firstFound secondFound
+      split_ifs at paired
+      cases paired
+      exact ⟨candidate_mem_values_of_trace (timeouts := timeouts) inputs firstTrace firstFound,
+        candidate_mem_values_of_trace (timeouts := timeouts) inputs secondTrace secondFound⟩
+    · cases paired
+  · unfold betweenHandlePairs at paired
+    split_ifs at paired with found
+    exact commitmentRawPair_mem_values covered _ paired
 
 end Vegas

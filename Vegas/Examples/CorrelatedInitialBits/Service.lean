@@ -90,7 +90,6 @@ def specification : ∀ bit : Bool, ClientSpec (component bit) timeouts leaks bo
         norm_num [halfRate] at compared ⊢
         exact compared)
   fun bit => certificate bit (signal_supported bit)
-    (.independent (fun _ => ()) (conditioned_independent bit) (conditioned_observable bit))
 
 abbrev compiled (intended : setup.intendedModel.BehavioralAssessment)
     (equilibrium : setup.IntendedSequentialEquilibrium (fun _ => ()) utility intended) :=

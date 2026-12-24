@@ -19,9 +19,7 @@ and at each handle of `who`, the two prepared values when both are openable and
 distinct.
 
 The owner swap does not depend on the order of the two views
-(`Vegas.ownerSwap_comm`), and it fixes every other player
-(`Vegas.ownerSwap_fixes`): no other player sees a private field of `who`, acts
-at an event of `who`, or owns a handle of `who`.
+(`Vegas.ownerSwap_comm`).
 -/
 
 noncomputable section
@@ -34,19 +32,6 @@ open GameTheory GameTheory.Protocol Interaction EventGraphRuntime
 
 variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
   {setup : Setup (Player := Player) (L := L)}
-
-omit [DecidableEq Player] [IExpr.ResultTypes L] in
-/-- Every compiled input index is the position of a source context member. -/
-theorem exists_hasVar_of_inputId : ∀ (Γ : SourceCtx Player L) (input : Fin Γ.length),
-    ∃ (name : VarId) (kind : CellTy Player L) (source : HasVar Γ name kind),
-      inputId source = input
-  | [], input => Fin.elim0 input
-  | (name, kind) :: Γ, input => by
-      cases input using Fin.cases with
-      | zero => exact ⟨name, kind, .here, rfl⟩
-      | succ input =>
-          obtain ⟨other, otherKind, source, rfl⟩ := exists_hasVar_of_inputId Γ input
-          exact ⟨other, otherKind, .there source, rfl⟩
 
 /-- A field is private to `who`: `who` sees it and it is not public. -/
 def PrivateTo (who : Player) (field : setup.informationGraph.Field) : Prop :=
@@ -187,53 +172,16 @@ theorem ownerSwap_comm : ownerSwap who second first = ownerSwap who first second
   unfold ownerSwap HiddenSwap.ofPairs
   congr 1
 
-/-- A field private to `who` is visible to no other player. -/
-theorem not_visible_of_privateTo {field : setup.informationGraph.Field} {other : Player}
-    (different : other ≠ who) (privateTo : PrivateTo who field) :
-    ¬ setup.informationGraph.fieldVisibleTo other field := by
-  intro visible
-  obtain ⟨own, notPublic⟩ := privateTo
-  unfold EventGraph.fieldVisibleTo at visible own
-  unfold EventGraph.fieldPublic at notPublic
-  revert visible own notPublic
-  cases setup.informationGraph.layout field with
-  | publicData | publication => intro _ _ notPublic; exact notPublic trivial
-  | binding owner payload | privateInput owner payload =>
-      intro visible own _
-      exact different (visible.symm.trans own)
-
-/-- **The owner swap fixes every other player.** -/
-theorem ownerSwap_fixes {other : Player} (different : other ≠ who) :
-    (ownerSwap who first second).Fixes other := by
-  have pairNone : ∀ field, setup.informationGraph.fieldVisibleTo other field →
-      (ownerPairs who first second).pair field = none := fun field visible => by
-    change ownerValuePair who first second field = none
-    have notPrivate : ¬ PrivateTo who field := fun privateTo =>
-      not_visible_of_privateTo who different privateTo visible
-    unfold ownerValuePair
-    simp [notPrivate]
-  refine ⟨fun field visible => ?_, fun event acting => ?_, fun slot => ?_⟩
-  · change EventGraph.pairSwap ((ownerPairs who first second).pair field) = id
-    rw [pairNone field visible]
-    rfl
-  · change (ownerPairs who first second).action event = id
-    unfold EventGraph.SwapPairs.action
-    cases nodeView setup.informationGraph event with
-    | resolve | sample => rfl
-    | bind owner payload outputEq codeEq =>
-        rw [nodeView_bind_actor outputEq codeEq] at acting
-        cases Option.some.inj acting
-        have visible : setup.informationGraph.fieldVisibleTo other (.inr event) := by
-          change (setup.informationGraph.outputLayout event).VisibleTo other
-          rw [outputEq]
-          rfl
-        rw [pairNone _ visible]
-        funext original
-        simp [EventGraph.pairSwap]
-  · change EventGraph.pairSwap (ownerHandlePairs who first second (other, slot)) = id
-    unfold ownerHandlePairs
-    simp only [different, ↓reduceIte]
-    rfl
+/-- A slot both views hold alike carries no owner pair. -/
+theorem ownerHandlePairs_of_candidates_eq {slot : CandidateSlot setup.informationGraph}
+    (same : first.candidates slot = second.candidates slot) :
+    ownerHandlePairs who first second (who, slot) = none := by
+  unfold ownerHandlePairs
+  simp only [↓reduceIte]
+  rw [same]
+  cases second.candidates slot with
+  | openable raw => simp
+  | fresh | unopenable => rfl
 
 end Pairs
 

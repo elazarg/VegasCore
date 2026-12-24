@@ -51,8 +51,6 @@ def boundedSpecification
       (fun _ => ()) utility (fun _ => 0) where
   finiteNature := by change app.FiniteNature initial serviceScheduler; infer_instance
   wellFormed := Vegas.Examples.OddsEvens.wellFormed
-  prior := .independent Vegas.Examples.OddsEvens.signal Vegas.Examples.OddsEvens.independent
-    Vegas.Examples.OddsEvens.observable
   delay := fun _ => 3
   bound := fun _ => 2
   opportunity := OddsEvensService.contract.opportunity

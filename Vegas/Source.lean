@@ -38,7 +38,6 @@ public import Vegas.Source.IntendedPrefixSwap
 public import Vegas.Source.Metadata
 public import Vegas.Source.ObservationRecall
 public import Vegas.Source.PrivateInputs
-public import Vegas.Source.PrivateInputsIndependent
 public import Vegas.Source.PublicObservation
 public import Vegas.Source.Protocol
 public import Vegas.Source.ProtocolTree

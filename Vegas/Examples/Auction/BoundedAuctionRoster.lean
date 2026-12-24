@@ -3,13 +3,13 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import Vegas.Examples.Auction.BoundedAuctionService
-public import Vegas.Game.RosterSubmissionOpportunity
 public import Vegas.Game.SourceServiceFacts
 public import Vegas.Pending.ReactiveMonitoring
+public import Vegas.Pending.ReadyRosterService
 
 @[expose] public section
 
-/-! # A fixed single-opportunity builder for every bounded auction prior -/
+/-! # A fixed builder for every bounded auction prior -/
 
 noncomputable section
 
@@ -18,7 +18,7 @@ namespace Vegas.Examples.BoundedAuctionRoster
 open SourceProgram EventGraphRuntime Interaction GameTheory GameTheory.Protocol
   GameTheory.Math.Probability
 open BoundedPrivateValueAuction
-open BoundedAuctionService (leaks fundedSpecification truthful_single_opportunity)
+open BoundedAuctionService (leaks fundedSpecification truthful_every_prior)
 open CommitRevealAuction (Player)
 
 /-- Offer a single activation to the tagged event's owner. -/
@@ -43,11 +43,6 @@ theorem contract (prior : PMF (Player → Bid)) :
   rw [initial]
   exact readyRoster_owner_contract (setup prior).dataflowGraph leaks inputs network
 
-theorem singleOpportunity (prior : PMF (Player → Bid)) :
-    SingleSubmissionOpportunity (setup prior) rt leaks bounds steps builder :=
-  readyRoster_singleSubmissionOpportunity_of_length_le_one (setup prior) leaks rosters network
-    bounds (ownerRoster_length_le_one (setup prior).dataflowGraph)
-
 instance finiteNature (prior : PMF (Player → Bid)) :
     ((reactiveApplication rt) leaks).FiniteNature (Vegas.initialDistribution
       (setup prior)) builder := by
@@ -69,7 +64,6 @@ instance finiteNature (prior : PMF (Player → Bid)) :
 def specification (prior : PMF (Player → Bid)) :=
   fundedSpecification prior rt steps builder (finiteNature prior) _ _ (contract prior)
     (rosterScheduler_asyncTimely (setup prior).dataflowGraph)
-    (.singleOpportunity (by decide) (singleOpportunity prior))
 
 /-- The same public builder realizes a truthful sequential equilibrium and the exact
 joint law of truthful terminal configurations and bidder surplus for every joint prior. -/
@@ -80,7 +74,7 @@ theorem native_equilibrium (prior : PMF (Player → Bid)) :
           (specification prior).game.observation final.state) =
           prior.map (fun types => (some (finalConfig types (types .alice) (types .bob)),
             surplus types (types .alice) (types .bob))) :=
-  truthful_single_opportunity prior rt steps builder (finiteNature prior) _ _ (contract prior)
-    (rosterScheduler_asyncTimely (setup prior).dataflowGraph) (singleOpportunity prior)
+  truthful_every_prior prior rt steps builder (finiteNature prior) _ _ (contract prior)
+    (rosterScheduler_asyncTimely (setup prior).dataflowGraph)
 
 end Vegas.Examples.BoundedAuctionRoster

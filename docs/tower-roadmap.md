@@ -32,7 +32,7 @@ The transition is finished when
 2. no result of the paper uses the direct first stage;
 3. the code that only the direct stage needed is deleted.
 
-Counting whole files, the third point covers at most about 65,000 of the 255,000
+Counting whole files, the third point covers at most about 63,000 of the 253,000
 lines behind the paper's results. The rest of what the direct stage uses also
 serves other results.
 
@@ -43,6 +43,13 @@ repairing each such history into a regular one. One estimate replaces it
 (`Vegas.exists_irregularReachBound`): the trembles that allow hidden deviations are
 made rarer than any regular history. The estimate needs no condition on private
 information, and the repair code is deleted.
+
+The comparison of late decisions that look alike has been replaced too. It used to
+exchange one player's private information between two histories, so the initial draw
+had to satisfy a condition. Now it exchanges all hidden values between two histories
+of the program (`Vegas.fiber_sum_eq_between`,
+`Vegas.baseExpectationAgrees_of_late`). The paper's theorem therefore holds for every
+law of the initial draw, and the code for the condition is deleted.
 
 ### What could prevent it
 
@@ -144,21 +151,16 @@ theorem is named.
   once is optimal in the delivery part.
 
 So for this kind of play one theorem should cover late messages, repeated chances
-and pending messages, and it should keep decisions and beliefs. It would need no
-independence of private information. The direct stage uses independence in only one
-place, the comparison of late decisions that look alike
-(`Vegas.OnePacketBaseInputs.lateRecords_of_keyed`).
+and pending messages, and it should keep decisions and beliefs. It needs no
+independence of private information, and neither does the direct stage any more: its
+sums over delivery histories are the same for every history of the program
+(`Vegas.fiber_sum_eq_between`). This is the factorization described in the third
+point, proved for compiled programs.
 
-*Done when*
+*Done when* a theorem about a game combined with a delivery process has the direct
+stage as an instance, and the code it covers is deleted.
 
-1. that comparison exchanges all hidden values between two histories of the
-   program, and no longer one player's private information, so that
-   `Vegas.SequentialPriorCondition` can be dropped;
-2. a theorem about a game combined with a delivery process has the direct stage as
-   an instance, and the code it covers is deleted.
-
-*Replaces* the owner exchange and the conditions on private information, then the
-direct stage itself.
+*Replaces* the direct stage.
 
 *Open:* the same step for equilibria in which players withhold on purpose. There
 only results can be kept, and correlated information is known to break it

@@ -29,56 +29,6 @@ variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
     {setup : Setup (Player := Player) (L := L)}
     {Signal : Type*} {signal : State L setup.context → Signal}
 
-/-- Public initial inputs are included in each player's source observation. -/
-theorem PublicInitialSignal.sharesInitialSignal
-    (observable : setup.PublicInitialSignal signal) : setup.SharesInitialSignal signal := by
-  intro who first second _ _ same
-  apply observable first second
-  intro input publicField
-  obtain ⟨name, kind, cell, found⟩ :=
-    (ContextRefs.initial_coversPrefix setup.program).1 input
-  have sameInput : inputId cell = input := Sum.inl.inj found
-  subst input
-  have publicKind : (cellField kind).IsPublic := by
-    change (inputLayout setup.context (inputId cell)).IsPublic at publicField
-    rwa [inputLayout_inputId cell] at publicField
-  have cells := congrArg (fun view : SourceObservation L who setup.context =>
-    view.cells name kind cell) same
-  have valueEq : first.get cell = second.get cell := by
-    cases kind with
-    | publicData => exact cells
-    | publication => exact cells
-    | privateInput => exact publicKind.elim
-    | commitment => exact publicKind.elim
-  have encoded := (encodeInputs_get first cell).trans
-    ((congrArg cellValue valueEq).trans (encodeInputs_get second cell).symm)
-  have back := congrArg (fun value =>
-    cast (congrArg EventGraph.EventField.Value (inputLayout_inputId cell)).symm value) encoded
-  change encodeInputs first (inputId cell) = encodeInputs second (inputId cell)
-  simpa only [cast_cast, cast_eq] using back
-
-/-- Conditional independence becomes unconditional in each supported public fiber. -/
-theorem PublicInitialSignal.conditionInitial_privateInputsIndependent
-    (observable : setup.PublicInitialSignal signal)
-    (independent : setup.PrivateInputsIndependentGiven signal)
-    (key : Signal) (supported : key ∈ (setup.initialDistribution.map signal).support) :
-    (setup.conditionInitial signal key).PrivateInputsIndependent := by
-  classical
-  intro who first second
-  change fiberPosterior setup.initialDistribution signal key (splice who first second) *
-    fiberPosterior setup.initialDistribution signal key (splice who second first) =
-    fiberPosterior setup.initialDistribution signal key first *
-    fiberPosterior setup.initialDistribution signal key second
-  simp only [fiberPosterior_apply _ _ _ supported, Set.indicator, Set.mem_ofPred_eq,
-    public_signal_preserved signal observable]
-  by_cases firstEq : signal first = key
-  · by_cases secondEq : signal second = key
-    · simp only [firstEq, secondEq, ↓reduceIte]
-      rw [mul_mul_mul_comm, independent who first second (firstEq.trans secondEq.symm),
-        mul_mul_mul_comm]
-    · simp [firstEq, secondEq]
-  · simp [firstEq]
-
 /-- Formation on all supported components implies formation on every original draw. -/
 theorem wellFormed_of_conditionInitial
     (formed : ∀ key ∈ (setup.initialDistribution.map signal).support,
@@ -127,19 +77,6 @@ variable {Player : Type} [DecidableEq Player] [Fintype Player] {L : IExpr} [IExp
       State.Invariant (graph := setup.informationGraph) (setup.eventInputs draw)
         execution.application → ∀ who,
       read who (execution.observe (application setup timeouts leaks) who) = signal draw)
-
-/-- Every supported component of a public-signal independence prior meets the compiler's
-prior condition with a constant signal. -/
-theorem PublicInitialSignal.conditionInitial_prior
-    (observable : setup.PublicInitialSignal signal)
-    (independent : setup.PrivateInputsIndependentGiven signal)
-    (key : Signal) (member : key ∈ (setup.initialDistribution.map signal).support) :
-    SequentialPriorCondition (setup.conditionInitial signal key) timeouts leaks bounds horizon
-      scheduler :=
-  .independent (fun _ => ())
-    (fun who first second _ =>
-      observable.conditionInitial_privateInputsIndependent independent key member who first second)
-    (fun _ _ _ => rfl)
 
 local notation "raw" => bounds.rawMenu timeouts leaks
 local notation "globalLaw" => Vegas.initialDistribution setup

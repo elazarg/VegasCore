@@ -30,16 +30,13 @@ public import Vegas.Game.OnePacket.Beliefs.LateSuccess
 public import Vegas.Game.OnePacket.Beliefs.MainContent
 public import Vegas.Game.OnePacket.Beliefs.OpeningUnique
 public import Vegas.Game.OnePacket.Beliefs.OwnIntended
-public import Vegas.Game.OnePacket.Beliefs.OwnerGuard
+public import Vegas.Game.OnePacket.Beliefs.OwnBindings
+public import Vegas.Game.OnePacket.Beliefs.SwapBounds
 public import Vegas.Game.OnePacket.Beliefs.OwnerInfo
-public import Vegas.Game.OnePacket.Beliefs.OwnerPrior
-public import Vegas.Game.OnePacket.Beliefs.OwnerPriorSite
 public import Vegas.Game.OnePacket.Beliefs.OwnerRecall
 public import Vegas.Game.OnePacket.Beliefs.OwnerSettled
 public import Vegas.Game.OnePacket.Beliefs.OwnerSwap
-public import Vegas.Game.OnePacket.Beliefs.PairedCompletionMass
 public import Vegas.Game.OnePacket.Beliefs.ProjectedDecision
-public import Vegas.Game.OnePacket.Beliefs.PublicInitialSignal
 public import Vegas.Game.OnePacket.Beliefs.RecallPrefix
 public import Vegas.Game.OnePacket.Beliefs.ResponseMass
 public import Vegas.Game.OnePacket.Beliefs.RevealMasses
@@ -56,8 +53,6 @@ public import Vegas.Game.OnePacket.Beliefs.StepFactors
 public import Vegas.Game.OnePacket.Beliefs.StepGlue
 public import Vegas.Game.OnePacket.Beliefs.StepMasses
 public import Vegas.Game.OnePacket.Beliefs.StoredPrefix
-public import Vegas.Game.OnePacket.Beliefs.SwapBaseWeight
-public import Vegas.Game.OnePacket.Beliefs.SwapChance
 public import Vegas.Game.OnePacket.Beliefs.SwapExchange
 public import Vegas.Game.OnePacket.Beliefs.SwapFiberSum
 public import Vegas.Game.OnePacket.Beliefs.SwapFibers

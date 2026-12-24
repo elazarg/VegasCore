@@ -39,6 +39,7 @@ public import Vegas.Game.SharedSignalImplementation
 public import Vegas.Game.ObservedComponentEquilibrium
 public import Vegas.Game.CompiledProfileRealizability
 public import Vegas.Game.CompilerCorrectness
+public import Vegas.Game.DecodedCells
 public import Vegas.Game.DecodedRevelations
 public import Vegas.Game.EventCompilation
 public import Vegas.Game.EventScheduling
@@ -91,7 +92,6 @@ public import Vegas.Game.ServiceHonestDistribution
 public import Vegas.Compile.EventGraphHistory
 public import Vegas.EventGraph.SequentialDistribution
 public import Vegas.Game.ServiceObservation
-public import Vegas.Game.RosterSubmissionOpportunity
 public import Vegas.Game.ServiceSettledEvidence
 public import Vegas.Game.ServiceTimingCoupling
 public import Vegas.Game.SourceContinuation
@@ -145,7 +145,6 @@ public import Vegas.Game.TerminalObservation
 public import GameTheoryExtensions.Math.Probability.TotalVariation
 public import Vegas.Game.OnePacket
 public import Vegas.Game.SequentialCompilation
-public import Vegas.Game.SequentialPrior
 public import Vegas.Game.IntendedSourceProfile
 public import Vegas.Game.RevealServiceRankedReadout
 public import Vegas.Game.RevealServiceTimely

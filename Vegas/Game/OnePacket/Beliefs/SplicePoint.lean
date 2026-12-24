@@ -2,36 +2,33 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import Vegas.Game.OnePacket.Beliefs.SwapGuardSite
-public import Vegas.Source.CellSwapDebt
-public import Vegas.Game.OnePacket.Beliefs.PublicInitialSignal
-public import Vegas.Source.PrivateInputsIndependent
+public import Vegas.Game.OnePacket.Beliefs.SwapInputs
+public import Vegas.Game.SourceSwapAgreement
 
 @[expose] public section
 
 /-! # Splicing two source points for a player
 
-The splice of two program points `mine` and `others` at the same position for a
-player `who` (`Vegas.SourceProgram.ProtocolState.splicePoint`) is `mine` with
-every cell that is not hidden for `who` (`Vegas.CellTy.hiddenOwner?`) swapped
-to the value `others` holds there: it keeps `who`'s private inputs and
-commitments from `mine` and takes every other player's from `others`.
+The splice of two program points `mine` and `others` for a player `who`
+(`Vegas.SourceProgram.ProtocolState.splicePoint`) is `mine` with every cell that
+is not hidden for `who` (`Vegas.CellTy.hiddenOwner?`) swapped to the value
+`others` holds there: it keeps `who`'s private inputs and commitments from
+`mine` and takes every other player's from `others`.
 
-Fix a point `p` and a point `w` agreeing with `p` on public cells, and splice
-them for a player `r`.
-
-* The splice agrees with `p` on public cells
-  (`Vegas.publicCellsAgree_splicePoint`).
-* It agrees with `p` on every cell `r` sees (`Vegas.cell?_splicePoint_of_visible`).
-  A swap between two points agreeing on every cell a player sees fixes that
-  player when every accepted handle belongs to the owner of its field
-  (`Vegas.fixes_between_of_visible`).
-* It agrees with `p` wherever `w` does (`Vegas.cell?_splicePoint_eq_of_agree`).
-* With hidden initial cells independent given a publicly determined signal, it finds
-  the cells of a supported draw when `p` and `w` do (`Vegas.drawn_splicePoint`).
+With at most two players, the splice of two points the other player observes
+alike finds every initial cell of `mine`
+(`Vegas.initialCellsAt_splicePoint_of_two_players`): a cell is hidden for `who`,
+or the other player sees it.
 -/
 
 noncomputable section
+
+/-- The player whose hidden initial cell a cell of this type is: the owner of a
+private input or of a commitment, and nobody for public cells. -/
+def Vegas.CellTy.hiddenOwner? {Player : Type} {L : IExpr} : CellTy Player L → Option Player
+  | .privateInput owner _ => some owner
+  | .commitment owner _ => some owner
+  | .publicData _ | .publication _ => none
 
 namespace Vegas.SourceProgram
 
@@ -73,179 +70,19 @@ theorem cell?_splicePoint_of_hidden (hidden : kind.hiddenOwner? = some who) :
   simp only [CellSwap.betweenOthers, hidden, ↓reduceIte]
   cases cell? program mine name kind <;> rfl
 
-/-- The splice keeps every cell whose value found at both points agrees. -/
-theorem cell?_splicePoint_eq_mine
-    (agree : ∀ left right, cell? program mine name kind = some left →
-      cell? program others name kind = some right → left = right) :
+/-- The splice keeps every cell holding the same lookup at both points. -/
+theorem cell?_splicePoint_of_eq
+    (same : cell? program mine name kind = cell? program others name kind) :
     cell? program (splicePoint program who mine others) name kind =
       cell? program mine name kind := by
   rw [splicePoint, cell?_swap]
   cases mineFound : cell? program mine name kind with
   | none => rfl
   | some left =>
-      simp only [CellSwap.betweenOthers, Option.map_some, mineFound]
+      simp only [CellSwap.betweenOthers, Option.map_some, ← same, mineFound]
       split_ifs
       · rfl
-      · cases othersFound : cell? program others name kind with
-        | none => rfl
-        | some right =>
-            obtain rfl := agree left right mineFound othersFound
-            simp [swapFound]
-
-/-- The splice keeps every cell holding the same lookup at both points. -/
-theorem cell?_splicePoint_of_eq
-    (same : cell? program mine name kind = cell? program others name kind) :
-    cell? program (splicePoint program who mine others) name kind =
-      cell? program mine name kind :=
-  cell?_splicePoint_eq_mine fun _ _ left right =>
-    Option.some.inj (left.symm.trans (same.trans right))
-
-/-- Outside the player's hidden cells, the splice takes the value found at
-`others` wherever both points find one. -/
-theorem cell?_splicePoint_of_found (hidden : kind.hiddenOwner? ≠ some who)
-    {left right : CellVal L kind} (mineFound : cell? program mine name kind = some left)
-    (othersFound : cell? program others name kind = some right) :
-    cell? program (splicePoint program who mine others) name kind = some right := by
-  rw [splicePoint, cell?_swap, mineFound]
-  simp [CellSwap.betweenOthers, hidden, mineFound, othersFound, swapFound]
-
-/-- The splice keeps the cells of `mine` that `others` does not find. -/
-theorem cell?_splicePoint_of_none (missing : cell? program others name kind = none) :
-    cell? program (splicePoint program who mine others) name kind =
-      cell? program mine name kind :=
-  cell?_splicePoint_eq_mine fun _ _ _ found => by rw [missing] at found; cases found
-
-omit [DecidableEq (CellTy Player L)] in
-/-- **A swapped point stays at its position.** -/
-theorem sameShape_swap (swap : CellSwap Player L) : {Γ : SourceCtx Player L} →
-    {O : Finset VarId} → (program : SourceProgram Player L Γ O) → (state : ProtocolState program) →
-    SameShape program state (swap.protocolState program state)
-  | _, _, .ret _, _ => trivial
-  | _, _, .sample _ _ _ next, state => by
-      cases state with
-      | inl _ => trivial
-      | inr rest => exact sameShape_swap swap next rest
-  | _, _, .commit _ _ _ _ next, state => by
-      cases state with
-      | inl _ => trivial
-      | inr rest => exact sameShape_swap swap next rest
-  | _, _, .reveal _ _ _ _ _ _ next, state => by
-      cases state with
-      | inl _ => trivial
-      | inr rest => exact sameShape_swap swap next rest
-
-omit [DecidableEq (CellTy Player L)] in
-/-- **A swapped point stays at the position of the points it shares one with.** -/
-theorem sameShape_swap_left (swap : CellSwap Player L) : {Γ : SourceCtx Player L} →
-    {O : Finset VarId} → (program : SourceProgram Player L Γ O) →
-    (left right : ProtocolState program) → SameShape program left right →
-      SameShape program (swap.protocolState program left) right
-  | _, _, .ret _, _, _, _ => trivial
-  | _, _, .sample _ _ _ next, left, right, shape => by
-      cases left with
-      | inl _ =>
-          cases right with
-          | inl _ => trivial
-          | inr _ => exact shape.elim
-      | inr first =>
-          cases right with
-          | inl _ => exact shape.elim
-          | inr second => exact sameShape_swap_left swap next first second shape
-  | _, _, .commit _ _ _ _ next, left, right, shape => by
-      cases left with
-      | inl _ =>
-          cases right with
-          | inl _ => trivial
-          | inr _ => exact shape.elim
-      | inr first =>
-          cases right with
-          | inl _ => exact shape.elim
-          | inr second => exact sameShape_swap_left swap next first second shape
-  | _, _, .reveal _ _ _ _ _ _ next, left, right, shape => by
-      cases left with
-      | inl _ =>
-          cases right with
-          | inl _ => trivial
-          | inr _ => exact shape.elim
-      | inr first =>
-          cases right with
-          | inl _ => exact shape.elim
-          | inr second => exact sameShape_swap_left swap next first second shape
-
-end ProtocolState
-
-omit [DecidableEq Player] [IExpr.ResultTypes L] in
-/-- Whether a state finds a cell depends only on its context. -/
-theorem State.isSome_cell?_eq (name : VarId) (kind : CellTy Player L) :
-    {Γ : SourceCtx Player L} → (left right : State L Γ) →
-      (State.cell? left name kind).isSome = (State.cell? right name kind).isSome
-  | [], _, _ => rfl
-  | (current, currentKind) :: _, left, right => by
-      rw [State.cell?.eq_2, State.cell?.eq_2]
-      split_ifs
-      · rfl
-      · exact State.isSome_cell?_eq name kind _ _
-
-namespace ProtocolState
-
-/-- Whether a point finds a cell depends only on its position. -/
-theorem isSome_cell?_eq_of_sameShape (name : VarId) (kind : CellTy Player L) :
-    {Γ : SourceCtx Player L} → {O : Finset VarId} → (program : SourceProgram Player L Γ O) →
-    (left right : ProtocolState program) → SameShape program left right →
-      (cell? program left name kind).isSome = (cell? program right name kind).isSome
-  | _, _, .ret _, left, right, _ => State.isSome_cell?_eq name kind left.state right.state
-  | _, _, .sample _ _ _ next, left, right, shape => by
-      cases left with
-      | inl first =>
-          cases right with
-          | inl second => exact State.isSome_cell?_eq name kind first.state second.state
-          | inr _ => exact shape.elim
-      | inr first =>
-          cases right with
-          | inl _ => exact shape.elim
-          | inr second => exact isSome_cell?_eq_of_sameShape name kind next first second shape
-  | _, _, .commit _ _ _ _ next, left, right, shape => by
-      cases left with
-      | inl first =>
-          cases right with
-          | inl second => exact State.isSome_cell?_eq name kind first.state second.state
-          | inr _ => exact shape.elim
-      | inr first =>
-          cases right with
-          | inl _ => exact shape.elim
-          | inr second => exact isSome_cell?_eq_of_sameShape name kind next first second shape
-  | _, _, .reveal _ _ _ _ _ _ next, left, right, shape => by
-      cases left with
-      | inl first =>
-          cases right with
-          | inl second => exact State.isSome_cell?_eq name kind first.state second.state
-          | inr _ => exact shape.elim
-      | inr first =>
-          cases right with
-          | inl _ => exact shape.elim
-          | inr second => exact isSome_cell?_eq_of_sameShape name kind next first second shape
-
-variable {Γ : SourceCtx Player L} {O : Finset VarId} {program : SourceProgram Player L Γ O}
-  {who : Player} {mine others : ProtocolState program} {name : VarId} {kind : CellTy Player L}
-
-/-- Outside the player's hidden cells, the splice of two points at the same
-position finds what `others` finds. -/
-theorem cell?_splicePoint_of_not_hidden (hidden : kind.hiddenOwner? ≠ some who)
-    (shape : SameShape program mine others) :
-    cell? program (splicePoint program who mine others) name kind =
-      cell? program others name kind := by
-  have found := isSome_cell?_eq_of_sameShape name kind program mine others shape
-  cases mineFound : cell? program mine name kind with
-  | none =>
-      rw [mineFound] at found
-      cases othersFound : cell? program others name kind with
-      | none => rw [cell?_splicePoint_of_none othersFound, mineFound]
-      | some _ => rw [othersFound] at found; cases found
-  | some left =>
-      rw [mineFound] at found
-      cases othersFound : cell? program others name kind with
-      | none => rw [othersFound] at found; cases found
-      | some right => exact cell?_splicePoint_of_found hidden mineFound othersFound
+      · simp [swapFound]
 
 end ProtocolState
 
@@ -260,102 +97,6 @@ open GameTheory GameTheory.Protocol Interaction EventGraphRuntime
 variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
   {setup : Setup (Player := Player) (L := L)} [DecidableEq (CellTy Player L)]
   {p w : ProtocolState setup.program} {r : Player}
-
-variable {Public : Type*} {signal : State L setup.context → Public}
-
-/-- **The splice agrees with the first point on public cells.** -/
-theorem publicCellsAgree_splicePoint (publicAgree : PublicCellsAgree setup p w) :
-    PublicCellsAgree setup p (ProtocolState.splicePoint setup.program r p w) := by
-  intro name kind isPublic left right leftFound rightFound
-  have kept := ProtocolState.cell?_splicePoint_eq_mine (who := r) (others := w)
-    (publicAgree name kind isPublic)
-  rw [kept, leftFound] at rightFound
-  exact Option.some.inj rightFound
-
-/-- **The splice agrees with the first point on every cell the player sees**,
-when the two points agree on public cells. -/
-theorem cell?_splicePoint_of_visible (publicAgree : PublicCellsAgree setup p w) (name : VarId)
-    {kind : CellTy Player L} (visible : (cellField kind).VisibleTo r) :
-    ProtocolState.cell? setup.program p name kind =
-      ProtocolState.cell? setup.program (ProtocolState.splicePoint setup.program r p w)
-        name kind := by
-  symm
-  cases kind with
-  | publicData => exact ProtocolState.cell?_splicePoint_eq_mine (publicAgree name _ trivial)
-  | publication => exact ProtocolState.cell?_splicePoint_eq_mine (publicAgree name _ trivial)
-  | commitment owner payload =>
-      cases (visible : owner = r)
-      exact ProtocolState.cell?_splicePoint_of_hidden rfl
-  | privateInput owner payload =>
-      cases (visible : owner = r)
-      exact ProtocolState.cell?_splicePoint_of_hidden rfl
-
-/-- **The splice agrees with the first point wherever the second does.** -/
-theorem cell?_splicePoint_eq_of_agree {name : VarId} {kind : CellTy Player L}
-    (agree : ProtocolState.cell? setup.program p name kind =
-      ProtocolState.cell? setup.program w name kind) :
-    ProtocolState.cell? setup.program p name kind =
-      ProtocolState.cell? setup.program (ProtocolState.splicePoint setup.program r p w)
-        name kind :=
-  (ProtocolState.cell?_splicePoint_of_eq agree).symm
-
-/-- **The splice finds the splice of the draws found at the two points.** -/
-theorem initialCellsAt_splicePoint {mine others : State L setup.context}
-    (mineCells : InitialCellsAt mine p) (othersCells : InitialCellsAt others w) :
-    InitialCellsAt (splice r mine others) (ProtocolState.splicePoint setup.program r p w) := by
-  intro name kind source
-  change _ = some (if kind.hiddenOwner? = some r then mine name kind source
-    else others name kind source)
-  split_ifs with hidden
-  · rw [ProtocolState.cell?_splicePoint_of_hidden hidden]
-    exact mineCells source
-  · exact ProtocolState.cell?_splicePoint_of_found hidden (mineCells source) (othersCells source)
-
-/-- Public native cells identify the public initial source values found there. -/
-theorem initial_public_cells_eq {mine others : State L setup.context}
-    (mineCells : InitialCellsAt mine p) (otherCells : InitialCellsAt others w)
-    (agree : PublicCellsAgree setup p w) {name : VarId} {kind : CellTy Player L}
-    (source : HasVar setup.context name kind) (publicKind : (cellField kind).IsPublic) :
-    mine.get source = others.get source :=
-  agree name kind publicKind _ _ (mineCells source) (otherCells source)
-
-/-- Agreeing public source cells identify every public compiled initial input. -/
-theorem initial_public_inputs_eq {mine others : State L setup.context}
-    (mineCells : InitialCellsAt mine p) (otherCells : InitialCellsAt others w)
-    (agree : PublicCellsAgree setup p w) (input : setup.informationGraph.InputId)
-    (publicField : setup.informationGraph.fieldPublic (.inl input)) :
-    setup.eventInputs mine input = setup.eventInputs others input := by
-  obtain ⟨name, kind, source, found⟩ :=
-    (ContextRefs.initial_coversPrefix setup.program).1 input
-  have same : inputId source = input := Sum.inl.inj found
-  subst input
-  have publicKind : (cellField kind).IsPublic := by
-    change (inputLayout setup.context (inputId source)).IsPublic at publicField
-    rwa [inputLayout_inputId source] at publicField
-  have cellEq := initial_public_cells_eq mineCells otherCells agree source publicKind
-  have firstValue := encodeInputs_get mine source
-  have secondValue := encodeInputs_get others source
-  change cast _ (setup.eventInputs mine (inputId source)) = _ at firstValue
-  change cast _ (setup.eventInputs others (inputId source)) = _ at secondValue
-  have valuesEq := firstValue.trans ((congrArg cellValue cellEq).trans secondValue.symm)
-  have back := congrArg (fun value =>
-    cast (congrArg EventGraph.EventField.Value (inputLayout_inputId source)).symm value) valuesEq
-  simpa only [cast_cast, cast_eq] using back
-
-/-- Within a publicly observed signal fiber, the splice contains a supported draw. -/
-theorem drawn_splicePoint
-    (independent : setup.PrivateInputsIndependentGiven signal)
-    (observable : setup.PublicInitialSignal signal)
-    (agree : PublicCellsAgree setup p w) {r : Player}
-    (drawnP : ∃ initial ∈ setup.initialDistribution.support, InitialCellsAt initial p)
-    (drawnW : ∃ initial ∈ setup.initialDistribution.support, InitialCellsAt initial w) :
-    ∃ initial ∈ setup.initialDistribution.support,
-      InitialCellsAt initial (ProtocolState.splicePoint setup.program r p w) := by
-  obtain ⟨mine, mineMember, mineCells⟩ := drawnP
-  obtain ⟨others, othersMember, otherCells⟩ := drawnW
-  have sameSignal := observable mine others (initial_public_inputs_eq mineCells otherCells agree)
-  exact ⟨_, setup.splice_mem_support signal independent r mineMember othersMember sameSignal,
-    initialCellsAt_splicePoint mineCells otherCells⟩
 
 /-- With at most two players, a responder repair keeps the first point's
 initial draw whenever the other player's observations agree. -/

@@ -49,6 +49,19 @@ open SourceProgram EventGraphRuntime
 
 variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
 
+omit [DecidableEq Player] [IExpr.ResultTypes L] in
+/-- Every compiled input index is the position of a source context member. -/
+theorem exists_hasVar_of_inputId : ∀ (Γ : SourceCtx Player L) (input : Fin Γ.length),
+    ∃ (name : VarId) (kind : CellTy Player L) (source : HasVar Γ name kind),
+      inputId source = input
+  | [], input => Fin.elim0 input
+  | (name, kind) :: Γ, input => by
+      cases input using Fin.cases with
+      | zero => exact ⟨name, kind, .here, rfl⟩
+      | succ input =>
+          obtain ⟨other, otherKind, source, rfl⟩ := exists_hasVar_of_inputId Γ input
+          exact ⟨other, otherKind, .there source, rfl⟩
+
 /-- The source cell of a field of the default graph. -/
 def fieldCell (setup : Setup (Player := Player) (L := L)) :
     setup.informationGraph.Field → VarId × CellTy Player L
@@ -155,11 +168,14 @@ def betweenPair (field : setup.informationGraph.Field) :
       field).Value) :=
   cellPairAt setup first second (fieldCell setup field) (layout_fieldCell setup field)
 
-/-- Two program points agree on every public cell found at both. -/
+/-- Two program points agree on the cell of every public field, when both find
+it. -/
 def PublicCellsAgree : Prop :=
-  ∀ name kind, (cellField kind).IsPublic → ∀ left right,
-    ProtocolState.cell? setup.program first name kind = some left →
-    ProtocolState.cell? setup.program second name kind = some right → left = right
+  ∀ field, setup.informationGraph.fieldPublic field → ∀ left right,
+    ProtocolState.cell? setup.program first (fieldCell setup field).1 (fieldCell setup field).2 =
+      some left →
+    ProtocolState.cell? setup.program second (fieldCell setup field).1
+      (fieldCell setup field).2 = some right → left = right
 
 /-- Every commitment cell found at both program points with different values is
 a success at both. -/
@@ -206,21 +222,18 @@ def betweenPairs (publicAgree : PublicCellsAgree setup first second)
   pair := betweenPair setup first second
   public_none field isPublic := by
     unfold betweenPair
+    have agree := publicAgree field isPublic
     generalize layout_fieldCell setup field = fieldEq
-    generalize fieldCell setup field = found at fieldEq
+    generalize fieldCell setup field = found at fieldEq agree
     rcases found with ⟨name, kind⟩
     unfold cellPairAt
-    have kindPublic : (cellField kind).IsPublic := by
-      unfold EventGraph.fieldPublic at isPublic
-      rw [fieldEq] at isPublic
-      exact isPublic
     cases found : ProtocolState.cell? setup.program first name kind with
     | none => exact transportPair_none _
     | some left =>
         cases foundSecond : ProtocolState.cell? setup.program second name kind with
         | none => exact transportPair_none _
         | some right =>
-            have same := publicAgree name kind kindPublic left right found foundSecond
+            have same := agree left right found foundSecond
             subst same
             simp only [cellPair, ↓reduceIte]
             exact transportPair_none _

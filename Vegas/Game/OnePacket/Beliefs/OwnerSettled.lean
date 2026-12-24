@@ -7,6 +7,7 @@ public import Vegas.Game.OnePacket.Beliefs.FailureBridge
 public import Vegas.Game.OnePacket.Choice.IntendedProjection
 public import Vegas.Game.OnePacket.Choice.CanonicalAcceptance
 public import Vegas.Game.OnePacket.Beliefs.CertificateField
+public import Vegas.Game.SourceSwapPairs
 public import Vegas.EventGraph.ResolutionProvenance
 
 @[expose] public section

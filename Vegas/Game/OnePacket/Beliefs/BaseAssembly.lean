@@ -176,6 +176,29 @@ def OnePacketBaseInputs.beliefInputs {sequence : ℕ → setup.intendedModel.Beh
 
 end BaseInputs
 
+omit [Finite setup.intendedProtocol.History] in
+/-- The decision site of an agent neither free nor owing, on its own turn, is a
+forced turn without debt. -/
+theorem ownTurnSite_of_not_owing {who : Player} {site : (onePacketN).InformationSite who}
+    (notFree : ¬ FreeAgent setup timeouts leaks bounds (initialDistribution setup) horizon scheduler
+      ((onePacketN).agentAt site))
+    (notOwing : ¬ OwingAgent setup timeouts leaks bounds (initialDistribution setup) horizon
+      scheduler ((onePacketN).agentAt site))
+    {sourceSite : setup.intendedModel.InformationSite who}
+    {past : List (application setup timeouts leaks).PlayerEntry}
+    {view : (application setup timeouts leaks).PlayerView}
+    (atSite : site.1 = some (past, view))
+    (projected : sourceSite.1 = projectView setup timeouts leaks who site.1)
+    {event : setup.informationGraph.EventId}
+    (turn : view.application.publicView.ownTurn? who = some event) :
+    OwnTurnSite setup timeouts leaks bounds horizon scheduler site sourceSite past view where
+  decision := atSite
+  forced := forcedAgent_of_not_free setup timeouts leaks bounds (initialDistribution setup) horizon
+    scheduler notFree
+  projected := projected
+  debtFree := siteDebtFree_of_not_owing setup timeouts leaks bounds horizon scheduler notOwing
+  turn := ⟨event, turn⟩
+
 open Classical in
 /-- Own and replay inputs follow from a debt-free forced site, the assembled
 profiles, and coverage of all binding values. No own-completion or common-fiber
@@ -211,13 +234,13 @@ def OnePacketOwnInputs.ofAssembled (wellFormed : setup.WellFormed)
     (turn : view.application.publicView.ownTurn? who = some event) :
     OnePacketOwnInputs setup timeouts leaks bounds horizon scheduler sequence targetSequence site
       sourceSite atSite projected := by
+  have atTurn := ownTurnSite_of_not_owing notFree notOwing atSite projected turn
   let own : ∀ n (history : (onePacketN).InformationHistory who site.1),
       RegularTrace setup timeouts leaks bounds horizon scheduler (sequence n) who history.1.trace →
       OwnCompletionsIntended (timeouts := timeouts) (bounds := bounds) (horizon := horizon)
         (scheduler := scheduler)
         who history.1.trace := fun _ history _ =>
-    ownCompletionsIntended_of_siteNotOwes (timeouts := timeouts) wellFormed
-      (siteDebtFree_of_not_owing setup timeouts leaks bounds horizon scheduler notOwing) history
+    ownCompletionsIntended_of_siteNotOwes (timeouts := timeouts) wellFormed atTurn.debtFree history
   let steps := assembledOperationalSteps (timeouts := timeouts) wellFormed sequence scale scale_pos
     scale_le_one depth
     scaleEq covers capacity weights assembled who
@@ -241,13 +264,8 @@ def OnePacketOwnInputs.ofAssembled (wellFormed : setup.WellFormed)
         history = sourceSite.2.choose,
     operationalWeight setup timeouts leaks who (steps.mass n)
       (operationalRecord setup timeouts leaks bounds horizon scheduler history.1.trace)
-  convert fiber_sum_eq_between (timeouts := timeouts) (who := who) (steps := steps) wellFormed
-    (forcedAgent_of_not_free setup timeouts leaks bounds (initialDistribution setup) horizon
-      scheduler
-      notFree) atSite projected
-    (own n) (sourceMixed n) turn (bindingFieldsCovered_of_covers covers coversInputs)
-    point sourceSite.2.choose using 1
-  congr 2
+  exact atTurn.fiber_sum_eq wellFormed (sourceMixed n)
+    (bindingFieldsCovered_of_covers covers coversInputs) _ point sourceSite.2.choose
 
 section LateBounds
 

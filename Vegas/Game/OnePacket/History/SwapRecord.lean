@@ -9,7 +9,7 @@ public import Interaction.ReactiveRecallInvariant
 
 @[expose] public section
 
-/-! # Hidden swaps keep operational records and the observer's information
+/-! # Hidden swaps keep operational records
 
 **Operational records.** At a guarded state the swap changes no operational
 datum: not the scheduler's view or recall, not the network, and not any
@@ -17,13 +17,12 @@ player's late key, since an opening at a reveal turn reads a binding the guard
 fixes (`Vegas.operationalState_swap`). So the image of a history under the swap
 symmetry has the same operational record (`Vegas.operationalRecord_mapTrace`).
 
-**The observer.** A swap that fixes every field visible to a player, its
-actions and its handles fixes that player's view, and every one-packet response
-of that player (`Vegas.EventGraphRuntime.HiddenSwap.action_eq_of_onePacket`),
-since a permitted commitment names a handle of its sender. So along every
-history the player's recall is fixed (`Vegas.recall_swap_of_fixes`), and the
-image of a history leaves the player in the same information state
-(`Vegas.infoOf_mapTrace_of_fixes`).
+**One player's recall.** Two swaps agreeing at every field visible to a player,
+on its actions and at its handles act alike on that player's view, and on every
+one-packet response of that player
+(`Vegas.EventGraphRuntime.HiddenSwap.action_congr_of_onePacket`), since a
+permitted commitment names a handle of its sender. So they act alike on the
+player's recall along every history (`Vegas.recall_swap_congr`).
 -/
 
 noncomputable section
@@ -143,35 +142,35 @@ theorem operationalRecord_mapTrace (swap : HiddenSwap setup.informationGraph)
 
 namespace EventGraphRuntime.HiddenSwap
 
-variable (swap : HiddenSwap setup.informationGraph)
+variable {first second : HiddenSwap setup.informationGraph}
 
 omit [Fintype Player] in
-/-- A swap fixing a player fixes that player's view. -/
-theorem view_observe_of_fixes {who : Player} (fixes : swap.Fixes who)
+/-- Swaps agreeing on a player act alike on that player's view. -/
+theorem view_observe_congr {who : Player} (agree : first.AgreesOn second who)
     (current : (application setup timeouts leaks).Execution) :
-    swap.view (current.observe (application setup timeouts leaks) who) =
-      current.observe (application setup timeouts leaks) who := by
-  obtain ⟨fixedValues, fixedActions, fixedRaw⟩ := fixes
+    first.view (current.observe (application setup timeouts leaks) who) =
+      second.view (current.observe (application setup timeouts leaks) who) := by
+  obtain ⟨values, actions, raw⟩ := agree
   change (⟨current.network.observe who,
-    PlayerView.swap swap (current.application.playerView who), current.receipts⟩ :
+    PlayerView.swap first (current.application.playerView who), current.receipts⟩ :
       (application setup timeouts leaks).PlayerView) = ⟨current.network.observe who,
-    current.application.playerView who, current.receipts⟩
+    PlayerView.swap second (current.application.playerView who), current.receipts⟩
   congr 1
   unfold PlayerView.swap State.playerView
-  simp only [EventGraph.PlayerObservation.swap_eq_self swap.values fixedValues fixedActions]
+  simp only [EventGraph.PlayerObservation.swap_congr values actions]
   congr 1
   funext slot
-  rw [fixedRaw slot, swapCandidate_id]
-  rfl
+  rw [raw slot]
 
-/-- **A swap fixing a player fixes its one-packet responses**: a permitted
-commitment names a handle of its sender. -/
-theorem action_eq_of_onePacket {bounds : MessageBounds setup.informationGraph} {who : Player}
-    (fixes : swap.Fixes who) {past : List (application setup timeouts leaks).PlayerEntry}
+/-- **Swaps agreeing on a player act alike on its one-packet responses**: a
+permitted commitment names a handle of its sender. -/
+theorem action_congr_of_onePacket {bounds : MessageBounds setup.informationGraph} {who : Player}
+    (agree : first.AgreesOn second who)
+    {past : List (application setup timeouts leaks).PlayerEntry}
     {observed : (application setup timeouts leaks).PlayerView}
     {response : (application setup timeouts leaks).Action}
     (member : response ∈ bounds.onePacketActions timeouts leaks who past observed) :
-    swap.action response = response := by
+    first.action response = second.action response := by
   rcases response with ⟨transmission⟩
   cases transmission with
   | none => rfl
@@ -191,25 +190,24 @@ theorem action_eq_of_onePacket {bounds : MessageBounds setup.informationGraph} {
         | commitment event candidate =>
             have owned : candidate.1 = who := correct.2.2.1
             have handleEq : candidate = (who, candidate.2) := by rw [← owned]
-            change WitnessedSubmission.mk ⟨_, opening.map (swap.raw candidate)⟩ evidence = _
-            rw [handleEq, fixes.2.2 candidate.2, Option.map_id]
-            rfl
+            change WitnessedSubmission.mk ⟨_, opening.map (first.raw candidate)⟩ evidence =
+              WitnessedSubmission.mk ⟨_, opening.map (second.raw candidate)⟩ evidence
+            rw [handleEq, agree.2.2 candidate.2]
         | opening | malformed => rfl
 
 end EventGraphRuntime.HiddenSwap
 
-/-- **A swap fixing the player fixes its recall** at each of its information
-states. -/
-theorem recall_swap_of_fixes (swap : HiddenSwap setup.informationGraph) {who : Player}
-    (fixes : swap.Fixes who)
+/-- **Swaps agreeing on a player act alike on its recall** at each of its
+information states. -/
+theorem recall_swap_congr {first second : HiddenSwap setup.informationGraph} {who : Player}
+    (agree : first.AgreesOn second who)
     (history : ((bounds.onePacketMenu timeouts leaks).protocol initial horizon
       scheduler).History)
     {past : List (application setup timeouts leaks).PlayerEntry}
     {observed : (application setup timeouts leaks).PlayerView}
     (decision : ((bounds.onePacketMenu timeouts leaks).information initial horizon
       scheduler).infoOf who history.trace = some (past, observed)) :
-    past.map swap.entry = past := by
-  conv_rhs => rw [← List.map_id past]
+    past.map first.entry = past.map second.entry := by
   apply List.map_congr_left
   intro recalled member
   obtain ⟨index, inside, rfl⟩ := List.getElem_of_mem member
@@ -233,66 +231,10 @@ theorem recall_swap_of_fixes (swap : HiddenSwap setup.informationGraph) {who : P
       obtain ⟨before, _, _, viewed⟩ := (application setup timeouts leaks).recorded_response_prefix
         initial
         horizon scheduler control rawTrace who _ member
-      change (⟨swap.view _, swap.action _, _⟩ : (application setup timeouts leaks).PlayerEntry) = _
-      rw [swap.action_eq_of_onePacket fixes legal, viewed,
-        swap.view_observe_of_fixes fixes]
-      rcases recalledEq : (control.execution.logs who)[index] with ⟨beforeView, action, emitted⟩
-      rw [recalledEq] at viewed
-      simp only at viewed ⊢
-      rw [viewed]
-      rfl
+      change (⟨first.view _, first.action _, _⟩ : (application setup timeouts leaks).PlayerEntry) =
+        ⟨second.view _, second.action _, _⟩
+      rw [HiddenSwap.action_congr_of_onePacket agree legal, viewed,
+        HiddenSwap.view_observe_congr agree]
     · cases info
 
-/-- **The image of a history leaves a fixed player in the same information
-state** at each of its decisions. -/
-theorem infoOf_mapTrace_of_fixes (swap : HiddenSwap setup.informationGraph)
-    (initialClosed : ∀ state ∈ initial.support, state.config.inputs ∈ allowed →
-      state.swap swap ∈ initial.support)
-    (bounded : ∀ handle raw, raw ∈ bounds.values → swap.raw handle raw ∈ bounds.values)
-    (failures : ∀ event, swap.values.ExpiryFixed event)
-    {who : Player} (fixes : swap.Fixes who)
-    (history : ((bounds.onePacketMenu timeouts leaks).protocol initial horizon
-      scheduler).History) (guarded : SwapGuardState setup timeouts swap allowed history.state)
-    {past : List (application setup timeouts leaks).PlayerEntry}
-    {observed : (application setup timeouts leaks).PlayerView}
-    (decision : ((bounds.onePacketMenu timeouts leaks).information initial horizon
-      scheduler).infoOf who history.trace = some (past, observed)) :
-    ((bounds.onePacketMenu timeouts leaks).information initial horizon
-      scheduler).infoOf who
-      ((onePacketSwapSymmetry (timeouts := timeouts) bounds initial horizon scheduler swap
-        initialClosed
-        bounded failures).mapTrace history.trace guarded) = some (past, observed) := by
-  have fixedRecall := recall_swap_of_fixes (timeouts := timeouts) swap fixes history decision
-  have info : ((bounds.onePacketMenu timeouts leaks).information initial horizon
-      scheduler).infoOf who history.trace = (application setup timeouts leaks).observe who
-        history.state :=
-    (bounds.onePacketMenu timeouts leaks).info initial horizon scheduler who history.trace
-  have mappedInfo : ((bounds.onePacketMenu timeouts leaks).information initial horizon
-      scheduler).infoOf who ((onePacketSwapSymmetry (timeouts := timeouts) bounds initial horizon
-        scheduler swap
-        initialClosed bounded failures).mapTrace history.trace guarded) =
-      (application setup timeouts leaks).observe who (swap.protocolState
-        history.state) :=
-    (bounds.onePacketMenu timeouts leaks).info initial horizon scheduler who _
-  rw [mappedInfo, ← decision, info]
-  rcases history with ⟨state, trace⟩
-  cases state with
-  | none => rfl
-  | some control =>
-      change (if control.actor = some who then
-          some ((control.execution.logs who).map swap.entry,
-            (swap.execution control.execution).observe _ who) else none) =
-        (if control.actor = some who then
-          some (control.execution.logs who, control.execution.observe _ who) else none)
-      split
-      · rename_i active
-        rw [info] at decision
-        change (if control.actor = some who then
-          some (control.execution.logs who, control.execution.observe _ who) else none) = _
-          at decision
-        simp only [active, ↓reduceIte] at decision
-        cases decision
-        rw [fixedRecall, swap.observe_execution, swap.view_observe_of_fixes
-          fixes]
-      · rfl
 end Vegas

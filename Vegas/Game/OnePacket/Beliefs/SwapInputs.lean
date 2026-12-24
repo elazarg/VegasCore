@@ -99,19 +99,6 @@ theorem exists_initialCellsAt {state : setup.intendedProtocol.State}
           exact ⟨initial, member, initialCellsAt_step reached found⟩
 
 omit [DecidableEq Player] [IExpr.ResultTypes L] [DecidableEq (CellTy Player L)] in
-/-- Every position of a context is the position of a variable of it. -/
-private theorem exists_inputId : ∀ (Γ : SourceCtx Player L) (input : Fin Γ.length),
-    ∃ (name : VarId) (kind : CellTy Player L) (source : HasVar Γ name kind),
-      inputId source = input
-  | [], input => Fin.elim0 input
-  | (name, kind) :: Γ, input => by
-      cases input using Fin.cases with
-      | zero => exact ⟨name, kind, .here, rfl⟩
-      | succ input =>
-          obtain ⟨other, otherKind, source, rfl⟩ := exists_inputId Γ input
-          exact ⟨other, otherKind, .there source, rfl⟩
-
-omit [DecidableEq Player] [IExpr.ResultTypes L] [DecidableEq (CellTy Player L)] in
 private theorem swapFoundField_some_left {kind : CellTy Player L} (left right : CellVal L kind) :
     swapFoundField (some left) (some right) (cellValue left) = cellValue right := by
   classical
@@ -125,7 +112,7 @@ theorem inputs_betweenPairs {p q : ProtocolState setup.program}
     (secondCells : InitialCellsAt second q) (input : setup.informationGraph.InputId) :
     (EventGraph.ValueSwap.ofPairs (betweenPairs publicAgree succeed)).value (.inl input)
         (setup.eventInputs first input) = setup.eventInputs second input := by
-  obtain ⟨name, kind, source, rfl⟩ := exists_inputId setup.context input
+  obtain ⟨name, kind, source, rfl⟩ := exists_hasVar_of_inputId setup.context input
   have layoutEq : setup.informationGraph.layout (.inl (inputId source)) = cellField kind :=
     inputLayout_inputId source
   apply (cast_inj (congrArg EventGraph.EventField.Value layoutEq)).mp

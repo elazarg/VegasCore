@@ -10,10 +10,7 @@ public import Vegas.Game.OnePacket.Choice.FirstActivation
 /-! # Support facts for prescribed play in the one-packet game
 
 **Failed reveals.** A failed reveal persists under every source step
-(`Vegas.SourceProgram.ProtocolState.revealFailed_step`), and whether a player's
-reveal failed is the same at any two points every player, not only the owner,
-observes alike (`Vegas.SourceProgram.ProtocolState.revealFailed_iff_of_observe_eq`):
-publications are public.
+(`Vegas.SourceProgram.ProtocolState.revealFailed_step`).
 
 **As-if-honest support.** At a native state whose configuration decodes at its
 completed prefix, as-if-honest play of the owner is the intended strategy at
@@ -70,54 +67,6 @@ theorem revealFailed_step (who : Player) : {Γ : SourceCtx Player L} → {O : Fi
           rcases failed with ⟨own, publication⟩ | later
           · exact Or.inl ⟨own, (base_step next rest joint after supported).symm ▸ publication⟩
           · exact Or.inr (revealFailed_step who next rest joint after later supported)
-
-/-- **Failed reveals are public.** Whether `who`'s reveal failed is the same at
-two points that any player `observer` observes alike. -/
-theorem revealFailed_iff_of_observe_eq (who observer : Player) :
-    {Γ : SourceCtx Player L} → {O : Finset VarId} →
-    (program : SourceProgram Player L Γ O) → (left right : ProtocolState program) →
-    observe observer program left = observe observer program right →
-      (RevealFailed who program left ↔ RevealFailed who program right)
-  | _, _, .ret _, _, _, _ => Iff.rfl
-  | _, _, .sample _ _ _ next, left, right, same => by
-      cases left with
-      | inl _ =>
-          cases right with
-          | inl _ => exact Iff.rfl
-          | inr _ => cases same
-      | inr first =>
-          cases right with
-          | inl _ => cases same
-          | inr second =>
-              exact revealFailed_iff_of_observe_eq who observer next first second
-                (Sum.inr.inj same)
-  | _, _, .commit _ _ _ _ next, left, right, same => by
-      cases left with
-      | inl _ =>
-          cases right with
-          | inl _ => exact Iff.rfl
-          | inr _ => cases same
-      | inr first =>
-          cases right with
-          | inl _ => cases same
-          | inr second =>
-              exact revealFailed_iff_of_observe_eq who observer next first second
-                (Sum.inr.inj same)
-  | _, _, .reveal _ _ _ _ _ _ next, left, right, same => by
-      cases left with
-      | inl _ =>
-          cases right with
-          | inl _ => exact Iff.rfl
-          | inr _ => cases same
-      | inr first =>
-          cases right with
-          | inl _ => cases same
-          | inr second =>
-              have later := Sum.inr.inj same
-              have published := sourceObserve_publication_eq
-                (sourceObserve_base_eq_of_observe_eq observer next first second later) .here
-              change (_ ∧ _ = _) ∨ _ ↔ (_ ∧ _ = _) ∨ _
-              rw [published, revealFailed_iff_of_observe_eq who observer next first second later]
 
 end Vegas.SourceProgram.ProtocolState
 

@@ -40,7 +40,7 @@ theorem conditionInitial_exclusionBase (key : Signal) :
   cases state <;> rfl
 
 /-- A common service, menu and pairwise funding certificate supplies each supported
-component's specification once that component's prior condition is proved. -/
+component's specification. -/
 def conditionInitial_clientSpec
     (nature : (app).FiniteNature initial scheduler)
     (formed : setup.WellFormed)
@@ -61,14 +61,11 @@ def conditionInitial_clientSpec
       exclusionBase setup timeouts parameter utility exit leaks deviating.1.state who -
         exclusionBase setup timeouts parameter utility exit leaks compliant.1.state who ≤
           capture who * delivery who * deposit who)
-    (key : Signal) (supported : key ∈ (setup.initialDistribution.map signal).support)
-    (prior : SequentialPriorCondition (setup.conditionInitial signal key) timeouts leaks
-      bounds horizon scheduler) :
+    (key : Signal) (supported : key ∈ (setup.initialDistribution.map signal).support) :
     ClientSpec (setup.conditionInitial signal key) timeouts leaks bounds horizon scheduler
       parameter utility exit where
   finiteNature := setup.conditionInitial_finiteNature signal key supported nature
   wellFormed := setup.conditionInitial_wellFormed signal key supported formed
-  prior := prior
   delay := delay
   bound := bound
   opportunity := (setup.conditionInitial_asyncContract signal key supported service).opportunity

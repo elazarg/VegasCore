@@ -37,7 +37,6 @@ open Classical in
 score at each late key and option, up to a uniformly vanishing error. -/
 theorem keyed_failure_bounds_of_assembled
     (wellFormed : setup.WellFormed)
-    (priors : SequentialPriorCondition setup timeouts leaks bounds horizon scheduler)
     (sequence : ℕ → setup.intendedModel.BehavioralAssessment)
     (sourceMixed : ∀ n, (sequence n).IsFullyMixed)
     (scale : ℕ → ℝ) (positive : ∀ n, 0 < scale n) (le_one : ∀ n, scale n ≤ 1)
@@ -83,7 +82,7 @@ theorem keyed_failure_bounds_of_assembled
   have sameScale : scale = inputs.scale := funext scaleEq
   subst scale
   obtain ⟨recordDrift, recordLimit, records⟩ := inputs.lateRecords_of_keyed setup timeouts leaks
-    bounds horizon scheduler wellFormed priors weights targetSequence
+    bounds horizon scheduler wellFormed sourceMixed weights targetSequence
     assembled mixed bayes
   let lumping := fun n who => certificateLumping setup timeouts leaks bounds horizon scheduler
     sequence inputs.scale positive le_one inputs.covers

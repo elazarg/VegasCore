@@ -20,10 +20,9 @@ same complete public default record carry the same static metadata and matching
 own action lists. The swap between their typed cells therefore maps the complete
 configurations (`Vegas.SourceProgram.Setup.intended_eq_between_of_defaults`).
 The same holds for any swap agreeing on their found values
-(`Vegas.SourceProgram.Setup.intended_eq_swap_of_defaults`). Equal observations
-supply both equal program positions and the public default record, giving the
-observation specialization without additional hypotheses
-(`Vegas.SourceProgram.Setup.intended_eq_between_of_observe`).
+(`Vegas.SourceProgram.Setup.intended_eq_swap_of_defaults`). Two intended histories
+have the same length when their states leave equally many instructions
+(`Vegas.SourceProgram.Setup.intendedProtocol_length_eq_of_remaining`).
 -/
 
 noncomputable section
@@ -596,14 +595,13 @@ theorem intended_eq_between_of_defaults (setup : Setup (Player := Player) (L := 
 
 end Matching
 
-/-- **Equal observations, equal history lengths.** Two intended histories at
-states one player observes alike have the same length. -/
-theorem intendedProtocol_length_eq_of_observe (setup : Setup (Player := Player) (L := L))
+/-- **Equally many remaining instructions, equal history lengths.** -/
+theorem intendedProtocol_length_eq_of_remaining (setup : Setup (Player := Player) (L := L))
     {first second : setup.intendedProtocol.History}
     {p q : SourceProgram.ProtocolState setup.program}
-    (firstState : first.state = some p) (secondState : second.state = some q) (who : Player)
-    (sameView : ProtocolState.observe who setup.program p =
-      ProtocolState.observe who setup.program q) :
+    (firstState : first.state = some p) (secondState : second.state = some q)
+    (sameRemaining : ProtocolState.remaining setup.program p =
+      ProtocolState.remaining setup.program q) :
     first.trace.length = second.trace.length := by
   obtain ⟨firstEnd, firstTrace⟩ := first
   obtain ⟨secondEnd, secondTrace⟩ := second
@@ -613,25 +611,9 @@ theorem intendedProtocol_length_eq_of_observe (setup : Setup (Player := Player) 
   have firstCount := setup.protocol_history_length _ (restrictAvailable.trace firstTrace)
   have secondCount := setup.protocol_history_length _ (restrictAvailable.trace secondTrace)
   rw [restrictAvailable.trace_length] at firstCount secondCount
-  have sameRemaining := ProtocolState.remaining_eq_of_observe who setup.program sameView
   simp only [protocolRemaining] at firstCount secondCount
   change firstTrace.length = secondTrace.length
   omega
-
-/-- **Intended states one player cannot tell apart differ by the swap between
-them.** -/
-theorem intended_eq_between_of_observe [DecidableEq (CellTy Player L)]
-    (setup : Setup (Player := Player) (L := L))
-    {first second : setup.intendedProtocol.History}
-    {p q : SourceProgram.ProtocolState setup.program}
-    (firstState : first.state = some p) (secondState : second.state = some q) (who : Player)
-    (sameView : ProtocolState.observe who setup.program p =
-      ProtocolState.observe who setup.program q) :
-    q = (CellSwap.between setup.program p q).protocolState setup.program p := by
-  apply setup.intended_eq_between_of_defaults firstState secondState
-    (setup.intendedProtocol_length_eq_of_observe firstState secondState who sameView)
-  have recorded := congrArg (ProtocolView.defaults who setup.program) sameView
-  simpa only [ProtocolState.defaults_observe] using recorded
 
 end Setup
 

@@ -125,7 +125,7 @@ def specification (service : EvidenceReportService (CountEvidence graph))
   haveI : Fact (setup.initialDistribution.map setup.eventInputs).support.Finite :=
     ⟨by change ((PMF.pure _).map _).support.Finite; simp⟩
   refine {
-    finiteNature := ?_, wellFormed := ?_, prior := ?_, delay := fun e => e.val,
+    finiteNature := ?_, wellFormed := ?_, delay := fun e => e.val,
     bound := fun _ => 0, opportunity := contract.opportunity, inclusion := contract.inclusion,
     completes := contract.completes, timely := rosterScheduler_asyncTimely setup.dataflowGraph,
     exitBelow := fun _ _ _ _ => le_rfl, outputValues := ?_, inputValues := ?_, capacity := ?_,
@@ -139,10 +139,6 @@ def specification (service : EvidenceReportService (CountEvidence graph))
   · constructor
     · intro _ _ _ _ _ cell; cases cell
     · intro _ _ _ _; trivial
-  · apply SequentialPriorCondition.independent (fun _ => ())
-    · intro who a b _
-      rw [state_eq (splice who a b) a, state_eq (splice who b a) b]
-    · intro _ _ _; rfl
   · intro e; fin_cases e; trivial
   · intro input; exact Fin.elim0 input
   · intro who; cases who <;> decide

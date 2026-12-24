@@ -19,7 +19,7 @@ source policy. The manuscript is maintained separately in `overleaf/`.
 
 | Result | Checked scope |
 | --- | --- |
-| `Vegas.intended_raw_sequentialEquilibrium_preserved` | Intended-game SE extends to the bounded raw-menu game of the forced-exit contract on the sequential graph with finite catalogues covering every binding, publication and initial-input value, under a finitely branching asynchronous builder, arbitrary finitely branching pending observation, funded count-audit coverage, and either conditional independence of private initial data given a public signal or at most two players with one submission opportunity per event. The realized joint outcome/payoff law is preserved and no player is excluded or charged on the implementing path. |
+| `Vegas.intended_raw_sequentialEquilibrium_preserved` | Intended-game SE extends to the bounded raw-menu game of the forced-exit contract on the sequential graph with finite catalogues covering every binding, publication and initial-input value, under a finitely branching asynchronous builder, arbitrary finitely branching pending observation and funded count-audit coverage. Private initial data may be correlated in any way. The realized joint outcome/payoff law is preserved and no player is excluded or charged on the implementing path. |
 | `Vegas.intended_raw_sequentialEquilibrium_initialExit` | The same bounded-menu compiler allows each player’s default payoff to depend on the hidden initial draw. Subtract that outside option from ordinary payoffs before checking the lower bound and deposit. The ledger implements the intended joint configuration and settled-payoff law in the original units. `SharesInitialSignal.preservesSequentialEquilibrium_initialExit` extends this to privately shared signal components with a common audit and deposit. |
 | [Observed common signal](Vegas/Game/SharedSignalImplementation.lean) | Every player can recover the same signal from its own initial observation. When each supported component satisfies the compiler hypotheses under a shared service, audit and deposits, one global raw sequential equilibrium realizes the supplied intended equilibrium's joint configuration and settled-payoff law with no supported defaults or charges. |
 | `Vegas.SourceProgram.Setup.compileIntendedExtension_forfeit` | Source-prefix graph clients preserve intended ε-Nash equilibrium with independent bindings and reveals concurrent, for every disclosing intended extension and every public scheduler of any dependency choice retaining the required barriers. The complete source-configuration/payoff law is preserved, with no defaults or failed reveals; private inputs may be correlated. |
@@ -61,7 +61,7 @@ Its [periodic builder](Vegas/Pending/PeriodicServiceDelivery.lean) processes the
 packets delivered at each block cutoff. The calendar schedules client wake-ups
 separately from inclusion. A
 [fixed public builder](Vegas/Examples/Auction/BoundedAuctionRoster.lean) gives each ready
-event a single submission opportunity and realizes truthful play for every joint
+event one activation and realizes truthful play for every joint
 valuation prior.
 
 ## Language and compiler

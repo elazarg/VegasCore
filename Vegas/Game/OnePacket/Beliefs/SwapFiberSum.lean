@@ -3,25 +3,32 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import Vegas.Game.OnePacket.Beliefs.SwapExchange
-public import Vegas.Game.OnePacket.Beliefs.AcceptedOwner
+public import Vegas.Game.OnePacket.Beliefs.SwapBounds
+public import Vegas.Game.OnePacket.Beliefs.SwapInfo
+public import Vegas.Game.OnePacket.Beliefs.OwnIntended
 
 @[expose] public section
 
-/-! # Common fibers at an own turn from the swap between two points
+/-! # Exchanging the histories of two sites
 
-At an own-turn forced decision site of `who`, take two intended histories `x`
-and `y` of the intended site the native site projects to. The swap between their
-end points, at the table of handles accepted at the site, maps each regular
-native history of the site replaying `x` to a regular native history of the site
-replaying `y`, and back. It keeps the operational record, so the regular
-histories replaying `x` and those replaying `y` have the same total operational
-weight (`Vegas.fiber_sum_eq_between`): every intended history of the site carries
-a common fiber mass.
+Take two sites at which a player `who` is to move, is forced and owes no failure
+(`Vegas.OwnTurnSite`), with one late-delivery key, such that the owner swap
+between the two views carries the first information state to the second. Each
+site projects to a site of the intended game, and each regular history of the
+site replays an intended history there.
 
-The swap moves raw values within the message bounds when the bounds contain
-every value of every binding field (`Vegas.BindingFieldsCovered`), which follows
-from covering every output value and every initial binding input
-(`Vegas.bindingFieldsCovered_of_covers`).
+For an intended history `x` at the first site and `y` at the second, the site
+swap between their end points maps the regular histories replaying `x` to those
+replaying `y` (`Vegas.siteMap`), and the swap in the other order maps them back
+(`Vegas.siteMap_siteMap`): it moves every hidden value of the first history to
+the value the second one holds, so the initial draw of the image is the draw of
+`y`. Neither the operational record nor the key reads a hidden value, so every
+function of the record has one sum over the regular histories replaying any `x`
+and over those replaying any `y` (`Vegas.fiber_sum_eq_between`).
+
+The two sites may be one site. Then the owner swap moves nothing, and every
+function of the record has one sum over the regular histories replaying any two
+intended histories of the site (`Vegas.OwnTurnSite.fiber_sum_eq`).
 -/
 
 noncomputable section
@@ -39,92 +46,7 @@ variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
   {leaks : MessageNetwork.ObservationRule Player (WitnessedPacket setup.informationGraph)}
   {bounds : MessageBounds setup.informationGraph} {horizon : Nat}
   {scheduler : (application setup timeouts leaks).Scheduler}
-  [DecidableEq (CellTy Player L)]
 
-/-- Every value of the payload type of every binding field is within the message
-bounds. -/
-def BindingFieldsCovered (bounds : MessageBounds setup.informationGraph) : Prop :=
-  ∀ field owner payload, setup.informationGraph.layout field = .binding owner payload →
-    ∀ value : L.Val payload, (⟨payload, value⟩ : Raw L) ∈ bounds.values
-
-/-- The message bounds cover every value of every initial binding input. -/
-def EventGraphRuntime.MessageBounds.CoversInputValues (bounds : MessageBounds
-  setup.informationGraph) :
-    Prop :=
-  ∀ input owner payload, setup.informationGraph.inputLayout input = .binding owner payload →
-    ∀ value : L.Val payload, (⟨payload, value⟩ : Raw L) ∈ bounds.values
-
-omit [Fintype Player] [DecidableEq (CellTy Player L)] in
-/-- **Binding fields are covered** when the bounds cover every output value and
-every value of an initial binding input. -/
-theorem bindingFieldsCovered_of_covers (covers : bounds.CoversOutputValues)
-    (inputs : bounds.CoversInputValues) : BindingFieldsCovered bounds := by
-  intro field owner payload layoutEq
-  cases field with
-  | inl input => exact inputs input owner payload layoutEq
-  | inr event =>
-      have covered := covers event
-      change setup.informationGraph.outputLayout event = .binding owner payload at layoutEq
-      rw [layoutEq] at covered
-      exact covered
-
-omit [Fintype Player] in
-/-- **The swap between two points keeps the message bounds** when the bounds
-cover every binding field. -/
-theorem bounded_betweenHandlePairs {p q : ProtocolState setup.program}
-    (pairs : setup.informationGraph.SwapPairs) (table : AcceptedHandles setup.informationGraph)
-    (covered : BindingFieldsCovered bounds) :
-    ∀ handle raw, raw ∈ bounds.values →
-      (HiddenSwap.ofPairs pairs (betweenHandlePairs setup p q table)).raw handle raw ∈
-        bounds.values := by
-  intro handle raw member
-  change EventGraph.pairSwap (betweenHandlePairs setup p q table handle) raw ∈ _
-  unfold betweenHandlePairs
-  split_ifs with found
-  · have layoutEq := layout_fieldCell setup found.choose
-    generalize fieldCell setup found.choose = cell at layoutEq ⊢
-    rcases cell with ⟨name, kind⟩
-    cases kind with
-    | publicData | privateInput | publication => exact member
-    | commitment owner payload =>
-        have all := covered _ owner payload layoutEq
-        cases foundFirst : ProtocolState.cell? setup.program p name (.commitment owner payload)
-          with
-        | none => simp only [commitmentRawPair, foundFirst]; exact member
-        | some firstValue =>
-            cases foundSecond : ProtocolState.cell? setup.program q name
-                (.commitment owner payload) with
-            | none => simp only [commitmentRawPair, foundFirst, foundSecond]; exact member
-            | some secondValue =>
-                cases firstValue with
-                | failure =>
-                    simp only [commitmentRawPair, foundFirst, foundSecond]; exact member
-                | success left =>
-                    cases secondValue with
-                    | failure =>
-                        simp only [commitmentRawPair, foundFirst, foundSecond]; exact member
-                    | success right =>
-                        simp only [commitmentRawPair, foundFirst, foundSecond]
-                        split_ifs
-                        · exact member
-                        · simp only [EventGraph.pairSwap]
-                          by_cases isLeft : raw = ⟨payload, left⟩
-                          · subst isLeft
-                            rw [@Equiv.swap_apply_left _
-                              (fun a b => Classical.propDecidable (a = b))]
-                            exact all right
-                          · by_cases isRight : raw = ⟨payload, right⟩
-                            · subst isRight
-                              rw [@Equiv.swap_apply_right _
-                                (fun a b => Classical.propDecidable (a = b))]
-                              exact all left
-                            · rw [@Equiv.swap_apply_of_ne_of_ne _
-                                (fun a b => Classical.propDecidable (a = b)) _ _ _
-                                isLeft isRight]
-                              exact member
-  · exact member
-
-omit [DecidableEq (CellTy Player L)] in
 /-- **Swapping back undoes a swap**: the images of a history under two equal
 swaps, one after the other, give back the history. -/
 theorem mapHistory_mapHistory_of_swap_eq {first second : HiddenSwap setup.informationGraph}
@@ -161,405 +83,547 @@ theorem mapHistory_mapHistory_of_swap_eq {first second : HiddenSwap setup.inform
       scheduler second
       secondClosed secondBounded secondFailures (swapAllowed_closed second)) history firstGuard
 
+variable (setup timeouts leaks bounds horizon scheduler) in
+/-- **A forced turn without debt.** A forced decision site of `who` on its own
+turn, at whose histories `who` owes no failure, with the intended site its view
+projects to. -/
+structure OwnTurnSite {who : Player}
+    (site : (onePacketInformation setup timeouts leaks bounds horizon scheduler).InformationSite
+      who)
+    (sourceSite : setup.intendedModel.InformationSite who)
+    (past : List (application setup timeouts leaks).PlayerEntry)
+    (view : (application setup timeouts leaks).PlayerView) : Prop where
+  decision : site.1 = some (past, view)
+  forced : forcedAgent (timeouts := timeouts) (bounds.onePacketMenu timeouts leaks)
+    (initialDistribution setup) horizon scheduler who site.1
+  projected : sourceSite.1 = projectView setup timeouts leaks who site.1
+  debtFree : ∀ history : (onePacketInformation setup timeouts leaks bounds horizon
+      scheduler).InformationHistory who site.1, ∀ point,
+    nativeDecodedState setup timeouts leaks history.1.state = some point →
+      ¬ ProtocolState.OwesFailure who setup.program point
+  turn : ∃ event, view.application.publicView.ownTurn? who = some event
 
-section Site
+section Replay
 
 variable {who : Player}
   {site : (onePacketInformation setup timeouts leaks bounds horizon scheduler).InformationSite who}
   {sourceSite : setup.intendedModel.InformationSite who}
-  {past : List (application setup timeouts leaks).PlayerEntry} {view : (application setup timeouts
-    leaks).PlayerView}
+  {past : List (application setup timeouts leaks).PlayerEntry}
+  {view : (application setup timeouts leaks).PlayerView}
+  {assessment : setup.intendedModel.BehavioralAssessment}
 
-omit [Fintype Player] [DecidableEq (CellTy Player L)] in
-/-- Two intended histories of one intended site end at points their player
-observes alike. -/
-theorem sameView_of_site {x y : setup.intendedModel.InformationHistory who sourceSite.1}
-    {p q : ProtocolState setup.program} (xState : x.1.state = some p)
-    (yState : y.1.state = some q) :
-    ProtocolState.observe who setup.program p = ProtocolState.observe who setup.program q := by
-  have seen := ((setup.intended_info who x.1.trace).symm.trans x.2).trans
-    ((setup.intended_info who y.1.trace).symm.trans y.2).symm
-  rw [xState, yState] at seen
-  exact Option.some.inj seen
-
-variable (wellFormed : setup.WellFormed)
-  {sequence : ℕ → setup.intendedModel.BehavioralAssessment} {n : ℕ}
-  (forced : forcedAgent (timeouts := timeouts) (bounds.onePacketMenu timeouts leaks)
-    (initialDistribution
-    setup) horizon
-    scheduler who site.1)
-  (decision : site.1 = some (past, view))
-  (projected : sourceSite.1 = projectView setup timeouts leaks who site.1)
-  (ownIntended : ∀ history : (onePacketInformation setup timeouts leaks bounds horizon
-      scheduler).InformationHistory who site.1,
-    RegularTrace setup timeouts leaks bounds horizon scheduler (sequence n) who history.1.trace →
-    OwnCompletionsIntended (timeouts := timeouts) (bounds := bounds) (horizon := horizon) (scheduler
-      := scheduler)
-      who history.1.trace)
-  (mixed : (sequence n).IsFullyMixed)
-
-omit [DecidableEq (CellTy Player L)] in
-include wellFormed forced decision ownIntended in
 /-- **A regular history of the site replays an intended history with an end
 point.** -/
-theorem replay_of_regular
+theorem OwnTurnSite.replay
+    (atTurn : OwnTurnSite setup timeouts leaks bounds horizon scheduler site sourceSite past view)
+    (wellFormed : setup.WellFormed)
     (history : (onePacketInformation setup timeouts leaks bounds horizon
-      scheduler).InformationHistory
-      who site.1)
-    (regular : RegularTrace setup timeouts leaks bounds horizon scheduler (sequence n) who
+      scheduler).InformationHistory who site.1)
+    (regular : RegularTrace setup timeouts leaks bounds horizon scheduler assessment who
       history.1.trace) :
     ∃ (control : (application setup timeouts leaks).Control) (replay :
       setup.intendedProtocol.History)
       (point : ProtocolState setup.program), history.1.state = some control ∧
       control.execution.observe (application setup timeouts leaks) who = view ∧
+      ForcedState setup timeouts leaks who (some control) ∧
       intendedHistory? setup timeouts leaks bounds horizon scheduler history.1.trace = some replay ∧
-      replay.state = some point := by
-  have forcedState := forcedState_of_regular (timeouts := timeouts) wellFormed (sequence n) decision
-    forced history
-    regular (ownIntended history regular)
-  obtain ⟨control, stateEq, viewEq⟩ := state_of_decision (timeouts := timeouts) history decision
+      replay.state = some point ∧
+      (replayProjection setup timeouts leaks bounds horizon scheduler sourceSite site
+        atTurn.decision atTurn.projected history).1 = replay := by
+  have ownIntended := ownCompletionsIntended_of_siteNotOwes (timeouts := timeouts) wellFormed
+    atTurn.debtFree history
+  have forcedState := forcedState_of_regular (timeouts := timeouts) wellFormed assessment
+    atTurn.decision atTurn.forced history regular ownIntended
+  obtain ⟨control, stateEq, viewEq⟩ := state_of_decision (timeouts := timeouts) history
+    atTurn.decision
   rw [stateEq] at forcedState
-  obtain ⟨replay, replayed⟩ := intendedHistory?_isSome (timeouts := timeouts) (sequence n) who
-    history.1.trace control
-    stateEq forcedState regular (ownIntended history regular)
+  obtain ⟨replay, replayed⟩ := intendedHistory?_isSome (timeouts := timeouts) assessment who
+    history.1.trace control stateEq forcedState regular ownIntended
+  have forcedControl := forcedState
   obtain ⟨rank, point, ordered, decoded, _⟩ := forcedState
-  refine ⟨control, replay, point, stateEq, viewEq, replayed, ?_⟩
+  refine ⟨control, replay, point, stateEq, viewEq, forcedControl, replayed, ?_,
+    replayProjection_eq (timeouts := timeouts) atTurn.decision atTurn.projected history replayed⟩
   rw [intendedHistory?_state (timeouts := timeouts) history.1.trace replayed, stateEq, ← decoded]
-  have exists_ordered : ∃ rank, control.execution.application.config.cut.IsPrefix rank :=
-    ⟨rank, ordered⟩
-  change decodedPoint setup _ = _
-  unfold decodedPoint
-  rw [dite_eq_left_of_eq_true (eq_true exists_ordered), show exists_ordered.choose = rank from
-    EventOrder.Cut.IsPrefix.unique exists_ordered.choose_spec ordered]
+  exact decodedPoint_eq_of_isPrefix ordered
 
-/-- The class of regular histories of the site whose replay projection is a
-given intended history. -/
-abbrev ReplayClass (point : setup.intendedModel.InformationHistory who sourceSite.1) :=
+variable (setup timeouts leaks bounds horizon scheduler) in
+/-- The class of regular histories of a site whose replay projection is a given
+intended history. -/
+abbrev ReplayClass (assessment : setup.intendedModel.BehavioralAssessment)
+    (atTurn : OwnTurnSite setup timeouts leaks bounds horizon scheduler site sourceSite past view)
+    (point : setup.intendedModel.InformationHistory who sourceSite.1) :=
   {history : (onePacketInformation setup timeouts leaks bounds horizon
-    scheduler).InformationHistory who
-      site.1 //
-    RegularTrace setup timeouts leaks bounds horizon scheduler (sequence n) who history.1.trace ∧
-      replayProjection setup timeouts leaks bounds horizon scheduler sourceSite site decision
-        projected
-        history = point}
+    scheduler).InformationHistory who site.1 //
+    RegularTrace setup timeouts leaks bounds horizon scheduler assessment who history.1.trace ∧
+      replayProjection setup timeouts leaks bounds horizon scheduler sourceSite site
+        atTurn.decision atTurn.projected history = point}
 
-omit [DecidableEq (CellTy Player L)] in
-include wellFormed forced ownIntended in
 /-- A member of a replay class replays its intended history. -/
-theorem replay_of_class {x : setup.intendedModel.InformationHistory who sourceSite.1}
-    (history : ReplayClass (timeouts := timeouts) (sequence := sequence) (n := n) decision projected
-      x) :
+theorem OwnTurnSite.replay_of_class
+    (atTurn : OwnTurnSite setup timeouts leaks bounds horizon scheduler site sourceSite past view)
+    (wellFormed : setup.WellFormed)
+    {x : setup.intendedModel.InformationHistory who sourceSite.1}
+    (history : ReplayClass setup timeouts leaks bounds horizon scheduler assessment atTurn x) :
     ∃ (control : (application setup timeouts leaks).Control) (point : ProtocolState setup.program),
       history.1.1.state = some control ∧
       control.execution.observe (application setup timeouts leaks) who = view ∧
       intendedHistory? setup timeouts leaks bounds horizon scheduler history.1.1.trace = some x.1 ∧
       x.1.state = some point := by
-  obtain ⟨control, replay, point, stateEq, viewEq, replayed, pointEq⟩ :=
-    replay_of_regular (timeouts := timeouts) wellFormed forced decision ownIntended history.1
-      history.2.1
-  have same := replayProjection_eq (timeouts := timeouts) decision projected history.1 replayed
+  obtain ⟨control, replay, point, stateEq, viewEq, -, replayed, pointEq, same⟩ :=
+    atTurn.replay wellFormed history.1 history.2.1
   rw [history.2.2] at same
   subst same
   exact ⟨control, point, stateEq, viewEq, replayed, pointEq⟩
 
-section Points
+variable [DecidableEq (CellTy Player L)]
 
-variable {x y : setup.intendedModel.InformationHistory who sourceSite.1}
-  {p q : ProtocolState setup.program} (xState : x.1.state = some p)
-  (yState : y.1.state = some q)
+/-- **What `who` sees at the site is what it sees at an intended history of the
+projected site**: some native history of the site shows `who` the view, and
+every intended history of the projected site ends at a point whose cells `who`
+finds in that history's store, with as many remaining instructions as the
+decoded point of that history. -/
+theorem OwnTurnSite.seen
+    (atTurn : OwnTurnSite setup timeouts leaks bounds horizon scheduler site sourceSite past view) :
+    ∃ control : (application setup timeouts leaks).Control,
+      Nonempty ((onePacketProtocol setup timeouts leaks bounds horizon
+        scheduler).Trace (some control)) ∧
+      control.execution.logs who = past ∧
+      control.execution.observe (application setup timeouts leaks) who = view ∧
+      (∀ point, nativeDecodedState setup timeouts leaks (some control) = some point →
+        ¬ ProtocolState.OwesFailure who setup.program point) ∧
+      ∃ decoded, decodedPoint setup control.execution.application.config = some decoded ∧
+      ∀ y : setup.intendedModel.InformationHistory who sourceSite.1, ∃ q, y.1.state = some q ∧
+        ProtocolState.remaining setup.program q = ProtocolState.remaining setup.program decoded ∧
+        ∀ field, setup.informationGraph.fieldVisibleTo who field →
+          control.execution.application.config.store field = pointStore setup q field := by
+  obtain ⟨⟨⟨state, trace⟩, member⟩, -⟩ := site.2
+  have info := member
+  rw [onePacket_infoOf, atTurn.decision] at info
+  cases state with
+  | none => cases info
+  | some control =>
+      simp only [ReactiveApplication.observe] at info
+      split at info
+      swap
+      · cases info
+      obtain ⟨recallEq, viewEq⟩ := Prod.mk.inj (Option.some.inj info)
+      obtain ⟨rank, ⟨residual⟩⟩ := protocol_sourceResidual (timeouts := timeouts)
+        (failureProfile setup.program) (bounds.onePacketMenu timeouts leaks) horizon scheduler
+        trace control rfl
+      have decoded := decodedPoint_eq residual
+      refine ⟨control, ⟨trace⟩, recallEq, viewEq, fun point found =>
+        atTurn.debtFree ⟨⟨some control, trace⟩, member⟩ point found, _, decoded, fun y => ?_⟩
+      have projection := projectView_observe setup timeouts leaks who control.execution rank
+        residual.checkpoint.ordered _ residual.decode (control.execution.logs who)
+      rw [recallEq, viewEq, ← atTurn.decision, ← atTurn.projected, ← y.2,
+        setup.intended_info who y.1.trace] at projection
+      cases endState : y.1.state with
+      | none => rw [endState] at projection; cases projection
+      | some q =>
+          rw [endState] at projection
+          have sameView : ProtocolState.observe who setup.program q =
+              ProtocolState.observe who setup.program _ := Option.some.inj projection
+          refine ⟨q, rfl, ProtocolState.remaining_eq_of_observe who setup.program sameView,
+            fun field visible => (decodedPoint_store decoded field).trans
+              (pointStore_eq_of_cell?_eq (visibleCellsAgree_of_observe sameView _ ?_).symm)⟩
+          exact (layout_fieldCell setup field) ▸ visible
 
-variable (view) in
-/-- **The swap between the end points of two intended histories of a site**, at
-the table of handles accepted at the native site. -/
-def siteSwap : HiddenSwap setup.informationGraph :=
-  HiddenSwap.ofPairs (betweenPairs (publicCellsAgree_of_observe (sameView_of_site xState yState))
-      (commitmentCellsSucceed_of_intended wellFormed xState yState))
-    (betweenHandlePairs setup p q view.application.publicView.accepted)
+end Replay
 
-variable (covered : BindingFieldsCovered bounds)
+section Exchange
 
-variable (view) in
-/-- The symmetry of the one-packet game given by the swap between two end points. -/
-abbrev siteSymmetry :=
+variable [DecidableEq (CellTy Player L)] {who : Player}
+  {site₁ site₂ : (onePacketInformation setup timeouts leaks bounds horizon
+    scheduler).InformationSite who}
+  {sourceSite₁ sourceSite₂ : setup.intendedModel.InformationSite who}
+  {past₁ past₂ : List (application setup timeouts leaks).PlayerEntry}
+  {view₁ view₂ : (application setup timeouts leaks).PlayerView}
+  {assessment : setup.intendedModel.BehavioralAssessment}
+  (first : OwnTurnSite setup timeouts leaks bounds horizon scheduler site₁ sourceSite₁ past₁ view₁)
+  (second : OwnTurnSite setup timeouts leaks bounds horizon scheduler site₂ sourceSite₂ past₂
+    view₂)
+  (sameKey : lateKey setup timeouts leaks who site₁.1 = lateKey setup timeouts leaks who site₂.1)
+  (carried : (ownerSwap who view₁.application view₂.application).info site₁.1 = site₂.1)
+  (wellFormed : setup.WellFormed) (mixed : assessment.IsFullyMixed)
+  (covered : BindingFieldsCovered bounds)
+
+include first second sameKey wellFormed in
+/-- **The two ends of the exchange.** A regular history of the first site
+replaying `x` and any history of the second site are the two ends of a site swap
+between the end points of `x` and of any intended history `y` of the second
+site, and `x` and `y` have one length. -/
+theorem swapEnds_of_class {x : setup.intendedModel.InformationHistory who sourceSite₁.1}
+    (history : ReplayClass setup timeouts leaks bounds horizon scheduler assessment first x)
+    (y : setup.intendedModel.InformationHistory who sourceSite₂.1) :
+    ∃ (control₁ control₂ : (application setup timeouts leaks).Control)
+      (p q : ProtocolState setup.program),
+      history.1.1.state = some control₁ ∧
+      control₁.execution.observe (application setup timeouts leaks) who = view₁ ∧
+      control₂.execution.observe (application setup timeouts leaks) who = view₂ ∧
+      intendedHistory? setup timeouts leaks bounds horizon scheduler history.1.1.trace = some x.1 ∧
+      x.1.state = some p ∧ y.1.state = some q ∧
+      x.1.trace.length = y.1.trace.length ∧
+      SwapEnds setup timeouts leaks bounds horizon scheduler who control₁ control₂ p q := by
+  obtain ⟨control₁, p, stateEq, viewEq₁, replayed, pState⟩ :=
+    first.replay_of_class wellFormed history
+  obtain ⟨control₂, trace₂, recallEq₂, viewEq₂, debtFree₂, decoded₂, decodedEq₂, seen⟩ :=
+    second.seen
+  obtain ⟨q, qState, remainingEq, secondStore⟩ := seen y
+  have decodedEq₁ : nativeDecodedState setup timeouts leaks (some control₁) = some p := by
+    rw [← pState, intendedHistory?_state (timeouts := timeouts) _ replayed, stateEq]
+  have infoEq := history.1.2
+  rw [onePacket_infoOf, stateEq, first.decision] at infoEq
+  simp only [ReactiveApplication.observe] at infoEq
+  split at infoEq
+  swap
+  · cases infoEq
+  obtain ⟨recallEq₁, -⟩ := Prod.mk.inj (Option.some.inj infoEq)
+  have ends : SwapEnds setup timeouts leaks bounds horizon scheduler who control₁ control₂ p q :=
+    { firstTrace := ⟨stateEq ▸ history.1.1.trace⟩
+      secondTrace := trace₂
+      firstDebtFree := fun point found => first.debtFree history.1 point (by
+        rw [stateEq]
+        exact found)
+      secondDebtFree := debtFree₂
+      sameKey := by
+        rw [recallEq₁, viewEq₁, recallEq₂, viewEq₂, ← first.decision, ← second.decision]
+        exact sameKey
+      firstStore := decodedPoint_store decodedEq₁
+      secondStore := secondStore }
+  refine ⟨control₁, control₂, p, q, stateEq, viewEq₁, viewEq₂, replayed, pState, qState, ?_, ends⟩
+  refine setup.intendedProtocol_length_eq_of_remaining pState qState (remainingEq ▸ ?_)
+  refine decodedPoint_remaining_eq decodedEq₁ decodedEq₂ ?_
+  have orders := congrArg (fun view : PublicView setup.informationGraph =>
+    view.observation.completionOrder) ends.publicView_eq
+  change control₁.execution.application.config.history.map EventCompletion.event =
+    control₂.execution.application.config.history.map EventCompletion.event at orders
+  have completedEq : control₁.execution.application.config.cut.completed =
+      control₂.execution.application.config.cut.completed := by
+    ext event
+    rw [← control₁.execution.application.config.history_exact,
+      ← control₂.execution.application.config.history_exact, orders]
+  generalize control₁.execution.application.config.cut = cut₁ at completedEq
+  generalize control₂.execution.application.config.cut = cut₂ at completedEq
+  cases cut₁
+  cases cut₂
+  cases completedEq
+  rfl
+
+variable {x : setup.intendedModel.InformationHistory who sourceSite₁.1}
+  {y : setup.intendedModel.InformationHistory who sourceSite₂.1}
+  {p q : ProtocolState setup.program} (pState : x.1.state = some p) (qState : y.1.state = some q)
+  (publicAgree : PublicCellsAgree setup p q)
+
+variable (view₁ view₂) in
+/-- The site swap between the end points of two intended histories. -/
+abbrev endSwap : HiddenSwap setup.informationGraph :=
+  siteSwap who view₁.application view₂.application publicAgree
+    (commitmentCellsSucceed_of_intended wellFormed pState qState)
+
+include first second covered in
+theorem endSwap_bounded : ∀ handle raw, raw ∈ bounds.values →
+    (endSwap view₁ view₂ wellFormed pState qState publicAgree).raw handle raw ∈ bounds.values := by
+  obtain ⟨control₁, ⟨trace₁⟩, -, rfl, -⟩ := first.seen
+  obtain ⟨control₂, ⟨trace₂⟩, -, rfl, -⟩ := second.seen
+  exact siteSwap_bounded (timeouts := timeouts) covered who trace₁ trace₂ _ _
+
+/-- The symmetry of the one-packet game given by the site swap between two end
+points. -/
+abbrev endSymmetry :=
   onePacketSwapSymmetry (timeouts := timeouts) bounds (initialDistribution setup) horizon scheduler
-    (siteSwap view wellFormed xState yState)
-    (initialClosed_swapAllowed (siteSwap view wellFormed xState yState))
-    (bounded_betweenHandlePairs _ _ covered)
+    (endSwap view₁ view₂ wellFormed pState qState publicAgree)
+    (initialClosed_swapAllowed (endSwap view₁ view₂ wellFormed pState qState publicAgree))
+    (endSwap_bounded first second wellFormed covered pState qState publicAgree)
     (EventGraph.ValueSwap.ofPairs_expiryFixed _)
 
-variable {event : setup.informationGraph.EventId}
-  (turn : view.application.publicView.ownTurn? who = some event)
-
-include forced ownIntended turn in
-/-- **Histories replaying `x` are guarded** by the swap toward `y`. -/
-theorem siteGuard (history : ReplayClass (timeouts := timeouts) (sequence := sequence) (n := n)
-  decision projected x) :
-    SwapGuardState setup timeouts (siteSwap view wellFormed xState yState)
-      (swapAllowed (siteSwap view wellFormed xState yState)) history.1.1.state := by
-  obtain ⟨control, point, stateEq, viewEq, replayed, pointEq⟩ :=
-    replay_of_class (timeouts := timeouts) wellFormed forced decision projected ownIntended history
-  rw [xState] at pointEq
-  cases pointEq
+include second sameKey in
+/-- **Histories replaying `x` are guarded** by the site swap toward `y`. -/
+theorem endGuard
+    (history : ReplayClass setup timeouts leaks bounds horizon scheduler assessment first x) :
+    SwapGuardState setup timeouts (endSwap view₁ view₂ wellFormed pState qState publicAgree)
+      (swapAllowed (endSwap view₁ view₂ wellFormed pState qState publicAgree))
+      history.1.1.state := by
+  obtain ⟨control₁, control₂, p', q', stateEq, viewEq₁, viewEq₂, replayed, pState', qState',
+    sameLength, ends⟩ := swapEnds_of_class first second sameKey wellFormed history y
+  cases Option.some.inj (pState.symm.trans pState')
+  cases Option.some.inj (qState.symm.trans qState')
+  obtain ⟨event, turn⟩ := first.turn
   obtain ⟨⟨⟨state, trace⟩, info⟩, member⟩ := history
-  change state = some control at stateEq
-  subst stateEq
-  refine swapGuardState_of_replay (timeouts := timeouts) wellFormed xState yState who
-    (sameView_of_site xState yState)
-    trace replayed ?_ (table := view.application.publicView.accepted)
-    (by rw [← viewEq]; rfl)
-  have ownTurn : control.execution.application.publicView.ownTurn? who = some event := by
-    rw [← viewEq] at turn
-    exact turn
-  exact readyOwn_of_ownTurn _ ownTurn
+  change state = some control₁ at stateEq
+  subst stateEq viewEq₁ viewEq₂
+  exact ends.guard wellFormed pState qState sameLength _ trace replayed
+    (readyOwn_of_ownTurn _ turn)
 
-/-- **The image of a history replaying `x` is at the site.** -/
-theorem siteImage_info
-    (history : ReplayClass (timeouts := timeouts) (sequence := sequence) (n := n) decision projected
-      x) :
+include carried in
+/-- **The image of a history replaying `x` is at the second site.** -/
+theorem endImage_info
+    (history : ReplayClass setup timeouts leaks bounds horizon scheduler assessment first x) :
     (onePacketInformation setup timeouts leaks bounds horizon scheduler).infoOf who
-      ((siteSymmetry (timeouts := timeouts) view wellFormed xState yState covered).mapHistory
-        history.1.1
-        (siteGuard (timeouts := timeouts) wellFormed forced decision projected ownIntended xState
-          yState turn
-          history)).trace = site.1 := by
-  have guarded := siteGuard (timeouts := timeouts) wellFormed forced decision projected ownIntended
-    xState yState turn
-    history
-  obtain ⟨control, point, stateEq, viewEq, replayed, pointEq⟩ :=
-    replay_of_class (timeouts := timeouts) wellFormed forced decision projected ownIntended history
-  rw [xState] at pointEq
-  cases pointEq
-  obtain ⟨⟨⟨state, trace⟩, info⟩, member⟩ := history
-  change state = some control at stateEq
-  subst stateEq
-  have owned : ∀ field handle, view.application.publicView.accepted field = some handle →
-      ∃ payload, setup.informationGraph.layout field = .binding handle.1 payload := by
-    intro field handle accepted
-    rw [← viewEq] at accepted
-    exact accepted_owner_of_trace (timeouts := timeouts) trace accepted
-  have fixes := fixes_between_of_visible (publicAgree := publicCellsAgree_of_observe
-    (sameView_of_site xState yState))
-    (succeed := commitmentCellsSucceed_of_intended wellFormed xState yState)
-    (visibleCellsAgree_of_observe (sameView_of_site xState yState)) owned
-  exact (infoOf_mapTrace_of_fixes (timeouts := timeouts) _ _ _
-    (EventGraph.ValueSwap.ofPairs_expiryFixed _) fixes ⟨some control, trace⟩ guarded
-    (info.trans decision)).trans decision.symm
+      ((endSymmetry first second wellFormed covered pState qState publicAgree).mapHistory
+        history.1.1 (endGuard first second sameKey wellFormed pState qState publicAgree
+          history)).trace = site₂.1 := by
+  have guarded := endGuard first second sameKey wellFormed pState qState publicAgree history
+  obtain ⟨control₁, control₂, p', q', stateEq, viewEq₁, viewEq₂, replayed, pState', qState',
+    sameLength, ends⟩ := swapEnds_of_class first second sameKey wellFormed history y
+  cases Option.some.inj (pState.symm.trans pState')
+  cases Option.some.inj (qState.symm.trans qState')
+  refine (infoOf_mapTrace (timeouts := timeouts) _ _ _
+    (EventGraph.ValueSwap.ofPairs_expiryFixed _) who history.1.1.trace guarded).trans ?_
+  have agree := ends.agreesOn (commitmentCellsSucceed_of_intended wellFormed pState qState)
+  refine (info_congr (timeouts := timeouts) (first := endSwap view₁ view₂ wellFormed pState qState
+    publicAgree) (second := ownerSwap who view₁.application view₂.application) ?_
+      history.1.1).trans ?_
+  · subst viewEq₁ viewEq₂
+    exact agree
+  · exact (congrArg _ history.1.2).trans carried
 
 include mixed in
 /-- **The image of a history replaying `x` is regular and replays `y`.** -/
-theorem siteImage_class
-    (history : ReplayClass (timeouts := timeouts) (sequence := sequence) (n := n) decision projected
-      x) :
-    RegularTrace setup timeouts leaks bounds horizon scheduler (sequence n) who
-        ((siteSymmetry (timeouts := timeouts) view wellFormed xState yState covered).mapHistory
-          history.1.1
-          (siteGuard (timeouts := timeouts) wellFormed forced decision projected ownIntended xState
-            yState turn
+theorem endImage_class
+    (history : ReplayClass setup timeouts leaks bounds horizon scheduler assessment first x) :
+    RegularTrace setup timeouts leaks bounds horizon scheduler assessment who
+        ((endSymmetry first second wellFormed covered pState qState publicAgree).mapHistory
+          history.1.1 (endGuard first second sameKey wellFormed pState qState publicAgree
             history)).trace ∧
-      replayProjection setup timeouts leaks bounds horizon scheduler sourceSite site decision
-        projected
-        ⟨_, siteImage_info (timeouts := timeouts) wellFormed forced decision projected ownIntended
-          xState yState
-          covered turn history⟩ = y := by
-  have guarded := siteGuard (timeouts := timeouts) wellFormed forced decision projected ownIntended
-    xState yState turn
-    history
-  have info := siteImage_info (timeouts := timeouts) wellFormed forced decision projected
-    ownIntended xState yState
-    covered turn history
-  obtain ⟨control, point, stateEq, viewEq, replayed, pointEq⟩ :=
-    replay_of_class (timeouts := timeouts) wellFormed forced decision projected ownIntended history
-  rw [xState] at pointEq
-  cases pointEq
-  have sameView := sameView_of_site xState yState
-  have sameLength := setup.intendedProtocol_length_eq_of_observe xState yState who sameView
+      replayProjection setup timeouts leaks bounds horizon scheduler sourceSite₂ site₂
+        second.decision second.projected
+        ⟨_, endImage_info first second sameKey carried wellFormed covered pState qState publicAgree
+          history⟩ = y := by
+  have guarded := endGuard first second sameKey wellFormed pState qState publicAgree history
+  have info := endImage_info first second sameKey carried wellFormed covered pState qState
+    publicAgree history
+  obtain ⟨control₁, control₂, p', q', stateEq, viewEq₁, viewEq₂, replayed, pState', qState',
+    sameLength, ends⟩ := swapEnds_of_class first second sameKey wellFormed history y
+  obtain ⟨event, turn⟩ := first.turn
   obtain ⟨⟨⟨state, trace⟩, member⟩, _⟩ := history
-  change state = some control at stateEq
+  change state = some control₁ at stateEq
   subst stateEq
-  have ownTurn : (control.execution.observe (application setup timeouts leaks)
+  have ownTurn : (control₁.execution.observe (application setup timeouts leaks)
       who).application.publicView.ownTurn? who = some event := by
-    rw [viewEq]
+    rw [viewEq₁]
     exact turn
-  refine ⟨regularTrace_mapTrace (timeouts := timeouts) wellFormed xState yState sameLength _
-    (initialClosed_swapAllowed (siteSwap view wellFormed xState yState))
-    (bounded_betweenHandlePairs _ _ covered) mixed who trace guarded replayed ownTurn, ?_⟩
+  refine ⟨regularTrace_mapTrace (timeouts := timeouts) wellFormed pState qState sameLength _
+    (initialClosed_swapAllowed (endSwap view₁ view₂ wellFormed pState qState publicAgree))
+    (endSwap_bounded first second wellFormed covered pState qState publicAgree) mixed who trace
+    guarded replayed ownTurn, ?_⟩
   apply Subtype.ext
-  exact replayProjection_eq (timeouts := timeouts) decision projected _
-    (intendedHistory?_mapTrace_full (timeouts := timeouts) wellFormed xState yState sameLength _
-      (initialClosed_swapAllowed (siteSwap view wellFormed xState yState))
-      (bounded_betweenHandlePairs _ _ covered) trace guarded replayed)
+  exact replayProjection_eq (timeouts := timeouts) second.decision second.projected _
+    (intendedHistory?_mapTrace_full (timeouts := timeouts) wellFormed pState qState sameLength _
+      (initialClosed_swapAllowed (endSwap view₁ view₂ wellFormed pState qState publicAgree))
+      (endSwap_bounded first second wellFormed covered pState qState publicAgree) trace guarded
+      replayed)
 
-include mixed in
 /-- **The map of the histories replaying `x` to those replaying `y`.** -/
-def siteMap (history : ReplayClass (timeouts := timeouts) (sequence := sequence) (n := n) decision
-  projected x) :
-    ReplayClass (timeouts := timeouts) (sequence := sequence) (n := n) decision projected y :=
-  ⟨⟨_, siteImage_info (timeouts := timeouts) wellFormed forced decision projected ownIntended xState
-    yState covered
-      turn history⟩,
-    siteImage_class (timeouts := timeouts) wellFormed forced decision projected ownIntended mixed
-        xState yState covered
-      turn history⟩
+def siteMap (history : ReplayClass setup timeouts leaks bounds horizon scheduler assessment first
+    x) : ReplayClass setup timeouts leaks bounds horizon scheduler assessment second y :=
+  ⟨⟨_, endImage_info first second sameKey carried wellFormed covered pState qState publicAgree
+      history⟩,
+    endImage_class first second sameKey carried wellFormed mixed covered pState qState publicAgree
+      history⟩
 
+omit [DecidableEq (CellTy Player L)] in
+/-- The owner swap in the other order carries the second information state back. -/
+private theorem carried_symm
+    (carried : (ownerSwap who view₁.application view₂.application).info site₁.1 = site₂.1) :
+    (ownerSwap who view₂.application view₁.application).info site₂.1 = site₁.1 := by
+  rw [ownerSwap_comm, ← carried]
+  exact HiddenSwap.info_involutive _ _
 
-include forced ownIntended mixed turn in
-/-- **The swap between two end points exchanges their replay classes.** -/
+/-- **The site swap in the other order maps the histories back.** -/
 theorem siteMap_siteMap
-    (history : ReplayClass (timeouts := timeouts) (sequence := sequence) (n := n) decision projected
-      x) :
-    siteMap (timeouts := timeouts) wellFormed forced decision projected ownIntended mixed yState
-      xState covered turn
-      (siteMap (timeouts := timeouts) wellFormed forced decision projected ownIntended mixed xState
-        yState covered turn
-        history) = history := by
+    (carriedBack : (ownerSwap who view₂.application view₁.application).info site₂.1 = site₁.1)
+    (publicAgree' : PublicCellsAgree setup q p)
+    (history : ReplayClass setup timeouts leaks bounds horizon scheduler assessment first x) :
+    siteMap second first sameKey.symm carriedBack wellFormed mixed covered qState pState
+      publicAgree' (siteMap first second sameKey carried wellFormed mixed covered pState qState
+        publicAgree history) = history := by
+  have accepted : view₁.application.publicView.accepted =
+      view₂.application.publicView.accepted := by
+    have key := sameKey
+    rw [first.decision, second.decision] at key
+    simp only [lateKey, Option.some.injEq, LateKey.mk.injEq] at key
+    obtain ⟨-, currentEq, -, -⟩ := key
+    simp only [operationalView, Prod.mk.injEq] at currentEq
+    exact congrArg PublicView.accepted currentEq.1
   apply Subtype.ext
   apply Subtype.ext
-  exact mapHistory_mapHistory_of_swap_eq (timeouts := timeouts)
-    (hiddenSwap_between_comm view.application.publicView.accepted) _ _
+  exact mapHistory_mapHistory_of_swap_eq (timeouts := timeouts) (siteSwap_comm who accepted) _ _
     (EventGraph.ValueSwap.ofPairs_expiryFixed _) _ _
     (EventGraph.ValueSwap.ofPairs_expiryFixed _) history.1.1 _ _
 
+end Exchange
+
+section Sums
+
+variable {who : Player}
+  {site₁ site₂ : (onePacketInformation setup timeouts leaks bounds horizon
+    scheduler).InformationSite who}
+  {sourceSite₁ sourceSite₂ : setup.intendedModel.InformationSite who}
+  {past₁ past₂ : List (application setup timeouts leaks).PlayerEntry}
+  {view₁ view₂ : (application setup timeouts leaks).PlayerView}
+  {assessment : setup.intendedModel.BehavioralAssessment}
 
 open Classical in
-omit [DecidableEq (CellTy Player L)] in
-include wellFormed forced ownIntended mixed xState yState covered turn in
-/-- **Two end points have the same fiber.** The regular histories of the site
-replaying `x` and those replaying `y` have the same total operational weight. -/
-theorem fiber_sum_eq_of_points
-    {profiles : ℕ → ∀ player,
-      (onePacketInformation setup timeouts leaks bounds horizon scheduler).BehavioralPolicy player}
-    {steps : OperationalSteps setup timeouts leaks bounds horizon scheduler sequence profiles who}
-    [Fintype ((onePacketInformation setup timeouts leaks bounds horizon
-      scheduler).InformationHistory who
-      site.1)]
-    [DecidableEq (setup.intendedModel.InformationHistory who sourceSite.1)] :
-    ∑ history with RegularTrace setup timeouts leaks bounds horizon scheduler (sequence n) who
-        history.1.trace ∧
-        replayProjection setup timeouts leaks bounds horizon scheduler sourceSite site decision
-          projected
-          history = x,
-      operationalWeight setup timeouts leaks who (steps.mass n)
-        (operationalRecord setup timeouts leaks bounds horizon scheduler history.1.trace) =
-    ∑ history with RegularTrace setup timeouts leaks bounds horizon scheduler (sequence n) who
-        history.1.trace ∧
-        replayProjection setup timeouts leaks bounds horizon scheduler sourceSite site decision
-          projected
-          history = y,
-      operationalWeight setup timeouts leaks who (steps.mass n)
-        (operationalRecord setup timeouts leaks bounds horizon scheduler history.1.trace) := by
-  classical
-  exact fiber_sum_eq_of_swap (timeouts := timeouts) (steps := steps) _ x y
-    { toFun := siteMap (timeouts := timeouts) wellFormed forced decision projected ownIntended mixed
-        xState yState
-        covered turn
-      invFun := siteMap (timeouts := timeouts) wellFormed forced decision projected ownIntended
-        mixed yState xState
-        covered turn
-      left_inv := siteMap_siteMap (timeouts := timeouts) wellFormed forced decision projected
-        ownIntended mixed xState
-        yState covered turn
-      right_inv := siteMap_siteMap (timeouts := timeouts) wellFormed forced decision projected
-        ownIntended mixed yState
-        xState covered turn }
-    (fun history => operationalRecord_mapTrace (timeouts := timeouts) _ _ _
-      (EventGraph.ValueSwap.ofPairs_expiryFixed _) history.1.1.trace _)
-
-end Points
-
-omit [DecidableEq (CellTy Player L)] in
-include wellFormed forced ownIntended in
-/-- Once some regular history of the site replays an intended history, every
-intended history of the intended site has an end point. -/
-theorem pointed_of_class {x : setup.intendedModel.InformationHistory who sourceSite.1}
-    (history : ReplayClass (timeouts := timeouts) (sequence := sequence) (n := n) decision projected
-      x)
-    (other : setup.intendedModel.InformationHistory who sourceSite.1) :
-    ∃ point, other.1.state = some point := by
-  obtain ⟨_, point, _, _, _, pointEq⟩ :=
-    replay_of_class (timeouts := timeouts) wellFormed forced decision projected ownIntended history
-  have seen := ((setup.intended_info who x.1.trace).symm.trans x.2).trans
-    ((setup.intended_info who other.1.trace).symm.trans other.2).symm
-  rw [pointEq] at seen
-  cases otherState : other.1.state with
-  | none =>
-      rw [otherState] at seen
-      cases seen
-  | some found => exact ⟨found, rfl⟩
-
-variable {event : setup.informationGraph.EventId}
-  (turn : view.application.publicView.ownTurn? who = some event)
-
-open Classical in
-omit [DecidableEq (CellTy Player L)] in
-include wellFormed forced ownIntended mixed turn in
-/-- **Common fibers from the swap between two points.** At an own-turn forced
-decision site whose regular histories replay intended histories, if the message
-bounds cover every binding field, then the regular histories replaying any two
-intended histories of the site have the same total operational weight. -/
-theorem fiber_sum_eq_between
-    {profiles : ℕ → ∀ player,
-      (onePacketInformation setup timeouts leaks bounds horizon scheduler).BehavioralPolicy player}
-    {steps : OperationalSteps setup timeouts leaks bounds horizon scheduler sequence profiles who}
-    [Fintype ((onePacketInformation setup timeouts leaks bounds horizon
-      scheduler).InformationHistory who
-      site.1)]
-    [DecidableEq (setup.intendedModel.InformationHistory who sourceSite.1)]
+private theorem fiber_sum_eq_of_member
+    (first : OwnTurnSite setup timeouts leaks bounds horizon scheduler site₁ sourceSite₁ past₁
+      view₁)
+    (second : OwnTurnSite setup timeouts leaks bounds horizon scheduler site₂ sourceSite₂ past₂
+      view₂)
+    (sameKey : lateKey setup timeouts leaks who site₁.1 = lateKey setup timeouts leaks who site₂.1)
+    (carried : (ownerSwap who view₁.application view₂.application).info site₁.1 = site₂.1)
+    (wellFormed : setup.WellFormed) (mixed : assessment.IsFullyMixed)
     (covered : BindingFieldsCovered bounds)
-    (x y : setup.intendedModel.InformationHistory who sourceSite.1) :
-    ∑ history with RegularTrace setup timeouts leaks bounds horizon scheduler (sequence n) who
+    [Fintype ((onePacketInformation setup timeouts leaks bounds horizon
+      scheduler).InformationHistory who site₁.1)]
+    [Fintype ((onePacketInformation setup timeouts leaks bounds horizon
+      scheduler).InformationHistory who site₂.1)]
+    (weight : List (Option (OperationalState setup timeouts leaks)) → ℝ)
+    (x : setup.intendedModel.InformationHistory who sourceSite₁.1)
+    (y : setup.intendedModel.InformationHistory who sourceSite₂.1)
+    (member : ReplayClass setup timeouts leaks bounds horizon scheduler assessment first x) :
+    ∑ history with RegularTrace setup timeouts leaks bounds horizon scheduler assessment who
         history.1.trace ∧
-        replayProjection setup timeouts leaks bounds horizon scheduler sourceSite site decision
-          projected
-          history = x,
-      operationalWeight setup timeouts leaks who (steps.mass n)
-        (operationalRecord setup timeouts leaks bounds horizon scheduler history.1.trace) =
-    ∑ history with RegularTrace setup timeouts leaks bounds horizon scheduler (sequence n) who
+        replayProjection setup timeouts leaks bounds horizon scheduler sourceSite₁ site₁
+          first.decision first.projected history = x,
+      weight (operationalRecord setup timeouts leaks bounds horizon scheduler history.1.trace) =
+    ∑ history with RegularTrace setup timeouts leaks bounds horizon scheduler assessment who
         history.1.trace ∧
-        replayProjection setup timeouts leaks bounds horizon scheduler sourceSite site decision
-          projected
-          history = y,
-      operationalWeight setup timeouts leaks who (steps.mass n)
-        (operationalRecord setup timeouts leaks bounds horizon scheduler history.1.trace) := by
-  have between : ∀ (first second : setup.intendedModel.InformationHistory who sourceSite.1),
-      Nonempty (ReplayClass (timeouts := timeouts) (sequence := sequence) (n := n) decision
-        projected first) →
-      ∑ history with RegularTrace setup timeouts leaks bounds horizon scheduler (sequence n) who
-          history.1.trace ∧
-          replayProjection setup timeouts leaks bounds horizon scheduler sourceSite site decision
-            projected history = first,
-        operationalWeight setup timeouts leaks who (steps.mass n)
-          (operationalRecord setup timeouts leaks bounds horizon scheduler history.1.trace) =
-      ∑ history with RegularTrace setup timeouts leaks bounds horizon scheduler (sequence n) who
-          history.1.trace ∧
-          replayProjection setup timeouts leaks bounds horizon scheduler sourceSite site decision
-            projected history = second,
-        operationalWeight setup timeouts leaks who (steps.mass n)
-          (operationalRecord setup timeouts leaks bounds horizon scheduler history.1.trace) := by
-    classical
-    rintro first second ⟨member⟩
-    obtain ⟨p, firstState⟩ :=
-      pointed_of_class (timeouts := timeouts) wellFormed forced decision projected ownIntended
-        member first
-    obtain ⟨q, secondState⟩ :=
-      pointed_of_class (timeouts := timeouts) wellFormed forced decision projected ownIntended
-        member second
-    exact fiber_sum_eq_of_points (timeouts := timeouts) wellFormed forced decision projected
-      ownIntended mixed
-      firstState secondState covered turn
-  by_cases firstMember : Nonempty (ReplayClass (timeouts := timeouts) (sequence := sequence) (n :=
-    n) decision
-      projected x)
-  · exact between x y firstMember
-  by_cases secondMember : Nonempty (ReplayClass (timeouts := timeouts) (sequence := sequence) (n :=
-    n) decision
-      projected y)
-  · exact (between y x secondMember).symm
+        replayProjection setup timeouts leaks bounds horizon scheduler sourceSite₂ site₂
+          second.decision second.projected history = y,
+      weight (operationalRecord setup timeouts leaks bounds horizon scheduler
+        history.1.trace) := by
+  obtain ⟨_, _, p, q, -, -, -, -, pState, qState, -, ends⟩ :=
+    swapEnds_of_class first second sameKey wellFormed member y
+  have carriedBack := carried_symm carried
+  have back : PublicCellsAgree setup q p := fun field isPublic left right leftFound rightFound =>
+    (ends.publicAgree field isPublic right left rightFound leftFound).symm
+  rw [← Finset.sum_subtype_eq_sum_filter, ← Finset.sum_subtype_eq_sum_filter,
+    Finset.subtype_univ, Finset.subtype_univ]
+  exact Fintype.sum_equiv
+    { toFun := siteMap first second sameKey carried wellFormed mixed covered pState qState
+        ends.publicAgree
+      invFun := siteMap second first sameKey.symm carriedBack wellFormed mixed covered qState
+        pState back
+      left_inv := siteMap_siteMap first second sameKey carried wellFormed mixed covered pState
+        qState ends.publicAgree carriedBack back
+      right_inv := siteMap_siteMap second first sameKey.symm carriedBack wellFormed mixed covered
+        qState pState back carried ends.publicAgree } _ _
+    (fun history => congrArg weight
+      (operationalRecord_mapTrace (timeouts := timeouts) _ _ _
+        (EventGraph.ValueSwap.ofPairs_expiryFixed _) history.1.1.trace _).symm)
+
+open Classical in
+/-- **Record functions have common fibers across two sites.** At two debt-free
+forced turns with one late-delivery key, the first carried to the second by the
+owner swap, every function of the operational record has the same sum over the
+regular histories replaying any intended history of the first projected site and
+over those replaying any intended history of the second. -/
+theorem fiber_sum_eq_between
+    (first : OwnTurnSite setup timeouts leaks bounds horizon scheduler site₁ sourceSite₁ past₁
+      view₁)
+    (second : OwnTurnSite setup timeouts leaks bounds horizon scheduler site₂ sourceSite₂ past₂
+      view₂)
+    (sameKey : lateKey setup timeouts leaks who site₁.1 = lateKey setup timeouts leaks who site₂.1)
+    (carried : (ownerSwap who view₁.application view₂.application).info site₁.1 = site₂.1)
+    (wellFormed : setup.WellFormed) (mixed : assessment.IsFullyMixed)
+    (covered : BindingFieldsCovered bounds)
+    [Fintype ((onePacketInformation setup timeouts leaks bounds horizon
+      scheduler).InformationHistory who site₁.1)]
+    [Fintype ((onePacketInformation setup timeouts leaks bounds horizon
+      scheduler).InformationHistory who site₂.1)]
+    (weight : List (Option (OperationalState setup timeouts leaks)) → ℝ)
+    (x : setup.intendedModel.InformationHistory who sourceSite₁.1)
+    (y : setup.intendedModel.InformationHistory who sourceSite₂.1) :
+    ∑ history with RegularTrace setup timeouts leaks bounds horizon scheduler assessment who
+        history.1.trace ∧
+        replayProjection setup timeouts leaks bounds horizon scheduler sourceSite₁ site₁
+          first.decision first.projected history = x,
+      weight (operationalRecord setup timeouts leaks bounds horizon scheduler history.1.trace) =
+    ∑ history with RegularTrace setup timeouts leaks bounds horizon scheduler assessment who
+        history.1.trace ∧
+        replayProjection setup timeouts leaks bounds horizon scheduler sourceSite₂ site₂
+          second.decision second.projected history = y,
+      weight (operationalRecord setup timeouts leaks bounds horizon scheduler
+        history.1.trace) := by
+  by_cases firstMember : Nonempty (ReplayClass setup timeouts leaks bounds horizon scheduler
+      assessment first x)
+  · exact fiber_sum_eq_of_member first second sameKey carried wellFormed mixed covered weight x y
+      firstMember.some
+  by_cases secondMember : Nonempty (ReplayClass setup timeouts leaks bounds horizon scheduler
+      assessment second y)
+  · exact (fiber_sum_eq_of_member second first sameKey.symm
+      (carried_symm carried) wellFormed mixed covered weight
+      y x secondMember.some).symm
   rw [Finset.sum_eq_zero fun history member =>
       absurd ⟨⟨history, (Finset.mem_filter.mp member).2⟩⟩ firstMember,
     Finset.sum_eq_zero fun history member =>
       absurd ⟨⟨history, (Finset.mem_filter.mp member).2⟩⟩ secondMember]
 
-end Site
+omit [Fintype Player] in
+/-- The owner swap between one view and itself moves nothing. -/
+theorem ownerSwap_info_self (view : PlayerView setup.informationGraph)
+    (info : (application setup timeouts leaks).Info) :
+    (ownerSwap who view view).info info = info := by
+  have pairNone : ∀ field, (ownerPairs who view view).pair field = none := by
+    intro field
+    change ownerValuePair who view view field = none
+    unfold ownerValuePair
+    split_ifs
+    · cases view.observation.store field with
+      | none => rfl
+      | some value => simp
+    · rfl
+  apply HiddenSwap.info_eq_self
+  · intro field
+    change EventGraph.pairSwap ((ownerPairs who view view).pair field) = id
+    rw [pairNone]
+    rfl
+  · intro event
+    change (ownerPairs who view view).action event = id
+    unfold EventGraph.SwapPairs.action
+    cases nodeView setup.informationGraph event with
+    | resolve | sample => rfl
+    | bind =>
+        rw [pairNone]
+        funext original
+        simp [EventGraph.pairSwap]
+  · rintro ⟨owner, slot⟩
+    change EventGraph.pairSwap (ownerHandlePairs who view view (owner, slot)) = id
+    by_cases owned : owner = who
+    · subst owned
+      rw [ownerHandlePairs_of_candidates_eq _ _ _ rfl]
+      rfl
+    · unfold ownerHandlePairs
+      simp only [owned, ↓reduceIte]
+      rfl
 
+open Classical in
+/-- **Record functions have common fibers at one site.** At a debt-free forced
+turn, every function of the operational record has the same sum over the regular
+histories replaying any two intended histories of the projected site. -/
+theorem OwnTurnSite.fiber_sum_eq
+    (atTurn : OwnTurnSite setup timeouts leaks bounds horizon scheduler site₁ sourceSite₁ past₁
+      view₁) (wellFormed : setup.WellFormed) (mixed : assessment.IsFullyMixed)
+    (covered : BindingFieldsCovered bounds)
+    [Fintype ((onePacketInformation setup timeouts leaks bounds horizon
+      scheduler).InformationHistory who site₁.1)]
+    [DecidableEq (setup.intendedModel.InformationHistory who sourceSite₁.1)]
+    (weight : List (Option (OperationalState setup timeouts leaks)) → ℝ)
+    (x y : setup.intendedModel.InformationHistory who sourceSite₁.1) :
+    ∑ history with RegularTrace setup timeouts leaks bounds horizon scheduler assessment who
+        history.1.trace ∧
+        replayProjection setup timeouts leaks bounds horizon scheduler sourceSite₁ site₁
+          atTurn.decision atTurn.projected history = x,
+      weight (operationalRecord setup timeouts leaks bounds horizon scheduler history.1.trace) =
+    ∑ history with RegularTrace setup timeouts leaks bounds horizon scheduler assessment who
+        history.1.trace ∧
+        replayProjection setup timeouts leaks bounds horizon scheduler sourceSite₁ site₁
+          atTurn.decision atTurn.projected history = y,
+      weight (operationalRecord setup timeouts leaks bounds horizon scheduler
+        history.1.trace) := by
+  convert fiber_sum_eq_between atTurn atTurn rfl (ownerSwap_info_self _ _) wellFormed mixed covered
+    weight x y
+
+end Sums
 
 end Vegas

@@ -1575,7 +1575,6 @@ theorem Vegas.Paper.intended_onePacket_preservation
     [Finite setup.intendedProtocol.History]
     [(app).FiniteNature Initial scheduler]
     (wellFormed : setup.WellFormed)
-    (prior : SequentialPriorCondition setup timeouts leaks bounds horizon scheduler)
     {delay bound : setup.informationGraph.EventId → Nat}
     (contract : AsyncContract timeouts leaks Initial horizon scheduler delay bound)
     (timely : AsyncTimely timeouts delay bound)
@@ -1601,7 +1600,7 @@ theorem Vegas.Paper.intended_onePacket_preservation
           (intendedReadoutExclusion setup parameter utility excludedPayoff) := by
   obtain ⟨native, fidelity, rational, clean, law⟩ :=
     intended_onePacket_sequentialEquilibrium_preserved parameter utility excludedPayoff
-      wellFormed prior contract.opportunity contract.inclusion contract.completes timely below
+      wellFormed contract.opportunity contract.inclusion contract.completes timely below
       intended equilibrium values inputs slots
   exact ⟨native, fidelity, (native.isSequentialEquilibrium_iff_truncated_of_bounded _ _
     ((permittedMenu).bounded Initial horizon scheduler).wellFoundedHistories
@@ -2580,8 +2579,8 @@ local notation "auctionInitial" => Vegas.Examples.BoundedAuctionService.initialD
 local notation "auctionPlayer" => Vegas.Examples.CommitRevealAuction.Player
 
 /-- For every joint valuation prior, including priors with missing type pairs,
-a timely single-opportunity service realizes the truthful auction's exact joint law. -/
-theorem Vegas.Paper.privateValueAuction_single_opportunity (prior : PMF (auctionPlayer → Bid))
+every timely service realizes the truthful auction's exact joint law. -/
+theorem Vegas.Paper.privateValueAuction_every_prior (prior : PMF (auctionPlayer → Bid))
     (rt : EventTimeouts graph)
     (steps : Nat) (builder : ((reactiveApplication rt) leaks).Scheduler)
     (finiteNature :
@@ -2590,21 +2589,19 @@ theorem Vegas.Paper.privateValueAuction_single_opportunity (prior : PMF (auction
     (delay bound : graph.EventId → Nat)
     (service :
       AsyncContract rt leaks (Vegas.initialDistribution (setup prior)) steps builder delay bound)
-    (timely : AsyncTimely rt delay bound)
-    (once : SingleSubmissionOpportunity (setup prior) rt leaks bounds steps builder) :
+    (timely : AsyncTimely rt delay bound) :
     let spec := fundedSpecification prior rt steps builder finiteNature delay bound service timely
-      (.singleOpportunity (by decide) once)
     ∃ compiled : ClientCompilation spec (truthfulAssessment prior),
       (((bounds.rawMenu rt leaks).run (Vegas.initialDistribution (setup prior)) steps builder
         compiled.assessment.strategy).bind (fun final => spec.game.observation final.state)) =
           prior.map (fun types => (some (finalConfig types (types .alice) (types .bob)),
             surplus types (types .alice) (types .bob))) :=
-  truthful_single_opportunity prior rt steps builder finiteNature delay bound service timely once
+  truthful_every_prior prior rt steps builder finiteNature delay bound service timely
 
-/-- info: 'Vegas.Paper.privateValueAuction_single_opportunity' depends on axioms:
+/-- info: 'Vegas.Paper.privateValueAuction_every_prior' depends on axioms:
 [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
-#print axioms Vegas.Paper.privateValueAuction_single_opportunity
+#print axioms Vegas.Paper.privateValueAuction_every_prior
 
 /-- The uniform-prior auction has a native sequential equilibrium implemented by
 physical clients that preserve the truthful configuration and settled payoff law
@@ -2751,17 +2748,6 @@ theorem Vegas.Paper.correlatedBits_repeated_turn :
 [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms Vegas.Paper.correlatedBits_repeated_turn
-
-/-- The correlated-bit ledger satisfies neither prior alternative of the
-fixed-exit-utility theorem. -/
-theorem Vegas.Paper.correlatedBits_outside_prior_condition :
-    ¬ SequentialPriorCondition setup cbTimeouts leaks bounds horizon scheduler :=
-  not_sequentialPriorCondition
-
-/-- info: 'Vegas.Paper.correlatedBits_outside_prior_condition' depends on axioms:
-[propext, Classical.choice, Quot.sound] -/
-#guard_msgs (whitespace := lax) in
-#print axioms Vegas.Paper.correlatedBits_outside_prior_condition
 
 end CorrelatedBits
 

@@ -2,6 +2,7 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
+public import GameTheory.Analysis.Protocol.Sequential
 public import Vegas.Game.ConditionedLedgerFiber
 public import Vegas.Game.ConditionedLedgerReach
 

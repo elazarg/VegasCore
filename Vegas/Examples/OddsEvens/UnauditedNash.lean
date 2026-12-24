@@ -68,7 +68,7 @@ theorem fair_unaudited_physical_nash :
   let := specification.finiteNature
   obtain ⟨target, fidelity, _, _, law⟩ :=
     intended_onePacket_sequentialEquilibrium_preserved (timeouts := rt) (fun _ => ()) sourceUtility
-      (fun _ => 0) wellFormed specification.prior contract.opportunity contract.inclusion
+      (fun _ => 0) wellFormed contract.opportunity contract.inclusion
       contract.completes specification.timely specification.exitBelow uniformAssessment
       uniformAssessment_equilibrium outputValues inputValues candidateCapacity
   have histories := fidelity.firstTurn_run specification horizon (2 * horizon + 1)

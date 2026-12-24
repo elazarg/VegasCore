@@ -45,7 +45,7 @@ theorem fair_unaudited_onePacket_equilibrium :
   let := specification.finiteNature
   obtain ⟨target, _, sequential, _, law⟩ :=
     intended_onePacket_sequentialEquilibrium_preserved (timeouts := rt)
-      (fun _ => ()) OddsEvens.sourceUtility (fun _ => 0) OddsEvens.wellFormed specification.prior
+      (fun _ => ()) OddsEvens.sourceUtility (fun _ => 0) OddsEvens.wellFormed
       contract.opportunity contract.inclusion contract.completes specification.timely
       specification.exitBelow OddsEvens.uniformAssessment OddsEvens.uniformAssessment_equilibrium
       OddsEvens.outputValues OddsEvens.inputValues OddsEvens.candidateCapacity

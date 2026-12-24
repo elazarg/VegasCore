@@ -7,15 +7,11 @@ public import Vegas.Game.OnePacket.Beliefs.SwapFibers
 
 @[expose] public section
 
-/-! # The swap between two points of an information site
+/-! # The site swap in either order
 
-Fix two intended points `p` and `q` one player `who` observes alike and a table
-of accepted handles. The swap between `p` and `q` at the table does not depend on
-the order of the points (`Vegas.hiddenSwap_between_comm`). When every accepted
-handle belongs to the owner of its field, the swap fixes `who`
-(`Vegas.fixes_between_of_visible`): `who` sees every field and every commitment of its own,
-and these agree at the two points. At a state where `who` has a turn, every ready
-reveal belongs to `who` (`Vegas.readyOwn_of_ownTurn`).
+The site swap does not depend on the order of its two ends when both views show
+one table of accepted handles (`Vegas.siteSwap_comm`). At a state where `who` has
+a turn, every ready reveal belongs to `who` (`Vegas.readyOwn_of_ownTurn`).
 -/
 
 noncomputable section
@@ -66,23 +62,29 @@ theorem pairSwap_commitmentRawPair_comm (cell : VarId × CellTy Player L) :
         simp only [same, other, ↓reduceIte]
         exact EventGraph.pairSwap_comm _ _
 
-/-- **The swap between two points does not depend on their order.** -/
-theorem hiddenSwap_between_comm {publicAgree : PublicCellsAgree setup p q}
+/-- **The site swap does not depend on the order of its ends** when both views
+show one table of accepted handles. -/
+theorem siteSwap_comm {publicAgree : PublicCellsAgree setup p q}
     {succeed : CommitmentCellsSucceed setup p q} {publicAgree' : PublicCellsAgree setup q p}
-    {succeed' : CommitmentCellsSucceed setup q p} (table : AcceptedHandles setup.informationGraph) :
-    HiddenSwap.ofPairs (betweenPairs publicAgree' succeed') (betweenHandlePairs setup q p table) =
-      HiddenSwap.ofPairs (betweenPairs publicAgree succeed)
-        (betweenHandlePairs setup p q table) := by
+    {succeed' : CommitmentCellsSucceed setup q p} (who : Player)
+    {first second : PlayerView setup.informationGraph}
+    (accepted : first.publicView.accepted = second.publicView.accepted) :
+    siteSwap who second first publicAgree' succeed' =
+      siteSwap who first second publicAgree succeed := by
   have values := valueSwap_betweenPairs_comm (publicAgree := publicAgree') (succeed := succeed')
     (publicAgree' := publicAgree) (succeed' := succeed)
-  have raws : (fun handle => EventGraph.pairSwap (betweenHandlePairs setup q p table handle)) =
-      (fun handle => EventGraph.pairSwap (betweenHandlePairs setup p q table handle)) := by
+  have raws : (fun handle => EventGraph.pairSwap (siteHandlePairs who second first q p handle)) =
+      (fun handle => EventGraph.pairSwap (siteHandlePairs who first second p q handle)) := by
     funext handle
-    unfold betweenHandlePairs
+    unfold siteHandlePairs
     split_ifs
-    · exact pairSwap_commitmentRawPair_comm _
-    · rfl
-  unfold HiddenSwap.ofPairs
+    · exact pairSwap_ownerHandlePairs_comm who first second handle
+    · rw [← accepted]
+      unfold betweenHandlePairs
+      split_ifs
+      · exact pairSwap_commitmentRawPair_comm _
+      · rfl
+  unfold siteSwap HiddenSwap.ofPairs
   congr 1
 
 end Vegas

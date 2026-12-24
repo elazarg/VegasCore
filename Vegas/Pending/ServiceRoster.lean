@@ -163,10 +163,6 @@ theorem ownerRoster_opportunities (graph : EventGraph Player L) :
   intro event owner owned
   simp [ownerRoster, owned]
 
-theorem ownerRoster_length_le_one (graph : EventGraph Player L) (event : graph.EventId) :
-    (ownerRoster graph event).length ≤ 1 := by
-  cases owned : graph.sequentialize.actor? event <;> simp [ownerRoster, owned]
-
 /-- Every binding owner has an activation at its binding event. This is the
 part of `ActorOpportunities` that service conformance and repair use. -/
 def BindingOpportunities (graph : EventGraph Player L)

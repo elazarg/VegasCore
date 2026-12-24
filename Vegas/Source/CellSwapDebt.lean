@@ -286,42 +286,6 @@ def SameShape : {Γ : SourceCtx Player L} → {O : Finset VarId} →
       | .inr first, .inr second => SameShape next first second
       | _, _ => False
 
-/-- Points one player observes alike are at the same position. -/
-theorem sameShape_of_observe_eq (who : Player) : {Γ : SourceCtx Player L} → {O : Finset VarId} →
-    (program : SourceProgram Player L Γ O) → (left right : ProtocolState program) →
-    observe who program left = observe who program right → SameShape program left right
-  | _, _, .ret _, _, _, _ => trivial
-  | _, _, .sample _ _ _ next, left, right, same => by
-      cases left with
-      | inl _ =>
-          cases right with
-          | inl _ => trivial
-          | inr _ => cases same
-      | inr first =>
-          cases right with
-          | inl _ => cases same
-          | inr second => exact sameShape_of_observe_eq who next first second (Sum.inr.inj same)
-  | _, _, .commit _ _ _ _ next, left, right, same => by
-      cases left with
-      | inl _ =>
-          cases right with
-          | inl _ => trivial
-          | inr _ => cases same
-      | inr first =>
-          cases right with
-          | inl _ => cases same
-          | inr second => exact sameShape_of_observe_eq who next first second (Sum.inr.inj same)
-  | _, _, .reveal _ _ _ _ _ _ next, left, right, same => by
-      cases left with
-      | inl _ =>
-          cases right with
-          | inl _ => trivial
-          | inr _ => cases same
-      | inr first =>
-          cases right with
-          | inl _ => cases same
-          | inr second => exact sameShape_of_observe_eq who next first second (Sum.inr.inj same)
-
 section Swap
 
 variable [DecidableEq (CellTy Player L)]
