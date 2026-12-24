@@ -434,8 +434,12 @@ with perfect recall, [Play](../Vegas/Game/RecordGame/Play.lean) and
 beliefs to recursions on the tree, and
 [Equilibrium](../Vegas/Game/RecordGame/Equilibrium.lean) characterizes sequential
 equilibria by limits of tables. The
-[late-turn theorem](../Vegas/Game/RecordGame/LateTurn/Preservation.lean) is
-discussed in [Adding ledger operations one at a time](gradual-compilation.md).
+[late-turn theorem](../Vegas/Game/RecordGame/LateTurn/Preservation.lean) adds one
+second chance to act. [Deadline games](../Vegas/Game/RecordGame/Deadline/Basic.lean)
+schedule events with deadlines, and the
+[deadline theorem](../Vegas/Game/RecordGame/Deadline/Preservation.lean) adds the
+second chances of all events in turn.
+[Adding ledger operations one at a time](gradual-compilation.md) discusses both.
 
 ## One-packet assessment layers
 

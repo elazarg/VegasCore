@@ -10,7 +10,7 @@ expressible, so a strategy of a smaller game is a strategy of a larger one.
 | Added to the menu | What it can cost | Status |
 | --- | --- | --- |
 | omit, bind an unopenable value, withhold | disqualification | checked at the source level |
-| wait and send late, where a message can be dropped | a failure nobody can attribute | part of the ledger proof; see below |
+| wait and send late, where a message can be dropped | a failure nobody can attribute | part of the ledger proof; a separate step for deadline games, see below |
 | send forbidden packets | the funded audit | checked for the ledger |
 | repeat a packet under another name | nothing | checked for the ledger |
 
@@ -97,12 +97,39 @@ unexpected, and play after it is chosen again. This is where decisions can
 change. The owner does not mind, because its exit payoff is fixed. The others do
 not mind, because they give the failure probability zero.
 
-The two conditions correspond to the two ways in which the example breaks. In
-`Vegas.LateDrop.exists_result_lost`, the insider knows something about the
-sender's record, so it can expect a failure that others do not expect.
+### Late messages at every deadline
 
-The theorem covers one late turn. No instance with several late turns, and no
-connection to compiled programs, is checked yet.
+A [deadline game](../Vegas/Game/RecordGame/Deadline/Basic.lean) is a finite
+sequence of scheduled events, and each may have a deadline. The rules contain
+both conditions. An event publishes one signal to everyone and may tell its
+owner something in private. A player that fails is out: its later events are
+skipped, and its payoff depends only on the actions that it completed. A lost
+message may or may not leave a public trace.
+
+**Theorem** (`Vegas.DeadlineGame.results_subset`). For every deadline game, each
+law over final states of a sequential equilibrium without late messages is also
+one with late messages at every deadline.
+
+The proof adds the late turns one at a time, those of earlier events first
+(`Vegas.DeadlineGame.results_insert`). While all later events still forbid late
+messages, play after a late success is a copy of play after a timely one. This
+is what the one-turn theorem needs. The set of equilibrium results never
+shrinks along the way (`Vegas.DeadlineGame.results_open`). It is not empty at the
+start, because every record game has a sequential equilibrium
+(`Vegas.RecordGame.results_nonempty`).
+
+[Odds–Evens with deadlines](../Vegas/Examples/DeadlineOddsEvens.lean) is an
+instance with two bindings, two openings and four deadlines.
+
+### How the two conditions matter
+
+In `Vegas.LateDrop.exists_result_lost` a failure pays the sender a fixed amount,
+but the insider knows something about the sender's record. The insider then
+expects a failure that others do not expect. So the first condition cannot
+simply be dropped. No example here shows that the second one is needed.
+
+The theorem does not say that late messages add no equilibria. It also does not
+connect deadline games to compiled programs.
 
 ## What this means for the split
 
@@ -114,14 +141,12 @@ connection to compiled programs, is checked yet.
   the paper places on the ledger already belongs to this step.
 * Steps do not compose freely. The first step produces equilibria with
   withholding, and those are the ones that the second step can lose when private
-  information is correlated. With independent records it cannot lose their
-  results.
+  information is correlated. In a deadline game it cannot lose their results,
+  whichever step came before. The first step has not been stated for deadline
+  games.
 
 Not checked, and argued only by hand:
 
 * If failing costs the sender a forfeit $D$ in the example, waiting stops being
   tempting once $3q-(1-q)D\le 1$. The bound on $D$ grows without limit as $q$
   approaches 1.
-* Several late turns can be added one at a time, starting at the root. While the
-  later ones are still forbidden, the play after a late success is a copy of the
-  play after a timely one.

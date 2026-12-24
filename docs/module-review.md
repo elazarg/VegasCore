@@ -57,11 +57,16 @@ and the [architecture guide](module-architecture.md) for the main proof paths.
 
 ### Record games
 
-These modules prove that one [late turn](../Vegas/Game/RecordGame/LateTurn/Basic.lean)
+These modules prove that adding [late turns](../Vegas/Game/RecordGame/LateTurn/Basic.lean)
 preserves the law over final states of every sequential equilibrium when
 records are independent and failures pay their owner a fixed amount. No paper
 result uses them. They state the positive half of the late-message comparison.
+The example `Vegas.DeadlineOddsEvens` is an instance.
 
+* [Basic](../Vegas/Game/RecordGame/Basic.lean) defines the games,
+  [protocol](../Vegas/Game/RecordGame/Protocol.lean) gives their histories and
+  recall, and [play](../Vegas/Game/RecordGame/Play.lean) and
+  [beliefs](../Vegas/Game/RecordGame/Beliefs.lean) compute outcomes and beliefs.
 * [Equilibrium](../Vegas/Game/RecordGame/Equilibrium.lean) passes between
   sequential equilibria and limits of tables.
 * [Weights](../Vegas/Game/RecordGame/LateTurn/Weights.lean),

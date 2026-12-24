@@ -15,6 +15,7 @@ public import Vegas.Examples.ProgramPayments
 public import Vegas.Examples.ArrivalIncentives
 public import Vegas.Examples.CommitTimingInformationSource
 public import Vegas.Examples.ConcurrentRevealOrderDistribution
+public import Vegas.Examples.DeadlineOddsEvens
 public import Vegas.Examples.TwoBindingFunding
 public import Vegas.Examples.MontyHall
 public import Vegas.Examples.TwoGuests
