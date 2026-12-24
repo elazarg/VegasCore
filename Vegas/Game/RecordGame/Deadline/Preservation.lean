@@ -31,7 +31,7 @@ def RecordGame.Results (G : RecordGame) (payoff : G.Player → G.State → ℝ) 
 /-- Every record game has a sequential equilibrium. -/
 theorem RecordGame.results_nonempty (G : RecordGame) (payoff : G.Player → G.State → ℝ) :
     (G.Results payoff).Nonempty := by
-  obtain ⟨assessment, _, equilibrium, -⟩ := G.exists_equilibrium payoff Set.univ
+  obtain ⟨assessment, _, _, _, _, equilibrium, -⟩ := G.exists_equilibrium payoff Set.univ
     (tables := fun _ => G.spread) (table := G.spread) (fun _ => G.spread_full)
     (fun _ _ _ => tendsto_const_nhds)
     (fun _ _ _ _ _ _ _ node inside => absurd (Set.mem_univ node) inside)
@@ -55,7 +55,8 @@ namespace DeadlineGame
 
 variable (D : DeadlineGame)
 
-/-- The laws of results when late actions are forbidden at the closed nodes. -/
+/-- The laws of results when the closed nodes lack the option to wait, or to act
+late. -/
 def results (closed : Set D.Node) : Set (PMF (D.Node × (D.Player → D.Record))) :=
   (D.game closed).Results D.utility
 
@@ -78,23 +79,25 @@ theorem forbid_game {closed : Set D.Node} {node : D.Node} (waits : waiting node.
             (act_mem.mp offered).2 waits (Set.mem_insert _ _)
     · rw [ite_eq_right here]
       cases choice with
-      | none => exact Iff.rfl
+      | none => simp only [pass_mem, Set.mem_insert_iff, here, false_or]
       | some action => simp only [act_mem, Set.mem_insert_iff, here, false_or]
-  simp only [RecordGame.forbid, game, menus]
+  simp only [RecordGame.forbid, RecordGame.restrict, game, menus]
 
 /-- Second turns can be opened at the earliest closed event. -/
 theorem results_insert {closed : Set D.Node} {node : D.Node} (waits : waiting node.1 = true)
-    (isOpen : node ∉ closed) (later : ∀ other : D.Node, waiting other.1 = true →
+    (second : ∀ other ∈ closed, waiting other.1 = true) (isOpen : node ∉ closed)
+    (later : ∀ other : D.Node, waiting other.1 = true →
       (past node.1).length < (past other.1).length → other ∈ closed) :
     D.results (insert node closed) ⊆ D.results closed := by
   obtain ⟨trail, valid⟩ := node
   match trail, valid, waits, isOpen, later with
   | .wait :: start, valid, waits, isOpen, later =>
-      have step := (lateTurn valid closed isOpen later).results_subset
+      have step := (lateTurn valid closed second isOpen later).results_subset
       have same : D.results (insert ⟨.wait :: start, valid⟩ closed) =
-          (lateTurn valid closed isOpen later).timely.Results D.utility :=
-        eq_of_heq (RecordGame.results_congr (G := D.game _) (H := (lateTurn valid closed isOpen
-          later).timely) (forbid_game waits fun _ => pass_mem.mpr (.inl waits)).symm HEq.rfl)
+          (lateTurn valid closed second isOpen later).timely.Results D.utility :=
+        eq_of_heq (RecordGame.results_congr (G := D.game _)
+          (H := (lateTurn valid closed second isOpen later).timely)
+          (forbid_game waits fun _ => pass_mem.mpr (.inl waits)).symm HEq.rfl)
       exact same.trans_subset step
 
 /-- A set of second turns that contains all those of later events. -/
@@ -117,7 +120,8 @@ theorem results_open {closed : Set D.Node} (waits : ∀ node ∈ closed, waiting
   have smaller : (closed \ {node}).ncard < total := size ▸
     Set.ncard_sdiff_singleton_lt_of_mem member
   have step := results_insert (closed := closed \ {node}) (waits node member)
-    (fun inside => inside.2 rfl) fun other waited after =>
+    (fun other inside => waits other inside.1) (fun inside => inside.2 rfl)
+    fun other waited after =>
       ⟨upward node member other waited after, fun same => by
         rw [Set.mem_singleton_iff.mp same] at after
         exact lt_irrefl _ after⟩
@@ -130,9 +134,12 @@ theorem results_open {closed : Set D.Node} (waits : ∀ node ∈ closed, waiting
 
 variable (D)
 
+/-- The nodes at which an owner has waited. -/
+def second : Set D.Node := {node | waiting node.1 = true}
+
 /-- Every law of results of a sequential equilibrium of the game without late
 actions is one of the game with late actions at every deadline. -/
-theorem results_subset : D.results {node | waiting node.1 = true} ⊆ D.results ∅ :=
+theorem results_subset : D.results D.second ⊆ D.results ∅ :=
   results_open (fun _ waits => waits) fun _ _ _ waits _ => waits
 
 end DeadlineGame

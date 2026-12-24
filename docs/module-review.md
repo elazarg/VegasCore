@@ -61,12 +61,22 @@ These modules prove that adding [late turns](../Vegas/Game/RecordGame/LateTurn/B
 preserves the law over final states of every sequential equilibrium when
 records are independent and failures pay their owner a fixed amount. No paper
 result uses them. They state the positive half of the late-message comparison.
-The example `Vegas.DeadlineOddsEvens` is an instance.
+The example [Odds–Evens with deadlines](../Vegas/Examples/DeadlineOddsEvens.lean)
+is an instance. The step before it, which
+only offers to leave, also preserves decisions and beliefs.
 
 * [Basic](../Vegas/Game/RecordGame/Basic.lean) defines the games,
   [protocol](../Vegas/Game/RecordGame/Protocol.lean) gives their histories and
   recall, and [play](../Vegas/Game/RecordGame/Play.lean) and
   [beliefs](../Vegas/Game/RecordGame/Beliefs.lean) compute outcomes and beliefs.
+* [Restriction](../Vegas/Game/RecordGame/Restriction.lean) reads the smaller
+  game's limits in the larger one, and [exit](../Vegas/Game/RecordGame/Exit.lean)
+  adds the option to leave.
+* [Deadline games](../Vegas/Game/RecordGame/Deadline/Basic.lean) schedule events
+  with deadlines. [Late turns](../Vegas/Game/RecordGame/Deadline/LateTurns.lean),
+  their [iteration](../Vegas/Game/RecordGame/Deadline/Preservation.lean) and
+  [withholding](../Vegas/Game/RecordGame/Deadline/Withholding.lean) are the two
+  steps of the tower there.
 * [Equilibrium](../Vegas/Game/RecordGame/Equilibrium.lean) passes between
   sequential equilibria and limits of tables.
 * [Weights](../Vegas/Game/RecordGame/LateTurn/Weights.lean),

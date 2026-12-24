@@ -24,8 +24,8 @@ on the actions that it completed.
 Everyone sees the signals, the failures and whether an action was late. A lost
 action may leave a public residue. A player also knows its own actions.
 
-`Vegas.DeadlineGame.game` is a family of record games. They differ only in the
-second turns at which late actions are forbidden.
+`Vegas.DeadlineGame.game` is a family of record games on the same histories.
+They differ only in the nodes at which waiting or acting late is allowed.
 -/
 
 noncomputable section
@@ -130,7 +130,8 @@ def owner (past : D.Past) : D.Player :=
 variable (D) in
 /-- The owner of the next event may wait. -/
 def timed (past : D.Past) : Prop :=
-  D.schedule past ∉ out past ∧ D.schedule past ≠ D.bystander ∧ D.deadline past
+  D.schedule past ∉ out past ∧ D.schedule past ≠ D.bystander ∧ D.deadline past ∧
+    past.length < D.length
 
 variable (D) in
 /-- The result of an action. Skipped events have a fixed result. -/
@@ -203,8 +204,7 @@ def waiting : D.Trail → Bool
 def Valid : D.Trail → Prop
   | [] => True
   | .sent _ :: trail => Valid trail ∧ waiting trail = false ∧ (past trail).length < D.length
-  | .wait :: trail => Valid trail ∧ waiting trail = false ∧ (past trail).length < D.length ∧
-      D.timed (past trail)
+  | .wait :: trail => Valid trail ∧ waiting trail = false ∧ D.timed (past trail)
   | .late _ :: trail => Valid trail ∧ waiting trail = true
   | .failed _ :: trail => Valid trail ∧ waiting trail = true
 
@@ -228,7 +228,7 @@ theorem Valid.bound {trail : D.Trail} (valid : Valid trail) :
           omega
       | wait =>
           rw [valid.2.1, Bool.toNat_false] at short
-          refine ⟨valid.2.2.1.le, fun _ => valid.2.2.1, ?_⟩
+          refine ⟨valid.2.2.2.2.2.le, fun _ => valid.2.2.2.2.2, ?_⟩
           change trail.length + 1 ≤ 2 * (past trail).length + 1
           omega
       | late signal =>
@@ -308,15 +308,17 @@ def move (node : D.Node) (record : D.Record) : Option D.Action → PMF (D.Node �
           (included .late node record action) (PMF.pure (lost node record action))
       else included .sent node record action
 
-/-- What the owner may do. Late actions are forbidden at closed nodes. -/
+/-- What the owner may do. A closed node lacks one option. The owner may not
+wait there, or may not act late if it has waited. -/
 def offers (closed : Set D.Node) (node : D.Node) (record : D.Record) : Set (Option D.Action) :=
   {choice | match choice with
-    | none => waiting node.1 = true ∨ D.timed (past node.1)
+    | none => waiting node.1 = true ∨ D.timed (past node.1) ∧ node ∉ closed
     | some action => action ∈ D.menu (past node.1) record.1 ∧
         (waiting node.1 = true → node ∉ closed)}
 
 theorem pass_mem {closed : Set D.Node} {node : D.Node} {record : D.Record} :
-    none ∈ offers closed node record ↔ waiting node.1 = true ∨ D.timed (past node.1) := Iff.rfl
+    none ∈ offers closed node record ↔
+      waiting node.1 = true ∨ D.timed (past node.1) ∧ node ∉ closed := Iff.rfl
 
 theorem act_mem {closed : Set D.Node} {node : D.Node} {record : D.Record} {action : D.Action} :
     some action ∈ offers closed node record ↔ action ∈ D.menu (past node.1) record.1 ∧
@@ -344,7 +346,7 @@ theorem running {node : D.Node}
   | cons step trail =>
       cases step with
       | sent signal => exact valid.2.2
-      | wait => exact valid.2.2.1
+      | wait => exact valid.2.2.2.2.2
       | late signal => exact (Valid.bound valid.1).2.1 valid.2
       | failed residue => exact (Valid.bound valid.1).2.1 valid.2
 
@@ -384,8 +386,8 @@ theorem move_cases {closed : Set D.Node} {node : D.Node} {record : D.Record}
       | none =>
           simp only [move, waits, Bool.false_eq_true, ite_false,
             PMF.mem_support_pure_iff] at reached
-          refine .inr (.inl ⟨rfl, rfl, ⟨node.2, waits, room, ?_⟩, reached⟩)
-          exact (pass_mem.mp offered).resolve_left (by simp [waits])
+          refine .inr (.inl ⟨rfl, rfl, ⟨node.2, waits, ?_⟩, reached⟩)
+          exact ((pass_mem.mp offered).resolve_left (by simp [waits])).1
       | some action =>
           simp only [move, waits, Bool.false_eq_true, ite_false] at reached
           obtain ⟨result, _, rfl⟩ := (PMF.mem_support_map_iff _ _ _).mp reached
@@ -457,7 +459,7 @@ theorem move_remembers {closed : Set D.Node} {node : D.Node} {record record' : D
 
 variable (D)
 
-/-- The game in which late actions are forbidden at the closed nodes. -/
+/-- The game in which the closed nodes lack the option to wait, or to act late. -/
 @[reducible] def game (closed : Set D.Node) : RecordGame where
   Player := D.Player
   Node := D.Node

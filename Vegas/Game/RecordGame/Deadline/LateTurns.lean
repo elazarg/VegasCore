@@ -132,7 +132,7 @@ theorem shift_valid (opened : Valid (.wait :: start)) {trail : D.Trail} (valid :
       · subst here
         rw [shift_here]
         cases step with
-        | late signal => exact ⟨opened.1, opened.2.1, opened.2.2.1⟩
+        | late signal => exact ⟨opened.1, opened.2.1, opened.2.2.2.2.2⟩
         | _ => exact valid
       · rw [shift_other here]
         exact (valid_congr valid.tail (ih valid.tail) (past_shift trail).symm
@@ -268,7 +268,7 @@ theorem leaf_iff {closed : Set D.Node} {node : D.Node} :
 /-- Allowing late actions at one more turn adds a late turn, if they are still
 forbidden at every later event. -/
 def lateTurn (opened : Valid (.wait :: start)) (closed : Set D.Node)
-    (isOpen : (⟨_, opened⟩ : D.Node) ∉ closed)
+    (waits : ∀ node ∈ closed, waiting node.1 = true) (isOpen : (⟨_, opened⟩ : D.Node) ∉ closed)
     (later : ∀ node : D.Node, waiting node.1 = true →
       (past start).length < (past node.1).length → node ∈ closed) :
     (D.game closed).LateTurn D.utility where
@@ -318,14 +318,14 @@ def lateTurn (opened : Valid (.wait :: start)) (closed : Set D.Node)
     ext choice
     cases choice with
     | none =>
-        change _ ∨ _ ↔ _ ∨ _
-        simp only [waiting, past, true_or, true_iff]
-        exact .inr opened.2.2.2
+        refine iff_of_true (pass_mem.mpr (.inl rfl)) (pass_mem.mpr (.inr ⟨opened.2.2, ?_⟩))
+        exact fun inside => Bool.false_ne_true (opened.2.1.symm.trans (waits _ inside))
     | some action =>
         change _ ∧ _ ↔ _ ∧ _
         simp only [past, isOpen, not_false_eq_true, implies_true, and_true, opened.2.1,
           Bool.false_eq_true, false_implies]
-  pass_offered _ := .inr opened.2.2.2
+  pass_offered _ := pass_mem.mpr (.inr ⟨opened.2.2, fun inside =>
+    Bool.false_ne_true (opened.2.1.symm.trans (waits _ inside))⟩)
   move_pass record := by
     have valid : Valid (.wait :: start) := opened
     simp only [move, opened.2.1, Bool.false_eq_true, ite_false]
@@ -336,7 +336,7 @@ def lateTurn (opened : Valid (.wait :: start)) (closed : Set D.Node)
     · exact acts rfl
     · simp only [move, opened.2.1, Bool.false_eq_true, ite_false] at reached
       obtain ⟨result, _, rfl⟩ := (PMF.mem_support_map_iff _ _ _).mp reached
-      have valid : Valid (.sent result.1 :: start) := ⟨opened.1, opened.2.1, opened.2.2.1⟩
+      have valid : Valid (.sent result.1 :: start) := ⟨opened.1, opened.2.1, opened.2.2.2.2.2⟩
       have steps := congrArg Subtype.val same
       change (extend ⟨start, opened.1⟩ _).1 = _ at steps
       rw [extend_val valid] at steps
@@ -372,7 +372,7 @@ def lateTurn (opened : Valid (.wait :: start)) (closed : Set D.Node)
       rw [PMF.map_comp]
       refine congrArg (PMF.map · _) (funext fun result => Prod.ext (Subtype.ext ?_) rfl)
       have valid : Valid (.late result.1 :: .wait :: start) := ⟨opened, rfl⟩
-      have valid' : Valid (.sent result.1 :: start) := ⟨opened.1, opened.2.1, opened.2.2.1⟩
+      have valid' : Valid (.sent result.1 :: start) := ⟨opened.1, opened.2.1, opened.2.2.2.2.2⟩
       change shift start (extend ⟨_, opened⟩ _).1 = (extend ⟨start, opened.1⟩ _).1
       rw [extend_val valid, extend_val valid', shift_here, advance]
   dropped_failed := by
@@ -458,19 +458,22 @@ def lateTurn (opened : Valid (.wait :: start)) (closed : Set D.Node)
   menu_base := by
     intro node late record
     have results : past (counterpart opened node).1 = past node.1 := past_shift _
-    have waits : waiting (counterpart opened node).1 = waiting node.1 := waiting_shift _
+    have same : waiting (counterpart opened node).1 = waiting node.1 := waiting_shift _
     have after : (past start).length < (past node.1).length :=
       region_length (by rw [late]; exact RecordGame.Place.noConfusion)
     ext choice
     cases choice with
     | none =>
-        change _ ∨ _ ↔ _ ∨ _
-        rw [results, waits]
+        refine pass_mem.trans (Iff.trans ?_ pass_mem.symm)
+        rw [results, same]
+        refine or_congr_right' fun acts => and_congr_right fun _ => ?_
+        exact iff_of_true (fun inside => acts (same ▸ waits _ inside))
+          fun inside => acts (waits _ inside)
     | some action =>
         change _ ∧ _ ↔ _ ∧ _
-        rw [results, waits]
+        rw [results, same]
         refine and_congr_right fun _ => forall_congr' fun waited => not_congr ?_
-        exact iff_of_true (later _ (waits.trans waited) (results.symm ▸ after))
+        exact iff_of_true (later _ (same.trans waited) (results.symm ▸ after))
           (later _ waited after)
   leaf_base {node} _ := by
     rw [leaf_iff, leaf_iff]
@@ -489,7 +492,7 @@ def lateTurn (opened : Valid (.wait :: start)) (closed : Set D.Node)
     obtain ⟨later, residue, results⟩ := region_failed failed
     change D.owner (past node.1) ≠ D.owner (past start)
     rw [results]
-    exact owner_out _ _ opened.2.2.2
+    exact owner_out _ _ opened.2.2
   payoff_exit := by
     intro node failed _ records
     obtain ⟨later, residue, results⟩ := region_failed failed

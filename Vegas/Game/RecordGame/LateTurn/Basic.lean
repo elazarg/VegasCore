@@ -2,7 +2,7 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import Vegas.Game.RecordGame.Equilibrium
+public import Vegas.Game.RecordGame.Restriction
 
 @[expose] public section
 
@@ -29,34 +29,27 @@ namespace RecordGame
 
 variable (G : RecordGame)
 
+variable {G} in
+theorem forbid_sub {node : G.Node} {only : G.Action}
+    (offered : ∀ record, only ∈ G.menu node record) (other : G.Node) (record : G.Record) :
+    (if other = node then {only} else G.menu other record) ⊆ G.menu other record := by
+  intro action allowed
+  split_ifs at allowed with here
+  · exact (Set.mem_singleton_iff.mp allowed) ▸ here ▸ offered record
+  · exact allowed
+
+variable {G} in
+theorem forbid_nonempty (node : G.Node) (only : G.Action) (other : G.Node) (record : G.Record) :
+    (if other = node then {only} else G.menu other record).Nonempty := by
+  split_ifs
+  · exact Set.singleton_nonempty _
+  · exact G.menu_nonempty other record
+
 /-- The game in which only one action is allowed at a node. -/
 @[reducible] def forbid (node : G.Node) (only : G.Action)
     (offered : ∀ record, only ∈ G.menu node record) : RecordGame :=
-  { G with
-    menu := fun other record => if other = node then {only} else G.menu other record
-    menu_nonempty := fun other record => by
-      split_ifs
-      · exact Set.singleton_nonempty _
-      · exact G.menu_nonempty other record
-    enters := fun {other record action child} running allowed reached => by
-      refine G.enters running ?_ reached
-      split_ifs at allowed with here
-      · exact (Set.mem_singleton_iff.mp allowed) ▸ here ▸ offered record
-      · exact allowed
-    held_own := fun {other record action child} running holds allowed reached => by
-      refine G.held_own running holds ?_ reached
-      split_ifs at allowed with here
-      · exact (Set.mem_singleton_iff.mp allowed) ▸ here ▸ offered record
-      · exact allowed
-    remembers := fun {other record record' action action' child} running holds holds' allowed
-        allowed' reached reached' => by
-      refine G.remembers running holds holds' ?_ ?_ reached reached'
-      · split_ifs at allowed with here
-        · exact (Set.mem_singleton_iff.mp allowed) ▸ here ▸ offered record
-        · exact allowed
-      · split_ifs at allowed' with here
-        · exact (Set.mem_singleton_iff.mp allowed') ▸ here ▸ offered record'
-        · exact allowed' }
+  G.restrict (fun other record => if other = node then {only} else G.menu other record)
+    (forbid_sub offered) (forbid_nonempty node only)
 
 /-- Where a node lies with respect to a late turn: elsewhere, after a late
 success, after silence, or after a loss that others can tell from silence. -/

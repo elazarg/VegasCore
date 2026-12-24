@@ -371,19 +371,17 @@ theorem exists_same_outcome (L : G.LateTurn payoff)
     ∃ assessment' : G.model.BehavioralAssessment, G.IsEquilibrium payoff assessment' ∧
       G.outcome assessment'.strategy = L.timely.outcome assessment.strategy := by
   classical
-  obtain ⟨tables, table, belief, limit, agrees, optimal⟩ := exists_tables equilibrium
+  obtain ⟨tables, table, belief, limit, agrees, -, optimal⟩ := exists_tables equilibrium
+  have passable (record : G.Record) : L.pass ∈ G.menu L.wait record :=
+    L.menu_wait record ▸ L.pass_offered record
   have before : G.Approach tables table belief :=
-    limit.of_forbid _ fun n => legal_of_timely (limit.full n).legal
+    Limit.of_restrict (sub := forbid_sub passable) (nonempty := forbid_nonempty _ _) limit
   have best (node : G.Node) (running : ¬ G.Leaf node) (index : ℕ → ℕ) :
       Best L (fun n => tables (index n)) table belief node := by
     intro record met action offered
     refine optimal node running record (fun n => ?_) action offered
     refine (met_iff (limit.full n) (limit.full (index 0)) running).mpr ?_
-    unfold Met
-    rw [forbid_weight]
-    refine ⟨(met 0).1, fun who => ?_⟩
-    rw [forbid_mass]
-    exact (met 0).2 who
+    exact (restrict_met (sub := forbid_sub passable) (nonempty := forbid_nonempty _ _)).mpr (met 0)
   -- The delayed share vanishes more slowly than the errors of sure actors.
   obtain ⟨rate, positive, small, vanishes, slower⟩ :=
     exists_rate (α := {record // L.pass ∉ (table L.turn record).support})
@@ -401,7 +399,7 @@ theorem exists_same_outcome (L : G.LateTurn payoff)
     rintro (lost | ⟨silent, -⟩)
     · exact alive (.inr lost)
     · exact alive (.inl silent)
-  obtain ⟨assessment', final, isEquilibrium, agrees', legal', same⟩ :=
+  obtain ⟨assessment', final, _, _, _, isEquilibrium, agrees', -, final', -, -, same⟩ :=
     G.exists_equilibrium payoff free delayedFull delayedLimit (by
       intro index completed final belief' increasing isLimit prescribed node fixed running
       have finalSame (node : G.Node) (fixed : node ∉ free) : final node = L.settle table node := by
@@ -466,7 +464,7 @@ theorem exists_same_outcome (L : G.LateTurn payoff)
                     L.payoff_exit failed stopped records) _ (.inl L.place_silence) records).symm
               · exact .inr ⟨expected, own⟩)
   refine ⟨assessment', isEquilibrium, law_ext fun f => ?_⟩
-  have settles : L.Settles table final := settles_of_eq limit.legal legal' fun node alive =>
+  have settles : L.Settles table final := settles_of_eq limit.legal final'.legal fun node alive =>
     same node (outside alive)
   rw [expect_outcome agrees' f]
   refine Eq.trans ?_ (expect_outcome agrees f).symm

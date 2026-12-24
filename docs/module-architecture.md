@@ -438,7 +438,11 @@ equilibria by limits of tables. The
 second chance to act. [Deadline games](../Vegas/Game/RecordGame/Deadline/Basic.lean)
 schedule events with deadlines, and the
 [deadline theorem](../Vegas/Game/RecordGame/Deadline/Preservation.lean) adds the
-second chances of all events in turn.
+second chances of all events in turn. [Exit](../Vegas/Game/RecordGame/Exit.lean)
+adds the option to leave, and
+[withholding](../Vegas/Game/RecordGame/Deadline/Withholding.lean) applies it to
+deadline games. [Restriction](../Vegas/Game/RecordGame/Restriction.lean) relates a
+game to the same game with a smaller menu.
 [Adding ledger operations one at a time](gradual-compilation.md) discusses both.
 
 ## One-packet assessment layers

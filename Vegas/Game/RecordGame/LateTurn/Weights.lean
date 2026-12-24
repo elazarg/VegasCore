@@ -177,19 +177,6 @@ section Weights
 
 variable {early late : G.Table} {rate : ℝ}
 
-/-- A positive multiple. -/
-def Proportional (first second : G.Record → ℝ) : Prop :=
-  ∃ factor : ℝ, 0 < factor ∧ ∀ record, first record = factor * second record
-
-theorem Proportional.refl (weights : G.Record → ℝ) : Proportional weights weights :=
-  ⟨1, one_pos, fun _ => (one_mul _).symm⟩
-
-theorem Proportional.positive {first second : G.Record → ℝ} (same : Proportional first second)
-    (record : G.Record) : 0 < first record ↔ 0 < second record := by
-  obtain ⟨factor, positive, scaled⟩ := same
-  rw [scaled]
-  exact mul_pos_iff_of_pos_left positive
-
 /-- The owner reaches its second turn by passing. -/
 theorem weight_passed {table : G.Table} (legal : G.Legal table) (record : G.Record) :
     G.weight table L.owner L.wait record =

@@ -480,6 +480,17 @@ theorem mean_congr {law : G.Law} {f g : (G.Player → G.Record) → ℝ}
   · rw [zero, zero_mul, zero_mul]
   · rw [same records fun who => Finset.prod_ne_zero_iff.mp zero who (Finset.mem_univ who)]
 
+theorem mean_mono {law : G.Law} (nonneg : ∀ who record, 0 ≤ law who record)
+    {f g : (G.Player → G.Record) → ℝ}
+    (below : ∀ records, (∀ who, law who (records who) ≠ 0) → f records ≤ g records) :
+    mean law f ≤ mean law g := by
+  refine Finset.sum_le_sum fun records _ => ?_
+  by_cases likely : ∀ who, law who (records who) ≠ 0
+  · exact mul_le_mul_of_nonneg_left (below records likely)
+      (Finset.prod_nonneg fun who _ => nonneg who _)
+  · obtain ⟨who, zero⟩ := not_forall.mp likely
+    rw [Finset.prod_eq_zero (Finset.mem_univ who) (not_not.mp zero), zero_mul, zero_mul]
+
 theorem mean_add (law : G.Law) (f g : (G.Player → G.Record) → ℝ) :
     mean law (fun records => f records + g records) = mean law f + mean law g := by
   simp only [mean, mul_add, Finset.sum_add_distrib]
@@ -530,6 +541,18 @@ def score (table : G.Table)
     (action : G.Action) : ℝ :=
   mean (focus belief (G.mover node) record) fun records =>
     expect (G.move node record action) fun child => G.value table f (G.next (node, records) child)
+
+/-- The value at a node, averaged over the others' records, is the expected
+score of the mover's action. -/
+theorem mean_value {table : G.Table} (legal : G.Legal table) (belief : G.Law) (f : G.State → ℝ)
+    {node : G.Node} (running : ¬ G.Leaf node) (record : G.Record) :
+    mean (focus belief (G.mover node) record) (fun records => G.value table f (node, records)) =
+      expect (table node record) (G.score table belief f node record) := by
+  change _ = expect (table node record) fun action => mean (focus belief (G.mover node) record) _
+  rw [← mean_expect]
+  refine mean_congr fun records positive => ?_
+  rw [value_step legal f (state := (node, records)) running]
+  simp only [focus_self positive]
 
 end RecordGame
 

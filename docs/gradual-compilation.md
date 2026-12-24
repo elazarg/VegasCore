@@ -9,7 +9,7 @@ expressible, so a strategy of a smaller game is a strategy of a larger one.
 
 | Added to the menu | What it can cost | Status |
 | --- | --- | --- |
-| omit, bind an unopenable value, withhold | disqualification | checked at the source level |
+| omit, bind an unopenable value, withhold | disqualification | checked at the source level; a separate step for deadline games, see below |
 | wait and send late, where a message can be dropped | a failure nobody can attribute | part of the ledger proof; a separate step for deadline games, see below |
 | send forbidden packets | the funded audit | checked for the ledger |
 | repeat a packet under another name | nothing | checked for the ledger |
@@ -121,6 +121,47 @@ start, because every record game has a sequential equilibrium
 [Odds–Evens with deadlines](../Vegas/Examples/DeadlineOddsEvens.lean) is an
 instance with two bindings, two openings and four deadlines.
 
+### Withholding as the step before
+
+In a deadline game the step above fits the same description. At the top every
+owner has to act. In the next game it may wait at a deadline, but then it can
+only stay silent and fail. `Vegas.DeadlineGame.game` contains all three games. A
+set of closed nodes says where the option to wait, or to act late, is missing.
+
+| Game | Closed nodes | What the step from the game above keeps |
+| --- | --- | --- |
+| everyone acts | all | |
+| withholding is possible | second turns | results, and decisions and beliefs before a failure |
+| late messages are possible | none | results |
+
+**Theorem** (`Vegas.RecordGame.Exit.exists_same_play`). Take a sequential
+equilibrium of a record game in which nobody may leave. Suppose that at none of
+its information sets the mover would prefer to leave, for a payoff that depends
+on its own record. Then the game that offers to leave has a sequential
+equilibrium with the same law over final states. At every information set before
+anybody left, it has the same decisions and the same beliefs about records.
+
+The proof gives every record the same small probability of leaving by mistake.
+Such a mistake says nothing about the record, so beliefs before it do not
+change. The contrast with late messages is in what the smaller game already
+decided. Here nobody can fail in the smaller game, so it has no reachable play
+after a failure that the new equilibrium could contradict. In the late-message
+step the smaller game already has such play, and a lost message can contradict
+the beliefs behind it.
+
+A deadline game is *deterrent* if failing pays at most what any way to finish
+without failures pays (`Vegas.DeadlineGame.Deterrent`). Then nobody prefers to
+fail, and the two steps compose.
+
+**Theorem** (`Vegas.DeadlineGame.Deterrent.results_subset`). In a deterrent
+game, each law over final states of a sequential equilibrium in which everyone
+has to act is one of the game with withholding and late messages.
+
+The first step uses the size of the forfeit, and the second does not. In
+Odds–Evens with deadlines a forfeit of 1 is enough for the
+first step, for every inclusion probability
+(`Vegas.DeadlineOddsEvens.results_subset_of_covers`).
+
 ### How the two conditions matter
 
 In `Vegas.LateDrop.exists_result_lost` a failure pays the sender a fixed amount,
@@ -128,8 +169,8 @@ but the insider knows something about the sender's record. The insider then
 expects a failure that others do not expect. So the first condition cannot
 simply be dropped. No example here shows that the second one is needed.
 
-The theorem does not say that late messages add no equilibria. It also does not
-connect deadline games to compiled programs.
+The theorems do not say that the added options create no new equilibria. They also
+do not connect deadline games to compiled programs.
 
 ## What this means for the split
 
@@ -141,9 +182,8 @@ connect deadline games to compiled programs.
   the paper places on the ledger already belongs to this step.
 * Steps do not compose freely. The first step produces equilibria with
   withholding, and those are the ones that the second step can lose when private
-  information is correlated. In a deadline game it cannot lose their results,
-  whichever step came before. The first step has not been stated for deadline
-  games.
+  information is correlated. In a deadline game it cannot lose their results, so
+  the two steps compose.
 
 Not checked, and argued only by hand:
 

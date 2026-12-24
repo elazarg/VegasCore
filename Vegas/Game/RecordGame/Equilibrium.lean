@@ -176,6 +176,12 @@ theorem tendsto_mean {laws : ℕ → G.Law} {law : G.Law}
   tendsto_finsetSum _ fun _ _ =>
     (tendsto_finsetProd _ fun _ _ => converges _ _).mul_const _
 
+/-- The beliefs of an assessment are products of record shares. -/
+def Weighs (assessment : G.model.BehavioralAssessment) (belief : G.Node → G.Law) : Prop :=
+  ∀ (who : G.Player) (site : G.model.InformationSite who) (f : (G.Player → G.Record) → ℝ),
+    expect (assessment.belief who site) (fun history => f history.1.state.2) =
+      mean (focus (belief site.1.1) who site.1.2) f
+
 /-- The limit belief at an information set is the product of the limit shares. -/
 theorem Limit.weighs {tables : ℕ → G.Table} {table : G.Table} {belief : G.Node → G.Law}
     (limit : G.Limit tables table belief) {sequence : ℕ → G.model.BehavioralAssessment}
@@ -184,10 +190,9 @@ theorem Limit.weighs {tables : ℕ → G.Table} {table : G.Table} {belief : G.No
     (mixed : ∀ n, (sequence n).IsFullyMixed)
     (bayes : ∀ n, InformationModel.BehavioralAssessment.IsBayesConsistent _ (sequence n)
       G.antichain)
-    (converges : InformationModel.BehavioralAssessmentConvergesPointwise sequence assessment)
-    {who : G.Player} (site : G.model.InformationSite who) (f : (G.Player → G.Record) → ℝ) :
-    expect (assessment.belief who site) (fun history => f history.1.state.2) =
-      mean (focus (belief site.1.1) who site.1.2) f := by
+    (converges : InformationModel.BehavioralAssessmentConvergesPointwise sequence assessment) :
+    Weighs assessment belief := by
+  intro who site f
   refine tendsto_nhds_unique ((converges.2 who site).expect_finite _) ?_
   simp only [fun n => expect_belief (agrees n) (limit.full n) (mixed n) (bayes n) site f]
   refine tendsto_mean (fun other record => ?_) f
@@ -203,7 +208,7 @@ theorem Limit.weighs {tables : ℕ → G.Table} {table : G.Table} {belief : G.No
 theorem exists_tables {payoff : G.Player → G.State → ℝ}
     {assessment : G.model.BehavioralAssessment} (equilibrium : G.IsEquilibrium payoff assessment) :
     ∃ (tables : ℕ → G.Table) (table : G.Table) (belief : G.Node → G.Law),
-      G.Limit tables table belief ∧ Agrees assessment.strategy table ∧
+      G.Limit tables table belief ∧ Agrees assessment.strategy table ∧ Weighs assessment belief ∧
         ∀ node, ¬ G.Leaf node → G.OptimalAt payoff tables table belief node := by
   obtain ⟨⟨sequence, approximates, converges⟩, optimal⟩ :=
     (InformationModel.BehavioralAssessment.isSequentialEquilibrium_iff_locallyOptimal _
@@ -218,22 +223,22 @@ theorem exists_tables {payoff : G.Player → G.State → ℝ}
       exact ((converges.1 _ ⟨_, decision⟩).map act).subseq increasing
     · simp only [tables, table, tabulate, decision, ite_false]
       exact pmfConvergesPointwise_const _
-  refine ⟨_, table, belief, limit, tabulate_agrees _ _, fun node running record met action
-    offered => ?_⟩
-  obtain ⟨site, same⟩ := (met 0).site (limit.full 0).legal running
   have weighs := limit.weighs (fun n => tabulate_agrees _ _) (fun n => (approximates _).1)
     (fun n => (approximates _).2)
     ⟨fun who site => (converges.1 who site).subseq increasing,
-      fun who site => (converges.2 who site).subseq increasing⟩ site
+      fun who site => (converges.2 who site).subseq increasing⟩
+  refine ⟨_, table, belief, limit, tabulate_agrees _ _, weighs,
+    fun node running record met action offered => ?_⟩
+  obtain ⟨site, same⟩ := (met 0).site (limit.full 0).legal running
   have agrees := tabulate_agrees assessment.strategy G.spread
   have acts := site_acts site
   have bound := optimal _ site (PMF.pure (choose _ site.1 action))
-  have current := continuation_value agrees limit.legal site weighs (payoff (G.mover node))
+  have current := continuation_value agrees limit.legal site (weighs _ site) (payoff (G.mover node))
     (assessment.strategy (G.mover node) site.1)
   rw [InformationModel.BehavioralPolicy.withLaw_eq_self (M := G.model)
     (assessment.strategy (G.mover node)) site.1, agrees _ site] at current
-  rw [continuation_value agrees limit.legal site weighs, current, PMF.pure_map, expect_pure,
-    act_choose acts (by simpa [same] using offered)] at bound
+  rw [continuation_value agrees limit.legal site (weighs _ site), current, PMF.pure_map,
+    expect_pure, act_choose acts (by simpa [same] using offered)] at bound
   simpa [same] using bound
 
 /-! ## From tables to an equilibrium -/
@@ -271,9 +276,12 @@ theorem exists_equilibrium (payoff : G.Player → G.State → ℝ) (free : Set G
       (belief : G.Node → G.Law), StrictMono index → G.Limit completed limit belief →
         (∀ n, ∀ node ∉ free, completed n node = tables (index n) node) →
         ∀ node ∉ free, ¬ G.Leaf node → G.OptimalAt payoff completed limit belief node) :
-    ∃ (assessment : G.model.BehavioralAssessment) (limit : G.Table),
-      G.IsEquilibrium payoff assessment ∧ Agrees assessment.strategy limit ∧ G.Legal limit ∧
-        ∀ node ∉ free, limit node = table node := by
+    ∃ (assessment : G.model.BehavioralAssessment) (limit : G.Table) (belief : G.Node → G.Law)
+      (index : ℕ → ℕ) (completed : ℕ → G.Table),
+      G.IsEquilibrium payoff assessment ∧ Agrees assessment.strategy limit ∧
+        Weighs assessment belief ∧ G.Limit completed limit belief ∧ StrictMono index ∧
+          (∀ n, ∀ node ∉ free, completed n node = tables (index n) node) ∧
+            ∀ node ∉ free, limit node = table node := by
   classical
   let _ := Fintype.ofFinite G.arena.History
   let fallback (who : G.Player) : G.model.Policy who := fun info => choose who info default
@@ -331,21 +339,21 @@ theorem exists_equilibrium (payoff : G.Player → G.State → ℝ) (free : Set G
     ⟨fun n => tabulate_full (mixed _) (full _),
       fun node record => (pointwise node record).subseq innerIncreasing, shares⟩
   have agrees : Agrees assessment.strategy limit := tabulate_agrees _ _
-  refine ⟨assessment, limit, ?_, agrees, isLimit.legal, fun node outside => ?_⟩
+  have weighs := isLimit.weighs (fun n => tabulate_agrees _ _) (fun n => mixed _)
+    (fun n => bayes _) ⟨fun who site => (approaches.1 who site).subseq innerIncreasing,
+      fun who site => (approaches.2 who site).subseq innerIncreasing⟩
+  refine ⟨assessment, limit, belief, _, _, ?_, agrees, weighs, isLimit,
+    increasing.comp innerIncreasing, fun n => prescribed (inner n), fun node outside => ?_⟩
   · refine (InformationModel.BehavioralAssessment.isSequentialEquilibrium_iff_locallyOptimal _
       G.decisionRecall assessment G.terminates _).mpr ⟨consistent, fun who site law => ?_⟩
     by_cases inside : site.1.1 ∈ free
     · exact best who site (by simpa [agents, InformationModel.agentAt] using inside) law
     · have acts := site_acts site
-      have weighs := isLimit.weighs (fun n => tabulate_agrees _ _) (fun n => mixed _)
-        (fun n => bayes _)
-        ⟨fun who site => (approaches.1 who site).subseq innerIncreasing,
-          fun who site => (approaches.2 who site).subseq innerIncreasing⟩ site
-      have current := continuation_value agrees isLimit.legal site weighs (payoff who)
+      have current := continuation_value agrees isLimit.legal site (weighs _ site) (payoff who)
         (assessment.strategy who site.1)
       rw [InformationModel.BehavioralPolicy.withLaw_eq_self (M := G.model)
         (assessment.strategy who) site.1, agrees _ site] at current
-      rw [continuation_value agrees isLimit.legal site weighs, current]
+      rw [continuation_value agrees isLimit.legal site (weighs _ site), current]
       have better := optimal (fun n => index (inner n)) _ limit belief
         (increasing.comp innerIncreasing) isLimit (fun n => prescribed (inner n)) site.1.1 inside
         acts.1 site.1.2 fun n => met_of_site (isLimit.full n) site

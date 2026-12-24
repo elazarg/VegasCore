@@ -23,20 +23,6 @@ namespace RecordGame
 
 section Means
 
-variable {G : RecordGame}
-
-/-- The value at a node, averaged over the others' records, is the expected
-score of the mover's action. -/
-theorem mean_value {table : G.Table} (legal : G.Legal table) (belief : G.Law) (f : G.State → ℝ)
-    {node : G.Node} (running : ¬ G.Leaf node) (record : G.Record) :
-    mean (focus belief (G.mover node) record) (fun records => G.value table f (node, records)) =
-      expect (table node record) (G.score table belief f node record) := by
-  change _ = expect (table node record) fun action => mean (focus belief (G.mover node) record) _
-  rw [← mean_expect]
-  refine mean_congr fun records positive => ?_
-  rw [value_step legal f (state := (node, records)) running]
-  simp only [focus_self positive]
-
 theorem expect_affine {α : Type*} [Finite α] (law : PMF α) (f : α → ℝ) (scale shift : ℝ) :
     expect law (fun a => scale * f a + shift) = scale * expect law f + shift := by
   have := Fintype.ofFinite α
