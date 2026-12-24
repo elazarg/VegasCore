@@ -77,28 +77,33 @@ theorem abs_expect_slotTrembledChoice_sub_le {scale : ℝ} (nonnegative : 0 ≤ 
     exact abs_le.mpr ⟨by linarith, by linarith⟩
   unfold slotTrembledChoice
   rw [expect_mix_of_finite, expect_mix_of_finite, expect_mix_of_finite, mainEq]
-  have cube : scale ^ 3 ≤ scale := pow_le_of_le_one nonnegative le_one (by norm_num)
+  have uniform : scale ^ uniformTierPower horizon ≤ scale :=
+    (uniformTier_le_cube horizon nonnegative le_one).trans
+      (pow_le_of_le_one nonnegative le_one (by norm_num))
   have square : scale ^ 2 ≤ scale := pow_le_of_le_one nonnegative le_one (by norm_num)
   have innermost : |scale * (expect alternative value - target) +
       (1 - scale) * (target - target)| ≤ scale * (2 * bound) + 0 :=
     abs_mix_le nonnegative le_one (gap alternative) (by rw [sub_self, abs_zero])
   have middle := abs_mix_le (sq_nonneg scale) (pow_le_one₀ nonnegative le_one) (gap slot)
     innermost
-  have outer := abs_mix_le (pow_nonneg nonnegative 3) (pow_le_one₀ nonnegative le_one)
+  have outer := abs_mix_le (pow_nonneg nonnegative (uniformTierPower horizon))
+    (pow_le_one₀ nonnegative le_one)
     (gap ((bounds.onePacketMenu timeouts leaks).uniformPolicy (initialDistribution setup) horizon
       scheduler who info)) middle
-  have regroup : scale ^ 3 * expect ((bounds.onePacketMenu timeouts leaks).uniformPolicy
-        (initialDistribution setup) horizon scheduler who info) value +
-      (1 - scale ^ 3) * (scale ^ 2 * expect slot value +
+  have regroup : scale ^ uniformTierPower horizon *
+        expect ((bounds.onePacketMenu timeouts leaks).uniformPolicy (initialDistribution setup)
+          horizon scheduler who info) value +
+      (1 - scale ^ uniformTierPower horizon) * (scale ^ 2 * expect slot value +
         (1 - scale ^ 2) * (scale * expect alternative value + (1 - scale) * target)) - target =
-      scale ^ 3 * (expect ((bounds.onePacketMenu timeouts leaks).uniformPolicy
-        (initialDistribution setup) horizon scheduler who info) value - target) +
-      (1 - scale ^ 3) * (scale ^ 2 * (expect slot value - target) +
+      scale ^ uniformTierPower horizon *
+        (expect ((bounds.onePacketMenu timeouts leaks).uniformPolicy (initialDistribution setup)
+          horizon scheduler who info) value - target) +
+      (1 - scale ^ uniformTierPower horizon) * (scale ^ 2 * (expect slot value - target) +
         (1 - scale ^ 2) * (scale * (expect alternative value - target) +
           (1 - scale) * (target - target))) := by ring
   rw [regroup]
   refine outer.trans ?_
-  nlinarith [mul_le_mul_of_nonneg_right cube boundNonneg,
+  nlinarith [mul_le_mul_of_nonneg_right uniform boundNonneg,
     mul_le_mul_of_nonneg_right square boundNonneg]
 
 end Vegas

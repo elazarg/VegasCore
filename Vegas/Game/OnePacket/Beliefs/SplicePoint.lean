@@ -2,7 +2,8 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import Vegas.Game.OnePacket.Beliefs.CounterpartGuard
+public import Vegas.Game.OnePacket.Beliefs.SwapGuardSite
+public import Vegas.Source.CellSwapDebt
 public import Vegas.Game.OnePacket.Beliefs.PublicInitialSignal
 public import Vegas.Source.PrivateInputsIndependent
 

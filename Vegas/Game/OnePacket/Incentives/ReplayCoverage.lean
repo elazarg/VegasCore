@@ -40,7 +40,6 @@ local instance exactReplayHistoryFintype : Fintype
 preimage, whether or not the preserved equilibrium assigns that history positive probability. -/
 theorem exists_native_replay_at_sourceDecision
     (wellFormed : setup.WellFormed)
-    (priors : SequentialPriorCondition setup timeouts leaks bounds horizon scheduler)
     (covers : bounds.CoversOutputValues) (coversInputs : bounds.CoversInputValues)
     (capacity : ∀ who, bindingEventCount setup.informationGraph who < bounds.candidateCount)
     (reference : setup.intendedModel.BehavioralAssessment) (full : reference.IsFullyMixed)
@@ -91,12 +90,12 @@ theorem exists_native_replay_at_sourceDecision
   have canonicalEq : projectedSite setup timeouts leaks decision = sourceSite :=
     Subtype.ext realization.projected.symm
   obtain ⟨distance, distanceLimit, posterior⟩ := source_belief_bounds_of_assembled setup
-    timeouts leaks bounds horizon scheduler wellFormed priors sources (fun _ => full)
+    timeouts leaks bounds horizon scheduler wellFormed sources (fun _ => full)
     (fun _ => referenceBayes) scale positive le_one (fun _ => rfl) covers coversInputs capacity
     weights sequence assembledNative mixed bayes
   obtain ⟨irregularError, irregularLimit, irregular⟩ := irregular_belief_bounds_of_assembled
-    setup timeouts leaks bounds horizon scheduler wellFormed priors sources (fun _ => full) scale
-    positive le_one (fun _ => rfl) covers coversInputs capacity weights sequence assembledNative
+    setup timeouts leaks bounds horizon scheduler wellFormed sources (fun _ => full) scale
+    positive le_one (fun _ => rfl) covers capacity weights sequence assembledNative
     mixed bayes
   have replayLaw := assembled_limit_belief_replay_distribution setup timeouts leaks bounds horizon
     scheduler wellFormed sources sequence distance distanceLimit posterior irregularError

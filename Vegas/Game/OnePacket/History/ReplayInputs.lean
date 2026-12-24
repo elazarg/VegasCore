@@ -263,7 +263,7 @@ assessment at stage `n`, the replay projection supplies the source weights of
 `Vegas.ForcedBeliefInputs` with the common own reach of the intended site as
 the constant, as soon as every regular history of the site has a replay along
 which every actor completion matches and whose unsettled content is one. The
-common fibers and the honest counterparts remain inputs. -/
+common fibers and the bound on irregular histories remain inputs. -/
 def ForcedBeliefInputs.ofReplay {sequence : ℕ → setup.intendedModel.BehavioralAssessment}
     {profiles : ℕ → ∀ player,
       (onePacketInformation setup timeouts leaks bounds horizon scheduler).BehavioralPolicy player}
@@ -272,7 +272,7 @@ def ForcedBeliefInputs.ofReplay {sequence : ℕ → setup.intendedModel.Behavior
       scheduler).InformationHistory who
       site.1)]
     [DecidableEq (setup.intendedModel.InformationHistory who sourceSite.1)]
-    {scale floors : ℕ → ℝ} {depth : ℕ} {slack : ℝ} {n : ℕ}
+    {ratio : ℕ → ℝ} {n : ℕ}
     (forced : forcedAgent (timeouts := timeouts) (bounds.onePacketMenu timeouts leaks)
       (initialDistribution
       setup) horizon
@@ -298,32 +298,12 @@ def ForcedBeliefInputs.ofReplay {sequence : ℕ → setup.intendedModel.Behavior
       operationalWeight setup timeouts leaks who (steps.mass n)
         (operationalRecord setup timeouts leaks bounds horizon scheduler history.1.trace) =
           fiberMass)
-    (counterpart : (onePacketInformation setup timeouts leaks bounds horizon
-      scheduler).InformationHistory
-        who site.1 →
-      (onePacketInformation setup timeouts leaks bounds horizon scheduler).InformationHistory who
-        site.1)
-    (commonWeight : (onePacketInformation setup timeouts leaks bounds horizon
-      scheduler).InformationHistory who site.1 → ℝ)
-    (counterpart_regular : ∀ history, ¬ RegularTrace setup timeouts leaks bounds horizon scheduler
-        (sequence n) who history.1.trace →
-      RegularTrace setup timeouts leaks bounds horizon scheduler (sequence n) who
-        (counterpart history).1.trace)
-    (irregular_le : ∀ history, ¬ RegularTrace setup timeouts leaks bounds horizon scheduler
-      (sequence n)
-        who history.1.trace →
-      ((onePacketInformation setup timeouts leaks bounds horizon scheduler).historyReachWeight
-          (profiles n) history.1).toReal ≤ scale n ^ 3 * commonWeight history)
-    (counterpart_ge : ∀ history, ¬ RegularTrace setup timeouts leaks bounds horizon scheduler
-        (sequence n) who history.1.trace →
-      scale n ^ 2 * floors n ^ depth * commonWeight history ≤
-        slack * ((onePacketInformation setup timeouts leaks bounds horizon
-          scheduler).historyReachWeight
-          (profiles n) (counterpart history).1).toReal) :
+    (irregular : IrregularReachBound setup timeouts leaks bounds horizon scheduler (sequence n)
+      (profiles n) site (ratio n)) :
     ForcedBeliefInputs setup timeouts leaks bounds horizon scheduler sequence profiles steps site
       sourceSite (replayProjection setup timeouts leaks bounds horizon scheduler sourceSite site
         decision
-        projected) scale floors depth slack n where
+        projected) ratio n where
   forced := forced
   projected := projected
   sourceScale := setup.intendedModel.playerReachProbability (sequence
@@ -339,11 +319,7 @@ def ForcedBeliefInputs.ofReplay {sequence : ℕ → setup.intendedModel.Behavior
       matching settled
   fiberMass := fiberMass
   fiber := fiber
-  counterpart := counterpart
-  commonWeight := commonWeight
-  counterpart_regular := counterpart_regular
-  irregular_le := irregular_le
-  counterpart_ge := counterpart_ge
+  irregular := irregular
 
 open Classical in
 /-- **Common fibers from swaps.** If, between the regular histories of the site

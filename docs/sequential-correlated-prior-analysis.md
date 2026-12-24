@@ -95,17 +95,23 @@ determined by the public initial cells. Thus neither alternative of
 The relevant declaration surfaces are in
 [OnePacketConditionalPrior](../Vegas/Game/OnePacket/Incentives/ConditionalPrior.lean),
 [OnePacketOwnerKeyed](../Vegas/Game/OnePacket/Incentives/OwnerKeyed.lean),
-[OnePacketLateRecords](../Vegas/Game/OnePacket/Incentives/LateRecords.lean), and
-[OnePacketSpliceForced](../Vegas/Game/OnePacket/Beliefs/SpliceForced.lean).
+and [OnePacketLateRecords](../Vegas/Game/OnePacket/Incentives/LateRecords.lean).
 The active raw capstone is
 [native sequential preservation](../Vegas/Game/SequentialCompilation.lean).
 
-There are two separate obligations. An owner swap must replace one player's
-hidden initial cells while retaining a supported draw and the required
-observations. It must also multiply every compared history's prior mass by a
-single positive scalar, so normalization cancels that scalar. The latter
-produces equal base laws of operational records at sites with the same late
-key. The late key intentionally omits most of the owner's private information.
+Independence is used in one place, the comparison of late decisions with the same
+key. An owner swap replaces one player's hidden initial cells while retaining a
+supported draw and the required observations. It must also multiply every compared
+history's prior mass by a single positive scalar, so normalization cancels that
+scalar. This produces equal base laws of operational records at sites with the
+same late key. The late key intentionally omits most of the owner's private
+information.
+
+Beliefs at first turns need no condition on the prior. Histories in which another
+player bound something its client would not are compared with one fixed regular
+history of the same information set, whose prior weight does not vanish along the
+sequence of trembles
+(`Vegas.exists_irregularReachBound`).
 
 Full support supplies the required initial splice, but not the scalar. A
 constant-ratio assumption for all private-type replacements and all remaining

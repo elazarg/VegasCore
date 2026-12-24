@@ -32,21 +32,26 @@ The transition is finished when
 2. no result of the paper uses the direct first stage;
 3. the code that only the direct stage needed is deleted.
 
-Counting whole files, the third point covers at most about 80,000 of the 270,000
+Counting whole files, the third point covers at most about 65,000 of the 255,000
 lines behind the paper's results. The rest of what the direct stage uses also
 serves other results.
 
-At present nothing is replaced. No module of the tower occurs in the proof of the
-paper's theorem.
+No module of the tower occurs in the proof of the paper's theorem yet. But the
+direct stage is being taken apart from its own side. Its longest argument showed
+that hidden deviations of other players do not disturb a player's beliefs, by
+repairing each such history into a regular one. One estimate replaces it
+(`Vegas.exists_irregularReachBound`): the trembles that allow hidden deviations are
+made rarer than any regular history. The estimate needs no condition on private
+information, and the repair code is deleted.
 
 ### What could prevent it
 
-* The step for pending messages may be false in the form that is needed. Then the
-  direct proof has to stay for that part.
+* For equilibria that include withholding, late messages together with visible
+  pending messages may lose results. Then the tower covers only play that follows
+  the rules there.
 * The paper's theorem keeps the decisions and beliefs of the original
   equilibrium. The late-message step keeps results only. For play that follows the
-  rules, the tower needs a stronger form of that step, or the paper has to claim
-  less. Whether the stronger form holds is open.
+  rules, the tower needs the stronger form described in item 2.
 
 ## The steps
 
@@ -57,7 +62,7 @@ source programs.
 | --- | --- | --- | --- | --- |
 | omitting and withholding | nobody prefers to fail | results, and play before a failure | checked | checked, with a forfeit as large as the payoff range |
 | late messages that can be lost | independent private information, a fixed payoff after a failure | results | checked, one late chance per event | checked for Odds–Evens through its deadline game; otherwise only together with the next step, and only for play that follows the rules |
-| seeing pending messages | not known separately | not known separately | not expressible | only together with the step before |
+| seeing pending messages | no step of its own, see item 2 | with the step before | not expressible | only together with the step before |
 | forbidden packets | a funded audit | play, up to renamed packets | not needed | checked, from any equilibrium of the game above it |
 
 The checked entries are `Vegas.DeadlineGame.Deterrent.results_withhold`,
@@ -70,8 +75,8 @@ The game above the last step is the paper's one-packet game. So the missing part
 of the tower lies between the game with disqualification and the one-packet
 game, for equilibria that may include withholding.
 
-Seeing pending messages is a different kind of step. It adds information and no
-new actions.
+Seeing pending messages adds information and no new actions. On its own it changes
+nothing, because it matters only for a message that is lost later.
 
 ## What is settled
 
@@ -120,18 +125,49 @@ Two facts proved for this hold in general: the theorem about forced moves
 that a state of any source program determines its history
 (`Vegas.SourceProgram.Setup.protocol_state_injective`).
 
-### 2. Seeing pending messages (next)
+### 2. Late and pending messages for play that follows the rules (next)
 
-Let some players see a message before it is included or lost. A record game
-cannot express this, because one move would then change several private records.
+The plan was to add pending messages as a step of its own, after late messages.
+That order does not work. The points below are hand arguments, except where a
+theorem is named.
 
-*Done when* there is either a theorem with a stated condition or a small
-counterexample. Start with a counterexample search on one late event with one
-observer. This is the most uncertain item, and the shape of the final theorem
-depends on it. It comes first because a counterexample would change the plan, and
-the search needs none of the later items.
+* The events of a program are totally ordered
+  (`Vegas.SourceProgram.Setup.informationGraph_total`), so nothing else is ready
+  while a message is pending. Seeing it early matters only if it is lost later. So
+  this step has no content without late messages.
+* If late messages come first and are invisible, players can use them to correlate
+  their play. Showing pending messages then changes that game. So the two have to
+  be added together.
+* If everyone follows the rules, a ledger history is a history of the program
+  together with a history of deliveries: when messages are sent, seen and included.
+  Deliveries depend only on public data and on the value being opened. Sending at
+  once is optimal in the delivery part.
+
+So for this kind of play one theorem should cover late messages, repeated chances
+and pending messages, and it should keep decisions and beliefs. It would need no
+independence of private information. The direct stage uses independence in only one
+place, the comparison of late decisions that look alike
+(`Vegas.OnePacketBaseInputs.lateRecords_of_keyed`).
+
+*Done when*
+
+1. that comparison exchanges all hidden values between two histories of the
+   program, and no longer one player's private information, so that
+   `Vegas.SequentialPriorCondition` can be dropped;
+2. a theorem about a game combined with a delivery process has the direct stage as
+   an instance, and the code it covers is deleted.
+
+*Replaces* the owner exchange and the conditions on private information, then the
+direct stage itself.
+
+*Open:* the same step for equilibria in which players withhold on purpose. There
+only results can be kept, and correlated information is known to break it
+(`Vegas.LateDrop.exists_result_lost`).
 
 ### 3. Several late chances
+
+For play that follows the rules this is part of item 2. It remains a separate item
+for equilibria that include withholding.
 
 The ledger activates a player repeatedly before a deadline. Deadline games give
 one late chance per event, with an inclusion probability that depends only on

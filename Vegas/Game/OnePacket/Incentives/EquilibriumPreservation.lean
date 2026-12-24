@@ -123,15 +123,15 @@ private theorem exists_onePacket_assessment_with_unreached_optimality
     fun who final => abs_exclusionBase_le setup timeouts parameter utility excludedPayoff leaks
       final.state who (excludedBounded who) (readoutBounded who)
   obtain ⟨irregularError, irregularLimit, irregular⟩ := irregular_belief_bounds_of_assembled
-    setup timeouts leaks bounds horizon scheduler wellFormed priors sourceSequence sourceMixed
-    scale positive le_one (fun _ => rfl) covers coversInputs capacity weights sequence
+    setup timeouts leaks bounds horizon scheduler wellFormed sourceSequence sourceMixed
+    scale positive le_one (fun _ => rfl) covers capacity weights sequence
     assembledNative mixed bayes
   obtain ⟨distance, distanceLimit, posterior⟩ := source_belief_bounds_of_assembled setup
-    timeouts leaks bounds horizon scheduler wellFormed priors sourceSequence sourceMixed
+    timeouts leaks bounds horizon scheduler wellFormed sourceSequence sourceMixed
     sourceBayes scale positive le_one (fun _ => rfl) covers coversInputs capacity weights sequence
     assembledNative mixed bayes
   have fidelity := onePacketAssembled_limit_fidelity setup timeouts leaks bounds horizon scheduler
-    wellFormed priors sourceSequence sourceMixed sourceBayes scale positive le_one vanishes
+    wellFormed sourceSequence sourceMixed sourceBayes scale positive le_one vanishes
     covers coversInputs capacity weights sequence assembledNative distance distanceLimit posterior
     irregularError irregularLimit irregular intended limit sourceConverges index increasing
     converges opportunity inclusion completes timely

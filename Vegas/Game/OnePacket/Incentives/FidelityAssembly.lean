@@ -43,7 +43,6 @@ local instance fidelityAssemblyHistoryFintype : Fintype (E).History :=
 posteriors and complete clean-boundary continuations. -/
 theorem onePacketAssembled_limit_fidelity
     (wellFormed : setup.WellFormed)
-    (priors : SequentialPriorCondition setup timeouts leaks bounds horizon scheduler)
     (sequence : ℕ → setup.intendedModel.BehavioralAssessment)
     (sourceMixed : ∀ n, (sequence n).IsFullyMixed)
     (sourceBayes : ∀ n, BehavioralAssessment.IsBayesConsistent setup.intendedModel (sequence n)
@@ -131,7 +130,7 @@ theorem onePacketAssembled_limit_fidelity
       (sequence 0) (sourceMixed 0) sourceSite
   · intro who sourceSite site realization sourceHistory
     exact exists_native_replay_at_sourceDecision setup timeouts leaks bounds horizon scheduler
-      wellFormed priors covers coversInputs capacity (sequence 0) (sourceMixed 0)
+      wellFormed covers coversInputs capacity (sequence 0) (sourceMixed 0)
       (sourceBayes 0) sourceSite site realization sourceHistory
 
 omit [(application setup timeouts leaks).FiniteNature (initialDistribution setup) scheduler]

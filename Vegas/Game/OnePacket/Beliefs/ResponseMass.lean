@@ -2,24 +2,19 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import Vegas.Game.OnePacket.Beliefs.CounterpartDomination
 public import Vegas.Game.OnePacket.Beliefs.ComponentSteps
 public import Vegas.Game.OnePacket.Choice.SlotTrembles
 
 @[expose] public section
 
-/-! # Irregular step bounds from response masses
+/-! # The mass of a response
 
-The mass of a response step is the mass the responder's policy, at its recall
-and view, gives the response (`Vegas.responseMass`,
+A step at which a player responds has the mass the responder's policy, at its
+recall and view, gives the response (`Vegas.responseMass`,
 `Vegas.stepProb_eq_responseMass`); it reads the responder's state and the joint
-action only. So wherever an irregular response of positive mass has positive
-operational mass, the response mass divided by the operational mass is an
-irregular step bound (`Vegas.IrregularStepBound.ofResponseMass`). Under a
-slot-trembled component, a response outside its main, alternative and slot
-tiers has response mass at most the cube of the scale
-(`Vegas.responseMass_le_of_slotTrembled`), so that bound is at most the cube of
-the scale divided by the operational mass.
+action only. Under a slot-trembled component, a response outside its main,
+alternative and slot tiers has at most the mass of the uniform tier
+(`Vegas.responseMass_le_of_slotTrembled`).
 -/
 
 noncomputable section
@@ -97,59 +92,10 @@ theorem stepProb_eq_responseMass (profile : ∀ player,
     simp only [ReactiveApplication.observe, acting, ↓reduceIte]
   · rfl
 
-variable {sequence : ℕ → setup.intendedModel.BehavioralAssessment}
-  {profiles : ℕ → ∀ player,
-    (onePacketInformation setup timeouts leaks bounds horizon scheduler).BehavioralPolicy player}
-  {who : Player}
-
-open Classical in
-/-- **Irregular step bounds from response masses.** If every irregular response
-of positive response mass has positive operational mass, the response mass
-divided by the operational mass bounds every irregular response. -/
-def IrregularStepBound.ofResponseMass
-    (steps : OperationalSteps setup timeouts leaks bounds horizon scheduler sequence profiles who)
-    (positive : ∀ n {before after : (application setup timeouts leaks).ProtocolState}
-      (_ : (onePacketProtocol setup timeouts leaks bounds horizon scheduler).Trace before) joint
-        legal
-      (_ : after ∈ ((onePacketProtocol setup timeouts leaks bounds horizon scheduler).step before
-        ⟨joint, legal⟩).support) (control next : (application setup timeouts leaks).Control),
-      before = some control → after = some next →
-      ¬ RegularStep setup timeouts leaks bounds horizon scheduler (sequence n) who before joint
-        after →
-      0 < responseMass setup timeouts leaks bounds horizon scheduler (profiles n) control joint →
-      0 < steps.mass n (operationalState setup timeouts leaks before)
-        (operationalState setup timeouts leaks after)) :
-    IrregularStepBound setup timeouts leaks bounds horizon scheduler steps where
-  bound n control joint next :=
-    responseMass setup timeouts leaks bounds horizon scheduler (profiles n) control joint /
-      steps.mass n (operationalState setup timeouts leaks (some control))
-        (operationalState setup timeouts leaks (some next))
-  bound_nonneg n control joint next :=
-    div_nonneg (responseMass_nonneg (timeouts := timeouts) _ _ _) (steps.mass_nonneg _ _ _)
-  step_le n {before after} prior joint legal realized control next
-    initialized reached
-      irregular := by
-    subst initialized reached
-    have acting : ∃ actor, control.actor = some actor := by
-      by_contra none_
-      apply irregular
-      intro actor acting
-      exact (none_ ⟨actor, acting⟩).elim
-    obtain ⟨actor, acting⟩ := acting
-    rw [stepProb_eq_responseMass (timeouts := timeouts) (profiles n) prior joint legal realized
-      control rfl acting]
-    rcases (responseMass_nonneg (timeouts := timeouts) (profiles n) control joint).lt_or_eq with
-      massPos | zero
-    · have opPos := positive n prior joint legal realized control next rfl rfl irregular massPos
-      rw [div_mul_cancel₀ _ opPos.ne']
-    · rw [← zero]
-      exact mul_nonneg (div_nonneg le_rfl (steps.mass_nonneg _ _ _))
-        (steps.mass_nonneg _ _ _)
-
 /-- **A response outside every prescribed tier is in the full-menu tremble.**
 If the acting player's policy at its recall and view is a slot-trembled
 component whose main, alternative and slot-tier laws give the response no
-mass, its response mass is at most the cube of the scale. -/
+mass, its response mass is at most the mass of the uniform tier. -/
 theorem responseMass_le_of_slotTrembled
     (profile : ∀ player,
       (onePacketInformation setup timeouts leaks bounds horizon scheduler).BehavioralPolicy player)
@@ -169,8 +115,8 @@ theorem responseMass_le_of_slotTrembled
         scheduler).Choice actor (some (control.execution.logs actor,
           control.execution.observe (application setup timeouts leaks) actor)),
       choice.1 = joint actor → main choice = 0 ∧ alternative choice = 0 ∧ slot choice = 0) :
-    responseMass setup timeouts leaks bounds horizon scheduler profile control joint ≤ scale ^ 3 :=
-      by
+    responseMass setup timeouts leaks bounds horizon scheduler profile control joint ≤
+      scale ^ uniformTierPower horizon := by
   unfold responseMass
   rw [acting]
   simp only
@@ -194,6 +140,6 @@ theorem responseMass_le_of_slotTrembled
       · exact (found ⟨choice, same.symm⟩).elim
       · rfl
     rw [zero, ENNReal.toReal_zero]
-    exact pow_nonneg nonnegative 3
+    exact pow_nonneg nonnegative _
 
 end Vegas

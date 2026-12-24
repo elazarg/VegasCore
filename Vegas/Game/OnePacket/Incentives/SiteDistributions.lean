@@ -437,7 +437,8 @@ theorem OwnerBindingWithinTV_of_siteComponents {LateOption' : Type}
           event chosenRecorded)
     beta_reduce
     rw [coreEq, movesEq, PMF.pure_map]
-    exact PMF.WithinTV.mix_right _ _ _ _ _
+    exact (PMF.WithinTV.mix_right _ _ _ _ _).mono
+      (uniformTier_le_cube horizon nonnegative le_one)
   · have unsent : (eventRecorded timeouts) leaks (execution.logs key.owner)
       event =
         false := by
@@ -564,11 +565,13 @@ theorem OwnerOpeningWithinBounds_of_siteComponents {LateOption' : Type}
           key.owner (some (execution.logs key.owner,
             execution.observe (application setup timeouts leaks) key.owner))))
               main) with coreEq
-    have close := PMF.WithinTV.mix_right (scale ^ 3) (pow_nonneg nonnegative 3)
+    have close := (PMF.WithinTV.mix_right (scale ^ uniformTierPower horizon)
+      (pow_nonneg nonnegative _)
       (pow_le_one₀ nonnegative le_one)
       ((bounds.onePacketMenu timeouts leaks).uniformPolicy (initialDistribution setup) horizon
         scheduler key.owner (some (execution.logs key.owner,
-          execution.observe (application setup timeouts leaks) key.owner))) core
+          execution.observe (application setup timeouts leaks) key.owner))) core).mono
+        (uniformTier_le_cube horizon nonnegative le_one)
     constructor
     · have unit : ∀ choice, 0 ≤ ((fun action : (application setup timeouts leaks).Action =>
           if action.transmission = none then (1 : ℝ) else 0) ∘ fun choice :

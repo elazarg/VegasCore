@@ -6,6 +6,7 @@ public import Vegas.Examples.Coordination.DisclosureIncentive
 public import Vegas.Examples.OddsEvens.ClientPosterior
 public import Interaction.ReactivePendingResult
 public import Vegas.Pending.PersistentCountCharge
+public import Vegas.Pending.ReactiveSafety
 
 @[expose] public section
 

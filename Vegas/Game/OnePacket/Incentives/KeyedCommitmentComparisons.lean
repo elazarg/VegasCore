@@ -76,7 +76,6 @@ theorem assembled_keyed_commitment_comparisons
     [Finite setup.intendedProtocol.History]
     [∀ who, DecidableEq ((N).InfoState who)]
     (wellFormed : setup.WellFormed)
-    (priors : SequentialPriorCondition setup timeouts leaks bounds horizon scheduler)
     (covers : bounds.CoversOutputValues) (coversInputs : bounds.CoversInputValues)
     (capacity : ∀ player, bindingEventCount setup.informationGraph player < bounds.candidateCount)
     (slots_pos : 0 < bounds.candidateCount)
@@ -162,7 +161,7 @@ theorem assembled_keyed_commitment_comparisons
             success * intendedSiteGain setup parameter utility excludedPayoff (sequence n)
               sourceDeviation + error n := by
   let inputs := OnePacketBaseInputs.ofSetup setup timeouts leaks bounds horizon scheduler
-        wellFormed priors
+        wellFormed
     sequence sourceMixed covers coversInputs capacity slots_pos
   have sameScale : scale = inputs.scale := funext scaleEq
   subst scale

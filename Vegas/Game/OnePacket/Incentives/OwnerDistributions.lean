@@ -437,7 +437,7 @@ theorem lateComponent_moves_close {control : (application setup timeouts leaks).
     rw [mix_map, mix_map, PMF.pure_map]
   unfold slotTrembledChoice
   rw [mix_map, rest]
-  exact PMF.WithinTV.mix_right _ _ _ _ _
+  exact (PMF.WithinTV.mix_right _ _ _ _ _).mono (uniformTier_le_cube horizon nonnegative le_one)
 
 /-- The decoded native policy of a menu profile reads the chosen action. -/
 theorem decodeProfile_eq_map

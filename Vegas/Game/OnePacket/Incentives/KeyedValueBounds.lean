@@ -408,7 +408,7 @@ theorem assembled_keyed_value_bounds
                 who))| ≤
           error n := by
   let inputs := OnePacketBaseInputs.ofSetup setup timeouts leaks bounds horizon scheduler
-          wellFormed priors
+          wellFormed
     sequence sourceMixed covers coversInputs capacity slots_pos
   have sameScale : scale = inputs.scale := funext scaleEq
   subst scale

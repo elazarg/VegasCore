@@ -38,7 +38,6 @@ public import Vegas.Game.OnePacket.History.PendingClear
 public import Vegas.Game.OnePacket.History.PendingLumping
 public import Vegas.Game.OnePacket.History.PendingPool
 public import Vegas.Game.OnePacket.History.PeriodInvariant
-public import Vegas.Game.OnePacket.History.PublishedBindings
 public import Vegas.Game.OnePacket.History.RealizedCommitment
 public import Vegas.Game.OnePacket.History.ReplayExists
 public import Vegas.Game.OnePacket.History.ReplayInputs

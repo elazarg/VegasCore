@@ -457,7 +457,7 @@ directory order. Later directories can use earlier interfaces.
 | --- | --- |
 | [Choice](../Vegas/Game/OnePacket/Choice.lean) | Canonical responses, their acceptance and their realization at a source decision. |
 | [History](../Vegas/Game/OnePacket/History.lean) | Native records, stopped readouts and the structural relation to raw histories. |
-| [Beliefs](../Vegas/Game/OnePacket/Beliefs.lean) | Paired histories, repair and probability transport for belief consistency. |
+| [Beliefs](../Vegas/Game/OnePacket/Beliefs.lean) | Reach factorization, rarity of irregular histories, and exchange of hidden values for belief consistency. |
 | [Incentives](../Vegas/Game/OnePacket/Incentives.lean) | Exact continuation comparisons, fidelity and sequential preservation. |
 | [Raw](../Vegas/Game/OnePacket/Raw.lean) | Assessment extension, raw coverage and realized payoff distributions. |
 

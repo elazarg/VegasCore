@@ -58,14 +58,13 @@ open Classical in
 along the supplied fully mixed Bayes assessment sequence. -/
 theorem irregular_belief_bounds_of_assembled
     (wellFormed : setup.WellFormed)
-    (priors : SequentialPriorCondition setup timeouts leaks bounds horizon scheduler)
     (sequence : ℕ → setup.intendedModel.BehavioralAssessment)
     (sourceMixed : ∀ n, (sequence n).IsFullyMixed)
     (scale : ℕ → ℝ) (positive : ∀ n, 0 < scale n) (le_one : ∀ n, scale n ≤ 1)
     (scaleEq : ∀ n, scale n = trembleScale
       (combinedFloor setup timeouts leaks bounds horizon scheduler (sequence n))
       (2 * horizon + 2) n)
-    (covers : bounds.CoversOutputValues) (coversInputs : bounds.CoversInputValues)
+    (covers : bounds.CoversOutputValues)
     (capacity : ∀ who, bindingEventCount setup.informationGraph who < bounds.candidateCount)
     (weights : ℕ → ∀ p, PMF (OnePacketPart setup timeouts leaks bounds (initialDistribution setup)
       horizon scheduler bounds.candidateCount p))
@@ -96,10 +95,9 @@ theorem irregular_belief_bounds_of_assembled
         then (0 : ℝ) else 1) ≤ error)
     (fun _ _ _ _ _ le bound => bound.trans le) good (fun who site eligible => by
       obtain ⟨notFree, notOwing, past, view, event, atSite, turn⟩ := eligible
-      have inputs := OnePacketCounterpartInputs.ofBindingRepairs (timeouts := timeouts) wellFormed
-        priors sourceMixed
-        positive le_one scaleEq covers coversInputs capacity weights assembled mixed notFree
-        notOwing atSite turn
+      have inputs := OnePacketIrregularInputs.ofAssembled (timeouts := timeouts) wellFormed
+        sourceMixed positive le_one _ scaleEq covers capacity weights assembled notFree notOwing
+        atSite turn
       exact ⟨_, onePacket_irregularVanishes setup timeouts leaks bounds horizon scheduler
         mixed bayes
         inputs, fun _ => le_rfl⟩)

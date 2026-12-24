@@ -2,7 +2,10 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import Vegas.Pending.ReactiveBindingRepair
+public import Vegas.Pending.ReactivePolicyFacts
+public import Vegas.Pending.EventCompletionObservation
+public import Vegas.Pending.EventPublicState
+public import Vegas.EventGraph.ObservationStep
 
 @[expose] public section
 

@@ -3,7 +3,7 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import Vegas.Game.OnePacket.Beliefs.SwapInfo
-public import Vegas.Game.OnePacket.Beliefs.CounterpartSteps
+public import Vegas.Game.OnePacket.Beliefs.SwapChance
 public import Vegas.Game.OnePacket.Beliefs.ProjectedDecision
 public import Vegas.Game.SourceDebtObservation
 

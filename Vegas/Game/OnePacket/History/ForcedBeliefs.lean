@@ -28,17 +28,10 @@ assessments and native profiles, the inputs at stage `n` are
   needs that no reveal is pending at the site: a pending reveal puts its
   owner's opened value into the owner's late-delivery key, which the record
   carries.
-* *Honest counterparts.* Every irregular history (a bad binding or a value
-  outside the as-if-honest support of another player) has a regular
-  counterpart at the same site: the same public record and slot, with each of
-  the author's offending commitments replaced by an honest value. The irregular
-  history has reach at most the cube of a scale times a common weight; the
-  counterpart at least the square of the scale times a floor to the depth
-  times that weight, up to a fixed slack. At a forced site nobody is publicly
-  doomed, so such a counterpart exists.
-
-The scale and the floor are parameters: the results hold for every scale
-sequence negligible against the floor to the depth.
+* *Rare irregular histories.* An irregular history (a bad binding or a value
+  outside the as-if-honest support of another player) has at most a ratio of
+  the reach of one regular history of the site
+  (`Vegas.IrregularReachBound`).
 
 Each input quantifies only over what the proofs read: the regular histories
 of the site, the irregular histories of the site, and the intended histories
@@ -48,21 +41,17 @@ the two sites differ only in values hidden from `who`. The inputs are meant at
 own-turn sites with no pending reveal; elsewhere the fibers need not be
 common.
 
-**Negligible irregular histories.** At each stage the reach of an irregular
-history is at most `slack * scale / floor ^ depth` times the reach of its
-counterpart (`Vegas.ForcedBeliefInputs.reach_le_counterpart`), so the irregular
-reach is at most the number of the site's histories times that ratio times the
-regular reach (`Vegas.ForcedBeliefInputs.irregular_reach_le`). When the scale is
-negligible against the floor to the depth, this bound's factor vanishes
-(`Vegas.tendsto_irregularRatio`).
+**Negligible irregular histories.** The irregular reach is at most the number
+of the site's histories times the ratio times the regular reach
+(`Vegas.IrregularReachBound.sum_le`).
 
 **Honest beliefs.** With the uniform operational factorization of
 `Vegas.onePacketReachFactorization`, under which the observer's own mass is
 constant on a decision site (`Vegas.ownerRecall_eq_of_infoOf`), the native
 Bayes belief pushed forward along `project` is within an explicit bound of the
 intended Bayes belief at the same stage
-(`Vegas.ForcedBeliefInputs.sum_abs_projectedBelief_sub_le`). The bound vanishes,
-so the distance vanishes (`Vegas.tendsto_projectedBelief_sub`). The claims
+(`Vegas.ForcedBeliefInputs.sum_abs_projectedBelief_sub_le`). When the ratio vanishes,
+so does the distance (`Vegas.tendsto_projectedBelief_sub`). The claims
 concern the other players' values only: the observer's own commitments are
 fixed by its information.
 -/
@@ -76,26 +65,6 @@ open SourceProgram
 open GameTheory GameTheory.Protocol GameTheory.Protocol.ExecutionProtocol
   GameTheory.Protocol.InformationModel GameTheory.Math.Probability Interaction
   EventGraphRuntime Filter Finset
-
-section Scale
-
-/-- **An irregular history against its counterpart.** A reach at most the cube
-of the scale times a common weight is at most `slack * scale / floor ^ depth`
-times a reach whose `slack` multiple is at least the square of the scale times
-the floor to the depth times that weight. -/
-theorem le_mul_of_tremble_counterpart {scale floor common reach other slack : ℝ} {depth : ℕ}
-    (scaleNonneg : 0 ≤ scale) (floorPos : 0 < floor) (upper : reach ≤ scale ^ 3 * common)
-    (lower : scale ^ 2 * floor ^ depth * common ≤ slack * other) :
-    reach ≤ slack * scale / floor ^ depth * other := by
-  have powerPos : 0 < floor ^ depth := pow_pos floorPos depth
-  calc reach ≤ scale ^ 3 * common := upper
-    _ = scale / floor ^ depth * (scale ^ 2 * floor ^ depth * common) := by
-        field_simp
-    _ ≤ scale / floor ^ depth * (slack * other) :=
-        mul_le_mul_of_nonneg_left lower (div_nonneg scaleNonneg powerPos.le)
-    _ = slack * scale / floor ^ depth * other := by ring
-
-end Scale
 
 variable {Player : Type} [DecidableEq Player] [Fintype Player] {L : IExpr}
   [IExpr.ResultTypes L] (setup : Setup (Player := Player) (L := L))
@@ -122,6 +91,64 @@ theorem ownerRecall_eq_of_infoOf {who : Player} {past : List (application setup 
         exact seen.1
       · simp only [ReactiveApplication.observe, active, ↓reduceIte, reduceCtorEq] at seen
 
+/-- **A bound on irregular histories.** Some regular history of the site has
+reach that, times `ratio`, is at least the reach of every irregular one. -/
+structure IrregularReachBound (assessment : setup.intendedModel.BehavioralAssessment)
+    (profile : ∀ player,
+      (onePacketInformation setup timeouts leaks bounds horizon scheduler).BehavioralPolicy player)
+    {who : Player}
+    (site : (onePacketInformation setup timeouts leaks bounds horizon scheduler).InformationSite
+      who) (ratio : ℝ) : Prop where
+  ratio_nonneg : 0 ≤ ratio
+  dominated : ∃ regular : (onePacketInformation setup timeouts leaks bounds horizon
+      scheduler).InformationHistory who site.1,
+    RegularTrace setup timeouts leaks bounds horizon scheduler assessment who regular.1.trace ∧
+    ∀ history : (onePacketInformation setup timeouts leaks bounds horizon
+        scheduler).InformationHistory who site.1,
+      ¬ RegularTrace setup timeouts leaks bounds horizon scheduler assessment who
+        history.1.trace →
+      ((onePacketInformation setup timeouts leaks bounds horizon scheduler).historyReachWeight
+        profile history.1).toReal ≤
+        ratio * ((onePacketInformation setup timeouts leaks bounds horizon
+          scheduler).historyReachWeight profile regular.1).toReal
+
+open Classical in
+/-- The irregular reach is at most the number of the site's histories times the
+ratio times the regular reach. -/
+theorem IrregularReachBound.sum_le {assessment : setup.intendedModel.BehavioralAssessment}
+    {profile : ∀ player,
+      (onePacketInformation setup timeouts leaks bounds horizon scheduler).BehavioralPolicy player}
+    {who : Player}
+    {site : (onePacketInformation setup timeouts leaks bounds horizon scheduler).InformationSite
+      who}
+    [Fintype ((onePacketInformation setup timeouts leaks bounds horizon
+      scheduler).InformationHistory who site.1)] {ratio : ℝ}
+    (bound : IrregularReachBound setup timeouts leaks bounds horizon scheduler assessment profile
+      site ratio) :
+    ∑ history : (onePacketInformation setup timeouts leaks bounds horizon
+        scheduler).InformationHistory who site.1 with ¬ RegularTrace setup timeouts leaks bounds
+          horizon scheduler assessment who history.1.trace,
+      ((onePacketInformation setup timeouts leaks bounds horizon scheduler).historyReachWeight
+        profile history.1).toReal ≤
+      (Fintype.card ((onePacketInformation setup timeouts leaks bounds horizon
+          scheduler).InformationHistory who site.1) * ratio) *
+      ∑ history : (onePacketInformation setup timeouts leaks bounds horizon
+          scheduler).InformationHistory who site.1 with RegularTrace setup timeouts leaks bounds
+            horizon scheduler assessment who history.1.trace,
+        ((onePacketInformation setup timeouts leaks bounds horizon scheduler).historyReachWeight
+          profile history.1).toReal := by
+  obtain ⟨regular, isRegular, dominated⟩ := bound.dominated
+  have total := sum_reach_le_of_counterpart profile
+    (fun history : (onePacketInformation setup timeouts leaks bounds horizon
+      scheduler).InformationHistory who site.1 =>
+      ¬ RegularTrace setup timeouts leaks bounds horizon scheduler assessment who history.1.trace)
+    (fun _ => regular)
+    (Fintype.card ((onePacketInformation setup timeouts leaks bounds horizon
+      scheduler).InformationHistory who site.1))
+    bound.ratio_nonneg (fun _ _ => not_not.mpr isRegular) (fun _ _ => Finset.card_le_univ _)
+    dominated
+  simpa only [not_not] using total
+
 open Classical in
 /-- **The inputs of honest forced beliefs at one stage.** For a site `site` of
 `who` in the one-packet game, an intended site sourceSite at its projected
@@ -133,10 +160,8 @@ and the operational steps `steps`:
   positive constant `sourceScale` is the intended reach of the projection;
 * `fiber`: the operational weights of the regular histories projecting to each
   intended history sum to a common mass;
-* `counterpart`: every irregular history has a regular counterpart; the
-  irregular reach is at most `scale n ^ 3` times commonWeight, and `slack`
-  times the counterpart's reach is at least `scale n ^ 2` times
-  `floors n ^ depth` times commonWeight. -/
+* `irregular`: irregular histories have at most `ratio n` times the reach of one
+  regular history. -/
 structure ForcedBeliefInputs (sequence : ℕ → setup.intendedModel.BehavioralAssessment)
     (profiles : ℕ → ∀ player,
       (onePacketInformation setup timeouts leaks bounds horizon scheduler).BehavioralPolicy player)
@@ -152,7 +177,7 @@ structure ForcedBeliefInputs (sequence : ℕ → setup.intendedModel.BehavioralA
     (project : (onePacketInformation setup timeouts leaks bounds horizon
       scheduler).InformationHistory who
       site.1 → setup.intendedModel.InformationHistory who sourceSite.1)
-    (scale floors : ℕ → ℝ) (depth : ℕ) (slack : ℝ) (n : ℕ) where
+    (ratio : ℕ → ℝ) (n : ℕ) where
   /-- The site is forced for its owner. -/
   forced : forcedAgent (timeouts := timeouts) (bounds.onePacketMenu timeouts leaks)
     (initialDistribution
@@ -177,34 +202,9 @@ structure ForcedBeliefInputs (sequence : ℕ → setup.intendedModel.BehavioralA
       who history.1.trace ∧ project history = point,
     operationalWeight setup timeouts leaks who (steps.mass n)
       (operationalRecord setup timeouts leaks bounds horizon scheduler history.1.trace) = fiberMass
-  /-- The honest counterpart of each irregular history. -/
-  counterpart : (onePacketInformation setup timeouts leaks bounds horizon
-    scheduler).InformationHistory who
-      site.1 →
-    (onePacketInformation setup timeouts leaks bounds horizon scheduler).InformationHistory who
-      site.1
-  /-- The weight common to an irregular history and its counterpart. -/
-  commonWeight : (onePacketInformation setup timeouts leaks bounds horizon
-    scheduler).InformationHistory
-      who site.1 → ℝ
-  counterpart_regular : ∀ history, ¬ RegularTrace setup timeouts leaks bounds horizon scheduler
-      (sequence n) who history.1.trace →
-    RegularTrace setup timeouts leaks bounds horizon scheduler (sequence n) who
-      (counterpart history).1.trace
-  irregular_le : ∀ history, ¬ RegularTrace setup timeouts leaks bounds horizon scheduler (sequence
-    n) who
-      history.1.trace →
-    ((onePacketInformation setup timeouts leaks bounds horizon scheduler).historyReachWeight
-      (profiles n)
-        history.1).toReal ≤
-      scale n ^ 3 * commonWeight history
-  counterpart_ge : ∀ history, ¬ RegularTrace setup timeouts leaks bounds horizon scheduler
-    (sequence n)
-      who history.1.trace →
-    scale n ^ 2 * floors n ^ depth * commonWeight history ≤
-      slack * ((onePacketInformation setup timeouts leaks bounds horizon
-        scheduler).historyReachWeight
-        (profiles n) (counterpart history).1).toReal
+  /-- Irregular histories carry little reach. -/
+  irregular : IrregularReachBound setup timeouts leaks bounds horizon scheduler (sequence n)
+    (profiles n) site (ratio n)
 
 variable {setup timeouts leaks bounds horizon scheduler}
 
@@ -224,68 +224,7 @@ variable {sequence : ℕ → setup.intendedModel.BehavioralAssessment}
   {project : (onePacketInformation setup timeouts leaks bounds horizon
     scheduler).InformationHistory who
     site.1 → setup.intendedModel.InformationHistory who sourceSite.1}
-  {scale floors : ℕ → ℝ} {depth : ℕ} {slack : ℝ} {n : ℕ}
-
-open Classical in
-/-- The ratio of the native reach of an irregular history to that of its
-counterpart is at most `slack * scale / floor ^ depth`. -/
-theorem ForcedBeliefInputs.reach_le_counterpart
-    (inputs : ForcedBeliefInputs setup timeouts leaks bounds horizon scheduler sequence profiles
-      steps site
-      sourceSite project scale floors depth slack n)
-    (floorPos : 0 < floors n) (scaleNonneg : 0 ≤ scale n)
-    (history : (onePacketInformation setup timeouts leaks bounds horizon
-      scheduler).InformationHistory who site.1)
-    (irregular : ¬ RegularTrace setup timeouts leaks bounds horizon scheduler (sequence n) who
-      history.1.trace) :
-    ((onePacketInformation setup timeouts leaks bounds horizon scheduler).historyReachWeight
-      (profiles n)
-        history.1).toReal ≤
-      slack * scale n / floors n ^ depth *
-        ((onePacketInformation setup timeouts leaks bounds horizon scheduler).historyReachWeight
-          (profiles n) (inputs.counterpart history).1).toReal :=
-  le_mul_of_tremble_counterpart (scaleNonneg) floorPos
-    (inputs.irregular_le history irregular) (inputs.counterpart_ge history irregular)
-
-open Classical in
-/-- The irregular reach is at most the number of the site's histories times
-`slack * scale / floor ^ depth` times the regular reach. -/
-theorem ForcedBeliefInputs.irregular_reach_le
-    (inputs : ForcedBeliefInputs setup timeouts leaks bounds horizon scheduler sequence profiles
-      steps site
-      sourceSite project scale floors depth slack n)
-    (floorPos : 0 < floors n) (scaleNonneg : 0 ≤ scale n) (slackNonneg : 0 ≤ slack) :
-    ∑ history : (onePacketInformation setup timeouts leaks bounds horizon
-        scheduler).InformationHistory who site.1 with ¬ RegularTrace setup timeouts leaks bounds
-          horizon
-          scheduler (sequence n) who history.1.trace,
-      ((onePacketInformation setup timeouts leaks bounds horizon scheduler).historyReachWeight
-        (profiles n)
-        history.1).toReal ≤
-      (Fintype.card ((onePacketInformation setup timeouts leaks bounds horizon
-          scheduler).InformationHistory who site.1) *
-        (slack * scale n / floors n ^ depth)) *
-      ∑ history : (onePacketInformation setup timeouts leaks bounds horizon
-          scheduler).InformationHistory who site.1 with RegularTrace setup timeouts leaks bounds
-            horizon
-            scheduler (sequence n) who history.1.trace,
-        ((onePacketInformation setup timeouts leaks bounds horizon scheduler).historyReachWeight
-          (profiles n) history.1).toReal := by
-  have bound := sum_reach_le_of_counterpart (profiles n)
-    (fun history : (onePacketInformation setup timeouts leaks bounds horizon
-      scheduler).InformationHistory who site.1 =>
-      ¬ RegularTrace setup timeouts leaks bounds horizon scheduler (sequence n) who history.1.trace)
-    inputs.counterpart
-    (Fintype.card ((onePacketInformation setup timeouts leaks bounds horizon
-      scheduler).InformationHistory who site.1))
-    (div_nonneg (mul_nonneg slackNonneg (scaleNonneg))
-      (pow_nonneg floorPos.le _))
-    (fun history irregular => not_not.mpr (inputs.counterpart_regular history
-      irregular))
-    (fun _ _ => Finset.card_le_univ _)
-    fun history irregular => inputs.reach_le_counterpart floorPos scaleNonneg
-      history irregular
-  simpa only [not_not] using bound
+  {ratio : ℕ → ℝ} {n : ℕ}
 
 /-- The operational weight of a regular history at stage `n`: its operational
 weight times the observer's own mass at the site's recall, divided by the
@@ -293,7 +232,7 @@ source scale. -/
 def ForcedBeliefInputs.projectedOperational
     (inputs : ForcedBeliefInputs setup timeouts leaks bounds horizon scheduler sequence profiles
       steps site
-      sourceSite project scale floors depth slack n)
+      sourceSite project ratio n)
     (past : List (application setup timeouts leaks).PlayerEntry)
     (history : (onePacketInformation setup timeouts leaks bounds horizon
       scheduler).InformationHistory who
@@ -306,7 +245,7 @@ def ForcedBeliefInputs.projectedOperational
 theorem ForcedBeliefInputs.projectedOperational_nonneg
     (inputs : ForcedBeliefInputs setup timeouts leaks bounds horizon scheduler sequence profiles
       steps site
-      sourceSite project scale floors depth slack n)
+      sourceSite project ratio n)
     (past : List (application setup timeouts leaks).PlayerEntry)
     (history : (onePacketInformation setup timeouts leaks bounds horizon
       scheduler).InformationHistory who
@@ -322,7 +261,7 @@ operational weight. -/
 theorem ForcedBeliefInputs.factoredWeight_eq
     (inputs : ForcedBeliefInputs setup timeouts leaks bounds horizon scheduler sequence profiles
       steps site
-      sourceSite project scale floors depth slack n)
+      sourceSite project ratio n)
     {past : List (application setup timeouts leaks).PlayerEntry}
     {view : (application setup timeouts leaks).PlayerView} (decision : site.1 = some (past, view))
     (history : (onePacketInformation setup timeouts leaks bounds horizon
@@ -346,7 +285,7 @@ projected operational weight. -/
 theorem ForcedBeliefInputs.factor_close
     (inputs : ForcedBeliefInputs setup timeouts leaks bounds horizon scheduler sequence profiles
       steps site
-      sourceSite project scale floors depth slack n)
+      sourceSite project ratio n)
     {past : List (application setup timeouts leaks).PlayerEntry}
     {view : (application setup timeouts leaks).PlayerView} (decision : site.1 = some (past, view))
     (history : (onePacketInformation setup timeouts leaks bounds horizon
@@ -372,7 +311,7 @@ times the observer's own mass divided by the source scale. -/
 theorem ForcedBeliefInputs.fiber_sum
     (inputs : ForcedBeliefInputs setup timeouts leaks bounds horizon scheduler sequence profiles
       steps site
-      sourceSite project scale floors depth slack n)
+      sourceSite project ratio n)
     (past : List (application setup timeouts leaks).PlayerEntry)
     (point : setup.intendedModel.InformationHistory who sourceSite.1) :
     ∑ history with RegularTrace setup timeouts leaks bounds horizon scheduler (sequence n) who
@@ -388,7 +327,7 @@ open Classical in
 theorem ForcedBeliefInputs.fiberMass_nonneg
     (inputs : ForcedBeliefInputs setup timeouts leaks bounds horizon scheduler sequence profiles
       steps site
-      sourceSite project scale floors depth slack n) :
+      sourceSite project ratio n) :
     0 ≤ inputs.fiberMass := by
   obtain ⟨point, _⟩ := sourceSite.2
   rw [← inputs.fiber point]
@@ -405,7 +344,7 @@ theorem ForcedBeliefInputs.sum_abs_projectedBelief_sub_le
     [Fintype (setup.intendedModel.InformationHistory who sourceSite.1)]
     (inputs : ForcedBeliefInputs setup timeouts leaks bounds horizon scheduler sequence profiles
       steps site
-      sourceSite project scale floors depth slack n)
+      sourceSite project ratio n)
     {past : List (application setup timeouts leaks).PlayerEntry}
     {view : (application setup timeouts leaks).PlayerView} (decision : site.1 = some (past, view))
     {target : (onePacketInformation setup timeouts leaks bounds horizon
@@ -420,14 +359,12 @@ theorem ForcedBeliefInputs.sum_abs_projectedBelief_sub_le
       scheduler).informationMass
       target.strategy who site)
     (sourcePositive : 0 < setup.intendedModel.informationMass (sequence n).strategy who sourceSite)
-    (floorPos : 0 < floors n) (scaleNonneg : 0 ≤ scale n) (slackNonneg : 0 ≤ slack)
     (factorSmall : (1 + steps.error n) ^ (2 * horizon + 1) - 1 < 1) :
     ∑ point, |(((target.belief who site).map project) point).toReal -
         ((sequence n).belief who sourceSite point).toReal| ≤
       projectionErrorBound ((1 + steps.error n) ^ (2 * horizon + 1) - 1) 0
         (Fintype.card ((onePacketInformation setup timeouts leaks bounds horizon
-            scheduler).InformationHistory who site.1) *
-          (slack * scale n / floors n ^ depth)) := by
+            scheduler).InformationHistory who site.1) * ratio n) := by
   have factorNonneg : 0 ≤ (1 + steps.error n) ^ (2 * horizon + 1) - 1 := by
     have := one_le_pow₀ (n := 2 * horizon + 1)
       (show (1 : ℝ) ≤ 1 + steps.error n by linarith [steps.error_nonneg n])
@@ -450,7 +387,7 @@ theorem ForcedBeliefInputs.sum_abs_projectedBelief_sub_le
     exact inputs.factor_close decision history regular
   · rw [inputs.fiber_sum past point, sub_self, abs_zero, zero_mul]
   · rw [played]
-    exact inputs.irregular_reach_le floorPos scaleNonneg slackNonneg
+    exact inputs.irregular.sum_le
 
 end Stage
 
@@ -470,28 +407,19 @@ variable {sequence : ℕ → setup.intendedModel.BehavioralAssessment}
   {project : (onePacketInformation setup timeouts leaks bounds horizon
     scheduler).InformationHistory who
     site.1 → setup.intendedModel.InformationHistory who sourceSite.1}
-  {scale floors : ℕ → ℝ} {depth : ℕ} {slack : ℝ}
-
-/-- The irregular ratio vanishes along floors in `(0, 1]`. -/
-theorem tendsto_irregularRatio
-    (negligible : Tendsto (fun n => scale n / floors n ^ depth) atTop (nhds 0)) (count : ℕ) :
-    Tendsto (fun n => (count : ℝ) * (slack * scale n / floors n ^ depth)) atTop (nhds 0) := by
-  have limit := (negligible.const_mul slack).const_mul (count : ℝ)
-  simp only [mul_zero] at limit
-  refine limit.congr fun n => ?_
-  ring
+  {ratio : ℕ → ℝ}
 
 open Classical in
 /-- **Honest forced beliefs.** At a decision site of `who`, along native
 assessments playing the native profiles and intended assessments of the
 intended sequence, all fully mixed and Bayes consistent, with the inputs at
-every stage and floors in `(0, 1]`, the native beliefs pushed forward along
+every stage and a vanishing ratio, the native beliefs pushed forward along
 `project` approach the intended beliefs in `ℓ¹`. -/
 theorem tendsto_projectedBelief_sub [Fintype (setup.intendedModel.InformationHistory who
       sourceSite.1)]
     (inputs : ∀ n, ForcedBeliefInputs setup timeouts leaks bounds horizon scheduler sequence
       profiles steps
-      site sourceSite project scale floors depth slack n)
+      site sourceSite project ratio n)
     {past : List (application setup timeouts leaks).PlayerEntry}
     {view : (application setup timeouts leaks).PlayerView} (decision : site.1 = some (past, view))
     {targetSequence : ℕ →
@@ -504,9 +432,7 @@ theorem tendsto_projectedBelief_sub [Fintype (setup.intendedModel.InformationHis
     (bayes : ∀ n, BehavioralAssessment.IsBayesConsistent _ (targetSequence n) antichain)
     (sourceMixed : ∀ n, (sequence n).IsFullyMixed)
     (sourceBayes : ∀ n, BehavioralAssessment.IsBayesConsistent _ (sequence n) sourceAntichain)
-    (positive : ∀ n, 0 < floors n) (scaleNonneg : ∀ n, 0 ≤ scale n)
-    (negligible : Tendsto (fun n => scale n / floors n ^ depth) atTop (nhds 0))
-    (slackNonneg : 0 ≤ slack) :
+    (vanishing : Tendsto ratio atTop (nhds 0)) :
     Tendsto (fun n => ∑ point, |((((targetSequence n).belief who site).map project)
         point).toReal - ((sequence n).belief who sourceSite point).toReal|) atTop (nhds 0) :=
   InformationModel.tendsto_sum_abs_projectedBelief_sub bayes sourceBayes
@@ -530,7 +456,8 @@ theorem tendsto_projectedBelief_sub [Fintype (setup.intendedModel.InformationHis
       linarith)
     (fun _ => le_rfl) (onePacketReachFactorization (timeouts := timeouts) steps).1
       tendsto_const_nhds
-    (tendsto_irregularRatio negligible _)
+    (by simpa using vanishing.const_mul (Fintype.card ((onePacketInformation setup timeouts leaks
+      bounds horizon scheduler).InformationHistory who site.1) : ℝ))
     (fun n history regular => by
       rw [played n]
       exact (inputs n).factor_close decision history regular)
@@ -538,8 +465,7 @@ theorem tendsto_projectedBelief_sub [Fintype (setup.intendedModel.InformationHis
       abs_zero, zero_mul])
     (fun n => by
       rw [played n]
-      exact (inputs n).irregular_reach_le (positive n) (scaleNonneg n)
-        slackNonneg)
+      exact (inputs n).irregular.sum_le)
 
 end Sequence
 

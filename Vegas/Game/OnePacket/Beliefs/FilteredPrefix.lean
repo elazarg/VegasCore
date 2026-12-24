@@ -3,7 +3,6 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import Vegas.Game.OnePacket.Beliefs.ClearRegularity
-public import Vegas.Game.OnePacket.Beliefs.SpliceForced
 public import Vegas.Pending.ExclusionNativeFailure
 
 @[expose] public section
@@ -37,6 +36,25 @@ theorem regularTrace_of_tracePrefix
   induction isPrefix with
   | refl => exact regular
   | extend _ _ _ _ ih => exact ih regular.1
+
+/-- An initialized history is no prefix of the empty history. -/
+theorem not_tracePrefix_start {control : (application setup timeouts leaks).Control}
+    {prior : (onePacketProtocol setup timeouts leaks bounds horizon scheduler).Trace (some control)}
+    (trace : (onePacketProtocol setup timeouts leaks bounds horizon scheduler).Trace none) :
+    ¬ TracePrefix prior trace := by
+  intro isPrefix
+  have length := isPrefix.length_le
+  rw [trace_eq_start_of_none (timeouts := timeouts) trace] at length
+  have positive : ∀ {state}
+      (prefixTrace : (onePacketProtocol setup timeouts leaks bounds horizon scheduler).Trace state),
+      state = some control → 0 < prefixTrace.length := by
+    intro state prefixTrace initialized
+    cases prefixTrace with
+    | start => cases initialized
+    | extend => simp [Trace.length]
+  have := positive prior rfl
+  simp [Trace.length] at length
+  omega
 
 /-- Actual forcedness at an endpoint reaches every initialized native prefix. -/
 theorem forcedState_of_tracePrefix

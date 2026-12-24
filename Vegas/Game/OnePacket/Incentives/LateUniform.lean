@@ -116,13 +116,9 @@ theorem OnePacketBeliefInputs.tendsto_decorrelated (wellFormed : setup.WellForme
     (fun n => ForcedBeliefInputs.ofRegularHistories (timeouts := timeouts) (n := n) wellFormed
       forced decision turn
       projected (sourceMixed n) (inputs.ownIntended n) (inputs.fiberMass n) (inputs.fiber n)
-      (inputs.counterpart n) (inputs.commonWeight n)
-        (inputs.counterpart_regular n)
-      (inputs.irregular_le n) (inputs.counterpart_ge n))
+      (inputs.irregular n))
     inputs.ownIntended sourceMixed turn covered (fun _ => rfl) mixed bayes
-      inputs.floors_pos
-    inputs.scale_nonneg inputs.negligible
-      inputs.slack_nonneg
+      inputs.vanishing
 
 open Classical in
 /-- **Decorrelation vanishes uniformly at late deliveries.** For a well-formed

@@ -4,19 +4,20 @@ module
 
 public import Vegas.Game.OnePacket.Beliefs.ZeroContent
 public import Vegas.Game.OnePacket.Beliefs.SlotDistributionDischarge
-public import Vegas.Game.OnePacket.Beliefs.IrregularBound
+public import Vegas.Game.OnePacket.Beliefs.ResponseMass
+public import Vegas.Game.OnePacket.History.ForcedPrefix
 
 @[expose] public section
 
-/-! # Irregular responses from forced states are cube-small
+/-! # Irregular responses from forced states have only the uniform tier
 
 At a response of a forced player other than the observer, from a state forced
 for the observer, an irregular response has content factor zero, so it commits
 at a binding of the player's turn (`Vegas.zeroContent_binding`) and no tier of
 the certificate's slot-trembled component gives it mass
-(`Vegas.tierMasses_of_zeroContent`). Only the uniform tremble does, so its
-response mass is at most the cube of the scale
-(`Vegas.certificate_responseMass_le_cube`).
+(`Vegas.tierMasses_of_zeroContent`). Only the uniform tier does, so its
+response mass is at most the mass of that tier
+(`Vegas.certificate_responseMass_le_uniform`).
 -/
 
 noncomputable section
@@ -39,11 +40,11 @@ variable {Player : Type} [DecidableEq Player] [Fintype Player] {L : IExpr}
     (initialDistribution setup) horizon
     scheduler).InfoState who)]
 
-/-- **Irregular responses from forced states are cube-small.** At a response of a
+/-- **Irregular responses from forced states are rare.** At a response of a
 forced player other than `who` from a state forced for `who`, an irregular
-response has response mass at most the cube of the scale under the
-certificate's profile. -/
-theorem certificate_responseMass_le_cube
+response has at most the mass of the uniform tier under the certificate's
+profile. -/
+theorem certificate_responseMass_le_uniform
     (sequence : ℕ → setup.intendedModel.BehavioralAssessment)
     (scale : ℕ → ℝ) (scale_pos : ∀ n, 0 < scale n) (scale_le_one : ∀ n, scale n ≤ 1)
     {slots : Nat}
@@ -70,7 +71,7 @@ theorem certificate_responseMass_le_cube
       after) :
     responseMass setup timeouts leaks bounds horizon scheduler
         (certificateProfile setup timeouts leaks bounds horizon scheduler sequence scale scale_pos
-          scale_le_one weights n) control joint ≤ scale n ^ 3 := by
+          scale_le_one weights n) control joint ≤ scale n ^ uniformTierPower horizon := by
   obtain ⟨response, chosenJoint, member, nextEq, infoEq⟩ :=
     onePacket_response_step (timeouts := timeouts) prior joint legal realized control next
       initialized reached acting

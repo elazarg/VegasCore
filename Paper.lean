@@ -7,6 +7,7 @@ public import Vegas.Source.Safety
 public import Vegas.Game.IntendedNash
 public import Vegas.Game.IntendedEquilibriumExistence
 public import Vegas.Game.IntendedLedgerNash
+public import Vegas.Game.OnePacket.Beliefs.SplicePoint
 public import Vegas.Game.PrefixClientNash
 public import Vegas.Game.SourcePrefixCorrespondence
 public import Vegas.Game.IntendedSourceProfile

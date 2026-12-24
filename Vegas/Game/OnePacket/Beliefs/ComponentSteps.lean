@@ -81,56 +81,101 @@ theorem response_stepProb
 /-- The combination of main, alternative and slot-tier factors that a
 slot-trembled component gives a choice outside its full-menu tremble. -/
 def slotCombination (scale main alternative slot : ℝ) : ℝ :=
-  (1 - scale ^ 3) * (scale ^ 2 * slot + (1 - scale ^ 2) * (scale * alternative +
-    (1 - scale) * main))
+  scale ^ 2 * slot + (1 - scale ^ 2) * (scale * alternative + (1 - scale) * main)
 
 omit [DecidableEq Player] [Fintype Player] in
 theorem slotCombination_nonneg {scale main alternative slot : ℝ} (nonnegative : 0 ≤ scale)
     (le_one : scale ≤ 1) (mainNonneg : 0 ≤ main) (alternativeNonneg : 0 ≤ alternative)
     (slotNonneg : 0 ≤ slot) : 0 ≤ slotCombination scale main alternative slot := by
   unfold slotCombination
-  have cube : scale ^ 3 ≤ 1 := pow_le_one₀ nonnegative le_one
   have square : scale ^ 2 ≤ 1 := pow_le_one₀ nonnegative le_one
   have : 0 ≤ 1 - scale := by linarith
   positivity
 
-variable (setup timeouts leaks bounds) in
-/-- **A slot-trembled choice near its content.** If the main, alternative and
+section Choice
+
+variable (setup timeouts leaks bounds) (initial : PMF (application setup timeouts leaks).State)
+  (horizon : Nat) (scheduler : (application setup timeouts leaks).Scheduler) {scale : ℝ}
+  (nonnegative : 0 ≤ scale) (le_one : scale ≤ 1) (who : Player)
+  (info : (application setup timeouts leaks).Info)
+  (main alternative slot :
+    PMF ((onePacketModel setup timeouts leaks bounds initial horizon scheduler).Choice who info))
+  (choice : (onePacketModel setup timeouts leaks bounds initial horizon scheduler).Choice who info)
+  {content mainFactor alternativeFactor slotFactor : ℝ}
+  (mainMass : (main choice).toReal = content * mainFactor)
+  (alternativeMass : (alternative choice).toReal = content * alternativeFactor)
+  (slotMass : (slot choice).toReal = content * slotFactor)
+
+include mainMass alternativeMass slotMass
+
+/-- **A slot-trembled choice by its content.** If the main, alternative and
 slot-tier laws give a choice its content factor times given factors, the
-component's mass of the choice is the content factor times their slot
-combination, up to at most the cube of the scale. -/
-theorem slotTrembledChoice_near (initial : PMF (application setup timeouts leaks).State)
-    (horizon : Nat) (scheduler : (application setup timeouts leaks).Scheduler) {scale : ℝ}
-    (nonnegative : 0 ≤ scale) (le_one : scale ≤ 1) (who : Player)
-    (info : (application setup timeouts leaks).Info)
-    (main alternative slot :
-      PMF ((onePacketModel setup timeouts leaks bounds initial horizon scheduler).Choice who info))
-    (choice : (onePacketModel setup timeouts leaks bounds initial horizon scheduler).Choice who
-      info)
-    {content mainFactor alternativeFactor slotFactor : ℝ}
-    (mainMass : (main choice).toReal = content * mainFactor)
-    (alternativeMass : (alternative choice).toReal = content * alternativeFactor)
-    (slotMass : (slot choice).toReal = content * slotFactor) :
+component gives it the uniform tier's mass and, off that tier, the content
+factor times their slot combination. -/
+theorem slotTrembledChoice_eq_content :
+    (slotTrembledChoice setup timeouts leaks bounds initial horizon scheduler scale nonnegative
+      le_one
+        who info main alternative slot choice).toReal =
+      scale ^ uniformTierPower horizon * ((bounds.onePacketMenu timeouts leaks).uniformPolicy
+          initial horizon scheduler who info choice).toReal +
+        (1 - scale ^ uniformTierPower horizon) *
+          (content * slotCombination scale mainFactor alternativeFactor slotFactor) := by
+  rw [slotTrembledChoice_apply_toReal, mainMass, alternativeMass, slotMass]
+  unfold slotCombination
+  ring
+
+include nonnegative le_one in
+/-- The content factor times the slot combination is a mass: at most one. -/
+theorem content_mul_slotCombination_le_one :
+    content * slotCombination scale mainFactor alternativeFactor slotFactor ≤ 1 := by
+  have unit : ∀ law : PMF ((onePacketModel setup timeouts leaks bounds initial horizon
+      scheduler).Choice who info), (law choice).toReal ≤ 1 := fun law =>
+    ENNReal.toReal_le_of_le_ofReal zero_le_one (by simpa using PMF.coe_le_one law choice)
+  have combined : content * slotCombination scale mainFactor alternativeFactor slotFactor =
+      scale ^ 2 * (slot choice).toReal + (1 - scale ^ 2) *
+        (scale * (alternative choice).toReal + (1 - scale) * (main choice).toReal) := by
+    rw [mainMass, alternativeMass, slotMass]
+    unfold slotCombination
+    ring
+  have square : 0 ≤ 1 - scale ^ 2 := by linarith [pow_le_one₀ (n := 2) nonnegative le_one]
+  have complement : 0 ≤ 1 - scale := by linarith
+  have inner : scale * (alternative choice).toReal + (1 - scale) * (main choice).toReal ≤ 1 := by
+    nlinarith [mul_le_mul_of_nonneg_left (unit alternative) nonnegative,
+      mul_le_mul_of_nonneg_left (unit main) complement]
+  rw [combined]
+  nlinarith [mul_le_mul_of_nonneg_left (unit slot) (sq_nonneg scale),
+    mul_le_mul_of_nonneg_left inner square]
+
+/-- **A slot-trembled choice near its content.** The component's mass of the
+choice is the content factor times the slot combination, up to at most the cube
+of the scale. -/
+theorem slotTrembledChoice_near
+    (combinationNonneg :
+      0 ≤ content * slotCombination scale mainFactor alternativeFactor slotFactor) :
     |(slotTrembledChoice setup timeouts leaks bounds initial horizon scheduler scale nonnegative
       le_one
         who info main alternative slot choice).toReal -
       content * slotCombination scale mainFactor alternativeFactor slotFactor| ≤ scale ^ 3 := by
-  rw [slotTrembledChoice_apply_toReal, mainMass, alternativeMass, slotMass]
+  have rest := content_mul_slotCombination_le_one setup timeouts leaks bounds initial horizon
+    scheduler nonnegative le_one who info main alternative slot choice mainMass alternativeMass
+    slotMass
+  rw [slotTrembledChoice_eq_content setup timeouts leaks bounds initial horizon scheduler
+    nonnegative le_one who info main alternative slot choice mainMass alternativeMass slotMass]
+  refine le_trans ?_ (uniformTier_le_cube horizon nonnegative le_one)
   set uniform := ((bounds.onePacketMenu timeouts leaks).uniformPolicy initial horizon
     scheduler who info choice).toReal
+  set combination := content * slotCombination scale mainFactor alternativeFactor slotFactor
   have uniformNonneg : 0 ≤ uniform := ENNReal.toReal_nonneg
   have uniformLe : uniform ≤ 1 :=
     ENNReal.toReal_le_of_le_ofReal zero_le_one (by simpa using PMF.coe_le_one _ _)
-  have cube : 0 ≤ scale ^ 3 := pow_nonneg nonnegative 3
-  have difference : scale ^ 3 * uniform + (1 - scale ^ 3) * (scale ^ 2 * (content * slotFactor) +
-      (1 - scale ^ 2) * (scale * (content * alternativeFactor) +
-        (1 - scale) * (content * mainFactor))) -
-      content * slotCombination scale mainFactor alternativeFactor slotFactor =
-      scale ^ 3 * uniform := by
-    unfold slotCombination
-    ring
-  rw [difference, abs_of_nonneg (mul_nonneg cube uniformNonneg)]
-  exact mul_le_of_le_one_right cube uniformLe
+  have difference : scale ^ uniformTierPower horizon * uniform +
+      (1 - scale ^ uniformTierPower horizon) * combination - combination =
+      scale ^ uniformTierPower horizon * (uniform - combination) := by ring
+  rw [difference, abs_mul, abs_of_nonneg (pow_nonneg nonnegative _)]
+  exact mul_le_of_le_one_right (pow_nonneg nonnegative _)
+    (abs_le.mpr ⟨by linarith, by linarith⟩)
+
+end Choice
 
 /-- **Operational steps from slot-trembled components.** Suppose that at every
 regular response of another player, the responder's policy at its information
@@ -208,7 +253,8 @@ def OperationalSteps.ofSlotComponents
       scheduler
       nonnegative le_one actor _ main alternative slot
       (InformationModel.choicesOfLegal _ prior ⟨joint, legal⟩ actor) mainMass alternativeMass
-      slotMass
+      slotMass (combination ▸ mul_nonneg (contentFactor_nonneg (timeouts := timeouts) _ _ _ _ _)
+        (response_nonneg _ _ _))
     rw [← policyEq] at near
     rw [combination] at near ⊢
     exact near.trans floor

@@ -450,6 +450,50 @@ theorem intended_of_regular (wellFormed : setup.WellFormed)
                 rw [clear] at later
                 exact (Finset.notMem_empty player later).elim
 
+/-- The public record of a forced information set holds at every history in
+that set, including histories whose hidden bindings are irregular. -/
+theorem publicRecord_of_forced_information {who : Player}
+    {site : (onePacketInformation setup timeouts leaks bounds horizon scheduler).InformationSite
+      who}
+    {past : List (application setup timeouts leaks).PlayerEntry}
+    {view : (application setup timeouts leaks).PlayerView} (decision : site.1 = some (past, view))
+    (forced : forcedAgent (timeouts := timeouts) (bounds.onePacketMenu timeouts leaks)
+      (initialDistribution
+      setup) horizon
+      scheduler who site.1)
+    (history : (onePacketInformation setup timeouts leaks bounds horizon
+      scheduler).InformationHistory who
+      site.1)
+    {control : (application setup timeouts leaks).Control} (current : history.1.state = some
+      control) :
+    PublicRecord setup timeouts who control := by
+  obtain ⟨witness, witnessInfo, witnessForced⟩ := forced
+  obtain ⟨found, foundState, viewEq⟩ := state_of_decision (timeouts := timeouts) history decision
+  rw [current, Option.some.injEq] at foundState
+  subst found
+  obtain ⟨witnessControl, witnessStateEq, witnessViewEq⟩ :=
+    state_of_decision (timeouts := timeouts) (site := site) ⟨witness, witnessInfo⟩ decision
+  obtain ⟨⟨state, trace⟩, info⟩ := history
+  change state = some control at current
+  subst current
+  obtain ⟨witnessState, witnessTrace⟩ := witness
+  change witnessState = some witnessControl at witnessStateEq
+  subst witnessStateEq
+  have record := publicRecord_of_forced (timeouts := timeouts) who witnessControl witnessForced
+  have sameView := viewEq.trans witnessViewEq.symm
+  have samePublic : control.execution.application.publicView =
+      witnessControl.execution.application.publicView := congrArg
+    (fun observed : (application setup timeouts leaks).PlayerView =>
+      observed.application.publicView)
+    sameView
+  have sameDefaulted : control.execution.application.config.defaulted =
+      witnessControl.execution.application.config.defaulted :=
+    congrArg (fun publicView : PublicView setup.informationGraph =>
+      publicView.observation.defaulted)
+      samePublic
+  intro other different excluded
+  exact record other different (sameDefaulted ▸ excluded)
+
 /-- **Regular histories of a forced site are forced.** For a well-formed setup,
 every regular history of a forced decision site of `who`, along which `who`'s own
 completions decode to intended actions, ends in a forced state of `who`. The
@@ -474,33 +518,12 @@ theorem forcedState_of_regular (wellFormed : setup.WellFormed)
       horizon)
       (scheduler := scheduler) who history.1.trace) :
     ForcedState setup timeouts leaks who history.1.state := by
-  obtain ⟨witness, witnessInfo, witnessForced⟩ := forced
-  obtain ⟨control, stateEq, viewEq⟩ := state_of_decision (timeouts := timeouts) history decision
-  obtain ⟨witnessControl, witnessStateEq, witnessViewEq⟩ :=
-    state_of_decision (timeouts := timeouts) (site := site) ⟨witness, witnessInfo⟩ decision
+  obtain ⟨control, stateEq, _⟩ := state_of_decision (timeouts := timeouts) history decision
+  have record := publicRecord_of_forced_information (timeouts := timeouts) decision forced history
+    stateEq
   obtain ⟨⟨state, trace⟩, info⟩ := history
   change state = some control at stateEq
   subst stateEq
-  obtain ⟨witnessState, witnessTrace⟩ := witness
-  change witnessState = some witnessControl at witnessStateEq
-  subst witnessStateEq
-  have witnessRecord := publicRecord_of_forced (timeouts := timeouts) who witnessControl
-    witnessForced
-  have sameView : control.execution.observe (application setup timeouts leaks) who =
-      witnessControl.execution.observe (application setup timeouts leaks) who :=
-    viewEq.trans witnessViewEq.symm
-  have samePublic : control.execution.application.publicView =
-      witnessControl.execution.application.publicView :=
-    congrArg (fun observed : (application setup timeouts leaks).PlayerView =>
-      observed.application.publicView) sameView
-  have sameDefaulted : control.execution.application.config.defaulted =
-      witnessControl.execution.application.config.defaulted :=
-    congrArg (fun publicView : PublicView setup.informationGraph =>
-      publicView.observation.defaulted)
-      samePublic
-  have record : PublicRecord setup timeouts who control := by
-    intro player different excluded
-    exact witnessRecord player different (sameDefaulted ▸ excluded)
   obtain ⟨point, decoded, intended⟩ := intended_of_regular (timeouts := timeouts) wellFormed
     assessment who trace
     control rfl record regular ownIntended
@@ -522,7 +545,7 @@ whose projected view is an intended site, under a fully mixed intended
 assessment at stage `n`, the replay projection supplies the source weights of
 `Vegas.ForcedBeliefInputs` as soon as `who`'s own completions along every
 regular history of the site decode to intended actions. The common fibers and
-the honest counterparts remain inputs. -/
+the bound on irregular histories remain inputs. -/
 def ForcedBeliefInputs.ofRegularHistories
     {sequence : ℕ → setup.intendedModel.BehavioralAssessment}
     {profiles : ℕ → ∀ player,
@@ -532,7 +555,7 @@ def ForcedBeliefInputs.ofRegularHistories
       scheduler).InformationHistory who
       site.1)]
     [DecidableEq (setup.intendedModel.InformationHistory who sourceSite.1)]
-    {scale floors : ℕ → ℝ} {depth : ℕ} {slack : ℝ} {n : ℕ} (wellFormed : setup.WellFormed)
+    {ratio : ℕ → ℝ} {n : ℕ} (wellFormed : setup.WellFormed)
     (forced : forcedAgent (timeouts := timeouts) (bounds.onePacketMenu timeouts leaks)
       (initialDistribution
       setup) horizon
@@ -556,38 +579,17 @@ def ForcedBeliefInputs.ofRegularHistories
       operationalWeight setup timeouts leaks who (steps.mass n)
         (operationalRecord setup timeouts leaks bounds horizon scheduler history.1.trace) =
           fiberMass)
-    (counterpart : (onePacketInformation setup timeouts leaks bounds horizon
-      scheduler).InformationHistory
-        who site.1 →
-      (onePacketInformation setup timeouts leaks bounds horizon scheduler).InformationHistory who
-        site.1)
-    (commonWeight : (onePacketInformation setup timeouts leaks bounds horizon
-      scheduler).InformationHistory who site.1 → ℝ)
-    (counterpart_regular : ∀ history, ¬ RegularTrace setup timeouts leaks bounds horizon scheduler
-        (sequence n) who history.1.trace →
-      RegularTrace setup timeouts leaks bounds horizon scheduler (sequence n) who
-        (counterpart history).1.trace)
-    (irregular_le : ∀ history, ¬ RegularTrace setup timeouts leaks bounds horizon scheduler
-      (sequence n)
-        who history.1.trace →
-      ((onePacketInformation setup timeouts leaks bounds horizon scheduler).historyReachWeight
-          (profiles n) history.1).toReal ≤ scale n ^ 3 * commonWeight history)
-    (counterpart_ge : ∀ history, ¬ RegularTrace setup timeouts leaks bounds horizon scheduler
-        (sequence n) who history.1.trace →
-      scale n ^ 2 * floors n ^ depth * commonWeight history ≤
-        slack * ((onePacketInformation setup timeouts leaks bounds horizon
-          scheduler).historyReachWeight
-          (profiles n) (counterpart history).1).toReal) :
+    (irregular : IrregularReachBound setup timeouts leaks bounds horizon scheduler (sequence n)
+      (profiles n) site (ratio n)) :
     ForcedBeliefInputs setup timeouts leaks bounds horizon scheduler sequence profiles steps site
       sourceSite (replayProjection setup timeouts leaks bounds horizon scheduler sourceSite site
         decision
-        projected) scale floors depth slack n :=
+        projected) ratio n :=
   ForcedBeliefInputs.ofForcedHistories (timeouts := timeouts) forced decision turn projected mixed
     (fun history regular => forcedState_of_regular (timeouts := timeouts) wellFormed (sequence n)
       decision forced history
       regular (ownIntended history regular))
-    ownIntended fiberMass fiber counterpart commonWeight counterpart_regular irregular_le
-      counterpart_ge
+    ownIntended fiberMass fiber irregular
 
 end Assembly
 

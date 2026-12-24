@@ -79,7 +79,7 @@ theorem keyed_failure_bounds_of_assembled
               positive le_one n ((N).agentAt site) option) - failureScore n key option| ≤
           drift n := by
   let inputs := OnePacketBaseInputs.ofSetup setup timeouts leaks bounds horizon scheduler
-    wellFormed priors sequence sourceMixed covers coversInputs capacity slots_pos
+    wellFormed sequence sourceMixed covers coversInputs capacity slots_pos
   have sameScale : scale = inputs.scale := funext scaleEq
   subst scale
   obtain ⟨recordDrift, recordLimit, records⟩ := inputs.lateRecords_of_keyed setup timeouts leaks

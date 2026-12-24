@@ -43,9 +43,6 @@ theorem cube_le_slotError_of_one {scale floor : ℝ} (nonnegative : 0 ≤ scale)
     scale ^ 3 ≤ slotError scale floor slots * 1 * slotCombination scale main alternative slot := by
   have share : scale * (1 / 2) ≤ slotCombination scale main alternative slot := by
     unfold slotCombination
-    have cube : scale ^ 3 ≤ 1 / 64 := by
-      calc scale ^ 3 ≤ (1 / 4) ^ 3 := pow_le_pow_left₀ nonnegative small 3
-        _ = 1 / 64 := by norm_num
     have square : scale ^ 2 ≤ 1 / 16 := by
       calc scale ^ 2 ≤ (1 / 4) ^ 2 := pow_le_pow_left₀ nonnegative small 2
         _ = 1 / 16 := by norm_num
@@ -56,16 +53,7 @@ theorem cube_le_slotError_of_one {scale floor : ℝ} (nonnegative : 0 ≤ scale)
       · rw [alternativeOne]
         nlinarith
     have slotPart : 0 ≤ scale ^ 2 * slot := by positivity
-    have outer : (15 / 16) * scale ≤
-        (1 - scale ^ 2) * (scale * alternative + (1 - scale) * main) := by
-      nlinarith [mul_nonneg (show 0 ≤ 1 - scale ^ 2 by linarith) (sub_nonneg.mpr inner)]
-    have total : (15 / 16) * scale ≤
-        scale ^ 2 * slot + (1 - scale ^ 2) * (scale * alternative + (1 - scale) * main) := by
-      linarith
-    have totalNonneg : 0 ≤
-        scale ^ 2 * slot + (1 - scale ^ 2) * (scale * alternative + (1 - scale) * main) := by
-      linarith
-    nlinarith [mul_nonneg (show 0 ≤ 1 / 64 - scale ^ 3 by linarith) totalNonneg]
+    nlinarith [mul_nonneg (show 0 ≤ 1 - scale ^ 2 by linarith) (sub_nonneg.mpr inner)]
   have errorBound : 2 * scale ^ 2 ≤ slotError scale floor slots := by
     unfold slotError
     have : 0 ≤ 2 * scale * slots / floor := by positivity
@@ -90,9 +78,6 @@ theorem cube_le_slotError_of_slot {scale floor content : ℝ} (nonnegative : 0 �
   have share : scale ^ 2 / slots * (1 / 2) ≤
       slotCombination scale main alternative (1 / slots) := by
     unfold slotCombination
-    have cube : scale ^ 3 ≤ 1 / 64 := by
-      calc scale ^ 3 ≤ (1 / 4) ^ 3 := pow_le_pow_left₀ nonnegative small 3
-        _ = 1 / 64 := by norm_num
     have square : scale ^ 2 ≤ 1 / 16 := by
       calc scale ^ 2 ≤ (1 / 4) ^ 2 := pow_le_pow_left₀ nonnegative small 2
         _ = 1 / 16 := by norm_num
@@ -102,7 +87,7 @@ theorem cube_le_slotError_of_slot {scale floor content : ℝ} (nonnegative : 0 �
         (add_nonneg (mul_nonneg nonnegative alternativeNonneg) (mul_nonneg complement mainNonneg))
     have slotTerm : scale ^ 2 * (1 / slots) = scale ^ 2 / slots := by ring
     have slotNonneg : 0 ≤ scale ^ 2 / slots := by positivity
-    nlinarith
+    linarith
   have errorBound : 2 * scale * slots / floor ≤ slotError scale floor slots := by
     unfold slotError
     have : 0 ≤ 2 * scale ^ 2 := by positivity

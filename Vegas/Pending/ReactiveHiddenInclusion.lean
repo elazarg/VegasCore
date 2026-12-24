@@ -2,7 +2,8 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import Vegas.Pending.ReactiveHiddenResponse
+public import Vegas.Pending.ReactiveContinuationObservation
+public import Vegas.Pending.EvidenceNormalization
 public import Vegas.Pending.EventPublicState
 public import Vegas.Pending.EventCompletionObservation
 

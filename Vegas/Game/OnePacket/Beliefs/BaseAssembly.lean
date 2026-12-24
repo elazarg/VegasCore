@@ -4,7 +4,7 @@ module
 
 public import Vegas.Game.OnePacket.Beliefs.BeliefPartsWiring
 public import Vegas.Game.OnePacket.Beliefs.OwnIntended
-public import Vegas.Game.OnePacket.Beliefs.BindingRepairAssembly
+public import Vegas.Game.OnePacket.Beliefs.IrregularReach
 public import Vegas.Game.OnePacket.History.Retention
 public import Vegas.Game.OnePacket.Beliefs.SwapFiberSum
 
@@ -74,10 +74,10 @@ structure OnePacketBaseInputs (sequence : ℕ → setup.intendedModel.Behavioral
   capacity : ∀ who, bindingEventCount setup.informationGraph who < bounds.candidateCount
   /-- The late options use bounded slots. -/
   slotsLe : slots ≤ bounds.candidateCount
-  /-- **The honest counterparts** at every forced decision input at the player's
+  /-- **Rare irregular histories** at every forced decision input at the player's
   own turn at which the player owes no failure, along every fully mixed Bayes
   sequence of assembled profiles. -/
-  counterpartInputs : ∀ (weights : ℕ → ∀ p, PMF (OnePacketPart setup timeouts leaks bounds
+  irregularInputs : ∀ (weights : ℕ → ∀ p, PMF (OnePacketPart setup timeouts leaks bounds
     (initialDistribution setup) horizon
       scheduler slots p)) (targetSequence : ℕ → (onePacketN).BehavioralAssessment),
     OnePacketAssembled setup timeouts leaks bounds horizon scheduler sequence scale scale_pos
@@ -96,7 +96,7 @@ structure OnePacketBaseInputs (sequence : ℕ → setup.intendedModel.Behavioral
         {view : (application setup timeouts leaks).PlayerView}, site.1 = some (past, view) →
       ∀ {event : setup.informationGraph.EventId},
       view.application.publicView.ownTurn? who = some event →
-      OnePacketCounterpartInputs setup timeouts leaks bounds horizon scheduler sequence
+      OnePacketIrregularInputs setup timeouts leaks bounds horizon scheduler sequence
         targetSequence site
   /-- **The own and replay inputs** at every forced decision input at the
   player's own turn at which the player owes no failure, along every fully mixed
@@ -138,8 +138,8 @@ theorem OnePacketBaseInputs.one_le_candidateCount
   Nat.zero_lt_of_lt (inputs.capacity who)
 
 /-- **The forced-belief inputs** at a forced decision input at the player's own
-turn at which the player owes no failure: the honest counterparts and the own
-and replay inputs there. -/
+turn at which the player owes no failure: the bound on irregular histories and
+the own and replay inputs there. -/
 def OnePacketBaseInputs.beliefInputs {sequence : ℕ → setup.intendedModel.BehavioralAssessment}
     {slots : Nat}
     (inputs : OnePacketBaseInputs setup timeouts leaks bounds horizon scheduler sequence slots)
@@ -168,7 +168,7 @@ def OnePacketBaseInputs.beliefInputs {sequence : ℕ → setup.intendedModel.Beh
       site.1)) :
     OnePacketBeliefInputs setup timeouts leaks bounds horizon scheduler sequence targetSequence site
       (projectedSite setup timeouts leaks decision) atSite rfl where
-  toOnePacketCounterpartInputs := inputs.counterpartInputs weights targetSequence assembled mixed
+  toOnePacketIrregularInputs := inputs.irregularInputs weights targetSequence assembled mixed
     bayes who site forced notOwing atSite turn
   toOnePacketOwnInputs := inputs.ownInputs weights
     targetSequence assembled mixed bayes who site
@@ -249,66 +249,6 @@ def OnePacketOwnInputs.ofAssembled (wellFormed : setup.WellFormed)
     point sourceSite.2.choose using 1
   congr 2
 
-open Classical in
-/-- Assemble the base certificate at the canonical tremble scale and all
-bounded prepared slots. Honest counterparts are the only proof input; intended
-own completions and common operational fibers are derived. -/
-def OnePacketBaseInputs.ofCounterparts (wellFormed : setup.WellFormed)
-    (sequence : ℕ → setup.intendedModel.BehavioralAssessment)
-    (sourceMixed : ∀ n, (sequence n).IsFullyMixed)
-    (depth : ℕ) (gapBound : ℝ) (gapBound_nonneg : 0 ≤ gapBound)
-    (covers : bounds.CoversOutputValues) (coversInputs : bounds.CoversInputValues)
-    (capacity : ∀ who, bindingEventCount setup.informationGraph who < bounds.candidateCount)
-    (slots_pos : 0 < bounds.candidateCount)
-    (counterparts : ∀
-      (weights : ℕ → ∀ p,
-        PMF (OnePacketPart setup timeouts leaks bounds (initialDistribution setup)
-          horizon scheduler bounds.candidateCount p))
-      (targetSequence : ℕ → (onePacketN).BehavioralAssessment),
-      OnePacketAssembled setup timeouts leaks bounds horizon scheduler sequence
-        (combinedFloorScale setup timeouts leaks bounds horizon scheduler sequence depth)
-        (combinedFloorScale_pos setup timeouts leaks bounds horizon scheduler sequence depth)
-        (combinedFloorScale_le_one setup timeouts leaks bounds horizon scheduler sequence depth)
-        weights targetSequence →
-      (∀ n, (targetSequence n).IsFullyMixed) →
-      (∀ n, BehavioralAssessment.IsBayesConsistent (onePacketN) (targetSequence n)
-        ((bounds.onePacketMenu timeouts leaks).decisionRecall
-          (initialDistribution setup) horizon scheduler).decisionInformationAntichain) →
-      ∀ who (site : (onePacketN).InformationSite who),
-        ¬ FreeAgent setup timeouts leaks bounds (initialDistribution setup) horizon scheduler
-      ((onePacketN).agentAt site) →
-        ¬ OwingAgent setup timeouts leaks bounds (initialDistribution setup) horizon scheduler
-      ((onePacketN).agentAt site) →
-        ∀ {past : List (application setup timeouts leaks).PlayerEntry}
-          {view : (application setup timeouts leaks).PlayerView}, site.1 = some (past, view) →
-        ∀ {event : setup.informationGraph.EventId},
-        view.application.publicView.ownTurn? who = some event →
-        OnePacketCounterpartInputs setup timeouts leaks bounds horizon scheduler sequence
-          targetSequence
-          site) :
-    OnePacketBaseInputs setup timeouts leaks bounds horizon scheduler sequence
-      bounds.candidateCount where
-  scale := combinedFloorScale setup timeouts leaks bounds horizon scheduler sequence depth
-  scale_pos := combinedFloorScale_pos setup timeouts leaks bounds horizon scheduler sequence depth
-  scale_le_one :=
-    combinedFloorScale_le_one setup timeouts leaks bounds horizon scheduler sequence depth
-  scale_vanishing :=
-    tendsto_combinedFloorScale setup timeouts leaks bounds horizon scheduler sequence depth
-  gapBound := gapBound
-  gapBound_nonneg := gapBound_nonneg
-  covers := covers
-  coversInputs := coversInputs
-  capacity := capacity
-  slotsLe := le_rfl
-  counterpartInputs := counterparts
-  ownInputs _weights _targetSequence assembled _mixed _bayes _who _site
-    notFree notOwing
-      {_past} {_view} atSite {_event} turn _decision :=
-    OnePacketOwnInputs.ofAssembled (timeouts := timeouts) wellFormed sourceMixed depth (fun _ =>
-      rfl) covers
-      coversInputs capacity assembled notFree notOwing atSite rfl turn
-  slots_pos := slots_pos
-
 section LateBounds
 
 variable (setup timeouts leaks bounds horizon scheduler)
@@ -337,31 +277,43 @@ section SetupAssembly
 variable (setup timeouts leaks bounds horizon scheduler)
 
 open Classical in
-/-- The source information, value coverage and private-binding exchange construct
-all base comparison inputs at the canonical tremble scale. -/
+/-- Value coverage and enough prepared slots construct all base comparison
+inputs at the canonical tremble scale. -/
 def OnePacketBaseInputs.ofSetup
     (wellFormed : setup.WellFormed)
-    (priors : SequentialPriorCondition setup timeouts leaks bounds horizon scheduler)
     (sequence : ℕ → setup.intendedModel.BehavioralAssessment)
     (sourceMixed : ∀ n, (sequence n).IsFullyMixed)
     (covers : bounds.CoversOutputValues) (coversInputs : bounds.CoversInputValues)
     (capacity : ∀ who, bindingEventCount setup.informationGraph who < bounds.candidateCount)
     (slots_pos : 0 < bounds.candidateCount) :
     OnePacketBaseInputs setup timeouts leaks bounds horizon scheduler sequence
-      bounds.candidateCount := by
-  refine OnePacketBaseInputs.ofCounterparts (timeouts := timeouts) wellFormed sequence sourceMixed
+      bounds.candidateCount where
+  scale := combinedFloorScale setup timeouts leaks bounds horizon scheduler sequence
     (2 * horizon + 2)
-    0 (le_refl 0) covers coversInputs capacity slots_pos ?_
-  intro weights targetSequence assembled mixed _bayes who site notFree notOwing
-    past view atSite event turn
-  exact OnePacketCounterpartInputs.ofBindingRepairs (timeouts := timeouts) wellFormed
-    priors sourceMixed
-    (combinedFloorScale_pos setup timeouts leaks bounds horizon scheduler sequence
-      (2 * horizon + 2))
-    (combinedFloorScale_le_one setup timeouts leaks bounds horizon scheduler sequence
-      (2 * horizon + 2))
-    (fun _ => rfl) covers coversInputs capacity weights assembled mixed
-    notFree notOwing atSite turn
+  scale_pos := combinedFloorScale_pos setup timeouts leaks bounds horizon scheduler sequence _
+  scale_le_one :=
+    combinedFloorScale_le_one setup timeouts leaks bounds horizon scheduler sequence _
+  scale_vanishing :=
+    tendsto_combinedFloorScale setup timeouts leaks bounds horizon scheduler sequence _
+  gapBound := 0
+  gapBound_nonneg := le_rfl
+  covers := covers
+  coversInputs := coversInputs
+  capacity := capacity
+  slotsLe := le_rfl
+  irregularInputs weights _targetSequence assembled _mixed _bayes _who _site notFree notOwing
+      {_past} {_view} atSite {_event} turn :=
+    OnePacketIrregularInputs.ofAssembled (timeouts := timeouts) wellFormed sourceMixed
+      (combinedFloorScale_pos setup timeouts leaks bounds horizon scheduler sequence _)
+      (combinedFloorScale_le_one setup timeouts leaks bounds horizon scheduler sequence _)
+      (2 * horizon + 2) (fun _ => rfl) covers capacity weights assembled notFree notOwing atSite
+      turn
+  ownInputs _weights _targetSequence assembled _mixed _bayes _who _site
+    notFree notOwing
+      {_past} {_view} atSite {_event} turn _decision :=
+    OnePacketOwnInputs.ofAssembled (timeouts := timeouts) wellFormed sourceMixed (2 * horizon + 2)
+      (fun _ => rfl) covers coversInputs capacity assembled notFree notOwing atSite rfl turn
+  slots_pos := slots_pos
 
 end SetupAssembly
 

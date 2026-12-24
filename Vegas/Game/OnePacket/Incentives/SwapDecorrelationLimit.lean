@@ -68,15 +68,14 @@ variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
     who
     site.1)]
   [DecidableEq (setup.intendedModel.InformationHistory who sourceSite.1)]
-  {scale floors : ℕ → ℝ} {depth : ℕ} {slack : ℝ}
+  {ratio : ℕ → ℝ}
 
 open Classical in
 /-- **Vanishing decorrelation at an own turn.** Along native assessments playing
 the native profiles, fully mixed and Bayes consistent, with the forced-belief
 inputs, own completions intended and a fully mixed intended assessment at every
-stage, floors positive and the scale negligible against the floor to the depth,
-the beliefs at an own-turn site decorrelate the operational record from the
-decoded point up to a vanishing bound. -/
+stage, and a vanishing ratio, the beliefs at an own-turn site decorrelate the
+operational record from the decoded point up to a vanishing bound. -/
 theorem tendsto_beliefDecorrelated
     [Finite (setup.intendedModel.InformationHistory who sourceSite.1)]
     (wellFormed : setup.WellFormed) (decision : site.1 = some (past, view))
@@ -85,7 +84,7 @@ theorem tendsto_beliefDecorrelated
       profiles steps
       site sourceSite (replayProjection setup timeouts leaks bounds horizon scheduler sourceSite
         site
-        decision projected) scale floors depth slack n)
+        decision projected) ratio n)
     (ownIntended : ∀ n, ∀ history : (onePacketInformation setup timeouts leaks bounds horizon
         scheduler).InformationHistory who site.1,
       RegularTrace setup timeouts leaks bounds horizon scheduler (sequence n) who history.1.trace →
@@ -102,9 +101,7 @@ theorem tendsto_beliefDecorrelated
     (played : ∀ n, (targetSequence n).strategy = profiles n)
     (targetMixed : ∀ n, (targetSequence n).IsFullyMixed)
     (bayes : ∀ n, BehavioralAssessment.IsBayesConsistent _ (targetSequence n) antichain)
-    (floorPos : ∀ n, 0 < floors n) (scaleNonneg : ∀ n, 0 ≤ scale n)
-    (negligible : Tendsto (fun n => scale n / floors n ^ depth) atTop (nhds 0))
-    (slackNonneg : 0 ≤ slack) :
+    (vanishing : Tendsto ratio atTop (nhds 0)) :
     ∃ bound : ℕ → ℝ, Tendsto bound atTop (nhds 0) ∧ ∀ n,
       BeliefDecorrelated ((targetSequence n).belief who site)
         (fun history => operationalRecord setup timeouts leaks bounds horizon scheduler
@@ -112,15 +109,15 @@ theorem tendsto_beliefDecorrelated
         (fun history => nativeDecodedState setup timeouts leaks history.1.state) (bound n) := by
   set error := fun n => (1 + steps.error n) ^ (2 * horizon + 1) - 1 with
     errorEq
-  set ratio := fun n => (Fintype.card ((onePacketInformation setup timeouts leaks bounds horizon
-      scheduler).InformationHistory who site.1) : ℝ) * (slack * scale n / floors n ^ depth)
+  set share := fun n => (Fintype.card ((onePacketInformation setup timeouts leaks bounds horizon
+      scheduler).InformationHistory who site.1) : ℝ) * ratio n
     with ratioEq
   have errorLimit : Tendsto error atTop (nhds 0) := (onePacketReachFactorization (timeouts :=
     timeouts) steps).1
-  have ratioLimit : Tendsto ratio atTop (nhds 0) := tendsto_irregularRatio negligible _
-  let formula := fun n => 3 * (2 * (error n + ratio n * (1 + error n)) / (1 - error n))
+  have ratioLimit : Tendsto share atTop (nhds 0) := by simpa using vanishing.const_mul _
+  let formula := fun n => 3 * (2 * (error n + share n * (1 + error n)) / (1 - error n))
   have formulaLimit : Tendsto formula atTop (nhds 0) := by
-    have numerator : Tendsto (fun n => 2 * (error n + ratio n * (1 + error n))) atTop
+    have numerator : Tendsto (fun n => 2 * (error n + share n * (1 + error n))) atTop
         (nhds (2 * (0 + 0 * (1 + 0)))) :=
       (errorLimit.add (ratioLimit.mul (tendsto_const_nhds.add errorLimit))).const_mul 2
     have denominator : Tendsto (fun n => 1 - error n) atTop (nhds (1 - 0)) :=
@@ -140,7 +137,7 @@ theorem tendsto_beliefDecorrelated
         (ownIntended n)
         (mixed n) turn covered (played n) (bayes n)
         (InformationModel.informationMass_pos_of_fullSupport _ _ (targetMixed n) who site)
-        (floorPos n) (scaleNonneg n) slackNonneg smallAt
+        smallAt
     · simp only [smallAt, ↓reduceIte]
       exact beliefDecorrelated_two _ _ _
 

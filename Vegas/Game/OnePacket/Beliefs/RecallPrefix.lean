@@ -3,7 +3,8 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import GameTheoryExtensions.Protocol.OwnPlayPrefix
-public import Vegas.Game.OnePacket.Beliefs.SpliceForced
+public import Interaction.ReactiveOwnPlay
+public import Vegas.Game.OnePacket.Beliefs.FilteredPrefix
 
 @[expose] public section
 

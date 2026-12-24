@@ -570,10 +570,10 @@ single submission opportunity per event. An owner may wait, but cannot then rece
 another opportunity to submit for that same pending event. The condition ranges over
 off-path decisions too. Raw deviations still use the full bounded message menu.
 
-The repair keeps the responder's hidden cells. Every other initial cell is visible
-to the other player, whose observation agrees across the two histories. The repaired
-draw therefore equals the original supported draw. A single opportunity also rules
-out the late decisions at which the proof has to compare posterior weights.
+Beliefs at first turns need no condition on the prior
+(`Vegas.exists_irregularReachBound`). The condition serves only late decisions,
+where the proof compares posterior weights across the owner's private types. A
+single opportunity rules these decisions out.
 The [bounded auction](../Vegas/Examples/Auction/BoundedAuctionService.lean) consequently
 preserves the truthful joint outcome and surplus law under any valuation prior on
 such a service. An [explicit event-tagged roster](../Vegas/Examples/Auction/BoundedAuctionRoster.lean)
@@ -603,8 +603,7 @@ a separate target.
 A correlated prior with a connected support graph can leave every shared
 statistic constant. For retries with arbitrary residual correlation, the
 comparison of off-path incentives across hidden types at late decisions remains
-open. With two players, the responder repair can reuse the supported initial
-draw. With more players it can also require a new joint draw.
+open.
 [Prior analysis](sequential-correlated-prior-analysis.md)
 
 ## Third priority: a physical clock and service realization

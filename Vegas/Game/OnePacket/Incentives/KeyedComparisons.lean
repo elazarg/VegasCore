@@ -299,7 +299,7 @@ theorem assembled_keyed_local_comparison
     affineValues pooled
   obtain ⟨nativeError, nativeLimit, nativeCommitments⟩ :=
     assembled_keyed_commitment_comparisons setup timeouts leaks bounds horizon scheduler
-      wellFormed priors covers coversInputs capacity slots_pos sequence sourceMixed
+      wellFormed covers coversInputs capacity slots_pos sequence sourceMixed
       scale positive le_one scaleEq weights targetSequence assembled mixed bayes
       irregularError irregularLimit irregular distance distanceLimit posterior
       (fun control trace _ => opportunity control

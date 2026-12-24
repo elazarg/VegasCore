@@ -6,14 +6,10 @@ public import Vegas.Game.OnePacket.Beliefs.BeliefWiring
 
 @[expose] public section
 
-/-! # The certificate's side of the two parts of the forced-belief inputs
+/-! # The certificate's side of the own inputs
 
-The honest-counterpart part of the forced-belief inputs takes the tremble scale
-over the combined floor of the source sequence to a depth, with the combined
-floors and that depth (`Vegas.OnePacketCounterpartInputs.ofCertificate`). It
-reads no debt-freedom and no own completions. The own part takes the
-certificate's operational steps of the assembled profiles
-(`Vegas.OnePacketOwnInputs.ofCertificate`). The honest counterparts, the
+The own part of the forced-belief inputs takes the certificate's operational
+steps of the assembled profiles (`Vegas.OnePacketOwnInputs.ofCertificate`). The
 intended own completions and the common fibers remain inputs.
 -/
 
@@ -42,59 +38,6 @@ variable {Player : Type} [DecidableEq Player] [Fintype Player] {L : IExpr}
 
 local notation "onePacketN" =>
   onePacketModel setup timeouts leaks bounds (initialDistribution setup) horizon scheduler
-
-/-- **The honest-counterpart inputs from the certificate.** At the tremble scale
-over the combined floor of the source sequence to a depth, the floors are the
-combined floors and the depth is the given depth. The honest counterparts of
-irregular histories remain inputs. -/
-def OnePacketCounterpartInputs.ofCertificate
-    {sequence : ℕ → setup.intendedModel.BehavioralAssessment}
-    {targetSequence : ℕ → (onePacketN).BehavioralAssessment}
-    {who : Player} {site : (onePacketN).InformationSite who}
-    {scale : ℕ → ℝ} (scale_pos : ∀ n, 0 < scale n) (depth : ℕ)
-    (scaleEq : ∀ n, scale n = trembleScale
-      (combinedFloor setup timeouts leaks bounds horizon scheduler (sequence n)) depth n)
-    (slack : ℝ) (slack_nonneg : 0 ≤ slack)
-    (counterpart : ℕ → (onePacketN).InformationHistory who site.1 →
-      (onePacketN).InformationHistory who site.1)
-    (commonWeight : ℕ → (onePacketN).InformationHistory who site.1 → ℝ)
-    (counterpart_regular : ∀ n history, ¬ RegularTrace setup timeouts leaks bounds horizon scheduler
-        (sequence n) who history.1.trace →
-      RegularTrace setup timeouts leaks bounds horizon scheduler (sequence n) who
-        (counterpart n history).1.trace)
-    (irregular_le : ∀ n history, ¬ RegularTrace setup timeouts leaks bounds horizon scheduler
-      (sequence n)
-        who history.1.trace →
-      ((onePacketN).historyReachWeight (targetSequence n).strategy history.1).toReal ≤
-        scale n ^ 3 * commonWeight n history)
-    (counterpart_ge : ∀ n history, ¬ RegularTrace setup timeouts leaks bounds horizon scheduler
-        (sequence n) who history.1.trace →
-      scale n ^ 2 * combinedFloor setup timeouts leaks bounds horizon scheduler (sequence n) ^
-        depth *
-          commonWeight n history ≤
-        slack * ((onePacketN).historyReachWeight (targetSequence n).strategy
-          (counterpart n history).1).toReal) :
-    OnePacketCounterpartInputs setup timeouts leaks bounds horizon scheduler sequence targetSequence
-      site where
-  scale := scale
-  floors n := combinedFloor setup timeouts leaks bounds horizon scheduler
-    (sequence n)
-  depth := depth
-  slack := slack
-  floors_pos n := combinedFloor_pos setup timeouts leaks bounds horizon
-    scheduler (sequence n)
-  scale_nonneg n := (scale_pos n).le
-  negligible := by
-    simp only [scaleEq]
-    exact tendsto_trembleScale_div_pow _
-      (fun n => combinedFloor_pos setup timeouts leaks bounds horizon scheduler (sequence n))
-      (fun n => combinedFloor_le_one setup timeouts leaks bounds horizon scheduler (sequence n))
-  slack_nonneg := slack_nonneg
-  counterpart := counterpart
-  commonWeight := commonWeight
-  counterpart_regular := counterpart_regular
-  irregular_le := irregular_le
-  counterpart_ge := counterpart_ge
 
 variable [Finite (onePacketProtocol setup timeouts leaks bounds horizon scheduler).History]
 

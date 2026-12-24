@@ -26,16 +26,17 @@ decision (`Vegas.slotResponse`). The joint law of slot and value is the
 product (`Vegas.slotPairs_apply`), so the value law given any slot is the
 as-if-honest law.
 
-**Components.** A slot-trembled component puts the cube of the scale on the
-uniform law over the one-packet menu, then its square on the slot tier, then
-the scale on an alternative, and the rest on a main law
-(`Vegas.slotTrembledChoice`). A main choice keeps at least
+**Components.** A slot-trembled component puts the scale to the power
+`Vegas.uniformTierPower` on the uniform law over the one-packet menu, then the
+square of the scale on the slot tier, then the scale on an alternative, and the
+rest on a main law (`Vegas.slotTrembledChoice`). The power is so large that one
+response from the uniform tier is less likely than a whole history of responses
+from the other tiers, each of mass at least the cube of the scale up to a
+constant. It is at least three, so a main choice keeps at least
 `(1 - scale³)(1 - scale²)(1 - scale)` of its main mass, which is at least
 `1 - 3 scale` (`Vegas.slotTrembledChoice_ge_main`, `Vegas.slotFactor_ge`). A
-choice has mass at most `scale³`, plus `scale²` times its slot-tier mass, plus
-`scale` times its alternative mass, plus its main mass
-(`Vegas.slotTrembledChoice_le`), so one outside all three laws has mass at most
-`scale³` (`Vegas.slotTrembledChoice_le_of_unprescribed`). The prescribed
+choice outside the main, alternative and slot laws has at most the mass of the
+uniform tier (`Vegas.slotTrembledChoice_le_of_unprescribed`). The prescribed
 component sends the as-if-honest response with silence as its alternative
 (`Vegas.slotPrescribedComponent`); any other main law, such as a late choice,
 is slot-trembled by `Vegas.slotTrembledChoice` with silence as its alternative
@@ -155,17 +156,27 @@ variable [Fintype Player] (bounds : MessageBounds setup.informationGraph)
   (initial : PMF (application setup timeouts leaks).State) (horizon : Nat)
   (scheduler : (application setup timeouts leaks).Scheduler)
 
-/-- **A slot-trembled component.** The cube of the scale on the uniform law
-over the one-packet menu; of the rest, the square of the scale on the slot
-law; of the rest, the scale on the alternative and the remainder on the main
-law. -/
+/-- **The power of the scale on the uniform tier.** A history has at most
+`2 * horizon + 1` steps; the power is one more than three times that number. -/
+def uniformTierPower (horizon : Nat) : Nat := 3 * (2 * horizon + 1) + 1
+
+/-- The uniform tier is at most the cube of the scale. -/
+theorem uniformTier_le_cube (horizon : Nat) {scale : ℝ} (nonnegative : 0 ≤ scale)
+    (le_one : scale ≤ 1) : scale ^ uniformTierPower horizon ≤ scale ^ 3 :=
+  pow_le_pow_of_le_one nonnegative le_one (by unfold uniformTierPower; omega)
+
+/-- **A slot-trembled component.** The scale to the power
+`Vegas.uniformTierPower` on the uniform law over the one-packet menu; of the
+rest, the square of the scale on the slot law; of the rest, the scale on the
+alternative and the remainder on the main law. -/
 def slotTrembledChoice (scale : ℝ) (nonnegative : 0 ≤ scale) (le_one : scale ≤ 1)
     (who : Player) (info : (application setup timeouts leaks).Info)
     (main alternative slot :
       PMF ((onePacketModel setup timeouts leaks bounds initial horizon scheduler).Choice who
         info)) :
     PMF ((onePacketModel setup timeouts leaks bounds initial horizon scheduler).Choice who info) :=
-  mix (scale ^ 3) (pow_nonneg nonnegative 3) (pow_le_one₀ nonnegative le_one)
+  mix (scale ^ uniformTierPower horizon) (pow_nonneg nonnegative _)
+    (pow_le_one₀ nonnegative le_one)
     ((bounds.onePacketMenu timeouts leaks).uniformPolicy initial horizon scheduler who info)
     (mix (scale ^ 2) (sq_nonneg _) (pow_le_one₀ nonnegative le_one) slot
       (mix scale nonnegative le_one alternative main))
@@ -180,9 +191,10 @@ theorem slotTrembledChoice_apply_toReal (scale : ℝ) (nonnegative : 0 ≤ scale
     (slotTrembledChoice setup timeouts leaks bounds initial horizon scheduler scale nonnegative
       le_one who
         info main alternative slot choice).toReal =
-      scale ^ 3 * ((bounds.onePacketMenu timeouts leaks).uniformPolicy initial horizon
-          scheduler who info choice).toReal +
-        (1 - scale ^ 3) * (scale ^ 2 * (slot choice).toReal +
+      scale ^ uniformTierPower horizon *
+          ((bounds.onePacketMenu timeouts leaks).uniformPolicy initial horizon
+            scheduler who info choice).toReal +
+        (1 - scale ^ uniformTierPower horizon) * (scale ^ 2 * (slot choice).toReal +
           (1 - scale ^ 2) * (scale * (alternative choice).toReal +
             (1 - scale) * (main choice).toReal)) := by
   unfold slotTrembledChoice
@@ -199,7 +211,7 @@ theorem slotTrembledChoice_fullSupport {scale : ℝ} (positive : 0 < scale) (le_
   intro choice
   let := Fintype.ofFinite
     ((onePacketModel setup timeouts leaks bounds initial horizon scheduler).Choice who info)
-  exact mem_support_mix_left _ _ _ (pow_pos positive 3) (mem_support_uniformLaw choice)
+  exact mem_support_mix_left _ _ _ (pow_pos positive _) (mem_support_uniformLaw choice)
 
 private theorem unit_mass {α : Type} (law : PMF α) (a : α) :
     0 ≤ (law a).toReal ∧ (law a).toReal ≤ 1 :=
@@ -223,15 +235,25 @@ theorem slotTrembledChoice_ge_main {scale : ℝ} (nonnegative : 0 ≤ scale) (le
     horizon scheduler who info) choice
   have other := unit_mass alternative choice
   have tier := unit_mass slot choice
+  have prescribed := unit_mass main choice
+  have rare := uniformTier_le_cube horizon nonnegative le_one
   have cube : 0 ≤ 1 - scale ^ 3 := by linarith [pow_le_one₀ (n := 3) nonnegative le_one]
   have square : 0 ≤ 1 - scale ^ 2 := by linarith [pow_le_one₀ (n := 2) nonnegative le_one]
-  have : 0 ≤ scale ^ 3 * ((bounds.onePacketMenu timeouts leaks).uniformPolicy initial
-      horizon scheduler who info choice).toReal := mul_nonneg (pow_nonneg nonnegative 3) uniform.1
-  have : 0 ≤ (1 - scale ^ 3) * (scale ^ 2 * (slot choice).toReal) :=
-    mul_nonneg cube (mul_nonneg (sq_nonneg _) tier.1)
-  have : 0 ≤ (1 - scale ^ 3) * ((1 - scale ^ 2) * (scale * (alternative choice).toReal)) :=
-    mul_nonneg cube (mul_nonneg square (mul_nonneg nonnegative other.1))
-  nlinarith
+  have complement : 0 ≤ 1 - scale := by linarith
+  have mainPart : 0 ≤ (1 - scale ^ 2) * ((1 - scale) * (main choice).toReal) :=
+    mul_nonneg square (mul_nonneg complement prescribed.1)
+  have rest : (1 - scale ^ 2) * ((1 - scale) * (main choice).toReal) ≤
+      scale ^ 2 * (slot choice).toReal + (1 - scale ^ 2) *
+        (scale * (alternative choice).toReal + (1 - scale) * (main choice).toReal) := by
+    nlinarith [mul_nonneg (sq_nonneg scale) tier.1,
+      mul_nonneg square (mul_nonneg nonnegative other.1)]
+  calc (1 - scale ^ 3) * (1 - scale ^ 2) * (1 - scale) * (main choice).toReal
+      = (1 - scale ^ 3) * ((1 - scale ^ 2) * ((1 - scale) * (main choice).toReal)) := by ring
+    _ ≤ (1 - scale ^ uniformTierPower horizon) *
+          (scale ^ 2 * (slot choice).toReal + (1 - scale ^ 2) *
+            (scale * (alternative choice).toReal + (1 - scale) * (main choice).toReal)) :=
+        mul_le_mul (by linarith) rest mainPart (by linarith)
+    _ ≤ _ := le_add_of_nonneg_left (mul_nonneg (pow_nonneg nonnegative _) uniform.1)
 
 /-- The main factor is at least `1 - 3 scale`, so it tends to one with the
 scale. -/
@@ -260,48 +282,8 @@ theorem slotFactor_le_one {scale : ℝ} (nonnegative : 0 ≤ scale) (le_one : sc
         mul_le_mul this (by linarith) (by linarith) zero_le_one
     _ = 1 := one_mul 1
 
-/-- The general upper bound: the uniform tier at most the cube of the scale,
-the slot tier at most its square, the alternative at most the scale. -/
-theorem slotTrembledChoice_le {scale : ℝ} (nonnegative : 0 ≤ scale) (le_one : scale ≤ 1)
-    (who : Player) (info : (application setup timeouts leaks).Info)
-    (main alternative slot :
-      PMF ((onePacketModel setup timeouts leaks bounds initial horizon scheduler).Choice who info))
-    (choice : (onePacketModel setup timeouts leaks bounds initial horizon scheduler).Choice who
-      info) :
-    (slotTrembledChoice setup timeouts leaks bounds initial horizon scheduler scale nonnegative
-      le_one
-        who info main alternative slot choice).toReal ≤
-      scale ^ 3 + scale ^ 2 * (slot choice).toReal + scale * (alternative choice).toReal +
-        (main choice).toReal := by
-  rw [slotTrembledChoice_apply_toReal]
-  have uniform := unit_mass ((bounds.onePacketMenu timeouts leaks).uniformPolicy initial
-    horizon scheduler who info) choice
-  have other := unit_mass alternative choice
-  have tier := unit_mass slot choice
-  have prescribed := unit_mass main choice
-  have cubeLe : scale ^ 3 ≤ 1 := pow_le_one₀ nonnegative le_one
-  have squareLe : scale ^ 2 ≤ 1 := pow_le_one₀ nonnegative le_one
-  have cubeNonneg : 0 ≤ scale ^ 3 := pow_nonneg nonnegative 3
-  have squareNonneg : 0 ≤ scale ^ 2 := sq_nonneg scale
-  have inner : scale * (alternative choice).toReal + (1 - scale) * (main choice).toReal ≤
-      scale * (alternative choice).toReal + (main choice).toReal := by
-    nlinarith [mul_nonneg nonnegative prescribed.1]
-  have innerNonneg : 0 ≤ scale * (alternative choice).toReal +
-      (1 - scale) * (main choice).toReal :=
-    add_nonneg (mul_nonneg nonnegative other.1) (mul_nonneg (by linarith) prescribed.1)
-  have middle : scale ^ 2 * (slot choice).toReal + (1 - scale ^ 2) *
-        (scale * (alternative choice).toReal + (1 - scale) * (main choice).toReal) ≤
-      scale ^ 2 * (slot choice).toReal + (scale * (alternative choice).toReal +
-        (main choice).toReal) := by
-    nlinarith [mul_nonneg squareNonneg innerNonneg]
-  have middleNonneg : 0 ≤ scale ^ 2 * (slot choice).toReal + (1 - scale ^ 2) *
-      (scale * (alternative choice).toReal + (1 - scale) * (main choice).toReal) :=
-    add_nonneg (mul_nonneg squareNonneg tier.1) (mul_nonneg (by linarith) innerNonneg)
-  nlinarith [mul_le_mul_of_nonneg_left uniform.2 cubeNonneg,
-    mul_nonneg cubeNonneg middleNonneg]
-
-/-- **The full-menu tremble is of the order of the cube of the scale.** A
-choice outside all three laws has mass at most `scale³`. -/
+/-- **The full-menu tremble.** A choice outside the main, alternative and slot
+laws has at most the mass of the uniform tier. -/
 theorem slotTrembledChoice_le_of_unprescribed {scale : ℝ} (nonnegative : 0 ≤ scale)
     (le_one : scale ≤ 1) (who : Player) (info : (application setup timeouts leaks).Info)
     (main alternative slot :
@@ -312,12 +294,13 @@ theorem slotTrembledChoice_le_of_unprescribed {scale : ℝ} (nonnegative : 0 ≤
     (outsideSlot : slot choice = 0) :
     (slotTrembledChoice setup timeouts leaks bounds initial horizon scheduler scale nonnegative
       le_one
-        who info main alternative slot choice).toReal ≤ scale ^ 3 := by
-  have bound := slotTrembledChoice_le setup timeouts leaks bounds initial horizon scheduler
-    nonnegative
-    le_one who info main alternative slot choice
-  rw [outsideMain, outsideAlternative, outsideSlot, ENNReal.toReal_zero] at bound
-  linarith
+        who info main alternative slot choice).toReal ≤ scale ^ uniformTierPower horizon := by
+  have uniform := unit_mass ((bounds.onePacketMenu timeouts leaks).uniformPolicy initial
+    horizon scheduler who info) choice
+  rw [slotTrembledChoice_apply_toReal, outsideMain, outsideAlternative, outsideSlot,
+    ENNReal.toReal_zero]
+  simp only [mul_zero, add_zero]
+  exact mul_le_of_le_one_right (pow_nonneg nonnegative _) uniform.2
 
 /-- **The slot-trembled prescribed component.** Send the as-if-honest
 response; the timing deviation is silence; the slot tier keeps the as-if-honest

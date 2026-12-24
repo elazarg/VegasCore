@@ -684,18 +684,20 @@ theorem OwnerOpeningWithinBounds_of_lateComponents {LateOption' : Type}
       (execution.logs key.owner) (execution.observe (application setup
         timeouts leaks) key.owner)))
     key.owner info with coreEq
-  have profileEq : profile key.owner info = mix (scale ^ 3) (pow_nonneg
-    nonnegative 3)
+  have profileEq : profile key.owner info = mix (scale ^ uniformTierPower horizon)
+      (pow_nonneg nonnegative _)
       (pow_le_one₀ nonnegative le_one)
       ((bounds.onePacketMenu timeouts leaks).uniformPolicy (initialDistribution setup) horizon
         scheduler key.owner info) core := by
     rw [shape event turnCopy history remaining execution current
       (by rw [current]; exact allowedState) (by rw [current]; exact forced) ready]
     rfl
-  have close := PMF.WithinTV.mix_right (scale ^ 3) (pow_nonneg nonnegative 3)
+  have close := (PMF.WithinTV.mix_right (scale ^ uniformTierPower horizon)
+    (pow_nonneg nonnegative _)
     (pow_le_one₀ nonnegative le_one)
     ((bounds.onePacketMenu timeouts leaks).uniformPolicy (initialDistribution setup) horizon
-      scheduler key.owner info) core
+      scheduler key.owner info) core).mono
+      (uniformTier_le_cube horizon nonnegative le_one)
   have represented : ∃ witness : (onePacketProtocol setup timeouts leaks bounds horizon
       scheduler).History × Nat × (application setup timeouts leaks).Execution,
       witness.1.state = some ⟨witness.2.1, some key.owner, witness.2.2⟩ ∧

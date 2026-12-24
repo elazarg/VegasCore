@@ -223,8 +223,8 @@ theorem abs_expect_slotTrembled_lateChoice_le
   set tier := expect (slotChoice setup timeouts leaks bounds initial horizon scheduler
     assessment who
     (some (past, view))) fun choice => value (choiceResponse (timeouts := timeouts) choice)
-  have cube : 0 ≤ scale ^ 3 := pow_nonneg nonnegative 3
-  have cubeLe : scale ^ 3 ≤ 1 := pow_le_one₀ nonnegative le_one
+  have cube : 0 ≤ scale ^ uniformTierPower horizon := pow_nonneg nonnegative _
+  have cubeLe : scale ^ uniformTierPower horizon ≤ 1 := pow_le_one₀ nonnegative le_one
   have square : 0 ≤ scale ^ 2 := sq_nonneg scale
   have squareLe : scale ^ 2 ≤ 1 := pow_le_one₀ nonnegative le_one
   have inner : |scale ^ 2 * tier + (1 - scale ^ 2) * (scale * 0 + (1 - scale) * main)| ≤ ε := by
@@ -242,15 +242,18 @@ theorem abs_expect_slotTrembled_lateChoice_le
           have shrink : (1 - scale ^ 2) * ((1 - scale) * ε) ≤ (1 - scale ^ 2) * ε :=
             mul_le_mul_of_nonneg_left (by nlinarith) (by linarith)
           linarith
-  calc _ ≤ |scale ^ 3 * uniform| + |(1 - scale ^ 3) *
+  calc _ ≤ |scale ^ uniformTierPower horizon * uniform| + |(1 - scale ^ uniformTierPower horizon) *
         (scale ^ 2 * tier + (1 - scale ^ 2) * (scale * 0 + (1 - scale) * main))| := abs_add_le _ _
-    _ = scale ^ 3 * |uniform| + (1 - scale ^ 3) *
+    _ = scale ^ uniformTierPower horizon * |uniform| + (1 - scale ^ uniformTierPower horizon) *
         |scale ^ 2 * tier + (1 - scale ^ 2) * (scale * 0 + (1 - scale) * main)| := by
         rw [abs_mul, abs_mul, abs_of_nonneg cube,
-          abs_of_nonneg (by linarith : (0 : ℝ) ≤ 1 - scale ^ 3)]
-    _ ≤ scale ^ 3 * bound + (1 - scale ^ 3) * ε :=
+          abs_of_nonneg (by linarith : (0 : ℝ) ≤ 1 - scale ^ uniformTierPower horizon)]
+    _ ≤ scale ^ uniformTierPower horizon * bound + (1 - scale ^ uniformTierPower horizon) * ε :=
         add_le_add (mul_le_mul_of_nonneg_left uniformBound cube)
           (mul_le_mul_of_nonneg_left inner (by linarith))
-    _ ≤ scale ^ 3 * bound + ε := by nlinarith
+    _ ≤ scale ^ 3 * bound + ε := by
+        have rarer := mul_le_mul_of_nonneg_right (uniformTier_le_cube horizon nonnegative le_one)
+          boundNonneg
+        nlinarith
 
 end Vegas

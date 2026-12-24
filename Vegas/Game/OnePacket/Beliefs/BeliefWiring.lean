@@ -18,12 +18,7 @@ steps for one profile sequence are steps for every sequence equal to it
 assembled from the certificate's components are the certificate's profiles,
 so at the tremble scale over the combined floor the certificate's operational
 steps are steps of every assembled sequence
-(`Vegas.assembledOperationalSteps`). The tremble scale is negligible against
-the combined floor to the depth (`Vegas.tendsto_trembleScale_div_pow`). This
-fixes the operational steps, scale, floors and depth of
-`Vegas.OnePacketBeliefInputs` (`Vegas.OnePacketBeliefInputs.ofCertificate`),
-leaving the intended own completions, the fibers and the honest counterparts as
-inputs.
+(`Vegas.assembledOperationalSteps`).
 -/
 
 noncomputable section
@@ -93,46 +88,17 @@ theorem siteDebtFree_of_not_owing {who : Player} {site : (onePacketN).Informatio
     SiteDebtFree setup timeouts leaks bounds horizon scheduler site :=
   fun history point decoded owes => notOwing ⟨history, point, decoded, owes⟩
 
-open Classical in
-/-- **The honest counterparts at one site** along a source sequence and a
-target sequence: a tremble scale negligible against a floor to a depth, and at
-every stage an honest counterpart of each history at which another player
-responded irregularly, reached at least the floor to the depth times the square
-of the scale as often as the irregular history up to the cube of the scale. -/
-structure OnePacketCounterpartInputs (sequence : ℕ → setup.intendedModel.BehavioralAssessment)
+/-- **Rare irregular histories at one site** along a source sequence and a
+target sequence: at every stage each history at which another player responded
+irregularly has at most a vanishing ratio of the reach of a regular one. -/
+structure OnePacketIrregularInputs (sequence : ℕ → setup.intendedModel.BehavioralAssessment)
     (targetSequence : ℕ → (onePacketN).BehavioralAssessment) {who : Player}
     (site : (onePacketN).InformationSite who) where
-  /-- The tremble scale of irregular histories. -/
-  scale : ℕ → ℝ
-  /-- The floor of honest masses. -/
-  floors : ℕ → ℝ
-  /-- The depth of the floor. -/
-  depth : ℕ
-  /-- The slack of the honest counterparts. -/
-  slack : ℝ
-  floors_pos : ∀ n, 0 < floors n
-  scale_nonneg : ∀ n, 0 ≤ scale n
-  negligible : Tendsto (fun n => scale n / floors n ^ depth) atTop (nhds 0)
-  slack_nonneg : 0 ≤ slack
-  /-- The honest counterpart of each irregular history at each stage. -/
-  counterpart : ℕ → (onePacketN).InformationHistory who site.1 →
-    (onePacketN).InformationHistory who site.1
-  /-- The weight common to an irregular history and its counterpart. -/
-  commonWeight : ℕ → (onePacketN).InformationHistory who site.1 → ℝ
-  counterpart_regular : ∀ n history, ¬ RegularTrace setup timeouts leaks bounds horizon scheduler
-      (sequence n) who history.1.trace →
-    RegularTrace setup timeouts leaks bounds horizon scheduler (sequence n) who
-      (counterpart n history).1.trace
-  irregular_le : ∀ n history, ¬ RegularTrace setup timeouts leaks bounds horizon scheduler
-    (sequence n)
-      who history.1.trace →
-    ((onePacketN).historyReachWeight (targetSequence n).strategy history.1).toReal ≤
-      scale n ^ 3 * commonWeight n history
-  counterpart_ge : ∀ n history, ¬ RegularTrace setup timeouts leaks bounds horizon scheduler
-      (sequence n) who history.1.trace →
-    scale n ^ 2 * floors n ^ depth * commonWeight n history ≤
-      slack * ((onePacketN).historyReachWeight (targetSequence n).strategy
-        (counterpart n history).1).toReal
+  /-- The ratio at each stage. -/
+  ratio : ℕ → ℝ
+  vanishing : Tendsto ratio atTop (nhds 0)
+  irregular : ∀ n, IrregularReachBound setup timeouts leaks bounds horizon scheduler (sequence n)
+    (targetSequence n).strategy site (ratio n)
 
 open Classical in
 /-- **The own and replay inputs at one own-turn site** along a source sequence
@@ -168,8 +134,8 @@ structure OnePacketOwnInputs (sequence : ℕ → setup.intendedModel.BehavioralA
         fiberMass n
 
 /-- **The forced-belief inputs at one own-turn site** along a source sequence
-and a target sequence: the honest counterparts of irregular histories, and the
-own and replay inputs. -/
+and a target sequence: the bound on irregular histories, and the own and replay
+inputs. -/
 structure OnePacketBeliefInputs (sequence : ℕ → setup.intendedModel.BehavioralAssessment)
     (targetSequence : ℕ → (onePacketN).BehavioralAssessment) {who : Player}
     (site : (onePacketN).InformationSite who)
@@ -178,7 +144,7 @@ structure OnePacketBeliefInputs (sequence : ℕ → setup.intendedModel.Behavior
     {view : (application setup timeouts leaks).PlayerView}
     (decision : site.1 = some (past, view))
     (projected : sourceSite.1 = projectView setup timeouts leaks who site.1) extends
-    OnePacketCounterpartInputs setup timeouts leaks bounds horizon scheduler sequence
+    OnePacketIrregularInputs setup timeouts leaks bounds horizon scheduler sequence
       targetSequence site,
     OnePacketOwnInputs setup timeouts leaks bounds horizon scheduler sequence targetSequence site
       sourceSite decision projected
@@ -228,23 +194,18 @@ theorem onePacket_beliefConverges (wellFormed : setup.WellFormed)
     (fun n => ForcedBeliefInputs.ofRegularHistories (timeouts := timeouts) (n := n) wellFormed
       forced decision turn
       projected (sourceMixed n) (inputs.ownIntended n) (inputs.fiberMass n) (inputs.fiber n)
-      (inputs.counterpart n) (inputs.commonWeight n)
-        (inputs.counterpart_regular n)
-      (inputs.irregular_le n) (inputs.counterpart_ge n))
-    decision (fun _ => rfl) mixed bayes sourceMixed sourceBayes inputs.floors_pos
-    inputs.scale_nonneg inputs.negligible
-      inputs.slack_nonneg
+      (inputs.irregular n))
+    decision (fun _ => rfl) mixed bayes sourceMixed sourceBayes inputs.vanishing
 
 omit [Finite setup.intendedProtocol.History]
   [∀ who, DecidableEq ((onePacketModel setup timeouts leaks bounds
     (initialDistribution setup) horizon
       scheduler).InfoState who)] in
 open Classical in
-/-- **Irregular histories vanish at a site with honest counterparts.** Along a
-fully mixed Bayes target sequence, the belief mass of the histories at which
-another player responded irregularly vanishes when each has an honest
-counterpart reached more often by a factor the tremble scale over the floor to
-the depth makes negligible. -/
+/-- **Irregular histories vanish.** Along a fully mixed Bayes target sequence,
+the belief mass of the histories at which another player responded irregularly
+vanishes when irregular histories have a vanishing ratio of the reach of a
+regular one. -/
 theorem onePacket_irregularVanishes {sequence : ℕ → setup.intendedModel.BehavioralAssessment}
     {targetSequence : ℕ → (onePacketN).BehavioralAssessment}
     (mixed : ∀ n, (targetSequence n).IsFullyMixed)
@@ -252,39 +213,28 @@ theorem onePacket_irregularVanishes {sequence : ℕ → setup.intendedModel.Beha
       ((bounds.onePacketMenu timeouts leaks).decisionRecall
         (initialDistribution setup) horizon scheduler).decisionInformationAntichain)
     {who : Player} {site : (onePacketN).InformationSite who}
-    (inputs : OnePacketCounterpartInputs setup timeouts leaks bounds horizon scheduler sequence
+    (inputs : OnePacketIrregularInputs setup timeouts leaks bounds horizon scheduler sequence
       targetSequence site) :
     Tendsto (fun n => expect ((targetSequence n).belief who site) (fun history =>
       if RegularTrace setup timeouts leaks bounds horizon scheduler (sequence n) who history.1.trace
       then (0 : ℝ) else 1)) atTop (nhds 0) := by
   let := Fintype.ofFinite ((onePacketN).InformationHistory who site.1)
-  have limit := tendsto_irregularRatio (slack := inputs.slack)
-    inputs.negligible
-    (Fintype.card ((onePacketN).InformationHistory who site.1))
+  have limit : Tendsto (fun n => (Fintype.card ((onePacketN).InformationHistory who site.1) : ℝ) *
+      inputs.ratio n) atTop (nhds 0) := by simpa using inputs.vanishing.const_mul _
   refine squeeze_zero (fun n => expect_nonneg _ _ fun history _ => by split <;> norm_num)
     (fun n => ?_) limit
   rw [expect_eq_sum]
+  obtain ⟨regular, isRegular, dominated⟩ := (inputs.irregular n).dominated
   have bound := sum_belief_le_of_counterpart
     (fun history : (onePacketN).InformationHistory who site.1 =>
       ¬ RegularTrace setup timeouts leaks bounds horizon scheduler (sequence n) who history.1.trace)
-    (inputs.counterpart n) (Fintype.card ((onePacketN).InformationHistory who
-      site.1)) (bayes n)
+    (fun _ => regular) (Fintype.card ((onePacketN).InformationHistory who site.1)) (bayes n)
     (InformationModel.informationMass_pos_of_fullSupport _ _ (mixed n) who site)
-    (div_nonneg (mul_nonneg inputs.slack_nonneg (inputs.scale_nonneg n))
-      (pow_nonneg (inputs.floors_pos n).le _))
-    (fun history irregular => not_not.mpr (inputs.counterpart_regular n
-      history irregular))
-    (fun _ _ => Finset.card_le_univ _)
-    (fun history irregular => le_mul_of_tremble_counterpart (inputs.scale_nonneg n)
-      (inputs.floors_pos n) (inputs.irregular_le n
-        history irregular)
-      (inputs.counterpart_ge n history irregular))
-  have scaleNonnegative : 0 ≤ (Fintype.card ((onePacketN).InformationHistory who site.1) : ℝ) *
-      (inputs.slack * inputs.scale n / inputs.floors n ^ inputs.depth) :=
-    mul_nonneg (Nat.cast_nonneg _) (div_nonneg
-      (mul_nonneg inputs.slack_nonneg (inputs.scale_nonneg n))
-      (pow_nonneg (inputs.floors_pos n).le _))
-  refine le_trans (le_of_eq ?_) (bound.trans (div_le_self scaleNonnegative (by linarith)))
+    (inputs.irregular n).ratio_nonneg (fun _ _ => not_not.mpr isRegular)
+    (fun _ _ => Finset.card_le_univ _) dominated
+  have ratioNonnegative : 0 ≤ (Fintype.card ((onePacketN).InformationHistory who site.1) : ℝ) *
+      inputs.ratio n := mul_nonneg (Nat.cast_nonneg _) (inputs.irregular n).ratio_nonneg
+  refine le_trans (le_of_eq ?_) (bound.trans (div_le_self ratioNonnegative (by linarith)))
   rw [Finset.sum_filter]
   refine Finset.sum_congr rfl fun history _ => ?_
   split_ifs <;> simp
@@ -446,100 +396,5 @@ def assembledOperationalSteps (wellFormed : setup.WellFormed)
         simp only [scaleEq]
         exact tendsto_slotError _ floorPos floorLe depth _))
     assembled
-
-open Classical in
-/-- **The forced-belief inputs from the certificate.** For a well-formed setup,
-along profiles assembled from the certificate's components at the tremble scale
-over the combined floor of the source sequence to a depth, the operational steps
-are the certificate's, the scale is the tremble scale, the floors are the
-combined floors and the depth is the given depth. The intended own completions,
-the common fibers and the honest counterparts remain inputs. -/
-def OnePacketBeliefInputs.ofCertificate (wellFormed : setup.WellFormed)
-    {sequence : ℕ → setup.intendedModel.BehavioralAssessment}
-    {scale : ℕ → ℝ} {scale_pos : ∀ n, 0 < scale n} {scale_le_one : ∀ n, scale n ≤ 1}
-    (depth : ℕ)
-    (scaleEq : ∀ n, scale n = trembleScale
-      (combinedFloor setup timeouts leaks bounds horizon scheduler (sequence n)) depth n)
-    (covers : bounds.CoversOutputValues)
-    (capacity : ∀ who, bindingEventCount setup.informationGraph who < bounds.candidateCount)
-    {slots : Nat}
-    {weights : ℕ → ∀ p, PMF (OnePacketPart setup timeouts leaks bounds (initialDistribution setup)
-      horizon scheduler slots p)}
-    {targetSequence : ℕ → (onePacketN).BehavioralAssessment}
-    (assembled : OnePacketAssembled setup timeouts leaks bounds horizon scheduler sequence scale
-      scale_pos
-      scale_le_one weights targetSequence)
-    {who : Player} {site : (onePacketN).InformationSite who}
-    {sourceSite : setup.intendedModel.InformationSite who}
-    {past : List (application setup timeouts leaks).PlayerEntry}
-    {view : (application setup timeouts leaks).PlayerView}
-    (decision : site.1 = some (past, view))
-    (projected : sourceSite.1 = projectView setup timeouts leaks who site.1)
-    (slack : ℝ) (slack_nonneg : 0 ≤ slack)
-    (ownIntended : ∀ n (history : (onePacketN).InformationHistory who site.1),
-      RegularTrace setup timeouts leaks bounds horizon scheduler (sequence n) who history.1.trace →
-      OwnCompletionsIntended (timeouts := timeouts) (bounds := bounds) (horizon := horizon)
-        (scheduler := scheduler) who
-        history.1.trace)
-    (fiberMass : ℕ → ℝ)
-    (fiber : ∀ n point, ∑ history with RegularTrace setup timeouts leaks bounds horizon scheduler
-        (sequence n) who history.1.trace ∧
-        replayProjection setup timeouts leaks bounds horizon scheduler sourceSite site decision
-          projected
-          history = point,
-      operationalWeight setup timeouts leaks who
-        (roundOrResponseMass (timeouts := timeouts) (scheduler := scheduler)
-          (stepResponse (timeouts := timeouts) bounds (keyWeights setup timeouts leaks bounds
-            horizon
-            scheduler (weights n))
-            (scale n)))
-        (operationalRecord setup timeouts leaks bounds horizon scheduler history.1.trace) =
-          fiberMass n)
-    (counterpart : ℕ → (onePacketN).InformationHistory who site.1 →
-      (onePacketN).InformationHistory who site.1)
-    (commonWeight : ℕ → (onePacketN).InformationHistory who site.1 → ℝ)
-    (counterpart_regular : ∀ n history, ¬ RegularTrace setup timeouts leaks bounds horizon scheduler
-        (sequence n) who history.1.trace →
-      RegularTrace setup timeouts leaks bounds horizon scheduler (sequence n) who
-        (counterpart n history).1.trace)
-    (irregular_le : ∀ n history, ¬ RegularTrace setup timeouts leaks bounds horizon scheduler
-      (sequence n)
-        who history.1.trace →
-      ((onePacketN).historyReachWeight (targetSequence n).strategy history.1).toReal ≤
-        scale n ^ 3 * commonWeight n history)
-    (counterpart_ge : ∀ n history, ¬ RegularTrace setup timeouts leaks bounds horizon scheduler
-        (sequence n) who history.1.trace →
-      scale n ^ 2 * combinedFloor setup timeouts leaks bounds horizon scheduler (sequence n) ^
-        depth *
-          commonWeight n history ≤
-        slack * ((onePacketN).historyReachWeight (targetSequence n).strategy
-          (counterpart n history).1).toReal) :
-    OnePacketBeliefInputs setup timeouts leaks bounds horizon scheduler sequence targetSequence site
-      sourceSite decision projected where
-  steps := assembledOperationalSteps (timeouts := timeouts) wellFormed sequence
-    scale scale_pos scale_le_one depth
-    scaleEq covers capacity weights assembled who
-  scale := scale
-  floors n := combinedFloor setup timeouts leaks bounds horizon scheduler
-    (sequence n)
-  depth := depth
-  slack := slack
-  floors_pos n := combinedFloor_pos setup timeouts leaks bounds horizon
-    scheduler (sequence n)
-  scale_nonneg n := (scale_pos n).le
-  negligible := by
-    simp only [scaleEq]
-    exact tendsto_trembleScale_div_pow _
-      (fun n => combinedFloor_pos setup timeouts leaks bounds horizon scheduler (sequence n))
-      (fun n => combinedFloor_le_one setup timeouts leaks bounds horizon scheduler (sequence n))
-  slack_nonneg := slack_nonneg
-  ownIntended := ownIntended
-  fiberMass := fiberMass
-  fiber := fiber
-  counterpart := counterpart
-  commonWeight := commonWeight
-  counterpart_regular := counterpart_regular
-  irregular_le := irregular_le
-  counterpart_ge := counterpart_ge
 
 end Vegas

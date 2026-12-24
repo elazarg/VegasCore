@@ -8,7 +8,6 @@ public import Vegas.EventGraph.BarrierInformation
 public import Vegas.EventGraph.Barriers
 public import Vegas.EventGraph.EventIntervals
 public import Vegas.EventGraph.Basic
-public import Vegas.EventGraph.BindingRefinement
 public import Vegas.EventGraph.DependencyRelaxation
 public import Vegas.EventGraph.DependencyRounds
 public import Vegas.EventGraph.BindingSubmission

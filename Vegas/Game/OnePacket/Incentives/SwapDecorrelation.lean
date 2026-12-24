@@ -159,7 +159,7 @@ variable {who : Player}
     who
     site.1)]
   [DecidableEq (setup.intendedModel.InformationHistory who sourceSite.1)]
-  {scale floors : ℕ → ℝ} {depth : ℕ} {slack : ℝ} {n : ℕ}
+  {ratio : ℕ → ℝ} {n : ℕ}
 
 open Classical in
 /-- The product weight of a native history of the site: the intended reach of
@@ -171,7 +171,7 @@ def ForcedBeliefInputs.productWeight {decision : site.1 = some (past, view)}
       steps site
       sourceSite (replayProjection setup timeouts leaks bounds horizon scheduler sourceSite site
         decision
-        projected) scale floors depth slack n)
+        projected) ratio n)
     (history : (onePacketInformation setup timeouts leaks bounds horizon
       scheduler).InformationHistory who
       site.1) : ℝ :=
@@ -189,7 +189,7 @@ theorem ForcedBeliefInputs.productWeight_nonneg {decision : site.1 = some (past,
       steps site
       sourceSite (replayProjection setup timeouts leaks bounds horizon scheduler sourceSite site
         decision
-        projected) scale floors depth slack n)
+        projected) ratio n)
     (history : (onePacketInformation setup timeouts leaks bounds horizon
       scheduler).InformationHistory who
       site.1) :
@@ -215,7 +215,7 @@ theorem ForcedBeliefInputs.sum_productWeight_mul
       steps site
       sourceSite (replayProjection setup timeouts leaks bounds horizon scheduler sourceSite site
         decision
-        projected) scale floors depth slack n)
+        projected) ratio n)
     (ownIntended : ∀ history : (onePacketInformation setup timeouts leaks bounds horizon
         scheduler).InformationHistory who site.1,
       RegularTrace setup timeouts leaks bounds horizon scheduler (sequence n) who history.1.trace →
@@ -315,7 +315,7 @@ theorem ForcedBeliefInputs.beliefDecorrelated
       steps site
       sourceSite (replayProjection setup timeouts leaks bounds horizon scheduler sourceSite site
         decision
-        projected) scale floors depth slack n)
+        projected) ratio n)
     (ownIntended : ∀ history : (onePacketInformation setup timeouts leaks bounds horizon
         scheduler).InformationHistory who site.1,
       RegularTrace setup timeouts leaks bounds horizon scheduler (sequence n) who history.1.trace →
@@ -334,7 +334,6 @@ theorem ForcedBeliefInputs.beliefDecorrelated
     (positive : 0 < (onePacketInformation setup timeouts leaks bounds horizon
       scheduler).informationMass
       target.strategy who site)
-    (floorPos : 0 < floors n) (scaleNonneg : 0 ≤ scale n) (slackNonneg : 0 ≤ slack)
     (factorSmall : (1 + steps.error n) ^ (2 * horizon + 1) - 1 < 1) :
     BeliefDecorrelated (target.belief who site)
       (fun history => operationalRecord setup timeouts leaks bounds horizon scheduler
@@ -342,21 +341,20 @@ theorem ForcedBeliefInputs.beliefDecorrelated
       (fun history => nativeDecodedState setup timeouts leaks history.1.state)
       (3 * (2 * (((1 + steps.error n) ^ (2 * horizon + 1) - 1) +
           Fintype.card ((onePacketInformation setup timeouts leaks bounds horizon
-            scheduler).InformationHistory who site.1) * (slack * scale n / floors n ^ depth) *
+            scheduler).InformationHistory who site.1) * ratio n *
             (1 + ((1 + steps.error n) ^ (2 * horizon + 1) - 1))) /
         (1 - ((1 + steps.error n) ^ (2 * horizon + 1) - 1)))) := by
   have := Fintype.ofFinite (setup.intendedModel.InformationHistory who sourceSite.1)
   set error := (1 + steps.error n) ^ (2 * horizon + 1) - 1 with errorEq
-  set ratio := (Fintype.card ((onePacketInformation setup timeouts leaks bounds horizon
-      scheduler).InformationHistory who site.1) : ℝ) * (slack * scale n / floors n ^ depth)
+  set share := (Fintype.card ((onePacketInformation setup timeouts leaks bounds horizon
+      scheduler).InformationHistory who site.1) : ℝ) * ratio n
     with ratioEq
   have errorNonneg : 0 ≤ error := by
     have := one_le_pow₀ (n := 2 * horizon + 1)
       (show (1 : ℝ) ≤ 1 + steps.error n by linarith [steps.error_nonneg n])
     linarith
-  have ratioNonneg : 0 ≤ ratio :=
-    mul_nonneg (Nat.cast_nonneg _)
-      (div_nonneg (mul_nonneg slackNonneg scaleNonneg) (pow_nonneg floorPos.le _))
+  have ratioNonneg : 0 ≤ share :=
+    mul_nonneg (Nat.cast_nonneg _) inputs.irregular.ratio_nonneg
   have vZero : ∀ history, ¬ RegularTrace setup timeouts leaks bounds horizon scheduler (sequence n)
     who
       history.1.trace → inputs.productWeight history = 0 := fun history
@@ -414,14 +412,14 @@ theorem ForcedBeliefInputs.beliefDecorrelated
       (sequence n) who history.1.trace,
         ((onePacketInformation setup timeouts leaks bounds horizon scheduler).historyReachWeight
           target.strategy history.1).toReal ≤
-      ratio * ∑ history : (onePacketInformation setup timeouts leaks bounds horizon
+      share * ∑ history : (onePacketInformation setup timeouts leaks bounds horizon
         scheduler).InformationHistory who site.1 with
         RegularTrace setup timeouts leaks bounds horizon scheduler (sequence n)
         who history.1.trace,
         ((onePacketInformation setup timeouts leaks bounds horizon scheduler).historyReachWeight
           target.strategy history.1).toReal := by
     rw [played]
-    exact inputs.irregular_reach_le floorPos scaleNonneg slackNonneg
+    exact inputs.irregular.sum_le
   have split := (sum_filter_add_sum_filter_not univ (fun history : (onePacketInformation setup
     timeouts
     leaks bounds horizon scheduler).InformationHistory who site.1 => RegularTrace setup timeouts

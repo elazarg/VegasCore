@@ -26,14 +26,9 @@ open GameTheory GameTheory.Protocol GameTheory.Protocol.ExecutionProtocol
   GameTheory.Math.Probability Interaction EventGraphRuntime
 
 /-- The slot combination is monotone in the slot factor. -/
-theorem slotCombination_mono_slot {scale main alternative slot slot' : ℝ}
-    (nonnegative : 0 ≤ scale) (le_one : scale ≤ 1) (le : slot ≤ slot') :
+theorem slotCombination_mono_slot {scale main alternative slot slot' : ℝ} (le : slot ≤ slot') :
     slotCombination scale main alternative slot ≤ slotCombination scale main alternative slot' := by
   unfold slotCombination
-  have cube : 0 ≤ 1 - scale ^ 3 := by
-    have := pow_le_one₀ nonnegative le_one (n := 3)
-    linarith
-  apply mul_le_mul_of_nonneg_left _ cube
   have := mul_le_mul_of_nonneg_left le (sq_nonneg scale)
   linarith
 
@@ -48,7 +43,7 @@ theorem cube_le_slotError_of_slot_ge {scale floor content : ℝ} (nonnegative : 
       slotCombination scale main alternative slot :=
   (cube_le_slotError_of_slot nonnegative small positive floored slotsPos mainNonneg
     alternativeNonneg).trans
-    (mul_le_mul_of_nonneg_left (slotCombination_mono_slot nonnegative (by linarith) uniform)
+    (mul_le_mul_of_nonneg_left (slotCombination_mono_slot uniform)
       (mul_nonneg (slotError_nonneg nonnegative positive slots)
         (positive.le.trans floored)))
 

@@ -64,7 +64,6 @@ open Classical in
 along the supplied fully mixed Bayes assessment sequence. -/
 theorem source_belief_bounds_of_assembled
     (wellFormed : setup.WellFormed)
-    (priors : SequentialPriorCondition setup timeouts leaks bounds horizon scheduler)
     (sequence : ℕ → setup.intendedModel.BehavioralAssessment)
     (sourceMixed : ∀ n, (sequence n).IsFullyMixed)
     (sourceBayes : ∀ n, BehavioralAssessment.IsBayesConsistent setup.intendedModel (sequence n)
@@ -125,10 +124,10 @@ theorem source_belief_bounds_of_assembled
       let inputs : OnePacketBeliefInputs setup timeouts leaks bounds horizon scheduler
         sequence
           target site (projectedSite setup timeouts leaks decision) atSite rfl :=
-        { toOnePacketCounterpartInputs :=
-          OnePacketCounterpartInputs.ofBindingRepairs (timeouts := timeouts) wellFormed
-            priors sourceMixed positive le_one scaleEq covers coversInputs capacity
-            weights assembled mixed notFree notOwing atSite turn
+        { toOnePacketIrregularInputs :=
+            OnePacketIrregularInputs.ofAssembled (timeouts := timeouts) wellFormed sourceMixed
+              positive le_one _ scaleEq covers capacity weights assembled notFree notOwing atSite
+              turn
           toOnePacketOwnInputs := OnePacketOwnInputs.ofAssembled (timeouts :=
             timeouts) wellFormed sourceMixed
             (2 * horizon + 2) scaleEq covers coversInputs capacity assembled notFree notOwing

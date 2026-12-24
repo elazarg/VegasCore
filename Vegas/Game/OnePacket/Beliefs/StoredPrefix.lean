@@ -2,15 +2,14 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import Vegas.Game.OnePacket.Beliefs.CounterpartGuard
+public import Vegas.Game.OnePacket.Beliefs.SwapGuardSite
 
 @[expose] public section
 
-/-! # Exposure guards through every actual history prefix
+/-! # Events and stored values along a history
 
-Readiness or completion persists along a native trace. Hence a reveal that has
-not reached either status at the final cut was never active at any earlier cut.
-This carries the failed-binding repair guard back through the whole history.
+Along a native history, a ready or completed event stays ready or completed,
+and a stored value stays stored.
 -/
 
 noncomputable section

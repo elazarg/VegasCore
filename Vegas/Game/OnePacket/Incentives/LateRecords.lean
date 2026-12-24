@@ -47,46 +47,10 @@ local notation "onePacketN" =>
 
 variable {setup timeouts leaks bounds horizon scheduler} in
 open Classical in
-/-- At a site with honest counterparts, the irregular reach at a stage is at
-most the irregular ratio times the regular reach. -/
-theorem OnePacketCounterpartInputs.irregular_reach_le
-    {sequence : ℕ → setup.intendedModel.BehavioralAssessment}
-    {targetSequence : ℕ → (onePacketN).BehavioralAssessment} {who : Player}
-    {site : (onePacketN).InformationSite who}
-    [Fintype ((onePacketN).InformationHistory who site.1)]
-    (inputs : OnePacketCounterpartInputs setup timeouts leaks bounds horizon scheduler sequence
-      targetSequence site) (n : ℕ) :
-    ∑ history : (onePacketN).InformationHistory who site.1 with
-        ¬ RegularTrace setup timeouts leaks bounds horizon scheduler (sequence n) who
-          history.1.trace,
-      ((onePacketN).historyReachWeight (targetSequence n).strategy history.1).toReal ≤
-      (Fintype.card ((onePacketN).InformationHistory who site.1) *
-        (inputs.slack * inputs.scale n / inputs.floors n ^ inputs.depth)) *
-      ∑ history : (onePacketN).InformationHistory who site.1 with
-          ¬ ¬ RegularTrace setup timeouts leaks bounds horizon scheduler (sequence n) who
-            history.1.trace,
-        ((onePacketN).historyReachWeight (targetSequence n).strategy history.1).toReal :=
-  sum_reach_le_of_counterpart (targetSequence n).strategy
-    (fun history : (onePacketN).InformationHistory who site.1 =>
-      ¬ RegularTrace setup timeouts leaks bounds horizon scheduler (sequence n) who history.1.trace)
-    (inputs.counterpart n)
-    (Fintype.card ((onePacketN).InformationHistory who site.1))
-    (div_nonneg (mul_nonneg inputs.slack_nonneg (inputs.scale_nonneg n))
-      (pow_nonneg (inputs.floors_pos n).le _))
-    (fun history irregular => not_not.mpr (inputs.counterpart_regular n
-      history irregular))
-    (fun _ _ => Finset.card_le_univ _)
-    fun history irregular => le_mul_of_tremble_counterpart (inputs.scale_nonneg n)
-      (inputs.floors_pos n) (inputs.irregular_le n
-        history irregular)
-      (inputs.counterpart_ge n history irregular)
-
-variable {setup timeouts leaks bounds horizon scheduler} in
-open Classical in
 /-- **Record laws at two late deliveries with one key.** At two late deliveries
 of `who` with the same late-delivery key at which `who` owes no failure, under a
-fully mixed Bayes assessment at stage `n` with operational steps and honest
-counterparts at both sites, and a factorization error below one, the beliefs'
+fully mixed Bayes assessment at stage `n` with operational steps and a
+bound on irregular histories at both sites, and a factorization error below one, the beliefs'
 laws of operational records give every unit payoff of the record expectations
 within `2 ρ / (1 + ρ) + 2 ε / (1 - ε)`, where `ρ` is the sum of the sites'
 irregular ratios and `ε` is the factorization error. -/
@@ -113,9 +77,9 @@ theorem keyedRecord_near
     (secondLate : LateDelivery setup timeouts leaks who site₂.1)
     (steps : OperationalSteps setup timeouts leaks bounds horizon scheduler sequence
       (fun n => (targetSequence n).strategy) who)
-    (first : OnePacketCounterpartInputs setup timeouts leaks bounds horizon scheduler sequence
+    (first : OnePacketIrregularInputs setup timeouts leaks bounds horizon scheduler sequence
       targetSequence site₁)
-    (second : OnePacketCounterpartInputs setup timeouts leaks bounds horizon scheduler sequence
+    (second : OnePacketIrregularInputs setup timeouts leaks bounds horizon scheduler sequence
       targetSequence site₂)
     (small : (1 + steps.error n) ^ (2 * horizon + 1) - 1 < 1)
     (payoff : List (Option (OperationalState setup timeouts leaks)) → ℝ)
@@ -125,9 +89,9 @@ theorem keyedRecord_near
       expect (((targetSequence n).belief who site₂).map fun history =>
         operationalRecord setup timeouts leaks bounds horizon scheduler history.1.trace) payoff| ≤
       let ρ : ℝ := Nat.card ((onePacketN).InformationHistory who site₁.1) *
-          (first.slack * first.scale n / first.floors n ^ first.depth) +
+          first.ratio n +
         Nat.card ((onePacketN).InformationHistory who site₂.1) *
-          (second.slack * second.scale n / second.floors n ^ second.depth)
+          second.ratio n
       2 * ρ / (1 + ρ) +
       2 * ((1 + steps.error n) ^ (2 * horizon + 1) - 1) /
         (1 - ((1 + steps.error n) ^ (2 * horizon + 1) - 1)) := by
@@ -194,19 +158,19 @@ theorem keyedRecord_near
       informationMass_toReal_eq_sum, tsum_fintype]
   -- The irregular reach is small against the regular reach.
   have irregularAt : ∀ (site : (onePacketN).InformationSite who)
-      (inputs : OnePacketCounterpartInputs setup timeouts leaks bounds horizon scheduler sequence
+      (inputs : OnePacketIrregularInputs setup timeouts leaks bounds horizon scheduler sequence
         targetSequence site),
       ∑' history : (onePacketN).InformationHistory who site.1,
           (if regular history.1 then 0 else reach history.1) ≤
         (Nat.card ((onePacketN).InformationHistory who site.1) *
-          (inputs.slack * inputs.scale n / inputs.floors n ^ inputs.depth)) *
+          inputs.ratio n) *
         ∑' history : (onePacketN).InformationHistory who site.1,
           if regular history.1 then reach history.1 else 0 := by
     intro site inputs
     let := Fintype.ofFinite ((onePacketN).InformationHistory who site.1)
-    have bound := inputs.irregular_reach_le n
+    have bound := (inputs.irregular n).sum_le
     rw [Nat.card_eq_fintype_card, tsum_fintype, tsum_fintype]
-    simp only [not_not, sum_filter] at bound
+    simp only [sum_filter] at bound
     refine le_of_eq_of_le (sum_congr rfl fun history _ => (ite_not _ _ _).symm)
       (bound.trans_eq ?_)
     exact congrArg _ (sum_congr rfl fun history _ => rfl)
@@ -214,7 +178,7 @@ theorem keyedRecord_near
   have positiveBase : ∀ (site : (onePacketN).InformationSite who)
       {past : List (application setup timeouts leaks).PlayerEntry}
       {view : (application setup timeouts leaks).PlayerView}, site.1 = some (past, view) →
-      (inputs : OnePacketCounterpartInputs setup timeouts leaks bounds horizon scheduler sequence
+      (inputs : OnePacketIrregularInputs setup timeouts leaks bounds horizon scheduler sequence
         targetSequence site) →
       0 < scaleOf past ∧ 0 < ∑' history : (onePacketN).InformationHistory who site.1,
         (if regular history.1 then base history.1 else 0) := by
@@ -224,10 +188,9 @@ theorem keyedRecord_near
     rw [tsum_fintype, tsum_fintype] at irregular
     rw [tsum_fintype]
     set ratio := (Nat.card ((onePacketN).InformationHistory who site.1) : ℝ) *
-      (inputs.slack * inputs.scale n / inputs.floors n ^ inputs.depth)
+      inputs.ratio n
     have ratioNonneg : 0 ≤ ratio :=
-      mul_nonneg (Nat.cast_nonneg _) (div_nonneg (mul_nonneg inputs.slack_nonneg
-        (inputs.scale_nonneg n)) (pow_nonneg (inputs.floors_pos n).le _))
+      mul_nonneg (Nat.cast_nonneg _) (inputs.irregular n).ratio_nonneg
     have mass := positiveAt site
     have massPos : 0 < ∑ history : (onePacketN).InformationHistory who site.1,
         reach history.1 := by
@@ -279,15 +242,13 @@ theorem keyedRecord_near
   obtain ⟨scale₁Pos, base₁Pos⟩ := positiveBase site₁ firstSite first
   obtain ⟨scale₂Pos, base₂Pos⟩ := positiveBase site₂ secondSite second
   set ρ₁ := (Nat.card ((onePacketN).InformationHistory who site₁.1) : ℝ) *
-    (first.slack * first.scale n / first.floors n ^ first.depth)
+    first.ratio n
   set ρ₂ := (Nat.card ((onePacketN).InformationHistory who site₂.1) : ℝ) *
-    (second.slack * second.scale n / second.floors n ^ second.depth)
+    second.ratio n
   have ρ₁Nonneg : 0 ≤ ρ₁ :=
-    mul_nonneg (Nat.cast_nonneg _) (div_nonneg (mul_nonneg first.slack_nonneg
-      (first.scale_nonneg n)) (pow_nonneg (first.floors_pos n).le _))
+    mul_nonneg (Nat.cast_nonneg _) (first.irregular n).ratio_nonneg
   have ρ₂Nonneg : 0 ≤ ρ₂ :=
-    mul_nonneg (Nat.cast_nonneg _) (div_nonneg (mul_nonneg second.slack_nonneg
-      (second.scale_nonneg n)) (pow_nonneg (second.floors_pos n).le _))
+    mul_nonneg (Nat.cast_nonneg _) (second.irregular n).ratio_nonneg
   have widen : ∀ (site : (onePacketN).InformationSite who) (ratio : ℝ), ratio ≤ ρ₁ + ρ₂ →
       ∑' history : (onePacketN).InformationHistory who site.1,
           (if regular history.1 then 0 else reach history.1) ≤
@@ -400,7 +361,7 @@ theorem OnePacketBaseInputs.lateRecords_of_keyed
       let own := inputs.ownInputs weights targetSequence assembled mixed
         bayes who site notFree
         notOwing atSite turn decision
-      let first := inputs.counterpartInputs weights targetSequence assembled
+      let first := inputs.irregularInputs weights targetSequence assembled
         mixed bayes who
         site notFree notOwing atSite turn
       obtain ⟨key, siteKey⟩ : ∃ key, lateKey setup timeouts leaks who site.1 = some key :=
@@ -411,21 +372,20 @@ theorem OnePacketBaseInputs.lateRecords_of_keyed
       obtain ⟨⟨notFree', notOwing', keyed'⟩, foundKey⟩ := found.choose_spec
       obtain ⟨⟨past', view'⟩, atSite', event', turn'⟩ := lateDelivery_input setup timeouts leaks
         keyed'.1
-      let second := inputs.counterpartInputs weights targetSequence assembled
+      let second := inputs.irregularInputs weights targetSequence assembled
         mixed bayes who
         found.choose notFree' notOwing' atSite' turn'
       let ε := fun n => (1 + own.steps.error n) ^ (2 *
         horizon + 1) - 1
       let ρ := fun n => (Nat.card ((onePacketN).InformationHistory who site.1) : ℝ) *
-          (first.slack * first.scale n / first.floors n ^ first.depth) +
+          first.ratio n +
         (Nat.card ((onePacketN).InformationHistory who found.choose.1) : ℝ) *
-          (second.slack * second.scale n / second.floors n ^ second.depth)
+          second.ratio n
       let formula := fun n => 2 * ρ n / (1 + ρ n) + 2 * ε n / (1 - ε n)
       have εLimit : Tendsto ε atTop (nhds 0) := (onePacketReachFactorization (timeouts := timeouts)
         own.steps).1
       have ρLimit : Tendsto ρ atTop (nhds 0) := by
-        simpa using (tendsto_irregularRatio first.negligible _).add
-          (tendsto_irregularRatio second.negligible _)
+        simpa using (first.vanishing.const_mul _).add (second.vanishing.const_mul _)
       have formulaLimit : Tendsto formula atTop (nhds 0) := by
         have contamination := (ρLimit.const_mul 2).div (tendsto_const_nhds.add ρLimit)
           (by norm_num : (1 : ℝ) + 0 ≠ 0)
