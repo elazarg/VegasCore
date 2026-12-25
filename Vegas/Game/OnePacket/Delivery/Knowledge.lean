@@ -62,6 +62,18 @@ theorem delivery_owner (wellFormed : setup.WellFormed) (acting : (D).Acting who 
   obtain ⟨_, _, _, turn', rfl⟩ := atTurn_of_turn wellFormed acting'.1 acting'.2
   exact congrArg TurnKey.owner (Option.some.inj (turn'.key_of.symm.trans (same.trans turn.key_of)))
 
+/-- The key contains what the program shows. -/
+theorem AtTurn.shown_key {event : setup.informationGraph.EventId}
+    (turn : AtTurn setup timeouts leaks bounds horizon scheduler h control x point who event) :
+    (deliveryRecord setup timeouts leaks (some control)).shown = some
+      ⟨(turnKey setup timeouts leaks who (control.execution.logs who) (control.execution.observe
+          (application setup timeouts leaks) who)).seen.1.observation,
+        (turnKey setup timeouts leaks who (control.execution.logs who) (control.execution.observe
+          (application setup timeouts leaks) who)).toOpen⟩ := by
+  rw [turn.record, turn.toOpen_eq]
+  rfl
+
+open Classical in
 /-- **The key says nothing about the program that the player does not know.** -/
 theorem delivery_knows (wellFormed : setup.WellFormed) (acting : (D).Acting who h x d)
     (acting' : (D).Acting who h' x' d') (same : (D).keyOf d' = (D).keyOf d)
@@ -69,12 +81,11 @@ theorem delivery_knows (wellFormed : setup.WellFormed) (acting : (D).Acting who 
     (D).Fits y d' := by
   obtain ⟨_, _, _, turn, rfl⟩ := atTurn_of_turn wellFormed acting.1 acting.2
   obtain ⟨_, _, _, turn', rfl⟩ := atTurn_of_turn wellFormed acting'.1 acting'.2
-  have shown_ := congrArg TurnKey.shown
-    (Option.some.inj (turn'.key_of.symm.trans (same.trans turn.key_of)))
+  have key := Option.some.inj (turn'.key_of.symm.trans (same.trans turn.key_of))
   rw [setup.intended_info, setup.intended_info] at seen
-  have here := (turn.shown_of_observe seen).trans shown_.symm
-  exact (DeliveryRecord.shown_of_unsent turn'.not_sent _).trans
-    (here.trans (DeliveryRecord.shown_of_unsent turn'.not_sent _).symm)
+  refine ⟨y, (turn.shown_of_observe seen).trans (turn.shown_eq.symm.trans ?_),
+    (ite_eq_right fun ⟨_, same, sent⟩ => turn'.not_sent (Option.some.inj same ▸ sent)).mpr rfl⟩
+  rw [turn.shown_key, turn'.shown_key, key]
 
 /-- **A player knows when it has a turn.** -/
 theorem delivery_aware (wellFormed : setup.WellFormed) (acting : (D).Acting who h x d)
@@ -209,8 +220,7 @@ theorem delivery_overdue (wellFormed : setup.WellFormed) (acting : (D).Acting wh
   classical
   obtain ⟨control, point, event, turn, rfl⟩ := atTurn_of_turn wellFormed acting.1 acting.2
   by_cases before : (turnKey setup timeouts leaks who (control.execution.logs who)
-      (control.execution.observe (application setup timeouts leaks) who)
-        (shown setup False x.state)).Again
+      (control.execution.observe (application setup timeouts leaks) who)).Again
   · obtain ⟨earlier, member, there⟩ := before
     have there : earlier.1.1.ownTurn? who = some event := there.trans turn.own
     cases found : ((serviceRecord setup timeouts leaks control).turns who).find?
@@ -235,11 +245,10 @@ theorem delivery_overdue (wellFormed : setup.WellFormed) (acting : (D).Acting wh
 theorem delivery_arrives (wellFormed : setup.WellFormed) (covers : bounds.CoversOutputValues)
     (capacity : ∀ who, bindingEventCount setup.informationGraph who < bounds.candidateCount)
     {way : TurnAct bounds.candidateCount} (acting : (D).Acting who h x d)
-    (first : (D).prompt ((D).keyOf d) = some way) : (d.sent way y).late = none := by
+    (first : (D).prompt ((D).keyOf d) = some way) : (d.sent way).late = none := by
   obtain ⟨control, _, event, turn, rfl⟩ := atTurn_of_turn wellFormed acting.1 acting.2
   have again : ¬ (turnKey setup timeouts leaks who (control.execution.logs who)
-      (control.execution.observe (application setup timeouts leaks) who)
-        (shown setup False x.state)).Again := fun again => by
+      (control.execution.observe (application setup timeouts leaks) who)).Again := fun again => by
     cases (turn.prompt_of_again again).symm.trans first
   obtain ⟨_, offered⟩ := turn.exists_offered
   obtain ⟨_, _, _, _, _, packet⟩ := turn.carries covers offered
@@ -254,7 +263,7 @@ theorem delivery_arrives (wellFormed : setup.WellFormed) (covers : bounds.Covers
     have there := of_decide_eq_true (List.find?_some (p := fun turn : TurnRecord setup
       timeouts leaks => decide (turn.1.1.ownTurn? other = some next)) found)
     exact again ⟨earlier, List.mem_of_find?_eq_some found, there.trans turn.own.symm⟩
-  · cases packet.trans ((by cases way <;> rfl : _ = _).trans unsent)
+  · cases packet.trans unsent
 
 /-- If a scheduler round leaves the regular histories, the owner of the open event has
 failed. -/
@@ -280,8 +289,9 @@ theorem Stands.defaulted_of_lost (wellFormed : setup.WellFormed) {remaining : Na
   rw [law, PMF.mem_support_bind_iff] at member
   obtain ⟨p, chosen, arrives⟩ := member
   rcases stands.passage_cases chosen with ⟨_, event, who, rfl, opened, due, acts⟩ |
-    ⟨_, _, _, rfl⟩ | ⟨_, _, _, rfl⟩
+    ⟨_, _, _, rfl⟩ | ⟨_, _, ⟨_, rfl⟩ | ⟨_, rfl, _⟩⟩
   · exact none_ ⟨event, who, opened, acts, expired_defaulted opened due acts reached⟩
+  · cases (PMF.mem_support_pure_iff _ _).mp arrives
   · cases (PMF.mem_support_pure_iff _ _).mp arrives
   · obtain ⟨_, _, same⟩ := (PMF.mem_support_map_iff _ _ _).mp arrives
     cases same
@@ -333,7 +343,7 @@ theorem delivery_visible (wellFormed : setup.WellFormed) {n : Nat}
       | @extend source _ earlier joint legal reached =>
       subst prior
       have before : source = none := before
-      have placed : (D).place ⟨source, earlier⟩ = some (_, .of none none) := placed
+      have placed : (D).place ⟨source, earlier⟩ = some (_, ⟨none, none⟩) := placed
       have still : joint = (E).noop := (E).eq_noop_of_legal_of_inactive legal fun who active => by
         rw [before] at active
         cases active

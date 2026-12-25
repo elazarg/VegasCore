@@ -5,22 +5,23 @@ module
 public import Vegas.Game.DecodedCells
 public import Vegas.Game.SourceFieldCells
 public import Vegas.Game.VisibleCells
+public import Vegas.EventGraph.SequentialNormalization
 public import Vegas.Game.OnePacket.Replay.Exists
+public import Vegas.Game.RevealService
 public import Vegas.Source.ProtocolTermination
 
 @[expose] public section
 
 /-! # What the program shows
 
-What a program point shows is its position, its public store and, if the next
-instruction opens a commitment, the value in it (`Vegas.shown`). The value is hidden
-from the other players, and its owner is the one who opens it. Once the owner has sent
-the opening, the value is public and the next hidden value is not yet at stake, so a
-second form of what is shown leaves it out.
+A program point shows what the contract shows the public there (`Vegas.pointObservation`,
+`Vegas.publicObserve_eq_of_decoded`) and, if the next instruction opens a commitment, the
+value in it (`Vegas.toOpen`). The value is hidden from the other players, and its owner is the
+one who opens it.
 
-Two facts are used later. What a history of the intended game shows determines what
-its predecessor showed (`Vegas.shown_prior`): an opened value can be read off the
-publication. And the player who opens next knows what is shown
+Two facts are used later. What the public observes at a history of the intended game
+determines what its predecessor showed (`Vegas.shown_prior`): an opened value can be read off
+the publication. And the player who opens next knows what is shown
 (`Vegas.shown_eq_of_observe`).
 -/
 
@@ -28,7 +29,7 @@ noncomputable section
 
 namespace Vegas
 
-open SourceProgram GameTheory.Protocol GameTheory.Protocol.ExecutionProtocol
+open SourceProgram GameTheory.Protocol GameTheory.Protocol.ExecutionProtocol EventGraphRuntime
 
 variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
 
@@ -188,76 +189,149 @@ theorem pointStore_step {p q : ProtocolState setup.program}
 
 end Cells
 
+section Definitions
+
 variable (setup : Setup (Player := Player) (L := L))
 
-/-- The next instruction at the point opens the commitment in the field. -/
-def OpensNext (point : ProtocolState setup.program) (field : setup.informationGraph.Field) :
-    Prop :=
-  ∃ event : setup.informationGraph.EventId,
-    event.val + ProtocolState.remaining setup.program point = instructionCount setup.program ∧
-      (setup.informationGraph.nodes event).resolutionField? = some field
+open Classical in
+/-- What the public observes at a program point. -/
+def pointObservation (point : ProtocolState setup.program) :
+    setup.informationGraph.PublicObservation where
+  completionOrder := (List.finRange setup.informationGraph.order.eventCount).filter fun event =>
+    event.val + ProtocolState.remaining setup.program point < instructionCount setup.program
+  store := setup.informationGraph.publicStore (pointStore setup point)
+  defaults := ProtocolState.defaults setup.program point
 
-/-- A position in the program and the values shown there. -/
-structure Shown where
-  /-- Instructions left. -/
-  remaining : Nat
-  /-- The values shown. -/
-  store : EventGraph.Store setup.informationGraph.layout
+variable {setup} in
+/-- The value that an event opens. -/
+def openedBy (store : EventGraph.Store setup.informationGraph.layout)
+    (event : setup.informationGraph.EventId) : Option (Raw L) :=
+  match nodeView setup.informationGraph event with
+  | .resolve _ payload binding _ _ _ => (binding.get? store).bind fun result =>
+      match result with
+      | .success value => some ⟨payload, value⟩
+      | .failure => none
+  | .bind .. | .sample .. => none
 
 open Classical in
-/-- **What the program shows**: its position, the public values, and the value that is
-opened next, unless the opening is still to come. -/
-def shown (early : Prop) (state : setup.ProtocolState) : Option (Shown setup) :=
-  state.map fun point =>
-    { remaining := ProtocolState.remaining setup.program point
-      store := fun field =>
-        if setup.informationGraph.fieldPublic field ∨ ¬ early ∧ OpensNext setup point field then
-          pointStore setup point field
-        else none }
+/-- The value that the next instruction opens, if it opens one. -/
+def toOpen (point : ProtocolState setup.program) : Option (Raw L) :=
+  ((List.finRange setup.informationGraph.order.eventCount).find? fun event =>
+    event.val + ProtocolState.remaining setup.program point =
+      instructionCount setup.program).bind (openedBy (pointStore setup point))
 
-variable {setup}
+/-- What the public observes, and the value that is opened next. -/
+@[ext] structure Shown where
+  observation : setup.informationGraph.PublicObservation
+  toOpen : Option (Raw L)
 
-open Classical in
-theorem shown_some_eq_iff {early : Prop} {p q : ProtocolState setup.program} :
-    shown setup early (some p) = shown setup early (some q) ↔
-      ProtocolState.remaining setup.program p = ProtocolState.remaining setup.program q ∧
-        ∀ field, setup.informationGraph.fieldPublic field ∨
-          ¬ early ∧ OpensNext setup p field →
-            pointStore setup p field = pointStore setup q field := by
-  simp only [shown, Option.map_some, Option.some.injEq, Shown.mk.injEq]
-  refine and_congr_right fun position => ?_
-  have opens : ∀ field, OpensNext setup p field ↔ OpensNext setup q field := fun field => by
-    simp only [OpensNext, position]
-  constructor
-  · intro same field condition
-    have here := congrFun same field
-    simp only [← opens, condition, ite_true] at here
-    exact here
-  · intro same
-    funext field
-    simp only [← opens]
-    split
-    · exact same field ‹_›
-    · rfl
+/-- **What the program shows.** -/
+def shown (state : setup.ProtocolState) : Option (Shown setup) :=
+  state.map fun point => ⟨pointObservation setup point, toOpen setup point⟩
 
-theorem shown_eq_none {early : Prop} {state : setup.ProtocolState}
-    (same : shown setup early state = shown setup early none) : state = none :=
+end Definitions
+
+variable {setup : Setup (Player := Player) (L := L)}
+
+theorem shown_eq_none {state : setup.ProtocolState} (same : shown setup state = none) :
+    state = none :=
   Option.map_eq_none_iff.mp same
 
-/-- Leaving out the value to be opened keeps agreement. -/
-theorem shown_mono {early late : Prop} (later : early → late)
-    {first second : setup.ProtocolState}
-    (same : shown setup early first = shown setup early second) :
-    shown setup late first = shown setup late second := by
-  cases first with
-  | none => rw [shown_eq_none same.symm]
-  | some p =>
-      cases second with
-      | none => cases shown_eq_none same
-      | some q =>
-          obtain ⟨position, values⟩ := shown_some_eq_iff.mp same
-          exact shown_some_eq_iff.mpr ⟨position, fun field condition =>
-            values field (condition.imp id fun opening => ⟨mt later opening.1, opening.2⟩)⟩
+open Classical in
+/-- The value that is opened next, by the event that is next. -/
+theorem toOpen_eq {point : ProtocolState setup.program} {event : setup.informationGraph.EventId}
+    (place : event.val + ProtocolState.remaining setup.program point =
+      instructionCount setup.program) :
+    toOpen setup point = openedBy (pointStore setup point) event := by
+  have found : (List.finRange setup.informationGraph.order.eventCount).find? (fun event =>
+      event.val + ProtocolState.remaining setup.program point =
+        instructionCount setup.program) = some event := by
+    cases first : (List.finRange setup.informationGraph.order.eventCount).find? (fun event =>
+        event.val + ProtocolState.remaining setup.program point =
+          instructionCount setup.program) with
+    | none =>
+        exact (List.find?_eq_none.mp first event (List.mem_finRange event)
+          (decide_eq_true place)).elim
+    | some other =>
+        have place' := of_decide_eq_true (List.find?_some
+          (p := fun event : setup.informationGraph.EventId =>
+            decide (event.val + ProtocolState.remaining setup.program point =
+              instructionCount setup.program)) first)
+        exact congrArg some (Fin.ext (by omega))
+  rw [toOpen, found, Option.bind_some]
+
+theorem openedBy_congr {left right : EventGraph.Store setup.informationGraph.layout}
+    {event : setup.informationGraph.EventId}
+    (same : ∀ field, (setup.informationGraph.nodes event).resolutionField? = some field →
+      left field = right field) : openedBy left event = openedBy right event := by
+  unfold openedBy
+  cases node : nodeView setup.informationGraph event with
+  | bind | sample => rfl
+  | resolve owner payload binding checks outputEq codeEq =>
+      simp only
+      rw [binding.get?_congr left right (same _ ?_)]
+      rw [← EventGraph.EventCode.resolutionField?_cast outputEq, codeEq]
+      rfl
+
+theorem openedBy_resolve {store : EventGraph.Store setup.informationGraph.layout}
+    {event : setup.informationGraph.EventId} {owner : Player} {payload : L.Ty}
+    {binding : EventGraph.FieldRef setup.informationGraph.layout (.binding owner payload)}
+    {checks : List (EventGraph.GuardCheck setup.informationGraph.layout payload)}
+    {outputEq : setup.informationGraph.outputLayout event = .publication payload}
+    {codeEq : cast (congrArg (EventGraph.EventCode setup.informationGraph.layout) outputEq)
+      (setup.informationGraph.nodes event) = .resolve owner payload binding checks}
+    (node : nodeView setup.informationGraph event =
+      .resolve owner payload binding checks outputEq codeEq) {value : L.Val payload}
+    (stored : binding.get? store = some (.success value)) :
+    openedBy store event = some ⟨payload, value⟩ := by
+  unfold openedBy
+  simp only [node, stored]
+  rfl
+
+/-- A player sees the commitment that it opens. -/
+theorem visible_of_opens {event : setup.informationGraph.EventId} {who : Player}
+    (owned : setup.informationGraph.actor? event = some who)
+    {field : setup.informationGraph.Field}
+    (opens : (setup.informationGraph.nodes event).resolutionField? = some field) :
+    setup.informationGraph.fieldVisibleTo who field := by
+  cases node : nodeView setup.informationGraph event with
+  | sample payload law outputEq codeEq | bind owner payload outputEq codeEq =>
+      rw [← EventGraph.EventCode.resolutionField?_cast outputEq, codeEq] at opens
+      cases opens
+  | resolve owner payload binding checks outputEq codeEq =>
+      rw [← EventGraph.EventCode.resolutionField?_cast outputEq, codeEq] at opens
+      obtain rfl := Option.some.inj opens
+      obtain rfl : owner = who :=
+        Option.some.inj ((nodeView_resolve_actor outputEq codeEq).symm.trans owned)
+      unfold EventGraph.fieldVisibleTo
+      rw [binding.layout_eq]
+      rfl
+
+/-- The completed events tell the position. -/
+theorem remaining_eq_of_order {p q : ProtocolState setup.program}
+    (same : (pointObservation setup p).completionOrder =
+      (pointObservation setup q).completionOrder) :
+    ProtocolState.remaining setup.program p = ProtocolState.remaining setup.program q := by
+  have count : setup.informationGraph.order.eventCount = instructionCount setup.program :=
+    eventCount_eq_instructionCount setup.program
+  have member (event : setup.informationGraph.EventId) :
+      event.val + ProtocolState.remaining setup.program p < instructionCount setup.program ↔
+        event.val + ProtocolState.remaining setup.program q < instructionCount setup.program := by
+    have inside := congrArg (event ∈ ·) same
+    simpa [pointObservation] using inside
+  have boundP := ProtocolState.remaining_le setup.program p
+  have boundQ := ProtocolState.remaining_le setup.program q
+  rcases lt_trichotomy (ProtocolState.remaining setup.program p)
+    (ProtocolState.remaining setup.program q) with less | same | more
+  · have := member ⟨instructionCount setup.program - ProtocolState.remaining setup.program q,
+      by omega⟩
+    dsimp only at this
+    omega
+  · exact same
+  · have := member ⟨instructionCount setup.program - ProtocolState.remaining setup.program p,
+      by omega⟩
+    dsimp only at this
+    omega
 
 /-- What an event opens is published as the value of the event. -/
 theorem opened_public {event : setup.informationGraph.EventId}
@@ -314,8 +388,42 @@ theorem opened_agree {p p' q q' : ProtocolState setup.program}
     rw [publishes]
     exact value.symm.trans (opened.trans value')
 
-/-- What two steps into intended points show determines what was shown before. -/
-theorem shown_step {early : Prop} {p p' q q' : ProtocolState setup.program}
+/-- A step executes the next instruction. -/
+theorem mem_order_step {p q : ProtocolState setup.program}
+    {joint : Player → Option (OwnAction Player L)}
+    (running : ¬ ProtocolState.terminal setup.program p)
+    (reached : q ∈ (ProtocolState.step setup.program p joint).support)
+    {view : PublicView setup.informationGraph}
+    (order : view.observation.completionOrder = (pointObservation setup p).completionOrder)
+    {event : setup.informationGraph.EventId}
+    (old : event ∈ view.observation.completionOrder ∨ view.EventReady event) :
+    event ∈ (pointObservation setup q).completionOrder := by
+  have before := ProtocolState.remaining_step setup.program p q joint running reached
+  have count : setup.informationGraph.order.eventCount = instructionCount setup.program :=
+    eventCount_eq_instructionCount setup.program
+  have member (point : ProtocolState setup.program) (event : setup.informationGraph.EventId) :
+      event ∈ (pointObservation setup point).completionOrder ↔
+        event.val + ProtocolState.remaining setup.program point <
+          instructionCount setup.program := by
+    simp [pointObservation]
+  rw [member]
+  rcases old with done | ⟨_, earlier⟩
+  · rw [order, member] at done
+    omega
+  · by_contra late
+    have bound := event.isLt
+    have most := ProtocolState.remaining_le setup.program p
+    let next : setup.informationGraph.EventId := ⟨event.val - 1, by omega⟩
+    have inside := earlier next ((EventOrder.sequential.mem_predecessors _ _).mpr (by
+      change event.val - 1 < event.val
+      omega))
+    rw [order, member] at inside
+    change event.val - 1 + _ < _ at inside
+    omega
+
+/-- What the public observes after two steps into intended points determines what was shown
+before. -/
+theorem shown_step {p p' q q' : ProtocolState setup.program}
     {joint joint' : Player → Option (OwnAction Player L)}
     (running : ¬ ProtocolState.terminal setup.program p)
     (running' : ¬ ProtocolState.terminal setup.program p')
@@ -323,99 +431,64 @@ theorem shown_step {early : Prop} {p p' q q' : ProtocolState setup.program}
     (reached' : q' ∈ (ProtocolState.step setup.program p' joint').support)
     (intended : ProtocolState.Intended setup.program q)
     (intended' : ProtocolState.Intended setup.program q')
-    (same : shown setup early (some q) = shown setup early (some q')) :
-    shown setup False (some p) = shown setup False (some p') := by
+    (same : pointObservation setup q = pointObservation setup q') :
+    shown setup (some p) = shown setup (some p') := by
   classical
-  obtain ⟨position, values⟩ := shown_some_eq_iff.mp same
   have before := ProtocolState.remaining_step setup.program p q joint running reached
   have before' := ProtocolState.remaining_step setup.program p' q' joint' running' reached'
   have positions : ProtocolState.remaining setup.program p =
-      ProtocolState.remaining setup.program p' := by omega
-  refine shown_some_eq_iff.mpr ⟨positions, fun field condition => ?_⟩
-  have stored := pointStore_isSome_congr positions field
-  by_cases here : (pointStore setup p field).isSome
-  · rw [← pointStore_step reached here, ← pointStore_step reached' (stored ▸ here)]
-    rcases condition with isPublic | ⟨_, event, place, opens⟩
-    · exact values field (Or.inl isPublic)
-    · exact (opened_agree reached reached' intended intended' place (positions ▸ place) opens).mp
-        (values (.inr event) (Or.inl (opened_public opens)))
-  · rw [Bool.not_eq_true, Option.isSome_eq_false_iff, Option.isNone_iff_eq_none] at here
-    rw [here] at stored ⊢
-    exact (Option.not_isSome_iff_eq_none.mp (by rw [← stored]; simp)).symm
-
-/-- A player's event that writes a public value opens a commitment. -/
-theorem opens_of_public {event : setup.informationGraph.EventId}
-    (owned : setup.informationGraph.actor? event ≠ none)
-    (isPublic : setup.informationGraph.fieldPublic (.inr event)) :
-    ∃ field, (setup.informationGraph.nodes event).resolutionField? = some field ∧
-      field ∈ (setup.informationGraph.nodes event).readFields := by
-  have general : ∀ {output : EventGraph.EventField Player L}
-      (code : EventGraph.EventCode setup.informationGraph.layout output),
-      code.actor ≠ none → output.IsPublic → ∃ field, code.resolutionField? = some field := by
-    intro output code acts shows
-    cases code with
-    | sample => exact (acts rfl).elim
-    | bind => exact shows.elim
-    | resolve => exact ⟨_, rfl⟩
-  obtain ⟨field, opens⟩ := general (setup.informationGraph.nodes event) owned isPublic
-  exact ⟨field, opens, EventGraph.EventCode.resolutionField?_mem_readFields _ _ opens⟩
-
-/-- **What is shown before a player acts determines what the public sees after it.** -/
-theorem shown_next {p p' q q' : ProtocolState setup.program}
-    {joint joint' : Player → Option (OwnAction Player L)}
-    (running : ¬ ProtocolState.terminal setup.program p)
-    (running' : ¬ ProtocolState.terminal setup.program p')
-    (reached : q ∈ (ProtocolState.step setup.program p joint).support)
-    (reached' : q' ∈ (ProtocolState.step setup.program p' joint').support)
-    (intended : ProtocolState.Intended setup.program q)
-    (intended' : ProtocolState.Intended setup.program q')
-    {event : setup.informationGraph.EventId}
-    (place : event.val + ProtocolState.remaining setup.program p = instructionCount setup.program)
-    (owned : setup.informationGraph.actor? event ≠ none)
-    (same : shown setup False (some p) = shown setup False (some p')) :
-    shown setup True (some q) = shown setup True (some q') := by
-  classical
-  obtain ⟨position, values⟩ := shown_some_eq_iff.mp same
-  have before := ProtocolState.remaining_step setup.program p q joint running reached
-  have before' := ProtocolState.remaining_step setup.program p' q' joint' running' reached'
-  have positions : ProtocolState.remaining setup.program q =
-      ProtocolState.remaining setup.program q' := by omega
-  have kept : ∀ field, setup.informationGraph.fieldPublic field ∨
-      ¬ False ∧ OpensNext setup p field → (pointStore setup p field).isSome →
-        pointStore setup q field = pointStore setup q' field := fun field condition here => by
-    rw [pointStore_step reached here,
-      pointStore_step reached' (pointStore_isSome_congr position field ▸ here)]
-    exact values field condition
-  refine shown_some_eq_iff.mpr ⟨positions, fun field condition => ?_⟩
-  have isPublic := condition.resolve_right fun opening => opening.1 trivial
-  by_cases here : (pointStore setup p field).isSome
-  · exact kept field (Or.inl isPublic) here
-  by_cases later : (pointStore setup q field).isSome
-  · rw [pointStore_isSome_iff] at here later
-    push Not at here
-    obtain ⟨other, rfl, unexecuted⟩ := here
-    obtain rfl : other = event := Fin.ext (by have := later other rfl; omega)
-    obtain ⟨opened, opens, read⟩ := opens_of_public owned isPublic
-    refine (opened_agree reached reached' intended intended' place (position ▸ place) opens).mpr
-      (kept opened (Or.inr ⟨id, other, place, opens⟩) ((pointStore_isSome_iff _ _).mpr ?_))
-    rintro producer rfl
-    have earlier := (EventOrder.sequential.mem_predecessors _ _).mp
-      (setup.informationGraph.reads_available other (.inr producer) read)
+      ProtocolState.remaining setup.program p' := by
+    have := remaining_eq_of_order (congrArg EventPublicObservation.completionOrder same)
     omega
-  · have absent := pointStore_isSome_congr positions field ▸ later
-    rw [Option.not_isSome_iff_eq_none.mp later, Option.not_isSome_iff_eq_none.mp absent]
+  have agree {field : setup.informationGraph.Field}
+      (later : pointStore setup q field = pointStore setup q' field) :
+      pointStore setup p field = pointStore setup p' field := by
+    have stored := pointStore_isSome_congr positions field
+    by_cases here : (pointStore setup p field).isSome
+    · rw [← pointStore_step reached here, ← pointStore_step reached' (stored ▸ here), later]
+    · rw [Bool.not_eq_true, Option.isSome_eq_false_iff, Option.isNone_iff_eq_none] at here
+      rw [here] at stored ⊢
+      exact (Option.not_isSome_iff_eq_none.mp (by rw [← stored]; simp)).symm
+  have shows {field : setup.informationGraph.Field}
+      (isPublic : setup.informationGraph.fieldPublic field) :
+      pointStore setup q field = pointStore setup q' field := by
+    have here := congrFun (congrArg EventPublicObservation.store same) field
+    exact (ite_eq_left isPublic).symm.trans (here.trans (ite_eq_left isPublic))
+  refine congrArg some (Shown.ext (EventPublicObservation.ext ?_ ?_ ?_) ?_)
+  · simp only [pointObservation, positions]
+  · funext field
+    simp only [pointObservation, EventGraph.publicStore]
+    split
+    · exact agree (shows ‹_›)
+    · rfl
+  · obtain ⟨_, step⟩ := ProtocolState.defaults_step setup.program running reached
+    obtain ⟨_, step'⟩ := ProtocolState.defaults_step setup.program running' reached'
+    have defaults := congrArg (fun view => view.defaults.back) same
+    simp only [pointObservation, step, step', DefaultHistory.back_record] at defaults
+    exact defaults
+  · have count : setup.informationGraph.order.eventCount = instructionCount setup.program :=
+      eventCount_eq_instructionCount setup.program
+    have bound := ProtocolState.remaining_le setup.program p
+    let event : setup.informationGraph.EventId :=
+      ⟨instructionCount setup.program - ProtocolState.remaining setup.program p, by omega⟩
+    have place : event.val + ProtocolState.remaining setup.program p =
+        instructionCount setup.program := Nat.sub_add_cancel bound
+    change toOpen setup p = toOpen setup p'
+    rw [toOpen_eq place, toOpen_eq (positions ▸ place)]
+    exact openedBy_congr fun field opens => agree ((opened_agree reached reached' intended
+      intended' place (positions ▸ place) opens).mp (shows (opened_public opens)))
 
 /-- A history of the intended game is empty exactly before the initial draw. -/
 theorem eq_initHistory_of_state {y : setup.intendedProtocol.History} (before : y.state = none) :
     y = setup.intendedProtocol.initHistory :=
   setup.intended_state_injective before
 
-/-- **What a history shows determines what its predecessor showed.** -/
-theorem shown_prior (wellFormed : setup.WellFormed) {early : Prop}
+/-- **What the public observes at a history determines what its predecessor showed.** -/
+theorem shown_prior (wellFormed : setup.WellFormed)
     {y y' : setup.intendedProtocol.History} (moved : y ≠ setup.intendedProtocol.initHistory)
-    (same : shown setup early y.state = shown setup early y'.state) :
+    (same : shown setup y.state = shown setup y'.state) :
     y' ≠ setup.intendedProtocol.initHistory ∧
-      shown setup False y.prior.state = shown setup False y'.prior.state := by
+      shown setup y.prior.state = shown setup y'.prior.state := by
   have moved' : y' ≠ setup.intendedProtocol.initHistory := by
     rintro rfl
     exact moved (eq_initHistory_of_state (shown_eq_none same))
@@ -428,8 +501,8 @@ theorem shown_prior (wellFormed : setup.WellFormed) {early : Prop}
   cases trace' with
   | start => exact (moved' rfl).elim
   | @extend before' _ prior' joint' legal' reached' =>
-  change shown setup early state = shown setup early state' at same
-  change shown setup False before = shown setup False before'
+  change shown setup state = shown setup state' at same
+  change shown setup before = shown setup before'
   have consumed := setup.protocol_remaining_step before state joint legal.1 reached
   have consumed' := setup.protocol_remaining_step before' state' joint' legal'.1 reached'
   have positions : setup.protocolRemaining state = setup.protocolRemaining state' := by
@@ -438,7 +511,8 @@ theorem shown_prior (wellFormed : setup.WellFormed) {early : Prop}
     | some q =>
         cases state' with
         | none => cases shown_eq_none same
-        | some q' => exact (shown_some_eq_iff.mp same).1
+        | some q' => exact remaining_eq_of_order (congrArg
+            (fun shown : Shown setup => shown.observation.completionOrder) (Option.some.inj same))
   cases before with
   | none =>
       cases before' with
@@ -459,38 +533,27 @@ theorem shown_prior (wellFormed : setup.WellFormed) {early : Prop}
           exact shown_step legal.1 legal'.1 inner inner'
             (setup.intended_of_history wellFormed (prior.extend joint legal reached) q rfl)
             (setup.intended_of_history wellFormed (prior'.extend joint' legal' reached') q' rfl)
-            same
+            (congrArg Shown.observation (Option.some.inj same))
 
-/-- What the public sees after a player's step, from what was shown before it. -/
-theorem shown_after (wellFormed : setup.WellFormed) {y y' : setup.intendedProtocol.History}
-    (moved : y ≠ setup.intendedProtocol.initHistory)
-    (moved' : y' ≠ setup.intendedProtocol.initHistory) {point : ProtocolState setup.program}
-    (before : y.prior.state = some point) {event : setup.informationGraph.EventId}
-    (place : event.val + ProtocolState.remaining setup.program point =
-      instructionCount setup.program)
-    (owned : setup.informationGraph.actor? event ≠ none)
-    (same : shown setup False y.prior.state = shown setup False y'.prior.state) :
-    shown setup True y.state = shown setup True y'.state := by
+/-- **A step of the program executes the open event**: what was executed or open before is
+executed after it. -/
+theorem mem_order_next {y : setup.intendedProtocol.History}
+    (moved : y ≠ setup.intendedProtocol.initHistory) {point : ProtocolState setup.program}
+    (before : y.prior.state = some point) {after : Shown setup}
+    (shows : shown setup y.state = some after) {view : PublicView setup.informationGraph}
+    (order : view.observation.completionOrder = (pointObservation setup point).completionOrder)
+    {event : setup.informationGraph.EventId}
+    (old : event ∈ view.observation.completionOrder ∨ view.EventReady event) :
+    event ∈ after.observation.completionOrder := by
   obtain ⟨state, trace⟩ := y
-  obtain ⟨state', trace'⟩ := y'
   cases trace with
   | start => exact (moved rfl).elim
   | @extend source _ prior joint legal reached =>
-  cases trace' with
-  | start => exact (moved' rfl).elim
-  | @extend source' _ prior' joint' legal' reached' =>
   change source = some point at before
-  change shown setup False source = shown setup False source' at same
   subst before
-  cases source' with
-  | none => cases shown_eq_none same
-  | some p' =>
-      obtain ⟨q, inner, rfl⟩ := PMF.support_map .. ▸ reached
-      obtain ⟨q', inner', rfl⟩ := PMF.support_map .. ▸ reached'
-      exact shown_next legal.1 legal'.1 inner inner'
-        (setup.intended_of_history wellFormed (prior.extend joint legal reached) q rfl)
-        (setup.intended_of_history wellFormed (prior'.extend joint' legal' reached') q' rfl)
-        place owned same
+  obtain ⟨next, inner, rfl⟩ := PMF.support_map .. ▸ reached
+  obtain rfl := Option.some.inj shows
+  exact mem_order_step legal.1 inner order old
 
 /-- The open event is the next instruction. -/
 theorem position_of_ready {config : setup.informationGraph.Config}
@@ -500,26 +563,60 @@ theorem position_of_ready {config : setup.informationGraph.Config}
   (Nat.add_comm _ _).trans (decodeSourcePrefix?_remaining _ _ _ _ _ _ _ _ _ _
     (decodedPoint_decode ready decoded))
 
-/-- The commitment that the open event resolves is the one that is opened next. -/
-theorem opensNext_of_ready {config : setup.informationGraph.Config}
+open Classical in
+/-- The value that is opened next can be read from the contract. -/
+theorem toOpen_of_ready {config : setup.informationGraph.Config}
     {event : setup.informationGraph.EventId} (ready : config.cut.Ready event)
-    {point : ProtocolState setup.program} (decoded : decodedPoint setup config = some point)
-    {field : setup.informationGraph.Field}
-    (resolves : (setup.informationGraph.nodes event).resolutionField? = some field) :
-    OpensNext setup point field := ⟨event, position_of_ready ready decoded, resolves⟩
+    {point : ProtocolState setup.program} (decoded : decodedPoint setup config = some point) :
+    toOpen setup point = openedBy config.store event :=
+  (toOpen_eq (position_of_ready ready decoded)).trans
+    (openedBy_congr fun field _ => (decodedPoint_store decoded field).symm)
+
+/-- **What the contract shows the public** is what the program point shows. -/
+theorem publicObserve_eq_of_decoded {inputs : setup.informationGraph.Inputs}
+    {config : setup.informationGraph.Config} (reachable : config.Reachable inputs)
+    {point : ProtocolState setup.program} (decoded : decodedPoint setup config = some point) :
+    setup.informationGraph.publicObserve config = pointObservation setup point := by
+  classical
+  refine EventPublicObservation.ext ?_ ?_ (decodedPoint_defaults decoded).symm
+  · refine (EventGraph.rankSort_history_of_reachable (fun prior event earlier =>
+      (EventOrder.sequential.mem_predecessors prior event).mpr earlier) reachable).symm.trans ?_
+    refine List.filter_congr fun event _ => decide_eq_decide.mpr ?_
+    rw [config.history_exact, ← config.output_available event]
+    change (config.store (.inr event)).isSome ↔ _
+    rw [decodedPoint_store decoded, pointStore_isSome_iff]
+    exact ⟨fun all => all event rfl, fun executed other same => by cases same; exact executed⟩
+  · funext field
+    simp only [EventGraph.publicObserve, pointObservation, EventGraph.publicStore,
+      decodedPoint_store decoded]
 
 /-- **The player who opens next knows what is shown.** -/
 theorem shown_eq_of_observe {who : Player} {p q : ProtocolState setup.program}
-    (own : ∀ field, OpensNext setup p field → setup.informationGraph.fieldVisibleTo who field)
+    {event : setup.informationGraph.EventId}
+    (place : event.val + ProtocolState.remaining setup.program p = instructionCount setup.program)
+    (owned : setup.informationGraph.actor? event = some who)
     (same : ProtocolState.observe who setup.program p =
       ProtocolState.observe who setup.program q) :
-    shown setup False (some p) = shown setup False (some q) := by
+    shown setup (some p) = shown setup (some q) := by
   classical
-  refine shown_some_eq_iff.mpr ⟨ProtocolState.remaining_eq_of_observe who _ same,
-    fun field condition => ?_⟩
-  have visible : (cellField (fieldCell setup field).2).VisibleTo who := by
+  have positions := ProtocolState.remaining_eq_of_observe who _ same
+  have agree {field : setup.informationGraph.Field}
+      (visible : setup.informationGraph.fieldVisibleTo who field) :
+      pointStore setup p field = pointStore setup q field := by
+    refine pointStore_eq_of_cell?_eq (visibleCellsAgree_of_observe same _ ?_)
     rw [← layout_fieldCell]
-    exact condition.elim (EventGraph.fieldVisibleTo_of_fieldPublic who) fun opens => own _ opens.2
-  exact pointStore_eq_of_cell?_eq (visibleCellsAgree_of_observe same _ visible)
+    exact visible
+  refine congrArg some (Shown.ext (EventPublicObservation.ext ?_ ?_ ?_) ?_)
+  · simp only [pointObservation, positions]
+  · funext field
+    simp only [pointObservation, EventGraph.publicStore]
+    split
+    · exact agree (EventGraph.fieldVisibleTo_of_fieldPublic who ‹_›)
+    · rfl
+  · exact (ProtocolState.defaults_observe who _ p).symm.trans ((congrArg _ same).trans
+      (ProtocolState.defaults_observe who _ q))
+  · change toOpen setup p = toOpen setup q
+    rw [toOpen_eq place, toOpen_eq (positions ▸ place)]
+    exact openedBy_congr fun field opens => agree (visible_of_opens owned opens)
 
 end Vegas

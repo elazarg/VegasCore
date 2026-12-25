@@ -79,14 +79,14 @@ theorem Stands.silent (stands : Stands setup timeouts leaks bounds horizon sched
     point y) {action : (application setup timeouts leaks).Action}
     (silent : action.transmission = none) :
     stand setup timeouts leaks (some (answered setup timeouts leaks control who action)) =
-      some (y, .of (some ((serviceRecord setup timeouts leaks control).respond who none))
-        y.state) := by
+      some (y, ⟨some ((serviceRecord setup timeouts leaks control).respond who none),
+        toOpen setup point⟩) := by
   obtain ⟨transmission⟩ := action
   change transmission = none at silent
   subst silent
   have moved := stand_undisturbed (before := control)
     (after := answered setup timeouts leaks control who ⟨none⟩) ⟨rfl, rfl, rfl⟩
-  rw [stands.replay, Option.bind_some, stands.sent, Option.map_some,
+  rw [stands.replay, Option.bind_some, stands.sent, Option.map_some, stands.record,
     serviceRecord_respond] at moved
   exact moved
 
@@ -210,15 +210,22 @@ theorem submitted {submission : (application setup timeouts leaks).Submission}
         (some (answered setup timeouts leaks control who ⟨some submission⟩)) =
       (ahead? setup x (callContent setup (answered setup timeouts leaks control who
         ⟨some submission⟩).execution.application submission.call.packet)).map fun z =>
-          (z, .of (some ((serviceRecord setup timeouts leaks control).respond who
-            (emitted control.execution who ⟨some submission⟩))) z.state) := by
+          (z, ⟨some ((serviceRecord setup timeouts leaks control).respond who
+            (emitted control.execution who ⟨some submission⟩)), toOpen setup point⟩) := by
+  have decoded : nativeDecodedState setup timeouts leaks (some (answered setup timeouts leaks
+      control who ⟨some submission⟩)) = some point :=
+    (congrArg (decodedPoint setup) ((reactive_respond_application timeouts) leaks
+      control.execution who ⟨some submission⟩).1).trans turn.decoded
+  have record : deliveryRecord setup timeouts leaks (some (answered setup timeouts leaks control
+      who ⟨some submission⟩)) = ⟨some ((serviceRecord setup timeouts leaks control).respond who
+        (emitted control.execution who ⟨some submission⟩)), toOpen setup point⟩ :=
+    DeliveryRecord.ext (congrArg some (serviceRecord_respond ..))
+      (congrArg (Option.bind · (toOpen setup)) decoded)
   have played : intendedHistory? setup timeouts leaks
-      (some (answered setup timeouts leaks control who ⟨some submission⟩)) = some x := by
-    refine Eq.trans ?_ turn.replay
-    exact congrArg (fun config => setup.intendedProtocol.historyAt? (decodedPoint setup config))
-      ((reactive_respond_application timeouts) leaks control.execution who ⟨some submission⟩).1
+      (some (answered setup timeouts leaks control who ⟨some submission⟩)) = some x :=
+    intendedHistory?_eq_some.mpr (turn.state.trans decoded.symm)
   simp only [stand, played, Option.bind_some, withSent, sentChoice?,
-    turn.openPacket_submitted named, Option.map_some, Option.elim_some, serviceRecord_respond]
+    turn.openPacket_submitted named, Option.map_some, Option.elim_some, record]
   rfl
 
 end AtTurn

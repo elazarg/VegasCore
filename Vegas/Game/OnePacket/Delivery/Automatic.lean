@@ -47,28 +47,27 @@ theorem stand_start {initial : State L setup.context}
         ReactiveApplication.Execution.initial (application setup timeouts leaks)
           (EventGraphRuntime.State.initial (graph := setup.informationGraph)
             (setup.eventInputs initial))⟩) =
-      some (y, .of (some (ServiceRecord.start horizon (shown setup True y.state))) y.state) := by
+      some (y, reaching (ServiceRecord.start horizon) y) := by
   have view : (EventGraphRuntime.State.initial (graph := setup.informationGraph)
       (setup.eventInputs initial)).publicView =
-        PublicView.start (shownStore (shown setup True y.state)) := by
-    rw [State.initial_publicView, reached]
-    exact PublicView.start_congr (publicStore_shown drawn).symm
-  have record : serviceRecord setup timeouts leaks ⟨horizon, none,
-      ReactiveApplication.Execution.initial (application setup timeouts leaks)
-        (EventGraphRuntime.State.initial (graph := setup.informationGraph)
-          (setup.eventInputs initial))⟩ =
-      ServiceRecord.start horizon (shown setup True y.state) :=
-    congrArg (fun view => (⟨horizon, none, [], ⟨⟨[], [], [], fun _ => 0⟩, view, []⟩, fun _ => [],
-      fun _ => []⟩ : ServiceRecord setup timeouts leaks)) view
-  refine (stand_of_played (intendedHistory?_eq_some.mpr
-    (by exact reached.trans drawn.symm))).trans ?_
-  exact congrArg (fun r => some (y, DeliveryRecord.of (some r) y.state)) record
+        .justOpened (pointObservation setup point) State.initialAccepted 0 := by
+    refine (State.publicView_justOpened (graph := setup.informationGraph)
+      (state := EventGraphRuntime.State.initial (setup.eventInputs initial)) rfl
+      fun _ _ => rfl).trans ?_
+    exact congrArg (PublicView.justOpened · State.initialAccepted 0)
+      (publicObserve_eq_of_decoded .initial drawn)
+  rw [stand_of_played (intendedHistory?_eq_some.mpr (by exact reached.trans drawn.symm)),
+    reaching_of_state reached]
+  refine congrArg (fun r => some (y, r)) (DeliveryRecord.ext (congrArg some ?_)
+    (congrArg (Option.bind · (toOpen setup)) drawn))
+  exact congrArg (fun view => (⟨horizon, none, [], ⟨⟨[], [], [], fun _ => 0⟩, view, []⟩,
+    fun _ => [], fun _ => []⟩ : ServiceRecord setup timeouts leaks)) view
 
 /-- **The initial draw.** Both games draw the private inputs, with the same law. -/
 theorem follow_start (before : h.state = none) :
     (h.follow (E).noop).map (D).place =
       (setup.intendedProtocol.initHistory.follow setup.intendedProtocol.noop).map fun y =>
-        some (y, .of (some (ServiceRecord.start horizon (shown setup True y.state))) y.state) := by
+        some (y, reaching (ServiceRecord.start horizon) y) := by
   let first := setup.intendedProtocol.initHistory
   have legal : (E).Legal h.state (E).noop := (E).noop_isLegal
     (fun over => by rw [before] at over; exact over)
@@ -85,8 +84,7 @@ theorem follow_start (before : h.state = none) :
     exact PMF.map_comp _ _ _
   rw [h.follow_map_eq legal _ (stand setup timeouts leaks) fun _ _ => rfl,
     step, first.follow_map_eq drawing _ (fun target => (setup.intendedProtocol.historyAt?
-      target).map fun y => (y, .of (some (ServiceRecord.start horizon (shown setup True y.state)))
-        y.state)) fun target reached => by
+      target).map fun y => (y, reaching (ServiceRecord.start horizon) y)) fun target reached => by
           rw [historyAt?_extend setup.intended_state_injective first drawing reached]
           rfl]
   have draw : setup.intendedProtocol.step first.state ⟨_, drawing⟩ = setup.initialDistribution.map
@@ -109,8 +107,8 @@ include stands
 
 /-- A player who is activated and has no turn can only keep silent. -/
 theorem silent_of_idle (acting : control.actor = some who)
-    (idle : (DeliveryRecord.of (some (serviceRecord setup timeouts leaks control)) y.state).turn =
-      none) {action : (application setup timeouts leaks).Action}
+    (idle : (deliveryRecord setup timeouts leaks (some control)).turn = none)
+    {action : (application setup timeouts leaks).Action}
     (member : action ∈ bounds.onePacketActions timeouts leaks who Past View) :
     action = ⟨none⟩ := by
   obtain ⟨_ | submission⟩ := action
@@ -121,11 +119,11 @@ theorem silent_of_idle (acting : control.actor = some who)
 
 /-- **An activation without a turn** only adds an entry to the record. -/
 theorem idle_law (acting : control.actor = some who)
-    (idle : (DeliveryRecord.of (some (serviceRecord setup timeouts leaks control)) y.state).turn =
-      none) (profile : (i : Player) → (N).BehavioralPolicy i) :
+    (idle : (deliveryRecord setup timeouts leaks (some control)).turn = none)
+    (profile : (i : Player) → (N).BehavioralPolicy i) :
     ((N).runBehavioralFrom profile 1 h).map (D).place =
-      PMF.pure (some (y, .of (some ((serviceRecord setup timeouts leaks control).respond who none))
-        y.state)) := by
+      PMF.pure (some (y, ⟨some ((serviceRecord setup timeouts leaks control).respond who none),
+        toOpen setup point⟩)) := by
   rw [(N).runBehavioralFrom_one_of_active profile (stands.running acting) (stands.alone acting),
     PMF.map_bind]
   refine (bind_congr_on_support _ fun choice _ => ?_).trans (PMF.bind_const _ _)
@@ -142,8 +140,7 @@ theorem scheduled_law (wellFormed : setup.WellFormed) {remaining : Nat}
     (h.follow (E).noop).map (D).place =
       ((scheduler (serviceRecord setup timeouts leaks control).rounds
         (serviceRecord setup timeouts leaks control).outside).bind
-          ((serviceRecord setup timeouts leaks control).passage (shown setup
-            (serviceRecord setup timeouts leaks control).Sent y.state))).bind
+          ((serviceRecord setup timeouts leaks control).passage (toOpen setup point))).bind
               fun p => p.arrive y (y.follow setup.intendedProtocol.noop) := by
   subst now
   have legal : (E).Legal h.state (E).noop := (E).noop_isLegal

@@ -49,7 +49,7 @@ theorem SourceProgram.Setup.intendedProtocol_alone {state : setup.intendedProtoc
         ((ProtocolState.actor_observe setup.program point i j).trans second))
 
 theorem delivery_start : (D).place (E).initHistory =
-    some (setup.intendedProtocol.initHistory, .of none none) := stand_none
+    some (setup.intendedProtocol.initHistory, ⟨none, none⟩) := stand_none
 
 theorem delivery_over (wellFormed : setup.WellFormed) (placed : (D).place h = some (x, d))
     (placed' : (D).place h' = some (y, d)) (over : (E).terminal h.state) :
@@ -76,7 +76,7 @@ theorem delivery_ending (wellFormed : setup.WellFormed)
     (completes : CompletesPlay timeouts leaks (initialDistribution setup) horizon scheduler)
     (placed : (D).place h = some (x, d)) (over : (E).terminal h.state) :
     ∃ control point, Stands setup timeouts leaks bounds horizon scheduler h control x point x ∧
-      d = .of (some (serviceRecord setup timeouts leaks control)) x.state ∧
+      d = deliveryRecord setup timeouts leaks (some control) ∧
         control.execution.application.config.cut.Terminal := by
   rcases place_cases wellFormed placed with ⟨before, _, rfl⟩ |
     ⟨control, before, point, stands, rfl⟩
@@ -89,11 +89,7 @@ theorem delivery_ending (wellFormed : setup.WellFormed)
       openPacket_eq_none.mpr fun message _ event _ opened =>
         ((control.execution.application.publicView_eventReady event).mp opened).1
           (done ▸ Finset.mem_univ event)
-    obtain rfl : before = x := by
-      have sent := stands.sent
-      simp only [withSent, sentChoice?, unsent, Option.map_none, Option.elim_none,
-        Option.some.injEq] at sent
-      exact sent
+    obtain rfl := Stands.eq_of_unsent stands.sent unsent
     exact ⟨control, point, stands, rfl, done⟩
 
 /-- **When the game is over, so is the program**, and nothing is late. -/
@@ -132,17 +128,17 @@ theorem delivery_passes (wellFormed : setup.WellFormed) (placed : (D).place h = 
   · rw [(N).runBehavioralFrom_one_of_idle profile running fun who active => by
       rw [before] at active
       cases active]
-    have law : (D).passage (.of none none) = PMF.pure (moveTo (ServiceRecord.start horizon)) :=
-      rfl
+    have law : (D).passage ⟨none, none⟩ =
+        PMF.pure (.moves (reaching (ServiceRecord.start horizon))) := rfl
     rw [law, PMF.pure_bind]
     exact follow_start before
   · obtain ⟨remaining, actor, execution⟩ := control
     cases actor with
     | some who =>
-        have law : (D).passage (.of (some (serviceRecord setup timeouts leaks
-            ⟨remaining, some who, execution⟩)) x.state) = PMF.pure (stayAt ((serviceRecord setup
-              timeouts leaks ⟨remaining, some who, execution⟩).respond who none)) := rfl
-        rw [law, PMF.pure_bind]
+        have law : (D).passage (deliveryRecord setup timeouts leaks
+            (some ⟨remaining, some who, execution⟩)) = PMF.pure (stayAt ((serviceRecord setup
+              timeouts leaks ⟨remaining, some who, execution⟩).respond who none) _) := rfl
+        rw [law, PMF.pure_bind, stands.record]
         exact stands.idle_law rfl idle profile
     | none =>
         rw [(N).runBehavioralFrom_one_of_idle profile running fun who active => by
@@ -151,7 +147,7 @@ theorem delivery_passes (wellFormed : setup.WellFormed) (placed : (D).place h = 
         | zero => exact (running (stands.terminal_iff.mpr ⟨rfl, rfl⟩)).elim
         | succ remaining =>
             refine (stands.scheduled_law wellFormed rfl).trans ?_
-            rw [← DeliveryRecord.shown_of]
+            rw [stands.record]
             rfl
 
 /-- **The program moves by itself only where it draws.** -/
@@ -164,17 +160,14 @@ theorem delivery_chance (wellFormed : setup.WellFormed)
   · exact ⟨fun over => over, fun who active => by cases active⟩
   · cases idle.symm.trans turn.turn_eq
   · cases same
-  · rcases stands.passage_cases member with ⟨same, _⟩ | ⟨_, _, _, same⟩ | ⟨event, ready, chance, _⟩
+  · rcases stands.passage_cases member with ⟨same, _⟩ | ⟨_, _, _, same⟩ |
+      ⟨_, _, ⟨_, same⟩ | ⟨_, _, event, ready, chance⟩⟩
+    · cases same
     · cases same
     · cases same
     · have ready := (control.execution.application.publicView_eventReady event).mp ready
       have unsent := stands.openPacket_sample ready chance
-      have stay : before = x := by
-        have sent := stands.sent
-        simp only [withSent, sentChoice?, unsent, Option.map_none, Option.elim_none,
-          Option.some.injEq] at sent
-        exact sent
-      exact stay ▸ stands.isChance ready chance
+      exact Stands.eq_of_unsent stands.sent unsent ▸ stands.isChance ready chance
 
 /-- **At a turn the player moves in both games.** -/
 theorem delivery_acting (wellFormed : setup.WellFormed) (acting : (D).Acting who h x d) :
@@ -208,8 +201,13 @@ theorem not_possible_drops (wellFormed : setup.WellFormed) (covers : bounds.Cove
     {back : setup.intendedProtocol.History → setup.intendedProtocol.History}
     {next : setup.intendedProtocol.History → DeliveryRecord setup timeouts leaks} :
     ¬ (D).Possible x d (.drops back next) := fun possible => by
+  classical
   rcases possible_shape wellFormed covers capacity possible with same | ⟨_, _, _, same⟩ |
-    ⟨_, _, same⟩ | ⟨_, _, _, same⟩ <;> cases same
+    ⟨_, _, same⟩ | ⟨_, _, _, _, same⟩
+  · cases same
+  · cases same
+  · split at same <;> cases same
+  · cases same
 
 open Classical in
 /-- **The delivery forgets nothing about the program**: from a record, a passage brings to a history
@@ -320,8 +318,10 @@ theorem delivery_laws (wellFormed : setup.WellFormed) (covers : bounds.CoversOut
     (timely : AsyncTimely timeouts delay bound) : (D).Laws where
   alone := setup.intendedProtocol_alone
   alone' := fun first second => Option.some.inj (first.symm.trans second)
-  start := ⟨_, delivery_start, rfl, rfl, fun x fits =>
-    eq_initHistory_of_state (Option.map_eq_none_iff.mp fits)⟩
+  start := ⟨_, delivery_start, rfl, rfl, fun x fits => by
+    obtain ⟨reached, shows, here⟩ := fits
+    rw [← (ite_eq_right fun ⟨_, none_, _⟩ => nomatch none_).mp here]
+    exact eq_initHistory_of_state (shown_eq_none shows)⟩
   rests _ := id
   fits := delivery_fits wellFormed
   fits_spot := by rintro _ _ _ rfl; exact id
@@ -376,7 +376,7 @@ theorem delivery_laws (wellFormed : setup.WellFormed) (covers : bounds.CoversOut
   began := delivery_began wellFormed
   waited_kept := delivery_waited_kept wellFormed
   waited_stays := delivery_waited_stays wellFormed
-  waited_moves possible _ := delivery_waited_moves wellFormed covers capacity possible
+  waited_moves := delivery_waited_moves wellFormed covers capacity
   waited_drops possible := (not_possible_drops wellFormed covers capacity possible).elim
   waiting := delivery_waiting wellFormed
   dropped possible := (not_possible_drops wellFormed covers capacity possible).elim

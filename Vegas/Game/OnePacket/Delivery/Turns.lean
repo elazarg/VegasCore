@@ -34,21 +34,20 @@ variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
   (timeouts : EventTimeouts setup.informationGraph)
   (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket setup.informationGraph))
 
-/-- What a player who is activated knows about the delivery, given what the program
-shows it. -/
+/-- What a player who is activated knows about the delivery. It sees the value that it opens. -/
 def turnKey (who : Player) (past : List (application setup timeouts leaks).PlayerEntry)
-    (view : (application setup timeouts leaks).PlayerView) (shown : Option (Shown setup)) :
-    TurnKey setup timeouts leaks where
+    (view : (application setup timeouts leaks).PlayerView) : TurnKey setup timeouts leaks where
   owner := who
   seen := operationalView setup timeouts leaks view
   turns := past.map fun entry => (operationalView setup timeouts leaks entry.beforeView,
     entry.emitted)
-  shown := shown
+  toOpen := (view.application.publicView.ownTurn? who).bind
+    (openedBy view.application.observation.store)
 
 theorem turnKey_outputs (who : Player)
     (past : List (application setup timeouts leaks).PlayerEntry)
-    (view : (application setup timeouts leaks).PlayerView) (shown : Option (Shown setup)) :
-    (turnKey setup timeouts leaks who past view shown).outputs =
+    (view : (application setup timeouts leaks).PlayerView) :
+    (turnKey setup timeouts leaks who past view).outputs =
       (application setup timeouts leaks).outputs past := List.filterMap_map
 
 /-- **The response that carries a choice** of the program at the open event, with the
@@ -59,7 +58,7 @@ def carrying (who : Player) (past : List (application setup timeouts leaks).Play
   match view.application.publicView.ownTurn? who with
   | none => ⟨none⟩
   | some event => slotResponse setup timeouts leaks who past view event
-      ((turnKey setup timeouts leaks who past view none).slot number) choice
+      ((turnKey setup timeouts leaks who past view).slot number) choice
 
 end Response
 
@@ -121,11 +120,11 @@ theorem unrecorded : (eventRecorded timeouts) leaks (control.execution.logs who)
     turn.unnamed output named
 
 /-- The candidate that an honest player uses is read from the record. -/
-theorem canonicalSlot_eq {serial : Nat} {shown : Option (Shown setup)}
+theorem canonicalSlot_eq {serial : Nat}
     (selected : canonicalFreshSlot who (control.execution.observe (application setup timeouts
       leaks) who).application = some serial) :
     (turnKey setup timeouts leaks who (control.execution.logs who)
-      (control.execution.observe (application setup timeouts leaks) who) shown).canonicalSlot =
+      (control.execution.observe (application setup timeouts leaks) who)).canonicalSlot =
         serial := by
   rw [history_canonicalFreshSlot turn.rawTrace who] at selected
   unfold TurnKey.canonicalSlot
@@ -133,10 +132,10 @@ theorem canonicalSlot_eq {serial : Nat} {shown : Option (Shown setup)}
   exact congrArg (Option.getD · 0) selected
 
 /-- The candidate that a number means is free. -/
-theorem slot_free (number : Nat) (shown : Option (Shown setup)) :
+theorem slot_free (number : Nat) :
     control.execution.application.candidates.lookup (who, .prepared
       ((turnKey setup timeouts leaks who (control.execution.logs who)
-        (control.execution.observe (application setup timeouts leaks) who) shown).slot number)) =
+        (control.execution.observe (application setup timeouts leaks) who)).slot number)) =
       .fresh := by
   have free : ∀ serial, ¬ SlotCommitted ((application setup timeouts leaks).outputs
       (control.execution.logs who)) who serial →
@@ -152,10 +151,10 @@ theorem slot_free (number : Nat) (shown : Option (Shown setup)) :
   · exact free _ ‹_›
 
 /-- A free candidate is meant by its own number. -/
-theorem slot_of_free {number : Nat} {shown : Option (Shown setup)}
+theorem slot_of_free {number : Nat}
     (free : control.execution.application.candidates.lookup (who, .prepared number) = .fresh) :
     (turnKey setup timeouts leaks who (control.execution.logs who)
-      (control.execution.observe (application setup timeouts leaks) who) shown).slot number =
+      (control.execution.observe (application setup timeouts leaks) who)).slot number =
         number := by
   unfold TurnKey.slot
   rw [turnKey_outputs]
@@ -196,8 +195,8 @@ theorem carrying_binding {payload : L.Ty}
         (control.execution.observe (application setup timeouts leaks) who) number choice =
       ⟨some ⟨⟨.commitment event (who, .prepared ((turnKey setup timeouts leaks who
         (control.execution.logs who) (control.execution.observe (application setup timeouts leaks)
-          who) none).slot number)), some ⟨payload, value⟩⟩, .none⟩⟩ := by
-  have free := turn.slot_free number none
+          who)).slot number)), some ⟨payload, value⟩⟩, .none⟩⟩ := by
+  have free := turn.slot_free number
   unfold carrying
   rw [show (control.execution.observe (application setup timeouts leaks) who).application.publicView
     = control.execution.application.publicView from rfl, turn.own]
@@ -278,30 +277,21 @@ theorem carrying_opening {payload : L.Ty}
   rw [encoded, opens]
   simp only [node]
 
-/-- The program shows the value that is opened next. -/
-theorem shown_opened {payload : L.Ty}
-    {binding : EventGraph.FieldRef setup.informationGraph.layout (.binding who payload)}
-    {checks : List (EventGraph.GuardCheck setup.informationGraph.layout payload)}
-    {outputEq : setup.informationGraph.outputLayout event = .publication payload}
-    (codeEq : cast (congrArg (EventGraph.EventCode setup.informationGraph.layout) outputEq)
-      (setup.informationGraph.nodes event) = .resolve who payload binding checks)
-    {value : PublicationResult (L.Val payload)}
-    (stored : binding.get? control.execution.application.config.store = some value) :
-    ((shown setup False (some point)).bind fun shown => binding.get? shown.store) = some value := by
+/-- **The player knows the value that it opens.** -/
+theorem toOpen_eq : (turnKey setup timeouts leaks who (control.execution.logs who)
+    (control.execution.observe (application setup timeouts leaks) who)).toOpen =
+      toOpen setup point := by
   classical
-  have opens := opensNext_of_ready turn.ready turn.decoded (field := binding.field) (by
-    rw [← EventGraph.EventCode.resolutionField?_cast outputEq, codeEq]
-    rfl)
-  rw [← stored]
-  refine EventGraph.FieldRef.get?_congr binding _ _ ?_
-  exact (ite_eq_left (Or.inr ⟨id, opens⟩)).trans (decodedPoint_store turn.decoded _).symm
+  refine (congrArg (Option.bind · _) turn.own).trans ((openedBy_congr fun field opens => ?_).trans
+    (toOpen_of_ready turn.ready turn.decoded).symm)
+  exact ite_eq_left (visible_of_opens turn.owned opens)
 
 /-- **Every offered choice can be sent**, with every number whose candidate is within the
 bounds. The packet is the one that the delivery record computes. -/
 theorem carries (covers : bounds.CoversOutputValues) {choice : Option (OwnAction Player L)}
     (offered : choice ∈ setup.intendedModel.menu who (setup.protocolObserve who x.state))
     {number : Nat} (within : (turnKey setup timeouts leaks who (control.execution.logs who)
-      (control.execution.observe (application setup timeouts leaks) who) none).slot number <
+      (control.execution.observe (application setup timeouts leaks) who)).slot number <
         bounds.candidateCount) :
     carrying setup timeouts leaks who (control.execution.logs who)
         (control.execution.observe (application setup timeouts leaks) who) number choice ∈
@@ -315,14 +305,13 @@ theorem carries (covers : bounds.CoversOutputValues) {choice : Option (OwnAction
         ⟨some submission⟩).execution.application submission.call.packet = choice ∧
       emitted control.execution who ⟨some submission⟩ =
         (turnKey setup timeouts leaks who (control.execution.logs who)
-          (control.execution.observe (application setup timeouts leaks) who)
-          (shown setup False x.state)).packet number := by
+          (control.execution.observe (application setup timeouts leaks) who)).packet number := by
   obtain ⟨source, action, rfl, commits, discloses, encoded⟩ := turn.encodes offered
   have decoded := decodeEventAction_encodeEventAction?_eq_some setup.program event source action
     encoded
   have here : (turnKey setup timeouts leaks who (control.execution.logs who)
-      (control.execution.observe (application setup timeouts leaks) who)
-      (shown setup False x.state)).event? = some event := turn.own
+      (control.execution.observe (application setup timeouts leaks) who)).event? =
+        some event := turn.own
   cases node : nodeView setup.informationGraph event with
   | sample payload law outputEq codeEq =>
       have ownerless := nodeView_sample_actor outputEq codeEq
@@ -334,7 +323,7 @@ theorem carries (covers : bounds.CoversOutputValues) {choice : Option (OwnAction
       obtain ⟨value, commitsValue⟩ := encodeEventAction?_commitsValue setup.program event source
         commits action encoded owner payload outputEq
       have sent := turn.carrying_binding node (choice := some source) encoded commitsValue number
-      have free := turn.slot_free number none
+      have free := turn.slot_free number
       have values := covers event
       rw [outputEq] at values
       refine ⟨?_, _, sent, rfl, ?_, ?_⟩
@@ -395,12 +384,9 @@ theorem carries (covers : bounds.CoversOutputValues) {choice : Option (OwnAction
         rw [here, Option.bind_some]
         simp only [node]
         rw [show (turnKey setup timeouts leaks owner (control.execution.logs owner)
-          (control.execution.observe (application setup timeouts leaks) owner)
-          (shown setup False x.state)).seen.1.accepted binding.field = some handle from accepted,
-          show (turnKey setup timeouts leaks owner (control.execution.logs owner)
-          (control.execution.observe (application setup timeouts leaks) owner)
-          (shown setup False x.state)).shown = shown setup False x.state from rfl, turn.state,
-          turn.shown_opened (outputEq := outputEq) codeEq stored]
+          (control.execution.observe (application setup timeouts leaks) owner)).seen.1.accepted
+            binding.field = some handle from accepted, turn.toOpen_eq,
+          toOpen_of_ready turn.ready turn.decoded, openedBy_resolve node stored]
         rfl
 
 /-- **Every packet that moves the program carries an offered choice**, and is sent as

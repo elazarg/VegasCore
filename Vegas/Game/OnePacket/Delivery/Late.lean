@@ -11,7 +11,7 @@ public import Vegas.Game.OnePacket.Delivery.Game
 A delivery is late if the owner of the open event kept silent at its first opportunity
 (`Vegas.ServiceRecord.late`). Only the player at its turn can make a delivery late
 (`Vegas.ServiceRecord.late_respond`), and once the event is completed nothing is late
-(`Vegas.Replayed.late_completed`).
+(`Vegas.Replayed.completed_new`).
 -/
 
 noncomputable section
@@ -116,28 +116,36 @@ variable [Fintype Player] {bounds : MessageBounds setup.informationGraph} {horiz
   {control : (application setup timeouts leaks).Control} {x : setup.intendedProtocol.History}
   {point : ProtocolState setup.program}
 
-/-- **Nothing is late once the open event is completed**: nobody has had an opportunity to
-act at the next one. -/
-theorem Replayed.late_completed
+/-- **Once the open event is completed, everything is new**: nothing has been sent for the next
+event, and nobody has had an opportunity to act at it. -/
+theorem Replayed.completed_new
     (stands : Replayed setup timeouts leaks bounds horizon scheduler h control x point)
-    {r : ServiceRecord setup timeouts leaks} {who : Player} (late : r.late = some who)
-    {event : setup.informationGraph.EventId}
-    (ready : control.execution.application.publicView.EventReady event)
+    {r : ServiceRecord setup timeouts leaks}
+    (inputs : r.outside.network.inputs = control.execution.network.inputs)
     (turns : r.turns = (serviceRecord setup timeouts leaks control).turns)
-    (order : r.contract.observation.completionOrder =
-      control.execution.application.publicView.observation.completionOrder ++ [event]) :
-    False := by
-  obtain ⟨next, turn, opened, _, found, _⟩ := (ServiceRecord.late_eq_some_iff _).mp late
-  have member := List.mem_of_find?_eq_some found
-  have own := of_decide_eq_true (List.find?_some (p := fun turn : TurnRecord setup timeouts leaks =>
-    decide (turn.1.1.ownTurn? who = some next)) found)
-  rw [turns] at member
-  obtain ⟨entry, recorded, rfl⟩ := List.mem_map.mp member
-  have earlier := (PublicView.ownTurn?_spec _ who next own).1
-  have known := (stands.facts.stable who entry recorded).1.subset
-  have opened := opened.1
-  rw [order, List.mem_append, List.mem_singleton, not_or] at opened
-  exact opened.2 (PublicView.eventReady_unique
-    ⟨opened.1, fun other before => known (earlier.2 other before)⟩ ready)
+    (done : ∀ event, event ∈
+        control.execution.application.publicView.observation.completionOrder ∨
+          control.execution.application.publicView.EventReady event →
+      event ∈ r.contract.observation.completionOrder) :
+    ¬ r.Sent ∧ r.late = none := by
+  constructor
+  · refine Option.not_isSome_iff_eq_none.mpr (openPacket_eq_none.mpr ?_)
+    intro message input event named opened
+    rw [inputs] at input
+    refine opened.1 (done event ((stands.input_open input named).imp ?_
+      (control.execution.application.publicView_eventReady event).mpr))
+    rw [← control.execution.application.config.history_exact]
+    exact id
+  · refine Option.eq_none_iff_forall_ne_some.mpr fun who late => ?_
+    obtain ⟨next, turn, opened, _, found, _⟩ := (ServiceRecord.late_eq_some_iff _).mp late
+    have member := List.mem_of_find?_eq_some found
+    have own := of_decide_eq_true (List.find?_some (p := fun turn : TurnRecord setup timeouts
+      leaks => decide (turn.1.1.ownTurn? who = some next)) found)
+    rw [turns] at member
+    obtain ⟨entry, recorded, rfl⟩ := List.mem_map.mp member
+    have earlier := (PublicView.ownTurn?_spec _ who next own).1
+    have known := (stands.facts.stable who entry recorded).1.subset
+    refine opened.1 (done next (or_iff_not_imp_left.mpr fun new => ⟨new, fun other before =>
+      known (earlier.2 other before)⟩))
 
 end Vegas

@@ -81,6 +81,35 @@ theorem defaulted_eq_defaults {Γ : SourceCtx Player L} {names : Finset VarId}
     (program : SourceProgram Player L Γ names) (point : ProtocolState program) :
     ProtocolState.defaulted program point = (ProtocolState.defaults program point).defaulted := rfl
 
+/-- Every instruction adds one entry to the public default record. -/
+theorem defaults_step : {Γ : SourceCtx Player L} → {O : Finset VarId} →
+    (program : SourceProgram Player L Γ O) → {before after : ProtocolState program} →
+    {joint : Player → Option (OwnAction Player L)} → ¬ terminal program before →
+    after ∈ (step program before joint).support →
+      ∃ event, defaults program after = (defaults program before).record event
+  | _, _, .ret _, _, _, _, running, _ => (running trivial).elim
+  | _, _, .sample _ _ _ next, before, after, joint, running, reached => by
+      cases before with
+      | inl config =>
+          simp only [step, Sum.elim_inl, PMF.support_map, Set.mem_image] at reached
+          obtain ⟨value, _, rfl⟩ := reached
+          exact ⟨_, defaults_entry next _⟩
+      | inr rest =>
+          simp only [step, Sum.elim_inr, PMF.support_map, Set.mem_image] at reached
+          obtain ⟨target, supported, rfl⟩ := reached
+          exact defaults_step next running supported
+  | _, _, .commit _ _ _ _ next, before, after, joint, running, reached
+  | _, _, .reveal _ _ _ _ _ _ next, before, after, joint, running, reached => by
+      cases before with
+      | inl config =>
+          simp only [step, Sum.elim_inl, PMF.mem_support_pure_iff _ _] at reached
+          subst after
+          exact ⟨_, defaults_entry next _⟩
+      | inr rest =>
+          simp only [step, Sum.elim_inr, PMF.support_map, Set.mem_image] at reached
+          obtain ⟨target, supported, rfl⟩ := reached
+          exact defaults_step next running supported
+
 /-- Every player observes the complete public default status. -/
 theorem defaulted_observe (who : Player) {Γ : SourceCtx Player L} {O : Finset VarId}
     (program : SourceProgram Player L Γ O) (state : ProtocolState program) :

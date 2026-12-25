@@ -34,21 +34,13 @@ variable {Player : Type} [DecidableEq Player] [Fintype Player] {L : IExpr} [IExp
   (scheduler : (application setup timeouts leaks).Scheduler)
 
 omit [Fintype Player] in
-open Classical in
-/-- What the program shows at the states that look like this to the player. At its own
-turn a player knows it (`Vegas.shown_eq_of_observe`). -/
-def shownTo (who : Player) (view : setup.ProtocolView who) : Option (Shown setup) :=
-  if seen : ∃ state, setup.protocolObserve who state = view then
-    shown setup False seen.choose else none
-
-omit [Fintype Player] in
 /-- The response of a player who sends a choice of the program in one of the ways. -/
 def TurnAct.response {count : Nat} (way : TurnAct count) (who : Player)
     (past : List (application setup timeouts leaks).PlayerEntry)
     (view : (application setup timeouts leaks).PlayerView)
     (choice : Option (OwnAction Player L)) : (application setup timeouts leaks).Action :=
   carrying setup timeouts leaks who past view
-    (way.number (turnKey setup timeouts leaks who past view none)) choice
+    (way.number (turnKey setup timeouts leaks who past view)) choice
 
 open Classical in
 /-- **The one-packet game as a delivery of the intended game.** Everything matters of a history of
@@ -60,18 +52,18 @@ def delivery : Delivery setup.intendedModel
   Key := Option (TurnKey setup timeouts leaks)
   Way := TurnAct bounds.candidateCount
   place := place setup timeouts leaks bounds horizon scheduler
-  Fits x d := shown setup (∃ r ∈ d.service, r.Sent) x.state = d.shown
+  Fits x d := ∃ reached, shown setup reached.state = d.shown ∧
+    if d.Sent then (Outline.complete setup.intendedModel).Onward reached x else reached = x
   turn := DeliveryRecord.turn
   late := DeliveryRecord.late
   waited := DeliveryRecord.waited
   passage := DeliveryRecord.passage horizon scheduler
-  kept := DeliveryRecord.kept
-  sent := DeliveryRecord.sent
+  kept d _ := d.kept
+  sent d way _ := d.sent way
   keyOf := DeliveryRecord.key
   before key := key.elim [] TurnKey.before
   prompt key := key.bind fun key => if key.Again then none else some .send
   key who info := info.map fun data => turnKey setup timeouts leaks who data.1 data.2
-    (shownTo setup who (projectView setup timeouts leaks who info))
   view := projectView setup timeouts leaks
   omission _ _ := none
   silence who info := responseChoice setup timeouts leaks bounds
@@ -101,14 +93,15 @@ local notation "D" => delivery setup timeouts leaks bounds horizon scheduler
 local notation "Past" => control.execution.logs who
 local notation "View" => control.execution.observe (application setup timeouts leaks) who
 local notation "Knows" => turnKey setup timeouts leaks who Past View
+local notation "Recorded" => deliveryRecord setup timeouts leaks (some control)
 local notation "Menu" => bounds.onePacketActions timeouts leaks who Past View
 
 /-- A history that stands somewhere is empty, or stands with a service record. -/
 theorem place_cases (wellFormed : setup.WellFormed)
     (placed : (D).place h = some (y, d)) :
-    (h.state = none ∧ y = setup.intendedProtocol.initHistory ∧ d = .of none none) ∨
+    (h.state = none ∧ y = setup.intendedProtocol.initHistory ∧ d = ⟨none, none⟩) ∨
       ∃ control x point, Stands setup timeouts leaks bounds horizon scheduler h control x point y ∧
-        d = .of (some (serviceRecord setup timeouts leaks control)) y.state := by
+        d = deliveryRecord setup timeouts leaks (some control) := by
   cases current : h.state with
   | some control =>
       obtain ⟨same, x, point, stands⟩ := place_eq_some wellFormed current placed
@@ -122,11 +115,10 @@ theorem place_cases (wellFormed : setup.WellFormed)
       obtain ⟨x, replay, sent⟩ := Option.bind_eq_some_iff.mp moved
       obtain rfl := Option.some.inj sent
       have before : x.state = none := intendedHistory?_eq_some.mp replay
-      exact Or.inl ⟨rfl, eq_initHistory_of_state before, by rw [before]; rfl⟩
+      exact Or.inl ⟨rfl, eq_initHistory_of_state before, rfl⟩
 
 theorem Stands.placed (stands : Stands setup timeouts leaks bounds horizon scheduler h control x
-    point y) : (D).place h =
-      some (y, .of (some (serviceRecord setup timeouts leaks control)) y.state) := by
+    point y) : (D).place h = some (y, Recorded) := by
   change stand setup timeouts leaks h.state = _
   rw [stand, stands.current, stands.replay, Option.bind_some, stands.sent]
   rfl
@@ -136,7 +128,7 @@ theorem atTurn_of_turn (wellFormed : setup.WellFormed)
     (placed : (D).place h = some (y, d))
     (turn : d.turn = some who) : ∃ control point event,
       AtTurn setup timeouts leaks bounds horizon scheduler h control y point who event ∧
-        d = .of (some (serviceRecord setup timeouts leaks control)) y.state := by
+        d = deliveryRecord setup timeouts leaks (some control) := by
   classical
   rcases place_cases wellFormed placed with ⟨_, _, rfl⟩ | ⟨control, x, point, stands, rfl⟩
   · cases turn
@@ -208,8 +200,7 @@ variable {event : setup.informationGraph.EventId}
   (turn : AtTurn setup timeouts leaks bounds horizon scheduler h control x point who event)
 include turn
 
-theorem turn_eq : (DeliveryRecord.of (some (serviceRecord setup timeouts leaks control))
-    x.state).turn = some who := by
+theorem turn_eq : (Recorded).turn = some who := by
   classical
   refine (ite_eq_right ?_).trans (Option.filter_eq_some_iff.mpr ⟨turn.acting, ?_⟩)
   · exact Option.not_isSome_iff_eq_none.mpr turn.unsent
@@ -222,93 +213,54 @@ theorem view_eq : projectView setup timeouts leaks who (some (Past, View)) =
     ((congrArg _ turn.current).trans turn.replay)).symm.trans
     (setup.intended_info who x.trace)
 
-/-- The player can see the value that it opens next. -/
-theorem own_opens (field : setup.informationGraph.Field) (opens : OpensNext setup point field) :
-    setup.informationGraph.fieldVisibleTo who field := by
-  obtain ⟨next, position, resolves⟩ := opens
-  obtain rfl : next = event := Fin.ext (Nat.add_right_cancel
-    (position.trans (position_of_ready turn.ready turn.decoded).symm))
-  cases node : nodeView setup.informationGraph next with
-  | sample payload law outputEq codeEq | bind owner payload outputEq codeEq =>
-      rw [← EventGraph.EventCode.resolutionField?_cast outputEq, codeEq] at resolves
-      cases resolves
-  | resolve owner payload binding checks outputEq codeEq =>
-      rw [← EventGraph.EventCode.resolutionField?_cast outputEq, codeEq] at resolves
-      obtain rfl := Option.some.inj resolves
-      obtain rfl : owner = who :=
-        Option.some.inj ((nodeView_resolve_actor outputEq codeEq).symm.trans turn.owned)
-      unfold EventGraph.fieldVisibleTo
-      rw [binding.layout_eq]
-      rfl
-
 /-- **The player knows what the program shows.** -/
 theorem shown_of_observe {state : setup.ProtocolState}
     (same : setup.protocolObserve who state = setup.protocolObserve who x.state) :
-    shown setup False state = shown setup False x.state := by
+    shown setup state = shown setup x.state := by
   revert same
   rw [turn.state]
   intro same
   cases state with
   | none => cases same
-  | some other => exact (shown_eq_of_observe turn.own_opens (Option.some.inj same).symm).symm
-
-theorem shownTo_eq : shownTo setup who (setup.protocolObserve who x.state) =
-    shown setup False x.state := by
-  have seen : ∃ state, setup.protocolObserve who state = setup.protocolObserve who x.state :=
-    ⟨_, rfl⟩
-  unfold shownTo
-  rw [dite_eq_left seen]
-  exact turn.shown_of_observe seen.choose_spec
-
-omit turn in
-omit [Fintype Player] in
-theorem _root_.Vegas.DeliveryRecord.shown_of_unsent {r : ServiceRecord setup timeouts leaks}
-    (unsent : ¬ r.Sent) (state : setup.ProtocolState) :
-    (DeliveryRecord.of (some r) state).shown = shown setup False state :=
-  (DeliveryRecord.shown_of r state).trans
-    (congrArg (shown setup · state) (propext (iff_false_intro unsent)))
+  | some other => exact (shown_eq_of_observe (position_of_ready turn.ready turn.decoded)
+      turn.owned (Option.some.inj same).symm).symm
 
 theorem not_sent : ¬ (serviceRecord setup timeouts leaks control).Sent :=
   Option.not_isSome_iff_eq_none.mpr turn.unsent
 
 /-- What the record says that the player knows. -/
-theorem key_of : (DeliveryRecord.of (some (serviceRecord setup timeouts leaks control))
-    x.state).key = some (Knows (shown setup False x.state)) := by
+theorem key_of : (Recorded).key = some Knows := by
+  rw [turn.record]
   change control.actor.map _ = _
-  rw [turn.acting, DeliveryRecord.shown_of_unsent turn.not_sent]
+  rw [turn.acting, ← turn.toOpen_eq]
   rfl
 
-theorem key_eq : (D).key who (some (Past, View)) =
-    (DeliveryRecord.of (some (serviceRecord setup timeouts leaks control)) x.state).key := by
-  rw [turn.key_of, ← turn.shownTo_eq, ← turn.view_eq]
-  rfl
+theorem key_eq : (D).key who (some (Past, View)) = (Recorded).key := turn.key_of.symm
 
 /-- At a first opportunity the player is to send, the way an honest player does. -/
-theorem prompt_of_first (first : ¬ (Knows (shown setup False x.state)).Again) :
-    (D).prompt ((D).keyOf (.of (some (serviceRecord setup timeouts leaks control)) x.state)) =
-      some .send :=
+theorem prompt_of_first (first : ¬ (Knows).Again) :
+    (D).prompt ((D).keyOf (Recorded)) = some .send :=
   (congrArg (D).prompt turn.key_of).trans (ite_eq_right first)
 
-theorem prompt_of_again (again : (Knows (shown setup False x.state)).Again) :
-    (D).prompt ((D).keyOf (.of (some (serviceRecord setup timeouts leaks control)) x.state)) =
+theorem prompt_of_again (again : (Knows).Again) :
+    (D).prompt ((D).keyOf (Recorded)) =
       none :=
   (congrArg (D).prompt turn.key_of).trans (ite_eq_left again)
 
 /-- What a response does to the record. -/
 theorem respond_of (packet : TurnKey setup timeouts leaks →
-      Option (WitnessedPacket setup.informationGraph)) (y : setup.intendedProtocol.History) :
-    (DeliveryRecord.of (some (serviceRecord setup timeouts leaks control)) x.state).respond packet
-      y = .of (some ((serviceRecord setup timeouts leaks control).respond who
-        (packet (Knows (shown setup False x.state))))) y.state := by
-  rw [DeliveryRecord.respond, turn.key_of]
+      Option (WitnessedPacket setup.informationGraph)) :
+    (Recorded).respond packet = ⟨some ((serviceRecord setup timeouts leaks control).respond who
+      (packet (Knows))), toOpen setup point⟩ := by
+  rw [DeliveryRecord.respond, turn.key_of, turn.record]
   rfl
 
 /-- The candidate that a number means is within the bounds. -/
 theorem slot_lt (capacity : ∀ who, bindingEventCount setup.informationGraph who <
       bounds.candidateCount) {number : Nat}
-    (within : number < bounds.candidateCount ∨ number = (Knows none).canonicalSlot) :
-    (Knows none).slot number < bounds.candidateCount := by
-  have canonical : (Knows none).canonicalSlot < bounds.candidateCount := by
+    (within : number < bounds.candidateCount ∨ number = (Knows).canonicalSlot) :
+    (Knows).slot number < bounds.candidateCount := by
+  have canonical : (Knows).canonicalSlot < bounds.candidateCount := by
     obtain ⟨serial, selected⟩ := onePacket_canonicalFreshSlot_exists turn.trace who
     rw [turn.canonicalSlot_eq selected]
     exact lt_of_le_of_lt (canonicalFreshSlot_le_bindingEvents bounds turn.trace who selected)
@@ -321,12 +273,12 @@ theorem slot_lt (capacity : ∀ who, bindingEventCount setup.informationGraph wh
 /-- **Sending a choice** moves the program by it, and records the packet. -/
 theorem sends (covers : bounds.CoversOutputValues) {choice : Option (OwnAction Player L)}
     (offered : choice ∈ setup.intendedModel.menu who (setup.protocolObserve who x.state))
-    {number : Nat} (within : (Knows none).slot number < bounds.candidateCount) :
+    {number : Nat} (within : (Knows).slot number < bounds.candidateCount) :
     (h.follow ((E).singletonJoint who
         (some (carrying setup timeouts leaks who Past View number choice)))).map (D).place =
       (x.follow (setup.intendedProtocol.singletonJoint who choice)).map fun y =>
-        some (y, .of (some ((serviceRecord setup timeouts leaks control).respond who
-          ((Knows (shown setup False x.state)).packet number))) y.state) := by
+        some (y, ⟨some ((serviceRecord setup timeouts leaks control).respond who
+          ((Knows).packet number)), toOpen setup point⟩) := by
   obtain ⟨member, submission, sent, named, content, packet⟩ := turn.carries covers offered within
   obtain ⟨y, moved, law⟩ := ahead?_of_offered turn.state turn.acts offered
   rw [turn.follow_action turn.acting member, sent, turn.submitted named, content, packet, moved,
@@ -348,26 +300,23 @@ theorem plays (covers : bounds.CoversOutputValues)
     (way : TurnAct bounds.candidateCount) (choice : setup.intendedModel.Choice who
       (projectView setup timeouts leaks who ((N).infoOf who h.trace))) :
     (h.follow ((E).singletonJoint who ((D).play who _ way choice).1)).map (D).place =
-      (x.follow (setup.intendedProtocol.singletonJoint who choice.1)).map fun y => some (y,
-        (DeliveryRecord.of (some (serviceRecord setup timeouts leaks control)) x.state).sent way
-          y) := by
+      (x.follow (setup.intendedProtocol.singletonJoint who choice.1)).map fun y =>
+        some (y, (Recorded).sent way) := by
   revert choice
   rw [turn.info turn.acting]
   intro choice
   have offered : choice.1 ∈ setup.intendedModel.menu who (setup.protocolObserve who x.state) :=
     turn.view_eq ▸ choice.2
-  have within := turn.slot_lt capacity (way.number_within (Knows none))
+  have within := turn.slot_lt capacity (way.number_within (Knows))
   have member := (turn.carries covers offered within).1
   rw [play_eq way choice member]
   refine (turn.sends covers offered within).trans (congrArg (PMF.map · _) (funext fun y => ?_))
   rw [DeliveryRecord.sent, turn.respond_of]
-  cases way <;> rfl
 
 /-- **Silence leaves the program where it is.** -/
 theorem silence : (h.follow ((E).singletonJoint who ((D).silence who
       ((N).infoOf who h.trace)).1)).map (D).place =
-    PMF.pure (some (x, (DeliveryRecord.of (some (serviceRecord setup timeouts leaks control))
-      x.state).kept x)) := by
+    PMF.pure (some (x, (Recorded).kept)) := by
   have member := bounds.silence_onePacket timeouts leaks who Past View
   rw [turn.info turn.acting, show ((D).silence who (some (Past, View))).1 = some ⟨none⟩ from
     congrArg Subtype.val (dite_eq_left member)]
@@ -376,17 +325,17 @@ theorem silence : (h.follow ((E).singletonJoint who ((D).silence who
 
 /-- The passages of silence and of sending. -/
 theorem act_cases (o : Option (TurnAct bounds.candidateCount)) :
-    (o = none ∧ (D).act (.of (some (serviceRecord setup timeouts leaks control)) x.state) o =
-        stayAt ((serviceRecord setup timeouts leaks control).respond who none)) ∨
-      ∃ number, (number < bounds.candidateCount ∨ number = (Knows none).canonicalSlot) ∧
-        (D).act (.of (some (serviceRecord setup timeouts leaks control)) x.state) o =
-          moveTo fun _ => (serviceRecord setup timeouts leaks control).respond who
-            ((Knows (shown setup False x.state)).packet number) := by
+    (o = none ∧ (D).act (Recorded) o =
+        stayAt ((serviceRecord setup timeouts leaks control).respond who none)
+          (toOpen setup point)) ∨
+      ∃ number, (number < bounds.candidateCount ∨ number = (Knows).canonicalSlot) ∧
+        (D).act (Recorded) o = .moves fun _ =>
+          ⟨some ((serviceRecord setup timeouts leaks control).respond who
+            ((Knows).packet number)), toOpen setup point⟩ := by
   cases o with
-  | none => exact .inl ⟨rfl, congrArg Passage.stays (funext fun y => turn.respond_of _ y)⟩
-  | some way =>
-      exact .inr ⟨way.number (Knows none), way.number_within _,
-        congrArg Passage.moves (funext fun y => (turn.respond_of _ y).trans (by cases way <;> rfl))⟩
+  | none => exact .inl ⟨rfl, congrArg Passage.stays (funext fun _ => turn.respond_of _)⟩
+  | some way => exact .inr ⟨way.number (Knows), way.number_within _,
+      congrArg Passage.moves (funext fun _ => turn.respond_of _)⟩
 
 /-- The intended game offers the player a choice. -/
 theorem exists_offered : ∃ choice,

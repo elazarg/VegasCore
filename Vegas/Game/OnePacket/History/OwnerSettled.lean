@@ -172,12 +172,13 @@ private theorem privateTo_cases {who : Player} {field : setup.informationGraph.F
       exact Or.inr ⟨payload, by rw [visible]⟩
 
 omit [Fintype Player] in
-private theorem reachable_of_trace
+/-- The contract state of a history satisfies the runtime invariant. -/
+theorem invariant_of_trace
     {control : (application setup timeouts leaks).Control}
     (trace : ((application setup timeouts leaks).protocol (initialDistribution setup) horizon
       scheduler).Trace
       (some control)) :
-    ∃ inputs, control.execution.application.config.Reachable inputs := by
+    ∃ inputs, control.execution.application.Invariant inputs := by
   have native := trace
   change (((reactiveApplication timeouts) leaks).protocol (initialDistribution setup)
     horizon scheduler).Trace (some control) at native
@@ -186,7 +187,7 @@ private theorem reachable_of_trace
     at native
   obtain ⟨inputs, _supported, valid⟩ := (reactive_history_invariant timeouts) leaks
     (setup.initialDistribution.map setup.eventInputs) horizon scheduler native
-  exact ⟨inputs, valid.reachable⟩
+  exact ⟨inputs, valid⟩
 
 /-- **No private field of a debt-free owner stores a failure.** -/
 theorem noFailure_of_debtFree {control : (application setup timeouts leaks).Control}
@@ -250,7 +251,7 @@ theorem disclosed_of_debtFree {control : (application setup timeouts leaks).Cont
   intro record member owned payload outputEq
   have rawTrace := (bounds.onePacketMenu timeouts leaks).toRawTrace (initialDistribution setup)
     horizon scheduler trace
-  obtain ⟨inputs, reachable⟩ := reachable_of_trace (timeouts := timeouts) rawTrace
+  obtain ⟨inputs, ⟨reachable, _, _⟩⟩ := invariant_of_trace (timeouts := timeouts) rawTrace
   have completed := (control.execution.application.config.history_exact record.event).mp
     (List.mem_map_of_mem (f := EventCompletion.event) member)
   obtain ⟨value, stored⟩ := Option.isSome_iff_exists.mp
@@ -294,7 +295,7 @@ theorem ownerSettled_of_trace {control : (application setup timeouts leaks).Cont
   bindAction completion member owner payload outputEq codeEq := by
     have rawTrace := (bounds.onePacketMenu timeouts leaks).toRawTrace (initialDistribution setup)
       horizon scheduler trace
-    obtain ⟨inputs, reachable⟩ := reachable_of_trace (timeouts := timeouts) rawTrace
+    obtain ⟨inputs, ⟨reachable, _, _⟩⟩ := invariant_of_trace (timeouts := timeouts) rawTrace
     exact reachable.binding_output completion member owner payload outputEq codeEq
   disclosed := disclosed_of_debtFree (timeouts := timeouts) trace debtFree
 

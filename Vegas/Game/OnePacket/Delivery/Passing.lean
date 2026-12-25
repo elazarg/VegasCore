@@ -39,99 +39,207 @@ variable {Player : Type} [DecidableEq Player] [Fintype Player] {L : IExpr} [IExp
 
 local notation "D" => delivery setup timeouts leaks bounds horizon scheduler
 
+/-- What the contract shows is what the program shows at the point that it has reached. -/
+theorem Replayed.shown_eq
+    (stands : Replayed setup timeouts leaks bounds horizon scheduler h control x point) :
+    (deliveryRecord setup timeouts leaks (some control)).shown = shown setup x.state := by
+  obtain ⟨_, invariant⟩ := invariant_of_trace stands.rawTrace
+  rw [stands.record, stands.state]
+  exact congrArg (fun observation => some (Shown.mk observation _))
+    (publicObserve_eq_of_decoded invariant.reachable stands.decoded)
+
+/-- **A record fits the program history where it is.** -/
+theorem delivery_fits (wellFormed : setup.WellFormed) (placed : (D).place h = some (x, d)) :
+    (D).Fits x d := by
+  classical
+  rcases place_cases wellFormed placed with ⟨_, rfl, rfl⟩ | ⟨control, before, _, stands, rfl⟩
+  · exact ⟨_, rfl, (ite_eq_right (by rintro ⟨_, none_, _⟩; cases none_)).mpr rfl⟩
+  · refine ⟨before, stands.shown_eq.symm, ?_⟩
+    have moved := stands.sent
+    cases sent : openPacket control.execution.network.inputs
+        control.execution.application.publicView with
+    | none =>
+        refine (ite_eq_right ?_).mpr (Stands.eq_of_unsent moved sent)
+        rintro ⟨_, same, sent'⟩
+        obtain rfl := Option.some.inj same
+        exact Option.not_isSome_iff_eq_none.mpr sent sent'
+    | some message =>
+        refine (ite_eq_left ⟨_, rfl, Option.isSome_iff_exists.mpr ⟨_, sent⟩⟩).mpr ?_
+        simp only [withSent, sentChoice?, sent, Option.map_some, Option.elim_some] at moved
+        obtain ⟨legal, reached, same⟩ := ahead?_eq_some moved
+        rw [Outline.complete_onward, same]
+        exact ⟨ExecutionProtocol.History.extend_ne_initHistory _ legal reached, rfl⟩
+
+omit [Fintype Player] in
+variable (d) in
+/-- The service record that a completed event leaves shows what the public observes then, and
+everything is new: nothing is sent, and nothing is late. -/
+structure Renews
+    (r : setup.informationGraph.PublicObservation → ServiceRecord setup timeouts leaks) : Prop where
+  observes : ∀ observation, (r observation).contract.observation = observation
+  new : ∀ {y : setup.intendedProtocol.History} {after}, y ≠ setup.intendedProtocol.initHistory →
+    shown setup y.prior.state = d.shown → shown setup y.state = some after →
+      ¬ (r after.observation).Sent ∧ (r after.observation).late = none
+
+namespace Renews
+
+variable {r : setup.informationGraph.PublicObservation → ServiceRecord setup timeouts leaks}
+  {d' : DeliveryRecord setup timeouts leaks}
+
+omit [Fintype Player] in
+theorem shown_reaching (renews : Renews d r) (x : setup.intendedProtocol.History) :
+    (reaching r x).shown = shown setup x.state := by
+  unfold DeliveryRecord.shown reaching
+  cases shown setup x.state with
+  | none => rfl
+  | some after => exact congrArg some (Shown.ext (renews.observes _) rfl)
+
+omit [Fintype Player] in
+theorem reaching_new (renews : Renews d r) (moved : x ≠ setup.intendedProtocol.initHistory)
+    (before : shown setup x.prior.state = d.shown) :
+    ¬ (reaching r x).Sent ∧ (reaching r x).late = none := by
+  cases after : shown setup x.state with
+  | none => simp [reaching, after, DeliveryRecord.Sent, DeliveryRecord.late]
+  | some after' =>
+      simpa [reaching, after, DeliveryRecord.Sent, DeliveryRecord.late] using
+        renews.new moved before after
+
+open Classical in
+/-- Where the passage leads in which the contract completes the open event. The program has
+moved before, if a player sent its choice, and otherwise it moves now. -/
+theorem leads (fits : (D).Fits x d) (leads : (D).Leads
+      (if d.Sent then .stays (reaching r) else .moves (reaching r)) x y d') :
+    y ≠ setup.intendedProtocol.initHistory ∧ shown setup y.prior.state = d.shown ∧
+      d' = reaching r y := by
+  obtain ⟨reached, shows, here⟩ := fits
+  split at leads
+  · rename_i sent
+    obtain ⟨rfl, rfl⟩ := leads
+    obtain ⟨moved, rfl⟩ := (Outline.complete_onward _).mp ((ite_eq_left sent).mp here)
+    exact ⟨moved, shows, rfl⟩
+  · rename_i unsent
+    obtain ⟨onward, rfl⟩ := leads
+    obtain ⟨moved, rfl⟩ := (Outline.complete_onward _).mp onward
+    obtain rfl := (ite_eq_right unsent).mp here
+    exact ⟨moved, shows, rfl⟩
+
+end Renews
+
 variable (setup timeouts leaks) in
-/-- A round that keeps the program where it is. The submitted packets stay, and an event
-is completed only by a packet that was submitted for it. -/
+/-- A round in which nothing is submitted and nothing is completed. -/
 structure QuietRound (r : ServiceRecord setup timeouts leaks)
     (outside : (application setup timeouts leaks).EnvironmentView) : Prop where
   inputs : outside.network.inputs = r.outside.network.inputs
-  order : outside.application.observation.completionOrder =
-      r.contract.observation.completionOrder ∨
-    ∃ event, r.contract.EventReady event ∧ r.Sent ∧
-      outside.application.observation.completionOrder =
-        r.contract.observation.completionOrder ++ [event]
+  observation : outside.application.observation = r.contract.observation
 
+/-- **A round that completes the open event renews the record.** -/
+theorem Replayed.renews
+    (stands : Replayed setup timeouts leaks bounds horizon scheduler h control x point)
+    {command : (application setup timeouts leaks).Command}
+    {network : MessageNetwork.PublicView Player (WitnessedPacket setup.informationGraph)}
+    (inputs : network.inputs = control.execution.network.inputs)
+    {accepted : AcceptedHandles setup.informationGraph}
+    {receipts : List (MessageId Player × Bool)} :
+    Renews (deliveryRecord setup timeouts leaks (some control))
+      ((serviceRecord setup timeouts leaks control).completing command network accepted
+        receipts) where
+  observes _ := rfl
+  new := by
+    intro y after moved before shows
+    have view := stands.shown_eq
+    rw [view, stands.state] at before
+    cases prior : y.prior.state with
+    | none => rw [prior] at before; cases before
+    | some p =>
+        refine stands.completed_new inputs rfl fun event old => mem_order_next moved prior shows ?_
+          old
+        rw [prior] at before
+        rw [stands.record, stands.state, ← before] at view
+        exact congrArg (fun shown => shown.observation.completionOrder) (Option.some.inj view)
+
+open Classical in
 /-- **The passages of a scheduler round.** -/
 theorem Stands.passage_cases
     (stands : Stands setup timeouts leaks bounds horizon scheduler h control x point y)
-    {shown : Option (Shown setup)} {command : (application setup timeouts leaks).Command}
-    (member : p ∈ ((serviceRecord setup timeouts leaks control).passage shown command).support) :
+    {toOpen : Option (Raw L)} {command : (application setup timeouts leaks).Command}
+    (member : p ∈ ((serviceRecord setup timeouts leaks control).passage toOpen command).support) :
     (p = .fails ∧ ∃ event who, command = .application (.expire event) ∧
         control.execution.application.publicView.EventReady event ∧
         control.execution.application.publicView.Due timeouts event ∧
           setup.informationGraph.actor? event = some who) ∨
       (∃ outside leaked, QuietRound setup timeouts leaks (serviceRecord setup timeouts leaks
-          control) outside ∧
-        p = stayAt ((serviceRecord setup timeouts leaks control).round command outside leaked)) ∨
-      ∃ event, control.execution.application.publicView.EventReady event ∧
-        setup.informationGraph.actor? event = none ∧
-          p = moveTo fun shown => (serviceRecord setup timeouts leaks control).round command
-            { control.execution.observeEnvironment (application setup timeouts leaks) with
-              application := control.execution.application.publicView.complete event none
-                (shownStore shown) } control.execution.network.leaked := by
-  classical
+          control) outside ∧ p = stayAt ((serviceRecord setup timeouts leaks control).round command
+            outside leaked) toOpen) ∨
+      ∃ r, Renews (deliveryRecord setup timeouts leaks (some control)) r ∧
+        (((serviceRecord setup timeouts leaks control).Sent ∧ p = .stays (reaching r)) ∨
+          ¬ (serviceRecord setup timeouts leaks control).Sent ∧ p = .moves (reaching r) ∧
+            ∃ event, control.execution.application.publicView.EventReady event ∧
+              setup.informationGraph.actor? event = none) := by
   cases command with
   | wait =>
       obtain rfl := (PMF.mem_support_pure_iff _ _).mp member
-      exact Or.inr (Or.inl ⟨_, _, ⟨rfl, Or.inl rfl⟩, rfl⟩)
+      exact Or.inr (Or.inl ⟨_, _, ⟨rfl, rfl⟩, rfl⟩)
   | activate who =>
       obtain ⟨_, _, rfl⟩ := (PMF.mem_support_map_iff _ _ _).mp member
-      exact Or.inr (Or.inl ⟨_, _, ⟨rfl, Or.inl rfl⟩, rfl⟩)
+      exact Or.inr (Or.inl ⟨_, _, ⟨rfl, rfl⟩, rfl⟩)
   | «include» id =>
       obtain rfl := (PMF.mem_support_pure_iff _ _).mp member
-      refine Or.inr (Or.inl ⟨_, _, ?_, rfl⟩)
       have inputs : (control.execution.network.includePending id).2.inputs =
           control.execution.network.inputs := by
         unfold MessageNetwork.includePending
         split <;> rfl
-      unfold ServiceRecord.included
+      unfold ServiceRecord.including
       rw [serviceRecord_network]
       split
-      · exact ⟨rfl, Or.inl rfl⟩
+      · exact Or.inr (Or.inl ⟨_, _, ⟨rfl, rfl⟩, rfl⟩)
       · rename_i message found
         split
         · rename_i event chosen
           obtain ⟨named, conditions⟩ := Option.filter_eq_some_iff.mp chosen
           have opened := (of_decide_eq_true conditions).1
-          refine ⟨inputs, Or.inr ⟨event, opened, ?_, rfl⟩⟩
+          refine Or.inr (Or.inr ⟨_, stands.renews inputs, Or.inl ⟨?_, rfl⟩⟩)
           exact Option.isSome_iff_exists.mpr ⟨_, stands.openPacket_eq
             (stands.input_of_pending (List.mem_of_find?_eq_some found)) named
               ((control.execution.application.publicView_eventReady event).mp opened)⟩
-        · exact ⟨inputs, Or.inl rfl⟩
+        · refine Or.inr (Or.inl ⟨_, _, ?_, rfl⟩)
+          exact ⟨inputs, rfl⟩
   | application command =>
       cases command with
       | advanceClock =>
           obtain rfl := (PMF.mem_support_pure_iff _ _).mp member
           refine Or.inr (Or.inl ⟨_, _, ?_, rfl⟩)
-          exact ⟨rfl, Or.inl rfl⟩
+          exact ⟨rfl, rfl⟩
       | expire event =>
           obtain rfl := (PMF.mem_support_pure_iff _ _).mp member
           split
           · rename_i failing
             obtain ⟨who, acts⟩ := Option.isSome_iff_exists.mp failing.2.2
             exact Or.inl ⟨rfl, event, who, rfl, failing.1, failing.2.1, acts⟩
-          · exact Or.inr (Or.inl ⟨_, _, ⟨rfl, Or.inl rfl⟩, rfl⟩)
+          · exact Or.inr (Or.inl ⟨_, _, ⟨rfl, rfl⟩, rfl⟩)
       | executeSample event =>
           obtain rfl := (PMF.mem_support_pure_iff _ _).mp member
           split
           · rename_i samples
-            exact Or.inr (Or.inr ⟨event, samples.1, samples.2, rfl⟩)
-          · exact Or.inr (Or.inl ⟨_, _, ⟨rfl, Or.inl rfl⟩, rfl⟩)
+            refine Or.inr (Or.inr ⟨_, stands.renews rfl, Or.inr ⟨?_, rfl, event, samples⟩⟩)
+            exact Option.not_isSome_iff_eq_none.mpr (stands.openPacket_sample
+              ((control.execution.application.publicView_eventReady event).mp samples.1) samples.2)
+          · exact Or.inr (Or.inl ⟨_, _, ⟨rfl, rfl⟩, rfl⟩)
 
 /-- **What can happen next**: the initial draw, or an act at a turn, or silence of a player
 who has nothing to send, or a scheduler round. -/
 theorem possible_cases (wellFormed : setup.WellFormed) (possible : (D).Possible x d p) :
-    (x = setup.intendedProtocol.initHistory ∧ d = .of none none ∧
-        p = moveTo (ServiceRecord.start horizon)) ∨
+    (x = setup.intendedProtocol.initHistory ∧ d = ⟨none, none⟩ ∧
+        p = .moves (reaching (ServiceRecord.start horizon))) ∨
       ∃ h control before point, Stands setup timeouts leaks bounds horizon scheduler h control
           before point x ∧
-        d = .of (some (serviceRecord setup timeouts leaks control)) x.state ∧
+        d = deliveryRecord setup timeouts leaks (some control) ∧
           ((∃ who event o, AtTurn setup timeouts leaks bounds horizon scheduler h control x
               point who event ∧ p = (D).act d o) ∨
             (∃ who, control.actor = some who ∧ d.turn = none ∧
-              p = stayAt ((serviceRecord setup timeouts leaks control).respond who none)) ∨
+              p = stayAt ((serviceRecord setup timeouts leaks control).respond who none)
+                d.toOpen) ∨
             ∃ command, control.actor = none ∧ d.turn = none ∧
-              p ∈ ((serviceRecord setup timeouts leaks control).passage d.shown command).support)
+              p ∈ ((serviceRecord setup timeouts leaks control).passage d.toOpen command).support)
       := by
   obtain ⟨⟨h, placed, running⟩, next⟩ := possible
   rcases place_cases wellFormed placed with ⟨_, first, rfl⟩ | ⟨control, before, point, stands, rfl⟩
@@ -144,11 +252,11 @@ theorem possible_cases (wellFormed : setup.WellFormed) (possible : (D).Possible 
     · refine Or.inr ?_
       have member : p ∈ (match control.actor with
         | some who => PMF.pure (stayAt ((serviceRecord setup timeouts leaks control).respond who
-            none))
+            none) (deliveryRecord setup timeouts leaks (some control)).toOpen)
         | none => (scheduler control.execution.environmentRecall
             (control.execution.observeEnvironment (application setup timeouts leaks))).bind
-              ((serviceRecord setup timeouts leaks control).passage (DeliveryRecord.of
-                (some (serviceRecord setup timeouts leaks control)) x.state).shown)).support :=
+              ((serviceRecord setup timeouts leaks control).passage
+                (deliveryRecord setup timeouts leaks (some control)).toOpen)).support :=
         member
       cases acting : control.actor with
       | some who =>
@@ -166,108 +274,66 @@ theorem possible_cases (wellFormed : setup.WellFormed) (possible : (D).Possible 
       · exact Or.inl ⟨who, event, some way, here, same⟩
 
 omit [Fintype Player] in
-/-- A round that completes nothing does not change what was sent for the open event. -/
+/-- A quiet round does not change what was sent for the open event. -/
 theorem QuietRound.sent_iff {r : ServiceRecord setup timeouts leaks}
     {outside : (application setup timeouts leaks).EnvironmentView}
     (quiet : QuietRound setup timeouts leaks r outside)
-    (same : outside.application.observation.completionOrder =
-      r.contract.observation.completionOrder)
     {command : (application setup timeouts leaks).Command}
     {leaked : Player → List (Message Player (WitnessedPacket setup.informationGraph))} :
     (r.round command outside leaked).Sent ↔ r.Sent := by
   unfold ServiceRecord.Sent
   change (openPacket outside.network.inputs outside.application).isSome ↔ _
-  rw [quiet.inputs, openPacket_congr (second := r.contract) same]
+  rw [quiet.inputs, openPacket_congr (second := r.contract)
+    (congrArg EventPublicObservation.completionOrder quiet.observation)]
 
-/-- A record after a passage that keeps the program. -/
-theorem recalls_stayAt {r : ServiceRecord setup timeouts leaks}
-    {y' : setup.intendedProtocol.History} {d' : DeliveryRecord setup timeouts leaks}
-    (sent : r.Sent → ∃ s ∈ d.service, s.Sent)
-    (here : shown setup (∃ r ∈ d.service, r.Sent) x.state = d.shown)
-    (leads : (D).Leads (stayAt r) x y d')
-    (fits : shown setup (∃ r ∈ d'.service, r.Sent) y'.state = d'.shown) :
-    shown setup (∃ r ∈ d.service, r.Sent) y'.state = d.shown ∧
-      (D).Leads (stayAt r) y' y' d' := by
-  obtain ⟨rfl, rfl⟩ := leads
-  exact ⟨(shown_mono (fun ⟨s, member, after⟩ => sent (Option.some.inj member ▸ after)) fits).trans
-    here, rfl, DeliveryRecord.ext rfl fits.symm⟩
-
-/-- A record after a passage that moves the program. -/
-theorem recalls_moveTo (wellFormed : setup.WellFormed)
-    {r : Option (Shown setup) → ServiceRecord setup timeouts leaks}
-    {y' : setup.intendedProtocol.History} {d' : DeliveryRecord setup timeouts leaks}
-    (here : shown setup (∃ r ∈ d.service, r.Sent) x.state = d.shown)
-    (leads : (D).Leads (moveTo r) x y d')
-    (fits : shown setup (∃ r ∈ d'.service, r.Sent) y'.state = d'.shown) :
-    shown setup (∃ r ∈ d.service, r.Sent) y'.prior.state = d.shown ∧
-      (D).Leads (moveTo r) y'.prior y' d' := by
-  obtain ⟨onward, rfl⟩ := leads
-  obtain ⟨moved, rfl⟩ := (Outline.complete_onward _).mp onward
-  obtain ⟨moved', before⟩ := shown_prior wellFormed moved fits.symm
-  refine ⟨(shown_mono False.elim before.symm).trans here,
-    (Outline.complete_onward _).mpr ⟨moved', rfl⟩, ?_⟩
-  have open_ := shown_mono (late := True) (fun _ => trivial) fits
-  refine DeliveryRecord.ext (congrArg (fun shown => some (r shown)) open_.symm) ?_
-  refine fits.symm.trans ?_
-  change shown setup (∃ s ∈ some (r (shown setup True y.state)), s.Sent) y'.state =
-    shown setup (∃ s ∈ some (r (shown setup True y'.state)), s.Sent) y'.state
-  rw [open_]
-
-theorem delivery_fits (wellFormed : setup.WellFormed) (placed : (D).place h = some (x, d)) :
-    (D).Fits x d := by
-  rcases place_cases wellFormed placed with ⟨_, rfl, rfl⟩ | ⟨_, _, _, _, rfl⟩ <;> rfl
-
+open Classical in
 /-- **The shapes of the passages that can happen.** -/
 theorem possible_shape (wellFormed : setup.WellFormed) (covers : bounds.CoversOutputValues)
     (capacity : ∀ who, bindingEventCount setup.informationGraph who < bounds.candidateCount)
     (possible : (D).Possible x d p) :
-    p = .fails ∨ (∃ s, (s.Sent → ∃ r ∈ d.service, r.Sent) ∧
-          ((∃ r ∈ d.service, r.Sent) → s.Sent ∨ s.late = none) ∧ p = stayAt s) ∨
-      (∃ s, (∀ shown, (s shown).late = none) ∧ p = moveTo s) ∨
-      ∃ s, s.Sent ∧ (∃ h control point who event, AtTurn setup timeouts leaks bounds horizon
-        scheduler h control x point who event ∧
-          d = .of (some (serviceRecord setup timeouts leaks control)) x.state) ∧
-            p = moveTo fun _ => s := by
-  have never : ∀ {r : ServiceRecord setup timeouts leaks}, (∀ who, r.late = some who → False) →
-      r.late = none := fun none_ => Option.eq_none_iff_forall_ne_some.mpr none_
-  have silent : ∀ {r : ServiceRecord setup timeouts leaks} {x : setup.ProtocolState} {who p},
-      p = stayAt (r.respond who none) → ∃ s : ServiceRecord setup timeouts leaks,
-        (s.Sent → ∃ t ∈ (DeliveryRecord.of (some r) x).service, t.Sent) ∧
-          ((∃ t ∈ (DeliveryRecord.of (some r) x).service, t.Sent) → s.Sent ∨ s.late = none) ∧
-            p = stayAt s := by
-    intro r x who p same
-    refine ⟨_, ?_, ?_, same⟩
-    · exact fun after => ⟨_, rfl, after⟩
-    · rintro ⟨_, same, before⟩
-      obtain rfl := Option.some.inj same
-      exact Or.inl before
-  rcases possible_cases wellFormed possible with ⟨_, _, rfl⟩ | ⟨h, control, before, point, stands,
+    p = .fails ∨
+      (∃ d', d'.shown = d.shown ∧ (d'.Sent ↔ d.Sent) ∧ p = .stays fun _ => d') ∨
+      (∃ r, Renews d r ∧
+        p = if d.Sent then .stays (reaching r) else .moves (reaching r)) ∨
+      ∃ d', d'.shown = d.shown ∧ d'.Sent ∧ ¬ d.Sent ∧ p = .moves fun _ => d' := by
+  have sent_iff {r : ServiceRecord setup timeouts leaks} {toOpen} :
+      (DeliveryRecord.mk (some r) toOpen).Sent ↔ r.Sent :=
+    ⟨fun ⟨_, same, sent⟩ => Option.some.inj same ▸ sent, fun sent => ⟨r, rfl, sent⟩⟩
+  have silent {r : ServiceRecord setup timeouts leaks} {who : Player} {toOpen} :
+      (DeliveryRecord.mk (some (r.respond who none)) toOpen).Sent ↔
+        (DeliveryRecord.mk (some r) toOpen).Sent :=
+    sent_iff.trans (show (r.respond who none).Sent ↔ _ from (sent_iff (r := r)).symm)
+  rcases possible_cases wellFormed possible with ⟨_, rfl, rfl⟩ | ⟨h, control, before, point, stands,
     rfl, ⟨who, event, way, turn, rfl⟩ | ⟨who, _, _, rfl⟩ | ⟨command, _, _, member⟩⟩
-  · refine Or.inr (Or.inr (Or.inl ⟨_, fun shown => never fun who late => ?_, rfl⟩))
-    obtain ⟨_, _, _, _, found, _⟩ := (ServiceRecord.late_eq_some_iff _).mp late
-    cases found
+  · refine Or.inr (Or.inr (Or.inl ⟨_, ⟨fun _ => rfl, fun _ _ _ => ⟨?_, ?_⟩⟩,
+      (ite_eq_right ?_).symm⟩))
+    · exact fun sent => by cases sent
+    · refine Option.eq_none_iff_forall_ne_some.mpr fun who late => ?_
+      obtain ⟨_, _, _, _, found, _⟩ := (ServiceRecord.late_eq_some_iff _).mp late
+      cases found
+    · rintro ⟨_, none_, _⟩
+      cases none_
   · rcases turn.act_cases way with ⟨_, act⟩ | ⟨number, within, act⟩
-    · exact Or.inr (Or.inl (silent act))
-    · refine Or.inr (Or.inr (Or.inr ⟨_, ?_, ⟨_, _, _, _, _, turn, rfl⟩, act⟩))
+    · exact Or.inr (Or.inl ⟨_, by rw [turn.record]; rfl,
+        by rw [turn.record]; exact silent, act⟩)
+    · refine Or.inr (Or.inr (Or.inr ⟨_, by rw [turn.record]; rfl, sent_iff.mpr ?_,
+        by rw [turn.record, sent_iff]; exact turn.not_sent, act⟩))
       obtain ⟨_, offered⟩ := turn.exists_offered
       obtain ⟨_, _, _, named, _, packet⟩ := turn.carries covers offered
         (turn.slot_lt capacity within)
       rw [← packet]
       exact turn.sent_submitted named
-  · exact Or.inr (Or.inl (silent rfl))
-  · rcases stands.passage_cases member with ⟨rfl, _⟩ | ⟨_, _, quiet, rfl⟩ | ⟨event, ready, _, rfl⟩
+  · refine Or.inr (Or.inl ⟨_, ?_, ?_, rfl⟩)
+    · rfl
+    · exact silent
+  · rcases stands.passage_cases member with ⟨rfl, _⟩ | ⟨_, _, quiet, rfl⟩ |
+      ⟨r, renews, ⟨sent, rfl⟩ | ⟨unsent, rfl, _⟩⟩
     · exact Or.inl rfl
-    · refine Or.inr (Or.inl ⟨_, ?_, ?_, rfl⟩)
-      · rcases quiet.order with same | ⟨_, _, sent, _⟩
-        · exact fun after => ⟨_, rfl, (quiet.sent_iff same).mp after⟩
-        · exact fun _ => ⟨_, rfl, sent⟩
-      · rintro ⟨_, same, before⟩
-        obtain rfl := Option.some.inj same
-        rcases quiet.order with same | ⟨event, ready, _, order⟩
-        · exact Or.inl ((quiet.sent_iff same).mpr before)
-        · exact Or.inr (never fun who late => stands.late_completed late ready rfl order)
-    · refine Or.inr (Or.inr (Or.inl ⟨_, ?_, rfl⟩))
-      exact fun shown => never fun who late => stands.late_completed late ready rfl rfl
+    · refine Or.inr (Or.inl ⟨_, ?_, by rw [stands.record, sent_iff, sent_iff, quiet.sent_iff], rfl⟩)
+      exact congrArg (fun observation => some (Shown.mk observation _)) quiet.observation
+    · exact Or.inr (Or.inr (Or.inl ⟨r, renews, (ite_eq_left ⟨_, rfl, sent⟩).symm⟩))
+    · refine Or.inr (Or.inr (Or.inl ⟨r, renews, (ite_eq_right ?_).symm⟩))
+      exact fun sent => unsent (sent_iff.mp (stands.record ▸ sent))
 
 /-- **What a record recalls.** -/
 theorem delivery_recalls (wellFormed : setup.WellFormed) (covers : bounds.CoversOutputValues)
@@ -275,16 +341,35 @@ theorem delivery_recalls (wellFormed : setup.WellFormed) (covers : bounds.Covers
     {y' : setup.intendedProtocol.History} {d' : DeliveryRecord setup timeouts leaks}
     (possible : (D).Possible x d p) (leads : (D).Leads p x y d') (fits : (D).Fits y' d') :
     ∃ x' z, (D).Fits x' d ∧ (D).Leads p x' z d' ∧ (D).spot z = (D).spot y' := by
+  classical
   have here := delivery_fits wellFormed possible.1.choose_spec.1
-  rcases possible_shape wellFormed covers capacity possible with rfl | ⟨s, sent, _, rfl⟩ |
-    ⟨s, _, rfl⟩ | ⟨s, _, _, rfl⟩
+  rcases possible_shape wellFormed covers capacity possible with rfl | ⟨_, shows, sent, rfl⟩ |
+    ⟨r, renews, rfl⟩ | ⟨_, shows, sent, unsent, rfl⟩
   · exact leads.elim
-  · obtain ⟨fits, leads⟩ := recalls_stayAt sent here leads fits
-    exact ⟨y', y', fits, leads, rfl⟩
-  · obtain ⟨fits, leads⟩ := recalls_moveTo wellFormed here leads fits
-    exact ⟨y'.prior, y', fits, leads, rfl⟩
-  · obtain ⟨fits, leads⟩ := recalls_moveTo wellFormed here leads fits
-    exact ⟨y'.prior, y', fits, leads, rfl⟩
+  · obtain ⟨_, rfl⟩ := leads
+    obtain ⟨reached, before, after⟩ := fits
+    refine ⟨y', y', ⟨reached, before.trans shows, ?_⟩, ⟨rfl, rfl⟩, rfl⟩
+    simpa only [sent] using after
+  · obtain ⟨moved, before, rfl⟩ := Renews.leads here leads
+    obtain ⟨reached, shows, after⟩ := fits
+    obtain rfl := (ite_eq_right (renews.reaching_new moved before).1).mp after
+    rw [renews.shown_reaching] at shows
+    obtain ⟨moved', prior⟩ := shown_prior wellFormed moved shows.symm
+    have onward := (Outline.complete_onward setup.intendedModel).mpr ⟨moved', rfl⟩
+    have same : reaching r y = reaching r reached := by simp only [reaching, shows]
+    by_cases sent : d.Sent
+    · refine ⟨reached, reached, ⟨_, prior.symm.trans before, (ite_eq_left sent).mpr onward⟩,
+        ?_, rfl⟩
+      rw [ite_eq_left sent]
+      exact ⟨rfl, same⟩
+    · refine ⟨reached.prior, reached, ⟨_, prior.symm.trans before,
+        (ite_eq_right sent).mpr rfl⟩, ?_, rfl⟩
+      rw [ite_eq_right sent]
+      exact ⟨onward, same⟩
+  · obtain ⟨_, rfl⟩ := leads
+    obtain ⟨reached, before, after⟩ := fits
+    exact ⟨reached, y', ⟨reached, before.trans shows, (ite_eq_right unsent).mpr rfl⟩,
+      ⟨(ite_eq_left sent).mp after, rfl⟩, rfl⟩
 
 /-- **While something is late, the next record does not depend on the hidden values.** -/
 theorem delivery_steady (wellFormed : setup.WellFormed) (covers : bounds.CoversOutputValues)
@@ -293,32 +378,17 @@ theorem delivery_steady (wellFormed : setup.WellFormed) (covers : bounds.CoversO
     (possible : (D).Possible x d p) (possible' : (D).Possible x' d p)
     (leads : (D).Leads p x y r) (leads' : (D).Leads p x' y' r') :
     r = r' ∨ (r.late = none ∧ r'.late = none) := by
-  have same : shown setup (∃ r ∈ d.service, r.Sent) x.state =
-      shown setup (∃ r ∈ d.service, r.Sent) x'.state :=
-    (delivery_fits wellFormed possible.1.choose_spec.1).trans
-      (delivery_fits wellFormed possible'.1.choose_spec.1).symm
-  rcases possible_shape wellFormed covers capacity possible with rfl | ⟨s, _, sent, rfl⟩ |
-    ⟨s, prompt, rfl⟩ | ⟨s, sent, ⟨h, control, point, who, event, turn, service⟩, rfl⟩
+  classical
+  have here := delivery_fits wellFormed possible.1.choose_spec.1
+  have here' := delivery_fits wellFormed possible'.1.choose_spec.1
+  rcases possible_shape wellFormed covers capacity possible with rfl | ⟨_, _, _, rfl⟩ |
+    ⟨r, renews, rfl⟩ | ⟨_, _, _, _, rfl⟩
   · exact leads.elim
-  · obtain ⟨rfl, rfl⟩ := leads
-    obtain ⟨rfl, rfl⟩ := leads'
-    by_cases late : s.late = none
-    · exact Or.inr ⟨late, late⟩
-    · exact Or.inl (DeliveryRecord.ext rfl (shown_mono (fun before =>
-        ⟨s, rfl, (sent before).resolve_right late⟩) same))
-  · obtain ⟨_, rfl⟩ := leads
-    obtain ⟨_, rfl⟩ := leads'
-    exact Or.inr ⟨prompt _, prompt _⟩
-  · obtain ⟨onward, rfl⟩ := leads
-    obtain ⟨onward', rfl⟩ := leads'
-    obtain ⟨moved, rfl⟩ := (Outline.complete_onward _).mp onward
-    obtain ⟨moved', rfl⟩ := (Outline.complete_onward _).mp onward'
-    refine Or.inl (DeliveryRecord.ext rfl (shown_mono (fun _ => ⟨s, rfl, sent⟩)
-      (shown_after wellFormed moved moved' turn.state (position_of_ready turn.ready turn.decoded)
-        (by rw [turn.owned]; simp) (shown_mono ?_ same))))
-    rintro ⟨t, member, before⟩
-    rw [service] at member
-    exact turn.not_sent (Option.some.inj member ▸ before)
+  · exact Or.inl (leads.2.trans leads'.2.symm)
+  · obtain ⟨moved, before, rfl⟩ := Renews.leads here leads
+    obtain ⟨moved', before', rfl⟩ := Renews.leads here' leads'
+    exact Or.inr ⟨(renews.reaching_new moved before).2, (renews.reaching_new moved' before').2⟩
+  · exact Or.inl (leads.2.trans leads'.2.symm)
 
 /-- A player who has sent the packet for the open event did so at an earlier turn. -/
 theorem Replayed.earlier_turn
@@ -358,6 +428,8 @@ theorem delivery_punctual (wellFormed : setup.WellFormed)
   rcases possible_cases wellFormed possible with ⟨_, _, rfl⟩ | ⟨h, control, before, point, stands,
     rfl, ⟨actor, event, way, turn, same⟩ | ⟨actor, acting, idle, rfl⟩ | ⟨command, _, _, member⟩⟩
   · obtain ⟨_, rfl⟩ := leads
+    obtain ⟨_, _, late⟩ := Option.bind_eq_some_iff.mp late
+    obtain ⟨_, shows, rfl⟩ := Option.map_eq_some_iff.mp ‹_ = some _›
     obtain ⟨_, _, _, _, found, _⟩ := (ServiceRecord.late_eq_some_iff _).mp late
     cases found
   · rcases turn.act_cases way with ⟨_, act⟩ | ⟨_, _, act⟩
@@ -376,13 +448,21 @@ theorem delivery_punctual (wellFormed : setup.WellFormed)
     · change (if _ then _ else _) = _
       rw [ite_eq_right sent]
       exact Option.filter_eq_some_iff.mpr ⟨acting, decide_eq_true own⟩
-  · rcases stands.passage_cases member with ⟨rfl, _⟩ | ⟨_, _, quiet, rfl⟩ | ⟨event, ready, _, rfl⟩
+  · have here := delivery_fits wellFormed possible.1.choose_spec.1
+    have none_ {r} (renews : Renews (deliveryRecord setup timeouts leaks (some control)) r)
+        (leads : (D).Leads (if (deliveryRecord setup timeouts leaks (some control)).Sent then
+          .stays (reaching r) else .moves (reaching r)) x y d') : False := by
+      obtain ⟨moved, before, rfl⟩ := Renews.leads here leads
+      cases (renews.reaching_new moved before).2.symm.trans late
+    rcases stands.passage_cases member with ⟨rfl, _⟩ | ⟨_, _, quiet, rfl⟩ |
+      ⟨r, renews, ⟨sent, rfl⟩ | ⟨unsent, rfl, _⟩⟩
     · exact leads.elim
     · obtain ⟨_, rfl⟩ := leads
-      rcases quiet.order with order | ⟨event, ready, _, order⟩
-      · exact Or.inl ((ServiceRecord.late_round _ order).symm.trans late)
-      · exact (stands.late_completed late ready rfl order).elim
-    · obtain ⟨_, rfl⟩ := leads
-      exact (stands.late_completed late ready rfl rfl).elim
+      exact Or.inl ((ServiceRecord.late_round _
+        (congrArg EventPublicObservation.completionOrder quiet.observation)).symm.trans late)
+    · exact (none_ renews (by rw [ite_eq_left ⟨_, rfl, sent⟩]; exact leads)).elim
+    · refine (none_ renews ?_).elim
+      rw [ite_eq_right fun ⟨_, same, sent⟩ => unsent (Option.some.inj same ▸ sent)]
+      exact leads
 
 end Vegas

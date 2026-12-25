@@ -284,12 +284,22 @@ The one-packet game satisfies the new laws for programs in which everyone follow
 (`Vegas.delivery_laws`), so the paper's theorem is an instance as before.
 
 **The ledger (next).** What is missing is the same instance for programs in which players may
-omit. There should be one instance, for a program with any menu between the intended choices and
-all values, so that the paper's theorem and this one share their proof. The parts are:
+omit. There should be one instance for both games, the one in which players may omit and the one in
+which they may not, so that the paper's theorem and this one share their proof. The parts are:
 
 * *where a history of the ledger stands*. Done: a state of a program determines its history
   (`Vegas.SourceProgram.Setup.state_injective`), so the program history that the ledger has played
   is read from its state (`Vegas.intendedHistory?`), and no completed events are replayed;
+* *what the contract shows after a completion*. Done: it is a function of what the public observes
+  of the program point reached, the accepted handles and the clock
+  (`Vegas.EventGraphRuntime.State.publicView_justOpened`). This does not count the completed
+  events and does not ask that nobody failed. The record of a delivery adds one hidden value to
+  what the network shows, the one that the open event discloses (`Vegas.DeliveryRecord`);
+* *the program that is delivered*: at each decision a player either does what the program asks or
+  omits it. So a player can commit only to values that its guards accept. A value that they
+  reject, and a disclosure of it, are not moves of this game. On the ledger a player can still send
+  them, and then it has left the rules and ends with the payoff after a failure. If the guards
+  accept everything, this is the game of item 4;
 * *what matters of a history*: what everyone sees, and what the players that have not failed
   know. This and the law `mixes` come from the record form of the program;
 * *expiry*: an event that expires, or a disclosure that is rejected, completes with a failure, and

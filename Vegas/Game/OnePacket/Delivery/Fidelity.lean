@@ -53,7 +53,7 @@ omit [Fintype Player] in
 private theorem carrying_eq (own : view.application.publicView.ownTurn? who = some event)
     (number : Nat) : carrying setup timeouts leaks who past view number =
       slotResponse setup timeouts leaks who past view event
-        ((turnKey setup timeouts leaks who past view none).slot number) := by
+        ((turnKey setup timeouts leaks who past view).slot number) := by
   funext choice
   unfold carrying
   rw [own]
@@ -87,8 +87,8 @@ theorem pendingEvent_eq :
   pendingEvent_of_spec turn.own turn.unrecorded
 
 /-- The player has had its turn before if it was activated at the event. -/
-theorem again_iff {shown : Option (Shown setup)} :
-    (turnKey setup timeouts leaks who Past View shown).Again ↔
+theorem again_iff :
+    (turnKey setup timeouts leaks who Past View).Again ↔
       ∃ entry ∈ Past, ActivatedAt setup timeouts leaks who event entry := by
   constructor
   · rintro ⟨_, member, same⟩
@@ -104,15 +104,15 @@ theorem honestResponse_eq (assessment : setup.intendedModel.BehavioralAssessment
         ((TurnAct.send : TurnAct bounds.candidateCount).response setup timeouts leaks who
           Past View) := by
   have slot : ∀ {serial}, canonicalFreshSlot who (View).application = some serial →
-      (turnKey setup timeouts leaks who Past View none).slot
-        (turnKey setup timeouts leaks who Past View none).canonicalSlot = serial := by
+      (turnKey setup timeouts leaks who Past View).slot
+        (turnKey setup timeouts leaks who Past View).canonicalSlot = serial := by
     intro serial selected
     unfold TurnKey.slot
     rw [turn.canonicalSlot_eq selected]
     exact ite_self _
   change _ = (asIfHonestProfile setup timeouts leaks assessment who (some (Past, View))).map
     (carrying setup timeouts leaks who Past View
-      (turnKey setup timeouts leaks who Past View none).canonicalSlot)
+      (turnKey setup timeouts leaks who Past View).canonicalSlot)
   rw [carrying_eq turn.own]
   cases node : nodeView setup.informationGraph event with
   | bind owner payload outputEq codeEq =>
@@ -205,8 +205,8 @@ theorem Stands.of_boundary (wellFormed : setup.WellFormed) {rank : Nat}
     (intended : ProtocolState.Intended setup.program point) :
     ∃ x, Stands setup timeouts leaks bounds horizon scheduler h
         ⟨horizon - anchor.environmentRecall.length, none, anchor⟩ x point x ∧
-      (DeliveryRecord.of (some (serviceRecord setup timeouts leaks
-        ⟨horizon - anchor.environmentRecall.length, none, anchor⟩)) x.state).late = none := by
+      (deliveryRecord setup timeouts leaks
+        (some ⟨horizon - anchor.environmentRecall.length, none, anchor⟩)).late = none := by
   classical
   have decoded : decodedPoint setup anchor.application.config = some point :=
     (decodedPoint_eq_of_isPrefix boundary.ordered).trans decoded
@@ -259,8 +259,7 @@ theorem delivery_fidelity [Finite setup.intendedProtocol.History]
         control.execution.observe (application setup timeouts leaks) who) :=
       info.symm.trans (turn.info turn.acting)
     have first : ¬ (turnKey setup timeouts leaks who (control.execution.logs who)
-        (control.execution.observe (application setup timeouts leaks) who)
-          (shown setup False x.state)).Again :=
+        (control.execution.observe (application setup timeouts leaks) who)).Again :=
       fun again => by
         obtain ⟨entry, member, activated⟩ := turn.again_iff.mp again
         obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj (same.symm.trans here))

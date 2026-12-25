@@ -215,7 +215,7 @@ def stand (state : (application setup timeouts leaks).ProtocolState) :
     Option (setup.intendedProtocol.History × DeliveryRecord setup timeouts leaks) :=
   ((intendedHistory? setup timeouts leaks state).bind fun x =>
       withSent timeouts leaks x state).map fun y =>
-    (y, .of (state.map (serviceRecord setup timeouts leaks)) y.state)
+    (y, deliveryRecord setup timeouts leaks state)
 
 variable {setup timeouts leaks} in
 /-- The place of a state, given the program history that it has played. -/
@@ -223,13 +223,13 @@ theorem stand_of_played {state : (application setup timeouts leaks).ProtocolStat
     {x : setup.intendedProtocol.History}
     (played : intendedHistory? setup timeouts leaks state = some x) :
     stand setup timeouts leaks state = (withSent timeouts leaks x state).map fun y =>
-      (y, .of (state.map (serviceRecord setup timeouts leaks)) y.state) := by
+      (y, deliveryRecord setup timeouts leaks state) := by
   rw [stand, played, Option.bind_some]
 
 variable {setup timeouts leaks} in
 /-- Before the start, the program is at its start. -/
 theorem stand_none : stand setup timeouts leaks none =
-    some (setup.intendedProtocol.initHistory, .of none none) :=
+    some (setup.intendedProtocol.initHistory, ⟨none, none⟩) :=
   stand_of_played (intendedHistory?_eq_some.mpr rfl)
 
 variable [Fintype Player] (bounds : MessageBounds setup.informationGraph) (horizon : Nat)
@@ -257,6 +257,15 @@ theorem Replayed.replay {h : (onePacketProtocol setup timeouts leaks bounds hori
     (stands : Replayed setup timeouts leaks bounds horizon scheduler h control x point) :
     intendedHistory? setup timeouts leaks (some control) = some x :=
   intendedHistory?_eq_some.mpr (stands.state.trans stands.decoded.symm)
+
+/-- The delivery record of a history, given the program point that the contract has reached. -/
+theorem Replayed.record {h : (onePacketProtocol setup timeouts leaks bounds horizon
+      scheduler).History} {control : (application setup timeouts leaks).Control}
+    {x : setup.intendedProtocol.History} {point : ProtocolState setup.program}
+    (stands : Replayed setup timeouts leaks bounds horizon scheduler h control x point) :
+    deliveryRecord setup timeouts leaks (some control) =
+      ⟨some (serviceRecord setup timeouts leaks control), toOpen setup point⟩ :=
+  DeliveryRecord.ext rfl (congrArg (Option.bind · (toOpen setup)) stands.decoded)
 
 theorem replayed_of_replay (wellFormed : setup.WellFormed)
     {h : (onePacketProtocol setup timeouts leaks bounds horizon scheduler).History}
@@ -302,12 +311,14 @@ theorem stand_undisturbed {before after : (application setup timeouts leaks).Con
     stand setup timeouts leaks (some after) =
       ((intendedHistory? setup timeouts leaks (some before)).bind fun x =>
         withSent timeouts leaks x (some before)).map fun y =>
-          (y, .of (some (serviceRecord setup timeouts leaks after)) y.state) := by
+          (y, ⟨some (serviceRecord setup timeouts leaks after),
+            (deliveryRecord setup timeouts leaks (some before)).toOpen⟩) := by
   have played : intendedHistory? setup timeouts leaks (some after) =
       intendedHistory? setup timeouts leaks (some before) :=
     congrArg (fun config => setup.intendedProtocol.historyAt? (decodedPoint setup config))
       same.config
-  simp only [stand, played, withSent, same.sentChoice?_eq, Option.map_some]
+  simp only [stand, played, withSent, same.sentChoice?_eq, deliveryRecord, nativeDecodedState,
+    same.config, Option.map_some]
 
 end Native
 

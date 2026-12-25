@@ -220,7 +220,7 @@ theorem delivery_fails (wellFormed : setup.WellFormed)
   · cases absurd
   · refine ⟨idle, ?_, fun _ _ => rfl⟩
     rcases stands.passage_cases member with ⟨_, event, who, _, opened, ⟨entered, activated, due⟩,
-      acts⟩ | ⟨_, _, _, absurd⟩ | ⟨_, _, _, absurd⟩
+      acts⟩ | ⟨_, _, _, absurd⟩ | ⟨_, _, ⟨_, absurd⟩ | ⟨_, absurd, _⟩⟩
     · have ready := (State.publicView_eventReady _ _).mp opened
       have margin := timely event (Option.isSome_iff_exists.mpr ⟨who, acts⟩)
       obtain ⟨entry, recorded, own⟩ := recalled_turn_of_ownerActivatedSince timeouts leaks
@@ -247,6 +247,7 @@ theorem delivery_fails (wellFormed : setup.WellFormed)
           obtain ⟨_, activated', early⟩ := (State.timely_iff timeouts _ _).mpr within
           obtain rfl := Option.some.inj (activated'.symm.trans activated)
           omega
+    · cases absurd
     · cases absurd
     · cases absurd
 

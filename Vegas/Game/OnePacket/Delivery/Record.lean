@@ -15,7 +15,8 @@ A run of the one-packet game delivers the choices of a program through a network
 scheduler and a contract. The *service record* (`Vegas.ServiceRecord`) is everything
 about a run except the hidden values: what the scheduler sees and remembers, the
 packets that leaked to each player, and what each player saw and sent at its turns.
-The *delivery record* (`Vegas.DeliveryRecord`) adds what the program shows.
+The *delivery record* (`Vegas.DeliveryRecord`) adds one hidden value: the one that the open
+event opens. Its owner knows it, and may choose when to send by it.
 
 The rest of the file reads the record: whether the choice for the open event has been
 sent (`Vegas.ServiceRecord.Sent`), whose turn it is (`Vegas.DeliveryRecord.turn`),
@@ -237,12 +238,12 @@ theorem serviceRecord_round {remaining : Nat} {actor : Option Player}
 
 variable (setup timeouts leaks) in
 /-- What a player at its turn knows about the delivery: what it sees, its earlier
-turns, and what the program shows it. -/
+turns, and the value that it opens now, if it opens one. -/
 structure TurnKey where
   owner : Player
   seen : OperationalView setup timeouts leaks
   turns : List (TurnRecord setup timeouts leaks)
-  shown : Option (Shown setup)
+  toOpen : Option (Raw L)
 
 namespace TurnKey
 
@@ -271,7 +272,7 @@ one that an honest player uses. -/
 def slot (number : Nat) : Nat :=
   if SlotCommitted key.outputs key.owner number then key.canonicalSlot else number
 
-/-- The opening of an accepted handle with the value that the program shows. -/
+/-- The opening of an accepted handle with a value. -/
 def opening (event : setup.informationGraph.EventId) (handle : Handle setup.informationGraph)
     (raw : Raw L) : WitnessedPacket setup.informationGraph :=
   ⟨.opening event handle raw, some ⟨handle, raw⟩, key.seen.1.tokenFor (.opening event handle raw)⟩
@@ -283,11 +284,8 @@ def packet (number : Nat) : Option (WitnessedPacket setup.informationGraph) :=
   key.event?.bind fun event =>
     match nodeView setup.informationGraph event with
     | .bind .. => some (key.commitment event (key.slot number))
-    | .resolve _ payload binding .. =>
-        match key.seen.1.accepted binding.field, key.shown.bind fun shown =>
-            binding.get? shown.store with
-        | some handle, some (.success value) => some (key.opening event handle ⟨payload, value⟩)
-        | _, _ => none
+    | .resolve _ _ binding .. => (key.seen.1.accepted binding.field).bind fun handle =>
+        key.toOpen.map (key.opening event handle)
     | .sample .. => none
 
 /-- The player has had this turn before. -/
@@ -295,39 +293,35 @@ def Again : Prop := ∃ turn ∈ key.turns, turn.1.1.ownTurn? key.owner = key.ev
 
 /-- What the player knew at each of its chances to act at an event, newest first. The turns are
 given newest first too. -/
-def chances (owner : Player) (shown : Option (Shown setup))
+def chances (owner : Player) (toOpen : Option (Raw L))
     (event : Option setup.informationGraph.EventId) :
     List (TurnRecord setup timeouts leaks) → List (Option (TurnKey setup timeouts leaks))
   | [] => []
   | turn :: earlier => if turn.1.1.ownTurn? owner = event then
-      some ⟨owner, turn.1, earlier.reverse, shown⟩ :: chances owner shown event earlier
-    else chances owner shown event earlier
+      some ⟨owner, turn.1, earlier.reverse, toOpen⟩ :: chances owner toOpen event earlier
+    else chances owner toOpen event earlier
 
 /-- The earlier chances of the player to act at the event. -/
 def before : List (Option (TurnKey setup timeouts leaks)) :=
-  chances key.owner key.shown key.event? key.turns.reverse
+  chances key.owner key.toOpen key.event? key.turns.reverse
 
 end TurnKey
 
 variable (setup timeouts leaks) in
-/-- **The delivery record**: the service record, and what the program shows. There is no
-service record before the initial draw. -/
+/-- **The delivery record**: the service record, and the value that the open event opens, if it
+opens one. There is no service record before the initial draw. -/
 @[ext] structure DeliveryRecord where
   service : Option (ServiceRecord setup timeouts leaks)
-  shown : Option (Shown setup)
+  toOpen : Option (Raw L)
 
 namespace DeliveryRecord
 
-/-- The service record together with what a history of the program shows. Once a choice
-is sent, the program is one step ahead, and what it opens next is still to come. -/
-def of (service : Option (ServiceRecord setup timeouts leaks)) (x : setup.ProtocolState) :
-    DeliveryRecord setup timeouts leaks :=
-  ⟨service, Vegas.shown setup (∃ r ∈ service, r.Sent) x⟩
+/-- The choice for the open event has been sent. -/
+def Sent (d : DeliveryRecord setup timeouts leaks) : Prop := ∃ r ∈ d.service, r.Sent
 
-theorem shown_of (r : ServiceRecord setup timeouts leaks) (x : setup.ProtocolState) :
-    (of (some r) x).shown = Vegas.shown setup r.Sent x :=
-  congrArg (Vegas.shown setup · x) (propext ⟨fun ⟨_, same, sent⟩ => Option.some.inj same ▸ sent,
-    fun sent => ⟨r, rfl, sent⟩⟩)
+/-- What the program shows at the point that the contract has reached. -/
+def shown (d : DeliveryRecord setup timeouts leaks) : Option (Shown setup) :=
+  d.service.map fun r => ⟨r.contract.observation, d.toOpen⟩
 
 open Classical in
 /-- The player whose turn it is to act for the program. -/
@@ -345,8 +339,15 @@ nothing. -/
 def waited (d : DeliveryRecord setup timeouts leaks) :
     List (Option (TurnKey setup timeouts leaks)) :=
   d.service.elim [] fun r => if r.Sent then [] else r.late.elim [] fun who =>
-    TurnKey.chances who d.shown r.contract.openEvent? (r.turns who).reverse
+    TurnKey.chances who d.toOpen r.contract.openEvent? (r.turns who).reverse
 
 end DeliveryRecord
+
+variable (setup timeouts leaks) in
+/-- The delivery record of a state of the one-packet game. -/
+def deliveryRecord (state : (application setup timeouts leaks).ProtocolState) :
+    DeliveryRecord setup timeouts leaks where
+  service := state.map (serviceRecord setup timeouts leaks)
+  toOpen := (nativeDecodedState setup timeouts leaks state).bind (toOpen setup)
 
 end Vegas

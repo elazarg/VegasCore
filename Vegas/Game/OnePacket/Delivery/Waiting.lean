@@ -27,11 +27,11 @@ variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
   {setup : Setup (Player := Player) (L := L)}
   {timeouts : EventTimeouts setup.informationGraph}
   {leaks : MessageNetwork.ObservationRule Player (WitnessedPacket setup.informationGraph)}
-  {owner : Player} {shown : Option (Shown setup)} {event : Option setup.informationGraph.EventId}
+  {owner : Player} {toOpen : Option (Raw L)} {event : Option setup.informationGraph.EventId}
   {turns : List (TurnRecord setup timeouts leaks)}
 
 theorem chances_eq_nil_iff :
-    chances owner shown event turns = [] ↔ ∀ turn ∈ turns, turn.1.1.ownTurn? owner ≠ event := by
+    chances owner toOpen event turns = [] ↔ ∀ turn ∈ turns, turn.1.1.ownTurn? owner ≠ event := by
   induction turns with
   | nil => simp [chances]
   | cons turn earlier ih =>
@@ -42,12 +42,12 @@ theorem chances_eq_nil_iff :
         exact (and_iff_right here).symm
 
 /-- The oldest chance is a first one. -/
-theorem exists_first_chance (some_ : chances owner shown event turns ≠ []) :
-    ∃ key, some key ∈ chances owner shown event turns ∧ ¬ key.Again := by
+theorem exists_first_chance (some_ : chances owner toOpen event turns ≠ []) :
+    ∃ key, some key ∈ chances owner toOpen event turns ∧ ¬ key.Again := by
   induction turns with
   | nil => exact (some_ rfl).elim
   | cons turn earlier ih =>
-      by_cases before : chances owner shown event earlier = []
+      by_cases before : chances owner toOpen event earlier = []
       · rw [chances] at some_ ⊢
         split_ifs at some_ ⊢ with here
         · refine ⟨_, List.mem_cons_self, fun ⟨old, member, again⟩ => ?_⟩
@@ -77,26 +77,37 @@ local notation "D" => delivery setup timeouts leaks bounds horizon scheduler
 
 omit [Fintype Player] in
 open Classical in
-theorem DeliveryRecord.waited_of_sent {x : setup.ProtocolState} (sent : r.Sent) :
-    (DeliveryRecord.of (some r) x).waited = [] :=
+/-- No chance has passed after the player has sent something, or before anybody is late. -/
+theorem DeliveryRecord.waited_eq_nil (over : d.Sent ∨ d.late = none) : d.waited = [] := by
+  obtain ⟨_ | r, _⟩ := d
+  · rfl
+  · change (if _ then _ else _) = _
+    rcases over with ⟨_, same, sent⟩ | punctual
+    · exact ite_eq_left (Option.some.inj same ▸ sent)
+    · rw [show r.late = none from punctual]
+      exact ite_self _
+
+omit [Fintype Player] in
+open Classical in
+theorem DeliveryRecord.waited_of_sent {toOpen : Option (Raw L)} (sent : r.Sent) :
+    (DeliveryRecord.mk (some r) toOpen).waited = [] :=
   ite_eq_left sent
 
 omit [Fintype Player] in
 open Classical in
-theorem DeliveryRecord.waited_of_punctual {x : setup.ProtocolState} (punctual : r.late = none) :
-    (DeliveryRecord.of (some r) x).waited = [] := by
+theorem DeliveryRecord.waited_of_punctual {toOpen : Option (Raw L)} (punctual : r.late = none) :
+    (DeliveryRecord.mk (some r) toOpen).waited = [] := by
   change (if _ then _ else _) = _
   rw [punctual]
   exact ite_self _
 
 omit [Fintype Player] in
 open Classical in
-theorem DeliveryRecord.waited_of_late {x : setup.ProtocolState} (unsent : ¬ r.Sent)
-    (late : r.late = some who) : (DeliveryRecord.of (some r) x).waited =
-      TurnKey.chances who (Vegas.shown setup False x) r.contract.openEvent?
-        (r.turns who).reverse := by
+theorem DeliveryRecord.waited_of_late {toOpen : Option (Raw L)} (unsent : ¬ r.Sent)
+    (late : r.late = some who) : (DeliveryRecord.mk (some r) toOpen).waited =
+      TurnKey.chances who toOpen r.contract.openEvent? (r.turns who).reverse := by
   change (if _ then _ else _) = _
-  rw [ite_eq_right unsent, late, Option.elim_some, DeliveryRecord.shown_of_unsent unsent]
+  rw [ite_eq_right unsent, late, Option.elim_some]
 
 namespace AtTurn
 
@@ -111,26 +122,25 @@ theorem openEvent_eq : (serviceRecord setup timeouts leaks control).contract.ope
 
 /-- At its turn a player remembers all its earlier chances. -/
 theorem waited_eq (wellFormed : setup.WellFormed) :
-    (DeliveryRecord.of (some (serviceRecord setup timeouts leaks control)) x.state).waited =
+    (deliveryRecord setup timeouts leaks (some control)).waited =
       (turnKey setup timeouts leaks who (control.execution.logs who)
-        (control.execution.observe (application setup timeouts leaks) who)
-          (shown setup False x.state)).before := by
+        (control.execution.observe (application setup timeouts leaks) who)).before := by
   have key : (turnKey setup timeouts leaks who (control.execution.logs who)
-      (control.execution.observe (application setup timeouts leaks) who)
-        (shown setup False x.state)).event? = some event := turn.own
+      (control.execution.observe (application setup timeouts leaks) who)).event? =
+        some event := turn.own
   by_cases again : (turnKey setup timeouts leaks who (control.execution.logs who)
-      (control.execution.observe (application setup timeouts leaks) who)
-        (shown setup False x.state)).Again
-  · rw [DeliveryRecord.waited_of_late turn.not_sent (delivery_overdue (bounds := bounds)
-      wellFormed ⟨turn.stands.placed, turn.turn_eq⟩ (turn.prompt_of_again again)),
-      turn.openEvent_eq, TurnKey.before, key]
+      (control.execution.observe (application setup timeouts leaks) who)).Again
+  · have late := delivery_overdue (bounds := bounds) wellFormed ⟨turn.stands.placed, turn.turn_eq⟩
+      (turn.prompt_of_again again)
+    rw [turn.record] at late ⊢
+    rw [DeliveryRecord.waited_of_late turn.not_sent late, turn.openEvent_eq, TurnKey.before, key,
+      turn.toOpen_eq]
     rfl
   · have none_ : (turnKey setup timeouts leaks who (control.execution.logs who)
-        (control.execution.observe (application setup timeouts leaks) who)
-          (shown setup False x.state)).before = [] :=
+        (control.execution.observe (application setup timeouts leaks) who)).before = [] :=
       TurnKey.chances_eq_nil_iff.mpr fun old member there =>
         again ⟨old, List.mem_reverse.mp member, there⟩
-    rw [none_]
+    rw [none_, turn.record]
     refine DeliveryRecord.waited_of_punctual (Option.eq_none_iff_forall_ne_some.mpr ?_)
     intro other late
     obtain ⟨next, old, opened, acts, found, _⟩ := (ServiceRecord.late_eq_some_iff _).mp late
@@ -164,8 +174,7 @@ theorem delivery_began (wellFormed : setup.WellFormed) (acting : (D).Acting who 
   classical
   obtain ⟨control, _, _, turn, rfl⟩ := atTurn_of_turn wellFormed acting.1 acting.2
   have before : (turnKey setup timeouts leaks who (control.execution.logs who)
-      (control.execution.observe (application setup timeouts leaks) who)
-        (shown setup False x.state)).Again := by
+      (control.execution.observe (application setup timeouts leaks) who)).Again := by
     by_contra first
     cases (turn.prompt_of_first first).symm.trans again
   rw [turn.waited_eq wellFormed]
@@ -177,7 +186,7 @@ theorem delivery_began (wellFormed : setup.WellFormed) (acting : (D).Acting who 
 
 /-- **Silence at a turn lets a chance pass.** -/
 theorem delivery_waited_kept (wellFormed : setup.WellFormed) (acting : (D).Acting who h x d) :
-    (d.kept x).waited = (D).keyOf d :: d.waited := by
+    d.kept.waited = (D).keyOf d :: d.waited := by
   obtain ⟨control, _, event, turn, rfl⟩ := atTurn_of_turn wellFormed acting.1 acting.2
   have unsent : ¬ ((serviceRecord setup timeouts leaks control).respond who none).Sent :=
     turn.not_sent
@@ -198,8 +207,7 @@ theorem delivery_waited_kept (wellFormed : setup.WellFormed) (acting : (D).Actin
         exact ite_eq_left (decide_eq_true here)
     | some first =>
         have before : (turnKey setup timeouts leaks who (control.execution.logs who)
-            (control.execution.observe (application setup timeouts leaks) who)
-              (shown setup False x.state)).Again :=
+            (control.execution.observe (application setup timeouts leaks) who)).Again :=
           ⟨first, List.mem_of_find?_eq_some old, (of_decide_eq_true (List.find?_some
             (p := fun turn : TurnRecord setup timeouts leaks =>
               decide (turn.1.1.ownTurn? who = some event)) old)).trans turn.own.symm⟩
@@ -214,7 +222,7 @@ theorem delivery_waited_kept (wellFormed : setup.WellFormed) (acting : (D).Actin
       some event := turn.openEvent_eq
   rw [DeliveryRecord.kept, turn.respond_of, DeliveryRecord.waited_of_late unsent late, turns,
     opens, List.reverse_append, List.reverse_singleton, List.singleton_append, TurnKey.chances,
-    ite_eq_left here, List.reverse_reverse, turn.waited_eq wellFormed]
+    ite_eq_left here, List.reverse_reverse, turn.waited_eq wellFormed, ← turn.toOpen_eq]
   refine congrArg₂ List.cons turn.key_of.symm ?_
   rw [← turn.own]
   rfl
@@ -230,14 +238,15 @@ theorem delivery_waited_stays (wellFormed : setup.WellFormed)
   · cases same
   · cases idle.symm.trans turn.turn_eq
   · obtain rfl := Passage.stays.inj same
+    rw [stands.record]
     by_cases sent : (serviceRecord setup timeouts leaks control).Sent
     · rw [DeliveryRecord.waited_of_sent sent]
       exact DeliveryRecord.waited_of_sent sent
     have nothing : (serviceRecord setup timeouts leaks control).contract.ownTurn? actor = none := by
       by_contra own
-      have turn : (DeliveryRecord.of (some (serviceRecord setup timeouts leaks control))
-          x.state).turn = some actor := (ite_eq_right sent).trans (Option.filter_eq_some_iff.mpr
-        ⟨acting, decide_eq_true (Option.isSome_iff_ne_none.mpr own)⟩)
+      have turn : (deliveryRecord setup timeouts leaks (some control)).turn = some actor :=
+        (ite_eq_right sent).trans (Option.filter_eq_some_iff.mpr
+          ⟨acting, decide_eq_true (Option.isSome_iff_ne_none.mpr own)⟩)
       cases idle.symm.trans turn
     have elsewhere {who : Player} {event}
         (opened : (serviceRecord setup timeouts leaks control).contract.EventReady event)
@@ -266,47 +275,57 @@ theorem delivery_waited_stays (wellFormed : setup.WellFormed)
         rw [elsewhere opened acts]
         rfl
   · rcases stands.passage_cases member with ⟨same, _⟩ | ⟨outside, leaked, quiet, same⟩ |
-      ⟨event, _, _, same⟩
+      ⟨r, renews, ⟨sent, same⟩ | ⟨_, same, _⟩⟩
     · cases same
     · obtain rfl := Passage.stays.inj same
-      rcases quiet.order with order | ⟨event, ready, sent, order⟩
-      · by_cases sent : (serviceRecord setup timeouts leaks control).Sent
-        · rw [DeliveryRecord.waited_of_sent sent]
-          exact DeliveryRecord.waited_of_sent ((quiet.sent_iff order).mpr sent)
-        have unsent := mt (quiet.sent_iff (command := command) (leaked := leaked) order).mp sent
-        have opens : outside.application.openEvent? =
-            (serviceRecord setup timeouts leaks control).contract.openEvent? := by
-          unfold PublicView.openEvent?
-          refine congrArg (List.find? · _) (funext fun event => decide_eq_decide.mpr ?_)
-          unfold PublicView.EventReady
-          rw [order]
-        cases who : (serviceRecord setup timeouts leaks control).late with
-        | none =>
-            rw [DeliveryRecord.waited_of_punctual who]
-            exact DeliveryRecord.waited_of_punctual ((ServiceRecord.late_round _ order).trans who)
-        | some who' =>
-            rw [DeliveryRecord.waited_of_late sent who]
-            refine (DeliveryRecord.waited_of_late unsent
-              ((ServiceRecord.late_round _ order).trans who)).trans ?_
-            exact congrArg (TurnKey.chances who' _ · _) opens
+      rw [stands.record]
+      have order := congrArg EventPublicObservation.completionOrder quiet.observation
+      by_cases sent : (serviceRecord setup timeouts leaks control).Sent
       · rw [DeliveryRecord.waited_of_sent sent]
-        exact DeliveryRecord.waited_of_punctual (Option.eq_none_iff_forall_ne_some.mpr
-          fun who late => stands.late_completed late ready rfl order)
+        exact DeliveryRecord.waited_of_sent (quiet.sent_iff.mpr sent)
+      have unsent := mt (quiet.sent_iff (command := command) (leaked := leaked)).mp sent
+      have opens : outside.application.openEvent? =
+          (serviceRecord setup timeouts leaks control).contract.openEvent? := by
+        unfold PublicView.openEvent?
+        refine congrArg (List.find? · _) (funext fun event => decide_eq_decide.mpr ?_)
+        unfold PublicView.EventReady
+        rw [order]
+      cases who : (serviceRecord setup timeouts leaks control).late with
+      | none =>
+          rw [DeliveryRecord.waited_of_punctual who]
+          exact DeliveryRecord.waited_of_punctual ((ServiceRecord.late_round _ order).trans who)
+      | some who' =>
+          rw [DeliveryRecord.waited_of_late sent who]
+          refine (DeliveryRecord.waited_of_late unsent
+            ((ServiceRecord.late_round _ order).trans who)).trans ?_
+          exact congrArg (TurnKey.chances who' _ · _) opens
+    · obtain rfl := Passage.stays.inj same
+      have sent : (deliveryRecord setup timeouts leaks (some control)).Sent := ⟨_, rfl, sent⟩
+      rw [DeliveryRecord.waited_eq_nil (Or.inl sent)]
+      have here := delivery_fits wellFormed possible.1.choose_spec.1
+      obtain ⟨moved, before, _⟩ := Renews.leads here (by rw [ite_eq_left sent]; exact ⟨rfl, rfl⟩ :
+        (D).Leads (if (deliveryRecord setup timeouts leaks (some control)).Sent then
+          .stays (reaching r) else .moves (reaching r)) x x (reaching r x))
+      exact DeliveryRecord.waited_eq_nil (Or.inr (renews.reaching_new moved before).2)
     · cases same
 
 /-- When the program goes on, no chance has passed. -/
 theorem delivery_waited_moves (wellFormed : setup.WellFormed) (covers : bounds.CoversOutputValues)
     (capacity : ∀ who, bindingEventCount setup.informationGraph who < bounds.candidateCount)
     {next : setup.intendedProtocol.History → DeliveryRecord setup timeouts leaks}
-    (possible : (D).Possible x d (.moves next)) : (next y).waited = [] := by
+    (possible : (D).Possible x d (.moves next)) (onward : (D).Onward x y) :
+    (next y).waited = [] := by
+  classical
+  have here := delivery_fits wellFormed possible.1.choose_spec.1
   rcases possible_shape wellFormed covers capacity possible with same | ⟨_, _, _, same⟩ |
-    ⟨s, prompt, same⟩ | ⟨s, sent, _, same⟩
+    ⟨r, renews, same⟩ | ⟨_, _, sent, _, same⟩
   · cases same
   · cases same
+  · obtain ⟨moved, before, arrived⟩ := Renews.leads here (same ▸ ⟨onward, rfl⟩ :
+      (D).Leads (if d.Sent then .stays (reaching r) else .moves (reaching r)) x y (next y))
+    exact arrived ▸ DeliveryRecord.waited_eq_nil (Or.inr (renews.reaching_new moved before).2)
   · obtain rfl := Passage.moves.inj same
-    exact DeliveryRecord.waited_of_punctual (prompt _)
-  · obtain rfl := Passage.moves.inj same
-    exact DeliveryRecord.waited_of_sent sent
+    exact DeliveryRecord.waited_eq_nil (Or.inl sent)
 
 /-- **Until it sends something, the player that is late is the one who acts in the program.** -/
 theorem delivery_waiting (wellFormed : setup.WellFormed) (placed : (D).place h = some (x, d))
@@ -321,13 +340,7 @@ theorem delivery_waiting (wellFormed : setup.WellFormed) (placed : (D).place h =
   | none => exact (waited (DeliveryRecord.waited_of_punctual late)).elim
   | some who =>
       obtain ⟨event, _, opened, acts, _⟩ := (ServiceRecord.late_eq_some_iff _).mp late
-      have nothing : openPacket control.execution.network.inputs
-        control.execution.application.publicView = none := Option.not_isSome_iff_eq_none.mp unsent
-      obtain rfl : before = x := by
-        have sent := stands.sent
-        simp only [withSent, sentChoice?, nothing, Option.map_none, Option.elim_none,
-          Option.some.injEq] at sent
-        exact sent
+      obtain rfl := Stands.eq_of_unsent stands.sent (Option.not_isSome_iff_eq_none.mp unsent)
       have moves : ProtocolView.actor who setup.program (ProtocolState.observe who setup.program
           point) = some who := by
         rw [decodedPoint_actor who ((control.execution.application.publicView_eventReady event).mp
