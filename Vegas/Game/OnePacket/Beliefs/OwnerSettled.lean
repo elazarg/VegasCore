@@ -332,11 +332,11 @@ end Settled
 
 section Openable
 
-/-- **A named slot of a debt-free late owner is openable.** Along a history at
-whose decoded point `who` owes no failure, and at which some ready event is
-named by none of `who`'s packets, every prepared slot that a packet of `who`
-names is openable. -/
-theorem openable_of_pending {control : (application setup timeouts leaks).Control}
+/-- **A named slot of a debt-free late owner holds the value that its event stored.** Along a
+history at whose decoded point `who` owes no failure, and at which some ready event is named
+by none of `who`'s packets, the slot that a commitment of `who` names opens to the value of
+the committed event. -/
+theorem stored_of_named {control : (application setup timeouts leaks).Control}
     (trace : (onePacketProtocol setup timeouts leaks bounds horizon scheduler).Trace (some control))
     {who : Player}
     (debtFree : ∀ point, nativeDecodedState setup timeouts leaks (some control) = some point →
@@ -344,13 +344,16 @@ theorem openable_of_pending {control : (application setup timeouts leaks).Contro
     (pending : ∃ event, control.execution.application.config.cut.Ready event ∧
       ∀ message ∈ (application setup timeouts leaks).outputs (control.execution.logs who),
         message.payload.call.event? setup.informationGraph ≠ some event)
-    (serial : Nat)
-    (named : NamedSlot who ((application setup timeouts leaks).outputs (control.execution.logs
-      who))
-      serial) :
-    ∃ raw, control.execution.application.candidates.lookup (who, .prepared serial) =
-      .openable raw := by
-  obtain ⟨message, output, event, call⟩ := named
+    {message : Message Player (WitnessedPacket setup.informationGraph)}
+    (output : message ∈ (application setup timeouts leaks).outputs (control.execution.logs who))
+    {event : setup.informationGraph.EventId} {serial : Nat}
+    (call : message.payload.call = .commitment event (who, .prepared serial)) :
+    ∃ payload, ∃ layoutEq : setup.informationGraph.outputLayout event = .binding who payload,
+      ∃ value, (⟨.inr event, layoutEq⟩ : EventGraph.FieldRef setup.informationGraph.layout
+          (.binding who payload)).get? control.execution.application.config.store =
+            some (.success value) ∧
+        control.execution.application.candidates.lookup (who, .prepared serial) =
+          .openable ⟨payload, value⟩ := by
   have rawTrace := (bounds.onePacketMenu timeouts leaks).toRawTrace (initialDistribution setup)
     horizon scheduler trace
   have clean := (bounds.onePacketMenu_countClean timeouts leaks scheduler).history
@@ -359,116 +362,73 @@ theorem openable_of_pending {control : (application setup timeouts leaks).Contro
   have signed := signedCommitments_history timeouts leaks (initialDistribution setup)
     (serviceInitialDistribution_initialized setup) horizon scheduler rawTrace
   obtain ⟨entry, entryMember, entryEmitted⟩ := List.mem_filterMap.mp output
-  obtain ⟨k, inside, entryEq⟩ := List.getElem_of_mem entryMember
-  obtain ⟨_, _, _, _, _, recorded⟩ := recallRecord_of_trace (timeouts := timeouts) trace control rfl
-    who k inside
-  rw [entryEq] at recorded
-  have sender := (signed.emissions who entry entryMember message entryEmitted).1
-  rcases entry with ⟨view, ⟨transmission⟩, emitted⟩
-  cases transmission with
-  | none =>
-      change emitted = none at recorded
-      change emitted = some message at entryEmitted
-      rw [recorded] at entryEmitted
-      cases entryEmitted
-  | some submission =>
-      obtain ⟨other, sent, packetEq, _, prepared⟩ := recorded
-      change emitted = some other at sent
-      change emitted = some message at entryEmitted
-      rw [sent] at entryEmitted
-      cases entryEmitted
-      change PreparationRecorded who control.execution.application submission.call at prepared
-      unfold PreparationRecorded at prepared
-      rw [← packetEq, call] at prepared
-      obtain ⟨other, handleEq, meaning⟩ := prepared
-      cases handleEq
-      cases opening : submission.call.opening with
-      | some raw =>
-          refine ⟨raw, ?_⟩
-          rw [meaning, opening]
-          rfl
-      | none =>
-          exfalso
-          rw [opening] at meaning
-          change control.execution.application.candidates.lookup (who, .prepared serial) =
-            .unopenable at meaning
-          -- The committed event is complete.
-          have input := output_mem_inputs_of_trace (timeouts := timeouts) bounds trace who message
-            output
-          have permitted := (countPermits_eq_true_iff _ _).mp (clean.2 message input)
-          obtain ⟨tokenEvent, tokenNamed, tokenEq⟩ :=
-            (WitnessedPacket.tokenValid_iff _).mp permitted.1
-          rw [call] at tokenNamed
-          cases Option.some.inj tokenNamed
-          obtain ⟨emittedMessage, emittedEq, _, tokens⟩ := ownedRequestsEmitted_history (timeouts
-            := timeouts) bounds
-            trace who _ entryMember submission rfl
-          change emitted = some emittedMessage at emittedEq
-          rw [sent] at emittedEq
-          cases emittedEq
-          have predecessors := tokens event tokenEq
-          have done : event ∈ control.execution.application.config.cut.completed := by
-            by_contra notDone
-            obtain ⟨pendingEvent, pendingReady, unsent⟩ := pending
-            have same := setup.informationGraph.sequentialize_ready_unique
-              control.execution.application.config.cut ⟨notDone, predecessors⟩ pendingReady
-            apply unsent message output
-            rw [call, ← same]
-            rfl
-          -- The committed event is a binding of `who` storing a success.
-          have correct := permitted.2.1
-          unfold CountCallCorrect at correct
-          rw [call] at correct
-          have owned := correct.1
-          rw [sender] at owned
-          obtain ⟨payload, layoutEq⟩ : ∃ payload,
-              setup.informationGraph.outputLayout event = .binding who payload := by
-            unfold bindingOwnedBy at owned
-            revert owned
-            cases setup.informationGraph.outputLayout event with
-            | binding owner payload =>
-                intro owned
-                exact ⟨payload, by rw [of_decide_eq_true owned]⟩
-            | publicData | privateInput | publication => intro owned; cases owned
-          have present := (control.execution.application.config.output_available event).mpr done
-          obtain ⟨value, stored⟩ := Option.isSome_iff_exists.mp present
-          have privateTo : PrivateTo who (.inr event) := privateTo_of_binding layoutEq
-          have notFailed := noFailure_of_debtFree (timeouts := timeouts) trace debtFree (.inr event)
-            privateTo value
-            stored
-          let ref : EventGraph.FieldRef setup.informationGraph.layout (.binding who payload) :=
-            ⟨.inr event, layoutEq⟩
-          have read := get?_of_some ref (store := control.execution.application.config.store)
-            stored
-          have general : ∀ (kind : EventGraph.EventField Player L)
-              (kindEq : kind = .binding who payload) (current : kind.Value),
-                ¬ kind.IsFailure current → ∃ bound,
-                  cast (congrArg EventGraph.EventField.Value kindEq) current = .success bound := by
-            rintro _ rfl current notFailure
-            cases current with
-            | failure => exact (notFailure rfl).elim
-            | success bound => exact ⟨bound, rfl⟩
-          obtain ⟨bound, success⟩ := general _ layoutEq value notFailed
-          change ref.get? control.execution.application.config.store =
-            some (cast (congrArg EventGraph.EventField.Value layoutEq) value) at read
-          rw [success] at read
-          have valid : control.execution.application.BindingInvariant :=
-            ((reactiveBindingInvariant timeouts) leaks).history (initialDistribution setup) horizon
-              scheduler (fun state member => by
-                obtain ⟨initial, _, rfl⟩ := PMF.support_map .. ▸ member
-                exact State.initial_bindingInvariant _) rawTrace
-          obtain ⟨handle, accepted, handleOwner, lookup⟩ := valid.success_provenance ref bound read
-          obtain ⟨committed, committedOutput, committedCall⟩ :=
-            signed.acceptedSigned event handle accepted
-          rw [handleOwner] at committedOutput
-          have sameMessage := ownOutput_eq_of_event (timeouts := timeouts) trace who event output
-            committedOutput
-            (by rw [call]; rfl) (by rw [committedCall]; rfl)
-          subst sameMessage
-          rw [call] at committedCall
-          cases committedCall
-          rw [meaning] at lookup
-          cases lookup
+  obtain ⟨sender, submission, transmitted, _⟩ :=
+    signed.emissions who entry entryMember message entryEmitted
+  -- The committed event is complete.
+  have input := output_mem_inputs_of_trace (timeouts := timeouts) bounds trace who message output
+  have permitted := (countPermits_eq_true_iff _ _).mp (clean.2 message input)
+  obtain ⟨tokenEvent, tokenNamed, tokenEq⟩ := (WitnessedPacket.tokenValid_iff _).mp permitted.1
+  rw [call] at tokenNamed
+  cases Option.some.inj tokenNamed
+  obtain ⟨emittedMessage, emittedEq, _, tokens⟩ := ownedRequestsEmitted_history (timeouts :=
+    timeouts) bounds trace who entry entryMember submission transmitted
+  cases Option.some.inj (entryEmitted.symm.trans emittedEq)
+  have done : event ∈ control.execution.application.config.cut.completed := by
+    by_contra notDone
+    obtain ⟨pendingEvent, pendingReady, unsent⟩ := pending
+    have same := setup.informationGraph.sequentialize_ready_unique
+      control.execution.application.config.cut ⟨notDone, tokens event tokenEq⟩ pendingReady
+    apply unsent message output
+    rw [call, ← same]
+    rfl
+  -- The committed event is a binding of `who` storing a success.
+  have correct := permitted.2.1
+  unfold CountCallCorrect at correct
+  rw [call] at correct
+  have owned := correct.1
+  rw [sender] at owned
+  obtain ⟨payload, layoutEq⟩ : ∃ payload,
+      setup.informationGraph.outputLayout event = .binding who payload := by
+    unfold bindingOwnedBy at owned
+    revert owned
+    cases setup.informationGraph.outputLayout event with
+    | binding owner payload =>
+        intro owned
+        exact ⟨payload, by rw [of_decide_eq_true owned]⟩
+    | publicData | privateInput | publication => intro owned; cases owned
+  have present := (control.execution.application.config.output_available event).mpr done
+  obtain ⟨value, stored⟩ := Option.isSome_iff_exists.mp present
+  have notFailed := noFailure_of_debtFree (timeouts := timeouts) trace debtFree (.inr event)
+    (privateTo_of_binding layoutEq) value stored
+  let ref : EventGraph.FieldRef setup.informationGraph.layout (.binding who payload) :=
+    ⟨.inr event, layoutEq⟩
+  have read := get?_of_some ref (store := control.execution.application.config.store) stored
+  have general : ∀ (kind : EventGraph.EventField Player L)
+      (kindEq : kind = .binding who payload) (current : kind.Value),
+        ¬ kind.IsFailure current → ∃ bound,
+          cast (congrArg EventGraph.EventField.Value kindEq) current = .success bound := by
+    rintro _ rfl current notFailure
+    cases current with
+    | failure => exact (notFailure rfl).elim
+    | success bound => exact ⟨bound, rfl⟩
+  obtain ⟨bound, success⟩ := general _ layoutEq value notFailed
+  change ref.get? control.execution.application.config.store =
+    some (cast (congrArg EventGraph.EventField.Value layoutEq) value) at read
+  rw [success] at read
+  have valid : control.execution.application.BindingInvariant :=
+    ((reactiveBindingInvariant timeouts) leaks).history (initialDistribution setup) horizon
+      scheduler (fun state member => by
+        obtain ⟨initial, _, rfl⟩ := PMF.support_map .. ▸ member
+        exact State.initial_bindingInvariant _) rawTrace
+  obtain ⟨handle, accepted, handleOwner, lookup⟩ := valid.success_provenance ref bound read
+  obtain ⟨committed, committedOutput, committedCall⟩ := signed.acceptedSigned event handle accepted
+  rw [handleOwner] at committedOutput
+  have sameMessage := ownOutput_eq_of_event (timeouts := timeouts) trace who event output
+    committedOutput (by rw [call]; rfl) (by rw [committedCall]; rfl)
+  subst sameMessage
+  rw [call] at committedCall
+  cases committedCall
+  exact ⟨payload, layoutEq, bound, read, lookup⟩
 
 /-- **A debt-free late owner is settled.** Along a history of the one-packet
 game at whose decoded point `who` owes no failure, and at which some ready event
@@ -492,7 +452,11 @@ theorem ownerSettled_of_trace {control : (application setup timeouts leaks).Cont
     exact reachable.binding_output completion member owner payload outputEq codeEq
   disclosed := disclosed_of_debtFree (timeouts := timeouts) trace debtFree
   fresh := freshExact_of_trace (timeouts := timeouts) trace who
-  openable := openable_of_pending (timeouts := timeouts) trace debtFree pending
+  openable serial := by
+    rintro ⟨message, output, event, call⟩
+    obtain ⟨_, _, _, _, open_⟩ := stored_of_named (timeouts := timeouts) trace debtFree pending
+      output call
+    exact ⟨_, open_⟩
   initial input := initialCandidates_of_trace (timeouts := timeouts) trace control rfl who input
 
 end Openable

@@ -55,6 +55,14 @@ theorem History.mem_follow_support {h later : E.History} {joint : ∀ i, Option 
   rw [h.follow_of_legal legal, PMF.mem_support_bindOnSupport_iff]
   simp only [PMF.mem_support_pure_iff]
 
+theorem History.extend_congr {h : E.History} {joint : ∀ i, Option (E.Action i)}
+    (legal : E.Legal h.state joint) {first second : E.State} (same : first = second)
+    {left : first ∈ (E.step h.state ⟨joint, legal⟩).support}
+    {right : second ∈ (E.step h.state ⟨joint, legal⟩).support} :
+    h.extend legal left = h.extend legal right := by
+  subst same
+  rfl
+
 theorem History.extend_ne_initHistory (h : E.History) {joint : ∀ i, Option (E.Action i)}
     (legal : E.Legal h.state joint) {target : E.State}
     (reached : target ∈ (E.step h.state ⟨joint, legal⟩).support) :
@@ -84,6 +92,18 @@ theorem History.follow_map_state (h : E.History) {joint : ∀ i, Option (E.Actio
   calc _ = (E.step h.state ⟨joint, legal⟩).bindOnSupport fun target _ => PMF.pure target :=
         bindOnSupport_congr _ fun target reached => by rw [PMF.pure_map]; rfl
     _ = _ := by rw [PMF.bindOnSupport_eq_bind, PMF.bind_pure]
+
+/-- What a legal joint action does to a property of the history, if the property after
+the step depends on the next state only. -/
+theorem History.follow_map_eq {α : Type*} (h : E.History) {joint : ∀ i, Option (E.Action i)}
+    (legal : E.Legal h.state joint) (read : E.History → α) (after : E.State → α)
+    (same : ∀ target (reached : target ∈ (E.step h.state ⟨joint, legal⟩).support),
+      read (h.extend legal reached) = after target) :
+    (h.follow joint).map read = (E.step h.state ⟨joint, legal⟩).map after := by
+  rw [← h.follow_map_state legal, PMF.map_comp]
+  refine map_congr_on_support _ fun later member => ?_
+  obtain ⟨target, reached, rfl⟩ := (History.mem_follow_support legal).mp member
+  exact same target reached
 
 end ExecutionProtocol
 

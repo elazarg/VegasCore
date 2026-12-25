@@ -392,6 +392,33 @@ private theorem intendedChoice_cases (who : Player) (point : ProtocolState setup
   · rw [chosen] at legal
     exact Or.inl ⟨action, rfl, legal.1, legal.2⟩
 
+/-- At a player's turn, every action that the intended game offers encodes at the open
+event. -/
+theorem encodeEventAction?_isSome_of_offered (who : Player)
+    (execution : (application setup timeouts leaks).Execution) (rank : Nat)
+    (ordered : execution.application.config.cut.IsPrefix rank)
+    (point : ProtocolState setup.program)
+    (decoded : sourceServicePrefix? setup rank execution.application.config = some point)
+    (event : setup.informationGraph.EventId)
+    (turn : execution.application.publicView.ownTurn? who = some event)
+    (action : OwnAction Player L)
+    (offered : action ∈ ProtocolView.intendedAvailable who setup.program
+      (ProtocolState.observe who setup.program point)) :
+    (encodeEventAction? setup.program event action).isSome := by
+  have ready : execution.application.config.cut.Ready event :=
+    (execution.application.publicView_eventReady event).mp
+      (PublicView.ownTurn?_spec _ who event turn).1
+  have atRank : event.val = rank :=
+    (show execution.application.config.cut.IsPrefix event.val from
+      ⟨event.isLt.le, fun other =>
+        execution.application.config.cut.mem_completed_iff_lt_of_ready ready⟩).unique ordered
+  obtain ⟨available, _, _⟩ := decodeViewPrefix?_intended who rank setup.program _ _ _ _
+    execution.application.config.defaults _
+    (decodeViewPrefix?_rank (timeouts := timeouts) who execution rank point decoded)
+  obtain ⟨site, named, encoded⟩ := available action offered
+  obtain rfl : site = event := Fin.ext (named.trans atRank.symm)
+  exact encoded
+
 /-- At an active callback whose configuration decodes at its completed prefix,
 every supported as-if-honest source choice encodes at the current event. -/
 theorem asIfHonestProfile_encodes (assessment : setup.intendedModel.BehavioralAssessment)
@@ -418,16 +445,14 @@ theorem asIfHonestProfile_encodes (assessment : setup.intendedModel.BehavioralAs
     (show execution.application.config.cut.IsPrefix event.val from
       ⟨event.isLt.le, fun other =>
         execution.application.config.cut.mem_completed_iff_lt_of_ready ready⟩).unique ordered
-  obtain ⟨available, _, actorEq⟩ := decodeViewPrefix?_intended who rank setup.program _ _ _ _
+  obtain ⟨_, _, actorEq⟩ := decodeViewPrefix?_intended who rank setup.program _ _ _ _
     execution.application.config.defaults _
     (decodeViewPrefix?_rank (timeouts := timeouts) who execution rank point decoded)
   rcases intendedChoice_cases who point intended with
     ⟨action, chosen, _, offered⟩ | ⟨_, notTurn⟩
   · rw [chosen]
-    obtain ⟨site, named, encoded⟩ := available action offered
-    have same : site = event := Fin.ext (named.trans atRank.symm)
-    subst same
-    exact encoded
+    exact encodeEventAction?_isSome_of_offered (timeouts := timeouts) who execution rank ordered
+      point decoded event turn action offered
   · have sourceOwner : eventOwner? setup.program event = some who :=
       (eventOwner?_eq_actor setup.program event).trans owned
     have acting := actorEq event atRank

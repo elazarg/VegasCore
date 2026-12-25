@@ -7,6 +7,7 @@ public import GameTheoryExtensions.Analysis.Protocol.Delivery.Beliefs
 public import GameTheoryExtensions.Analysis.Protocol.Delivery.Consistency
 public import GameTheoryExtensions.Analysis.Protocol.Delivery.Equilibrium
 public import GameTheoryExtensions.Analysis.Protocol.Delivery.Preservation
+public import GameTheoryExtensions.Analysis.Protocol.Delivery.Reach
 public import GameTheoryExtensions.Analysis.Protocol.Delivery.Results
 public import GameTheoryExtensions.Analysis.Protocol.Delivery.Trembles
 public import GameTheoryExtensions.Analysis.Protocol.Delivery.Values
@@ -21,4 +22,5 @@ public import GameTheoryExtensions.Analysis.Protocol.Delivery.Values
 * `Delivery.Equilibrium`: no choice at a turn is a gain
 * `Delivery.Preservation`: sequential equilibria survive delivery
 * `Delivery.Results`: the results are those of the program
+* `Delivery.Reach`: every history of the program is played
 -/

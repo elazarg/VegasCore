@@ -192,9 +192,10 @@ exchange of hidden values in packets, states and histories.
 (`GameTheory.Protocol.InformationModel.Delivery.Laws.exists_sequentialEquilibrium`,
 and `GameTheory.Protocol.InformationModel.Delivery.Laws.terminal_law` for the results),
 in about 3,200 lines that mention no ledger. It covers any finite number of late
-chances. What is left is to show that the one-packet game of a program is a delivered
-game. So far that has been compared with the definitions by hand only, and nothing of
-the direct stage is deleted yet.
+chances. The one-packet game of a program is proved to be a delivered game
+(`Vegas.delivery_laws`) in which a failure costs what the theorem asks
+(`Vegas.delivery_stakes`). What is left is to derive the statement of the direct stage
+from the two, and then to delete the direct stage. So far these modules only add code.
 
 *Open:* the same step for equilibria in which players withhold on purpose. There
 only results can be kept, and correlated information is known to break it

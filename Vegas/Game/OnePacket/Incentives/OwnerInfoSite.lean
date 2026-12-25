@@ -59,8 +59,49 @@ private theorem outputs_eq_of_emitted :
       unfold ReactiveApplication.outputs at rest ⊢
       rw [List.filterMap_cons, List.filterMap_cons, same.1, rest]
 
+omit [Fintype Player] in
+/-- The owner swap between two views with the same values and candidates moves nothing. -/
+theorem ownerSwap_info_of_agree {who : Player} {first second : PlayerView setup.informationGraph}
+    (store : first.observation.store = second.observation.store)
+    (candidates : first.candidates = second.candidates)
+    (info : (application setup timeouts leaks).Info) :
+    (ownerSwap who first second).info info = info := by
+  have pairNone : ∀ field, (ownerPairs who first second).pair field = none := by
+    intro field
+    change ownerValuePair who first second field = none
+    unfold ownerValuePair
+    rw [store]
+    split_ifs
+    · cases second.observation.store field with
+      | none => rfl
+      | some value => simp
+    · rfl
+  apply HiddenSwap.info_eq_self
+  · intro field
+    change EventGraph.pairSwap ((ownerPairs who first second).pair field) = id
+    rw [pairNone]
+    rfl
+  · intro event
+    change (ownerPairs who first second).action event = id
+    unfold EventGraph.SwapPairs.action
+    cases nodeView setup.informationGraph event with
+    | resolve | sample => rfl
+    | bind =>
+        rw [pairNone]
+        funext original
+        simp [EventGraph.pairSwap]
+  · rintro ⟨owner, slot⟩
+    change EventGraph.pairSwap (ownerHandlePairs who first second (owner, slot)) = id
+    by_cases owned : owner = who
+    · subst owned
+      rw [ownerHandlePairs_of_candidates_eq _ _ _ (congrFun candidates slot)]
+      rfl
+    · unfold ownerHandlePairs
+      simp only [owned, ↓reduceIte]
+      rfl
+
 /-- **The owner swap between two settled histories.** Two histories of the
-one-packet game ending where `who` acts, with the same late-delivery key, at
+one-packet game ending where `who` acts, with the same operational views and envelopes, at
 whose decoded points `who` owes no failure, and at each of which some ready
 event is named by none of `who`'s packets: the owner swap between the two views
 of `who` sends the first information state to the second. -/
@@ -70,10 +111,14 @@ theorem ownerSwap_info_of_traces {first second : (application setup timeouts lea
     (secondTrace : (onePacketProtocol setup timeouts leaks bounds horizon scheduler).Trace (some
       second))
     {who : Player}
-    (sameKey : lateKey setup timeouts leaks who (some (first.execution.logs who,
-        first.execution.observe (application setup timeouts leaks) who)) =
-      lateKey setup timeouts leaks who (some (second.execution.logs who,
-        second.execution.observe (application setup timeouts leaks) who)))
+    (currentEq : operationalView setup timeouts leaks
+        (first.execution.observe (application setup timeouts leaks) who) =
+      operationalView setup timeouts leaks
+        (second.execution.observe (application setup timeouts leaks) who))
+    (recalledEq : (first.execution.logs who).map (fun entry =>
+        (operationalView setup timeouts leaks entry.beforeView, entry.emitted)) =
+      (second.execution.logs who).map fun entry =>
+        (operationalView setup timeouts leaks entry.beforeView, entry.emitted))
     (firstDebtFree : ∀ point, nativeDecodedState setup timeouts leaks (some first) = some point →
       ¬ ProtocolState.OwesFailure who setup.program point)
     (secondDebtFree : ∀ point, nativeDecodedState setup timeouts leaks (some second) = some point →
@@ -91,8 +136,6 @@ theorem ownerSwap_info_of_traces {first second : (application setup timeouts lea
           first.execution.observe (application setup timeouts leaks) who)) =
       some (second.execution.logs who,
         second.execution.observe (application setup timeouts leaks) who) := by
-  simp only [lateKey, Option.some.injEq, LateKey.mk.injEq, true_and] at sameKey
-  obtain ⟨currentEq, recalledEq, _⟩ := sameKey
   have lengthEq : (first.execution.logs who).length = (second.execution.logs who).length := by
     simpa using congrArg List.length recalledEq
   have emittedEq : (first.execution.logs who).map ReactiveApplication.PlayerEntry.emitted =
@@ -252,8 +295,9 @@ theorem ownerSwap_info {who : Player}
   rw [firstSite] at sameKey firstLate
   rw [secondSite] at sameKey secondLate
   rw [firstSite, secondSite]
-  exact ownerSwap_info_of_traces (timeouts := timeouts) firstTrace secondTrace sameKey firstDebt
-    secondDebt
+  simp only [lateKey, Option.some.injEq, LateKey.mk.injEq, true_and] at sameKey
+  exact ownerSwap_info_of_traces (timeouts := timeouts) firstTrace secondTrace sameKey.1
+    sameKey.2.1 firstDebt secondDebt
     (pending_of_lateDelivery (timeouts := timeouts) firstTrace firstLate) (pending_of_lateDelivery
       (timeouts := timeouts) secondTrace secondLate)
 

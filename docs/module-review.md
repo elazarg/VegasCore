@@ -36,8 +36,9 @@ and the [architecture guide](module-architecture.md) for the main proof paths.
 
 A choice that takes effect at once in a program may have to be delivered in the
 ledger. These modules state when sequential equilibria survive that change, for any
-two games. Item 2 of the [road map](tower-roadmap.md) uses them to replace the direct
-proof from the program to the one-packet game. Until then nothing calls them.
+two games, and that the one-packet game of a program is such a change. Item 2 of the
+[road map](tower-roadmap.md) uses them to replace the direct proof from the program to the
+one-packet game. Until then no result of the paper uses them.
 
 * [Single steps](../GameTheoryExtensions/Protocol/SingleStep.lean) and
   [shared lotteries](../GameTheoryExtensions/Analysis/Protocol/SharedLotteries.lean)
@@ -55,6 +56,24 @@ proof from the program to the one-packet game. Until then nothing calls them.
   is the theorem, and
   [results](../GameTheoryExtensions/Analysis/Protocol/Delivery/Results.lean) adds that
   timely play has the same law of final states.
+  [Reach](../GameTheoryExtensions/Analysis/Protocol/Delivery/Reach.lean) shows that every
+  history of the program is played.
+* The [delivery directory](../Vegas/Game/OnePacket/Delivery.lean) of the one-packet game
+  has the instance.
+  [Place](../Vegas/Game/OnePacket/Delivery/Place.lean) and
+  [record](../Vegas/Game/OnePacket/Delivery/Record.lean) say what a ledger history stands
+  for, [game](../Vegas/Game/OnePacket/Delivery/Game.lean) defines the delivery,
+  [laws](../Vegas/Game/OnePacket/Delivery/Laws.lean) collects the proof that it is one, and
+  [payoffs](../Vegas/Game/OnePacket/Delivery/Payoffs.lean) compares the payoffs.
+  Turns: [shown](../Vegas/Game/OnePacket/Delivery/Shown.lean), [turns](../Vegas/Game/OnePacket/Delivery/Turns.lean),
+  [responses](../Vegas/Game/OnePacket/Delivery/Responses.lean), [knowledge](../Vegas/Game/OnePacket/Delivery/Knowledge.lean).
+  Steps: [passages](../Vegas/Game/OnePacket/Delivery/Passages.lean), [acceptance](../Vegas/Game/OnePacket/Delivery/Acceptance.lean),
+  [rounds](../Vegas/Game/OnePacket/Delivery/Rounds.lean), [automatic](../Vegas/Game/OnePacket/Delivery/Automatic.lean),
+  [passing](../Vegas/Game/OnePacket/Delivery/Passing.lean).
+  Failures: [late](../Vegas/Game/OnePacket/Delivery/Late.lean), [deadlines](../Vegas/Game/OnePacket/Delivery/Deadlines.lean),
+  [lost](../Vegas/Game/OnePacket/Delivery/Lost.lean).
+* [Public completion](../Vegas/Pending/PublicCompletion.lean) has the facts about public
+  completed events that the instance needs.
 
 ## Physical execution and observation
 

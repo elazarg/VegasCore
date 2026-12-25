@@ -37,6 +37,7 @@ public import Vegas.Pending.ForeignPublicationObservation
 public import Vegas.Pending.PhysicalPrefix
 public import Vegas.Pending.BoundaryPath
 public import Vegas.Pending.PhysicalPrefixPolicy
+public import Vegas.Pending.PublicCompletion
 public import Vegas.Pending.SingleOwnerPhase
 public import Vegas.Pending.SingleOwnerSimulation
 public import Vegas.Pending.InitialDecisionSimulation

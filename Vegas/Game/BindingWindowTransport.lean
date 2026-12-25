@@ -786,39 +786,6 @@ variable {Player : Type} [DecidableEq Player]
   (timeouts : EventTimeouts graph)
   (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
 
-private theorem submittedEvent_eq_recalled_emission
-    (initial : PMF ((reactiveApplication timeouts) leaks).State) (horizon : Nat)
-    (scheduler : ((reactiveApplication timeouts) leaks).Scheduler)
-    {control : ((reactiveApplication timeouts) leaks).Control}
-    (trace : (((reactiveApplication timeouts) leaks).protocol initial horizon scheduler).Trace
-      (some control)) (owner : Player)
-    (entry : ((reactiveApplication timeouts) leaks).PlayerEntry)
-    (member : entry ∈ control.execution.logs owner) :
-    (submittedEvent? timeouts) leaks entry.action =
-      entry.emitted.bind (fun message => message.payload.call.event? graph) := by
-  let app := (reactiveApplication timeouts) leaks
-  let property := fun execution : app.Execution => ∀ who, ∀ found ∈ execution.logs who,
-    (submittedEvent? timeouts) leaks found.action =
-      found.emitted.bind (fun message => message.payload.call.event? graph)
-  have invariant : app.ServiceInvariant scheduler property := {
-    respond := by
-      intro execution actor action valid observer found recorded
-      rw [respond_recall] at recorded
-      split at recorded
-      · rename_i same
-        subst observer
-        rcases List.mem_append.mp recorded with old | new
-        · exact valid actor found old
-        · obtain rfl := List.mem_singleton.mp new
-          rcases action with ⟨_ | material⟩ <;> rfl
-      · exact valid observer found recorded
-    environment := by
-      intro execution next command valid _ moved observer found recorded
-      rw [app.environmentStep_recall execution next command moved] at recorded
-      exact valid observer found recorded }
-  exact invariant.history initial horizon (by intro state _ observer found recorded; cases recorded)
-    trace owner entry member
-
 private theorem eventRecorded_eq_inputs
     (initial : PMF ((reactiveApplication timeouts) leaks).State) (horizon : Nat)
     (scheduler : ((reactiveApplication timeouts) leaks).Scheduler)

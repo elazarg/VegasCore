@@ -459,6 +459,7 @@ directory order. Later directories can use earlier interfaces.
 | [History](../Vegas/Game/OnePacket/History.lean) | Native records, stopped readouts and the structural relation to raw histories. |
 | [Beliefs](../Vegas/Game/OnePacket/Beliefs.lean) | Reach factorization, rarity of irregular histories, and exchange of hidden values for belief consistency. |
 | [Incentives](../Vegas/Game/OnePacket/Incentives.lean) | Exact continuation comparisons, fidelity and sequential preservation. |
+| [Delivery](../Vegas/Game/OnePacket/Delivery.lean) | The one-packet game as a delivery of the intended game: places, records, laws and payoffs. |
 | [Raw](../Vegas/Game/OnePacket/Raw.lean) | Assessment extension, raw coverage and realized payoff distributions. |
 
 The directory boundaries preserve the existing declaration namespaces.

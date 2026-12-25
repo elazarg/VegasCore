@@ -10,7 +10,9 @@ public import GameTheoryExtensions.Analysis.Protocol.Delivery.Values
 
 If nothing is late, and the players send at their first opportunity, then play ends
 where the program ends, with the same probabilities
-(`GameTheory.Protocol.InformationModel.Delivery.Laws.terminal_law`).
+(`GameTheory.Protocol.InformationModel.Delivery.Laws.terminal_law`). So everything that can
+be read from the final history of the program has the same law
+(`GameTheory.Protocol.InformationModel.Delivery.Laws.terminal_map`).
 -/
 
 noncomputable section
@@ -107,5 +109,47 @@ theorem Laws.terminal_law (laws : D.Laws) (ends : T.WellFoundedHistories)
                 refine (PMF.bind_map _ _ _).trans ?_
                 rw [M.runBehavioralTerminalFrom_eq_bind_runBehavioralFrom ends _ 1 x, PMF.map_bind]
                 rfl
+
+/-- Punctual play ends in regular histories. -/
+theorem Laws.terminal_placed (laws : D.Laws) (ends : T.WellFoundedHistories)
+    (ends' : E.WellFoundedHistories) {profile : (i : ι) → N.BehavioralPolicy i}
+    {program : (i : ι) → M.BehavioralPolicy i} {lottery : D.Key → PMF D.Way}
+    (plays : D.Plays profile program lottery)
+    (prompt : ∀ key way, D.prompt key = some way → lottery key = PMF.pure way)
+    {h : E.History} {x : T.History} {d : D.Record} (placed : D.place h = some (x, d))
+    (punctual : D.late d = none) {final : E.History}
+    (member : final ∈ (N.runBehavioralTerminalFrom ends' profile h).support) :
+    ∃ y r, D.place final = some (y, r) := by
+  have reached : (D.place final).map Prod.fst ∈
+      ((M.runBehavioralTerminalFrom ends program x).map some).support := by
+    rw [← laws.terminal_law ends ends' plays prompt placed punctual]
+    exact (PMF.mem_support_map_iff _ _ _).mpr ⟨final, member, rfl⟩
+  obtain ⟨y, _, same⟩ := (PMF.mem_support_map_iff _ _ _).mp reached
+  obtain ⟨⟨_, r⟩, here, rfl⟩ := Option.map_eq_some_iff.mp same.symm
+  exact ⟨_, r, here⟩
+
+/-- **What is read at the end of punctual play has the program's law**, if it can be read
+from the history of the program. -/
+theorem Laws.terminal_map (laws : D.Laws) (ends : T.WellFoundedHistories)
+    (ends' : E.WellFoundedHistories) {profile : (i : ι) → N.BehavioralPolicy i}
+    {program : (i : ι) → M.BehavioralPolicy i} {lottery : D.Key → PMF D.Way}
+    (plays : D.Plays profile program lottery)
+    (prompt : ∀ key way, D.prompt key = some way → lottery key = PMF.pure way)
+    {h : E.History} {x : T.History} {d : D.Record} (placed : D.place h = some (x, d))
+    (punctual : D.late d = none) {α : Type*} {read : E.History → α} {read' : T.History → α}
+    (agree : ∀ {final y r}, D.place final = some (y, r) → E.terminal final.state →
+      read final = read' y) :
+    (N.runBehavioralTerminalFrom ends' profile h).map read =
+      (M.runBehavioralTerminalFrom ends program x).map read' := by
+  refine pmf_map_injective (Option.some_injective α) ?_
+  have law := congrArg (PMF.map (Option.map read'))
+    (laws.terminal_law ends ends' plays prompt placed punctual)
+  rw [PMF.map_comp, PMF.map_comp] at law
+  rw [PMF.map_comp, PMF.map_comp]
+  refine (map_congr_on_support _ fun final member => ?_).trans law
+  obtain ⟨y, r, here⟩ := laws.terminal_placed ends ends' plays prompt placed punctual member
+  rw [Function.comp_apply, Function.comp_apply, here, agree here
+    (N.runBehavioralTerminalFrom_support_terminal ends' profile h final member)]
+  rfl
 
 end GameTheory.Protocol.InformationModel.Delivery
