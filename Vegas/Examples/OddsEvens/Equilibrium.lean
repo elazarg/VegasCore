@@ -52,12 +52,15 @@ theorem intendedFallbackAction_mem (who : Player) (view : setup.ProtocolView who
     try split_ifs
   all_goals
     first
-    | solve | simp_all [Setup.intendedMenu, setup, program, ProtocolView.intendedMenu,
+    | solve | simp_all [Setup.intendedMenu, Setup.offeredMenu, setup, program,
+      ProtocolView.offeredMenu, ProtocolView.offered,
         ProtocolView.actor, ProtocolView.intendedAvailable, even, odd]
-    | simpa [Setup.intendedMenu, setup, program, ProtocolView.intendedMenu,
+    | simpa [Setup.intendedMenu, Setup.offeredMenu, setup, program, ProtocolView.offeredMenu,
+      ProtocolView.offered,
         ProtocolView.actor, ProtocolView.intendedAvailable, even, odd, *] using
         (false_mem_intended false false 0 view.observation)
-    | simpa [Setup.intendedMenu, setup, program, ProtocolView.intendedMenu,
+    | simpa [Setup.intendedMenu, Setup.offeredMenu, setup, program, ProtocolView.offeredMenu,
+      ProtocolView.offered,
         ProtocolView.actor, ProtocolView.intendedAvailable, even, odd, *] using
         (false_mem_intended true true 1 view.observation)
 
@@ -73,7 +76,7 @@ theorem intended_equilibrium_exists :
         (fun who final => (setup.protocolReadout final.state).elim 0
           (fun terminal => sourceUtility (setup.parameterOutcome (fun _ => ()) terminal) who)) := by
   obtain ⟨assessment, rational, consistent⟩ :=
-    setup.intendedModel.exists_sequentialEquilibrium setup.intendedModel_decisionRecall
+    setup.intendedModel.exists_sequentialEquilibrium (setup.offeredModel_decisionRecall false)
       intendedFallback
       (fun who final => (setup.protocolReadout final.state).elim 0
         (fun terminal => sourceUtility (setup.parameterOutcome (fun _ => ()) terminal) who))

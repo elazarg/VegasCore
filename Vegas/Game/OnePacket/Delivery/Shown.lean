@@ -481,7 +481,7 @@ theorem shown_step {p p' q q' : ProtocolState setup.program}
 /-- A history of the intended game is empty exactly before the initial draw. -/
 theorem eq_initHistory_of_state {y : setup.intendedProtocol.History} (before : y.state = none) :
     y = setup.intendedProtocol.initHistory :=
-  setup.intended_state_injective before
+  setup.offered_state_injective before
 
 /-- **What the public observes at a history determines what its predecessor showed.** -/
 theorem shown_prior (wellFormed : setup.WellFormed)

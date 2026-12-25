@@ -14,14 +14,20 @@ The intended game of a source program is its source game in which every owned
 commitment holds a value the guard accepts and every owned reveal opens. At an
 owner's commit it offers only the values the guard is predicted to accept from
 the owner's observation (`Vegas.SourceGuard.predicts`); at an owner's reveal it
-offers only opening. Both menus are restrictions of the source menus under the
-value interface, so the intended model
-(`Vegas.SourceProgram.Setup.intendedModel`) is a menu restriction of the source
-information model and embeds into it
-(`Vegas.SourceProgram.Setup.intendedRestriction`).
+offers only opening.
 
-The definitions are total: where no value is predicted to be accepted, the
-commit menu is the full value menu. A well-formed setup
+There is a second game in which a player may also omit what it is asked to do: commit to nothing,
+or not open. Everything that the two games share is stated for both at once: the parameter
+`omits` of `Vegas.SourceProgram.Setup.offeredProtocol` and
+`Vegas.SourceProgram.Setup.offeredModel` says whether players may omit an action. The intended
+game is the one with `omits := false`.
+
+The menus are restrictions of the source menus under the value interface, so the model is a menu
+restriction of the source information model and embeds into it
+(`Vegas.SourceProgram.Setup.offeredRestriction`).
+
+The definitions are total: where no value is predicted to be accepted and players may not omit a
+commitment, the commit menu is the full value menu. A well-formed setup
 (`Vegas.SourceProgram.Setup.WellFormed`) never reaches such a commit: every
 guard is satisfiable at every commit the intended game reaches, given its
 author's observation, and the initial law binds a value in every commitment
@@ -119,12 +125,37 @@ def intendedAvailable (who : Player) : {Γ : SourceCtx Player L} → {O : Finset
   | _, _, .reveal _ owner name _ _ _ next =>
       Sum.elim (fun _ => {.reveal owner name true}) (intendedAvailable who next)
 
-/-- The local menu of the intended game. -/
-def intendedMenu (who : Player) {Γ : SourceCtx Player L} {O : Finset VarId}
+/-- The actions of the game in which players may omit an action: at a commit a predicted value or
+nothing, at a reveal opening or not. -/
+def withholdingAvailable (who : Player) : {Γ : SourceCtx Player L} → {O : Finset VarId} →
+    (program : SourceProgram Player L Γ O) → ProtocolView who program →
+      Set (OwnAction Player L)
+  | _, _, .ret _ => fun _ => ∅
+  | _, _, .sample _ _ _ next => Sum.elim (fun _ => ∅) (withholdingAvailable who next)
+  | _, _, .commit (payload := payload) name owner _ guard next =>
+      Sum.elim
+        (fun view => {action | ∃ choice : Option (L.Val payload),
+          (∀ value ∈ choice, value ∈ predictedValues who guard view.observation) ∧
+            action = .commit owner name payload (choice.map .success)})
+        (withholdingAvailable who next)
+  | _, _, .reveal _ owner name _ _ _ next =>
+      Sum.elim (fun _ => {action | ∃ opens, action = .reveal owner name opens})
+        (withholdingAvailable who next)
+
+/-- The actions that the rules offer, if players may omit an action or not. -/
+def offered (omits : Bool) (who : Player) {Γ : SourceCtx Player L} {O : Finset VarId}
+    (program : SourceProgram Player L Γ O) (view : ProtocolView who program) :
+    Set (OwnAction Player L) :=
+  match omits with
+  | false => intendedAvailable who program view
+  | true => withholdingAvailable who program view
+
+/-- The local menu for the offered actions. -/
+def offeredMenu (omits : Bool) (who : Player) {Γ : SourceCtx Player L} {O : Finset VarId}
     (program : SourceProgram Player L Γ O) (view : ProtocolView who program)
     (choice : Option (OwnAction Player L)) : Prop :=
   match choice with
-  | some action => actor who program view = some who ∧ action ∈ intendedAvailable who program view
+  | some action => actor who program view = some who ∧ action ∈ offered omits who program view
   | none => actor who program view ≠ some who
 
 /-- The intended actions are source actions under every admission. -/
@@ -151,70 +182,92 @@ theorem intendedAvailable_subset (who : Player) : {Γ : SourceCtx Player L} → 
           exact ⟨true, rfl⟩
       | inr later => exact intendedAvailable_subset who next admission later
 
-theorem intendedMenu_subset (who : Player) {Γ : SourceCtx Player L} {O : Finset VarId}
+theorem withholdingAvailable_subset (who : Player) : {Γ : SourceCtx Player L} →
+    {O : Finset VarId} → (program : SourceProgram Player L Γ O) →
+    (admission : CommitmentInterface program) → (view : ProtocolView who program) →
+      withholdingAvailable who program view ⊆ available who program admission view
+  | _, _, .ret _, _, _ => fun _ impossible => impossible.elim
+  | _, _, .sample _ _ _ next, admission, view => by
+      cases view with
+      | inl _ => exact fun _ impossible => impossible.elim
+      | inr later => exact withholdingAvailable_subset who next admission later
+  | _, _, .commit _ _ _ _ next, admission, view => by
+      cases view with
+      | inl _ =>
+          rintro action ⟨choice, _, rfl⟩
+          refine ⟨choice.map .success, ?_, rfl⟩
+          cases choice with
+          | none => trivial
+          | some value => exact CommitmentAdmission.admits_success _ _
+      | inr later =>
+          exact withholdingAvailable_subset who next (fun site => admission (some site)) later
+  | _, _, .reveal _ _ _ _ _ _ next, admission, view => by
+      cases view with
+      | inl _ => exact fun _ => id
+      | inr later => exact withholdingAvailable_subset who next admission later
+
+/-- The offered actions are source actions under every admission. -/
+theorem offered_subset (omits : Bool) (who : Player) {Γ : SourceCtx Player L} {O : Finset VarId}
     (program : SourceProgram Player L Γ O) (admission : CommitmentInterface program)
-    (view : ProtocolView who program) (choice : Option (OwnAction Player L))
-    (intended : intendedMenu who program view choice) :
+    (view : ProtocolView who program) :
+    offered omits who program view ⊆ available who program admission view := by
+  cases omits
+  · exact intendedAvailable_subset who program admission view
+  · exact withholdingAvailable_subset who program admission view
+
+theorem offeredMenu_subset (omits : Bool) (who : Player) {Γ : SourceCtx Player L}
+    {O : Finset VarId} (program : SourceProgram Player L Γ O)
+    (admission : CommitmentInterface program) (view : ProtocolView who program)
+    (choice : Option (OwnAction Player L)) (legal : offeredMenu omits who program view choice) :
     menu who program admission view choice := by
   cases choice with
-  | none => exact intended
-  | some action =>
-      exact ⟨intended.1, intendedAvailable_subset who program admission view intended.2⟩
+  | none => exact legal
+  | some action => exact ⟨legal.1, offered_subset omits who program admission view legal.2⟩
+
+/-- Whoever acts is offered an action. -/
+theorem offered_nonempty (omits : Bool) (who : Player) : {Γ : SourceCtx Player L} →
+    {O : Finset VarId} → (program : SourceProgram Player L Γ O) →
+    (view : ProtocolView who program) → actor who program view = some who →
+      (offered omits who program view).Nonempty
+  | _, _, .ret _, _, acts => nomatch acts
+  | _, _, .sample _ _ _ next, view, acts => by
+      cases view with
+      | inl _ => cases acts
+      | inr later =>
+          cases omits
+          · exact offered_nonempty false who next later acts
+          · exact offered_nonempty true who next later acts
+  | _, _, .commit _ _ _ guard next, view, acts => by
+      cases view with
+      | inl view =>
+          cases omits
+          · obtain ⟨value, intended⟩ := intendedValues_nonempty who guard view.observation
+            exact ⟨_, value, intended, rfl⟩
+          · exact ⟨_, none, nofun, rfl⟩
+      | inr later =>
+          cases omits
+          · exact offered_nonempty false who next later acts
+          · exact offered_nonempty true who next later acts
+  | _, _, .reveal _ _ _ _ _ _ next, view, acts => by
+      cases view with
+      | inl _ =>
+          cases omits
+          · exact ⟨_, rfl⟩
+          · exact ⟨_, true, rfl⟩
+      | inr later =>
+          cases omits
+          · exact offered_nonempty false who next later acts
+          · exact offered_nonempty true who next later acts
+
+theorem offeredMenu_nonempty (omits : Bool) (who : Player) {Γ : SourceCtx Player L}
+    {O : Finset VarId} (program : SourceProgram Player L Γ O) (view : ProtocolView who program) :
+    ∃ choice, offeredMenu omits who program view choice := by
+  by_cases acts : actor who program view = some who
+  · obtain ⟨action, offered⟩ := offered_nonempty omits who program view acts
+    exact ⟨some action, acts, offered⟩
+  · exact ⟨none, acts⟩
 
 end ProtocolView
-
-namespace ProtocolState
-
-/-- Every program point offers a joint action legal in the intended game. -/
-theorem intendedProgress : {Γ : SourceCtx Player L} → {O : Finset VarId} →
-    (program : SourceProgram Player L Γ O) → (state : ProtocolState program) →
-    ∃ joint : Player → Option (OwnAction Player L), ∀ who,
-      ProtocolView.intendedMenu who program (observe who program state) (joint who)
-  | _, _, .ret _, _ => ⟨fun _ => none, fun _ => by
-      simp [ProtocolView.intendedMenu, ProtocolView.actor]⟩
-  | _, _, .sample _ _ _ next, state => by
-      cases state with
-      | inl config =>
-          exact ⟨fun _ => none, fun _ => by
-            simp [ProtocolView.intendedMenu, ProtocolView.actor, observe]⟩
-      | inr rest => exact intendedProgress next rest
-  | _, _, .commit (payload := payload) name owner _ guard next, state => by
-      cases state with
-      | inl config =>
-          by_cases inactive : owner ∈ config.defaulted
-          · exact ⟨fun _ => none, fun _ => by
-              simp [ProtocolView.intendedMenu, ProtocolView.actor, observe, inactive]⟩
-          · obtain ⟨value, intended⟩ :=
-              intendedValues_nonempty owner guard (sourceObserve owner config.state)
-            refine ⟨fun who => if owner = who then
-              some (.commit owner name payload (some (.success value))) else none, ?_⟩
-            intro who
-            by_cases same : owner = who
-            · subst who
-              simp only [↓reduceIte, ProtocolView.intendedMenu]
-              refine ⟨?_, value, intended, rfl⟩
-              change (if owner ∈ config.defaulted then none else some owner) = some owner
-              simp only [inactive, ite_false]
-            · simp [same, ProtocolView.intendedMenu, observe, ProtocolView.actor, inactive]
-      | inr rest => exact intendedProgress next rest
-  | _, _, .reveal _ owner name _ _ _ next, state => by
-      cases state with
-      | inl config =>
-          by_cases inactive : owner ∈ config.defaulted
-          · exact ⟨fun _ => none, fun _ => by
-              simp [ProtocolView.intendedMenu, ProtocolView.actor, observe, inactive]⟩
-          · refine ⟨fun who => if owner = who then some (.reveal owner name true) else none, ?_⟩
-            intro who
-            by_cases same : owner = who
-            · subst who
-              simp only [↓reduceIte, ProtocolView.intendedMenu]
-              refine ⟨?_, rfl⟩
-              change (if owner ∈ config.defaulted then none else some owner) = some owner
-              simp only [inactive, ite_false]
-            · simp [same, ProtocolView.intendedMenu, observe, ProtocolView.actor, inactive]
-      | inr rest => exact intendedProgress next rest
-
-end ProtocolState
 
 namespace Setup
 
@@ -230,60 +283,63 @@ structure WellFormed : Prop where
   guardsSatisfiable : ∀ initial ∈ setup.initialDistribution.support,
     GuardsSatisfiableFrom setup.program (Config.initial initial)
 
-/-- The intended actions at a setup protocol state. -/
-def intendedAvailable (state : setup.ProtocolState) (who : Player) : Set (OwnAction Player L) :=
-  (setup.protocolObserve who state).elim ∅ (ProtocolView.intendedAvailable who setup.program)
+variable (omits : Bool)
 
-theorem intendedAvailable_subset (admission : CommitmentInterface setup.program)
+/-- The offered actions at a setup protocol state. -/
+def offeredAvailable (state : setup.ProtocolState) (who : Player) : Set (OwnAction Player L) :=
+  (setup.protocolObserve who state).elim ∅ (ProtocolView.offered omits who setup.program)
+
+theorem offeredAvailable_subset (admission : CommitmentInterface setup.program)
     (state : setup.ProtocolState) (who : Player) :
-    setup.intendedAvailable state who ⊆
+    setup.offeredAvailable omits state who ⊆
       (setup.executionProtocol admission).available state who := by
   cases state with
   | none => exact fun _ impossible => impossible.elim
   | some state =>
-      exact ProtocolView.intendedAvailable_subset who setup.program admission
+      exact ProtocolView.offered_subset omits who setup.program admission
         (ProtocolState.observe who setup.program state)
 
-theorem intendedProgress (admission : CommitmentInterface setup.program)
+theorem offeredProgress (admission : CommitmentInterface setup.program)
     (state : setup.ProtocolState) (_ : ¬ (setup.executionProtocol admission).terminal state) :
     ∃ joint, IsLegalJoint ((setup.executionProtocol admission).active state)
-      (setup.intendedAvailable state) joint := by
+      (setup.offeredAvailable omits state) joint := by
   cases state with
   | none => exact ⟨fun _ => none, fun _ impossible => impossible⟩
   | some state =>
-      obtain ⟨joint, legal⟩ := ProtocolState.intendedProgress setup.program state
+      choose joint legal using fun who => ProtocolView.offeredMenu_nonempty omits who setup.program
+        (ProtocolState.observe who setup.program state)
       refine ⟨joint, fun who => ?_⟩
       have member := legal who
       revert member
       cases joint who <;> exact id
 
-/-- The intended protocol: the source protocol under the value interface with
-the intended actions. -/
-abbrev intendedProtocol : ExecutionProtocol Player :=
+/-- **The protocol of a program**: the source protocol under the value interface with the offered
+actions. -/
+abbrev offeredProtocol : ExecutionProtocol Player :=
   (setup.executionProtocol (CommitmentInterface.values setup.program)).restrictAvailable
-    setup.intendedAvailable (setup.intendedAvailable_subset _) (setup.intendedProgress _)
+    (setup.offeredAvailable omits) (setup.offeredAvailable_subset omits _)
+    (setup.offeredProgress omits _)
 
-/-- The intended local menu. -/
-def intendedMenu (who : Player) : setup.ProtocolView who → Set (Option (OwnAction Player L))
+/-- The local menu of offered actions. -/
+def offeredMenu (who : Player) : setup.ProtocolView who → Set (Option (OwnAction Player L))
   | none => {choice | choice = none}
-  | some view => {choice | ProtocolView.intendedMenu who setup.program view choice}
+  | some view => {choice | ProtocolView.offeredMenu omits who setup.program view choice}
 
-/-- The intended menu describes the same legal intended choices inside every
-binding admission interface. -/
-theorem intendedMenu_adequate (admission : CommitmentInterface setup.program)
+/-- The menu describes the same legal choices inside every binding admission interface. -/
+theorem offeredMenu_adequate (admission : CommitmentInterface setup.program)
     (who : Player) {state : setup.ProtocolState}
-    (trace : setup.intendedProtocol.Trace state) (choice : Option (OwnAction Player L)) :
-    choice ∈ setup.intendedMenu who
+    (trace : (setup.offeredProtocol omits).Trace state) (choice : Option (OwnAction Player L)) :
+    choice ∈ setup.offeredMenu omits who
         ((setup.informationModel admission).infoOf who
           (restrictAvailable.trace (E := setup.executionProtocol admission)
-            (included := setup.intendedAvailable_subset admission)
-            (progress := setup.intendedProgress admission) trace)) ↔
-      LegalOption setup.intendedProtocol state who choice := by
+            (included := setup.offeredAvailable_subset omits admission)
+            (progress := setup.offeredProgress omits admission) trace)) ↔
+      LegalOption (setup.offeredProtocol omits) state who choice := by
   rw [show (setup.informationModel admission).infoOf who
       (restrictAvailable.trace (E := setup.executionProtocol admission)
-        (included := setup.intendedAvailable_subset admission)
-        (progress := setup.intendedProgress admission) trace) = setup.protocolObserve who state from
-    setup.protocol_info admission who _]
+        (included := setup.offeredAvailable_subset omits admission)
+        (progress := setup.offeredProgress omits admission) trace) =
+          setup.protocolObserve who state from setup.protocol_info admission who _]
   cases state with
   | none =>
       cases choice with
@@ -293,37 +349,62 @@ theorem intendedMenu_adequate (admission : CommitmentInterface setup.program)
             fun legal => legal.1.elim⟩
   | some state => cases choice <;> exact Iff.rfl
 
-/-- **The intended model.** The source information model under the value
-interface, offering only predicted values at commits and opening at reveals. -/
-def intendedModel : InformationModel setup.intendedProtocol :=
+/-- **The information model of a program**: the source information model under the value
+interface, with the offered actions only. -/
+def offeredModel : InformationModel (setup.offeredProtocol omits) :=
   (setup.informationModel (CommitmentInterface.values setup.program)).restrictMenu
-    setup.intendedMenu (setup.intendedMenu_adequate (CommitmentInterface.values setup.program))
+    (setup.offeredMenu omits)
+    (setup.offeredMenu_adequate omits (CommitmentInterface.values setup.program))
 
-theorem intendedMenu_subset (admission : CommitmentInterface setup.program) (who : Player)
+variable {omits} in
+/-- A player observes its view of the current state. -/
+theorem offered_info (who : Player) {state : setup.ProtocolState}
+    (trace : (setup.offeredProtocol omits).Trace state) :
+    (setup.offeredModel omits).infoOf who trace = setup.protocolObserve who state :=
+  ((setup.informationModel _).restrictMenu_infoOf _ _ who trace).trans
+    (setup.protocol_info _ who _)
+
+theorem offeredMenu_subset (admission : CommitmentInterface setup.program) (who : Player)
   (view : setup.ProtocolView who) :
-    setup.intendedMenu who view ⊆
+    setup.offeredMenu omits who view ⊆
       (setup.informationModel admission).menu who view := by
   cases view with
   | none => exact fun _ chosen => chosen
   | some view =>
-      exact fun choice intended => ProtocolView.intendedMenu_subset who setup.program admission view
-        choice intended
+      exact fun choice legal => ProtocolView.offeredMenu_subset omits who setup.program admission
+        view choice legal
 
-/-- The intended source game embeds into arbitrary sitewise admission,
+/-- The game of offered actions embeds into arbitrary sitewise admission,
 including the full forfeiture game, with the same states and transition laws. -/
-def intendedRestriction (admission : CommitmentInterface setup.program) :
-  setup.intendedModel.ActionRestriction
+def offeredRestriction (admission : CommitmentInterface setup.program) :
+  (setup.offeredModel omits).ActionRestriction
     (setup.informationModel admission) :=
   (setup.informationModel admission).menuRestriction
-    (available := setup.intendedAvailable)
-    (included := setup.intendedAvailable_subset admission)
-    (progress := setup.intendedProgress admission)
-    setup.intendedMenu (setup.intendedMenu_adequate admission) (setup.intendedMenu_subset admission)
+    (available := setup.offeredAvailable omits)
+    (included := setup.offeredAvailable_subset omits admission)
+    (progress := setup.offeredProgress omits admission)
+    (setup.offeredMenu omits) (setup.offeredMenu_adequate omits admission)
+    (setup.offeredMenu_subset omits admission)
 
-/-- The intended model has decision recall. -/
-theorem intendedModel_decisionRecall : setup.intendedModel.DecisionRecall :=
-  setup.intendedModel.decisionRecall_of_perfectRecall
+/-- The information model of a program has decision recall. -/
+theorem offeredModel_decisionRecall : (setup.offeredModel omits).DecisionRecall :=
+  (setup.offeredModel omits).decisionRecall_of_perfectRecall
     ((setup.informationModel _).restrictMenu_perfectRecall _ _ (setup.protocol_perfectRecall _))
+
+/-- **The intended protocol**: nobody may omit an action. -/
+abbrev intendedProtocol : ExecutionProtocol Player := setup.offeredProtocol false
+
+/-- **The intended model.** The source information model under the value
+interface, offering only predicted values at commits and opening at reveals. -/
+abbrev intendedModel : InformationModel setup.intendedProtocol := setup.offeredModel false
+
+/-- The intended local menu. -/
+abbrev intendedMenu (who : Player) : setup.ProtocolView who → Set (Option (OwnAction Player L)) :=
+  setup.offeredMenu false who
+
+/-- The intended game embeds into every source game. -/
+abbrev intendedRestriction (admission : CommitmentInterface setup.program) :=
+  setup.offeredRestriction false admission
 
 end Setup
 

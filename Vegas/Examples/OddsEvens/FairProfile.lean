@@ -55,18 +55,23 @@ theorem intendedBitAction_mem (bit : Bool) (who : Player) (view : setup.Protocol
     try split_ifs
   all_goals
     first
-    | solve | simp_all [Setup.intendedMenu, setup, program, ProtocolView.intendedMenu,
+    | solve | simp_all [Setup.intendedMenu, Setup.offeredMenu, setup, program,
+      ProtocolView.offeredMenu, ProtocolView.offered,
         ProtocolView.actor, ProtocolView.intendedAvailable, even, odd]
-    | simpa [Setup.intendedMenu, setup, program, ProtocolView.intendedMenu,
+    | simpa [Setup.intendedMenu, Setup.offeredMenu, setup, program, ProtocolView.offeredMenu,
+      ProtocolView.offered,
         ProtocolView.actor, ProtocolView.intendedAvailable, even, odd, *] using
         (bit_mem_intended false false false 0 view.observation)
-    | simpa [Setup.intendedMenu, setup, program, ProtocolView.intendedMenu,
+    | simpa [Setup.intendedMenu, Setup.offeredMenu, setup, program, ProtocolView.offeredMenu,
+      ProtocolView.offered,
         ProtocolView.actor, ProtocolView.intendedAvailable, even, odd, *] using
         (bit_mem_intended false true true 1 view.observation)
-    | simpa [Setup.intendedMenu, setup, program, ProtocolView.intendedMenu,
+    | simpa [Setup.intendedMenu, Setup.offeredMenu, setup, program, ProtocolView.offeredMenu,
+      ProtocolView.offered,
         ProtocolView.actor, ProtocolView.intendedAvailable, even, odd, *] using
         (bit_mem_intended true false false 0 view.observation)
-    | simpa [Setup.intendedMenu, setup, program, ProtocolView.intendedMenu,
+    | simpa [Setup.intendedMenu, Setup.offeredMenu, setup, program, ProtocolView.offeredMenu,
+      ProtocolView.offered,
         ProtocolView.actor, ProtocolView.intendedAvailable, even, odd, *] using
         (bit_mem_intended true true true 1 view.observation)
 
@@ -86,7 +91,8 @@ theorem intendedBitChoice_surjective (who : Player) (view : setup.ProtocolView w
     rcases selected with _ | action
   all_goals
     aesop (config := { terminal := false, warnOnNonterminal := false })
-      (add simp [Setup.intendedMenu, setup, program, ProtocolView.intendedMenu,
+      (add simp [Setup.intendedMenu, Setup.offeredMenu, setup, program, ProtocolView.offeredMenu,
+        ProtocolView.offered,
       ProtocolView.actor, ProtocolView.intendedAvailable, intendedBitAction, even, odd,
       Set.mem_ofPred_eq, Set.mem_singleton_iff, Set.mem_empty_iff_false])
 

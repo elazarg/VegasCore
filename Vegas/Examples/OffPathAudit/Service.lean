@@ -38,8 +38,9 @@ theorem intended_menu (who : Player) (info : setup.intendedModel.InfoState who)
   cases info with
   | none => rfl
   | some view =>
-    change ProtocolView.intendedMenu who program view a ↔ _
-    rcases view with v | v <;> cases a <;> simp [ProtocolView.intendedMenu, ProtocolView.actor,
+    change ProtocolView.offeredMenu false who program view a ↔ _
+    rcases view with v | v <;> cases a <;> simp [ProtocolView.offeredMenu, ProtocolView.offered,
+      ProtocolView.actor,
       program]
 
 /-- The same one-entry rational row at every source information state. -/

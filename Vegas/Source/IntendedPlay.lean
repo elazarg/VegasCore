@@ -716,7 +716,7 @@ theorem intended_step : {Γ : SourceCtx Player L} → {O : Finset VarId} →
     (program : SourceProgram Player L Γ O) → (state : ProtocolState program) →
     (joint : Player → Option (OwnAction Player L)) → (target : ProtocolState program) →
     Intended program state →
-    (∀ who, ProtocolView.intendedMenu who program (observe who program state) (joint who)) →
+    (∀ who, ProtocolView.offeredMenu false who program (observe who program state) (joint who)) →
     target ∈ (step program state joint).support → Intended program target
   | _, _, .ret _, _, _, _, intended, _, reached => by
       rw [step, PMF.mem_support_pure_iff] at reached

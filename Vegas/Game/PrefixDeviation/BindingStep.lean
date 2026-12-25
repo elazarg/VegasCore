@@ -1018,7 +1018,7 @@ private theorem SourceResidual.intendedHistory_of_debtFree_actor_step
     by_cases same : who = focal
     · subst who
       apply (setup.intendedModel.menu_adequate focal history.trace (joint focal)).mp
-      rw [setup.intended_info]
+      rw [setup.offered_info]
       exact focalIntended
     · rw [show joint who = none by simp only [joint, same, ↓reduceIte]]
       change ¬ setup.intendedProtocol.active history.state who

@@ -86,10 +86,7 @@ theorem intendedOpeningProfile_extends (wellFormed : setup.WellFormed)
     setup.intendedSourceProfile (CommitmentInterface.values setup.program) intended who info
   obtain ⟨⟨history, infoEq⟩, -, action, offered⟩ := occurs
   have observed : setup.intendedModel.infoOf who history.trace =
-      setup.protocolObserve who history.state := by
-    unfold intendedModel
-    rw [InformationModel.restrictMenu_infoOf]
-    exact setup.protocol_info _ who _
+      setup.protocolObserve who history.state := setup.offered_info who history.trace
   have intendedState := setup.intendedState_trace wellFormed history.trace
   have staticState := setup.staticState_trace history.trace
   rw [observed] at infoEq

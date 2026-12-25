@@ -80,7 +80,7 @@ theorem intended_onePacket_sequentialEquilibrium_preserved (wellFormed : setup.W
   have bounded := (Menu).bounded Initial horizon scheduler
   obtain ⟨native, lottery, hidden, follows, optimal⟩ := laws.exists_sequentialEquilibrium
     (delivery_stakes parameter utility excludedPayoff wellFormed covers capacity completes below)
-    setup.intendedModel_decisionRecall ((Menu).decisionRecall Initial horizon scheduler)
+    (setup.offeredModel_decisionRecall false) ((Menu).decisionRecall Initial horizon scheduler)
     setup.intended_bounded.wellFoundedHistories bounded.wellFoundedHistories
     equilibrium
   obtain ⟨_, regular, -⟩ := equilibrium.2

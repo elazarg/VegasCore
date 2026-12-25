@@ -298,11 +298,13 @@ which they may not, so that the paper's theorem and this one share their proof. 
   (`Vegas.EventGraphRuntime.State.publicView_justOpened`). This does not count the completed
   events and does not ask that nobody failed. The record of a delivery adds one hidden value to
   what the network shows, the one that the open event discloses (`Vegas.DeliveryRecord`);
-* *the program that is delivered*: at each decision a player either does what the program asks or
-  omits it. So a player can commit only to values that its guards accept. A value that they
-  reject, and a disclosure of it, are not moves of this game. On the ledger a player can still send
-  them, and then it has left the rules and ends with the payoff after a failure. If the guards
-  accept everything, this is the game of item 4;
+* *the program that is delivered*. The definition is done: `Vegas.SourceProgram.Setup.offeredModel`
+  has a parameter that says whether players may omit an action. If they may, a player at each
+  decision either does what the program asks or omits it. If not, this is the game in which
+  everyone follows the rules. In both games a player can commit only to values that its guards
+  accept. A value that they reject, and a disclosure of it, are not moves of the program. On the
+  ledger a player can still send them, and then it has left the rules and ends with the payoff
+  after a failure. If the guards accept everything, the first game is the one of item 4;
 * *what matters of a history*: what everyone sees, and what the players that have not failed
   know. This and the law `mixes` come from the record form of the program;
 * *expiry*: an event that expires completes with a failure, and then the rest of that player's

@@ -471,23 +471,15 @@ theorem projectedDecision_of_debtFree (wellFormed : setup.WellFormed) {who : Pla
       (ProtocolState.observe who setup.program point) = some who := by
     rw [decodedPoint_actor who ready decoded, owned]
     simp [active]
-  obtain ⟨joint, offered⟩ := ProtocolState.intendedProgress setup.program point
-  have own := offered who
-  cases chosen : joint who with
-  | none =>
-      rw [chosen] at own
-      exact (own acting).elim
-  | some action =>
-      rw [chosen] at own
-      refine ⟨⟨history, seen⟩, ?_, action, ?_⟩
-      · change ¬ Option.elim history.state False (ProtocolState.terminal setup.program)
-        rw [historyState]
-        exact decodedPoint_not_terminal ready decoded
-      · rw [← seen]
-        change some action ∈ setup.intendedMenu who
-          (setup.intendedModel.infoOf who history.trace)
-        rw [setup.intended_info, historyState]
-        exact own
+  obtain ⟨action, offered⟩ := ProtocolView.offered_nonempty false who setup.program _ acting
+  refine ⟨⟨history, seen⟩, ?_, action, ?_⟩
+  · change ¬ Option.elim history.state False (ProtocolState.terminal setup.program)
+    rw [historyState]
+    exact decodedPoint_not_terminal ready decoded
+  · rw [← seen]
+    change some action ∈ setup.intendedMenu who (setup.intendedModel.infoOf who history.trace)
+    rw [setup.offered_info, historyState]
+    exact ⟨acting, offered⟩
 
 end DebtFree
 

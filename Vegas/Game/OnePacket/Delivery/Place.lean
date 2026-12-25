@@ -130,7 +130,7 @@ theorem ahead?_of_offered {x : setup.intendedProtocol.History} {point : Protocol
   have legal : setup.intendedProtocol.Legal x.state
       (setup.intendedProtocol.singletonJoint who choice) := by
     refine setup.intendedModel.legal_singletonJoint (h := x) ?_ ?_
-      ⟨choice, setup.intended_info who x.trace ▸ offered⟩
+      ⟨choice, setup.offered_info who x.trace ▸ offered⟩
     · rw [current]
       exact ProtocolState.not_terminal_of_actor _ _ _ _ acting
     · rw [current]
@@ -155,7 +155,7 @@ theorem offered_of_ahead? {x y : setup.intendedProtocol.History} {point : Protoc
     rw [current]
     exact ite_eq_left acting
   rw [same] at own
-  exact setup.intended_info who x.trace ▸
+  exact setup.offered_info who x.trace ▸
     (setup.intendedModel.menu_adequate who x.trace choice).mpr own
 
 end Program

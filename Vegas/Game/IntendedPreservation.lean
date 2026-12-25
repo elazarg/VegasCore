@@ -213,19 +213,17 @@ theorem not_terminal_of_active (admission : CommitmentInterface setup.program)
       rw [inactive] at active
       cases active
 
-theorem intended_info (who : Player) {state : setup.ProtocolState}
-    (trace : setup.intendedProtocol.Trace state) :
-    setup.intendedModel.infoOf who trace = setup.protocolObserve who state :=
-  ((setup.informationModel _).restrictMenu_infoOf _ _ who trace).trans
-    (setup.protocol_info _ who _)
-
 theorem intended_decision_antichain : setup.intendedModel.DecisionInformationAntichain :=
   (setup.informationModel _).restrictMenu_decisionInformationAntichain _ _
     (setup.protocol_perfectRecall _)
 
+theorem offered_bounded (omits : Bool) :
+    (setup.offeredProtocol omits).BoundedHorizon (instructionCount setup.program + 1) :=
+  restrictAvailable.boundedHorizon (setup.protocol_bounded _)
+
 theorem intended_bounded :
     setup.intendedProtocol.BoundedHorizon (instructionCount setup.program + 1) :=
-  restrictAvailable.boundedHorizon (setup.protocol_bounded _)
+  setup.offered_bounded false
 
 /-- Sequential equilibrium of the intended commit–reveal model, with utility
 read from the terminal state's initial parameter and public outcome. Terminal
@@ -296,7 +294,7 @@ theorem deviation_owesFailure [Finite Player]
     simpa [deviating, Profile.update_same, InformationModel.BehavioralPolicy.commit_self,
       PMF.pure_map] using own
   have siteView : site.1 = setup.protocolObserve who history.1.state :=
-    history.2.symm.trans (setup.intended_info who history.1.trace)
+    history.2.symm.trans (setup.offered_info who history.1.trace)
   have notIntended : action.1 ∉ setup.intendedMenu who site.1 := by
     intro permitted
     apply extra
@@ -714,7 +712,7 @@ theorem intended_option_of_not_owesFailure
       rw [chosen] at option
       have intendedOption : LegalOption setup.intendedProtocol history.state who none := option
       have menu := (setup.intendedModel.menu_adequate who history.trace none).mpr intendedOption
-      rw [setup.intended_info who history.trace] at menu
+      rw [setup.offered_info who history.trace] at menu
       exact menu
   | some action =>
       by_contra new

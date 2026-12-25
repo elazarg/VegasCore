@@ -72,7 +72,7 @@ theorem bayesAssessment_equilibrium_of_rootValue
       0 < setup.intendedModel.informationMass assessment.strategy who site :=
     setup.intendedModel.informationMass_pos_of_fullSupport profile full who site
   have comparisons := setup.intendedModel.implies_assessment_of_decisionRecall certificate id
-    assessment setup.intendedModel_decisionRecall bayes positive
+    assessment (setup.offeredModel_decisionRecall false) bayes positive
     (fun final who => reward who final) rootComparison
   refine ⟨?_, BehavioralAssessment.IsSequentiallyConsistent.of_fullyMixed_bayes
     setup.intended_decision_antichain full bayes⟩

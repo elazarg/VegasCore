@@ -78,8 +78,8 @@ theorem owesFailure_of_extra (admission : CommitmentInterface setup.program)
     setup.OwesFailureState who next.state := by
   obtain ⟨action, spelled, missing⟩ :=
     (setup.informationModel admission).menuRestriction_extraAt
-      setup.intendedMenu (setup.intendedMenu_adequate admission)
-      (setup.intendedMenu_subset
+      setup.intendedMenu (setup.offeredMenu_adequate false admission)
+      (setup.offeredMenu_subset false
         admission) who original
       (choices who) extra
   have running' : ¬ (setup.executionProtocol admission).terminal
@@ -90,8 +90,8 @@ theorem owesFailure_of_extra (admission : CommitmentInterface setup.program)
   obtain ⟨target, realized, rfl⟩ := reached
   have view : (setup.informationModel admission).infoOf who
       (restrictAvailable.trace (E := setup.executionProtocol admission)
-        (included := setup.intendedAvailable_subset admission)
-        (progress := setup.intendedProgress admission) original.trace) =
+        (included := setup.offeredAvailable_subset false admission)
+        (progress := setup.offeredProgress false admission) original.trace) =
           setup.protocolObserve who original.state := setup.protocol_info admission who _
   rw [view] at missing
   exact setup.owesFailureState_of_deviation admission who
@@ -307,7 +307,7 @@ theorem intended_isεNash_iff_of_defaultsUnprofitable [Finite Player]
       apply (setup.intendedRestriction admission).isεNash_extends_of_debt
         (setup.protocol_bounded _)
         ((setup.informationModel admission).menuRestriction_reflecting setup.intendedMenu
-          (setup.intendedMenu_adequate admission) (setup.intendedMenu_subset admission))
+          (setup.offeredMenu_adequate false admission) (setup.offeredMenu_subset false admission))
         intended target agrees (fun who => setup.OwesFailureState who)
         (fun who => setup.owesFailure_localStep admission who)
         (fun who original choices next running _ extra reached =>

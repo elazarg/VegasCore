@@ -205,7 +205,7 @@ theorem decoded_invariants_of_projected_intended_site
       ordered point read past
     rw [observed] at nativeProjection
     have sourceInfo : source.1 = setup.protocolObserve who (some sourcePoint) := by
-      rw [← sourceHistory.2, setup.intended_info, sourceState]
+      rw [← sourceHistory.2, setup.offered_info, sourceState]
     have projectedHere : source.1 =
         projectView setup timeouts leaks who (some (past, view)) := by
       simpa only [input] using projected

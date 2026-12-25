@@ -46,7 +46,7 @@ local notation "D" => delivery setup timeouts leaks bounds horizon scheduler
 theorem delivery_view_eq (wellFormed : setup.WellFormed) (acting : (D).Acting who h x d) :
     (D).view who ((N).infoOf who h.trace) = setup.intendedModel.infoOf who x.trace := by
   obtain ⟨_, _, _, turn, _⟩ := atTurn_of_turn wellFormed acting.1 acting.2
-  rw [turn.info turn.acting, setup.intended_info]
+  rw [turn.info turn.acting, setup.offered_info]
   exact turn.view_eq
 
 theorem delivery_key_eq (wellFormed : setup.WellFormed) (acting : (D).Acting who h x d) :
@@ -82,7 +82,7 @@ theorem delivery_knows (wellFormed : setup.WellFormed) (acting : (D).Acting who 
   obtain ⟨_, _, _, turn, rfl⟩ := atTurn_of_turn wellFormed acting.1 acting.2
   obtain ⟨_, _, _, turn', rfl⟩ := atTurn_of_turn wellFormed acting'.1 acting'.2
   have key := Option.some.inj (turn'.key_of.symm.trans (same.trans turn.key_of))
-  rw [setup.intended_info, setup.intended_info] at seen
+  rw [setup.offered_info, setup.offered_info] at seen
   refine ⟨y, (turn.shown_of_observe seen).trans (turn.shown_eq.symm.trans ?_),
     (ite_eq_right fun ⟨_, same, sent⟩ => turn'.not_sent (Option.some.inj same ▸ sent)).mpr rfl⟩
   rw [turn.shown_key, turn'.shown_key, key]
@@ -205,7 +205,7 @@ theorem delivery_tells (wellFormed : setup.WellFormed) (acting : (D).Acting who 
   obtain ⟨control, _, _, turn, rfl⟩ := atTurn_of_turn wellFormed acting.1 acting.2
   obtain ⟨control', _, _, turn', rfl⟩ := atTurn_of_turn wellFormed acting'.1 acting'.2
   have key := Option.some.inj (turn'.key_of.symm.trans (same.trans turn.key_of))
-  rw [setup.intended_info, setup.intended_info, turn.state, turn'.state] at seen
+  rw [setup.offered_info, setup.offered_info, turn.state, turn'.state] at seen
   have outputs : (application setup timeouts leaks).outputs (control'.execution.logs who) =
       (application setup timeouts leaks).outputs (control.execution.logs who) :=
     (turnKey_outputs ..).symm.trans ((congrArg TurnKey.outputs key).trans (turnKey_outputs ..))

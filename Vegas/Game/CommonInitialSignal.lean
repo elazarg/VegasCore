@@ -28,13 +28,6 @@ def SharesInitialSignal (setup : Setup (Player := Player) (L := L))
     first ∈ setup.initialDistribution.support → second ∈ setup.initialDistribution.support →
     sourceObserve who first = sourceObserve who second → signal first = signal second
 
-private theorem intendedInfo_eq {state : setup.ProtocolState}
-    (trace : setup.intendedProtocol.Trace state) (who : Player) :
-    setup.intendedModel.infoOf who trace = setup.protocolObserve who state := by
-  simp only [intendedModel, InformationModel.restrictMenu_infoOf]
-  exact setup.protocol_info (CommitmentInterface.values setup.program) who
-    (ExecutionProtocol.restrictAvailable.trace trace)
-
 /-- Each actual decision fiber lies entirely in its observed component even off path. -/
 theorem SharesInitialSignal.sourceFiber (common : setup.SharesInitialSignal signal)
     (value : Signal) (supported : value ∈ (setup.initialDistribution.map signal).support)
@@ -54,8 +47,8 @@ theorem SharesInitialSignal.sourceFiber (common : setup.SharesInitialSignal sign
     | some second =>
       let original := setup.conditionInitial_informationHistory signal value supported who site.1
         anchor
-      have same := (intendedInfo_eq original.1.trace who).symm.trans
-        (original.2.trans history.2.symm) |>.trans (intendedInfo_eq history.1.trace who)
+      have same := (setup.offered_info who original.1.trace).symm.trans
+        (original.2.trans history.2.symm) |>.trans (setup.offered_info who history.1.trace)
       change setup.protocolObserve who anchor.1.state = _ at same
       rw [atAnchor, atHistory] at same
       have equality := ProtocolState.sourceObserve_base_eq_of_observe_eq who setup.program first

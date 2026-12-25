@@ -98,7 +98,7 @@ theorem BehavioralPolicy.honest_fromProtocol_of_intended {who : Player} :
       {action : Option (OwnAction Player L) //
         ProtocolView.menu who program admission view action}) →
     (∀ view, ∀ choice ∈ (policy view).support,
-      ProtocolView.intendedMenu who program view choice.1) →
+      ProtocolView.offeredMenu false who program view choice.1) →
     Honest program (BehavioralPolicy.fromProtocol program admission policy)
   | _, _, .ret _, _, _, _ => trivial
   | _, _, .sample _ _ _ next, admission, policy, intended =>
@@ -111,9 +111,10 @@ theorem BehavioralPolicy.honest_fromProtocol_of_intended {who : Player} :
         have legal := intended (Sum.inl view) selected supported
         cases action : selected.1 with
         | none =>
-            simp [ProtocolView.intendedMenu, ProtocolView.actor, action, own, active] at legal
+            simp [ProtocolView.offeredMenu, ProtocolView.actor, action, own, active] at legal
         | some chosen =>
-            simp only [ProtocolView.intendedMenu, action, ProtocolView.intendedAvailable,
+            simp only [ProtocolView.offeredMenu, ProtocolView.offered, action,
+              ProtocolView.intendedAvailable,
               Sum.elim_inl, Set.mem_ofPred_eq] at legal
             obtain ⟨value, _, equality⟩ := legal.2
             exact ⟨value, by simp [equality]⟩
@@ -126,9 +127,10 @@ theorem BehavioralPolicy.honest_fromProtocol_of_intended {who : Player} :
         have legal := intended (Sum.inl view) selected supported
         cases action : selected.1 with
         | none =>
-            simp [ProtocolView.intendedMenu, ProtocolView.actor, action, own, active] at legal
+            simp [ProtocolView.offeredMenu, ProtocolView.actor, action, own, active] at legal
         | some chosen =>
-            simp only [ProtocolView.intendedMenu, action, ProtocolView.intendedAvailable,
+            simp only [ProtocolView.offeredMenu, ProtocolView.offered, action,
+              ProtocolView.intendedAvailable,
               Sum.elim_inl, Set.mem_singleton_iff] at legal
             simp [action, legal.2, OwnAction.disclosure] at equality
       · exact honest_fromProtocol_of_intended next admission
@@ -305,7 +307,7 @@ theorem intendedSourceProfile_notRefusal (admission : CommitmentInterface setup.
       rw [legal]
       exact fun _ _ => nofun
   | some view =>
-      change ProtocolView.intendedMenu who setup.program view choice.1 at legal
+      change ProtocolView.offeredMenu false who setup.program view choice.1 at legal
       cases chosen : choice.1 with
       | none => exact fun _ _ => nofun
       | some action =>
@@ -347,7 +349,7 @@ private theorem submitOwnBinding_of_intendedMenu (who : Player) (info : setup.Pr
       rw [legal]
       rfl
   | some view =>
-      change ProtocolView.intendedMenu who setup.program view action at legal
+      change ProtocolView.offeredMenu false who setup.program view action at legal
       cases chosen : action with
       | none => rfl
       | some chosenAction =>
@@ -456,7 +458,7 @@ private theorem forceOwnReveal_of_intendedMenu (who : Player) (info : setup.Prot
       rw [legal]
       rfl
   | some view =>
-      change ProtocolView.intendedMenu who setup.program view action at legal
+      change ProtocolView.offeredMenu false who setup.program view action at legal
       cases chosen : action with
       | none => rfl
       | some chosenAction =>

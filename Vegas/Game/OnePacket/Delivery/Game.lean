@@ -211,7 +211,7 @@ theorem view_eq : projectView setup timeouts leaks who (some (Past, View)) =
     setup.protocolObserve who x.state :=
   (intendedHistory?_infoOf h (turn.info turn.acting)
     ((congrArg _ turn.current).trans turn.replay)).symm.trans
-    (setup.intended_info who x.trace)
+    (setup.offered_info who x.trace)
 
 /-- **The player knows what the program shows.** -/
 theorem shown_of_observe {state : setup.ProtocolState}
@@ -348,7 +348,7 @@ theorem exists_offered : ∃ choice,
     rw [turn.state]
     exact ProtocolState.not_terminal_of_actor _ _ _ _ turn.acts
   obtain ⟨joint, legal⟩ := setup.intendedProtocol.progress x.state going
-  exact ⟨joint who, setup.intended_info who x.trace ▸
+  exact ⟨joint who, setup.offered_info who x.trace ▸
     (setup.intendedModel.menu_adequate who x.trace _).mpr
       (setup.intendedProtocol.legalOption_of_legal ⟨going, legal⟩ who)⟩
 

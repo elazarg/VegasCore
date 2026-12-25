@@ -85,7 +85,7 @@ theorem follow_start (before : h.state = none) :
   rw [h.follow_map_eq legal _ (stand setup timeouts leaks) fun _ _ => rfl,
     step, first.follow_map_eq drawing _ (fun target => (setup.intendedProtocol.historyAt?
       target).map fun y => (y, reaching (ServiceRecord.start horizon) y)) fun target reached => by
-          rw [historyAt?_extend setup.intended_state_injective first drawing reached]
+          rw [historyAt?_extend setup.offered_state_injective first drawing reached]
           rfl]
   have draw : setup.intendedProtocol.step first.state ⟨_, drawing⟩ = setup.initialDistribution.map
       fun initial => some (ProtocolState.entry setup.program (Config.initial initial)) := rfl
@@ -97,7 +97,7 @@ theorem follow_start (before : h.state = none) :
     exact (PMF.mem_support_map_iff _ _ _).mpr ⟨initial, member, rfl⟩
   have drawn := decodedPoint_initial (setup := setup) initial
   refine (stand_start drawn (y := first.extend drawing reached) rfl).trans ?_
-  rw [Function.comp_apply, historyAt?_extend setup.intended_state_injective first drawing reached]
+  rw [Function.comp_apply, historyAt?_extend setup.offered_state_injective first drawing reached]
   rfl
 
 namespace Stands

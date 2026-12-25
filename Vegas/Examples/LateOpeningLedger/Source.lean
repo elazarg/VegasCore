@@ -383,8 +383,9 @@ theorem intendedFallbackAction_mem (who : Player) (view : setup.ProtocolView who
   rcases view with _ | (view | (view | (view | view)))
   all_goals
     aesop (config := { terminal := false, warnOnNonterminal := false })
-      (add simp [intendedFallbackAction, Setup.intendedMenu, setup, program,
-        ProtocolView.intendedMenu, ProtocolView.actor, ProtocolView.intendedAvailable,
+      (add simp [intendedFallbackAction, Setup.intendedMenu, Setup.offeredMenu, setup, program,
+        ProtocolView.offeredMenu, ProtocolView.offered, ProtocolView.actor,
+          ProtocolView.intendedAvailable,
         alice, bob, intendedValues, answerGuard, SourceGuard.predicts])
   exact ⟨safe.val, safe.property, Or.inl (fun _ => rfl), rfl⟩
 
@@ -561,7 +562,7 @@ theorem bob_afterAlice_view (bit : Bool) (label other : Fin 3) :
 
 theorem bobBindingInfo_opened (bit : Bool) (label : Fin 3) :
     setup.intendedModel.infoOf bob (openedHistory bit label).trace = bobBindingInfo bit := by
-  refine (setup.intended_info bob (openedHistory bit label).trace).trans ?_
+  refine (setup.offered_info bob (openedHistory bit label).trace).trans ?_
   change some (Sum.inr (Sum.inl ((afterAliceConfig bit label true).view bob))) = _
   rw [bob_afterAlice_view bit label 0]
   rfl
@@ -569,7 +570,7 @@ theorem bobBindingInfo_opened (bit : Bool) (label : Fin 3) :
 theorem bobBindingInfo_state
     {bit : Bool} (history : setup.intendedModel.InformationHistory bob (bobBindingInfo bit)) :
     ∃ config, history.1.state = some (.inr (.inl config)) := by
-  have observed := (setup.intended_info bob history.1.trace).symm.trans history.2
+  have observed := (setup.offered_info bob history.1.trace).symm.trans history.2
   rcases history with ⟨⟨state, trace⟩, member⟩
   cases state with
   | none => change none = some _ at observed; cases observed

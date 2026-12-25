@@ -149,9 +149,9 @@ theorem state_injective : Function.Injective
           cases ih prior'
           rfl
 
-/-- A state of the intended game determines its history. -/
-theorem intended_state_injective : Function.Injective
-    fun history : setup.intendedProtocol.History => history.state := fun first second same =>
+/-- A state determines the history, whether players may omit an action or not. -/
+theorem offered_state_injective {omits : Bool} : Function.Injective
+    fun history : (setup.offeredProtocol omits).History => history.state := fun first second same =>
   restrictAvailable.history_injective
     (setup.state_injective (admission := .values setup.program)
       (a₁ := restrictAvailable.history first) (a₂ := restrictAvailable.history second) same)

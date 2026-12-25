@@ -91,7 +91,8 @@ theorem encodes {choice : Option (OwnAction Player L)}
       (∀ owner name, source ≠ .reveal owner name false) ∧
       encodeEventAction? setup.program event source = some action := by
   rw [turn.state] at offered
-  change ProtocolView.intendedMenu who setup.program (ProtocolState.observe who setup.program point)
+  change ProtocolView.offeredMenu false who setup.program
+    (ProtocolState.observe who setup.program point)
     choice at offered
   cases choice with
   | none => exact (offered turn.acts).elim

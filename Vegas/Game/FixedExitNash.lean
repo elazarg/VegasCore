@@ -46,7 +46,7 @@ theorem SourceProgram.Setup.IntendedSequentialEquilibrium.isNash
     setup.intended_decision_antichain setup.intended_bounded.wellFoundedHistories
     setup.intended_bounded (fun who final => payoff final who)).mp equilibrium
   exact ((intended.isSequentialEquilibriumFor_iff_nash_and_unreached setup.intendedModel
-    setup.intendedModel_decisionRecall setup.intended_bounded payoff).mp truncated).2.1
+    (setup.offeredModel_decisionRecall false) setup.intended_bounded payoff).mp truncated).2.1
 
 variable {Player : Type} [DecidableEq Player] [Fintype Player]
   {L : IExpr} [IExpr.ResultTypes L] {setup : Setup (Player := Player) (L := L)}

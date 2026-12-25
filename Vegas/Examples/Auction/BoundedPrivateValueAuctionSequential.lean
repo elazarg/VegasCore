@@ -60,9 +60,9 @@ theorem intendedBidAction_mem (value : Bid) (who : Player)
   all_goals
     simp only [intendedBidAction]
     try split_ifs
-  all_goals simp_all only [Setup.intendedMenu, Set.ofPred_eq_eq_singleton,
+  all_goals simp_all only [Setup.intendedMenu, Setup.offeredMenu, Set.ofPred_eq_eq_singleton,
     Set.mem_singleton_iff, setup, program, Finset.insert_empty, Int.reduceNeg,
-    true_and, ProtocolView.intendedMenu, ProtocolView.actor, Sum.elim_inl,
+    true_and, ProtocolView.offeredMenu, ProtocolView.offered, ProtocolView.actor, Sum.elim_inl,
     ↓reduceIte, ProtocolView.intendedAvailable, Subtype.exists, Nat.cast_ofNat,
     Int.reduceAdd, zero_add, Set.mem_Icc, Set.mem_ofPred_eq, ne_eq,
     not_true_eq_false, OwnAction.commit.injEq, heq_eq_eq, Option.some.injEq,
@@ -89,7 +89,8 @@ theorem intendedBidChoice_surjective (who : Player) (view : (setup prior).Protoc
     rcases selected with _ | action
   all_goals
     aesop (config := { terminal := false, warnOnNonterminal := false })
-      (add simp [Setup.intendedMenu, setup, program, ProtocolView.intendedMenu,
+      (add simp [Setup.intendedMenu, Setup.offeredMenu, setup, program, ProtocolView.offeredMenu,
+        ProtocolView.offered,
       ProtocolView.actor, ProtocolView.intendedAvailable, intendedBidAction,
       Set.mem_ofPred_eq, Set.mem_singleton_iff, Set.mem_empty_iff_false])
 

@@ -184,7 +184,7 @@ theorem sample_law {event : setup.informationGraph.EventId}
     refine (map_congr_on_support _ fun config member => ?_).trans law
     obtain ⟨next, _⟩ := residual.step event ready action config member
     exact decodedPoint_eq_of_isPrefix next.checkpoint.ordered
-  rw [x.follow_map_some setup.intended_state_injective
+  rw [x.follow_map_some setup.offered_state_injective
     (setup.intendedProtocol.noop_isLegal still.1 still.2)]
   exact (PMF.map_comp (decodedPoint setup) _ setup.intendedProtocol.historyAt?).symm.trans
     (congrArg (PMF.map setup.intendedProtocol.historyAt?) native)
@@ -515,7 +515,7 @@ theorem sampled (wellFormed : setup.WellFormed) {event : setup.informationGraph.
         obtain ⟨z, _, found⟩ := (PMF.mem_support_map_iff _ _ _).mp
           (extended ▸ (PMF.mem_support_map_iff _ _ _).mpr ⟨config, member, rfl⟩ :
             setup.intendedProtocol.historyAt? (decodedPoint setup config) ∈ _)
-        have state := (historyAt?_eq_some setup.intended_state_injective).mp found.symm
+        have state := (historyAt?_eq_some setup.offered_state_injective).mp found.symm
         obtain ⟨next, nextEq⟩ : ∃ next, decodedPoint setup config = some next := by
           obtain ⟨_, ⟨residual⟩⟩ := protocol_sourceResidual (failureProfile setup.program)
             (bounds.onePacketMenu timeouts leaks) horizon scheduler stands.trace

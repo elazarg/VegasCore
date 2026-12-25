@@ -194,7 +194,7 @@ def nativeDecodedState : (application setup timeouts leaks).ProtocolState → se
 
 /-- **The history of the intended game that the contract has played**: the one that ends in the
 decoded point. There is at most one
-(`Vegas.SourceProgram.Setup.intended_state_injective`), and none outside intended play. -/
+(`Vegas.SourceProgram.Setup.offered_state_injective`), and none outside intended play. -/
 def intendedHistory? (state : (application setup timeouts leaks).ProtocolState) :
     Option setup.intendedProtocol.History :=
   setup.intendedProtocol.historyAt? (nativeDecodedState setup timeouts leaks state)
@@ -205,7 +205,7 @@ theorem intendedHistory?_eq_some {state : (application setup timeouts leaks).Pro
     {history : setup.intendedProtocol.History} :
     intendedHistory? setup timeouts leaks state = some history ↔
       history.state = nativeDecodedState setup timeouts leaks state :=
-  historyAt?_eq_some setup.intended_state_injective
+  historyAt?_eq_some setup.offered_state_injective
 
 variable [Fintype Player] {bounds : MessageBounds setup.informationGraph} {horizon : Nat}
   {scheduler : (application setup timeouts leaks).Scheduler}
@@ -242,7 +242,7 @@ theorem intendedHistory?_infoOf {who : Player} {past : List (application setup t
         obtain ⟨rank, ⟨residual⟩⟩ := protocol_sourceResidual (timeouts := timeouts) (failureProfile
           setup.program)
           (bounds.onePacketMenu timeouts leaks) horizon scheduler trace control rfl
-        rw [setup.intended_info, intendedHistory?_eq_some.mp replayed]
+        rw [setup.offered_info, intendedHistory?_eq_some.mp replayed]
         change setup.protocolObserve who (decodedPoint setup _) = _
         rw [decodedPoint_eq residual, projectView_observe setup timeouts leaks who
           control.execution rank
