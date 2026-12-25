@@ -14,8 +14,8 @@ public import Vegas.Pending.ReactiveUnusableBinding
 
 /-! # Sending a choice of the program
 
-At its turn a player can send every choice that the intended game offers, with any
-candidate that is free (`Vegas.AtTurn.carries`). The packet is the one that the delivery
+At its turn a player can send every choice that the program offers and that is not an omission, with
+any candidate that is free (`Vegas.AtTurn.carries`). The packet is the one that the delivery
 record computes, so it does not reveal the choice. Conversely, every packet that moves
 the program is sent in this way (`Vegas.AtTurn.carried`).
 -/
@@ -63,48 +63,49 @@ def carrying (who : Player) (past : List (application setup timeouts leaks).Play
 end Response
 
 variable {Player : Type} [DecidableEq Player] [Fintype Player] {L : IExpr} [IExpr.ResultTypes L]
-  {setup : Setup (Player := Player) (L := L)}
+  {setup : Setup (Player := Player) (L := L)} {omits : Bool} {O : ProgramOutline setup omits}
   {timeouts : EventTimeouts setup.informationGraph}
   {leaks : MessageNetwork.ObservationRule Player (WitnessedPacket setup.informationGraph)}
   {bounds : MessageBounds setup.informationGraph} {horizon : Nat}
   {scheduler : (application setup timeouts leaks).Scheduler}
   {h : (onePacketProtocol setup timeouts leaks bounds horizon scheduler).History}
-  {control : (application setup timeouts leaks).Control} {x y : setup.intendedProtocol.History}
+  {control : (application setup timeouts leaks).Control} {x : (setup.offeredProtocol omits).History}
   {point : ProtocolState setup.program} {who : Player}
 
 namespace AtTurn
 
 variable {event : setup.informationGraph.EventId}
-  (turn : AtTurn setup timeouts leaks bounds horizon scheduler h control x point who event)
+  (turn : AtTurn O h control x point who event)
 include turn
 
 /-- The player acts in the program too. -/
 theorem acts : ProtocolView.actor who setup.program (ProtocolState.observe who setup.program
-    point) = some who := by
-  rw [decodedPoint_actor who turn.ready turn.decoded, turn.owned, turn.clear]
-  exact Option.filter_eq_some_iff.mpr ⟨rfl, by simp⟩
+    point) = some who :=
+  turn.toReplayed.acting turn.ready turn.owned
 
-/-- An offered choice is an action, and it encodes at the open event. -/
+/-- An offered choice that is not an omission is an action, and it encodes at the open event. -/
 theorem encodes {choice : Option (OwnAction Player L)}
-    (offered : choice ∈ setup.intendedModel.menu who (setup.protocolObserve who x.state)) :
+    (offered : choice ∈ (setup.offeredModel omits).menu who (setup.protocolObserve who x.state))
+    (sends : ∀ action ∈ choice, action.sent ≠ none) :
     ∃ source action, choice = some source ∧ source.CommitsValue ∧
       (∀ owner name, source ≠ .reveal owner name false) ∧
       encodeEventAction? setup.program event source = some action := by
   rw [turn.state] at offered
-  change ProtocolView.offeredMenu false who setup.program
+  change ProtocolView.offeredMenu omits who setup.program
     (ProtocolState.observe who setup.program point)
     choice at offered
   cases choice with
   | none => exact (offered turn.acts).elim
   | some source =>
-      obtain ⟨commits, discloses⟩ := intendedAvailable_success who setup.program _ _ offered.2
+      have offered := ProtocolView.intendedAvailable_of_sent (sends source rfl) _ _ offered.2
+      obtain ⟨commits, discloses⟩ := intendedAvailable_success who setup.program _ _ offered
       obtain ⟨rank, ⟨residual⟩⟩ := protocol_sourceResidual (failureProfile setup.program)
         (bounds.onePacketMenu timeouts leaks) horizon scheduler turn.trace control rfl
       have here := Option.some.inj ((decodedPoint_eq residual).symm.trans turn.decoded)
       obtain ⟨action, encoded⟩ := Option.isSome_iff_exists.mp
         (encodeEventAction?_isSome_of_offered (timeouts := timeouts) (leaks := leaks) who
           control.execution rank residual.checkpoint.ordered point (here ▸ residual.decode) event
-          turn.own source offered.2)
+          turn.own source offered)
       exact ⟨source, action, rfl, commits, discloses, encoded⟩
 
 /-- The player has not sent a packet for the event. -/
@@ -243,8 +244,8 @@ theorem carrying_opening {payload : L.Ty}
       who).application.publicView.observation.defaulted := by
     rw [show (control.execution.observe (application setup timeouts leaks)
       who).application.publicView.observation.defaulted =
-        control.execution.application.config.defaulted from rfl, turn.clear]
-    exact Finset.notMem_empty who
+        control.execution.application.config.defaulted from rfl]
+    exact turn.active turn.ready turn.owned
   have packet : reactiveResolutionPacket who event payload binding checks outputEq
       (cast (congrArg EventGraph.EventField.Action outputEq.symm) true)
       (control.execution.observe (application setup timeouts leaks) who).application =
@@ -278,19 +279,50 @@ theorem carrying_opening {payload : L.Ty}
   rw [encoded, opens]
   simp only [node]
 
+/-- The value to be opened is read from the contract. -/
+theorem opens : toOpen setup point = openedBy control.execution.application.config.store event :=
+  toOpen_of_ready turn.ready turn.decoded fun _ owned gone =>
+    turn.active turn.ready owned ((mem_defaulted_of_decoded turn.decoded).mp gone)
+
 /-- **The player knows the value that it opens.** -/
 theorem toOpen_eq : (turnKey setup timeouts leaks who (control.execution.logs who)
     (control.execution.observe (application setup timeouts leaks) who)).toOpen =
       toOpen setup point := by
-  classical
   refine (congrArg (Option.bind · _) turn.own).trans ((openedBy_congr fun field opens => ?_).trans
-    (toOpen_of_ready turn.ready turn.decoded).symm)
+    turn.opens.symm)
   exact ite_eq_left (visible_of_opens turn.owned opens)
 
-/-- **Every offered choice can be sent**, with every number whose candidate is within the
-bounds. The packet is the one that the delivery record computes. -/
+/-- Whatever way the player chooses to send, it sends a packet for the open event. -/
+theorem packet_names (number : Nat) : ∃ packet,
+    (turnKey setup timeouts leaks who (control.execution.logs who)
+      (control.execution.observe (application setup timeouts leaks) who)).packet number =
+        some packet ∧ packet.call.event? setup.informationGraph = some event := by
+  have here : (turnKey setup timeouts leaks who (control.execution.logs who)
+      (control.execution.observe (application setup timeouts leaks) who)).event? =
+        some event := turn.own
+  unfold TurnKey.packet
+  rw [here, Option.bind_some]
+  cases node : nodeView setup.informationGraph event with
+  | sample payload law outputEq codeEq =>
+      cases turn.owned.symm.trans (nodeView_sample_actor outputEq codeEq)
+  | bind => exact ⟨_, rfl, rfl⟩
+  | resolve owner payload binding checks outputEq codeEq =>
+      obtain rfl : owner = who :=
+        Option.some.inj ((nodeView_resolve_actor outputEq codeEq).symm.trans turn.owned)
+      obtain ⟨handle, value, accepted, _, _, stored⟩ := turn.openBinding turn.ready
+        (outputEq := outputEq) codeEq
+      simp only
+      rw [show (turnKey setup timeouts leaks owner (control.execution.logs owner)
+        (control.execution.observe (application setup timeouts leaks) owner)).seen.1.accepted
+          binding.field = some handle from accepted, turn.toOpen_eq,
+        turn.opens, openedBy_resolve node stored]
+      exact ⟨_, rfl, rfl⟩
+
+/-- **Every offered choice that is not an omission can be sent**, with every number whose candidate
+is within the bounds. The packet is the one that the delivery record computes. -/
 theorem carries (covers : bounds.CoversOutputValues) {choice : Option (OwnAction Player L)}
-    (offered : choice ∈ setup.intendedModel.menu who (setup.protocolObserve who x.state))
+    (offered : choice ∈ (setup.offeredModel omits).menu who (setup.protocolObserve who x.state))
+    (sends : ∀ action ∈ choice, action.sent ≠ none)
     {number : Nat} (within : (turnKey setup timeouts leaks who (control.execution.logs who)
       (control.execution.observe (application setup timeouts leaks) who)).slot number <
         bounds.candidateCount) :
@@ -307,7 +339,7 @@ theorem carries (covers : bounds.CoversOutputValues) {choice : Option (OwnAction
       emitted control.execution who ⟨some submission⟩ =
         (turnKey setup timeouts leaks who (control.execution.logs who)
           (control.execution.observe (application setup timeouts leaks) who)).packet number := by
-  obtain ⟨source, action, rfl, commits, discloses, encoded⟩ := turn.encodes offered
+  obtain ⟨source, action, rfl, commits, discloses, encoded⟩ := turn.encodes offered sends
   have decoded := decodeEventAction_encodeEventAction?_eq_some setup.program event source action
     encoded
   have here : (turnKey setup timeouts leaks who (control.execution.logs who)
@@ -363,7 +395,8 @@ theorem carries (covers : bounds.CoversOutputValues) {choice : Option (OwnAction
       have member := onePacket_disclosure_offered covers turn.trace owner event turn.own
         turn.unrecorded node submission (by rw [normal])
       rw [normal] at member
-      obtain ⟨_, _, _, permitted⟩ := turn.atTurn_of_submits turn.acting member rfl
+      obtain ⟨_, _, _, permitted⟩ := turn.atTurn_of_submits
+        (turn.active turn.ready turn.owned) turn.acting member rfl
       refine ⟨sent ▸ member, submission, sent, by rw [packet]; rfl, ?_, ?_⟩
       · rw [packet]
         simp only [callContent, node]
@@ -387,7 +420,7 @@ theorem carries (covers : bounds.CoversOutputValues) {choice : Option (OwnAction
         rw [show (turnKey setup timeouts leaks owner (control.execution.logs owner)
           (control.execution.observe (application setup timeouts leaks) owner)).seen.1.accepted
             binding.field = some handle from accepted, turn.toOpen_eq,
-          toOpen_of_ready turn.ready turn.decoded, openedBy_resolve node stored]
+          turn.opens, openedBy_resolve node stored]
         rfl
 
 /-- **Every packet that moves the program carries an offered choice**, and is sent as
@@ -401,12 +434,14 @@ theorem carried (positive : 0 < bounds.candidateCount)
     {choice : Option (OwnAction Player L)}
     (content : callContent setup (answered setup timeouts leaks control who
       ⟨some submission⟩).execution.application submission.call.packet = choice)
-    (offered : choice ∈ setup.intendedModel.menu who (setup.protocolObserve who x.state)) :
+    (offered : choice ∈ (setup.offeredModel omits).menu who (setup.protocolObserve who x.state)) :
     ∃ number < bounds.candidateCount, carrying setup timeouts leaks who
       (control.execution.logs who) (control.execution.observe (application setup timeouts leaks)
         who) number choice = ⟨some submission⟩ := by
   obtain ⟨source, action, rfl, commits, discloses, encoded⟩ := turn.encodes offered
-  obtain ⟨_, _, _, permitted⟩ := turn.atTurn_of_submits turn.acting member rfl
+    fun _ same => sent_of_callContent (content ▸ same)
+  obtain ⟨_, _, _, permitted⟩ := turn.atTurn_of_submits
+    (turn.active turn.ready turn.owned) turn.acting member rfl
   have correct := permitted.2.1
   unfold CountCallCorrect at correct
   rw [show ((localEnvelope timeouts) leaks who (control.execution.logs who)

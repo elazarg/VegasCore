@@ -104,9 +104,9 @@ theorem reactive_round_outcome_iff {Outcome : Type*} {profile : graph.Behavioral
     obtain ⟨who, _, _, _, outputEq, codeEq, node⟩ :=
       exists_resolve_of_publication (publications event due.ready)
     obtain rfl := Option.some.inj (actor.symm.trans (nodeView_resolve_actor outputEq codeEq))
-    obtain ⟨action, step⟩ := execution.application.completeFailure_step event due.ready actor
     exact outcomeDistribution_of_rejected_expiry independent opens read keyed invariant _ _
-      event due.ready node accepted active action step
+      event due.ready node accepted active _
+        (execution.application.completeFailure_step event due.ready actor)
 
 /-- Stored event outputs persist. If a readout separates two such outputs,
 the continuation laws have disjoint supports, even under different profiles. -/

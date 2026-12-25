@@ -132,7 +132,7 @@ theorem state_injective : Function.Injective
       cases trace' with
       | start => exact (not_none_of_step reached).elim
       | @extend source' _ prior' joint' legal' reached' =>
-          have before := shown_back legal legal' reached reached' rfl
+          have before := shown_back legal.1 legal'.1 reached reached' rfl
           have steps who := ownHistory_back who legal legal' reached reached' before rfl
           obtain rfl : joint = joint' := funext fun who => (steps who).2
           obtain rfl : source = source' := by

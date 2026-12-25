@@ -124,9 +124,9 @@ theorem reactive_round_publication_iff {profile : graph.BehavioralProfile}
   intro expiry event due
   obtain ⟨owner, actor⟩ := owned event due.ready
   by_cases inactive : owner ∈ execution.application.config.defaulted
-  · obtain ⟨action, moved⟩ := execution.application.completeFailure_step event due.ready actor
-    exact same _ (State.canonicalDistribution_of_mem_step_defaulted independent _ _ event
-      due.ready owner actor inactive action moved)
+  · exact same _ (State.canonicalDistribution_of_mem_step_defaulted independent _ _ event
+      due.ready owner actor inactive _
+        (execution.application.completeFailure_step event due.ready actor))
   · exact expiry event owner due actor inactive
 
 /-- Every active expiry changes the full key law, including when the opening would fail. -/

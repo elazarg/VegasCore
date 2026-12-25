@@ -58,54 +58,14 @@ and the [architecture guide](module-architecture.md) for the main proof paths.
 
 ### Record games
 
-These modules prove that sending actions over a
-[network](../Vegas/Game/RecordGame/Network/Basic.lean) preserves the law over final states
-of every sequential equilibrium when records are independent and failures pay their owner
-a fixed amount. Messages can be late, lost, and seen while pending. No paper result uses
-them. They state the positive half of the late-message comparison.
+These modules prove that sending actions over an abstract
+[network](../Vegas/Game/RecordGame/Network/Mempool.lean) keeps the results of every sequential
+equilibrium of a program whose initial state is known and whose guards accept everything. No
+paper result uses them. The ledger has a stronger theorem, which is to replace them
+(`Vegas.offered_onePacket_sequentialEquilibrium_preserved`).
 
-* [Basic](../Vegas/Game/RecordGame/Basic.lean) defines the games,
-  [protocol](../Vegas/Game/RecordGame/Protocol.lean) gives their histories and
-  recall, and [play](../Vegas/Game/RecordGame/Play.lean) and
-  [beliefs](../Vegas/Game/RecordGame/Beliefs.lean) compute outcomes and beliefs.
-* [Equilibrium](../Vegas/Game/RecordGame/Equilibrium.lean) passes between
-  sequential equilibria and limits of tables.
-* [Deadlines](../Vegas/Game/RecordGame/Deadlines.lean) says where players may fail.
-* [Timing](../Vegas/Game/RecordGame/Network/Timing.lean) says when a player sends,
-  [weights](../Vegas/Game/RecordGame/Network/Weights.lean) and
-  [beliefs](../Vegas/Game/RecordGame/Network/Beliefs.lean) show what the others learn from
-  it, [values](../Vegas/Game/RecordGame/Network/Values.lean) compares payoffs, and
-  [preservation](../Vegas/Game/RecordGame/Network/Preservation.lean) proves the theorem.
-  [Mempool](../Vegas/Game/RecordGame/Network/Mempool.lean) is a network on which everyone
-  sees pending messages.
-
-The next modules apply the theorem to programs whose initial state is known and whose guards
-accept everything.
-
-* [Record form](../Vegas/Game/RecordGame/RecordForm/Basic.lean) says when a protocol is a
-  record game. [Game](../Vegas/Game/RecordGame/RecordForm/Game.lean) builds that game,
-  [results](../Vegas/Game/RecordGame/RecordForm/Results.lean) shows that both have the same
-  results, and [failures](../Vegas/Game/RecordGame/RecordForm/Failures.lean) gives it
-  deadlines.
-* [Shared decisions](../GameTheoryExtensions/Analysis/Protocol/SharedDecisions.lean)
-  carries sequential equilibria between two games with the same decisions, and
-  [padding](../GameTheoryExtensions/Analysis/Protocol/Padding.lean) derives this
-  from conditions on single steps when the games differ in forced moves.
-* [Omission](../Vegas/Source/Omission.lean) shows that a player who follows the rules or omits
-  an action fails only by omitting it. If the guards accept everything, then
-  [every action is of this kind](../Vegas/Source/Unguarded.lean).
-* The [record form of a program](../Vegas/Game/ProgramRecordGame.lean) and the
-  [theorems over a network](../Vegas/Game/ProgramNetwork.lean) put these together.
-  [Odds–Evens](../Vegas/Examples/OddsEvens/Network.lean) is an instance.
-
-The next modules prepare the delivery theorem for programs in which players may omit an
-action. They put no condition on guards.
-
-* [Exits](../Vegas/Game/RecordGame/RecordForm/Exits.lean) treats games in record form in which
-  players can leave, and says that leaving keeps the proportions of what the others may know. It
-  uses the [weights](../Vegas/Game/RecordGame/RecordForm/Weights.lean) of plays. The game may
-  offer [fewer actions](../Vegas/Game/RecordGame/RecordForm/Restriction.lean).
-* In a [program](../Vegas/Game/ProgramExits.lean) a player leaves by omitting an action.
+* The [theorems for programs](../Vegas/Game/ProgramNetwork.lean) have
+  [Odds–Evens](../Vegas/Examples/OddsEvens/Network.lean) as an instance.
 
 ### Odds–Evens
 

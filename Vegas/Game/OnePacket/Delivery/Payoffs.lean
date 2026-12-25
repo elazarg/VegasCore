@@ -10,8 +10,9 @@ public import Vegas.Game.SourceDebtContinuation
 /-! # The payoffs of the delivered program
 
 A history that has completed the program pays what the program pays
-(`Vegas.delivery_pays`). A player whose packet is refused, or whose event expires, owes a
-failure from then on and ends with its exit payoff (`Vegas.delivery_forfeits`). So the
+(`Vegas.delivery_pays`). A player that leaves the program has its exit payoff
+(`Vegas.lost_of_left`). On the ledger, a player whose packet is refused, or whose event expires,
+owes a failure from then on and ends with its exit payoff too (`Vegas.delivery_forfeits`). So the
 one-packet game delivers the program for its stakes (`Vegas.delivery_stakes`).
 -/
 
@@ -23,13 +24,14 @@ open SourceProgram GameTheory GameTheory.Protocol GameTheory.Protocol.ExecutionP
   GameTheory.Protocol.InformationModel Interaction EventGraphRuntime
 
 variable {Player : Type} [DecidableEq Player] [Fintype Player] {L : IExpr} [IExpr.ResultTypes L]
-  {setup : Setup (Player := Player) (L := L)}
+  {setup : Setup (Player := Player) (L := L)} {omits : Bool} {O : ProgramOutline setup omits}
   {timeouts : EventTimeouts setup.informationGraph}
   {leaks : MessageNetwork.ObservationRule Player (WitnessedPacket setup.informationGraph)}
   {bounds : MessageBounds setup.informationGraph} {horizon : Nat}
   {scheduler : (application setup timeouts leaks).Scheduler}
   {h later : (onePacketProtocol setup timeouts leaks bounds horizon scheduler).History}
-  {control : (application setup timeouts leaks).Control} {x : setup.intendedProtocol.History}
+  {control : (application setup timeouts leaks).Control}
+  {x : (setup.offeredProtocol omits).History}
   {point : ProtocolState setup.program} {who : Player}
   {d : DeliveryRecord setup timeouts leaks}
   {Parameter : Type} (parameter : State L setup.context → Parameter)
@@ -37,42 +39,71 @@ variable {Player : Type} [DecidableEq Player] [Fintype Player] {L : IExpr} [IExp
   (excludedPayoff : Player → ℝ)
 
 local notation "E" => onePacketProtocol setup timeouts leaks bounds horizon scheduler
-local notation "D" => delivery setup timeouts leaks bounds horizon scheduler
-/-- What a history of the program pays when it is over. -/
-abbrev programPayoff (who : Player) (final : setup.intendedProtocol.History) : ℝ :=
-  (setup.protocolReadout final.state).elim 0
-    fun terminal => utility (setup.parameterOutcome parameter terminal) who
+local notation "N" => onePacketInformation setup timeouts leaks bounds horizon scheduler
+local notation "D" => delivery O timeouts leaks bounds horizon scheduler
+
+/-- What a history of the program pays when it is over. A player that has failed has its exit
+payoff. -/
+abbrev programPayoff (who : Player) (final : (setup.offeredProtocol omits).History) : ℝ :=
+  exclusionReadoutUtility setup parameter utility excludedPayoff (setup.protocolReadout final.state)
+    who
 
 /-- What a history of the one-packet game pays when it is over. -/
 abbrev deliveredPayoff (who : Player) (final : (E).History) : ℝ :=
   exclusionBase setup timeouts parameter utility excludedPayoff leaks final.state who
 
 /-- **A completed program pays what it pays without a ledger.** -/
-theorem delivery_pays (wellFormed : setup.WellFormed)
+theorem delivery_pays
     (completes : CompletesPlay timeouts leaks (initialDistribution setup) horizon scheduler)
     (placed : (D).place h = some (x, d)) (over : (E).terminal h.state) :
     deliveredPayoff parameter utility excludedPayoff who h =
-      programPayoff parameter utility who x := by
-  obtain ⟨control, _, stands, _, _⟩ := delivery_ending wellFormed completes placed over
-  have read := delivery_readout wellFormed completes placed over
-  rw [stands.current] at read
-  unfold deliveredPayoff
-  rw [stands.current, exclusionBase_of_not_defaulted _ _ _ _ _ _ _ _
-    (stands.clear ▸ Finset.notMem_empty who), read]
-  exact setup.intended_exclusionReadoutUtility wellFormed parameter utility excludedPayoff x who
+      programPayoff parameter utility excludedPayoff who x := by
+  have read := delivery_readout completes placed over
+  obtain ⟨terminal, ends⟩ := setup.exists_protocolReadout_of_terminal
+    (CommitmentInterface.values setup.program) (delivery_finished completes placed over).1
+  refine (exclusionBase_eq_readout_of_readout _ _ _ _ _ _ _ terminal (read.trans ends) who).trans ?_
+  rw [read]
 
-/-- **A player who owes a failure ends with its exit payoff**, and so does a player whose
-packet was refused. -/
-theorem lost_of_refused_or_owing (wellFormed : setup.WellFormed)
-    (completes : CompletesPlay timeouts leaks (initialDistribution setup) horizon scheduler)
-    (failing : (∃ control x point, Refused setup timeouts leaks bounds horizon scheduler h control
-      x point who) ∨ Owing who h.state) :
+omit [Fintype Player] in
+/-- The payoff depends only on what matters. -/
+theorem programPayoff_congr {x y : (setup.offeredProtocol omits).History}
+    (same : O.outline.spot x = O.outline.spot y) :
+    programPayoff parameter utility excludedPayoff who x =
+      programPayoff parameter utility excludedPayoff who y := by
+  have pays (readout : Option (Config Player L setup.program.terminalCtx)) :
+      exclusionReadoutUtility setup parameter utility excludedPayoff readout who =
+        (readout.map (setup.parameterOutcome parameter)).elim 0 fun outcome =>
+          exclusionUtility setup.program excludedPayoff utility outcome who := by
+    cases readout <;> rfl
+  rw [programPayoff, programPayoff, pays, pays, O.parameterOutcome_congr parameter same]
+
+omit [Fintype Player] in
+include O in
+/-- **A player that has left the program has its exit payoff.** -/
+theorem lost_of_left (gone : who ∈ Setup.out (setup.shown x.state)) :
+    Delivery.Lost (programPayoff parameter utility excludedPayoff who) (excludedPayoff who) x := by
+  intro n final reaches over
+  have gone := O.out_of_reachesWithin reaches gone
+  obtain ⟨terminal, read⟩ := setup.exists_protocolReadout_of_terminal
+    (CommitmentInterface.values setup.program) over
+  unfold programPayoff
+  rw [read]
+  refine exclusionTerminalUtility_of_defaulted _ _ _ _ ?_
+  cases current : final.state with
+  | none => rw [current] at gone; exact gone.elim
+  | some point =>
+      rw [current] at gone read
+      exact ProtocolState.defaulted_eq_of_readout setup.program point read ▸ Setup.mem_out.mp gone
+
+/-- **A player who has failed ends with its exit payoff.** -/
+theorem Failing.lost (failing : Failing omits who h) (wellFormed : setup.WellFormed)
+    (completes : CompletesPlay timeouts leaks (initialDistribution setup) horizon scheduler) :
     Delivery.Lost (deliveredPayoff parameter utility excludedPayoff who) (excludedPayoff who)
       h := by
   intro n final reaches over
   induction reaches with
   | refl _ h =>
-      have owes : Owing who h.state := failing.resolve_left fun ⟨control, _, _, refused⟩ => by
+      have owes : Owing who h.state := failing.resolve_right fun ⟨control, _, refused⟩ => by
         obtain ⟨event, ready, _⟩ := refused.owned
         have done : control.execution.application.config.cut.completed = Finset.univ :=
           completes control refused.rawTrace (refused.current ▸ over)
@@ -86,67 +117,127 @@ theorem lost_of_refused_or_owing (wellFormed : setup.WellFormed)
             who h owes control current (completes control
               ((bounds.onePacketMenu timeouts leaks).toRawTrace _ _ _ trace) over)
   | step joint legal reached _ ih =>
-      refine ih ?_ over
-      rcases failing with ⟨_, x, point, refused⟩ | owes
-      · refine (refused.later wellFormed (fun same => ?_) rfl).imp_left
-          fun ⟨after, still⟩ => ⟨after, x, point, still⟩
-        cases congrArg (fun history => history.trace.length) same
-      · exact Or.inr (decodedHolds_transition (owesFailure_stepClosed who) _ _ _ _ _ _ owes reached)
+      exact ih (failing.persists wellFormed (History.extend_ne_initHistory _ legal reached) rfl)
+        over
 
-/-- **Leaving the program costs the player who leaves it**: at its turn, or when its event
+/-- **Breaking the rules costs the player who breaks them**: at its turn, or when its event
 expires. -/
-theorem delivery_forfeits (wellFormed : setup.WellFormed)
+theorem delivery_forfeits
     (completes : CompletesPlay timeouts leaks (initialDistribution setup) horizon scheduler)
     (placed : (D).place h = some (x, d)) (moved : later ≠ (E).initHistory)
     (prior : later.prior = h) (lost : (D).place later = none)
     (blame : d.turn = some who ∨ ((D).Possible x d .fails ∧ d.late = some who)) :
     Delivery.Lost (deliveredPayoff parameter utility excludedPayoff who) (excludedPayoff who)
       later := by
-  refine lost_of_refused_or_owing parameter utility excludedPayoff wellFormed completes ?_
+  refine Failing.lost (omits := omits) parameter utility excludedPayoff ?_ O.wellFormed completes
   rcases blame with turn | ⟨possible, late⟩
-  · obtain ⟨control, point, event, turn, _⟩ := atTurn_of_turn wellFormed placed turn
-    rcases turn.later_cases moved prior with ⟨actor, action, acting, member, state, there⟩ |
+  · obtain ⟨control, point, event, turn, _⟩ := atTurn_of_turn placed turn
+    have there := turn.place_later moved prior
+    rcases turn.later_cases moved prior with ⟨actor, action, acting, member, state⟩ |
       ⟨_, _, _, _, rfl, _⟩
     · obtain rfl := Option.some.inj (acting.symm.trans turn.acting)
+      rw [state] at there
       obtain ⟨_ | submission⟩ := action
-      · cases lost.symm.trans (there.trans (turn.stands.silent rfl))
-      · exact Or.inl ⟨_, x, point, turn.refused state (there.symm.trans lost)⟩
+      · cases lost.symm.trans (there.trans (turn.toStands.silent rfl))
+      · obtain ⟨other, at_, named, _⟩ := turn.atTurn_of_submits
+          (turn.active turn.ready turn.owned) turn.acting member rfl
+        exact .inr ⟨_, point, at_.refused named state (there.symm.trans lost)⟩
     · cases turn.acting
-  · rcases place_cases wellFormed placed with ⟨_, _, rfl⟩ | ⟨control, _, point, stands, rfl⟩
+  · rcases place_cases placed with ⟨_, _, rfl⟩ | ⟨control, _, point, stands, rfl⟩
     · cases late
-    · rcases stands.later_cases moved prior with ⟨actor, action, acting, member, _, there⟩ |
-        ⟨remaining, execution, command, next, rfl, reached, state, there⟩
-      · obtain rfl := stands.silent_of_idle acting possible.idle member
-        cases lost.symm.trans (there.trans (stands.silent rfl))
-      · obtain ⟨event, other, opened, acts, failed⟩ := stands.defaulted_of_lost wellFormed reached
+    · have there := stands.place_later moved prior
+      rcases stands.later_cases moved prior with ⟨_, _, acting, _, _⟩ |
+        ⟨remaining, execution, command, next, rfl, reached, state⟩
+      · cases acting.symm.trans (actor_of_fails possible)
+      · rw [state] at there
+        obtain ⟨_, event, other, opened, acts, failed⟩ := stands.defaulted_of_lost reached
           (there.symm.trans lost)
         obtain ⟨_, _, opened', acts', _⟩ := (ServiceRecord.late_eq_some_iff _).mp late
         obtain rfl := PublicView.eventReady_unique opened' opened
         obtain rfl := Option.some.inj (acts.symm.trans acts')
-        exact Or.inr (owing_of_defaulted wellFormed state failed)
+        exact .inl (owing_of_defaulted O.wellFormed state failed)
 
-/-- **The one-packet game delivers the program for its stakes.** -/
-theorem delivery_stakes (wellFormed : setup.WellFormed) (covers : bounds.CoversOutputValues)
-    (capacity : ∀ who, bindingEventCount setup.informationGraph who < bounds.candidateCount)
+/-- **Whoever could speak out of turn has failed.** -/
+theorem delivery_speaks
     (completes : CompletesPlay timeouts leaks (initialDistribution setup) horizon scheduler)
-    (below : ∀ (final : setup.intendedProtocol.History) terminal,
-      setup.protocolReadout final.state = some terminal →
-        ∀ who, excludedPayoff who ≤ utility (setup.parameterOutcome parameter terminal) who) :
-    (D).Stakes (programPayoff parameter utility)
+    (placed : (D).place h = some (x, d)) (active : (E).active h.state who) (idle : d.turn = none)
+    (choice : (N).Choice who ((N).infoOf who h.trace))
+    (loud : choice ≠ (D).silence who ((N).infoOf who h.trace))
+    (same : (N).infoOf who later.trace = (N).infoOf who h.trace) :
+    Delivery.Lost (deliveredPayoff parameter utility excludedPayoff who) (excludedPayoff who)
+      later := by
+  rcases place_cases placed with ⟨before, _, _⟩ | ⟨control, _, _, stands, rfl⟩
+  · rw [before] at active
+    cases active
+  have acting := stands.active_iff.mp active
+  have failed : who ∈ control.execution.application.config.defaulted := by
+    by_contra kept
+    revert choice
+    rw [stands.info acting]
+    rintro ⟨_, action, member, rfl⟩ loud
+    obtain ⟨_ | submission⟩ := action
+    · exact loud (Subtype.ext AtTurn.silence_eq.symm)
+    · obtain ⟨_, turn, _⟩ := stands.atTurn_of_submits kept acting member rfl
+      cases idle.symm.trans turn.turn_eq
+  refine Failing.lost (omits := omits) parameter utility excludedPayoff (.inl ?_) O.wellFormed
+    completes
+  rw [stands.info acting] at same
+  cases current : later.state with
+  | none =>
+      have info := ((bounds.onePacketMenu timeouts leaks).info (initialDistribution setup) horizon
+        scheduler who later.trace).symm.trans same
+      rw [current] at info
+      cases info
+  | some control' =>
+      have ends : Ends later control' := ⟨current⟩
+      by_cases acting' : control'.actor = some who
+      · rw [ends.info acting'] at same
+        have sees : control'.execution.application.config.defaulted =
+            control.execution.application.config.defaulted :=
+          congrArg (fun view : (application setup timeouts leaks).PlayerView =>
+            view.application.publicView.observation.defaults.defaulted)
+              (congrArg Prod.snd (Option.some.inj same))
+        exact current ▸ owing_of_defaulted O.wellFormed current (sees ▸ failed)
+      · cases (ends.info_of_idle acting').symm.trans same
+
+/-- **The one-packet game delivers the program for its stakes.** If players may not omit actions,
+then the program has to pay at least the exit payoff. -/
+theorem delivery_stakes
+    (completes : CompletesPlay timeouts leaks (initialDistribution setup) horizon scheduler)
+    (below : omits = false → ∀ (final : (setup.offeredProtocol omits).History),
+      (setup.offeredProtocol omits).terminal final.state → ∀ who,
+        excludedPayoff who ≤ programPayoff parameter utility excludedPayoff who final) :
+    (D).Stakes (programPayoff parameter utility excludedPayoff)
       (deliveredPayoff parameter utility excludedPayoff) excludedPayoff where
-  pays := delivery_pays parameter utility excludedPayoff wellFormed completes
-  spot := by rintro _ _ _ rfl _; rfl
-  omits _ offered := nomatch offered
-  drops possible := (not_possible_drops wellFormed covers capacity possible).elim
+  pays := delivery_pays parameter utility excludedPayoff completes
+  spot same _ := programPayoff_congr (O := O) parameter utility excludedPayoff same
+  omits := by
+    intro who x choice acts omitted y member
+    have may : omits = true := by
+      cases omits
+      · cases (O.omission_eq_none rfl who _).symm.trans omitted
+      · rfl
+    obtain ⟨other, omitted', _, law⟩ := O.left_spec may acts
+    obtain rfl := Option.some.inj (omitted.symm.trans omitted')
+    have member : y ∈ (O.outline.advance x
+        ((setup.offeredProtocol omits).singletonJoint who choice.1)).support := member
+    rw [law, PMF.mem_support_pure_iff] at member
+    exact member ▸ lost_of_left (O := O) parameter utility excludedPayoff (O.mem_out_left may acts)
+  drops := by
+    intro who x d back next possible late
+    obtain ⟨may, other, before, _, shows, _, acts, same, _⟩ := delivery_leaves possible
+    obtain ⟨⟨_, placed, _⟩, _⟩ := possible
+    obtain rfl := setup.protocol_singleMover (.values setup.program) _
+      (delivery_late_acts placed late shows) acts
+    exact same ▸ lost_of_left (O := O) parameter utility excludedPayoff (O.mem_out_left may acts)
   below := by
-    intro _ who x over
-    obtain ⟨terminal, read⟩ := setup.exists_protocolReadout_of_terminal
-      (CommitmentInterface.values setup.program) over
-    unfold programPayoff
-    rw [read]
-    exact below x terminal read who
-  forfeits := delivery_forfeits parameter utility excludedPayoff wellFormed completes
-  idles placed _ active idle choice loud :=
-    (loud (delivery_idles wellFormed placed active idle choice)).elim
+    rintro ⟨i, info, never⟩ who x over
+    refine below ?_ x over who
+    cases O with
+    | whole => rfl
+    | exits => cases never
+  forfeits := delivery_forfeits parameter utility excludedPayoff completes
+  idles placed _ active idle choice loud _ same :=
+    delivery_speaks parameter utility excludedPayoff completes placed active idle choice loud same
 
 end Vegas

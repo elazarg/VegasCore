@@ -12,8 +12,8 @@ public import Vegas.Game.OnePacket.History.OwnerSettled
 
 Take two histories of the one-packet game in which a player has seen the same traffic, the
 same contract and the same receipts at each of its turns, and has sent the same packets. If
-the player ends with the same values and the same meanings of its handles, and owes no
-failure, then it remembers the same (`Vegas.ownerInfo_eq_of_traces`): no recalled view and no
+the player ends with the same values and the same meanings of its handles, and has followed the
+rules, then it remembers the same (`Vegas.ownerInfo_eq_of_traces`): no recalled view and no
 recalled response tells the two histories apart.
 -/
 
@@ -56,12 +56,16 @@ private theorem view_eq {left right : (application setup timeouts leaks).PlayerV
   rfl
 
 /-- **A player remembers the same** in two histories with the same record, if it ends with the
-same values and the same meanings, and owes no failure. -/
+same values and the same meanings, and has followed the rules. -/
 theorem ownerInfo_eq_of_traces {first second : (application setup timeouts leaks).Control}
     (trace : (onePacketProtocol setup timeouts leaks bounds horizon scheduler).Trace (some first))
     (trace' : (onePacketProtocol setup timeouts leaks bounds horizon scheduler).Trace
       (some second))
-    {who : Player}
+    {point point' : ProtocolState setup.program}
+    (decoded : decodedPoint setup first.execution.application.config = some point)
+    (decoded' : decodedPoint setup second.execution.application.config = some point')
+    {who : Player} (kept : ProtocolState.IntendedFor who setup.program point)
+    (kept' : ProtocolState.IntendedFor who setup.program point')
     (current : operationalView setup timeouts leaks
         (first.execution.observe (application setup timeouts leaks) who) =
       operationalView setup timeouts leaks
@@ -70,10 +74,6 @@ theorem ownerInfo_eq_of_traces {first second : (application setup timeouts leaks
         (operationalView setup timeouts leaks entry.beforeView, entry.emitted)) =
       (second.execution.logs who).map fun entry =>
         (operationalView setup timeouts leaks entry.beforeView, entry.emitted))
-    (free : ∀ point, nativeDecodedState setup timeouts leaks (some first) = some point →
-      ¬ ProtocolState.OwesFailure who setup.program point)
-    (free' : ∀ point, nativeDecodedState setup timeouts leaks (some second) = some point →
-      ¬ ProtocolState.OwesFailure who setup.program point)
     (store : ∀ field, setup.informationGraph.fieldVisibleTo who field →
       first.execution.application.config.store field =
         second.execution.application.config.store field)
@@ -83,8 +83,8 @@ theorem ownerInfo_eq_of_traces {first second : (application setup timeouts leaks
         first.execution.observe (application setup timeouts leaks) who) =
       (second.execution.logs who,
         second.execution.observe (application setup timeouts leaks) who) := by
-  have settled := ownerSettled_of_trace trace free
-  have settled' := ownerSettled_of_trace trace' free'
+  have settled := ownerSettled_of_trace trace decoded kept
+  have settled' := ownerSettled_of_trace trace' decoded' kept'
   have emitted : (first.execution.logs who).map ReactiveApplication.PlayerEntry.emitted =
       (second.execution.logs who).map ReactiveApplication.PlayerEntry.emitted := by
     have sent := congrArg (List.map Prod.snd) recalled

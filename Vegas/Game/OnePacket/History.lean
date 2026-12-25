@@ -12,4 +12,3 @@ public import Vegas.Game.OnePacket.History.OwnerSettled
 public import Vegas.Game.OnePacket.History.OwnerView
 public import Vegas.Game.OnePacket.History.Retention
 public import Vegas.Game.OnePacket.History.SentPackets
-public import Vegas.Game.OnePacket.History.Settlement

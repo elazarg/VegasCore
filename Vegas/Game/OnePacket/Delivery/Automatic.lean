@@ -9,7 +9,7 @@ public import Vegas.Game.OnePacket.Delivery.Game
 /-! # Automatic steps of the delivery
 
 Where no player has a turn, the one-packet game makes an automatic step: it draws the
-private inputs, or runs a scheduler round, or activates a player who can only keep
+private inputs, or runs a scheduler round, or activates a player who has to keep
 silent. The next record then has the law that `Vegas.DeliveryRecord.passage` computes
 (`Vegas.delivery_passes`), and the program moves only where it draws by itself
 (`Vegas.delivery_chance`).
@@ -23,18 +23,19 @@ open SourceProgram GameTheory GameTheory.Protocol GameTheory.Protocol.ExecutionP
   GameTheory.Math.Probability GameTheory.Protocol.InformationModel Interaction EventGraphRuntime
 
 variable {Player : Type} [DecidableEq Player] [Fintype Player] {L : IExpr} [IExpr.ResultTypes L]
-  {setup : Setup (Player := Player) (L := L)}
+  {setup : Setup (Player := Player) (L := L)} {omits : Bool} {O : ProgramOutline setup omits}
   {timeouts : EventTimeouts setup.informationGraph}
   {leaks : MessageNetwork.ObservationRule Player (WitnessedPacket setup.informationGraph)}
   {bounds : MessageBounds setup.informationGraph} {horizon : Nat}
   {scheduler : (application setup timeouts leaks).Scheduler}
   {h : (onePacketProtocol setup timeouts leaks bounds horizon scheduler).History}
-  {control : (application setup timeouts leaks).Control} {x y : setup.intendedProtocol.History}
-  {point : ProtocolState setup.program} {who : Player} {d : DeliveryRecord setup timeouts leaks}
+  {control : (application setup timeouts leaks).Control}
+  {x y : (setup.offeredProtocol omits).History} {point : ProtocolState setup.program}
+  {who : Player} {d : DeliveryRecord setup timeouts leaks}
 
 local notation "E" => onePacketProtocol setup timeouts leaks bounds horizon scheduler
 local notation "N" => onePacketInformation setup timeouts leaks bounds horizon scheduler
-local notation "D" => delivery setup timeouts leaks bounds horizon scheduler
+local notation "D" => delivery O timeouts leaks bounds horizon scheduler
 local notation "Past" => control.execution.logs who
 local notation "View" => control.execution.observe (application setup timeouts leaks) who
 
@@ -43,7 +44,7 @@ omit [Fintype Player] in
 theorem stand_start {initial : State L setup.context}
     (drawn : decodedPoint setup (EventGraphRuntime.State.initial (graph := setup.informationGraph)
       (setup.eventInputs initial)).config = some point) (reached : y.state = some point) :
-    stand setup timeouts leaks (some ⟨horizon, none,
+    stand O (some ⟨horizon, none,
         ReactiveApplication.Execution.initial (application setup timeouts leaks)
           (EventGraphRuntime.State.initial (graph := setup.informationGraph)
             (setup.eventInputs initial))⟩) =
@@ -51,29 +52,32 @@ theorem stand_start {initial : State L setup.context}
   have view : (EventGraphRuntime.State.initial (graph := setup.informationGraph)
       (setup.eventInputs initial)).publicView =
         .justOpened (pointObservation setup point) State.initialAccepted 0 := by
-    refine (State.publicView_justOpened (graph := setup.informationGraph)
-      (state := EventGraphRuntime.State.initial (setup.eventInputs initial)) rfl
-      fun _ _ => rfl).trans ?_
+    refine (State.Renewed.publicView (graph := setup.informationGraph)
+      (state := EventGraphRuntime.State.initial (setup.eventInputs initial))
+      ⟨fun _ => none, rfl, fun _ _ => rfl⟩).trans ?_
     exact congrArg (PublicView.justOpened · State.initialAccepted 0)
       (publicObserve_eq_of_decoded .initial drawn)
-  rw [stand_of_played (intendedHistory?_eq_some.mpr (by exact reached.trans drawn.symm)),
-    reaching_of_state reached]
+  rw [stand_of_played (by rintro _ ⟨⟩ _ _ member; cases member)
+    (by exact reached.trans drawn.symm), reaching_of_state reached]
   refine congrArg (fun r => some (y, r)) (DeliveryRecord.ext (congrArg some ?_)
     (congrArg (Option.bind · (toOpen setup)) drawn))
   exact congrArg (fun view => (⟨horizon, none, [], ⟨⟨[], [], [], fun _ => 0⟩, view, []⟩,
     fun _ => [], fun _ => []⟩ : ServiceRecord setup timeouts leaks)) view
 
 /-- **The initial draw.** Both games draw the private inputs, with the same law. -/
-theorem follow_start (before : h.state = none) :
+theorem follow_start (placed : (D).place h = some (x, d)) (before : h.state = none) :
     (h.follow (E).noop).map (D).place =
-      (setup.intendedProtocol.initHistory.follow setup.intendedProtocol.noop).map fun y =>
+      (O.outline.advance (setup.offeredProtocol omits).initHistory
+        (setup.offeredProtocol omits).noop).map fun y =>
         some (y, reaching (ServiceRecord.start horizon) y) := by
-  let first := setup.intendedProtocol.initHistory
+  let first := (setup.offeredProtocol omits).initHistory
   have legal : (E).Legal h.state (E).noop := (E).noop_isLegal
     (fun over => by rw [before] at over; exact over)
     (fun who active => by rw [before] at active; cases active)
-  have drawing : setup.intendedProtocol.Legal first.state setup.intendedProtocol.noop :=
-    setup.intendedProtocol.noop_isLegal (fun over => over) (fun who active => by cases active)
+  have drawing : (setup.offeredProtocol omits).Legal first.state
+      (setup.offeredProtocol omits).noop :=
+    (setup.offeredProtocol omits).noop_isLegal (fun over => over)
+      (fun who active => by cases active)
   have step : (E).step h.state ⟨_, legal⟩ = setup.initialDistribution.map fun initial =>
       some ⟨horizon, none, ReactiveApplication.Execution.initial (application setup timeouts leaks)
         (EventGraphRuntime.State.initial (graph := setup.informationGraph)
@@ -82,17 +86,27 @@ theorem follow_start (before : h.state = none) :
       scheduler h.state (E).noop = _
     rw [before]
     exact PMF.map_comp _ _ _
-  rw [h.follow_map_eq legal _ (stand setup timeouts leaks) fun _ _ => rfl,
-    step, first.follow_map_eq drawing _ (fun target => (setup.intendedProtocol.historyAt?
-      target).map fun y => (y, reaching (ServiceRecord.start horizon) y)) fun target reached => by
+  have draw : (setup.offeredProtocol omits).step first.state ⟨_, drawing⟩ =
+      setup.initialDistribution.map
+        fun initial => some (ProtocolState.entry setup.program (Config.initial initial)) := rfl
+  rw [show (h.follow (E).noop).map (D).place = _ from ExecutionProtocol.History.follow_readAll
+      placed legal, h.follow_map_eq legal _ (stand O) fun _ _ => rfl, step,
+    PMF.map_comp, Outline.advance, PMF.map_comp,
+    first.follow_map_eq drawing _ (fun target => ((setup.offeredProtocol omits).historyAt?
+      target).map fun y => (y, reaching (ServiceRecord.start horizon) y))
+        fun target reached => by
           rw [historyAt?_extend setup.offered_state_injective first drawing reached]
+          rw [draw] at reached
+          obtain ⟨initial, _, here⟩ := (PMF.mem_support_map_iff _ _ _).mp reached
+          have rests : O.outline.settle (first.extend drawing reached) =
+              first.extend drawing reached := Outline.settle_eq .refl
+            (O.rests_of_clear here.symm (ProtocolState.defaulted_entry _ _))
+          rw [Function.comp_apply, rests]
           rfl]
-  have draw : setup.intendedProtocol.step first.state ⟨_, drawing⟩ = setup.initialDistribution.map
-      fun initial => some (ProtocolState.entry setup.program (Config.initial initial)) := rfl
-  rw [draw, PMF.map_comp, PMF.map_comp]
+  rw [draw, PMF.map_comp]
   refine map_congr_on_support _ fun initial member => ?_
   have reached : some (ProtocolState.entry setup.program (Config.initial initial)) ∈
-      (setup.intendedProtocol.step first.state ⟨_, drawing⟩).support := by
+      ((setup.offeredProtocol omits).step first.state ⟨_, drawing⟩).support := by
     rw [draw]
     exact (PMF.mem_support_map_iff _ _ _).mpr ⟨initial, member, rfl⟩
   have drawn := decodedPoint_initial (setup := setup) initial
@@ -102,46 +116,30 @@ theorem follow_start (before : h.state = none) :
 
 namespace Stands
 
-variable (stands : Stands setup timeouts leaks bounds horizon scheduler h control x point y)
+variable (stands : Stands O h control x point y)
 include stands
 
-/-- A player who is activated and has no turn can only keep silent. -/
-theorem silent_of_idle (acting : control.actor = some who)
-    (idle : (deliveryRecord setup timeouts leaks (some control)).turn = none)
-    {action : (application setup timeouts leaks).Action}
-    (member : action ∈ bounds.onePacketActions timeouts leaks who Past View) :
-    action = ⟨none⟩ := by
-  obtain ⟨_ | submission⟩ := action
-  · rfl
-  · obtain ⟨_, turn, _, _⟩ := stands.atTurn_of_submits acting member rfl
-    obtain rfl : x = y := Option.some.inj (turn.stands.sent.symm.trans stands.sent)
-    cases idle.symm.trans turn.turn_eq
-
-/-- **An activation without a turn** only adds an entry to the record. -/
-theorem idle_law (acting : control.actor = some who)
-    (idle : (deliveryRecord setup timeouts leaks (some control)).turn = none)
-    (profile : (i : Player) → (N).BehavioralPolicy i) :
+/-- **An activation without a turn** only adds an entry to the record, if the player keeps
+silent. -/
+theorem idle_law (acting : control.actor = some who) (profile : (i : Player) →
+      (N).BehavioralPolicy i) (silent : profile who ((N).infoOf who h.trace) =
+        PMF.pure ((D).silence who ((N).infoOf who h.trace))) :
     ((N).runBehavioralFrom profile 1 h).map (D).place =
       PMF.pure (some (y, ⟨some ((serviceRecord setup timeouts leaks control).respond who none),
         toOpen setup point⟩)) := by
   rw [(N).runBehavioralFrom_one_of_active profile (stands.running acting) (stands.alone acting),
-    PMF.map_bind]
-  refine (bind_congr_on_support _ fun choice _ => ?_).trans (PMF.bind_const _ _)
-  revert choice
-  rw [stands.info acting]
-  rintro ⟨_, action, member, rfl⟩ _
-  obtain rfl := stands.silent_of_idle acting idle member
-  rw [stands.follow_action acting member, stands.silent rfl]
+    silent, PMF.pure_bind, stands.info acting, AtTurn.silence_eq, stands.follow_action acting
+      (bounds.silence_onePacket timeouts leaks who Past View), stands.silent rfl]
 
 /-- **A scheduler round.** -/
-theorem scheduled_law (wellFormed : setup.WellFormed) {remaining : Nat}
+theorem scheduled_law {remaining : Nat}
     {execution : (application setup timeouts leaks).Execution}
     (now : control = ⟨remaining + 1, none, execution⟩) :
     (h.follow (E).noop).map (D).place =
       ((scheduler (serviceRecord setup timeouts leaks control).rounds
         (serviceRecord setup timeouts leaks control).outside).bind
-          ((serviceRecord setup timeouts leaks control).passage (toOpen setup point))).bind
-              fun p => p.arrive y (y.follow setup.intendedProtocol.noop) := by
+          ((serviceRecord setup timeouts leaks control).passage O (toOpen setup point))).bind
+              fun p => p.arrive y (O.outline.advance y (setup.offeredProtocol omits).noop) := by
   subst now
   have legal : (E).Legal h.state (E).noop := (E).noop_isLegal
     (fun over => Nat.succ_ne_zero _ (stands.terminal_iff.mp over).1)
@@ -155,18 +153,12 @@ theorem scheduled_law (wellFormed : setup.WellFormed) {remaining : Nat}
       scheduler h.state (E).noop = _
     rw [stands.current]
     rfl
-  rw [h.follow_map_eq legal _ (stand setup timeouts leaks) fun _ _ => rfl, step, PMF.map_bind,
+  rw [show (h.follow (E).noop).map (D).place = _ from ExecutionProtocol.History.follow_readAll
+    stands.placed legal, h.follow_map_eq legal _ (stand O) fun _ _ => rfl, step, PMF.map_bind,
     PMF.bind_bind]
-  refine bind_congr_on_support _ fun command chosen => ?_
+  refine bind_congr_on_support _ fun command _ => ?_
   rw [PMF.map_comp]
-  refine stands.round_law wellFormed command ?_
-  intro event who expires opened due acts next reached
-  have member : some ⟨remaining, command.actor? (application setup timeouts leaks), next⟩ ∈
-      ((E).step h.state ⟨_, legal⟩).support := by
-    rw [step, PMF.mem_support_bind_iff]
-    exact ⟨command, chosen, (PMF.mem_support_map_iff _ _ _).mpr ⟨next, reached, rfl⟩⟩
-  exact place_eq_none_of_defaulted (h := h.extend legal member) wellFormed rfl
-    (Finset.ne_empty_of_mem (expired_defaulted opened due acts (expires ▸ reached)))
+  exact stands.round_law command
 
 end Stands
 

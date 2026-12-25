@@ -4,7 +4,7 @@ module
 
 public import Vegas.Game.OnePacket.Replay.Points
 public import Vegas.Game.SourceFieldCells
-public import Vegas.Game.SourcePrefixPublications
+public import Vegas.Game.VisibleCells
 public import Vegas.Source.CellLookup
 
 @[expose] public section
@@ -25,6 +25,49 @@ namespace Vegas
 open SourceProgram EventGraphRuntime
 
 variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
+
+/-- Decoding a later source point preserves agreement for every cell of the
+program's original context. -/
+theorem SourceProgram.decodeSourcePrefix?_base_agrees {Field : Type} [DecidableEq Field]
+    {layout : Field → EventGraph.EventField Player L} :
+    ∀ (count : Nat) {Γ : SourceCtx Player L} {O : Finset VarId}
+      (program : SourceProgram Player L Γ O) (refs : ContextRefs layout Γ)
+      (registry : Registry Γ) (revelations : Revelations Γ)
+      (outputs : ∀ event, EventGraph.FieldRef layout (outputLayout program event))
+      (store : EventGraph.Store layout) (history : History Player L)
+      (defaults : DefaultHistory Player)
+      (point : ProtocolState program),
+      decodeSourcePrefix? program refs registry revelations outputs count
+        store history defaults =
+        some point → refs.Agrees (ProtocolState.base program point) store
+  | 0, _, _, program, refs, registry, revelations, outputs, store, history, defaults, point,
+      decoded => by
+      simp only [decodeSourcePrefix?] at decoded
+      obtain ⟨cells, cellsDecoded, rfl⟩ := Option.map_eq_some_iff.mp decoded
+      rw [ProtocolState.base_entry]
+      exact decodeState?_agrees refs store cells cellsDecoded
+  | count + 1, _, _, program, refs, registry, revelations, outputs, store, history, defaults, point,
+      decoded => by
+      cases program with
+      | ret _ => simp [decodeSourcePrefix?] at decoded
+      | sample _ _ _ next =>
+          simp only [decodeSourcePrefix?] at decoded
+          obtain ⟨rest, restDecoded, rfl⟩ := Option.map_eq_some_iff.mp decoded
+          intro source
+          exact decodeSourcePrefix?_base_agrees count next _ _ _ _ store history defaults rest
+            restDecoded (.there source)
+      | commit _ _ _ _ next =>
+          simp only [decodeSourcePrefix?] at decoded
+          obtain ⟨rest, restDecoded, rfl⟩ := Option.map_eq_some_iff.mp decoded
+          intro source
+          exact decodeSourcePrefix?_base_agrees count next _ _ _ _ store history defaults rest
+            restDecoded (.there source)
+      | reveal _ _ _ _ _ _ next =>
+          simp only [decodeSourcePrefix?] at decoded
+          obtain ⟨rest, restDecoded, rfl⟩ := Option.map_eq_some_iff.mp decoded
+          intro source
+          exact decodeSourcePrefix?_base_agrees count next _ _ _ _ store history defaults rest
+            restDecoded (.there source)
 
 /-- The names an event binds are fresh in the program's context. -/
 theorem eventCell_fresh : ∀ {Γ : SourceCtx Player L} {O : Finset VarId}
@@ -229,5 +272,47 @@ theorem decodedPoint_store {config : setup.informationGraph.Config}
           rw [found, Option.map_none, ← Option.not_isSome_iff_eq_none, config.output_available]
           exact fun completed => below ((ordered.choose_spec.2 event).mp completed)
   · cases decoded
+
+omit [DecidableEq (CellTy Player L)] in
+/-- The players that have failed in the program have failed in the contract. -/
+theorem mem_defaulted_of_decoded {config : setup.informationGraph.Config}
+    {point : ProtocolState setup.program} (decoded : decodedPoint setup config = some point)
+    {who : Player} :
+    who ∈ ProtocolState.defaulted setup.program point ↔ who ∈ config.defaulted := by
+  rw [ProtocolState.defaulted_eq_defaults, decodedPoint_defaults decoded]
+  rfl
+
+open Classical in
+/-- A stored commitment of a player who follows the rules holds a value. -/
+theorem pointStore_binding_success {point : ProtocolState setup.program} {owner : Player}
+    (intended : ProtocolState.IntendedFor owner setup.program point) {payload : L.Ty}
+    (binding : EventGraph.FieldRef setup.informationGraph.layout (.binding owner payload))
+    (available : (pointStore setup point binding.field).isSome) :
+    ∃ value, binding.get? (pointStore setup point) = some (.success value) := by
+  obtain ⟨name, cell⟩ : ∃ name, fieldCell setup binding.field =
+      (name, .commitment owner payload) :=
+    ⟨_, Prod.ext rfl (cellField_eq_binding
+      ((layout_fieldCell setup binding.field).symm.trans binding.layout_eq))⟩
+  have read : ∀ (target : VarId × CellTy Player L) (_ : target = (name, .commitment owner payload))
+      (layoutEq : setup.informationGraph.layout binding.field = cellField target.2)
+      (stored : Option (setup.informationGraph.layout binding.field).Value),
+      stored = (ProtocolState.cell? setup.program point target.1 target.2).map (fun value =>
+        cast (congrArg EventGraph.EventField.Value layoutEq.symm) (cellValue value)) →
+      cast (congrArg (fun kind => Option (EventGraph.EventField.Value kind)) binding.layout_eq)
+        stored = ProtocolState.cell? setup.program point name (.commitment owner payload) := by
+    rintro _ rfl layoutEq stored same
+    rw [cast_eq_iff_heq]
+    generalize setup.informationGraph.layout binding.field = field at layoutEq stored same ⊢
+    subst layoutEq
+    rw [same]
+    refine heq_of_eq ?_
+    cases ProtocolState.cell? setup.program point name (.commitment owner payload) <;> rfl
+  have found := read _ cell (layout_fieldCell setup binding.field) _ rfl
+  have present : (ProtocolState.cell? setup.program point (fieldCell setup binding.field).1
+      (fieldCell setup binding.field).2).isSome := Option.isSome_map.symm.trans available
+  rw [cell] at present
+  obtain ⟨value, held⟩ := Option.isSome_iff_exists.mp present
+  obtain ⟨success, rfl⟩ := ProtocolState.cell?_commitment_success intended held
+  exact ⟨success, found.trans held⟩
 
 end Vegas

@@ -264,9 +264,8 @@ theorem completeFailure (valid : ExclusionEvidence low inherited state)
     (acting : graph.actor? event = some owner) :
     ExclusionEvidence low inherited (state.completeFailure event ready) := by
   classical
-  obtain ⟨action, supported⟩ := state.completeFailure_step event ready acting
   apply valid.advance_owned _ (State.completeFailure_completionStep state event ready acting)
-    event ready action supported owner acting
+    event ready _ (state.completeFailure_step event ready acting) owner acting
   rw [ite_eq_left (State.completeFailure_publicFailure state valid.receipts event ready acting)]
   exact State.completeFailure_defaulted state event ready owner acting
 

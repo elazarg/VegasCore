@@ -5,7 +5,7 @@ module
 public import Vegas.Compile.EventGraphLayout
 public import Vegas.EventGraph.Information
 public import Vegas.Source.CellLookup
-public import Vegas.Source.IntendedPlay
+public import Vegas.Source.IntendedForPlayer
 public import Vegas.Source.ProtocolTermination
 
 @[expose] public section
@@ -16,8 +16,8 @@ If a player observes two program points alike, then they leave the same number o
 (`Vegas.SourceProgram.ProtocolState.remaining_eq_of_observe`), and every cell that the player can
 see has the same value at both (`Vegas.visibleCellsAgree_of_observe`).
 
-At a point of the intended game, every commitment holds a value
-(`Vegas.SourceProgram.ProtocolState.cell?_commitment_success`). A commitment that is revealed
+As long as a player follows the rules, its commitments hold values
+(`Vegas.SourceProgram.ProtocolState.cell?_commitment_success`). A commitment that it has revealed
 (`Vegas.SourceProgram.ProtocolState.RevealedInto`) has the value that was published
 (`Vegas.SourceProgram.ProtocolState.cell?_eq_of_revealedInto`).
 -/
@@ -76,23 +76,17 @@ def ProtocolState.RevealedInto {Γ : SourceCtx Player L} {O : Finset VarId}
     (payload : L.Ty) (name published : VarId) : Prop :=
   (ProtocolState.currentConfig program state).2.RevealedInto owner payload name published
 
-/-- The current configuration of an intended program point is intended. -/
-theorem ProtocolState.intended_currentConfig : ∀ {Γ : SourceCtx Player L} {O : Finset VarId}
-    (program : SourceProgram Player L Γ O) {state : ProtocolState program},
-    Intended program state → ∃ unresolved, (currentConfig program state).2.Intended unresolved
+/-- If a program point is intended for a player, then so is its current configuration. -/
+theorem ProtocolState.intendedFor_currentConfig {who : Player} : ∀ {Γ : SourceCtx Player L}
+    {O : Finset VarId} (program : SourceProgram Player L Γ O) {state : ProtocolState program},
+    IntendedFor who program state →
+      ∃ unresolved, (currentConfig program state).2.IntendedFor who unresolved
   | _, _, .ret _, _, intended => ⟨∅, intended⟩
-  | _, _, .sample _ _ _ next, state, intended => by
-      cases state with
-      | inl _ => exact ⟨_, intended.1⟩
-      | inr rest => exact intended_currentConfig next intended
-  | _, _, .commit _ _ _ _ next, state, intended => by
-      cases state with
-      | inl _ => exact ⟨_, intended.1⟩
-      | inr rest => exact intended_currentConfig next intended
+  | _, _, .sample _ _ _ next, state, intended | _, _, .commit _ _ _ _ next, state, intended
   | _, _, .reveal _ _ _ _ _ _ next, state, intended => by
       cases state with
-      | inl _ => exact ⟨_, intended.1⟩
-      | inr rest => exact intended_currentConfig next intended.2
+      | inl _ => exact ⟨_, intended⟩
+      | inr rest => exact intendedFor_currentConfig next intended
 
 section CellLookup
 
@@ -174,46 +168,33 @@ theorem ProtocolState.cell?_eq_of_observe {who : Player} {name : VarId}
       · exact State.cell?_eq_of_sourceObserve visible (congrArg DecisionView.observation same)
       · exact cell?_eq_of_observe visible next same
 
-/-- **Commitment cells of the intended game hold values.** -/
+/-- **The commitments of a player who follows the rules hold values.** -/
 theorem ProtocolState.cell?_commitment_success {Γ : SourceCtx Player L} {O : Finset VarId}
-    {program : SourceProgram Player L Γ O} {state : ProtocolState program}
-    (intended : Intended program state) {name : VarId} {owner : Player} {payload : L.Ty}
+    {program : SourceProgram Player L Γ O} {state : ProtocolState program} {owner : Player}
+    (intended : IntendedFor owner program state) {name : VarId} {payload : L.Ty}
     {found : PublicationResult (L.Val payload)}
     (lookup : cell? program state name (.commitment owner payload) = some found) :
     ∃ value, found = .success value := by
   rw [cell?_eq_currentConfig] at lookup
-  obtain ⟨_, current⟩ := intended_currentConfig program intended
+  obtain ⟨_, current⟩ := intendedFor_currentConfig program intended
   obtain ⟨source, rfl⟩ := State.exists_hasVar_of_cell?_eq_some lookup
   exact current.bound source
 
-omit [IExpr.ResultTypes L] in
-/-- In an intended configuration a revealed commitment has the value of the
-publication cell it is revealed into. -/
-theorem Config.cell?_eq_of_revealedInto {Γ : SourceCtx Player L} {config : Config Player L Γ}
-    {unresolved : Finset VarId} (intended : config.Intended unresolved) {owner : Player}
-    {payload : L.Ty} {name published : VarId}
-    (revealed : config.RevealedInto owner payload name published) :
-    State.cell? config.state name (.commitment owner payload) =
-      State.cell? config.state published (.publication payload) := by
-  obtain ⟨source, cell, recorded⟩ := revealed
-  have publishes : (config.revelations source).result config.state = config.state.get source :=
-    intended.publishes owner source (by simp only [recorded, Revelation.isRevealed])
-  rw [recorded] at publishes
-  rw [State.cell?_eq_of_hasVar source intended.unique,
-    State.cell?_eq_of_hasVar cell intended.unique]
-  exact congrArg some publishes.symm
-
-/-- At an intended program point a revealed commitment has the value of the
-publication cell it is revealed into. -/
+/-- **What a player who follows the rules reveals is published.** -/
 theorem ProtocolState.cell?_eq_of_revealedInto {Γ : SourceCtx Player L} {O : Finset VarId}
-    {program : SourceProgram Player L Γ O} {state : ProtocolState program}
-    (intended : Intended program state) {owner : Player} {payload : L.Ty}
-    {name published : VarId} (revealed : RevealedInto program state owner payload name published) :
+    {program : SourceProgram Player L Γ O} {state : ProtocolState program} {owner : Player}
+    (intended : IntendedFor owner program state) {payload : L.Ty} {name published : VarId}
+    (revealed : RevealedInto program state owner payload name published) :
     cell? program state name (.commitment owner payload) =
       cell? program state published (.publication payload) := by
-  obtain ⟨_, current⟩ := intended_currentConfig program intended
-  rw [cell?_eq_currentConfig, cell?_eq_currentConfig]
-  exact Config.cell?_eq_of_revealedInto current revealed
+  obtain ⟨_, current⟩ := intendedFor_currentConfig program intended
+  obtain ⟨source, cell, recorded⟩ := revealed
+  have publishes : ((currentConfig program state).2.revelations source).result _ = _ :=
+    current.publishes source (by simp only [recorded, Revelation.isRevealed])
+  rw [recorded] at publishes
+  rw [cell?_eq_currentConfig, cell?_eq_currentConfig,
+    State.cell?_eq_of_hasVar source current.unique, State.cell?_eq_of_hasVar cell current.unique]
+  exact congrArg some publishes.symm
 
 end CellLookup
 

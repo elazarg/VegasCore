@@ -408,7 +408,7 @@ theorem Laws.exists_share (laws : D.Laws)
       exact ⟨laws.fits_spot same fitted, (even same).symm.trans (congrArg Prod.snd here)⟩
   · have moves : ∀ next, p ≠ .stays next := fun next same => remains ⟨next, same⟩
     obtain ⟨share, shares⟩ := laws.mixes mixed (possible h₀ x₀ placed₀) met moves
-      (rest lottery (D.waited d)) (rest_le_one _ _) d'
+      (rest lottery (D.waited d)) (rest_le_one _ _) (fun none => by rw [none]; rfl) d'
     have flows (x : T.History) (place : D.Spot × D.Record) :
         D.brings program lottery d x place p =
           D.flow program (rest lottery (D.waited d)) d x place p := by

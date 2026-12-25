@@ -3,6 +3,7 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import Vegas.Pending.EventPublicState
+public import Vegas.Pending.PublicFailureEvidence
 
 @[expose] public section
 
@@ -10,8 +11,9 @@ public import Vegas.Pending.EventPublicState
 
 Just after an event completes, the public view of the contract is a function of what the
 public observes of the graph, the accepted handles and the clock
-(`Vegas.EventGraphRuntime.State.publicView_justOpened`). The hidden value of a binding has no
-influence.
+(`Vegas.EventGraphRuntime.State.Renewed.publicView`). The hidden value of a binding has no
+influence. This stays so while the contract completes the events of players who have failed
+(`Vegas.EventGraphRuntime.State.Renewed.drain`).
 -/
 
 noncomputable section
@@ -172,15 +174,18 @@ theorem executeSample_step [DecidableEq Player] (state : State graph) (event : g
       rw [nodeView_resolve_actor outputEq codeEq] at chance
       cases chance
 
+/-- Whatever is open has been open since now. -/
+def Renewed (state : State graph) : Prop :=
+  ∃ prior, state.activatedAt = refreshActivated state.config state.clock prior ∧
+    ∀ event, state.config.cut.Ready event → prior event = none
+
 /-- **The public view after a completion** depends on what the public observes then, on the
-accepted handles and on the clock, if the events that are open now were not open before. -/
-theorem publicView_justOpened {state : State graph}
-    {prior : graph.EventId → Option Nat}
-    (activated : state.activatedAt = refreshActivated state.config state.clock prior)
-    (new : ∀ event, state.config.cut.Ready event → prior event = none) :
+accepted handles and on the clock. -/
+theorem Renewed.publicView {state : State graph} (renewed : state.Renewed) :
     state.publicView = .justOpened (graph.publicObserve state.config) state.accepted
       state.clock := by
   classical
+  obtain ⟨prior, activated, new⟩ := renewed
   refine (PublicView.mk.injEq ..).mpr ⟨rfl, rfl, rfl, funext fun event => ?_⟩
   rw [activated]
   unfold refreshActivated
@@ -191,6 +196,38 @@ theorem publicView_justOpened {state : State graph}
     cases graph.actor? event <;> rfl
   · rw [dite_eq_right ready]
     exact (ite_eq_right (mt (state.publicView_eventReady event).mp ready)).symm
+
+variable [DecidableEq Player]
+
+/-- If one event is open at a time, then after a completion everything is new. -/
+theorem renewed_of_step (alone : ∀ (config : graph.Config) {event other : graph.EventId},
+      config.cut.Ready event → config.cut.Ready other → event = other)
+    {before after : State graph} {inputs : graph.Inputs} (invariant : before.Invariant inputs)
+    {event : graph.EventId} (ready : before.config.cut.Ready event) {action : graph.Action event}
+    (member : after.config ∈ (before.config.step event ready action).support)
+    (activated : after.activatedAt = refreshActivated after.config after.clock before.activatedAt) :
+    after.Renewed := by
+  refine ⟨_, activated, fun other opened => Option.not_isSome_iff_eq_none.mp fun earlier => ?_⟩
+  obtain rfl := alone _ ((invariant.activated_iff other).mp earlier).1 ready
+  refine opened.1 ?_
+  rw [before.config.step_cut other ready action _ member]
+  exact (EventOrder.Cut.mem_complete _ _ ready other).mpr (Or.inl rfl)
+
+/-- Everything stays new while the events of failed players are completed. -/
+theorem Renewed.drain (alone : ∀ (config : graph.Config) {event other : graph.EventId},
+      config.cut.Ready event → config.cut.Ready other → event = other)
+    {state : State graph} (renewed : state.Renewed) {inputs : graph.Inputs}
+    (invariant : state.Invariant inputs) : state.drain.Renewed :=
+  (drainFuel_induction (fun next => next.Renewed ∧ next.Invariant inputs)
+    (fun before event eligible ⟨_, invariant⟩ => by
+      obtain ⟨_, acting, _⟩ := eligible.owned
+      refine ⟨renewed_of_step alone invariant eligible.1
+        (before.completeFailure_step event eligible.1 acting) ?_,
+        invariant.completeAutomatic event eligible⟩
+      rw [show (before.completeAutomatic event eligible).clock = before.clock from
+        (before.completeFailure_tables event eligible.1).2.2]
+      exact before.completeFailure_activated event eligible.1 acting)
+    _ state ⟨renewed, invariant⟩).1
 
 end State
 

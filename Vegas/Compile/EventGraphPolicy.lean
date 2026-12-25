@@ -5,6 +5,7 @@ module
 public import Vegas.Compile.EventGraphAssembly
 public import Vegas.Compile.EventGraphObservation
 public import Vegas.EventGraph.Semantics
+public import Vegas.Source.PublicState
 
 @[expose] public section
 
@@ -109,6 +110,58 @@ theorem eventOwner?_eq_actor {Γ : SourceCtx Player L} {openNames : Finset VarId
     eventOwner? program event = (toInformationGraph program).actor? event := by
   symm
   exact compileRankedNodes_actor program _ _ _ _ _ event
+
+/-- The action does nothing: it binds nothing, or it opens nothing. -/
+def EventGraph.EventField.Omits : {field : EventGraph.EventField Player L} → field.Action → Prop
+  | .binding _ _, action => action = none
+  | .publication _, action => action = false
+  | .publicData _, _ | .privateInput _ _, _ => False
+
+omit [DecidableEq Player] R in
+theorem EventGraph.EventField.omits_cast {field other : EventGraph.EventField Player L}
+    (same : other = field) (action : field.Action) :
+    Omits (cast (congrArg EventGraph.EventField.Action same.symm) action) ↔ Omits action := by
+  subst same
+  rfl
+
+omit [DecidableEq Player] in
+theorem EventGraph.EventCode.failureAction_omits {Field : Type} [DecidableEq Field]
+    {layout : Field → EventGraph.EventField Player L} {output : EventGraph.EventField Player L}
+    (code : EventGraph.EventCode layout output) (owner : Player)
+    (owned : code.actor = some owner) :
+    EventGraph.EventField.Omits (code.failureAction owner owned) := by
+  cases code with
+  | bind | resolve => rfl
+  | sample => cases owned
+
+/-- An action does nothing exactly if its owner fails by it. -/
+theorem decodeEventAction_sent {Γ : SourceCtx Player L} {openNames : Finset VarId}
+    (program : SourceProgram Player L Γ openNames) (event : Fin (eventCount program))
+    (action : Vegas.EventGraph.EventField.Action (outputLayout program event))
+    {own : OwnAction Player L} (decodes : decodeEventAction program event action = some own) :
+    own.sent = none ↔ EventGraph.EventField.Omits action := by
+  induction program with
+  | ret => exact Fin.elim0 event
+  | sample _ _ _ _ ih =>
+      cases event using Fin.cases with
+      | zero => cases decodes
+      | succ event => exact ih event action decodes
+  | commit _ _ _ _ _ ih =>
+      cases event using Fin.cases with
+      | zero =>
+          cases decodes
+          cases action with
+          | none => exact iff_of_true rfl rfl
+          | some => exact iff_of_false nofun nofun
+      | succ event => exact ih event action decodes
+  | reveal _ _ _ _ _ _ _ ih =>
+      cases event using Fin.cases with
+      | zero =>
+          cases decodes
+          cases action with
+          | false => exact iff_of_true rfl rfl
+          | true => exact iff_of_false nofun nofun
+      | succ event => exact ih event action decodes
 
 /-- Action decoding returns exactly one action at strategic events and none at
 chance events, with the original source owner. -/

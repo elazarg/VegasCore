@@ -781,24 +781,29 @@ def completeFailure (state : State graph) (event : graph.EventId)
           (PublicationResult.failure : PublicationResult (L.Val payload)))
   | .sample .. => state
 
-/-- Automatic default service uses the original graph law, with its guard semantics. -/
+/-- Automatic default service takes the graph step in which the owner does nothing. -/
 theorem completeFailure_step (state : State graph) (event : graph.EventId)
     (ready : state.config.cut.Ready event) {owner : Player}
     (acting : graph.actor? event = some owner) :
-    ∃ action : graph.Action event,
-      (state.completeFailure event ready).config ∈ (state.config.step event ready action).support :=
-    by
+    (state.completeFailure event ready).config ∈ (state.config.step event ready
+      ((graph.nodes event).failureAction owner acting)).support := by
   cases view : nodeView graph event with
   | bind actor payload outputEq codeEq =>
-      refine ⟨cast (congrArg EventField.Action outputEq.symm)
-        (none : Option (PublicationResult (L.Val payload))), ?_⟩
-      rw [state.config.step_eq_map_of_code event ready outputEq (.bind actor payload) codeEq
+      obtain rfl := Option.some.inj ((nodeView_bind_actor outputEq codeEq).symm.trans acting)
+      have fails : (graph.nodes event).failureAction actor acting =
+          cast (congrArg EventField.Action outputEq.symm)
+            (none : Option (PublicationResult (L.Val payload))) :=
+        EventCode.failureAction_eq_cast outputEq (graph.nodes event) _ codeEq actor acting rfl
+      rw [fails, state.config.step_eq_map_of_code event ready outputEq (.bind actor payload) codeEq
         none (PMF.pure PublicationResult.failure)
         (by simp [EventCode.effectiveAction, EventCode.actor, EventCode.failureAction])]
       simp [completeFailure, view, complete]
   | resolve actor payload binding checks outputEq codeEq =>
-      refine ⟨cast (congrArg EventField.Action outputEq.symm) false, ?_⟩
-      rw [state.config.step_eq_map_of_code event ready outputEq
+      obtain rfl := Option.some.inj ((nodeView_resolve_actor outputEq codeEq).symm.trans acting)
+      have fails : (graph.nodes event).failureAction actor acting =
+          cast (congrArg EventField.Action outputEq.symm) false :=
+        EventCode.failureAction_eq_cast outputEq (graph.nodes event) _ codeEq actor acting rfl
+      rw [fails, state.config.step_eq_map_of_code event ready outputEq
         (.resolve actor payload binding checks) codeEq false (PMF.pure PublicationResult.failure)]
       · simp [completeFailure, view, complete]
       · simp only [EventCode.effectiveAction, EventCode.actor, EventCode.failureAction, ite_self]

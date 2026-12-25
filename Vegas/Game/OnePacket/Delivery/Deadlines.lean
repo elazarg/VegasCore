@@ -4,7 +4,8 @@ module
 
 public import Vegas.Game.OnePacket.Delivery.Lost
 public import Vegas.Game.OnePacket.Delivery.Passing
-public import Vegas.Game.OnePacket.History.Settlement
+public import Vegas.Game.OnePacket.Choice.PendingEvent
+public import Vegas.Pending.CallSettlement
 
 @[expose] public section
 
@@ -13,8 +14,9 @@ public import Vegas.Game.OnePacket.History.Settlement
 An event expires at its deadline. By then its owner has had a turn, by the opportunity
 condition. If the owner sent its packet at the first turn, the packet was acceptable
 (`Vegas.Replayed.acceptable`) and early enough, so protected inclusion delivered it before
-the deadline (`Vegas.Replayed.withinDeadline`). Hence an expiry fails only an owner who let
-its first turn pass (`Vegas.delivery_fails`).
+the deadline (`Vegas.Stands.withinDeadline`). Hence an event expires only if its owner let its
+first turn pass (`Vegas.Stands.late_of_due`). So only a late delivery fails
+(`Vegas.delivery_fails`) or is dropped (`Vegas.delivery_drops`).
 -/
 
 noncomputable section
@@ -25,71 +27,74 @@ open SourceProgram GameTheory GameTheory.Protocol GameTheory.Protocol.ExecutionP
   GameTheory.Protocol.InformationModel Interaction EventGraphRuntime
 
 variable {Player : Type} [DecidableEq Player] [Fintype Player] {L : IExpr} [IExpr.ResultTypes L]
-  {setup : Setup (Player := Player) (L := L)}
+  {setup : Setup (Player := Player) (L := L)} {omits : Bool} {O : ProgramOutline setup omits}
   {timeouts : EventTimeouts setup.informationGraph}
   {leaks : MessageNetwork.ObservationRule Player (WitnessedPacket setup.informationGraph)}
   {bounds : MessageBounds setup.informationGraph} {horizon : Nat}
   {scheduler : (application setup timeouts leaks).Scheduler}
   {h : (onePacketProtocol setup timeouts leaks bounds horizon scheduler).History}
-  {control : (application setup timeouts leaks).Control} {x y : setup.intendedProtocol.History}
+  {control : (application setup timeouts leaks).Control}
+  {x y : (setup.offeredProtocol omits).History}
   {point : ProtocolState setup.program} {who : Player}
-  {d : DeliveryRecord setup timeouts leaks} {delay bound : setup.informationGraph.EventId → Nat}
+  {d : DeliveryRecord setup timeouts leaks}
+  {p : Passage (setup.offeredProtocol omits) (DeliveryRecord setup timeouts leaks)}
+  {delay bound : setup.informationGraph.EventId → Nat}
 
 local notation "E" => onePacketProtocol setup timeouts leaks bounds horizon scheduler
 local notation "N" => onePacketInformation setup timeouts leaks bounds horizon scheduler
-local notation "D" => delivery setup timeouts leaks bounds horizon scheduler
+local notation "D" => delivery O timeouts leaks bounds horizon scheduler
 
 /-- **Where a response was made.** Every entry of a player's log was written at an earlier
 regular history, at which the player was activated and its log ended just before. -/
-theorem Replayed.exists_response (wellFormed : setup.WellFormed)
-    (stands : Replayed setup timeouts leaks bounds horizon scheduler h control x point)
+theorem Stands.exists_response (stands : Stands O h control x point y)
     {earlier later : List (application setup timeouts leaks).PlayerEntry}
     {entry : (application setup timeouts leaks).PlayerEntry}
     (split : control.execution.logs who = earlier ++ entry :: later) :
-    ∃ h₀ before x₀ point₀ h₁ x₁ point₁,
-      Replayed setup timeouts leaks bounds horizon scheduler h₀ before x₀ point₀ ∧
-      Replayed setup timeouts leaks bounds horizon scheduler h₁
-        (answered setup timeouts leaks before who entry.action) x₁ point₁ ∧
+    ∃ (h₀ h₁ : (E).History) (before : (application setup timeouts leaks).Control)
+      (x₁ : (setup.offeredProtocol omits).History) (point₁ : ProtocolState setup.program),
+      Ends h₀ before ∧ Replayed h₁ (answered setup timeouts leaks before who entry.action)
+        x₁ point₁ ∧
       before.actor = some who ∧ before.execution.logs who = earlier ∧
       entry = respondEntry timeouts leaks before.execution who entry.action := by
   obtain ⟨state, trace⟩ := h
-  induction trace generalizing control x point later with
+  induction trace generalizing control x point y later with
   | start => cases stands.current
   | @extend source target prior joint legal reached ih =>
-      cases source with
+      have moved := ExecutionProtocol.History.extend_ne_initHistory ⟨_, prior⟩ legal reached
+      cases placed : place O ⟨source, prior⟩ with
       | none =>
-          obtain ⟨draw, _, same⟩ := (PMF.mem_support_map_iff _ _ _).mp reached
-          obtain rfl := Option.some.inj (same.trans stands.current)
-          cases earlier <;> cases split
-      | some before =>
-          obtain ⟨x₀, replay⟩ := exists_intendedHistory_before wellFormed prior joint
-            (stands.current ▸ reached) stands.replay
-          obtain ⟨point₀, there⟩ := replayed_of_replay (h := ⟨some before, prior⟩) wellFormed rfl
-            replay
-          rcases there.later_cases (later := ⟨target, prior.extend joint legal reached⟩)
-              (ExecutionProtocol.History.extend_ne_initHistory ⟨_, prior⟩ legal reached) rfl with
-            ⟨actor, action, acting, _, state, _⟩ |
-              ⟨remaining, execution, command, next, rfl, moved, state, _⟩
-          · obtain rfl := Option.some.inj (stands.current.symm.trans state)
-            have split := (respond_recall timeouts leaks before.execution actor who
-              action).symm.trans split
-            split at split
-            · rename_i same
-              subst same
-              rcases List.eq_nil_or_concat later with rfl | ⟨later, last, rfl⟩
-              · obtain ⟨rfl, same⟩ := List.append_inj' split rfl
-                obtain rfl := (List.cons.inj same).1.symm
-                exact ⟨_, _, _, _, _, _, _, there, stands, acting, rfl, rfl⟩
-              · rw [List.concat_eq_append, ← List.cons_append, ← List.append_assoc] at split
-                exact ih (List.append_inj' split rfl).1 there
-            · exact ih split there
-          · obtain rfl := Option.some.inj (stands.current.symm.trans state)
-            exact ih ((application setup timeouts leaks).environmentStep_recall execution next
-              command moved ▸ split) there
+          cases (ExecutionProtocol.History.readAll_eq_none
+            (h := ⟨target, prior.extend joint legal reached⟩) placed).symm.trans stands.placed
+      | some found =>
+          rcases place_cases (d := found.2) placed with ⟨empty, _, _⟩ |
+            ⟨before, _, _, there, _⟩
+          · obtain rfl : source = none := empty
+            obtain ⟨draw, _, same⟩ := (PMF.mem_support_map_iff _ _ _).mp reached
+            obtain rfl := Option.some.inj (same.trans stands.current)
+            cases earlier <;> cases split
+          · rcases there.later_cases (later := ⟨target, prior.extend joint legal reached⟩) moved
+                rfl with ⟨actor, action, acting, _, state⟩ |
+                  ⟨remaining, execution, command, next, rfl, moved, state⟩
+            · obtain rfl := Option.some.inj (stands.current.symm.trans state)
+              have split := (respond_recall timeouts leaks before.execution actor who
+                action).symm.trans split
+              split at split
+              · rename_i same
+                subst same
+                rcases List.eq_nil_or_concat later with rfl | ⟨later, last, rfl⟩
+                · obtain ⟨rfl, same⟩ := List.append_inj' split rfl
+                  obtain rfl := (List.cons.inj same).1.symm
+                  exact ⟨_, _, _, _, _, there.toEnds, stands.toReplayed, acting, rfl, rfl⟩
+                · rw [List.concat_eq_append, ← List.cons_append, ← List.append_assoc] at split
+                  exact ih (List.append_inj' split rfl).1 there
+              · exact ih split there
+            · obtain rfl := Option.some.inj (stands.current.symm.trans state)
+              exact ih ((application setup timeouts leaks).environmentStep_recall execution next
+                command moved ▸ split) there
 
 namespace Replayed
 
-variable (stands : Replayed setup timeouts leaks bounds horizon scheduler h control x point)
+variable (stands : Replayed h control x point)
 include stands
 
 /-- A packet for the open event is acceptable until the deadline. -/
@@ -126,15 +131,11 @@ end Replayed
 
 /-- **What is sent at the first turn arrives in time.** While the event is open, its
 deadline has not passed. -/
-theorem Replayed.withinDeadline (wellFormed : setup.WellFormed)
-    (opportunity : ∀ control : (application setup timeouts leaks).Control,
-      (E).Trace (some control) → control.execution.application.config.defaulted = ∅ →
-        OpportunityAt timeouts leaks control.execution delay)
-    (inclusion : ∀ control : (application setup timeouts leaks).Control,
-      (E).Trace (some control) → control.execution.application.config.defaulted = ∅ →
-        ProtectedInclusionAt timeouts leaks control.execution bound)
-    (timely : AsyncTimely timeouts delay bound)
-    (stands : Replayed setup timeouts leaks bounds horizon scheduler h control x point)
+theorem Stands.withinDeadline
+    (opportunity : Opportunity timeouts leaks (initialDistribution setup) horizon scheduler delay)
+    (inclusion : ProtectedInclusion timeouts leaks (initialDistribution setup) horizon scheduler
+      bound)
+    (timely : AsyncTimely timeouts delay bound) (stands : Stands O h control x point y)
     {event : setup.informationGraph.EventId}
     (ready : control.execution.application.config.cut.Ready event)
     {earlier later : List (application setup timeouts leaks).PlayerEntry}
@@ -153,14 +154,14 @@ theorem Replayed.withinDeadline (wellFormed : setup.WellFormed)
   obtain ⟨input, sender, _, named, own⟩ := stands.emitted_at_turn recorded emitted
   obtain rfl := Option.some.inj (turn.symm.trans own)
   have call : FreshCall timeouts leaks who event bound entry message := by
-    obtain ⟨h₀, ⟨remaining, actor, before⟩, x₀, point₀, h₁, x₁, point₁, there, after, acting, log,
-      same⟩ := stands.exists_response wellFormed split
+    obtain ⟨_, _, ⟨remaining, actor, before⟩, _, _, there, after, acting, log, same⟩ :=
+      stands.exists_response split
     cases acting
     have view : entry.beforeView.application.publicView = before.application.publicView :=
       congrArg (fun entry => entry.beforeView.application.publicView) same
     have fits : before.application.publicView.InclusionFitsDeadline timeouts bound event :=
-      firstActivation_inclusionFits_of_counted_opportunity setup timeouts leaks bounds horizon
-        scheduler delay bound opportunity timely there.trace rfl there.clear event (view ▸ turn)
+      firstActivation_inclusionFits setup timeouts leaks bounds horizon scheduler delay bound
+        opportunity timely there.trace rfl event (view ▸ turn)
         (fun entry member => first entry (log ▸ member))
     have contract := (reactive_respond_application timeouts leaks before who entry.action).2
     have member : entry ∈ (answered setup timeouts leaks ⟨remaining, some who, before⟩ who
@@ -193,62 +194,102 @@ theorem Replayed.withinDeadline (wellFormed : setup.WellFormed)
       · exact List.mem_append_right _ (List.mem_cons_of_mem _ after)
     exact different (congrArg Message.id (stands.input_unique
       (stands.emitted_at_turn member emitted').1 input named' named))
-  have settled := settlesFreshCalls_counted_clear_history setup timeouts leaks bounds horizon
-    scheduler bound inclusion who event owned stands.trace
-      (by rintro _ ⟨⟩; exact stands.clear) earlier entry later message split call sole
   have trace := stands.rawTrace
-  rw [initialDistribution, serviceInitialDistribution_eq_inputs setup] at trace
+  rw [initialDistribution, serviceInitialDistribution_eq_inputs setup] at trace inclusion
   exact EventGraphRuntime.FreshCall.withinDeadline timeouts leaks who event owned trace
-    (inclusion control stands.trace stands.clear) earlier entry later message split call sole
-    settled ready.1
+    (inclusion control trace) earlier entry later message split call sole
+    (EventGraphRuntime.settlesFreshCalls_history timeouts leaks inclusion who event
+      (setup.informationGraph.sequentialize_solitary event).ownerSolitary owned trace earlier entry
+        later message split call sole) ready.1
 
-/-- **A failure is due to a late player.** -/
-theorem delivery_fails (wellFormed : setup.WellFormed)
-    (opportunity : ∀ control : (application setup timeouts leaks).Control,
-      (E).Trace (some control) → control.execution.application.config.defaulted = ∅ →
-        OpportunityAt timeouts leaks control.execution delay)
-    (inclusion : ∀ control : (application setup timeouts leaks).Control,
-      (E).Trace (some control) → control.execution.application.config.defaulted = ∅ →
-        ProtectedInclusionAt timeouts leaks control.execution bound)
+/-- **An event expires only if its owner is late.** -/
+theorem Stands.late_of_due
+    (opportunity : Opportunity timeouts leaks (initialDistribution setup) horizon scheduler delay)
+    (inclusion : ProtectedInclusion timeouts leaks (initialDistribution setup) horizon scheduler
+      bound)
+    (timely : AsyncTimely timeouts delay bound) (stands : Stands O h control x point y)
+    (waiting : control.actor = none) {event : setup.informationGraph.EventId}
+    (opened : control.execution.application.publicView.EventReady event)
+    (due : control.execution.application.publicView.Due timeouts event)
+    (acts : setup.informationGraph.actor? event = some who) :
+    (deliveryRecord setup timeouts leaks (some control)).late = some who := by
+  obtain ⟨entered, activated, due⟩ := due
+  have ready := (State.publicView_eventReady _ _).mp opened
+  have margin := timely event (Option.isSome_iff_exists.mpr ⟨who, acts⟩)
+  obtain ⟨entry, recorded, own⟩ := recalled_turn_of_ownerActivatedSince timeouts leaks
+    (initialDistribution setup) horizon scheduler control stands.rawTrace waiting event
+    (setup.informationGraph.sequentialize_solitary event).ownerSolitary who entered acts
+    (opportunity control stands.rawTrace event who entered acts opened activated (by
+      change timeouts.duration event ≤ control.execution.application.clock - entered at due
+      omega))
+  let there := fun turn : TurnRecord setup timeouts leaks =>
+    decide (turn.1.1.ownTurn? who = some event)
+  let read := fun entry : (application setup timeouts leaks).PlayerEntry =>
+    (operationalView setup timeouts leaks entry.beforeView, entry.emitted)
+  obtain ⟨first, found⟩ := Option.isSome_iff_exists.mp (List.find?_isSome
+    (p := there ∘ read) |>.mpr ⟨entry, recorded, decide_eq_true own⟩)
+  obtain ⟨own, earlier, later, split, before⟩ := List.find?_eq_some_iff_append.mp found
+  refine (ServiceRecord.late_eq_some_iff _).mpr ⟨event, _, opened, acts,
+    List.find?_map.trans (congrArg (Option.map read) found), ?_⟩
+  cases emitted : first.emitted with
+  | none => exact emitted
+  | some message =>
+      have within := stands.withinDeadline opportunity inclusion timely ready split
+        (of_decide_eq_true own) (fun entry member => of_decide_eq_false
+          (Bool.not_eq_eq_eq_not.mp (before entry member))) emitted
+      obtain ⟨_, activated', early⟩ := (State.timely_iff timeouts _ _).mpr within
+      obtain rfl := Option.some.inj (activated'.symm.trans activated)
+      omega
+
+/-- The passages that end a delivery happen when the open event expires. -/
+private theorem late_of_ends
+    (opportunity : Opportunity timeouts leaks (initialDistribution setup) horizon scheduler delay)
+    (inclusion : ProtectedInclusion timeouts leaks (initialDistribution setup) horizon scheduler
+      bound)
+    (timely : AsyncTimely timeouts delay bound) (possible : (D).Possible x d p)
+    (stops : ∀ next, p ≠ .stays next ∧ p ≠ .moves next) : ∃ i, (D).late d = some i := by
+  classical
+  rcases possible_cases possible with ⟨_, _, rfl⟩ | ⟨h, control, before, point,
+    stands, rfl, ⟨who, event, way, turn, rfl⟩ | ⟨_, _, _, rfl⟩ | ⟨command, waiting, _, member⟩⟩
+  · exact ((stops _).2 rfl).elim
+  · rcases turn.act_cases way with ⟨_, act⟩ | ⟨_, _, act⟩
+    · exact ((stops _).1 act).elim
+    · exact ((stops _).2 act).elim
+  · exact ((stops _).1 rfl).elim
+  · rcases stands.passage_cases member with ⟨_, who, _, opened, due, acts, _⟩ |
+      ⟨_, _, _, rfl⟩ | ⟨_, _, ⟨_, rfl⟩ | ⟨_, rfl, _⟩⟩
+    · exact ⟨who, stands.late_of_due opportunity inclusion timely waiting opened due acts⟩
+    · exact ((stops _).1 rfl).elim
+    · exact ((stops _).1 rfl).elim
+    · exact ((stops _).2 rfl).elim
+
+/-- **A failure is due to a late player**, and happens only if players may not omit actions. -/
+theorem delivery_fails
+    (opportunity : Opportunity timeouts leaks (initialDistribution setup) horizon scheduler delay)
+    (inclusion : ProtectedInclusion timeouts leaks (initialDistribution setup) horizon scheduler
+      bound)
     (timely : AsyncTimely timeouts delay bound) (possible : (D).Possible x d .fails) :
-    (∃ i, d.late = some i) ∧ ∀ i info, (D).omission i info = none := by
-  rcases possible_cases wellFormed possible with ⟨_, _, absurd⟩ | ⟨h, control, before, point,
-    stands, rfl, ⟨who, event, way, turn, same⟩ | ⟨_, _, _, absurd⟩ |
-      ⟨command, waiting, _, member⟩⟩
-  · cases absurd
-  · rcases turn.act_cases way with ⟨_, act⟩ | ⟨_, _, act⟩ <;> cases same.trans act
-  · cases absurd
-  · refine ⟨?_, fun _ _ => rfl⟩
-    rcases stands.passage_cases member with ⟨_, event, who, _, opened, ⟨entered, activated, due⟩,
-      acts⟩ | ⟨_, _, _, absurd⟩ | ⟨_, _, ⟨_, absurd⟩ | ⟨_, absurd, _⟩⟩
-    · have ready := (State.publicView_eventReady _ _).mp opened
-      have margin := timely event (Option.isSome_iff_exists.mpr ⟨who, acts⟩)
-      obtain ⟨entry, recorded, own⟩ := recalled_turn_of_ownerActivatedSince timeouts leaks
-        (initialDistribution setup) horizon scheduler control stands.rawTrace waiting event
-        (setup.informationGraph.sequentialize_solitary event).ownerSolitary who entered acts
-        (opportunity control stands.trace stands.clear event who entered acts opened activated (by
-          change timeouts.duration event ≤ control.execution.application.clock - entered at due
-          omega))
-      let there := fun turn : TurnRecord setup timeouts leaks =>
-        decide (turn.1.1.ownTurn? who = some event)
-      let read := fun entry : (application setup timeouts leaks).PlayerEntry =>
-        (operationalView setup timeouts leaks entry.beforeView, entry.emitted)
-      obtain ⟨first, found⟩ := Option.isSome_iff_exists.mp (List.find?_isSome
-        (p := there ∘ read) |>.mpr ⟨entry, recorded, decide_eq_true own⟩)
-      obtain ⟨own, earlier, later, split, before⟩ := List.find?_eq_some_iff_append.mp found
-      refine ⟨who, (ServiceRecord.late_eq_some_iff _).mpr ⟨event, _, opened, acts,
-        List.find?_map.trans (congrArg (Option.map read) found), ?_⟩⟩
-      cases emitted : first.emitted with
-      | none => exact emitted
-      | some message =>
-          have within := stands.withinDeadline wellFormed opportunity inclusion timely ready split
-            (of_decide_eq_true own) (fun entry member => of_decide_eq_false
-              (Bool.not_eq_eq_eq_not.mp (before entry member))) emitted
-          obtain ⟨_, activated', early⟩ := (State.timely_iff timeouts _ _).mpr within
-          obtain rfl := Option.some.inj (activated'.symm.trans activated)
-          omega
-    · cases absurd
-    · cases absurd
-    · cases absurd
+    (∃ i, (D).late d = some i) ∧ ∀ i info, (D).omission i info = none := by
+  refine ⟨late_of_ends opportunity inclusion timely possible fun _ => ⟨nofun, nofun⟩, ?_⟩
+  rcases possible_shape possible with ⟨never, _⟩ | ⟨_, _, _, same⟩ | ⟨_, _, _, same⟩ |
+    ⟨_, _, _, _, same⟩ | ⟨_, _, _, _, _, same⟩
+  · exact O.omission_eq_none never
+  · cases same
+  · split_ifs at same
+  · cases same
+  · cases same
+
+/-- **What is dropped is late**, and afterwards nothing is. -/
+theorem delivery_drops
+    (opportunity : Opportunity timeouts leaks (initialDistribution setup) horizon scheduler delay)
+    (inclusion : ProtectedInclusion timeouts leaks (initialDistribution setup) horizon scheduler
+      bound)
+    (timely : AsyncTimely timeouts delay bound)
+    {back : (setup.offeredProtocol omits).History → (setup.offeredProtocol omits).History}
+    {next : (setup.offeredProtocol omits).History → DeliveryRecord setup timeouts leaks}
+    (possible : (D).Possible x d (.drops back next)) :
+    (∃ i, (D).late d = some i) ∧ (D).late (next (back x)) = none := by
+  obtain ⟨_, _, _, _, _, _, _, _, _, _, punctual⟩ := delivery_leaves possible
+  exact ⟨late_of_ends opportunity inclusion timely possible fun _ => ⟨nofun, nofun⟩, punctual⟩
 
 end Vegas

@@ -15,7 +15,7 @@ submitted for it (`Vegas.pendingEvent`). The decision is a *first activation* if
 had a turn at this event before (`Vegas.FirstActivation`), and a *late delivery* if it had
 (`Vegas.LateDelivery`). Every decision with a pending event is one of the two
 (`Vegas.firstActivation_or_lateDelivery`). At a first activation, the packet can still be included
-before the deadline (`Vegas.firstActivation_inclusionFits_of_counted_opportunity`).
+before the deadline (`Vegas.firstActivation_inclusionFits`).
 
 At a state that decodes, as-if-honest play is the intended strategy at the player's view of the
 decoded point (`Vegas.asIfHonestProfile_observe`).
@@ -49,20 +49,15 @@ variable [Fintype Player] (setup timeouts leaks) (bounds : MessageBounds setup.i
 local notation "N" => application setup timeouts leaks
 local notation "nativeMenu" => MessageBounds.onePacketMenu timeouts leaks bounds
 
-/-- Every first actual native counted callback fits the original inclusion deadline
-under pointwise counted opportunity, including arbitrary prior source counterfactuals. -/
-theorem firstActivation_inclusionFits_of_counted_opportunity
+/-- At a player's first turn at an event, enough time is left to include its packet. -/
+theorem firstActivation_inclusionFits
     (horizon : Nat) (scheduler : (N).Scheduler) (delay bound : setup.informationGraph.EventId → Nat)
-    (opportunity : ∀ control : (N).Control,
-      ((nativeMenu).protocol (initialDistribution setup) horizon scheduler).Trace (some control) →
-      control.execution.application.config.defaulted = ∅ →
-      OpportunityAt timeouts leaks control.execution delay)
+    (opportunity : Opportunity timeouts leaks (initialDistribution setup) horizon scheduler delay)
     (timely : (AsyncTimely timeouts) delay bound)
     {state : (N).ProtocolState}
     (trace : ((nativeMenu).protocol (initialDistribution setup) horizon scheduler).Trace state)
     {remaining : Nat} {who : Player} {execution : (N).Execution}
     (current : state = some ⟨remaining, some who, execution⟩)
-    (clear : execution.application.config.defaulted = ∅)
     (event : setup.informationGraph.EventId)
     (turn : execution.application.publicView.ownTurn? who = some event)
     (never : ∀ entry ∈ execution.logs who,
@@ -89,10 +84,7 @@ theorem firstActivation_inclusionFits_of_counted_opportunity
   obtain ⟨draw, _, invariant⟩ := valid
   rw [applicationEq] at invariant
   obtain ⟨entered, activated⟩ := invariant.activatedAt_eq_some_of_ready_actor event ready strategic
-  have previousClear : previous.application.config.defaulted = ∅ := by
-    rw [applicationEq]
-    exact clear
-  have actual := opportunity ⟨remaining + 1, none, previous⟩ countedTrace previousClear
+  have actual := opportunity ⟨remaining + 1, none, previous⟩ previousTrace
   have fits := inclusionFitsDeadline_of_unrecalled_turn timeouts leaks
     (initialDistribution setup) horizon service
     ⟨remaining + 1, none, previous⟩ previousTrace rfl delay bound timely actual event

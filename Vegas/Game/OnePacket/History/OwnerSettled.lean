@@ -6,18 +6,15 @@ public import Vegas.Game.OnePacket.Choice.CanonicalPermits
 public import Vegas.Game.OnePacket.History.OwnerView
 public import Vegas.Game.OnePacket.History.SentPackets
 public import Vegas.Game.OnePacket.Protocol
-public import Vegas.Game.OnePacket.Replay.Points
-public import Vegas.Game.SourceFailureRecord
-public import Vegas.Game.SourceFieldCells
+public import Vegas.Game.DecodedCells
 
 @[expose] public section
 
-/-! # A player that owes no failure is settled
+/-! # A player who follows the rules is settled
 
-Take a history of the one-packet game at whose decoded point a player owes no failure. Then
-nothing of the player has failed (`Vegas.ownerSettled_of_trace`). A failed binding makes its
-owner owe a failure, and so does a failed reveal (`Vegas.SourceFailureRecord.history`) and a
-failed initial binding (`Vegas.inputFailureRecord_of_trace`).
+Take a history of the one-packet game whose decoded point is on the intended play of a player.
+Then nothing of the player has failed (`Vegas.ownerSettled_of_trace`): its commitments hold values,
+and a failed reveal would have excluded it.
 
 If, moreover, an event is ready for which the player has sent nothing, then every slot that
 the packets of the player name holds the value stored for its event
@@ -40,104 +37,6 @@ variable {Player : Type} [DecidableEq Player] [Fintype Player] {L : IExpr}
   {leaks : MessageNetwork.ObservationRule Player (WitnessedPacket setup.informationGraph)}
   {bounds : MessageBounds setup.informationGraph} {horizon : Nat}
   {scheduler : (application setup timeouts leaks).Scheduler}
-
-section Inputs
-
-variable (setup timeouts) in
-/-- A failed initial binding of `who` among some inputs. -/
-def InputFailed (who : Player) (inputs : setup.informationGraph.Inputs) : Prop :=
-  ∃ (input : setup.informationGraph.InputId) (payload : L.Ty)
-    (layoutEq : setup.informationGraph.inputLayout input = .binding who payload),
-    cast (congrArg EventGraph.EventField.Value layoutEq) (inputs input) = .failure
-
-omit [Fintype Player] in
-/-- **A failed initial binding is owed from the start.** -/
-theorem owesFailure_entry_of_inputFailed {who : Player} (initial : State L setup.context)
-    (failed : InputFailed setup who (setup.eventInputs initial)) :
-    ProtocolState.OwesFailure who setup.program
-      (ProtocolState.entry setup.program (Config.initial initial)) := by
-  obtain ⟨input, payload, layoutEq, failedValue⟩ := failed
-  obtain ⟨name, kind, source, rfl⟩ := exists_hasVar_of_inputId setup.context input
-  have kindEq : cellField kind = .binding who payload :=
-    (inputLayout_inputId source).symm.trans layoutEq
-  cases kind with
-  | publicData | privateInput | publication => cases kindEq
-  | commitment owner cellPayload =>
-      obtain ⟨rfl, rfl⟩ := EventGraph.EventField.binding.inj kindEq
-      have encoded := encodeInputs_get initial source
-      have cellFailed : initial.get source = .failure := by
-        rw [← failedValue]
-        exact encoded.symm
-      refine Or.inr (ProtocolState.failedBinding_entry setup.program _ ⟨setup.namesNodup,
-        ⟨name, cellPayload, source, ?_, cellFailed⟩⟩)
-      rw [setup.accounts]
-      exact mem_commitmentNames source
-
-variable (setup timeouts leaks) in
-/-- **The input-failure record.** The configuration decodes at a prefix, and a
-failed initial binding of `who` makes `who` owe a failure at the decoded
-point. -/
-def InputFailureRecord (who : Player) (execution : (application setup timeouts leaks).Execution) :
-    Prop :=
-  ∃ rank, Nonempty (SourceResidual setup (failureProfile setup.program) rank
-      execution.application.config) ∧
-    (InputFailed setup who execution.application.config.inputs →
-      DecodedHolds (ProtocolState.OwesFailure who setup.program) rank
-        execution.application.config)
-
-omit [Fintype Player] in
-/-- The input-failure record holds at every legal history of the default
-runtime. -/
-theorem inputFailureRecord_serviceInvariant (who : Player)
-    (scheduler : (application setup timeouts leaks).Scheduler) :
-    (application setup timeouts leaks).ServiceInvariant scheduler (InputFailureRecord setup timeouts
-      leaks who) where
-  respond execution actor action valid := by
-    have configEq := ((reactive_respond_application timeouts) leaks execution actor
-      action).1
-    unfold InputFailureRecord at valid ⊢
-    rw [configEq]
-    exact valid
-  environment execution next command valid _ reached := by
-    obtain ⟨rank, ⟨residual⟩, record⟩ := valid
-    have path := ((reactiveApplication_graphSteps timeouts) leaks).environmentStep execution next
-      command reached
-    have inputsEq := EventGraph.Config.Step.path_inputs_eq path
-    obtain ⟨nextRank, ⟨successor⟩⟩ := residual.path path
-    refine ⟨nextRank, ⟨successor⟩, fun failed => ?_⟩
-    rw [inputsEq] at failed
-    obtain ⟨found, ⟨matched⟩, retained⟩ := residual.decodedHolds_path
-      (owesFailure_stepClosed who) (record failed) path
-    have same := successor.checkpoint.ordered.unique matched.checkpoint.ordered
-    subst found
-    exact retained
-
-omit [Fintype Player] in
-/-- The input-failure record holds at every legal history of the default
-runtime from its initial law. -/
-theorem inputFailureRecord_of_trace (who : Player)
-    {control : (application setup timeouts leaks).Control}
-    (trace : ((application setup timeouts leaks).protocol (initialDistribution setup) horizon
-      scheduler).Trace
-      (some control)) :
-    InputFailureRecord setup timeouts leaks who control.execution :=
-  (inputFailureRecord_serviceInvariant (timeouts := timeouts) who scheduler).history
-    (initialDistribution
-    setup) horizon
-    (fun state supported => by
-      obtain ⟨initial, _, rfl⟩ := PMF.support_map .. ▸ supported
-      let residual := SourceResidual.initial setup (failureProfile setup.program) initial
-      refine ⟨0, ⟨residual⟩, fun failed point decoded => ?_⟩
-      have decodedEq : sourceServicePrefix? setup 0
-          (EventGraph.Config.initial (graph := setup.informationGraph)
-            (setup.eventInputs initial)) =
-            some point :=
-        decoded
-      rw [residual.decode] at decodedEq
-      cases Option.some.inj decodedEq
-      exact owesFailure_entry_of_inputFailed initial failed) trace
-
-end Inputs
 
 section Settled
 
@@ -189,47 +88,28 @@ theorem invariant_of_trace
     (setup.initialDistribution.map setup.eventInputs) horizon scheduler native
   exact ⟨inputs, valid⟩
 
-/-- **No private field of a debt-free owner stores a failure.** -/
-theorem noFailure_of_debtFree {control : (application setup timeouts leaks).Control}
-    (trace : (onePacketProtocol setup timeouts leaks bounds horizon scheduler).Trace (some control))
-    {who : Player}
-    (debtFree : ∀ point, nativeDecodedState setup timeouts leaks (some control) = some point →
-      ¬ ProtocolState.OwesFailure who setup.program point) :
-    ∀ field, PrivateTo who field → ∀ value,
-      control.execution.application.config.store field = some value →
-        ¬ (setup.informationGraph.layout field).IsFailure value := by
+omit [Fintype Player] in
+/-- **No private field of a player who follows the rules stores a failure.** -/
+theorem noFailure_of_intendedFor {config : setup.informationGraph.Config}
+    {point : ProtocolState setup.program} (decoded : decodedPoint setup config = some point)
+    {who : Player} (kept : ProtocolState.IntendedFor who setup.program point) :
+    ∀ field, PrivateTo who field → ∀ value, config.store field = some value →
+      ¬ (setup.informationGraph.layout field).IsFailure value := by
+  classical
   intro field privateTo value stored failed
-  have rawTrace := (bounds.onePacketMenu timeouts leaks).toRawTrace (initialDistribution setup)
-    horizon scheduler trace
   rcases privateTo_cases privateTo with ⟨payload, layoutEq⟩ | ⟨payload, layoutEq⟩
   · have general : ∀ (kind : EventGraph.EventField Player L)
         (kindEq : kind = .binding who payload) (current : kind.Value), kind.IsFailure current →
           cast (congrArg EventGraph.EventField.Value kindEq) current = .failure := by
       rintro _ rfl current isFailure
       exact isFailure
-    have castFailed := general _ layoutEq value failed
-    cases field with
-    | inl input =>
-        obtain ⟨rank, ⟨residual⟩, record⟩ := inputFailureRecord_of_trace (timeouts := timeouts) who
-          rawTrace
-        cases Option.some.inj stored
-        exact debtFree _ (decodedPoint_eq residual)
-          (record ⟨input, payload, layoutEq, castFailed⟩ _ residual.decode)
-    | inr event =>
-        obtain ⟨rank, ⟨residual⟩, record⟩ := SourceFailureRecord.history (timeouts := timeouts)
-          (failureProfile setup.program) horizon scheduler rawTrace
-        have present : (control.execution.application.config.outputs event).isSome := by
-          change control.execution.application.config.outputs event = some value at stored
-          rw [stored]
-          rfl
-        have done := (control.execution.application.config.output_available event).mp present
-        have read := get?_of_some (⟨.inr event, layoutEq⟩ : EventGraph.FieldRef
-          setup.informationGraph.layout (.binding who payload)) stored
-        rw [castFailed] at read
-        exact debtFree _ (decodedPoint_eq residual)
-          (record event done who (setup.informationGraph.actor?_of_outputLayout_binding layoutEq)
-            (storeEventFailed_of_ref _ event ⟨.inr event, layoutEq⟩ rfl read rfl) _
-            residual.decode)
+    rw [decodedPoint_store decoded] at stored
+    let ref : EventGraph.FieldRef setup.informationGraph.layout (.binding who payload) :=
+      ⟨field, layoutEq⟩
+    obtain ⟨_, read⟩ := pointStore_binding_success kept ref (Option.isSome_iff_exists.mpr
+      ⟨value, stored⟩)
+    cases (general _ layoutEq value failed).symm.trans
+      (Option.some.inj ((get?_of_some ref stored).symm.trans read))
   · have general : ∀ (kind : EventGraph.EventField Player L)
         (_ : kind = .privateInput who payload) (current : kind.Value),
           ¬ kind.IsFailure current := by
@@ -237,42 +117,34 @@ theorem noFailure_of_debtFree {control : (application setup timeouts leaks).Cont
       exact isFailure
     exact general _ layoutEq value failed
 
-/-- Every completed reveal of a debt-free owner retains an actual disclosure. -/
-theorem disclosed_of_debtFree {control : (application setup timeouts leaks).Control}
-    (trace : (onePacketProtocol setup timeouts leaks bounds horizon scheduler).Trace (some control))
-    {who : Player}
-    (debtFree : ∀ point, nativeDecodedState setup timeouts leaks (some control) = some point →
-      ¬ ProtocolState.OwesFailure who setup.program point) :
-    ∀ completion ∈ control.execution.application.config.history,
+omit [Fintype Player] in
+/-- Every completed reveal of a player that has not failed retains an actual disclosure. -/
+theorem disclosed_of_active {inputs : setup.informationGraph.Inputs}
+    {config : setup.informationGraph.Config} (reachable : config.Reachable inputs) {who : Player}
+    (active : who ∉ config.defaulted) : ∀ completion ∈ config.history,
       setup.informationGraph.actor? completion.event = some who → ∀ payload
       (outputEq : setup.informationGraph.outputLayout completion.event = .publication payload),
         completion.decision.map (cast (congrArg EventGraph.EventField.Action outputEq)) =
           some true := by
   intro record member owned payload outputEq
-  have rawTrace := (bounds.onePacketMenu timeouts leaks).toRawTrace (initialDistribution setup)
-    horizon scheduler trace
-  obtain ⟨inputs, ⟨reachable, _, _⟩⟩ := invariant_of_trace (timeouts := timeouts) rawTrace
-  have completed := (control.execution.application.config.history_exact record.event).mp
+  have completed := (config.history_exact record.event).mp
     (List.mem_map_of_mem (f := EventCompletion.event) member)
   obtain ⟨value, stored⟩ := Option.isSome_iff_exists.mp
-    ((control.execution.application.config.output_available record.event).mpr completed)
+    ((config.output_available record.event).mpr completed)
   let ref : EventGraph.FieldRef setup.informationGraph.layout (.publication payload) :=
     ⟨.inr record.event, outputEq⟩
-  have read := get?_of_some ref (store := control.execution.application.config.store) stored
+  have read := get?_of_some ref (store := config.store) stored
   cases typed : cast (congrArg EventGraph.EventField.Value outputEq) value with
   | failure =>
       have general : ∀ kind : EventGraph.EventField Player L,
           ∀ same : kind = .publication payload, ∀ current : kind.Value,
           cast (congrArg EventGraph.EventField.Value same) current = .failure →
-            kind.IsFailure current := by
+            kind.IsPublication ∧ kind.FailedValue current := by
         rintro _ rfl current failed
-        exact failed
-      have failed : StoreEventFailed control.execution.application.config.store record.event :=
-        ⟨value, stored, general _ outputEq value typed⟩
-      obtain ⟨rank, ⟨residual⟩, recordFailure⟩ := SourceFailureRecord.history (timeouts := timeouts)
-        (failureProfile setup.program) horizon scheduler rawTrace
-      exact (debtFree _ (decodedPoint_eq residual)
-        (recordFailure record.event completed who owned failed _ residual.decode)).elim
+        exact ⟨trivial, congrArg PublicationResult.isFailure failed⟩
+      obtain ⟨publication, failed⟩ := general _ outputEq value typed
+      exact (active (reachable.defaulted_of_failed_publication record.event who owned publication
+        ⟨value, stored, failed⟩)).elim
   | success published =>
       rw [typed] at read
       cases node : nodeView setup.informationGraph record.event with
@@ -284,20 +156,23 @@ theorem disclosed_of_debtFree {control : (application setup timeouts leaks).Cont
           exact reachable.publication_decision_of_success record member owner payload binding checks
             publicationEq codeEq published read
 
-/-- **A player that owes no failure is settled.** -/
+/-- **A player who follows the rules is settled.** -/
 theorem ownerSettled_of_trace {control : (application setup timeouts leaks).Control}
     (trace : (onePacketProtocol setup timeouts leaks bounds horizon scheduler).Trace (some control))
-    {who : Player}
-    (debtFree : ∀ point, nativeDecodedState setup timeouts leaks (some control) = some point →
-      ¬ ProtocolState.OwesFailure who setup.program point) :
-    OwnerSettled who control.execution.application where
-  noFailure := noFailure_of_debtFree (timeouts := timeouts) trace debtFree
-  bindAction completion member owner payload outputEq codeEq := by
-    have rawTrace := (bounds.onePacketMenu timeouts leaks).toRawTrace (initialDistribution setup)
-      horizon scheduler trace
-    obtain ⟨inputs, ⟨reachable, _, _⟩⟩ := invariant_of_trace (timeouts := timeouts) rawTrace
-    exact reachable.binding_output completion member owner payload outputEq codeEq
-  disclosed := disclosed_of_debtFree (timeouts := timeouts) trace debtFree
+    {point : ProtocolState setup.program}
+    (decoded : decodedPoint setup control.execution.application.config = some point) {who : Player}
+    (kept : ProtocolState.IntendedFor who setup.program point) :
+    OwnerSettled who control.execution.application := by
+  obtain ⟨inputs, ⟨reachable, _, _⟩⟩ := invariant_of_trace (timeouts := timeouts)
+    ((bounds.onePacketMenu timeouts leaks).toRawTrace (initialDistribution setup) horizon scheduler
+      trace)
+  exact {
+    noFailure := noFailure_of_intendedFor decoded kept
+    bindAction := fun completion member owner payload outputEq codeEq =>
+      reachable.binding_output completion member owner payload outputEq codeEq
+    disclosed := disclosed_of_active reachable fun gone =>
+      ProtocolState.not_excluded_of_intendedFor who setup.program point kept
+        ((mem_defaulted_of_decoded decoded).mpr gone) }
 
 /-- **One own packet per event.** Two packets a player recalls emitting that
 name one event are the same packet. -/
@@ -343,15 +218,15 @@ end Settled
 
 section Openable
 
-/-- **A named slot of a debt-free late owner holds the value that its event stored.** Along a
-history at whose decoded point `who` owes no failure, and at which some ready event is named
-by none of `who`'s packets, the slot that a commitment of `who` names opens to the value of
+/-- **A named slot of a late player who follows the rules holds the value that its event stored.**
+Along a history whose decoded point is on the intended play of `who`, and at which some ready event
+is named by none of `who`'s packets, the slot that a commitment of `who` names opens to the value of
 the committed event. -/
 theorem stored_of_named {control : (application setup timeouts leaks).Control}
     (trace : (onePacketProtocol setup timeouts leaks bounds horizon scheduler).Trace (some control))
-    {who : Player}
-    (debtFree : ∀ point, nativeDecodedState setup timeouts leaks (some control) = some point →
-      ¬ ProtocolState.OwesFailure who setup.program point)
+    {point : ProtocolState setup.program}
+    (decoded : decodedPoint setup control.execution.application.config = some point) {who : Player}
+    (kept : ProtocolState.IntendedFor who setup.program point)
     (pending : ∃ event, control.execution.application.config.cut.Ready event ∧
       ∀ message ∈ (application setup timeouts leaks).outputs (control.execution.logs who),
         message.payload.call.event? setup.informationGraph ≠ some event)
@@ -409,7 +284,7 @@ theorem stored_of_named {control : (application setup timeouts leaks).Control}
     | publicData | privateInput | publication => intro owned; cases owned
   have present := (control.execution.application.config.output_available event).mpr done
   obtain ⟨value, stored⟩ := Option.isSome_iff_exists.mp present
-  have notFailed := noFailure_of_debtFree (timeouts := timeouts) trace debtFree (.inr event)
+  have notFailed := noFailure_of_intendedFor decoded kept (.inr event)
     (privateTo_of_binding layoutEq) value stored
   let ref : EventGraph.FieldRef setup.informationGraph.layout (.binding who payload) :=
     ⟨.inr event, layoutEq⟩

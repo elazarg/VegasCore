@@ -3,6 +3,7 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import Vegas.Source.DefaultControl
+public import Vegas.Source.ProtocolEvaluation
 public import Vegas.Source.PublicObservation
 public import Vegas.Source.ObservationRecall
 public import Vegas.Source.SetupProtocolRecall
@@ -356,11 +357,32 @@ theorem remaining_shown {first second : ProtocolState program}
       | inl => rfl
       | inr parts => exact ih parts
 
+theorem defaults_shown {first second : ProtocolState program}
+    (same : shown program first = shown program second) :
+    defaults program first = defaults program second := by
+  induction program with
+  | ret => exact congrArg Prod.snd same
+  | sample _ _ _ _ ih | commit _ _ _ _ _ ih | reveal _ _ _ _ _ _ _ ih =>
+      cases parts_eq same with
+      | inl parts => exact congrArg Prod.snd parts
+      | inr parts => exact ih parts
+
 theorem terminal_shown {first second : ProtocolState program}
     (same : shown program first = shown program second) (stopped : terminal program first) :
     terminal program second :=
   (remaining_zero_iff_terminal _ _).mp
     ((remaining_shown same).symm.trans ((remaining_zero_iff_terminal _ _).mpr stopped))
+
+/-- The public part of the final configuration. -/
+theorem readout_shown {first second : ProtocolState program}
+    (same : shown program first = shown program second) :
+    (readout program first).map Config.shown = (readout program second).map Config.shown := by
+  induction program with
+  | ret => exact congrArg some same
+  | sample _ _ _ _ ih | commit _ _ _ _ _ ih | reveal _ _ _ _ _ _ _ ih =>
+      cases parts_eq same with
+      | inl => rfl
+      | inr parts => exact ih parts
 
 theorem actor_shown (who : Player) {first second : ProtocolState program}
     (same : shown program first = shown program second) :

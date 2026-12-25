@@ -362,44 +362,6 @@ theorem historyReachWeight_left (acts : E.active x.state who) :
     bind_apply_of_unique_branch _ _ y (X.omission who (M.infoOf who x.trace))
       fun choice _ member => (X.leaves_iff acts member).mp gone, law, PMF.pure_apply_self, mul_one]
 
-/-- The weight of the plays in which a player does not leave. -/
-theorem tsum_stays (rests : ¬ X.outline.skips x) (acts : E.active x.state who) :
-    ∑' y, {y | X.outline.Onward x y ∧ who ∉ X.out (R.shown y.state)}.indicator
-        (M.historyReachWeight profile) y = M.historyReachWeight profile x *
-      (1 - profile who (M.infoOf who x.trace) (X.omission who (M.infoOf who x.trace))) := by
-  classical
-  have running := R.active_running x acts
-  have whole : ∑' y, {y | X.outline.Onward x y}.indicator (M.historyReachWeight profile) y =
-      M.historyReachWeight profile x := by
-    have moves (y : E.History) :
-        {y | X.outline.Onward x y}.indicator (M.historyReachWeight profile) y =
-          M.historyReachWeight profile x *
-            (M.runBehavioralFrom profile 1 x).map X.outline.settle y := by
-      rw [Outline.historyReachWeight_mul_advance profile running rests]
-      exact Set.indicator_apply ..
-    simp only [moves]
-    rw [ENNReal.tsum_mul_left, PMF.tsum_coe, mul_one]
-  have splits (y : E.History) :
-      {y | X.outline.Onward x y}.indicator (M.historyReachWeight profile) y =
-        {y | X.outline.Onward x y ∧ who ∉ X.out (R.shown y.state)}.indicator
-            (M.historyReachWeight profile) y +
-          if y = X.left who x then M.historyReachWeight profile (X.left who x) else 0 := by
-    simp only [Set.indicator_apply, Set.mem_ofPred_eq]
-    by_cases same : y = X.left who x
-    · subst same
-      rw [ite_eq_left rfl, ite_eq_left (onward_left acts),
-        ite_eq_right fun member => member.2 (mem_out_left acts), zero_add]
-    · rw [ite_eq_right same, add_zero]
-      exact if_congr ⟨fun onward => ⟨onward, fun gone => same (eq_left_of_out acts onward gone)⟩,
-        And.left⟩ rfl rfl
-  simp only [splits] at whole
-  rw [tsum_add, tsum_ite_eq, historyReachWeight_left profile acts] at whole
-  have finite : M.historyReachWeight profile x * profile who (M.infoOf who x.trace)
-      (X.omission who (M.infoOf who x.trace)) ≠ ⊤ :=
-    ENNReal.mul_ne_top (M.historyReachWeight_ne_top profile x) (PMF.apply_ne_top _ _)
-  rw [ENNReal.mul_sub fun _ _ => M.historyReachWeight_ne_top profile x, mul_one]
-  exact ENNReal.eq_sub_of_add_eq finite whole
-
 /-- **Leaving keeps the proportions.** Among the plays in which a player leaves at the same point,
 those that differ in what the others keep are as likely, relative to each other, as they were
 before, whatever weight is given to what the player keeps. -/

@@ -85,7 +85,7 @@ variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
     rintro ⟨source, _⟩ joint legal target reached same
     cases source <;> obtain ⟨_, _, rfl⟩ := (PMF.mem_support_map_iff _ _ _).mp reached <;>
       cases same
-  back legal legal' _ _ reached reached' := shown_back legal legal' reached reached'
+  back legal legal' _ _ reached reached' := shown_back legal.1 legal'.1 reached reached'
   other := by
     intro h joint legal target who reached idle
     rw [ownHistory_step who legal reached, ((setup.executionProtocol admission).legalOption_of_legal
@@ -93,7 +93,7 @@ variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
     exact List.append_nil _
   own legal legal' _ _ who reached reached' _ same histories :=
     ownHistory_back who legal legal' reached reached'
-      (shown_back legal legal' reached reached' same) histories
+      (shown_back legal.1 legal'.1 reached reached' same) histories
   law := by
     intro h h' (joint : Player → Option (OwnAction Player L)) legal legal' who acts same histories
     have pairs {h : (setup.executionProtocol admission).History}

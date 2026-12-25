@@ -40,6 +40,7 @@ public import Vegas.Game.ObservedComponentEquilibrium
 public import Vegas.Game.CompiledProfileRealizability
 public import Vegas.Game.CompilerCorrectness
 public import Vegas.Game.DecodedCells
+public import Vegas.Game.DecodedChoice
 public import Vegas.Game.EventCompilation
 public import Vegas.Game.EventScheduling
 public import Vegas.Game.IntendedAsyncNash
@@ -86,9 +87,7 @@ public import Vegas.Game.ServiceObservation
 public import Vegas.Game.ServiceSettledEvidence
 public import Vegas.Game.ServiceTimingCoupling
 public import Vegas.Game.SourceContinuation
-public import Vegas.Game.SourceFailureRecord
 public import Vegas.Game.SourceInformation
-public import Vegas.Game.SourcePrefixPublications
 public import Vegas.Game.SourceProtocolNash
 public import Vegas.Game.SourceServiceAsyncStep
 public import Vegas.Game.SourceServiceAsyncTimeliness
@@ -163,6 +162,9 @@ public import Vegas.Game.NativeChargedContinuation
 public import Vegas.Game.NashImplementation
 public import Vegas.Game.ProgramExits
 public import Vegas.Game.ProgramNetwork
+public import Vegas.Game.ProgramOutline
+public import Vegas.Game.ProgramOutlineWeights
+public import Vegas.Game.PublicCells
 public import Vegas.Game.PrefixClientDeviation
 public import Vegas.Game.PrefixClientDeferral
 public import Vegas.Game.PrefixClientCorrespondence

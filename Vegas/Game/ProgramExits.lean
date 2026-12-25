@@ -54,6 +54,60 @@ theorem sound_of_trace (wellFormed : setup.WellFormed) :
           obtain ⟨_, moved, rfl⟩ := (PMF.mem_support_map_iff _ _ _).mp reached
           exact (ProtocolState.sound_step (offered_menu legal) earlier moved).1
 
+/-- If the initial state is known, then every play starts from it. -/
+theorem base_of_trace {omits : Bool} {initial : State L setup.context}
+    (certain : setup.initialDistribution = PMF.pure initial) :
+    ∀ {state} (_ : (setup.offeredProtocol omits).Trace state),
+      state.elim True fun point => ProtocolState.base setup.program point = initial
+  | _, .start => trivial
+  | _, .extend (source := source) prior joint _ reached => by
+      have earlier := base_of_trace certain prior
+      cases source with
+      | none =>
+          obtain ⟨_, drawn, rfl⟩ := (PMF.mem_support_map_iff _ _ _).mp reached
+          rw [certain, PMF.mem_support_pure_iff] at drawn
+          exact (ProtocolState.base_entry _ _).trans drawn
+      | some source =>
+          obtain ⟨_, moved, rfl⟩ := (PMF.mem_support_map_iff _ _ _).mp reached
+          exact (ProtocolState.base_step _ source joint _ moved).trans earlier
+
+/-- **The public part of a play has its result**, if the initial state is known. -/
+theorem parameterOutcome_congr {omits : Bool} {initial : State L setup.context}
+    (certain : setup.initialDistribution = PMF.pure initial) {Parameter : Type}
+    (parameter : State L setup.context → Parameter) {x y : (setup.offeredProtocol omits).History}
+    (same : setup.shown x.state = setup.shown y.state) :
+    (setup.protocolReadout x.state).map (setup.parameterOutcome parameter) =
+      (setup.protocolReadout y.state).map (setup.parameterOutcome parameter) := by
+  have based := base_of_trace certain x.trace
+  have based' := base_of_trace certain y.trace
+  cases here : x.state with
+  | none =>
+      cases there : y.state with
+      | none => rfl
+      | some => rw [here, there] at same; cases same
+  | some p =>
+      cases there : y.state with
+      | none => rw [here, there] at same; cases same
+      | some q =>
+          rw [here, there] at same
+          rw [here] at based
+          rw [there] at based'
+          have shows := ProtocolState.readout_shown (Option.some.inj same)
+          change (ProtocolState.readout setup.program p).map _ =
+            (ProtocolState.readout setup.program q).map _
+          cases read : ProtocolState.readout setup.program p with
+          | none =>
+              rw [read] at shows
+              rw [Option.map_eq_none_iff.mp shows.symm]
+          | some first =>
+              rw [read] at shows
+              obtain ⟨second, read', shows⟩ := Option.map_eq_some_iff.mp shows.symm
+              rw [read']
+              refine congrArg some (Prod.ext (congrArg parameter ?_)
+                (congrArg (fun view => PublicOutcome.mk view.1 view.2) shows.symm))
+              exact (ProtocolState.initialState_of_readout _ p read).trans (based.trans
+                (based'.symm.trans (ProtocolState.initialState_of_readout _ q read').symm))
+
 /-- The next instruction is one of a player who has failed. -/
 def Skips (state : Option (PublicState setup.program)) : Prop :=
   state.elim False (PublicState.Skips setup.program)
@@ -172,12 +226,11 @@ theorem choice_of_active {h : (setup.offeredProtocol true).History} {who : Playe
     cases state with
     | none => exact skips.elim
     | some state =>
-        obtain ⟨running, idle, sure⟩ := ProtocolState.step_of_skips skips
-        obtain ⟨after, law⟩ := sure fun _ => none
+        obtain ⟨running, idle, after, sure⟩ := ProtocolState.step_of_skips skips
         have still : (setup.offeredProtocol true).IsChance (some state) := ⟨running, idle⟩
         have only : (setup.offeredProtocol true).step (some state)
             ⟨_, (setup.offeredProtocol true).noop_isLegal still.1 still.2⟩ =
-              PMF.pure (some after) := (congrArg (PMF.map some) law).trans (PMF.pure_map _ _)
+              PMF.pure (some after) := (congrArg (PMF.map some) (sure _)).trans (PMF.pure_map _ _)
         exact ⟨still, History.follow_eq_pure (E := setup.offeredProtocol true)
           ⟨some state, trace⟩ _ only⟩
   leaves acts := (follow_turn acts _).imp fun _ => And.left

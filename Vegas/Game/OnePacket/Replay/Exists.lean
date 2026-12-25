@@ -3,7 +3,7 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import Vegas.Game.OnePacket.Replay.Debts
-public import Vegas.Game.SourcePrefixPublications
+public import Vegas.Game.DecodedChoice
 
 @[expose] public section
 
@@ -300,8 +300,9 @@ theorem intendedAvailable_of_decode_not_owes {Field : Type} [DecidableEq Field]
     target decoded intended owned reached notOwes
   have before := intendedFor_of_intended actor program state intended
   have after := (intendedFor_step actor program state _ target before reached).resolve_right notOwes
-  exact intendedAvailable_of_decode_intendedFor program count refs registry revelations outputs
-    store history defaults state bound actor action target decoded before owned reached after
+  exact (offered_of_decode_intendedFor program count refs registry revelations outputs store history
+    defaults state bound actor action target decoded before owned reached after).imp
+      fun _ found => ⟨found.1, found.2.1⟩
 
 end Vegas.SourceProgram.ProtocolState
 
@@ -455,8 +456,8 @@ theorem projectedDecision_of_debtFree (wellFormed : setup.WellFormed) {who : Pla
     control stateEq free
   have historyState : history.state = some point :=
     replayed.trans (by rw [stateEq]; exact decoded)
-  have seen := intendedHistory?_infoOf (timeouts := timeouts) native.1 native.2
-    (intendedHistory?_eq_some.mpr replayed)
+  have seen := (setup.offered_info who history.trace).trans ((congrArg _ replayed).trans
+    (projectView_of_infoOf (timeouts := timeouts) native.1 native.2).symm)
   subst viewEq
   obtain ⟨publicReady, owned⟩ := PublicView.ownTurn?_spec _ who event turn
   have ready : control.execution.application.config.cut.Ready event :=

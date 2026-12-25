@@ -31,6 +31,52 @@ theorem OwnAction.sent_eq_none {action : OwnAction Player L} :
   | .commit _ _ _ none | .reveal _ _ false => exact iff_of_true rfl rfl
   | .commit _ _ _ (some _) | .reveal _ _ true => exact iff_of_false nofun nofun
 
+/-- If players may not omit actions, then no offered action omits anything. -/
+theorem ProtocolView.sent_of_intendedAvailable {who : Player} {action : OwnAction Player L} :
+    {Γ : SourceCtx Player L} → {O : Finset VarId} → (program : SourceProgram Player L Γ O) →
+    (view : ProtocolView who program) → action ∈ intendedAvailable who program view →
+      action.sent ≠ none
+  | _, _, .ret _, _, member => member.elim
+  | _, _, .sample _ _ _ next, view, member => by
+      cases view with
+      | inl _ => exact member.elim
+      | inr later => exact sent_of_intendedAvailable next later member
+  | _, _, .commit _ _ _ _ next, view, member => by
+      cases view with
+      | inl _ => obtain ⟨_, _, rfl⟩ := member; exact nofun
+      | inr later => exact sent_of_intendedAvailable next later member
+  | _, _, .reveal _ _ _ _ _ _ next, view, member => by
+      cases view with
+      | inl _ => obtain rfl := member; exact nofun
+      | inr later => exact sent_of_intendedAvailable next later member
+
+/-- An offered action that omits nothing is offered without omissions too. -/
+theorem ProtocolView.intendedAvailable_of_sent {who : Player} {action : OwnAction Player L}
+    (sends : action.sent ≠ none) : {omits : Bool} → {Γ : SourceCtx Player L} →
+    {O : Finset VarId} → (program : SourceProgram Player L Γ O) →
+    (view : ProtocolView who program) →
+      action ∈ offered omits who program view → action ∈ intendedAvailable who program view
+  | false, _, _, _, _, member => member
+  | true, _, _, .ret _, _, member => member.elim
+  | true, _, _, .sample _ _ _ next, view, member => by
+      cases view with
+      | inl _ => exact member.elim
+      | inr later => exact intendedAvailable_of_sent (omits := true) sends next later member
+  | true, _, _, .commit _ _ _ _ next, view, member => by
+      cases view with
+      | inl _ =>
+          obtain ⟨_ | value, follows, rfl⟩ := member
+          · exact (sends rfl).elim
+          · exact ⟨value, .inl (follows value rfl), rfl⟩
+      | inr later => exact intendedAvailable_of_sent (omits := true) sends next later member
+  | true, _, _, .reveal _ _ _ _ _ _ next, view, member => by
+      cases view with
+      | inl _ =>
+          obtain ⟨_ | _, rfl⟩ := member
+          · exact (sends rfl).elim
+          · rfl
+      | inr later => exact intendedAvailable_of_sent (omits := true) sends next later member
+
 namespace Config
 
 variable {Γ : SourceCtx Player L} {unresolved : Finset VarId}
@@ -251,16 +297,28 @@ def PublicState.Skips : {Γ : SourceCtx Player L} → {O : Finset VarId} →
   | _, _, .commit _ owner _ _ next | _, _, .reveal _ owner _ _ _ _ next =>
       Sum.elim (fun view => owner ∈ view.2.defaulted) (Skips next)
 
+/-- Only the turn of a player who has failed is skipped. -/
+theorem PublicState.Skips.exists_failed {Γ : SourceCtx Player L} {O : Finset VarId}
+    {program : SourceProgram Player L Γ O} {state : PublicState program}
+    (skips : PublicState.Skips program state) : ∃ who, who ∈ state.defaulted program := by
+  induction program with
+  | ret => exact skips.elim
+  | sample _ _ _ _ ih =>
+      cases state with
+      | inl => exact skips.elim
+      | inr rest => exact ih skips
+  | commit _ owner _ _ _ ih | reveal _ owner _ _ _ _ _ ih =>
+      cases state with
+      | inl => exact ⟨owner, skips⟩
+      | inr rest => exact ih skips
+
 /-- **The turns of a player who has failed are skipped.** Nobody acts, and one thing happens. -/
 theorem ProtocolState.step_of_skips {Γ : SourceCtx Player L} {O : Finset VarId}
     {program : SourceProgram Player L Γ O} {state : ProtocolState program}
     (skips : PublicState.Skips program (shown program state)) :
     ¬ terminal program state ∧
       (∀ who, ProtocolView.actor who program (observe who program state) ≠ some who) ∧
-        ∀ joint, ∃ after, step program state joint = PMF.pure after := by
-  have later {α β : Type} (f : α → β) {law : PMF α} (sure : ∃ after, law = PMF.pure after) :
-      ∃ after, law.map f = PMF.pure after :=
-    sure.elim fun after same => ⟨f after, same ▸ PMF.pure_map _ _⟩
+        ∃ after, ∀ joint, step program state joint = PMF.pure after := by
   have idle {gone : Finset Player} {owner : Player} (skips : owner ∈ gone) (who : Player) :
       (if owner ∈ gone then none else some owner) ≠ some who := by
     rw [ite_eq_left skips]
@@ -271,14 +329,65 @@ theorem ProtocolState.step_of_skips {Γ : SourceCtx Player L} {O : Finset VarId}
       cases state with
       | inl => exact skips.elim
       | inr rest =>
-          have rest := ih skips
-          exact ⟨rest.1, rest.2.1, fun joint => later _ (rest.2.2 joint)⟩
-  | commit _ _ _ _ _ ih | reveal _ _ _ _ _ _ _ ih =>
+          obtain ⟨running, still, after, sure⟩ := ih skips
+          exact ⟨running, still, .inr after, fun joint =>
+            (congrArg (PMF.map Sum.inr) (sure joint)).trans (PMF.pure_map _ _)⟩
+  | commit name owner _ guard next ih =>
       cases state with
-      | inl => exact ⟨id, idle skips, fun _ => ⟨_, rfl⟩⟩
+      | inl config =>
+          refine ⟨id, idle skips, .inr (entry next (commitSuccessor name guard config none)),
+            fun joint => ?_⟩
+          have inactive : owner ∈ config.defaulted := skips
+          simp only [step, Sum.elim_inl, commitSuccessor, inactive, ↓reduceIte]
       | inr rest =>
-          have rest := ih skips
-          exact ⟨rest.1, rest.2.1, fun joint => later _ (rest.2.2 joint)⟩
+          obtain ⟨running, still, after, sure⟩ := ih skips
+          exact ⟨running, still, .inr after, fun joint =>
+            (congrArg (PMF.map Sum.inr) (sure joint)).trans (PMF.pure_map _ _)⟩
+  | reveal published owner _ _ source _ next ih =>
+      cases state with
+      | inl config =>
+          refine ⟨id, idle skips, .inr (entry next (revealSuccessor published source config
+            false)), fun joint => ?_⟩
+          have inactive : owner ∈ config.defaulted := skips
+          simp only [step, Sum.elim_inl, revealSuccessor, inactive, ↓reduceIte]
+      | inr rest =>
+          obtain ⟨running, still, after, sure⟩ := ih skips
+          exact ⟨running, still, .inr after, fun joint =>
+            (congrArg (PMF.map Sum.inr) (sure joint)).trans (PMF.pure_map _ _)⟩
+
+/-- It does not matter with which action a player fails. -/
+theorem ProtocolState.step_of_failures {Γ : SourceCtx Player L} {O : Finset VarId}
+    {program : SourceProgram Player L Γ O} {state : ProtocolState program}
+    {joint joint' : Player → Option (OwnAction Player L)} {who : Player}
+    {action action' : OwnAction Player L}
+    (acts : ProtocolView.actor who program (observe who program state) = some who)
+    (chosen : joint who = some action) (fails : action.sent = none)
+    (chosen' : joint' who = some action') (fails' : action'.sent = none) :
+    step program state joint = step program state joint' := by
+  have own {gone : Finset Player} {owner : Player}
+      (acts : (if owner ∈ gone then none else some owner) = some who) : owner = who := by
+    split_ifs at acts
+    exact Option.some.inj acts
+  induction program with
+  | ret => cases acts
+  | sample _ _ _ _ ih =>
+      cases state with
+      | inl => cases acts
+      | inr rest => exact congrArg (PMF.map Sum.inr) (ih acts)
+  | commit _ _ _ _ _ ih =>
+      cases state with
+      | inl =>
+          obtain rfl := own acts
+          simp only [step, Sum.elim_inl, chosen, chosen', OwnAction.binding_of_sent fails,
+            OwnAction.binding_of_sent fails']
+      | inr rest => exact congrArg (PMF.map Sum.inr) (ih acts)
+  | reveal _ _ _ _ _ _ _ ih =>
+      cases state with
+      | inl =>
+          obtain rfl := own acts
+          simp only [step, Sum.elim_inl, chosen, chosen', OwnAction.disclosure_of_sent fails,
+            OwnAction.disclosure_of_sent fails']
+      | inr rest => exact congrArg (PMF.map Sum.inr) (ih acts)
 
 /-- At its turn a player may omit the action. -/
 theorem ProtocolView.exists_omission (who : Player) {Γ : SourceCtx Player L} {O : Finset VarId}

@@ -13,8 +13,10 @@ one theorem per step, and each condition appears at the step that needs it.
 
 The paper has an end-to-end theorem for equilibria in which everyone follows the
 rules (`Vegas.Paper.intended_raw_sequentialEquilibrium_preserved`). Its proof is now
-a composition of two steps of the tower. What is missing are equilibria in which
-players withhold on purpose. The paper leaves those open for sequential equilibrium.
+a composition of two steps of the tower. The paper leaves open equilibria in which
+players withhold on purpose. For these the step to the one-packet game is now checked too
+(`Vegas.offered_onePacket_sequentialEquilibrium_preserved`), and the composition with the
+raw ledger is missing.
 
 ### The proof of the paper's theorem
 
@@ -55,17 +57,18 @@ play that follows the rules.
 | Step adds | Condition | What it keeps | Programs | One packet |
 | --- | --- | --- | --- | --- |
 | omitting and withholding | nobody prefers to fail | results, and play before a failure | checked, with a forfeit as large as the payoff range or a fixed payoff after a failure | included in the next row |
-| late messages that can be lost, and seeing pending messages | independent private information, a fixed payoff after a failure | results | checked for the [class of item 4](#4-a-class-of-programs-done), for any finite number of late chances | checked if everyone follows the rules |
+| late messages that can be lost, and seeing pending messages | independent private information, a fixed payoff after a failure | results | checked for the [class of item 4](#4-a-class-of-programs-done), for any finite number of late chances | checked, for a known initial state; if everyone follows the rules, for any |
 | forbidden packets | a funded audit | play, up to renamed packets | not needed | checked, from any equilibrium of the game above it |
 
 The checked entries for programs are
 `Vegas.SourceProgram.Setup.intended_sequentialEquilibrium_preserved`,
 `Vegas.Paper.intended_forfeit_sequentialEquilibrium_preserved` and
 `Vegas.SourceProgram.Setup.Settles.results_subset`. Those for the one-packet game are
+`Vegas.offered_onePacket_sequentialEquilibrium_preserved`,
 `Vegas.Paper.intended_onePacket_preservation` and `Vegas.Paper.funded_onePacket_lift`.
 
-The game above the last step is the paper's one-packet game. The missing part of the tower
-is the step from the program to it, for equilibria that may include withholding.
+The game above the last step is the paper's one-packet game, so the steps meet. Their
+composition for equilibria that may include withholding is not stated yet.
 
 Seeing pending messages adds information and no new actions. On its own it changes
 nothing, because it matters only for a message that is lost later. So it is one step
@@ -219,7 +222,7 @@ there already covers it, and it also keeps decisions and beliefs.
 *Not covered:* guards that reject (item 5) and private inputs (item 6). The paper's theorem
 about equilibria in which everyone follows the rules has neither restriction.
 
-### 5. The one-packet game with withholding (next)
+### 5. The one-packet game with withholding (composition left)
 
 Item 4 ends at an abstract network, on which everyone or nobody sees a pending message.
 On the ledger each player sees pending messages in its own way, the scheduler may read
@@ -283,38 +286,39 @@ the comparison, as before. It follows points 1 to 4:
   ledger, for example, lets a player send a packet for an event that has expired. The rules tell
   it to keep silent. This is optimal, because whoever could send something has a fixed payoff.
 
-The one-packet game satisfies the new laws for programs in which everyone follows the rules
-(`Vegas.delivery_laws`), so the paper's theorem is an instance as before.
+**The ledger (done).** The one-packet game delivers both programs, the one in which players may
+omit actions and the one in which they may not (`Vegas.delivery_laws`). It is one instance with
+one proof. What the two programs do differently is in `Vegas.ProgramOutline`.
 
-**The ledger (next).** What is missing is the same instance for programs in which players may
-omit. There should be one instance for both games, the one in which players may omit and the one in
-which they may not, so that the paper's theorem and this one share their proof. The parts are:
+* If players may omit, every sequential equilibrium of the program is played on the ledger, with
+  the same results and payoffs (`Vegas.offered_onePacket_sequentialEquilibrium_preserved`). The
+  guards and the rule for who sees pending messages are arbitrary. The initial state has to be
+  known.
+* If they may not, this is the paper's theorem, for any law of the initial state.
 
-* *where a history of the ledger stands*. Done: a state of a program determines its history
-  (`Vegas.SourceProgram.Setup.state_injective`), so the program history that the ledger has played
-  is read from its state (`Vegas.intendedHistory?`), and no completed events are replayed;
-* *what the contract shows after a completion*. Done: it is a function of what the public observes
-  of the program point reached, the accepted handles and the clock
-  (`Vegas.EventGraphRuntime.State.publicView_justOpened`). This does not count the completed
-  events and does not ask that nobody failed. The record of a delivery adds one hidden value to
-  what the network shows, the one that the open event discloses (`Vegas.DeliveryRecord`);
-* *the program that is delivered*. The definition is done: `Vegas.SourceProgram.Setup.offeredModel`
-  has a parameter that says whether players may omit an action. If they may, a player at each
-  decision either does what the program asks or omits it. If not, this is the game in which
-  everyone follows the rules. In both games a player can commit only to values that its guards
-  accept. A value that they reject, and a disclosure of it, are not moves of the program. On the
-  ledger a player can still send them, and then it has left the rules and ends with the payoff
-  after a failure. If the guards accept everything, the first game is the one of item 4;
-* *what matters of a history*: what everyone sees, and what the players that have not failed
-  know. Done: a game in record form in which players can leave has such an outline
-  (`Vegas.RecordForm.Exits.outline`), and leaving keeps the proportions that the law `mixes` asks
-  for (`Vegas.RecordForm.Exits.exists_share`). In the program a player leaves by omitting an
-  action (`Vegas.SourceProgram.Setup.exits`). This puts no condition on guards. The initial state
-  has to be known, as in item 4;
-* *expiry*: an event that expires completes with a failure, and then the rest of that player's
-  events do.
+The parts are:
 
-Then the abstract network can be deleted.
+* *The program that is delivered* (`Vegas.SourceProgram.Setup.offeredModel`). A player at each
+  decision does what the program asks or, if this is allowed, omits it. A player can commit only
+  to values that its guards accept. On the ledger it can still send other values. Then it has left
+  the rules and ends with the payoff after a failure.
+* *Where a history of the ledger stands* (`Vegas.place`). A state of a program determines its
+  history (`Vegas.SourceProgram.Setup.state_injective`), so this is read from the ledger's state.
+* *What the contract shows after a completion*
+  (`Vegas.EventGraphRuntime.State.Renewed.publicView`). The record of a delivery adds one
+  hidden value to what the network shows, the one that the open event discloses
+  (`Vegas.DeliveryRecord`).
+* *What matters of a history*: what everyone sees, and what the players that have not failed know
+  (`Vegas.RecordForm.Exits.outline`). Leaving keeps the proportions that the law `mixes` asks for
+  (`Vegas.RecordForm.Exits.exists_share`).
+* *Expiry.* An event that expires completes with a failure, and then the rest of that player's
+  events do. The program reaches the same state by the omission and the forced steps after it.
+* *Payoffs* (`Vegas.delivery_stakes`). A player that has failed, or that has left the rules and
+  still owes an event, gets the exit payoff whatever happens. If players may omit, nothing is
+  assumed about how this compares with the payoffs of the program.
+
+**What is left.** The abstract network of item 3 can now be deleted, with the parts of item 4 that
+serve only it. Odds–Evens has to move to the new theorem first.
 
 The checked step for forbidden packets starts from any equilibrium of the one-packet game, so
 it applies as it is. *Done when* the three steps compose for equilibria that include

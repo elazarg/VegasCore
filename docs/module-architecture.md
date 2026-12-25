@@ -374,7 +374,9 @@ and every legal history in the source fiber is replayed there.
 
 The one-packet game [delivers the program](../Vegas/Game/OnePacket/Delivery/Laws.lean),
 and a failure costs its player
-[what the general theorem asks](../Vegas/Game/OnePacket/Delivery/Payoffs.lean). The
+[what the general theorem asks](../Vegas/Game/OnePacket/Delivery/Payoffs.lean). This covers
+two programs, the one in which players may omit actions and the one in which they may not. An
+[outline](../Vegas/Game/ProgramOutline.lean) says what matters of a history in each. The
 [one-packet equilibrium](../Vegas/Game/OnePacket/Delivery/Preservation.lean) is an
 instance of the theorem about delivered games, and the
 [fidelity proof](../Vegas/Game/OnePacket/Delivery/Fidelity.lean) reads the contract off

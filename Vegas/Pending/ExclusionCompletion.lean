@@ -139,7 +139,7 @@ theorem completeAutomatic_step (state : State graph) (event : graph.EventId)
       (state.completeAutomatic event eligible).config ∈
         (state.config.step event eligible.1 action).support := by
   obtain ⟨owner, acting, _⟩ := eligible.owned
-  exact state.completeFailure_step event eligible.1 acting
+  exact ⟨_, state.completeFailure_step event eligible.1 acting⟩
 
 theorem completeAutomatic_progress (state : State graph) (event : graph.EventId)
     (eligible : state.AutomaticReady event) :

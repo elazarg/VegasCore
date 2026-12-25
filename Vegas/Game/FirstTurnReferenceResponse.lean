@@ -307,8 +307,10 @@ theorem firstTurnOnePacket_eq_honestChoice_of_consistent_recall
     simp [ReactiveApplication.observe, info, app]
   have decodedHere := (decodedPoint_eq_of_isPrefix ordered).trans decoded
   by_cases pending : pendingEvent setup timeouts leaks who info = none
-  · let _ := onePacket_choice_subsingleton_of_no_pending trace point decodedHere intendedPoint
-      pending
+  · let _ := onePacket_choice_subsingleton_of_no_pending trace
+      (by
+        rw [defaulted_eq_empty_of_decodedIntended decodedHere intendedPoint]
+        exact Finset.notMem_empty who) pending
     rw [observed]
     let choice := silenceChoice setup timeouts leaks bounds initial horizon scheduler who info
     exact (eq_pure_of_subsingleton _ choice).trans (eq_pure_of_subsingleton _ choice).symm
@@ -318,11 +320,8 @@ theorem firstTurnOnePacket_eq_honestChoice_of_consistent_recall
   have atTurn := (pendingEvent_spec hasPending).1
   have never : ∀ entry ∈ current.logs who, ¬ ActivatedAt setup timeouts leaks who event entry :=
     (turnIndex_eq_zero_iff.mp (first.turnIndex_eq_zero hasPending)).2
-  have clear := defaulted_eq_empty_of_decodedIntended decodedHere intendedPoint
-  have fits := firstActivation_inclusionFits_of_counted_opportunity setup timeouts leaks bounds
-    horizon scheduler delay bound
-    (fun state trace _ => opportunity state ((menu).toRawTrace initial horizon scheduler trace))
-    timely trace rfl clear event atTurn never
+  have fits := firstActivation_inclusionFits setup timeouts leaks bounds horizon scheduler delay
+    bound opportunity timely trace rfl event atTurn never
   rw [observed]
   exact firstTurnOnePacketProfile_eq_honestChoice_at_first intended covered coversInputs capacity
     bound turns current trace event rank ordered point decoded intendedPoint first hasPending fits
@@ -355,8 +354,10 @@ theorem OnePacketAssessmentFidelity.honestChoice_eq_of_intended
     rw [onePacket_infoOf, state]
     simp [ReactiveApplication.observe, info, app]
   by_cases pending : pendingEvent setup timeouts leaks who info = none
-  · let _ := onePacket_choice_subsingleton_of_no_pending trace point decodedHere intendedPoint
-      pending
+  · let _ := onePacket_choice_subsingleton_of_no_pending trace
+      (by
+        rw [defaulted_eq_empty_of_decodedIntended decodedHere intendedPoint]
+        exact Finset.notMem_empty who) pending
     rw [observed]
     let choice := silenceChoice setup timeouts leaks bounds initial horizon scheduler who info
     exact (eq_pure_of_subsingleton _ choice).trans (eq_pure_of_subsingleton _ choice).symm

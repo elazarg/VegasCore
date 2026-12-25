@@ -297,8 +297,7 @@ theorem completeFailure_completionStep (native : State graph) (event : graph.Eve
     (ready : native.config.cut.Ready event) {owner : Player}
     (acting : graph.actor? event = some owner) :
     CompletionStep native (native.completeFailure event ready) := by
-  obtain ⟨action, member⟩ := native.completeFailure_step event ready acting
-  refine Or.inr ⟨event, ready, action, member,
+  refine Or.inr ⟨event, ready, _, native.completeFailure_step event ready acting,
     native.completeFailure_activated event ready acting, ?_⟩
   intro field changed
   exact (changed (congrFun (native.completeFailure_tables event ready).1 field)).elim

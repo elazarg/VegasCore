@@ -319,8 +319,8 @@ structure Laws [T.FiniteMovers] [E.FiniteMovers] : Prop where
   mixes : ∀ {program : (i : ι) → M.BehavioralPolicy i},
     (∀ i (site : M.InformationSite i), FullSupport (program i site.1)) →
       ∀ {x d p}, D.Possible x d p → (∀ x, D.Fits x d → ∃ h y, D.place h = some (y, d) ∧
-        D.spot y = D.spot x) → (∀ next, p ≠ .stays next) → ∀ rest ≤ 1, ∀ d', ∃ share,
-        ∀ y, D.Fits y d' → ∑' x, {x | D.Fits x d}.indicator (fun x =>
+        D.spot y = D.spot x) → (∀ next, p ≠ .stays next) → ∀ rest ≤ 1, (D.waited d = [] →
+        rest = 1) → ∀ d', ∃ share, ∀ y, D.Fits y d' → ∑' x, {x | D.Fits x d}.indicator (fun x =>
           M.historyReachWeight program x * D.flow program rest d x (D.spot y, d') p) x =
             D.reach program (D.spot y) * share
 

@@ -20,8 +20,8 @@ A native state decodes to a program point, read off its completed prefix
 
 The *replay* of a native state is the history of the intended game that ends in the decoded point
 (`Vegas.intendedHistory?`). A state of a program determines its history, so there is at most one.
-There is none outside intended play. The player who acts knows the projected view there
-(`Vegas.intendedHistory?_infoOf`).
+There is none outside intended play. A player who is activated knows its view of the decoded point
+(`Vegas.projectView_of_infoOf`).
 -/
 
 noncomputable section
@@ -210,22 +210,18 @@ theorem intendedHistory?_eq_some {state : (application setup timeouts leaks).Pro
 variable [Fintype Player] {bounds : MessageBounds setup.informationGraph} {horizon : Nat}
   {scheduler : (application setup timeouts leaks).Scheduler}
 
-/-- **The replay lies at the projected intended site.** At a native history of
-a decision site of `who` with recall `past` and view `view`, an existing
-intended replay is a history of the intended information state of the
-projected view. -/
-theorem intendedHistory?_infoOf {who : Player} {past : List (application setup timeouts
+/-- **The projected view of a player who is activated** is its view of the point that the contract
+has reached. -/
+theorem projectView_of_infoOf {who : Player} {past : List (application setup timeouts
   leaks).PlayerEntry}
     {view : (application setup timeouts leaks).PlayerView}
     (native : ((bounds.onePacketMenu timeouts leaks).protocol (initialDistribution setup) horizon
       scheduler).History)
     (seen : ((bounds.onePacketMenu timeouts leaks).information (initialDistribution setup) horizon
       scheduler).infoOf who native.trace =
-      some (past, view))
-    {history : setup.intendedProtocol.History}
-    (replayed : intendedHistory? setup timeouts leaks native.state = some history) :
-    setup.intendedModel.infoOf who history.trace =
-      projectView setup timeouts leaks who (some (past, view)) := by
+      some (past, view)) :
+    projectView setup timeouts leaks who (some (past, view)) =
+      setup.protocolObserve who (nativeDecodedState setup timeouts leaks native.state) := by
   obtain ⟨state, trace⟩ := native
   have observed : ((bounds.onePacketMenu timeouts leaks).information
     (initialDistribution setup) horizon
@@ -242,8 +238,7 @@ theorem intendedHistory?_infoOf {who : Player} {past : List (application setup t
         obtain ⟨rank, ⟨residual⟩⟩ := protocol_sourceResidual (timeouts := timeouts) (failureProfile
           setup.program)
           (bounds.onePacketMenu timeouts leaks) horizon scheduler trace control rfl
-        rw [setup.offered_info, intendedHistory?_eq_some.mp replayed]
-        change setup.protocolObserve who (decodedPoint setup _) = _
+        change _ = setup.protocolObserve who (decodedPoint setup _)
         rw [decodedPoint_eq residual, projectView_observe setup timeouts leaks who
           control.execution rank
           residual.checkpoint.ordered _ residual.decode]

@@ -113,13 +113,14 @@ end ServiceRecord
 variable [Fintype Player] {bounds : MessageBounds setup.informationGraph} {horizon : Nat}
   {scheduler : (application setup timeouts leaks).Scheduler}
   {h : (onePacketProtocol setup timeouts leaks bounds horizon scheduler).History}
-  {control : (application setup timeouts leaks).Control} {x : setup.intendedProtocol.History}
+  {control : (application setup timeouts leaks).Control} {omits : Bool}
+  {x : (setup.offeredProtocol omits).History}
   {point : ProtocolState setup.program}
 
 /-- **Once the open event is completed, everything is new**: nothing has been sent for the next
 event, and nobody has had an opportunity to act at it. -/
 theorem Replayed.completed_new
-    (stands : Replayed setup timeouts leaks bounds horizon scheduler h control x point)
+    (stands : Replayed h control x point)
     {r : ServiceRecord setup timeouts leaks}
     (inputs : r.outside.network.inputs = control.execution.network.inputs)
     (turns : r.turns = (serviceRecord setup timeouts leaks control).turns)

@@ -10,12 +10,19 @@ public import Vegas.Game.OnePacket.Delivery.Payoffs
 
 /-! # Sequential equilibria of a program are played with one packet
 
-Every sequential equilibrium of the intended game is played by one of the one-packet game
-(`Vegas.intended_onePacket_sequentialEquilibrium_preserved`), with the same decisions,
-beliefs, results and payoffs. The one-packet game delivers the program
-(`Vegas.delivery_laws`) for its stakes (`Vegas.delivery_stakes`), and delivery preserves
-sequential equilibria
-(`GameTheory.Protocol.InformationModel.Delivery.Laws.exists_sequentialEquilibrium`).
+The one-packet game delivers a program (`Vegas.delivery_laws`) for its stakes
+(`Vegas.delivery_stakes`), and delivery preserves sequential equilibria
+(`GameTheory.Protocol.InformationModel.Delivery.Laws.exists_sequentialEquilibrium`). So every
+sequential equilibrium of a program is played by one of the one-packet game, with the same results
+and payoffs. This holds for both kinds of program.
+
+* If players may omit actions, then a player that omits one leaves with its exit payoff
+  (`Vegas.offered_onePacket_sequentialEquilibrium_preserved`). An equilibrium in which players
+  withhold is kept too. The initial state has to be known.
+* If players may not omit actions, then the initial state may be drawn from any distribution, but
+  the program has to pay at least the exit payoff
+  (`Vegas.intended_onePacket_sequentialEquilibrium_preserved`). The decisions and beliefs are those
+  of the program.
 -/
 
 noncomputable section
@@ -26,13 +33,12 @@ open SourceProgram GameTheory GameTheory.Protocol GameTheory.Protocol.ExecutionP
   GameTheory.Protocol.InformationModel GameTheory.Math.Probability Interaction EventGraphRuntime
 
 variable {Player : Type} [DecidableEq Player] [Fintype Player] {L : IExpr} [IExpr.ResultTypes L]
-  {setup : Setup (Player := Player) (L := L)}
+  {setup : Setup (Player := Player) (L := L)} {omits : Bool} {O : ProgramOutline setup omits}
   {timeouts : EventTimeouts setup.informationGraph}
   {leaks : MessageNetwork.ObservationRule Player (WitnessedPacket setup.informationGraph)}
   {bounds : MessageBounds setup.informationGraph} {horizon : Nat}
   {scheduler : (application setup timeouts leaks).Scheduler}
   [(application setup timeouts leaks).FiniteNature (initialDistribution setup) scheduler]
-  [Finite setup.intendedProtocol.History]
   {Parameter : Type} (parameter : State L setup.context → Parameter)
   (utility : Parameter × PublicOutcome setup.program → Player → ℝ) (excludedPayoff : Player → ℝ)
 
@@ -40,10 +46,91 @@ local notation "Initial" => initialDistribution setup
 local notation "Menu" => bounds.onePacketMenu timeouts leaks
 local notation "N" => onePacketModel setup timeouts leaks bounds (initialDistribution setup) horizon
   scheduler
-local notation "D" => delivery setup timeouts leaks bounds horizon scheduler
+
+/-- If the ledger delivers the program, then every sequential equilibrium of the program is played
+on it. The strategies of the program are followed, and the results and payoffs are the same. -/
+theorem delivery_sequentialEquilibrium [Finite (setup.offeredProtocol omits).History]
+    (laws : (delivery O timeouts leaks bounds horizon scheduler).Laws)
+    (completes : CompletesPlay timeouts leaks Initial horizon scheduler)
+    (below : omits = false → ∀ (final : (setup.offeredProtocol omits).History),
+      (setup.offeredProtocol omits).terminal final.state → ∀ who,
+        excludedPayoff who ≤ programPayoff parameter utility excludedPayoff who final)
+    {assessment : (setup.offeredModel omits).BehavioralAssessment}
+    (equilibrium : assessment.IsSequentialEquilibrium
+      (setup.offeredModel_decisionRecall omits).decisionInformationAntichain
+      (setup.offered_bounded omits).wellFoundedHistories
+      (programPayoff parameter utility excludedPayoff)) :
+    ∃ (native : (N).BehavioralAssessment) (lottery : _) (hidden : _),
+      Delivery.Follows _ laws assessment native lottery hidden ∧
+      native.IsSequentialEquilibriumFor
+        ((Menu).decisionInformationAntichain Initial horizon scheduler)
+        (fun who site => native.truncatedContinuationContext site
+          (fun final => exclusionBase setup timeouts parameter utility excludedPayoff leaks
+            final.state who) (2 * horizon + 1)) ∧
+      ((N).runBehavioral native.strategy (2 * horizon + 1)).map
+        (readoutExclusion setup timeouts leaks bounds Initial horizon scheduler parameter utility
+          excludedPayoff) =
+        ((setup.offeredModel omits).runBehavioral assessment.strategy
+          (instructionCount setup.program + 1)).map fun final =>
+            (setup.protocolReadout final.state,
+              fun who => programPayoff parameter utility excludedPayoff who final) := by
+  classical
+  have : Finite ((Menu).protocol Initial horizon scheduler).History :=
+    (Menu).finite_history Initial horizon scheduler
+  have bounded := (Menu).bounded Initial horizon scheduler
+  obtain ⟨native, lottery, hidden, follows, optimal⟩ := laws.exists_sequentialEquilibrium
+    (delivery_stakes parameter utility excludedPayoff completes below)
+    (setup.offeredModel_decisionRecall omits) ((Menu).decisionRecall Initial horizon scheduler)
+    (setup.offered_bounded omits).wellFoundedHistories bounded.wellFoundedHistories equilibrium
+  refine ⟨native, lottery, hidden, follows,
+    (BehavioralAssessment.isSequentialEquilibrium_iff_truncated_of_bounded _ native _
+      bounded.wellFoundedHistories bounded _).mp optimal, ?_⟩
+  rw [← (N).runBehavioralTerminalFrom_initHistory bounded.wellFoundedHistories _ bounded,
+    ← (setup.offeredModel omits).runBehavioralTerminalFrom_initHistory
+      (setup.offered_bounded omits).wellFoundedHistories _ (setup.offered_bounded omits)]
+  exact laws.terminal_map _ _ follows.plays follows.prompt delivery_start rfl
+    fun placed over => Prod.ext (delivery_readout completes placed over)
+      (funext fun who => delivery_pays parameter utility excludedPayoff completes placed over)
+
+/-- **Sequential equilibria of a program in which players may omit actions are played with one
+packet per event.** A player that omits an action leaves with its exit payoff, in the program and on
+the ledger. -/
+theorem offered_onePacket_sequentialEquilibrium_preserved
+    [Finite (setup.offeredProtocol true).History] {initial : State L setup.context}
+    (certain : setup.initialDistribution = PMF.pure initial)
+    (finite : setup.program.FiniteBindingTypes) (wellFormed : setup.WellFormed)
+    {delay bound : setup.informationGraph.EventId → Nat}
+    (opportunity : Opportunity timeouts leaks Initial horizon scheduler delay)
+    (inclusion : ProtectedInclusion timeouts leaks Initial horizon scheduler bound)
+    (completes : CompletesPlay timeouts leaks Initial horizon scheduler)
+    (timely : AsyncTimely timeouts delay bound) (covers : bounds.CoversOutputValues)
+    (capacity : ∀ who, bindingEventCount setup.informationGraph who < bounds.candidateCount)
+    {assessment : (setup.offeredModel true).BehavioralAssessment}
+    (equilibrium : assessment.IsSequentialEquilibrium
+      (setup.offeredModel_decisionRecall true).decisionInformationAntichain
+      (setup.offered_bounded true).wellFoundedHistories
+      (programPayoff parameter utility excludedPayoff)) :
+    ∃ native : (N).BehavioralAssessment,
+      native.IsSequentialEquilibriumFor
+        ((Menu).decisionInformationAntichain Initial horizon scheduler)
+        (fun who site => native.truncatedContinuationContext site
+          (fun final => exclusionBase setup timeouts parameter utility excludedPayoff leaks
+            final.state who) (2 * horizon + 1)) ∧
+      ((N).runBehavioral native.strategy (2 * horizon + 1)).map
+        (readoutExclusion setup timeouts leaks bounds Initial horizon scheduler parameter utility
+          excludedPayoff) =
+        ((setup.offeredModel true).runBehavioral assessment.strategy
+          (instructionCount setup.program + 1)).map fun final =>
+            (setup.protocolReadout final.state,
+              fun who => programPayoff parameter utility excludedPayoff who final) := by
+  obtain ⟨native, _, _, _, optimal, same⟩ := delivery_sequentialEquilibrium parameter utility
+    excludedPayoff (delivery_laws (O := .exits certain finite wellFormed) covers capacity
+      opportunity inclusion completes timely) completes nofun equilibrium
+  exact ⟨native, optimal, same⟩
 
 /-- **Sequential equilibria of a program are played with one packet per event.** -/
-theorem intended_onePacket_sequentialEquilibrium_preserved (wellFormed : setup.WellFormed)
+theorem intended_onePacket_sequentialEquilibrium_preserved [Finite setup.intendedProtocol.History]
+    (wellFormed : setup.WellFormed)
     {delay bound : setup.informationGraph.EventId → Nat}
     (opportunity : Opportunity timeouts leaks Initial horizon scheduler delay)
     (inclusion : ProtectedInclusion timeouts leaks Initial horizon scheduler bound)
@@ -73,36 +160,32 @@ theorem intended_onePacket_sequentialEquilibrium_preserved (wellFormed : setup.W
           (instructionCount setup.program + 1)).map
           (intendedReadoutExclusion setup parameter utility excludedPayoff) := by
   classical
-  have laws := delivery_laws (horizon := horizon) (scheduler := scheduler) wellFormed covers
-    capacity opportunity inclusion completes timely
+  have laws := delivery_laws (O := .whole wellFormed) covers capacity opportunity inclusion
+    completes timely
+  have pays : programPayoff parameter utility excludedPayoff =
+      fun who (final : setup.intendedProtocol.History) => (setup.protocolReadout final.state).elim 0
+        fun terminal => utility (setup.parameterOutcome parameter terminal) who :=
+    funext fun who => funext fun final =>
+      setup.intended_exclusionReadoutUtility wellFormed parameter utility excludedPayoff final who
+  obtain ⟨native, _, _, follows, optimal, same⟩ := delivery_sequentialEquilibrium parameter utility
+    excludedPayoff laws completes (fun _ final over who => by
+      obtain ⟨terminal, read⟩ := setup.exists_protocolReadout_of_terminal
+        (CommitmentInterface.values setup.program) over
+      exact (below final terminal read who).trans_eq ((congrFun (congrFun pays who) final).trans
+        (congrArg (fun readout => readout.elim 0 fun terminal =>
+          utility (setup.parameterOutcome parameter terminal) who) read)).symm)
+    (by rw [pays]; exact equilibrium)
+  obtain ⟨_, regular, -⟩ := equilibrium.2
+  refine ⟨native, delivery_fidelity completes laws follows fun who site => (regular 0).1 who site,
+    optimal, fun final member control current => ?_, same⟩
   have : Finite ((Menu).protocol Initial horizon scheduler).History :=
     (Menu).finite_history Initial horizon scheduler
   have bounded := (Menu).bounded Initial horizon scheduler
-  obtain ⟨native, lottery, hidden, follows, optimal⟩ := laws.exists_sequentialEquilibrium
-    (delivery_stakes parameter utility excludedPayoff wellFormed covers capacity completes below)
-    (setup.offeredModel_decisionRecall false) ((Menu).decisionRecall Initial horizon scheduler)
-    setup.intended_bounded.wellFoundedHistories bounded.wellFoundedHistories
-    equilibrium
-  obtain ⟨_, regular, -⟩ := equilibrium.2
-  refine ⟨native, delivery_fidelity wellFormed completes laws follows fun who site =>
-      (regular 0).1 who site,
-    (BehavioralAssessment.isSequentialEquilibrium_iff_truncated_of_bounded _ native _
-      bounded.wellFoundedHistories bounded _).mp optimal, ?_, ?_⟩
-  · intro final member control current
-    rw [← (N).runBehavioralTerminalFrom_initHistory bounded.wellFoundedHistories _ bounded]
-      at member
-    obtain ⟨y, r, placed⟩ := laws.terminal_placed _ follows.plays follows.prompt delivery_start
-      rfl member
-    obtain ⟨_, _, _, stands⟩ := place_eq_some wellFormed current placed
-    exact stands.clear
-  · rw [← (N).runBehavioralTerminalFrom_initHistory bounded.wellFoundedHistories _ bounded,
-      ← setup.intendedModel.runBehavioralTerminalFrom_initHistory
-        setup.intended_bounded.wellFoundedHistories _ setup.intended_bounded]
-    refine laws.terminal_map _ _ follows.plays follows.prompt delivery_start rfl
-      fun placed over => Prod.ext (delivery_readout wellFormed completes placed over)
-        (funext fun who => ?_)
-    exact (delivery_pays parameter utility excludedPayoff wellFormed completes placed over).trans
-      (setup.intended_exclusionReadoutUtility wellFormed parameter utility excludedPayoff _
-        who).symm
+  rw [← (N).runBehavioralTerminalFrom_initHistory bounded.wellFoundedHistories _ bounded]
+    at member
+  obtain ⟨y, r, placed⟩ := laws.terminal_placed _ follows.plays follows.prompt delivery_start
+    rfl member
+  obtain ⟨_, _, _, stands⟩ := place_eq_some current placed
+  exact stands.clear (O := .whole wellFormed) rfl
 
 end Vegas

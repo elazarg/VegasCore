@@ -71,14 +71,14 @@ theorem ownHistory_step (who : Player) {before after : setup.ProtocolState}
 
 theorem shown_back {before before' after after' : setup.ProtocolState}
     {joint joint' : Player → Option (OwnAction Player L)}
-    (legal : (setup.executionProtocol admission).Legal before joint)
-    (legal' : (setup.executionProtocol admission).Legal before' joint')
+    (running : ¬ before.elim False (ProtocolState.terminal setup.program))
+    (running' : ¬ before'.elim False (ProtocolState.terminal setup.program))
     (reached : after ∈ (setup.protocolStep before joint).support)
     (reached' : after' ∈ (setup.protocolStep before' joint').support)
     (same : setup.shown after = setup.shown after') : setup.shown before = setup.shown before' := by
-  have level := (setup.protocol_remaining_step before after joint legal.1 reached).symm.trans
+  have level := (setup.protocol_remaining_step before after joint running reached).symm.trans
     ((congrArg (· + 1) (remaining_shown same)).trans
-      (setup.protocol_remaining_step before' after' joint' legal'.1 reached'))
+      (setup.protocol_remaining_step before' after' joint' running' reached'))
   cases before <;> cases before'
   · rfl
   · exact absurd level (Nat.lt_succ_of_le (ProtocolState.remaining_le _ _)).ne'
@@ -86,7 +86,7 @@ theorem shown_back {before before' after after' : setup.ProtocolState}
   · obtain ⟨_, possible, rfl⟩ := (PMF.mem_support_map_iff _ _ _).mp reached
     obtain ⟨_, possible', rfl⟩ := (PMF.mem_support_map_iff _ _ _).mp reached'
     exact congrArg some
-      (ProtocolState.back level legal.1 possible possible' (Option.some.inj same))
+      (ProtocolState.back level running possible possible' (Option.some.inj same))
 
 theorem active_shown {first second : setup.ProtocolState} {who : Player}
     (same : setup.shown first = setup.shown second)
@@ -157,7 +157,7 @@ theorem alike_of_parts {initial : State L setup.context}
         cases same
   | _, _, .extend (source := source) prior joint legal reached,
       .extend (source := source') prior' joint' legal' reached', same, histories => by
-      have before := shown_back legal legal' reached reached' same
+      have before := shown_back legal.1 legal'.1 reached reached' same
       obtain ⟨earlier, action⟩ :=
         ownHistory_back who legal legal' reached reached' before histories
       have alike := alike_of_parts certain who prior prior' before earlier

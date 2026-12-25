@@ -10,14 +10,15 @@ public import Vegas.Game.OnePacket.Delivery.Record
 /-! # How a delivery moves
 
 One step of the one-packet game is a passage of the delivery record
-(`GameTheory.Protocol.InformationModel.Passage`): the program stays where it is, moves
-by one step, or the delivery fails.
+(`GameTheory.Protocol.InformationModel.Passage`): the program stays where it is or moves
+by one step, or the delivery fails or is dropped.
 
 * A scheduler round (`Vegas.ServiceRecord.passage`) moves the program only if it
   executes a sample. Including the packet for the open event completes the event, but
   the program has already moved, when the packet was sent. When an event completes, the
   record takes from the program what the public observes then and what is opened next
-  (`Vegas.reaching`). The delivery fails if an event expires.
+  (`Vegas.reaching`). If an event expires, then the program goes on as if the player had omitted
+  its action, if the program offers that. Otherwise the delivery fails.
 * A player at its turn keeps silent (`Vegas.DeliveryRecord.kept`) or sends its choice
   (`Vegas.DeliveryRecord.sent`). Sending moves the program.
 
@@ -32,19 +33,19 @@ open SourceProgram GameTheory GameTheory.Math.Probability GameTheory.Protocol.In
   Interaction EventGraphRuntime
 
 variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
-  {setup : Setup (Player := Player) (L := L)}
+  {setup : Setup (Player := Player) (L := L)} {omits : Bool} (O : ProgramOutline setup omits)
   {timeouts : EventTimeouts setup.informationGraph}
   {leaks : MessageNetwork.ObservationRule Player (WitnessedPacket setup.informationGraph)}
 
 /-- The program stays, and the service record becomes `r`. -/
 def stayAt (r : ServiceRecord setup timeouts leaks) (toOpen : Option (Raw L)) :
-    Passage setup.intendedProtocol (DeliveryRecord setup timeouts leaks) :=
+    Passage (setup.offeredProtocol omits) (DeliveryRecord setup timeouts leaks) :=
   .stays fun _ => ⟨some r, toOpen⟩
 
 /-- The record when the contract reaches the program. The service record depends on what the
 public observes then. -/
 def reaching (r : setup.informationGraph.PublicObservation → ServiceRecord setup timeouts leaks)
-    (x : setup.intendedProtocol.History) : DeliveryRecord setup timeouts leaks where
+    (x : (setup.offeredProtocol omits).History) : DeliveryRecord setup timeouts leaks where
   service := (shown setup x.state).map fun shown => r shown.observation
   toOpen := (shown setup x.state).bind Shown.toOpen
 
@@ -74,7 +75,7 @@ open Classical in
 /-- What including a packet does. A packet that names an open event in time completes the
 event. The program has already moved. -/
 def including (toOpen : Option (Raw L)) (id : MessageId Player) :
-    Passage setup.intendedProtocol (DeliveryRecord setup timeouts leaks) :=
+    Passage (setup.offeredProtocol omits) (DeliveryRecord setup timeouts leaks) :=
   match r.network.lookup id with
   | none => stayAt (r.round (.include id) r.outside r.leaked) toOpen
   | some message =>
@@ -88,9 +89,19 @@ def including (toOpen : Option (Raw L)) (id : MessageId Player) :
           r.contract, r.outside.receipts ++ [(id, false)]⟩ r.leaked) toOpen
 
 open Classical in
+/-- What it does if the open event expires. The program goes on as if the player had omitted its
+action, if it offers that. -/
+def expiring (event : setup.informationGraph.EventId) :
+    Passage (setup.offeredProtocol omits) (DeliveryRecord setup timeouts leaks) :=
+  if omits then .drops (fun x => O.left (if r.Sent then O.before x else x))
+    (reaching (r.completing (.application (.expire event)) r.outside.network r.contract.accepted
+      r.outside.receipts))
+  else .fails
+
+open Classical in
 /-- **The passage of a scheduler round.** -/
 def passage (toOpen : Option (Raw L)) : (application setup timeouts leaks).Command →
-      PMF (Passage setup.intendedProtocol (DeliveryRecord setup timeouts leaks))
+      PMF (Passage (setup.offeredProtocol omits) (DeliveryRecord setup timeouts leaks))
   | .activate who =>
       (leaks who ((application setup timeouts leaks).observationContext r.rounds r.outside)).map
         fun selected => stayAt
@@ -103,7 +114,7 @@ def passage (toOpen : Option (Raw L)) : (application setup timeouts leaks).Comma
         r.leaked) toOpen)
   | .application (.expire event) =>
       PMF.pure (if r.contract.EventReady event ∧ r.contract.Due timeouts event ∧
-          (setup.informationGraph.actor? event).isSome then .fails
+          (setup.informationGraph.actor? event).isSome then r.expiring O event
         else stayAt (r.round (.application (.expire event)) r.outside r.leaked) toOpen)
   | .application (.executeSample event) =>
       PMF.pure (if r.contract.EventReady event ∧ setup.informationGraph.actor? event = none then
@@ -139,13 +150,13 @@ variable (horizon : Nat) (scheduler : (application setup timeouts leaks).Schedul
 /-- **The passage of an automatic step.** An activation of a player who has nothing to
 send is automatic too. -/
 def passage (d : DeliveryRecord setup timeouts leaks) :
-    PMF (Passage setup.intendedProtocol (DeliveryRecord setup timeouts leaks)) :=
+    PMF (Passage (setup.offeredProtocol omits) (DeliveryRecord setup timeouts leaks)) :=
   match d.service with
   | none => PMF.pure (.moves (reaching (ServiceRecord.start horizon)))
   | some r =>
       match r.actor with
       | some who => PMF.pure (stayAt (r.respond who none) d.toOpen)
-      | none => (scheduler r.rounds r.outside).bind (r.passage d.toOpen)
+      | none => (scheduler r.rounds r.outside).bind (r.passage O d.toOpen)
 
 /-- What the player who is being activated knows. -/
 def key (d : DeliveryRecord setup timeouts leaks) : Option (TurnKey setup timeouts leaks) :=

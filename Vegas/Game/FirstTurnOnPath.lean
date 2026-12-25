@@ -86,8 +86,8 @@ theorem OnePacketAssessmentFidelity.firstTurn_run
     cases e : setup.informationGraph.outputLayout event <;>
       first | trivial | simpa only [e] using values
   have := spec.finiteNature
-  have laws := delivery_laws (horizon := horizon) (scheduler := scheduler) spec.wellFormed
-    spec.outputValues spec.capacity spec.opportunity spec.inclusion spec.completes spec.timely
+  have laws := delivery_laws (O := .whole spec.wellFormed) spec.outputValues spec.capacity
+    spec.opportunity spec.inclusion spec.completes spec.timely
   suffices shared : ∀ (n : Nat) (h : (protocol).History),
       h ∈ ((model).runBehavioral honest n).support → ¬ (protocol).terminal h.state →
       ∀ who, (protocol).active h.state who →
@@ -108,7 +108,7 @@ theorem OnePacketAssessmentFidelity.firstTurn_run
   rw [state] at active
   change actor = some who at active
   subst actor
-  obtain ⟨intendedAt, notLate⟩ := honest_run_intended spec.wellFormed laws intended seen
+  obtain ⟨intendedAt, notLate⟩ := honest_run_intended laws intended seen
   obtain ⟨point, decoded, main⟩ := intendedAt _ state
   have timely := notLate who
   refine ⟨fidelity.honestChoice_eq_of_intended spec.wellFormed h running who state point

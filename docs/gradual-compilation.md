@@ -191,6 +191,24 @@ zero, so in the paper's terms it is a disqualification utility and not a deducti
 player's winnings. Nobody ever receives less than zero. So both steps hold, for every network
 (`Vegas.Examples.OddsEvens.intended_results_kept`).
 
+### The ledger itself
+
+An abstract network is not the ledger. On the ledger each player sees pending messages in its
+own way, the scheduler may read them, and a commitment uses one of several slots. There the step
+is proved directly.
+
+**Theorem** (`Vegas.offered_onePacket_sequentialEquilibrium_preserved`). Take a program with a
+known initial state and finitely many values, in which players may omit actions and then get a
+fixed payoff. Every sequential equilibrium of it is played in the one-packet game on the ledger,
+with the same results and payoffs.
+
+The guards are arbitrary here, and so is the rule for who sees pending messages. It has the same
+proof as the theorem for programs in which everyone follows the rules
+(`Vegas.intended_onePacket_sequentialEquilibrium_preserved`): the one-packet game *delivers* the
+program (`Vegas.delivery_laws`). A lost message has the effect of an omission. Then the ledger
+completes the player's other events at once, and what the player still knows does not matter any
+more.
+
 ### How the two conditions matter
 
 In `Vegas.LateDrop.exists_result_lost` a failure pays the sender a fixed amount,
