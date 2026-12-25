@@ -111,7 +111,8 @@ theorem honestResponse_eq (assessment : setup.intendedModel.BehavioralAssessment
     rw [turn.canonicalSlot_eq selected]
     exact ite_self _
   change _ = (asIfHonestProfile setup timeouts leaks assessment who (some (Past, View))).map
-    (carrying setup timeouts leaks who Past View _)
+    (carrying setup timeouts leaks who Past View
+      (turnKey setup timeouts leaks who Past View none).canonicalSlot)
   rw [carrying_eq turn.own]
   cases node : nodeView setup.informationGraph event with
   | bind owner payload outputEq codeEq =>
@@ -135,8 +136,7 @@ theorem honestResponse_eq (assessment : setup.intendedModel.BehavioralAssessment
 theorem honestChoice_eq (assessment : setup.intendedModel.BehavioralAssessment) :
     honestChoice setup timeouts leaks bounds (initialDistribution setup) horizon scheduler
         assessment who (some (Past, View)) =
-      (D).carry assessment.strategy (fun _ => PMF.pure .send) who (some (Past, View)) := by
-  refine Eq.trans ?_ (PMF.pure_bind _ _).symm
+      (assessment.strategy who _).map ((D).play who (some (Past, View)) .send) := by
   change (honestResponse setup timeouts leaks assessment who Past View).map _ = _
   rw [turn.honestResponse_eq (bounds := bounds), asIfHonestProfile, PMF.map_comp, PMF.map_comp]
   rfl
@@ -236,12 +236,12 @@ theorem Stands.of_boundary (wellFormed : setup.WellFormed) {rank : Nat}
         decide (turn.1.1.ownTurn? player = some event)) found))
 
 /-- **An assessment that follows the program is faithful to it.** -/
-theorem delivery_fidelity [(application setup timeouts leaks).FiniteNature
-      (initialDistribution setup) scheduler]
+theorem delivery_fidelity [Finite setup.intendedProtocol.History]
+    [(application setup timeouts leaks).FiniteNature (initialDistribution setup) scheduler]
     (wellFormed : setup.WellFormed)
     (completes : CompletesPlay timeouts leaks (initialDistribution setup) horizon scheduler)
     (laws : (D).Laws) {intended : setup.intendedModel.BehavioralAssessment}
-    {native : (N).BehavioralAssessment} {lottery : (D).Key → PMF (D).Way}
+    {native : (N).BehavioralAssessment} {lottery : (D).Key → PMF (Option (D).Way)}
     {hidden : (D).Key → PMF (D).Record} (follows : (D).Follows laws intended native lottery hidden)
     {program : (who : Player) → setup.intendedModel.BehavioralPolicy who}
     (mixed : ∀ who (site : setup.intendedModel.InformationSite who),
@@ -270,10 +270,9 @@ theorem delivery_fidelity [(application setup timeouts leaks).FiniteNature
           (initialDistribution setup) horizon scheduler intended who info from
       claim _ here ⟨h, x, _, acting, info⟩
     rintro _ rfl own
-    rw [follows.plays who _ own]
-    exact (congrArg (PMF.bind · _) ((congrArg lottery turn.key_eq).trans
-      (follows.prompt _ .send (turn.prompt_of_first first)))).trans
-        (turn.honestChoice_eq intended).symm
+    rw [follows.plays who _ (.inl own), Delivery.carry_of_sure own rfl ((congrArg lottery
+      turn.key_eq).trans (follows.prompt _ .send (turn.prompt_of_first first)))]
+    exact (turn.honestChoice_eq intended).symm
   belief := by
     intro who source site projected forced event pending
     have own := own_of_projected wellFormed source site projected forced pending
@@ -281,23 +280,17 @@ theorem delivery_fidelity [(application setup timeouts leaks).FiniteNature
     have law := follows.belief who site own
     have replays : ∀ k ∈ (native.belief who site).support,
         intendedHistory? setup timeouts leaks bounds horizon scheduler k.1.trace =
-          ((D).place k.1).map Prod.fst := by
+          ((D).sketch ((D).place k.1)).map Prod.fst := by
       intro k member
-      have reached : (D).place k.1 ∈ ((D).placeBelief native site).support :=
-        (PMF.mem_support_map_iff _ _ _).mpr ⟨k, member, rfl⟩
-      rw [law, PMF.mem_support_bind_iff] at reached
-      obtain ⟨y, _, reached⟩ := reached
-      obtain ⟨r, _, same⟩ := (PMF.mem_support_map_iff _ _ _).mp reached
-      obtain ⟨h, x, d, acting, info⟩ := own
-      obtain ⟨_, _, _, turn, _⟩ := atTurn_of_turn wellFormed same.symm
-        (laws.aware acting same.symm (k.2.trans info.symm))
-      rw [turn.replay, ← same]
+      obtain ⟨x, d, acting⟩ := follows.acting_of_belief own member
+      obtain ⟨_, _, _, turn, _⟩ := atTurn_of_turn wellFormed acting.1 acting.2
+      rw [turn.replay, acting.1]
       rfl
     rw [map_congr_on_support _ replays]
     have law := congrArg (PMF.map (Option.map Prod.fst)) law
     rw [Delivery.placeBelief, PMF.map_comp, PMF.map_bind] at law
     refine law.trans ((congrArg _ (funext fun y => ?_)).trans
-      ((PMF.bind_pure_comp some (Delivery.programBelief intended _)).trans
+      ((PMF.bind_pure_comp some ((D).programBelief intended _)).trans
         (PMF.map_comp _ _ _)))
     rw [PMF.map_comp]
     exact PMF.map_const (hidden _) (some y)
@@ -326,7 +319,7 @@ theorem delivery_fidelity [(application setup timeouts leaks).FiniteNature
       (setup.not_terminal_of_active (CommitmentInterface.values setup.program) active) active
     have view := (laws.view_eq acting).trans sourceHistory.2
     obtain ⟨control, point, event, turn, rfl⟩ := atTurn_of_turn wellFormed acting.1 acting.2
-    refine ⟨⟨_, laws.isDecisionInfo' acting.own⟩, view.symm, ⟨h, rfl, ?_⟩, ?_⟩
+    refine ⟨⟨_, laws.isDecisionInfo' (.inl acting.own)⟩, view.symm, ⟨h, rfl, ?_⟩, ?_⟩
     · rw [turn.current]
       obtain ⟨rank, ordered, decoded⟩ := decodedPoint_isPrefix turn.decoded
       exact ⟨rank, point, ordered, decoded, forcedPoint_of_intended who turn.intended⟩
@@ -344,7 +337,8 @@ theorem delivery_fidelity [(application setup timeouts leaks).FiniteNature
         setup.intendedModel.infoOf who x.trace := sourceHistory.2.trans
       (realization.projected.trans ((congrArg (projectView setup timeouts leaks who)
         info.symm).trans (laws.view_eq acting)))
-    obtain ⟨h', placed⟩ := laws.exists_place mixed acting.1 (laws.knows acting acting rfl view)
+    obtain ⟨h', _, placed, rfl⟩ := laws.exists_place mixed acting.1
+      (laws.knows acting acting rfl view)
     have acting' : (D).Acting who h' sourceHistory.1 d := ⟨placed, acting.2⟩
     refine ⟨⟨h', (laws.tells acting acting' view rfl).trans info⟩, ?_⟩
     obtain ⟨_, _, _, turn, _⟩ := atTurn_of_turn wellFormed acting'.1 acting'.2

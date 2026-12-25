@@ -78,8 +78,6 @@ them. They state the positive half of the late-message comparison.
   [preservation](../Vegas/Game/RecordGame/Network/Preservation.lean) proves the theorem.
   [Mempool](../Vegas/Game/RecordGame/Network/Mempool.lean) is a network on which everyone
   sees pending messages.
-* [Mixture](../GameTheoryExtensions/Math/Probability/Mixture.lean) has the facts about
-  averages and mixtures that the limits need.
 
 The next modules apply the theorem to programs whose initial state is known and whose guards
 accept everything.

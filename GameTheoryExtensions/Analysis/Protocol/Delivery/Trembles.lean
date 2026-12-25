@@ -28,7 +28,7 @@ namespace GameTheory.Protocol.InformationModel.Delivery
 open ExecutionProtocol Math.Probability Filter
 open scoped ENNReal
 
-variable {ι : Type*} {T E : ExecutionProtocol ι} {M : InformationModel T}
+variable {ι : Type*} [DecidableEq ι] {T E : ExecutionProtocol ι} {M : InformationModel T}
   {N : InformationModel E} {D : Delivery M N}
 
 open Classical in
@@ -91,6 +91,17 @@ theorem bind_tremble {α : Type*} (weight : ℝ) (nonnegative : 0 ≤ weight) (s
       _ = _ := by rw [← PMF.bind_bind, bind_mix_pure]
   · rfl
 
+/-- A trembling law depends continuously on the law. -/
+theorem tremble_continuous {weight : ℝ} (nonnegative : 0 ≤ weight) (small : weight ≤ 1)
+    {i : ι} {info : N.InfoState i} {laws : ℕ → PMF (N.Choice i info)}
+    {law : PMF (N.Choice i info)} (converges : PMFConvergesPointwise laws law) :
+    PMFConvergesPointwise (fun n => D.tremble weight nonnegative small i info (laws n))
+      (D.tremble weight nonnegative small i info law) := by
+  unfold tremble
+  split_ifs with usable
+  · exact converges.mix_right nonnegative small _
+  · exact converges
+
 /-- Vanishing trembles do not matter in the limit. -/
 theorem tremble_converges {weight : ℕ → ℝ} (nonnegative : ∀ n, 0 ≤ weight n)
     (small : ∀ n, weight n ≤ 1) (vanishes : Tendsto weight atTop (nhds 0))
@@ -106,19 +117,20 @@ theorem tremble_converges {weight : ℕ → ℝ} (nonnegative : ∀ n, 0 ≤ wei
     simpa only [bind_mix_pure, PMF.bind_pure] using joined
   · exact converges
 
-variable [DecidableEq ι] [T.FiniteMovers] [E.FiniteMovers]
+variable [T.FiniteMovers] [E.FiniteMovers]
 
 /-- The profile follows the program and the lotteries up to trembles. -/
 def Trembles (D : Delivery M N) (weight : ℝ) (nonnegative : 0 ≤ weight) (small : weight ≤ 1)
     (profile : (i : ι) → N.BehavioralPolicy i) (program : (i : ι) → M.BehavioralPolicy i)
-    (lottery : D.Key → PMF D.Way) : Prop :=
-  ∀ i info, D.Own i info → profile i info =
+    (lottery : D.Key → PMF (Option D.Way)) : Prop :=
+  ∀ i info, D.Ruled i info → profile i info =
     D.tremble weight nonnegative small i info (D.carry program lottery i info)
 
-omit [DecidableEq ι] [E.FiniteMovers] in
+omit [T.FiniteMovers] [E.FiniteMovers] in
 /-- A sequence of laws that keeps a share of every step of the chain keeps a share of the
 chain. -/
-theorem le_of_chain_step {program : (i : ι) → M.BehavioralPolicy i} {lottery : D.Key → PMF D.Way}
+theorem le_of_chain_step {program : (i : ι) → M.BehavioralPolicy i}
+    {lottery : D.Key → PMF (Option D.Way)}
     {law : ℕ → PMF (Option (T.History × D.Record))} {factor : ℝ≥0∞}
     (start : law 0 = PMF.pure (D.place E.initHistory))
     (step : ∀ n place, factor * (law n).bind (D.chain program lottery) (some place) ≤
@@ -142,10 +154,11 @@ theorem le_of_chain_step {program : (i : ι) → M.BehavioralPolicy i} {lottery 
             rw [← PMF.bind_apply]
             exact step n place
 
-omit [DecidableEq ι] in
+omit [T.FiniteMovers] in
 /-- A lower bound on every step is a lower bound on play. -/
 theorem le_placeLaw_of_step {profile : (i : ι) → N.BehavioralPolicy i}
-    {program : (i : ι) → M.BehavioralPolicy i} {lottery : D.Key → PMF D.Way} {factor : ℝ≥0∞}
+    {program : (i : ι) → M.BehavioralPolicy i} {lottery : D.Key → PMF (Option D.Way)}
+    {factor : ℝ≥0∞}
     (step : ∀ h place, factor * D.chain program lottery (D.place h) (some place) ≤
       (N.runBehavioralFrom profile 1 h).map D.place (some place)) (n : ℕ)
     (place : T.History × D.Record) :
@@ -166,39 +179,10 @@ theorem le_placeLaw_of_step {profile : (i : ι) → N.BehavioralPolicy i}
           rw [← PMF.bind_apply, placeLaw, InformationModel.runBehavioral,
             InformationModel.runBehavioral, N.runBehavioralFrom_add, PMF.map_bind]
 
-omit [DecidableEq ι] [E.FiniteMovers] in
-/-- Lotteries that keep a share of others keep a share of their play. -/
-theorem chainLaw_le_of_lottery (program : (i : ι) → M.BehavioralPolicy i)
-    {lottery lottery' : D.Key → PMF D.Way} {factor : ℝ≥0∞} (small : factor ≤ 1)
-    (share : ∀ key way, factor * lottery key way ≤ lottery' key way) (n : ℕ)
-    (place : T.History × D.Record) :
-    factor ^ n * D.chainLaw program lottery n (some place) ≤
-      D.chainLaw program lottery' n (some place) := by
-  refine le_of_chain_step (law := D.chainLaw program lottery') rfl (fun n place => ?_) n place
-  rw [chainLaw_succ, PMF.bind_apply, PMF.bind_apply, ← ENNReal.tsum_mul_left]
-  refine tsum_le_tsum fun before => ?_
-  rw [mul_left_comm]
-  refine mul_le_mul_right ?_ _
-  rcases before with _ | ⟨x, d⟩
-  · exact mul_le_of_le_one_left' small
-  rw [chain, chain]
-  split_ifs with ended
-  · exact mul_le_of_le_one_left' small
-  cases turn : D.turn d with
-  | none =>
-      rw [moves_of_idle turn, moves_of_idle turn]
-      exact mul_le_of_le_one_left' small
-  | some i =>
-      rw [moves_of_turn turn, moves_of_turn turn, PMF.bind_map, PMF.bind_map, PMF.bind_apply,
-        PMF.bind_apply, ← ENNReal.tsum_mul_left]
-      refine tsum_le_tsum fun way => ?_
-      rw [← mul_assoc]
-      exact mul_le_mul_left (share _ way) _
-
-omit [DecidableEq ι] in
+omit [T.FiniteMovers] in
 /-- An upper bound on every step is an upper bound on play. -/
 theorem placeLaw_le_of_step {profile : (i : ι) → N.BehavioralPolicy i}
-    {program : (i : ι) → M.BehavioralPolicy i} {lottery : D.Key → PMF D.Way}
+    {program : (i : ι) → M.BehavioralPolicy i} {lottery : D.Key → PMF (Option D.Way)}
     (step : ∀ h place, (N.runBehavioralFrom profile 1 h).map D.place (some place) ≤
       D.chain program lottery (D.place h) (some place)) (n : ℕ)
     (place : T.History × D.Record) :
@@ -232,7 +216,7 @@ theorem placeLaw_le_of_step {profile : (i : ι) → N.BehavioralPolicy i}
 /-- One step of trembling play, seen at the regular places. -/
 theorem Laws.exists_step_factor (laws : D.Laws) {weight : ℝ} {nonnegative : 0 ≤ weight}
     {small : weight ≤ 1} {profile : (i : ι) → N.BehavioralPolicy i}
-    {program : (i : ι) → M.BehavioralPolicy i} {lottery : D.Key → PMF D.Way}
+    {program : (i : ι) → M.BehavioralPolicy i} {lottery : D.Key → PMF (Option D.Way)}
     (trembles : D.Trembles weight nonnegative small profile program lottery) (h : E.History) :
     ∃ factor : ℝ≥0∞, ENNReal.ofReal (1 - weight) ≤ factor ∧ factor ≤ 1 ∧ ∀ place,
       (N.runBehavioralFrom profile 1 h).map D.place (some place) =
@@ -250,43 +234,34 @@ theorem Laws.exists_step_factor (laws : D.Laws) {weight : ℝ} {nonnegative : 0 
       · refine ⟨1, le_one, le_rfl, fun place => ?_⟩
         rw [laws.step_of_over profile placed ended, one_mul, chain, ite_eq_left ended]
       · have running : ¬ E.terminal h.state := fun terminal => ended ⟨h, x, placed, terminal⟩
-        cases turn : D.turn d with
-        | none =>
-            refine ⟨1, le_one, le_rfl, fun place => ?_⟩
-            rw [laws.passes placed running turn, one_mul, chain, ite_eq_right ended,
-              moves_of_idle turn]
-            refine congrArg (fun law : PMF _ => law (some place))
-              (bind_congr_on_support _ fun p member => ?_)
-            cases p with
-            | fails => rfl
-            | stays next => rfl
-            | moves next =>
-                have still := laws.chance turn ⟨⟨h, placed, running⟩, Or.inl ⟨turn, member⟩⟩
-                rw [M.runBehavioralFrom_one_of_idle program still.1 still.2]
-        | some i =>
-            have acts : D.Acting i h x d := ⟨placed, turn⟩
-            obtain ⟨chance, from', upTo, stray, atMost, strays, same⟩ :=
-              exists_tremble_eq (D := D) weight nonnegative small i (N.infoOf i h.trace)
-                (D.carry program lottery i (N.infoOf i h.trace))
-            refine ⟨ENNReal.ofReal (1 - chance), ENNReal.ofReal_le_ofReal (by linarith),
-              ENNReal.ofReal_le_one.mpr (by linarith), fun place => ?_⟩
-            rw [laws.step_of_turn profile acts, trembles i _ acts.own, same, PMF.map_bind,
-              mix_bind, laws.carries program lottery acts, mix_apply, chain, ite_eq_right ended]
-            by_cases never : chance = 0
-            · rw [never, ENNReal.ofReal_zero, zero_mul, zero_add]
-            · rw [show (stray.bind fun choice => (h.follow
-                  (E.singletonJoint i choice.1)).map D.place) (some place) = 0 from ?_, mul_zero,
-                zero_add]
-              rw [← not_ne_iff, ← PMF.mem_support_iff, PMF.mem_support_bind_iff]
-              rintro ⟨choice, chosen, reached⟩
-              obtain ⟨later, member, found⟩ := (PMF.mem_support_map_iff _ _ _).mp reached
-              rw [laws.strays acts choice (strays never choice chosen) later member] at found
-              cases found
+        rcases asked_or_automatic placed with ⟨i, asked⟩ | ⟨idle, nobody⟩
+        swap
+        · refine ⟨1, le_one, le_rfl, fun place => ?_⟩
+          rw [laws.passes placed running idle nobody, one_mul, chain, ite_eq_right ended,
+            move_of_idle idle]
+        obtain ⟨chance, from', upTo, stray, atMost, strays, same⟩ :=
+          exists_tremble_eq (D := D) weight nonnegative small i (N.infoOf i h.trace)
+            (D.carry program lottery i (N.infoOf i h.trace))
+        refine ⟨ENNReal.ofReal (1 - chance), ENNReal.ofReal_le_ofReal (by linarith),
+          ENNReal.ofReal_le_one.mpr (by linarith), fun place => ?_⟩
+        rw [laws.step_of_turn profile asked, trembles i _ (ruled_of_asked asked), same,
+          PMF.map_bind, mix_bind, laws.carries_of_asked program lottery asked, mix_apply, chain,
+          ite_eq_right ended]
+        by_cases never : chance = 0
+        · rw [never, ENNReal.ofReal_zero, zero_mul, zero_add]
+        · rw [show (stray.bind fun choice => (h.follow
+              (E.singletonJoint i choice.1)).map D.place) (some place) = 0 from ?_, mul_zero,
+            zero_add]
+          rw [← not_ne_iff, ← PMF.mem_support_iff, PMF.mem_support_bind_iff]
+          rintro ⟨choice, chosen, reached⟩
+          obtain ⟨later, member, found⟩ := (PMF.mem_support_map_iff _ _ _).mp reached
+          rw [laws.strays asked choice (strays never choice chosen) later member] at found
+          cases found
 
 /-- Trembles take at most a factor near one from the probability of regular play. -/
 theorem Laws.le_placeLaw (laws : D.Laws) {weight : ℝ} {nonnegative : 0 ≤ weight}
     {small : weight ≤ 1} {profile : (i : ι) → N.BehavioralPolicy i}
-    {program : (i : ι) → M.BehavioralPolicy i} {lottery : D.Key → PMF D.Way}
+    {program : (i : ι) → M.BehavioralPolicy i} {lottery : D.Key → PMF (Option D.Way)}
     (trembles : D.Trembles weight nonnegative small profile program lottery) (n : ℕ)
     (place : T.History × D.Record) :
     ENNReal.ofReal (1 - weight) ^ n * D.chainLaw program lottery n (some place) ≤
@@ -296,10 +271,45 @@ theorem Laws.le_placeLaw (laws : D.Laws) {weight : ℝ} {nonnegative : 0 ≤ wei
     rw [step]
     exact mul_le_mul_left above _) n place
 
+/-- If every step of regular play keeps a share of a step with other lotteries, then trembling play
+keeps a share of play with these lotteries. -/
+theorem Laws.le_placeLaw_of_share (laws : D.Laws) {weight : ℝ} {nonnegative : 0 ≤ weight}
+    {small : weight ≤ 1} {profile : (i : ι) → N.BehavioralPolicy i}
+    {program : (i : ι) → M.BehavioralPolicy i} {lottery other : D.Key → PMF (Option D.Way)}
+    (trembles : D.Trembles weight nonnegative small profile program lottery) {share : ℝ≥0∞}
+    (atMost : share ≤ 1)
+    (shares : ∀ {i h x d}, D.Acting i h x d → ∀ decided,
+      share * D.decide program other (D.keyOf d) i (M.infoOf i x.trace) decided ≤
+        D.decide program lottery (D.keyOf d) i (M.infoOf i x.trace) decided) (n : ℕ)
+    (place : T.History × D.Record) :
+    (ENNReal.ofReal (1 - weight) * share) ^ n * D.chainLaw program other n (some place) ≤
+      D.placeLaw profile n (some place) := by
+  refine le_placeLaw_of_step (fun h place => ?_) n place
+  obtain ⟨factor, above, _, step⟩ := laws.exists_step_factor trembles h
+  rw [step, mul_assoc]
+  refine mul_le_mul' above ?_
+  cases placed : D.place h with
+  | none => exact mul_le_of_le_one_left' atMost
+  | some before =>
+      obtain ⟨x, d⟩ := before
+      rw [chain, chain]
+      split_ifs with ended
+      · exact mul_le_of_le_one_left' atMost
+      cases turn : D.turn d with
+      | none =>
+          rw [move_of_idle turn, move_of_idle turn]
+          exact mul_le_of_le_one_left' atMost
+      | some i =>
+          rw [move_of_turn turn, move_of_turn turn, PMF.bind_apply, PMF.bind_apply,
+            ← ENNReal.tsum_mul_left]
+          refine tsum_le_tsum fun decided => ?_
+          rw [← mul_assoc]
+          exact mul_le_mul_left (shares ⟨placed, turn⟩ decided) _
+
 /-- Trembles do not make regular play more likely. -/
 theorem Laws.placeLaw_le (laws : D.Laws) {weight : ℝ} {nonnegative : 0 ≤ weight}
     {small : weight ≤ 1} {profile : (i : ι) → N.BehavioralPolicy i}
-    {program : (i : ι) → M.BehavioralPolicy i} {lottery : D.Key → PMF D.Way}
+    {program : (i : ι) → M.BehavioralPolicy i} {lottery : D.Key → PMF (Option D.Way)}
     (trembles : D.Trembles weight nonnegative small profile program lottery) (n : ℕ)
     (place : T.History × D.Record) :
     D.placeLaw profile n (some place) ≤ D.chainLaw program lottery n (some place) :=
@@ -308,7 +318,6 @@ theorem Laws.placeLaw_le (laws : D.Laws) {weight : ℝ} {nonnegative : 0 ≤ wei
     rw [step]
     exact mul_le_of_le_one_left' below) n place
 
-omit [T.FiniteMovers] in
 /-- An irregular history comes from a stray choice or from a failure. -/
 private theorem first_irregular (laws : D.Laws) (h : E.History) (irregular : D.place h = none) :
     ∃ n first x d, first ≠ E.initHistory ∧ D.place first = none ∧
@@ -344,40 +353,40 @@ theorem historyReachWeight_le_of_reachesWithin (N : InformationModel E)
 /-- An irregular history that looks like a turn is as unlikely as one tremble. -/
 theorem Laws.reach_le_of_irregular (laws : D.Laws) {weight : ℝ} {nonnegative : 0 ≤ weight}
     {small : weight ≤ 1} {profile : (i : ι) → N.BehavioralPolicy i}
-    {program : (i : ι) → M.BehavioralPolicy i} {lottery : D.Key → PMF D.Way}
+    {program : (i : ι) → M.BehavioralPolicy i} {lottery : D.Key → PMF (Option D.Way)}
     (trembles : D.Trembles weight nonnegative small profile program lottery) {h : E.History}
-    (irregular : D.place h = none) {i : ι} (own : D.Own i (N.infoOf i h.trace)) :
+    (irregular : D.place h = none) {i : ι} (ruled : D.Ruled i (N.infoOf i h.trace)) :
     N.historyReachWeight profile h ≤ ENNReal.ofReal weight := by
   obtain ⟨n, first, x, d, later, stray', placed, reaches⟩ := first_irregular laws h irregular
   refine (historyReachWeight_le_of_reachesWithin N profile reaches).trans ?_
-  cases turn : D.turn d with
-  | none => exact (laws.visible placed turn rfl stray' reaches own).elim
-  | some j =>
-      have acts : D.Acting j first.prior x d := ⟨placed, turn⟩
-      rw [← reach_mul_step N profile later rfl]
-      refine (mul_le_of_le_one_left' (PMF.coe_le_one _ _)).trans ?_
-      obtain ⟨chance, from', upTo, stray, atMost, _, same⟩ :=
-        exists_tremble_eq (D := D) weight nonnegative small j (N.infoOf j first.prior.trace)
-          (D.carry program lottery j (N.infoOf j first.prior.trace))
-      rw [laws.step_of_turn profile acts, trembles j _ acts.own, same, mix_bind, mix_apply]
-      have regular : ((D.carry program lottery j (N.infoOf j first.prior.trace)).bind
-          fun choice => first.prior.follow (E.singletonJoint j choice.1)) first = 0 := by
-        rw [← not_ne_iff, ← PMF.mem_support_iff]
-        intro member
-        have reached : (none : Option (T.History × D.Record)) ∈
-            ((D.moves lottery d).bind fun p =>
-              p.arrive x (M.runBehavioralFrom program 1 x)).support := by
-          rw [← laws.carries program lottery acts, ← PMF.map_bind]
-          exact (PMF.mem_support_map_iff _ _ _).mpr ⟨first, member, stray'⟩
-        obtain ⟨p, possible, arrived⟩ := (PMF.mem_support_bind_iff _ _ _).mp reached
-        cases p with
-        | fails =>
-            have := (laws.fails (possible_of_mem placed (laws.acting acts).1 possible)).1
-            rw [turn] at this
-            cases this
-        | stays next => simp [Passage.arrive] at arrived
-        | moves next => simp [Passage.arrive] at arrived
-      rw [regular, mul_zero, add_zero]
-      exact (mul_le_of_le_one_right' (PMF.coe_le_one _ _)).trans (ENNReal.ofReal_le_ofReal atMost)
+  rcases asked_or_automatic placed with ⟨j, asked⟩ | ⟨idle, nobody⟩
+  swap
+  · obtain ⟨notOwn, notOut⟩ := laws.visible placed idle nobody rfl stray' reaches (i := i)
+    exact (ruled.elim notOwn notOut).elim
+  rw [← reach_mul_step N profile later rfl]
+  refine (mul_le_of_le_one_left' (PMF.coe_le_one _ _)).trans ?_
+  obtain ⟨chance, from', upTo, stray, atMost, _, same⟩ :=
+    exists_tremble_eq (D := D) weight nonnegative small j (N.infoOf j first.prior.trace)
+      (D.carry program lottery j (N.infoOf j first.prior.trace))
+  rw [laws.step_of_turn profile asked, trembles j _ (ruled_of_asked asked), same, mix_bind,
+    mix_apply]
+  have regular : ((D.carry program lottery j (N.infoOf j first.prior.trace)).bind
+      fun choice => first.prior.follow (E.singletonJoint j choice.1)) first = 0 := by
+    rw [← not_ne_iff, ← PMF.mem_support_iff]
+    intro member
+    have reached : (none : Option (T.History × D.Record)) ∈
+        (D.move program lottery x d).support := by
+      rw [← laws.carries_of_asked program lottery asked, ← PMF.map_bind]
+      exact (PMF.mem_support_map_iff _ _ _).mpr ⟨first, member, stray'⟩
+    have running := asked.elim (fun acts => (laws.acting acts).1) fun asks => (laws.aside asks).1
+    obtain ⟨p, possible, ⟨_, rfl⟩ | ⟨_, _, same, _⟩⟩ :=
+      laws.exists_passage_of_mem placed running reached
+    · obtain ⟨idle, nobody, _⟩ := laws.fails possible
+      rcases asked with acts | asks
+      · cases idle.symm.trans acts.2
+      · cases nobody.symm.trans asks.2
+    · cases same
+  rw [regular, mul_zero, add_zero]
+  exact (mul_le_of_le_one_right' (PMF.coe_le_one _ _)).trans (ENNReal.ofReal_le_ofReal atMost)
 
 end GameTheory.Protocol.InformationModel.Delivery

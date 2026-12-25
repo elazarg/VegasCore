@@ -32,7 +32,7 @@ tag `paper-2026-12-24` has it.
 | --- | --- | --- |
 | behind the paper's results, whole files | 282,000 | 201,000 |
 | about the one-packet game | 80,000 | 14,500 |
-| general theorem, which mentions no ledger | none | 3,000 |
+| general theorem, which mentions no ledger | none | 5,400 |
 
 The statements differ from the tagged ones in three places:
 
@@ -148,15 +148,13 @@ Then a ledger only has to be shown to be such a game, one step at a time.
 
 The theorem is
 `GameTheory.Protocol.InformationModel.Delivery.Laws.exists_sequentialEquilibrium`,
-with `GameTheory.Protocol.InformationModel.Delivery.Laws.terminal_law` for the results.
+with `GameTheory.Protocol.InformationModel.Delivery.Laws.terminal_map` for the results.
 It covers any finite number of late chances. The one-packet game of a program is a
 delivered game (`Vegas.delivery_laws`), and a failure costs what the theorem asks
 (`Vegas.delivery_stakes`). The preservation theorem follows
 (`Vegas.intended_onePacket_sequentialEquilibrium_preserved`).
 
-*Not covered:* the same step for equilibria in which players withhold on purpose. There
-only results can be kept, and correlated information is known to break it
-(`Vegas.LateDrop.exists_result_lost`).
+The theorem also covers programs in which players may omit their choices, which item 5 uses.
 
 ### 3. Late and pending messages for equilibria with withholding (done)
 
@@ -258,11 +256,35 @@ to lead to the payoff after a failure, so points 2 and 4 hold for it as well. On
 others may see the rejected value, which is private data of a player that is out of the game,
 as in point 3.
 
-The sending times come from an existence theorem for lotteries over delivery options
-(`GameTheory.Protocol.InformationModel.exists_shared_lottery_completion`). Point 2 makes an
-option depend on the lotteries at earlier chances, and the theorem now allows this. The
-delivery theorem itself is still to be generalized: where it now stops at a failure, the
-program has to go on with an omission.
+**The general theorem (done).** The delivery theorem of item 2 now covers programs in which
+players may omit (`GameTheory.Protocol.InformationModel.Delivery.Laws.exists_sequentialEquilibrium`).
+It is one theorem, and the program decides what a failure does. If the program offers an
+omission, a lost message becomes that omission and the program goes on. If not, a failure ends
+the comparison, as before. It follows points 1 to 4:
+
+* A player that may omit first draws its choice and then a time to send. At each chance it
+  sends with the probability that this gives, if it has kept silent so far
+  (`GameTheory.Protocol.InformationModel.Delivery.decision`).
+* Beliefs are compared only in *what matters* of a program history, which may leave out the
+  private data of a player that is out
+  (`GameTheory.Protocol.InformationModel.Delivery.Outline`).
+* Independence is one law, `mixes`. When a passage forgets something, the histories that still
+  matter must keep their proportions. A delivery that forgets nothing satisfies it without
+  independence, so the paper's theorem has no such condition.
+* No law says that a choice that is sent never looks like an omission. So the general theorem
+  puts no condition on guards.
+
+The one-packet game satisfies the new laws for programs in which everyone follows the rules
+(`Vegas.delivery_laws`), so the paper's theorem is an instance as before.
+
+**The ledger (next).** What is missing is the same instance for programs in which players may
+omit. The parts are:
+
+* what matters of a history, and the law `mixes`, from the record form of the program;
+* the step in which an event expires and the program goes on with an omission;
+* turns of a player that is out, at which it keeps silent.
+
+Then the abstract network can be deleted.
 
 The checked step for forbidden packets starts from any equilibrium of the one-packet game, so
 it applies as it is. *Done when* the three steps compose for equilibria that include

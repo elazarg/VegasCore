@@ -234,41 +234,27 @@ theorem delivery_overdue (wellFormed : setup.WellFormed) (acting : (D).Acting wh
 /-- **What is sent at the first opportunity is not late.** -/
 theorem delivery_arrives (wellFormed : setup.WellFormed) (covers : bounds.CoversOutputValues)
     (capacity : ∀ who, bindingEventCount setup.informationGraph who < bounds.candidateCount)
-    {way : TurnAct bounds.candidateCount} (possible : (D).Possible x d ((D).act d way))
-    (some_ : d.turn ≠ none) (first : (D).prompt ((D).keyOf d) = some way) :
-    (∃ next, (D).act d way = .moves next) ∧
-      (((D).act d way).Leads x y d' → d'.late = none) := by
-  rcases possible_cases wellFormed possible with ⟨_, rfl, _⟩ | ⟨h, control, _, point, _, rfl,
-    ⟨who, event, _, turn, _⟩ | ⟨_, _, idle, _⟩ | ⟨_, _, idle, _⟩⟩
-  · exact (some_ rfl).elim
-  · by_cases again : (turnKey setup timeouts leaks who (control.execution.logs who)
-        (control.execution.observe (application setup timeouts leaks) who)
-          (shown setup False x.state)).Again
-    · cases (turn.prompt_of_again again).symm.trans first
-    · obtain rfl := Option.some.inj ((turn.prompt_of_first again).symm.trans first)
-      rcases turn.act_cases .send with ⟨same, _⟩ | ⟨number, within, act⟩
-      · cases same
-      · obtain ⟨_, offered⟩ := turn.exists_offered
-        obtain ⟨_, _, _, _, _, packet⟩ := turn.carries covers offered
-          (turn.slot_lt capacity within)
-        refine ⟨⟨_, act⟩, fun leads => ?_⟩
-        have leads : ((DeliveryRecord.of (some (serviceRecord setup timeouts leaks control))
-          x.state).act (.send : TurnAct bounds.candidateCount)).Leads x y d' := leads
-        rw [act] at leads
-        obtain ⟨_, _, rfl⟩ := leads
-        refine Option.eq_none_iff_forall_ne_some.mpr fun other late => ?_
-        rcases ServiceRecord.late_respond _ late with before | ⟨_, unsent, _⟩
-        · obtain ⟨next, earlier, opened, acts, found, _⟩ :=
-            (ServiceRecord.late_eq_some_iff _).mp before
-          obtain ⟨ready, acts'⟩ := PublicView.ownTurn?_spec _ _ _ turn.own
-          obtain rfl := PublicView.eventReady_unique opened ready
-          obtain rfl := Option.some.inj (acts.symm.trans acts')
-          have there := of_decide_eq_true (List.find?_some (p := fun turn : TurnRecord setup
-            timeouts leaks => decide (turn.1.1.ownTurn? other = some next)) found)
-          exact again ⟨earlier, List.mem_of_find?_eq_some found, there.trans turn.own.symm⟩
-        · cases packet.trans unsent
-  · exact (some_ idle).elim
-  · exact (some_ idle).elim
+    {way : TurnAct bounds.candidateCount} (acting : (D).Acting who h x d)
+    (first : (D).prompt ((D).keyOf d) = some way) : (d.sent way y).late = none := by
+  obtain ⟨control, _, event, turn, rfl⟩ := atTurn_of_turn wellFormed acting.1 acting.2
+  have again : ¬ (turnKey setup timeouts leaks who (control.execution.logs who)
+      (control.execution.observe (application setup timeouts leaks) who)
+        (shown setup False x.state)).Again := fun again => by
+    cases (turn.prompt_of_again again).symm.trans first
+  obtain ⟨_, offered⟩ := turn.exists_offered
+  obtain ⟨_, _, _, _, _, packet⟩ := turn.carries covers offered
+    (turn.slot_lt capacity (way.number_within _))
+  rw [DeliveryRecord.sent, turn.respond_of]
+  refine Option.eq_none_iff_forall_ne_some.mpr fun other late => ?_
+  rcases ServiceRecord.late_respond _ late with before | ⟨_, unsent, _⟩
+  · obtain ⟨next, earlier, opened, acts, found, _⟩ := (ServiceRecord.late_eq_some_iff _).mp before
+    obtain ⟨ready, acts'⟩ := PublicView.ownTurn?_spec _ _ _ turn.own
+    obtain rfl := PublicView.eventReady_unique opened ready
+    obtain rfl := Option.some.inj (acts.symm.trans acts')
+    have there := of_decide_eq_true (List.find?_some (p := fun turn : TurnRecord setup
+      timeouts leaks => decide (turn.1.1.ownTurn? other = some next)) found)
+    exact again ⟨earlier, List.mem_of_find?_eq_some found, there.trans turn.own.symm⟩
+  · cases packet.trans ((by cases way <;> rfl : _ = _).trans unsent)
 
 /-- If a scheduler round leaves the regular histories, the owner of the open event has
 failed. -/
@@ -333,7 +319,9 @@ theorem defaulted_of_reaches {n : Nat} (reaches : (E).ReachesWithin n h h')
 theorem delivery_visible (wellFormed : setup.WellFormed) {n : Nat}
     {later final : (E).History} (placed : (D).place h = some (x, d)) (idle : d.turn = none)
     (prior : later.prior = h) (lost : (D).place later = none)
-    (reaches : (E).ReachesWithin n later final) : ¬ (D).Own who ((N).infoOf who final.trace) := by
+    (reaches : (E).ReachesWithin n later final) : ¬ (D).Own who ((N).infoOf who final.trace) ∧
+      ¬ (D).Out who ((N).infoOf who final.trace) := by
+  refine ⟨?_, fun ⟨_, _, _, asks, _⟩ => by cases asks.2⟩
   obtain ⟨control, current, failed⟩ : ∃ control : (application setup timeouts leaks).Control,
       later.state = some control ∧ control.execution.application.config.defaulted ≠ ∅ := by
     have moved : later ≠ (E).initHistory := by

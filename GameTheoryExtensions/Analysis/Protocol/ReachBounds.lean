@@ -46,4 +46,17 @@ theorem historyReachWeight_eq_prior_mul (history : E.History)
     simp only [ExecutionProtocol.initHistory, ExecutionProtocol.Trace.length]
     omega)
 
+/-- A step carries the reach weight along. -/
+theorem reach_mul_step {before after : E.History} (later : after ≠ E.initHistory)
+    (prior : after.prior = before) :
+    M.historyReachWeight strategy before * M.runBehavioralFrom strategy 1 before after =
+      M.historyReachWeight strategy after := by
+  subst prior
+  refine (M.historyReachWeight_eq_prior_mul strategy after
+    (Nat.pos_of_ne_zero fun zero => ?_)).symm
+  obtain ⟨state, trace⟩ := after
+  cases trace with
+  | start => exact later rfl
+  | extend => exact Nat.succ_ne_zero _ zero
+
 end GameTheory.Protocol.InformationModel

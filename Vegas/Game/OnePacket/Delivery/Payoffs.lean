@@ -99,11 +99,12 @@ theorem delivery_forfeits (wellFormed : setup.WellFormed)
     (completes : CompletesPlay timeouts leaks (initialDistribution setup) horizon scheduler)
     (placed : (D).place h = some (x, d)) (moved : later ≠ (E).initHistory)
     (prior : later.prior = h) (lost : (D).place later = none)
-    (blame : d.turn = some who ∨ (d.turn = none ∧ d.late = some who)) :
+    (blame : d.turn = some who ∨ (D).bystander d = some who ∨
+      (d.turn = none ∧ d.late = some who)) :
     Delivery.Lost (deliveredPayoff parameter utility excludedPayoff who) (excludedPayoff who)
       later := by
   refine lost_of_refused_or_owing parameter utility excludedPayoff wellFormed completes ?_
-  rcases blame with turn | ⟨idle, late⟩
+  rcases blame with turn | asks | ⟨idle, late⟩
   · obtain ⟨control, point, event, turn, _⟩ := atTurn_of_turn wellFormed placed turn
     rcases turn.later_cases moved prior with ⟨actor, action, acting, member, state, there⟩ |
       ⟨_, _, _, _, rfl, _⟩
@@ -113,6 +114,7 @@ theorem delivery_forfeits (wellFormed : setup.WellFormed)
       · exact Or.inl ⟨_, x, point, turn.refused state (turn.replay_later moved prior)
           (there.symm.trans lost)⟩
     · cases turn.acting
+  · cases asks
   · rcases place_cases wellFormed placed with ⟨_, _, rfl⟩ | ⟨control, _, point, stands, rfl⟩
     · cases late
     · rcases stands.later_cases moved prior with ⟨actor, action, acting, member, _, there⟩ |
@@ -127,7 +129,8 @@ theorem delivery_forfeits (wellFormed : setup.WellFormed)
         exact Or.inr (owing_of_defaulted wellFormed state failed)
 
 /-- **The one-packet game delivers the program for its stakes.** -/
-theorem delivery_stakes (wellFormed : setup.WellFormed)
+theorem delivery_stakes (wellFormed : setup.WellFormed) (covers : bounds.CoversOutputValues)
+    (capacity : ∀ who, bindingEventCount setup.informationGraph who < bounds.candidateCount)
     (completes : CompletesPlay timeouts leaks (initialDistribution setup) horizon scheduler)
     (below : ∀ (final : setup.intendedProtocol.History) terminal,
       setup.protocolReadout final.state = some terminal →
@@ -135,8 +138,12 @@ theorem delivery_stakes (wellFormed : setup.WellFormed)
     (D).Stakes (programPayoff parameter utility)
       (deliveredPayoff parameter utility excludedPayoff) excludedPayoff where
   pays := delivery_pays parameter utility excludedPayoff wellFormed completes
+  spot := by rintro _ _ _ rfl _; rfl
+  omits _ offered := nomatch offered
+  drops possible := (not_possible_drops wellFormed covers capacity possible).elim
+  aside asks := nomatch asks.2
   below := by
-    intro who x over
+    intro _ who x over
     obtain ⟨terminal, read⟩ := setup.exists_protocolReadout_of_terminal
       (CommitmentInterface.values setup.program) over
     unfold programPayoff

@@ -126,8 +126,8 @@ theorem possible_cases (wellFormed : setup.WellFormed) (possible : (D).Possible 
       ∃ h control before point, Stands setup timeouts leaks bounds horizon scheduler h control
           before point x ∧
         d = .of (some (serviceRecord setup timeouts leaks control)) x.state ∧
-          ((∃ who event way, AtTurn setup timeouts leaks bounds horizon scheduler h control x
-              point who event ∧ p = (D).act d way) ∨
+          ((∃ who event o, AtTurn setup timeouts leaks bounds horizon scheduler h control x
+              point who event ∧ p = (D).act d o) ∨
             (∃ who, control.actor = some who ∧ d.turn = none ∧
               p = stayAt ((serviceRecord setup timeouts leaks control).respond who none)) ∨
             ∃ command, control.actor = none ∧ d.turn = none ∧
@@ -136,11 +136,11 @@ theorem possible_cases (wellFormed : setup.WellFormed) (possible : (D).Possible 
   obtain ⟨⟨h, placed, running⟩, next⟩ := possible
   rcases place_cases wellFormed placed with ⟨_, first, rfl⟩ | ⟨control, before, point, stands, rfl⟩
   · refine Or.inl ⟨first, rfl, ?_⟩
-    rcases next with ⟨_, member⟩ | ⟨_, _, turn, _⟩
+    rcases next with ⟨_, member⟩ | ⟨⟨_, turn⟩, _⟩
     · exact (PMF.mem_support_pure_iff _ _).mp member
     · cases turn
   · refine Or.inr ⟨h, control, before, point, stands, rfl, ?_⟩
-    rcases next with ⟨idle, member⟩ | ⟨who, way, turn, same⟩
+    rcases next with ⟨idle, member⟩ | ⟨⟨who, turn⟩, same⟩
     · refine Or.inr ?_
       have member : p ∈ (match control.actor with
         | some who => PMF.pure (stayAt ((serviceRecord setup timeouts leaks control).respond who
@@ -161,7 +161,9 @@ theorem possible_cases (wellFormed : setup.WellFormed) (possible : (D).Possible 
     · obtain ⟨other, point', event, here, _⟩ := atTurn_of_turn wellFormed placed turn
       obtain rfl := Option.some.inj (stands.current.symm.trans here.current)
       obtain rfl := Option.some.inj (stands.decoded.symm.trans here.decoded)
-      exact Or.inl ⟨who, event, way, here, same⟩
+      rcases same with same | ⟨way, same⟩
+      · exact Or.inl ⟨who, event, none, here, same⟩
+      · exact Or.inl ⟨who, event, some way, here, same⟩
 
 omit [Fintype Player] in
 /-- A round that completes nothing does not change what was sent for the open event. -/
@@ -271,14 +273,17 @@ theorem delivery_recalls (wellFormed : setup.WellFormed) (covers : bounds.Covers
     (capacity : ∀ who, bindingEventCount setup.informationGraph who < bounds.candidateCount)
     {y' : setup.intendedProtocol.History} {d' : DeliveryRecord setup timeouts leaks}
     (possible : (D).Possible x d p) (leads : p.Leads x y d') (fits : (D).Fits y' d') :
-    ∃ x', (D).Fits x' d ∧ p.Leads x' y' d' := by
+    ∃ x' z, (D).Fits x' d ∧ p.Leads x' z d' ∧ (D).spot z = (D).spot y' := by
   have here := delivery_fits wellFormed possible.1.choose_spec.1
   rcases possible_shape wellFormed covers capacity possible with rfl | ⟨s, sent, _, rfl⟩ |
     ⟨s, _, rfl⟩ | ⟨s, _, _, rfl⟩
   · exact leads.elim
-  · exact ⟨y', recalls_stayAt sent here leads fits⟩
-  · exact ⟨y'.prior, recalls_moveTo wellFormed here leads fits⟩
-  · exact ⟨y'.prior, recalls_moveTo wellFormed here leads fits⟩
+  · obtain ⟨fits, leads⟩ := recalls_stayAt sent here leads fits
+    exact ⟨y', y', fits, leads, rfl⟩
+  · obtain ⟨fits, leads⟩ := recalls_moveTo wellFormed here leads fits
+    exact ⟨y'.prior, y', fits, leads, rfl⟩
+  · obtain ⟨fits, leads⟩ := recalls_moveTo wellFormed here leads fits
+    exact ⟨y'.prior, y', fits, leads, rfl⟩
 
 /-- **While something is late, the next record does not depend on the hidden values.** -/
 theorem delivery_steady (wellFormed : setup.WellFormed) (covers : bounds.CoversOutputValues)

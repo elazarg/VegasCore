@@ -3,7 +3,8 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import Vegas.Game.OnePacket.Delivery.Deadlines
-public import Vegas.Game.OnePacket.Delivery.Knowledge
+public import GameTheoryExtensions.Analysis.Protocol.ReachBounds
+public import Vegas.Game.OnePacket.Delivery.Waiting
 
 @[expose] public section
 
@@ -201,6 +202,108 @@ theorem delivery_waits {i j : Player} (late : d.late = some i) (turn : d.turn = 
     obtain rfl := PublicView.eventReady_unique opened ready
     exact Option.some.inj (acts.symm.trans acts')
 
+/-- The delivery never drops a choice. -/
+theorem not_possible_drops (wellFormed : setup.WellFormed) (covers : bounds.CoversOutputValues)
+    (capacity : ∀ who, bindingEventCount setup.informationGraph who < bounds.candidateCount)
+    {back : setup.intendedProtocol.History → setup.intendedProtocol.History}
+    {next : setup.intendedProtocol.History → DeliveryRecord setup timeouts leaks} :
+    ¬ (D).Possible x d (.drops back next) := fun possible => by
+  rcases possible_shape wellFormed covers capacity possible with same | ⟨_, _, _, same⟩ |
+    ⟨_, _, same⟩ | ⟨_, _, _, same⟩ <;> cases same
+
+open Classical in
+/-- **The delivery forgets nothing about the program**: from a record, a passage brings to a history
+the weight that it has in the program. -/
+theorem delivery_mixes (wellFormed : setup.WellFormed) (covers : bounds.CoversOutputValues)
+    (capacity : ∀ who, bindingEventCount setup.informationGraph who < bounds.candidateCount)
+    (program : (i : Player) → setup.intendedModel.BehavioralPolicy i)
+    (possible : (D).Possible x d p)
+    (played : ∀ x, (D).Fits x d → ∃ h y, (D).place h = some (y, d) ∧ (D).spot y = (D).spot x)
+    (moves : ∀ next, p ≠ .stays next) (rest : ENNReal) (d' : DeliveryRecord setup timeouts leaks) :
+    ∃ share, ∀ y, (D).Fits y d' → ∑' x, {x | (D).Fits x d}.indicator (fun x =>
+      setup.intendedModel.historyReachWeight program x *
+        (D).flow program rest d x ((D).spot y, d') p) x =
+          (D).reach program ((D).spot y) * share := by
+  have weighs (y : setup.intendedProtocol.History) : (D).reach program ((D).spot y) =
+      setup.intendedModel.historyReachWeight program y := by
+    refine (tsum_eq_single y fun z different => Set.indicator_of_notMem different _).trans ?_
+    exact Set.indicator_of_mem (show y ∈ {x | (D).spot x = (D).spot y} from rfl) _
+  cases p with
+  | fails => exact ⟨0, fun y _ => by simp [Delivery.flow]⟩
+  | stays next => exact (moves next rfl).elim
+  | drops back next => exact (not_possible_drops wellFormed covers capacity possible).elim
+  | moves next =>
+      have occurs {z : setup.intendedProtocol.History} (fits : (D).Fits z d) :
+          (D).Possible z d (.moves next) := by
+        obtain ⟨h, z', placed, rfl⟩ := played z fits
+        obtain ⟨⟨h₀, placed₀, running⟩, chosen⟩ := possible
+        exact ⟨⟨h, placed, fun over => running (delivery_over wellFormed placed placed₀ over)⟩,
+          chosen⟩
+      have running {z : setup.intendedProtocol.History} (fits : (D).Fits z d) :
+          ¬ setup.intendedProtocol.terminal z.state := by
+        cases turn : d.turn with
+        | none => exact (delivery_chance wellFormed turn (occurs fits)).1
+        | some i =>
+            obtain ⟨h, placed, _⟩ := (occurs fits).1
+            exact (delivery_acting wellFormed ⟨placed, turn⟩).2.2.1
+      have flows {z : setup.intendedProtocol.History} (fits : (D).Fits z d)
+          (y : setup.intendedProtocol.History) :
+          (D).flow program rest d z ((D).spot y, d') (.moves next) = if next y = d' then
+            setup.intendedModel.runBehavioralFrom program 1 z y else 0 := by
+        have read (law : PMF setup.intendedProtocol.History) :
+            law.map (fun y => ((D).spot y, next y)) ((D).spot y, d') =
+              if next y = d' then law y else 0 := by
+          refine (PMF.map_apply _ _ _).trans ((tsum_eq_single y fun other different =>
+            ite_eq_right fun same => different (congrArg Prod.fst same).symm).trans ?_)
+          split_ifs <;> simp_all
+        cases turn : d.turn with
+        | none =>
+            have still := delivery_chance wellFormed turn (occurs fits)
+            rw [setup.intendedModel.runBehavioralFrom_one_of_idle program still.1 still.2, ← read]
+            simp only [Delivery.flow, show (D).turn d = none from turn, Option.elim_none]
+            rfl
+        | some i =>
+            obtain ⟨h, placed, _⟩ := (occurs fits).1
+            obtain ⟨_, _, going, active⟩ := delivery_acting wellFormed ⟨placed, turn⟩
+            rw [setup.intendedModel.runBehavioralFrom_one_of_active program going
+              fun _ other => setup.intendedProtocol_alone other active, ← read, PMF.map_bind,
+              PMF.bind_apply]
+            simp only [Delivery.flow, show (D).turn d = some i from turn, Option.elim_some,
+              Delivery.sending, show (D).omission i (setup.intendedModel.infoOf i z.trace) = none
+                from rfl, reduceCtorEq, ↓reduceIte]
+            rfl
+      let brought (y : setup.intendedProtocol.History) : Prop :=
+        y ≠ setup.intendedProtocol.initHistory ∧ (D).Fits y.prior d ∧ next y = d'
+      refine ⟨if ∃ y, brought y then 1 else 0, fun y fits => ?_⟩
+      have shared : (∃ y, brought y) ↔ brought y := by
+        refine ⟨fun ⟨z, moved, before, same⟩ => ?_, fun holds => ⟨y, holds⟩⟩
+        obtain ⟨_, _, before', ⟨moved', rfl, same'⟩, rfl⟩ := delivery_recalls wellFormed covers
+          capacity (occurs before) ⟨moved, rfl, same.symm⟩ fits
+        exact ⟨moved', before', same'.symm⟩
+      rw [weighs]
+      by_cases holds : brought y
+      · obtain ⟨moved, before, same⟩ := holds
+        rw [ite_eq_left (shared.mpr ⟨moved, before, same⟩), mul_one, tsum_eq_single y.prior]
+        · rw [Set.indicator_of_mem (show y.prior ∈ {x | (D).Fits x d} from before), flows before,
+            ite_eq_left same]
+          exact setup.intendedModel.reach_mul_step program moved rfl
+        · intro z different
+          refine Set.indicator_apply_eq_zero.mpr fun fitted => ?_
+          rw [flows fitted, ite_eq_left same, mul_eq_zero]
+          refine .inr ((PMF.apply_eq_zero_iff _ _).mpr fun member => different ?_)
+          exact (setup.intendedModel.prior_of_mem_runBehavioralFrom_one program (running fitted)
+            member).2.symm
+      · rw [ite_eq_right (mt shared.mp holds), mul_zero, tsum_eq_zero_iff]
+        refine fun z => Set.indicator_apply_eq_zero.mpr fun fitted => ?_
+        rw [flows fitted, mul_eq_zero]
+        refine .inr ?_
+        split_ifs with same
+        · refine (PMF.apply_eq_zero_iff _ _).mpr fun member => holds ?_
+          obtain ⟨moved, prior⟩ := setup.intendedModel.prior_of_mem_runBehavioralFrom_one program
+            (running fitted) member
+          exact ⟨moved, prior ▸ fitted, same⟩
+        · rfl
+
 /-- **The one-packet game delivers the program.** -/
 theorem delivery_laws (wellFormed : setup.WellFormed) (covers : bounds.CoversOutputValues)
     (capacity : ∀ who, bindingEventCount setup.informationGraph who < bounds.candidateCount)
@@ -212,29 +315,46 @@ theorem delivery_laws (wellFormed : setup.WellFormed) (covers : bounds.CoversOut
     (timely : AsyncTimely timeouts delay bound) : (D).Laws where
   alone := setup.intendedProtocol_alone
   alone' := fun first second => Option.some.inj (first.symm.trans second)
-  start := ⟨_, delivery_start, rfl, fun x fits =>
+  start := ⟨_, delivery_start, rfl, rfl, fun x fits =>
     eq_initHistory_of_state (Option.map_eq_none_iff.mp fits)⟩
   fits := delivery_fits wellFormed
+  fits_spot := by rintro _ _ _ rfl; exact id
   recalls := delivery_recalls wellFormed covers capacity
+  even := by
+    intro x d p possible
+    cases p with
+    | fails => trivial
+    | stays next | moves next => rintro _ _ rfl; rfl
+    | drops back next => exact (not_possible_drops wellFormed covers capacity possible).elim
   closed := place_eq_none_of_prior wellFormed
   over := delivery_over wellFormed
   finished := delivery_finished wellFormed completes
-  passes := delivery_passes wellFormed
+  passes := fun placed running idle _ => delivery_passes wellFormed placed running idle
   chance := delivery_chance wellFormed
   acting := delivery_acting wellFormed
+  aside asks := nomatch asks.2
   view_eq := delivery_view_eq wellFormed
   key_eq := delivery_key_eq wellFormed
-  visible := delivery_visible wellFormed
+  visible placed idle _ := delivery_visible wellFormed placed idle
   aware := delivery_aware wellFormed
+  aware_aside asks := nomatch asks.2
   tells := delivery_tells wellFormed
+  tells_aside asks := nomatch asks.2
   owner := delivery_owner wellFormed
   knows := delivery_knows wellFormed
   plays := by
-    intro i h x d acting way choice
+    intro i h x d acting way choice _
     obtain ⟨_, _, _, turn, rfl⟩ := atTurn_of_turn wellFormed acting.1 acting.2
     exact turn.plays covers capacity way choice
+  silent := by
+    intro i h x d acting
+    obtain ⟨_, _, _, turn, rfl⟩ := atTurn_of_turn wellFormed acting.1 acting.2
+    exact turn.silence
+  silent_aside asks := nomatch asks.2
   strays := by
-    intro i h x d acting choice stray
+    rintro i h x d (acting | asks) choice stray
+    swap
+    · cases asks.2
     obtain ⟨_, _, _, turn, rfl⟩ := atTurn_of_turn wellFormed acting.1 acting.2
     exact turn.strays (Nat.zero_lt_of_lt (capacity i)) choice stray
   fails := delivery_fails wellFormed
@@ -242,10 +362,22 @@ theorem delivery_laws (wellFormed : setup.WellFormed) (covers : bounds.CoversOut
       ((bounds.onePacketMenu timeouts leaks).toRawTrace _ _ _ trace))
     (fun control trace _ => inclusion control
       ((bounds.onePacketMenu timeouts leaks).toRawTrace _ _ _ trace)) timely
+  drops possible := (not_possible_drops wellFormed covers capacity possible).elim
   punctual := delivery_punctual wellFormed
   waits := delivery_waits
   steady := delivery_steady wellFormed covers capacity
-  arrives := delivery_arrives wellFormed covers capacity
+  arrives acting first _ _ := delivery_arrives wellFormed covers capacity acting first
   overdue := delivery_overdue wellFormed
+  before_eq := delivery_before_eq wellFormed
+  first acting := delivery_first wellFormed acting
+  began := delivery_began wellFormed
+  waited_kept := delivery_waited_kept wellFormed
+  waited_stays := delivery_waited_stays wellFormed
+  waited_moves possible _ _ := delivery_waited_moves wellFormed covers capacity possible
+  waited_drops possible := (not_possible_drops wellFormed covers capacity possible).elim
+  waiting := delivery_waiting wellFormed
+  dropped possible := (not_possible_drops wellFormed covers capacity possible).elim
+  mixes _ _ _ _ possible played moves rest _ d' :=
+    delivery_mixes wellFormed covers capacity _ possible played moves rest d'
 
 end Vegas

@@ -22,3 +22,4 @@ public import Vegas.Game.OnePacket.Delivery.Responses
 public import Vegas.Game.OnePacket.Delivery.Rounds
 public import Vegas.Game.OnePacket.Delivery.Shown
 public import Vegas.Game.OnePacket.Delivery.Turns
+public import Vegas.Game.OnePacket.Delivery.Waiting

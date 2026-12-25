@@ -35,11 +35,14 @@ local notation "D" => delivery setup timeouts leaks bounds horizon scheduler
 theorem honestProfile_plays (wellFormed : setup.WellFormed)
     (intended : setup.intendedModel.BehavioralAssessment) :
     (D).Plays (honestProfile setup timeouts leaks bounds (initialDistribution setup) horizon
-      scheduler intended) intended.strategy fun _ => PMF.pure .send := by
-  rintro who _ ⟨h, x, d, acting, rfl⟩
-  obtain ⟨control, point, event, turn, -⟩ := atTurn_of_turn wellFormed acting.1 acting.2
-  rw [turn.info turn.acting]
-  exact turn.honestChoice_eq intended
+      scheduler intended) intended.strategy fun _ => PMF.pure (some .send) := by
+  rintro who info (own | ⟨_, _, _, asks, _⟩)
+  · rw [Delivery.carry_of_sure own rfl rfl]
+    obtain ⟨h, x, d, acting, rfl⟩ := own
+    obtain ⟨control, point, event, turn, -⟩ := atTurn_of_turn wellFormed acting.1 acting.2
+    rw [turn.info turn.acting]
+    exact turn.honestChoice_eq intended
+  · cases asks.2
 
 /-- **Honest play stays on the program and is never late.** -/
 theorem honest_run_intended [(application setup timeouts leaks).FiniteNature
@@ -59,7 +62,9 @@ theorem honest_run_intended [(application setup timeouts leaks).FiniteNature
       obtain ⟨_, _, first⟩ := Option.bind_eq_some_iff.mp first
       split at first
       · cases first
-      · exact congrArg PMF.pure (Option.some.inj first)) delivery_start rfl reached
+      · exact congrArg PMF.pure first) delivery_start (.inl rfl) reached
+  have onTime : (D).late r = none := onTime.elim id fun late => late.elim id fun silent =>
+    nomatch silent.exists_omission.choose_spec.choose_spec.2.1
   refine ⟨fun control current => ?_, fun who late => ?_⟩
   · obtain ⟨_, _, point, stands⟩ := place_eq_some wellFormed current placed
     exact ⟨point, stands.decoded, stands.intended⟩

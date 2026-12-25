@@ -171,11 +171,6 @@ end ServiceRecord
 @[simp] theorem serviceRecord_network (control : (application setup timeouts leaks).Control) :
     (serviceRecord setup timeouts leaks control).network = control.execution.network := rfl
 
-theorem serviceRecord_seen (control : (application setup timeouts leaks).Control)
-    (who : Player) : (serviceRecord setup timeouts leaks control).seen who =
-      operationalView setup timeouts leaks
-        (control.execution.observe (application setup timeouts leaks) who) := rfl
-
 /-- The packet that a response emits. -/
 def emitted (execution : (application setup timeouts leaks).Execution) (who : Player)
     (action : (application setup timeouts leaks).Action) :
@@ -298,6 +293,20 @@ def packet (number : Nat) : Option (WitnessedPacket setup.informationGraph) :=
 /-- The player has had this turn before. -/
 def Again : Prop := ∃ turn ∈ key.turns, turn.1.1.ownTurn? key.owner = key.event?
 
+/-- What the player knew at each of its chances to act at an event, newest first. The turns are
+given newest first too. -/
+def chances (owner : Player) (shown : Option (Shown setup))
+    (event : Option setup.informationGraph.EventId) :
+    List (TurnRecord setup timeouts leaks) → List (Option (TurnKey setup timeouts leaks))
+  | [] => []
+  | turn :: earlier => if turn.1.1.ownTurn? owner = event then
+      some ⟨owner, turn.1, earlier.reverse, shown⟩ :: chances owner shown event earlier
+    else chances owner shown event earlier
+
+/-- The earlier chances of the player to act at the event. -/
+def before : List (Option (TurnKey setup timeouts leaks)) :=
+  chances key.owner key.shown key.event? key.turns.reverse
+
 end TurnKey
 
 variable (setup timeouts leaks) in
@@ -329,6 +338,14 @@ def turn (d : DeliveryRecord setup timeouts leaks) : Option Player :=
 /-- The player whose delivery is late. -/
 def late (d : DeliveryRecord setup timeouts leaks) : Option Player :=
   d.service.bind ServiceRecord.late
+
+open Classical in
+/-- The chances at which the player who is late has kept silent, as long as it has sent
+nothing. -/
+def waited (d : DeliveryRecord setup timeouts leaks) :
+    List (Option (TurnKey setup timeouts leaks)) :=
+  d.service.elim [] fun r => if r.Sent then [] else r.late.elim [] fun who =>
+    TurnKey.chances who d.shown r.contract.openEvent? (r.turns who).reverse
 
 end DeliveryRecord
 

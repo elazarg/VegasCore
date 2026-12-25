@@ -22,7 +22,7 @@ namespace GameTheory.Protocol.InformationModel.Delivery
 open ExecutionProtocol Math.Probability Filter
 open scoped ENNReal
 
-variable {ι : Type*} {T E : ExecutionProtocol ι} {M : InformationModel T}
+variable {ι : Type*} [DecidableEq ι] {T E : ExecutionProtocol ι} {M : InformationModel T}
   {N : InformationModel E} {D : Delivery M N}
 
 section Product
@@ -93,17 +93,18 @@ variable [E.FiniteMovers]
 
 /-- The expected number of visits to a place before the horizon. -/
 def visits (D : Delivery M N) (profile : (i : ι) → N.BehavioralPolicy i) (horizon : ℕ)
-    (place : T.History × D.Record) : ℝ≥0∞ :=
-  ∑ n ∈ Finset.range horizon, D.placeLaw profile n (some place)
+    (place : D.Spot × D.Record) : ℝ≥0∞ :=
+  ∑ n ∈ Finset.range horizon, (D.placeLaw profile n).map D.sketch (some place)
 
 open Classical in
 /-- Visits to a running place add up the reach weights of its histories. -/
 theorem tsum_reach_eq_visits (profile : (i : ι) → N.BehavioralPolicy i) {horizon : ℕ}
-    (bounded : E.BoundedHorizon horizon) {place : T.History × D.Record}
-    (running : ∀ h, D.place h = some place → ¬ E.terminal h.state) :
-    ∑' h, (if some place = D.place h then N.historyReachWeight profile h else 0) =
+    (bounded : E.BoundedHorizon horizon) {place : D.Spot × D.Record}
+    (running : ∀ h, D.sketch (D.place h) = some place → ¬ E.terminal h.state) :
+    ∑' h, (if some place = D.sketch (D.place h) then N.historyReachWeight profile h else 0) =
       D.visits profile horizon place := by
-  simp only [visits, placeLaw, PMF.map_apply]
+  simp only [visits, placeLaw, PMF.map_comp]
+  simp only [PMF.map_apply, Function.comp_apply]
   rw [← Summable.tsum_finsetSum fun _ _ => CompleteLattice.summable]
   refine tsum_congr fun h => ?_
   split_ifs with here
@@ -116,46 +117,62 @@ theorem tsum_reach_eq_visits (profile : (i : ι) → N.BehavioralPolicy i) {hori
       exact (going (bounded _ h.trace (by simpa using beyond))).elim
   · simp
 
+omit [E.FiniteMovers] in
+theorem exists_place_of_sketch {h : E.History} {s : D.Spot} {d : D.Record}
+    (here : D.sketch (D.place h) = some (s, d)) :
+    ∃ x, D.place h = some (x, d) ∧ D.spot x = s := by
+  obtain ⟨⟨x, r⟩, placed, same⟩ := Option.map_eq_some_iff.mp here
+  cases same
+  exact ⟨x, placed, rfl⟩
+
 end Visits
 
-variable [DecidableEq ι] [T.FiniteMovers] [E.FiniteMovers]
+variable [T.FiniteMovers] [E.FiniteMovers]
+
+omit [T.FiniteMovers] [E.FiniteMovers] in
+/-- A bound for every place is a bound for what matters of it. -/
+theorem map_sketch_mono {law law' : PMF (Option (T.History × D.Record))} {factor : ℝ≥0∞}
+    (below : ∀ place, factor * law (some place) ≤ law' (some place)) (place : D.Spot × D.Record) :
+    factor * law.map D.sketch (some place) ≤ law'.map D.sketch (some place) := by
+  rw [map_sketch_apply, map_sketch_apply, ← ENNReal.tsum_mul_left]
+  refine tsum_le_tsum fun x => ?_
+  by_cases here : x ∈ {x | D.spot x = place.1}
+  · rw [Set.indicator_of_mem here, Set.indicator_of_mem here]
+    exact below _
+  · rw [Set.indicator_of_notMem here, Set.indicator_of_notMem here, mul_zero]
 
 /-- Visits factor, up to the trembles. -/
 theorem Laws.exists_visits_weight (laws : D.Laws) {weight : ℝ} {nonnegative : 0 ≤ weight}
     {small : weight < 1} {profile : (i : ι) → N.BehavioralPolicy i}
-    {program : (i : ι) → M.BehavioralPolicy i} {lottery : D.Key → PMF D.Way}
+    {program : (i : ι) → M.BehavioralPolicy i} {lottery : D.Key → PMF (Option D.Way)}
     (trembles : D.Trembles weight nonnegative small.le profile program lottery)
-    (positive : ∀ x, M.historyReachWeight program x ≠ 0) (horizon : ℕ) :
+    (mixed : ∀ i (site : M.InformationSite i), FullSupport (program i site.1))
+    (waits : ∀ key, lottery key none ≠ 0) (horizon : ℕ) :
     ∃ total : D.Record → ℝ≥0∞, ∀ x d, D.Fits x d →
-      D.visits profile horizon (x, d) ≤ M.historyReachWeight program x * total d ∧
-        ENNReal.ofReal (1 - weight) ^ horizon * (M.historyReachWeight program x * total d) ≤
-          D.visits profile horizon (x, d) := by
-  have nonzero : ENNReal.ofReal (1 - weight) ≠ 0 := (ENNReal.ofReal_pos.mpr (by linarith)).ne'
-  have placed (n : ℕ) (x : T.History) (d : D.Record)
-      (reached : D.chainLaw program lottery n (some (x, d)) ≠ 0) :
-      ∃ h, D.place h = some (x, d) := by
-    refine placed_of_placeLaw_ne_zero (profile := profile) (n := n) fun zero => ?_
-    have below := laws.le_placeLaw trembles n (x, d)
-    rw [zero, nonpos_iff_eq_zero] at below
-    exact mul_ne_zero (pow_ne_zero n nonzero) reached below
-  choose part factors using laws.exists_weight positive placed
+      D.visits profile horizon (D.spot x, d) ≤
+        D.reach program (D.spot x) * (total d * D.held program lottery x d) ∧
+        ENNReal.ofReal (1 - weight) ^ horizon *
+            (D.reach program (D.spot x) * (total d * D.held program lottery x d)) ≤
+          D.visits profile horizon (D.spot x, d) := by
+  choose part factors using laws.exists_weight mixed waits
   refine ⟨fun d => ∑ n ∈ Finset.range horizon, part n d, fun x d fits => ⟨?_, ?_⟩⟩
-  · rw [visits, Finset.mul_sum]
-    exact Finset.sum_le_sum fun n _ =>
-      (laws.placeLaw_le trembles n (x, d)).trans (factors n x d fits).le
-  · rw [visits, Finset.mul_sum, Finset.mul_sum]
+  · rw [visits, Finset.sum_mul, Finset.mul_sum]
+    refine Finset.sum_le_sum fun n _ => ?_
+    rw [← factors n x d fits]
+    simpa only [one_mul] using map_sketch_mono (D := D) (factor := 1)
+      (fun place => (one_mul _).trans_le (laws.placeLaw_le trembles n place)) (D.spot x, d)
+  · rw [visits, Finset.sum_mul, Finset.mul_sum, Finset.mul_sum]
     refine Finset.sum_le_sum fun n member => ?_
     rw [← factors n x d fits]
-    refine le_trans (mul_le_mul_left ?_ _) (laws.le_placeLaw trembles n (x, d))
+    refine le_trans (mul_le_mul_left ?_ _) (map_sketch_mono (laws.le_placeLaw trembles n) _)
     exact pow_le_pow_of_le_one zero_le (ENNReal.ofReal_le_one.mpr (by linarith))
       (Finset.mem_range.mp member).le
 
 /-- What the player believes about the place. -/
 def placeBelief (D : Delivery M N) (assessment : N.BehavioralAssessment) {i : ι}
-    (site : N.InformationSite i) : PMF (Option (T.History × D.Record)) :=
-  (assessment.belief i site).map fun h => D.place h.1
+    (site : N.InformationSite i) : PMF (Option (D.Spot × D.Record)) :=
+  (assessment.belief i site).map fun h => D.sketch (D.place h.1)
 
-omit [T.FiniteMovers] in
 /-- By Bayes' rule, the belief in a place is its share of the visits. -/
 theorem Laws.placeBelief_mul_mass (laws : D.Laws) {assessment : N.BehavioralAssessment}
     {antichain : N.DecisionInformationAntichain}
@@ -165,22 +182,28 @@ theorem Laws.placeBelief_mul_mass (laws : D.Laws) {assessment : N.BehavioralAsse
     {h : E.History} {x x' : T.History} {d d' : D.Record} (acts : D.Acting i h x d)
     (here : N.infoOf i h.trace = site.1) (alike : M.infoOf i x'.trace = M.infoOf i x.trace)
     (turn : D.turn d' = some i) (key : D.keyOf d' = D.keyOf d) :
-    D.placeBelief assessment site (some (x', d')) * N.informationMass assessment.strategy i site =
-      D.visits assessment.strategy horizon (x', d') := by
+    D.placeBelief assessment site (some (D.spot x', d')) *
+        N.informationMass assessment.strategy i site =
+      D.visits assessment.strategy horizon (D.spot x', d') := by
   classical
   have finite : N.informationMass assessment.strategy i site ≠ ⊤ :=
     ne_top_of_le_ne_top ENNReal.one_ne_top
       (N.informationMass_le_one _ i site (antichain i site))
-  have running (h' : E.History) (placed : D.place h' = some (x', d')) :
-      ¬ E.terminal h'.state := (laws.acting ⟨placed, turn⟩).1
-  have inside : Function.support (fun h' => if some (x', d') = D.place h' then
+  have running (h' : E.History) (placed : D.sketch (D.place h') = some (D.spot x', d')) :
+      ¬ E.terminal h'.state := by
+    obtain ⟨y, placed, _⟩ := exists_place_of_sketch placed
+    exact (laws.acting ⟨placed, turn⟩).1
+  have inside : Function.support (fun h' => if some (D.spot x', d') = D.sketch (D.place h') then
       N.historyReachWeight assessment.strategy h' else 0) ⊆
       Set.range (Subtype.val : N.InformationHistory i site.1 → E.History) := by
     intro h' nonzero
-    have placed : D.place h' = some (x', d') := by
+    have placed : D.sketch (D.place h') = some (D.spot x', d') := by
       by_contra different
       exact nonzero (ite_eq_right (Ne.symm different))
-    exact ⟨⟨h', (laws.tells acts ⟨placed, turn⟩ alike key).trans here⟩, rfl⟩
+    obtain ⟨y, placed, same⟩ := exists_place_of_sketch placed
+    have acts' : D.Acting i h' y d' := ⟨placed, turn⟩
+    exact ⟨⟨h', (laws.tells acts acts'
+      ((D.info same (laws.acting acts').2.2.2).trans alike) key).trans here⟩, rfl⟩
   rw [← tsum_reach_eq_visits assessment.strategy bounded running, placeBelief, PMF.map_apply,
     ← ENNReal.tsum_mul_right, ← Subtype.val_injective.tsum_eq inside]
   refine tsum_congr fun h' => ?_
@@ -188,18 +211,17 @@ theorem Laws.placeBelief_mul_mass (laws : D.Laws) {assessment : N.BehavioralAsse
   · rw [bayes i site reached h', ENNReal.div_mul_cancel reached.ne' finite]
   · rw [zero_mul]
 
-omit [T.FiniteMovers] in
 /-- A place the player believes in at a turn is a turn. -/
 theorem Laws.acting_of_placeBelief (laws : D.Laws) {assessment : N.BehavioralAssessment} {i : ι}
-    {site : N.InformationSite i} (own : D.Own i site.1) {x : T.History} {d : D.Record}
-    (believed : D.placeBelief assessment site (some (x, d)) ≠ 0) :
-    ∃ h, D.Acting i h x d ∧ N.infoOf i h.trace = site.1 := by
+    {site : N.InformationSite i} (own : D.Own i site.1) {s : D.Spot} {d : D.Record}
+    (believed : D.placeBelief assessment site (some (s, d)) ≠ 0) :
+    ∃ h x, D.Acting i h x d ∧ D.spot x = s ∧ N.infoOf i h.trace = site.1 := by
   obtain ⟨h₀, x₀, d₀, acts, info⟩ := own
   obtain ⟨h, _, placed⟩ :=
     (PMF.mem_support_map_iff _ _ _).mp ((PMF.mem_support_iff _ _).mpr believed)
-  exact ⟨h.1, ⟨placed, laws.aware acts placed (h.2.trans info.symm)⟩, h.2⟩
+  obtain ⟨x, placed, same⟩ := exists_place_of_sketch placed
+  exact ⟨h.1, x, ⟨placed, laws.aware acts placed (h.2.trans info.symm)⟩, same, h.2⟩
 
-omit [T.FiniteMovers] in
 /-- At a turn the player also has a decision in the program. -/
 theorem Laws.isDecisionInfo (laws : D.Laws) {i : ι} {info : N.InfoState i} (own : D.Own i info) :
     M.IsDecisionInfo i (D.view i info) := by
@@ -209,31 +231,46 @@ theorem Laws.isDecisionInfo (laws : D.Laws) {i : ι} {info : N.InfoState i} (own
   rw [laws.view_eq acts, ← same]
   exact site.2
 
-/-- What the player believes about the program's history. -/
-def programBelief (assessment : M.BehavioralAssessment) {i : ι} (site : M.InformationSite i) :
-    PMF T.History :=
-  (assessment.belief i site).map Subtype.val
+/-- What the player believes about the program, as far as it matters. -/
+def programBelief (D : Delivery M N) (assessment : M.BehavioralAssessment) {i : ι}
+    (site : M.InformationSite i) : PMF D.Spot :=
+  (assessment.belief i site).map fun x => D.spot x.1
 
-omit [DecidableEq ι] in
+omit [E.FiniteMovers] in
 theorem programBelief_mul_mass {assessment : M.BehavioralAssessment}
     {antichain : M.DecisionInformationAntichain}
     (bayes : BehavioralAssessment.IsBayesConsistent M assessment antichain) {i : ι}
     {site : M.InformationSite i} (reached : 0 < M.informationMass assessment.strategy i site)
     {x : T.History} (here : M.infoOf i x.trace = site.1) :
-    programBelief assessment site x * M.informationMass assessment.strategy i site =
-      M.historyReachWeight assessment.strategy x := by
+    D.programBelief assessment site (D.spot x) * M.informationMass assessment.strategy i site =
+      D.reach assessment.strategy (D.spot x) := by
+  classical
   have finite : M.informationMass assessment.strategy i site ≠ ⊤ :=
     ne_top_of_le_ne_top ENNReal.one_ne_top
       (M.informationMass_le_one _ i site (antichain i site))
-  rw [programBelief, pmf_map_apply_of_injective _ Subtype.val_injective ⟨x, here⟩,
-    bayes i site reached ⟨x, here⟩, ENNReal.div_mul_cancel reached.ne' finite]
+  have inside : Function.support ({y | D.spot y = D.spot x}.indicator
+      (M.historyReachWeight assessment.strategy)) ⊆
+      Set.range (Subtype.val : M.InformationHistory i site.1 → T.History) := by
+    intro y nonzero
+    have same : D.spot y = D.spot x := Set.mem_of_indicator_ne_zero nonzero
+    exact ⟨⟨y, (D.info same.symm (InformationSite.active M site ⟨x, here⟩)).symm.trans here⟩, rfl⟩
+  rw [programBelief, PMF.map_apply, ← ENNReal.tsum_mul_right, reach,
+    ← Subtype.val_injective.tsum_eq inside]
+  refine tsum_congr fun y => ?_
+  split_ifs with same
+  · rw [bayes i site reached y, ENNReal.div_mul_cancel reached.ne' finite]
+    exact (Set.indicator_of_mem (show y.1 ∈ {y | D.spot y = D.spot x} from same.symm) _).symm
+  · rw [zero_mul]
+    exact (Set.indicator_of_notMem (Ne.symm same) _).symm
 
-omit [DecidableEq ι] [T.FiniteMovers] in
-theorem infoOf_of_programBelief {assessment : M.BehavioralAssessment} {i : ι}
-    {site : M.InformationSite i} {x : T.History}
-    (believed : programBelief assessment site x ≠ 0) : M.infoOf i x.trace = site.1 := by
-  obtain ⟨h, _, rfl⟩ := (PMF.mem_support_map_iff _ _ _).mp ((PMF.mem_support_iff _ _).mpr believed)
-  exact h.2
+omit [T.FiniteMovers] [E.FiniteMovers] in
+theorem exists_of_programBelief {assessment : M.BehavioralAssessment} {i : ι}
+    {site : M.InformationSite i} {s : D.Spot}
+    (believed : D.programBelief assessment site s ≠ 0) :
+    ∃ x : T.History, M.infoOf i x.trace = site.1 ∧ D.spot x = s := by
+  obtain ⟨h, _, same⟩ :=
+    (PMF.mem_support_map_iff _ _ _).mp ((PMF.mem_support_iff _ _).mpr believed)
+  exact ⟨h.1, h.2, same⟩
 
 /-- Trembling play of a program that approaches an assessment of the delivered game. -/
 structure Approach (D : Delivery M N) (remembers : M.DecisionInformationAntichain)
@@ -242,7 +279,7 @@ structure Approach (D : Delivery M N) (remembers : M.DecisionInformationAntichai
   program : ℕ → M.BehavioralAssessment
   play : ℕ → N.BehavioralAssessment
   weight : ℕ → ℝ
-  lotteries : ℕ → D.Key → PMF D.Way
+  lotteries : ℕ → D.Key → PMF (Option D.Way)
   nonnegative : ∀ n, 0 ≤ weight n
   small : ∀ n, weight n < 1
   vanishes : Tendsto weight atTop (nhds 0)
@@ -254,7 +291,8 @@ structure Approach (D : Delivery M N) (remembers : M.DecisionInformationAntichai
   playTends : BehavioralAssessmentConvergesPointwise play limit
   trembles : ∀ n, D.Trembles (weight n) (nonnegative n) (small n).le (play n).strategy
     (program n).strategy (lotteries n)
-  rare : ∀ i (site : N.InformationSite i), D.Own i site.1 → Tendsto (fun n =>
+  waits : ∀ n key, lotteries n key none ≠ 0
+  rare : ∀ i (site : N.InformationSite i), D.Ruled i site.1 → Tendsto (fun n =>
     ENNReal.ofReal (weight n) / N.informationMass (play n).strategy i site) atTop (nhds 0)
 
 namespace Approach
@@ -264,22 +302,14 @@ variable {remembers : M.DecisionInformationAntichain}
   {limit : N.BehavioralAssessment} (A : Approach D remembers remembers' source limit)
 include A
 
-omit [DecidableEq ι] in
 theorem programMass_pos (n : ℕ) {i : ι} (site : M.InformationSite i) :
     0 < M.informationMass (A.program n).strategy i site :=
   M.informationMass_pos_of_fullSupport _ (A.programMixed n) i site
 
-omit [DecidableEq ι] in
 theorem playMass_pos (n : ℕ) {i : ι} (site : N.InformationSite i) :
     0 < N.informationMass (A.play n).strategy i site :=
   N.informationMass_pos_of_fullSupport _ (A.playMixed n) i site
 
-omit [DecidableEq ι] in
-theorem reach_ne_zero (n : ℕ) (x : T.History) :
-    M.historyReachWeight (A.program n).strategy x ≠ 0 :=
-  (M.historyReachWeight_pos_of_fullSupport _ (A.programMixed n) x).ne'
-
-omit [DecidableEq ι] in
 theorem factor_tends (horizon : ℕ) :
     Tendsto (fun n => ENNReal.ofReal (1 - A.weight n) ^ horizon) atTop (nhds 1) := by
   have base : Tendsto (fun n => ENNReal.ofReal (1 - A.weight n)) atTop (nhds 1) := by
@@ -289,22 +319,25 @@ theorem factor_tends (horizon : ℕ) :
 /-- At every step of the approach, the beliefs in two places with one record are nearly
 proportional to the beliefs in the program. -/
 theorem proportional (laws : D.Laws) {horizon : ℕ} (bounded : E.BoundedHorizon horizon) (n : ℕ)
-    {i : ι} {site : N.InformationSite i} (own : D.Own i site.1) (x y : T.History) (d : D.Record) :
-    ENNReal.ofReal (1 - A.weight n) ^ horizon * (D.placeBelief (A.play n) site (some (x, d)) *
-        programBelief (A.program n) ⟨_, laws.isDecisionInfo own⟩ y) ≤
-      D.placeBelief (A.play n) site (some (y, d)) *
-        programBelief (A.program n) ⟨_, laws.isDecisionInfo own⟩ x := by
-  by_cases first : D.placeBelief (A.play n) site (some (x, d)) = 0
+    {i : ι} {site : N.InformationSite i} (own : D.Own i site.1) (s t : D.Spot) (d : D.Record) :
+    ENNReal.ofReal (1 - A.weight n) ^ horizon * (D.placeBelief (A.play n) site (some (s, d)) *
+        D.programBelief (A.program n) ⟨_, laws.isDecisionInfo own⟩ t) ≤
+      D.placeBelief (A.play n) site (some (t, d)) *
+        D.programBelief (A.program n) ⟨_, laws.isDecisionInfo own⟩ s := by
+  by_cases first : D.placeBelief (A.play n) site (some (s, d)) = 0
   · simp [first]
-  by_cases second : programBelief (A.program n) ⟨_, laws.isDecisionInfo own⟩ y = 0
+  by_cases second : D.programBelief (A.program n) ⟨_, laws.isDecisionInfo own⟩ t = 0
   · simp [second]
-  obtain ⟨h, acts, here⟩ := laws.acting_of_placeBelief own first
+  obtain ⟨h, x, acts, rfl, here⟩ := laws.acting_of_placeBelief own first
+  obtain ⟨y, info', rfl⟩ := exists_of_programBelief second
   have info : M.infoOf i x.trace = D.view i site.1 := by rw [← laws.view_eq acts, here]
-  have info' : M.infoOf i y.trace = D.view i site.1 := infoOf_of_programBelief second
+  have alike : M.infoOf i y.trace = M.infoOf i x.trace := info'.trans info.symm
   obtain ⟨total, bounds⟩ := laws.exists_visits_weight (small := A.small n)
-    (A.trembles n) (A.reach_ne_zero n) horizon
+    (A.trembles n) (A.programMixed n) (A.waits n) horizon
   have upper := (bounds x d (laws.knows acts acts rfl rfl)).1
-  have lower := (bounds y d (laws.knows acts acts rfl (info'.trans info.symm))).2
+  have lower := (bounds y d (laws.knows acts acts rfl alike)).2
+  rw [laws.held_of_info acts rfl] at upper
+  rw [laws.held_of_info acts alike] at lower
   have mass := A.playMass_pos n site
   have mass' := A.programMass_pos n ⟨_, laws.isDecisionInfo own⟩
   have finite := ne_top_of_le_ne_top ENNReal.one_ne_top
@@ -313,27 +346,24 @@ theorem proportional (laws : D.Laws) {horizon : ℕ} (bounded : E.BoundedHorizon
     (M.informationMass_le_one (A.program n).strategy i ⟨_, laws.isDecisionInfo own⟩
       (remembers i _))
   have here₁ := laws.placeBelief_mul_mass (A.playBayes n) bounded mass acts here rfl acts.2 rfl
-  have here₂ := laws.placeBelief_mul_mass (A.playBayes n) bounded mass acts here
-    (info'.trans info.symm) acts.2 rfl
-  have there₁ := programBelief_mul_mass (A.programBayes n) mass' info
-  have there₂ := programBelief_mul_mass (A.programBayes n) mass' info'
+  have here₂ := laws.placeBelief_mul_mass (A.playBayes n) bounded mass acts here alike acts.2 rfl
+  have there₁ := programBelief_mul_mass (D := D) (A.programBayes n) mass' info
+  have there₂ := programBelief_mul_mass (D := D) (A.programBayes n) mass' info'
   refine (ENNReal.mul_le_mul_iff_left (mul_ne_zero mass.ne' mass'.ne')
     (ENNReal.mul_ne_top finite finite')).mp ?_
-  calc _ = ENNReal.ofReal (1 - A.weight n) ^ horizon *
-          ((D.placeBelief (A.play n) site (some (x, d)) *
+  set near := ENNReal.ofReal (1 - A.weight n) ^ horizon
+  set reach := D.reach (A.program n).strategy
+  set hold := unsent (rest (A.lotteries n) (D.before (D.keyOf d))) _
+  calc _ = near * ((D.placeBelief (A.play n) site (some (D.spot x, d)) *
               N.informationMass (A.play n).strategy i site) *
-            (programBelief (A.program n) ⟨_, laws.isDecisionInfo own⟩ y *
+            (D.programBelief (A.program n) ⟨_, laws.isDecisionInfo own⟩ (D.spot y) *
               M.informationMass (A.program n).strategy i ⟨_, laws.isDecisionInfo own⟩)) := by ring
-    _ ≤ ENNReal.ofReal (1 - A.weight n) ^ horizon *
-          (M.historyReachWeight (A.program n).strategy x * total d *
-            M.historyReachWeight (A.program n).strategy y) := by
+    _ ≤ near * (reach (D.spot x) * (total d * hold) * reach (D.spot y)) := by
         rw [here₁, there₂]
         exact mul_le_mul_right (mul_le_mul_left upper _) _
-    _ = ENNReal.ofReal (1 - A.weight n) ^ horizon *
-          (M.historyReachWeight (A.program n).strategy y * total d) *
-            M.historyReachWeight (A.program n).strategy x := by ring
-    _ ≤ D.visits (A.play n).strategy horizon (y, d) *
-          M.historyReachWeight (A.program n).strategy x := mul_le_mul_left lower _
+    _ = near * (reach (D.spot y) * (total d * hold)) * reach (D.spot x) := by ring
+    _ ≤ D.visits (A.play n).strategy horizon (D.spot y, d) * reach (D.spot x) :=
+        mul_le_mul_left lower _
     _ = _ := by
         rw [← here₂, ← there₁]
         ring
@@ -342,22 +372,22 @@ theorem proportional (laws : D.Laws) {horizon : ℕ} (bounded : E.BoundedHorizon
 records are. -/
 theorem exchange (laws : D.Laws) {horizon : ℕ} (bounded : E.BoundedHorizon horizon) (n : ℕ)
     {i : ι} {site site' : N.InformationSite i} (own : D.Own i site.1) (own' : D.Own i site'.1)
-    (same : D.key i site.1 = D.key i site'.1) (x x' : T.History) (d d' : D.Record) :
+    (same : D.key i site.1 = D.key i site'.1) (s s' : D.Spot) (d d' : D.Record) :
     ENNReal.ofReal (1 - A.weight n) ^ horizon * ENNReal.ofReal (1 - A.weight n) ^ horizon *
-        (D.placeBelief (A.play n) site (some (x, d)) *
-          D.placeBelief (A.play n) site' (some (x', d'))) ≤
-      D.placeBelief (A.play n) site' (some (x', d)) *
-        D.placeBelief (A.play n) site (some (x, d')) := by
-  by_cases first : D.placeBelief (A.play n) site (some (x, d)) = 0
+        (D.placeBelief (A.play n) site (some (s, d)) *
+          D.placeBelief (A.play n) site' (some (s', d'))) ≤
+      D.placeBelief (A.play n) site' (some (s', d)) *
+        D.placeBelief (A.play n) site (some (s, d')) := by
+  by_cases first : D.placeBelief (A.play n) site (some (s, d)) = 0
   · simp [first]
-  by_cases second : D.placeBelief (A.play n) site' (some (x', d')) = 0
+  by_cases second : D.placeBelief (A.play n) site' (some (s', d')) = 0
   · simp [second]
-  obtain ⟨h, acts, here⟩ := laws.acting_of_placeBelief own first
-  obtain ⟨h', acts', here'⟩ := laws.acting_of_placeBelief own' second
+  obtain ⟨h, x, acts, rfl, here⟩ := laws.acting_of_placeBelief own first
+  obtain ⟨h', x', acts', rfl, here'⟩ := laws.acting_of_placeBelief own' second
   have key : D.keyOf d = D.keyOf d' := by
     rw [← laws.key_eq acts, ← laws.key_eq acts', here, here', same]
   obtain ⟨total, bounds⟩ := laws.exists_visits_weight (small := A.small n)
-    (A.trembles n) (A.reach_ne_zero n) horizon
+    (A.trembles n) (A.programMixed n) (A.waits n) horizon
   have mass := A.playMass_pos n site
   have mass' := A.playMass_pos n site'
   have finite := ne_top_of_le_ne_top ENNReal.one_ne_top
@@ -368,41 +398,68 @@ theorem exchange (laws : D.Laws) {horizon : ℕ} (bounded : E.BoundedHorizon hor
   have xd' := laws.placeBelief_mul_mass (A.playBayes n) bounded mass acts here rfl acts'.2 key.symm
   have x'd := laws.placeBelief_mul_mass (A.playBayes n) bounded mass' acts' here' rfl acts.2 key
   have x'd' := laws.placeBelief_mul_mass (A.playBayes n) bounded mass' acts' here' rfl acts'.2 rfl
+  let hold (y : T.History) : ℝ≥0∞ := unsent (rest (A.lotteries n) (D.before (D.keyOf d)))
+    (omits (D.omission i (M.infoOf i y.trace)) ((A.program n).strategy i (M.infoOf i y.trace)))
+  have fits := laws.knows acts acts rfl rfl
+  have fits' := laws.knows acts' acts' rfl rfl
+  have crossed := laws.knows acts acts' key.symm rfl
+  have crossed' := laws.knows acts' acts key rfl
+  have keeps : D.held (A.program n).strategy (A.lotteries n) x d = hold x :=
+    laws.held_of_info acts rfl
+  have keeps' : D.held (A.program n).strategy (A.lotteries n) x' d' = hold x' := by
+    rw [laws.held_of_info acts' rfl, ← key]
+  have holds : D.held (A.program n).strategy (A.lotteries n) x d' = hold x := by
+    by_cases fresh : D.waited d' = []
+    · rw [held_of_nil fresh]
+      simp only [hold, key, laws.before_eq acts', fresh]
+      exact unsent_one.symm
+    · obtain ⟨j, late, _, active⟩ := laws.waiting acts'.1 fresh
+      obtain rfl := laws.alone active (laws.acting acts').2.2.2
+      simp only [hold, held, omitted_of_late late, key, laws.before_eq acts']
+  have holds' : D.held (A.program n).strategy (A.lotteries n) x' d = hold x' := by
+    by_cases fresh : D.waited d = []
+    · rw [held_of_nil fresh]
+      simp only [hold, laws.before_eq acts, fresh]
+      exact unsent_one.symm
+    · obtain ⟨j, late, _, active⟩ := laws.waiting acts.1 fresh
+      obtain rfl := laws.alone active (laws.acting acts).2.2.2
+      simp only [hold, held, omitted_of_late late, laws.before_eq acts]
   refine (ENNReal.mul_le_mul_iff_left (mul_ne_zero mass.ne' mass'.ne')
     (ENNReal.mul_ne_top finite finite')).mp ?_
   set near := ENNReal.ofReal (1 - A.weight n) ^ horizon
-  set reach := M.historyReachWeight (A.program n).strategy
-  calc _ = near * near * (D.visits (A.play n).strategy horizon (x, d) *
-          D.visits (A.play n).strategy horizon (x', d')) := by
+  set reach := D.reach (A.program n).strategy
+  calc _ = near * near * (D.visits (A.play n).strategy horizon (D.spot x, d) *
+          D.visits (A.play n).strategy horizon (D.spot x', d')) := by
         rw [← xd, ← x'd']
         ring
-    _ ≤ near * near * (reach x * total d * (reach x' * total d')) := by
+    _ ≤ near * near * (reach (D.spot x) * (total d * hold x) *
+          (reach (D.spot x') * (total d' * hold x'))) := by
         gcongr
-        · exact (bounds x d (laws.knows acts acts rfl rfl)).1
-        · exact (bounds x' d' (laws.knows acts' acts' rfl rfl)).1
-    _ = near * (reach x' * total d) * (near * (reach x * total d')) := by ring
-    _ ≤ D.visits (A.play n).strategy horizon (x', d) *
-          D.visits (A.play n).strategy horizon (x, d') := by
+        · exact keeps ▸ (bounds x d fits).1
+        · exact keeps' ▸ (bounds x' d' fits').1
+    _ = near * (reach (D.spot x') * (total d * hold x')) *
+          (near * (reach (D.spot x) * (total d' * hold x))) := by ring
+    _ ≤ D.visits (A.play n).strategy horizon (D.spot x', d) *
+          D.visits (A.play n).strategy horizon (D.spot x, d') := by
         gcongr
-        · exact (bounds x' d (laws.knows acts' acts key rfl)).2
-        · exact (bounds x d' (laws.knows acts acts' key.symm rfl)).2
+        · exact holds' ▸ (bounds x' d crossed').2
+        · exact holds ▸ (bounds x d' crossed).2
     _ = _ := by
         rw [← x'd, ← xd']
         ring
 
-omit [DecidableEq ι] in
 theorem placeBelief_tends {i : ι} (site : N.InformationSite i) :
     PMFConvergesPointwise (fun n => D.placeBelief (A.play n) site) (D.placeBelief limit site) :=
   (A.playTends.belief i site).map _
 
-omit [DecidableEq ι] in
 theorem programBelief_tends {i : ι} (site : M.InformationSite i) :
-    PMFConvergesPointwise (fun n => programBelief (A.program n) site) (programBelief source site) :=
+    PMFConvergesPointwise (fun n => D.programBelief (A.program n) site)
+      (D.programBelief source site) :=
   (A.programTends.belief i site).map _
 
 /-- In the limit a player at a turn is sure that play is regular. -/
 theorem placeBelief_none [Finite E.History] (laws : D.Laws) {i : ι} {site : N.InformationSite i}
-    (own : D.Own i site.1) : D.placeBelief limit site none = 0 := by
+    (ruled : D.Ruled i site.1) : D.placeBelief limit site none = 0 := by
   classical
   let _ : Fintype (N.InformationHistory i site.1) := Fintype.ofFinite _
   have bound (n : ℕ) : D.placeBelief (A.play n) site none ≤
@@ -413,10 +470,11 @@ theorem placeBelief_none [Finite E.History] (laws : D.Laws) {i : ι} {site : N.I
     split_ifs with irregular
     · rw [A.playBayes n i site (A.playMass_pos n site) h]
       exact ENNReal.div_le_div_right
-        (laws.reach_le_of_irregular (A.trembles n) irregular.symm (h.2.symm ▸ own)) _
+        (laws.reach_le_of_irregular (A.trembles n) (Option.map_eq_none_iff.mp irregular.symm)
+          (h.2.symm ▸ ruled)) _
     · exact zero_le
   have vanishing := ENNReal.Tendsto.const_mul
-    (a := (Fintype.card (N.InformationHistory i site.1) : ℝ≥0∞)) (A.rare i site own)
+    (a := (Fintype.card (N.InformationHistory i site.1) : ℝ≥0∞)) (A.rare i site ruled)
     (Or.inr (ENNReal.natCast_ne_top _))
   rw [mul_zero] at vanishing
   exact tendsto_nhds_unique (A.placeBelief_tends site none)
@@ -429,7 +487,7 @@ theorem exists_hidden_belief [Finite E.History] (laws : D.Laws) {horizon : ℕ}
     (bounded : E.BoundedHorizon horizon) :
     ∃ hidden : D.Key → PMF D.Record, ∀ i (site : N.InformationSite i) (own : D.Own i site.1),
       D.placeBelief limit site =
-        (programBelief source ⟨_, laws.isDecisionInfo own⟩).bind fun x =>
+        (D.programBelief source ⟨_, laws.isDecisionInfo own⟩).bind fun x =>
           (hidden (D.key i site.1)).map fun d => some (x, d) := by
   classical
   obtain ⟨start, _⟩ := laws.start
@@ -438,14 +496,14 @@ theorem exists_hidden_belief [Finite E.History] (laws : D.Laws) {horizon : ℕ}
     (D.placeBelief limit site).map fun place =>
       (place.map Prod.snd).getD (Classical.arbitrary D.Record)
   have product {i : ι} (site : N.InformationSite i) (own : D.Own i site.1) :
-      D.placeBelief limit site = (programBelief source ⟨_, laws.isDecisionInfo own⟩).bind
+      D.placeBelief limit site = (D.programBelief source ⟨_, laws.isDecisionInfo own⟩).bind
         fun x => (part site).map fun d => some (x, d) := by
-    refine eq_bind_of_proportional (A.placeBelief_none laws own) fun x y d => ?_
-    have half (x y : T.History) : D.placeBelief limit site (some (x, d)) *
-        programBelief source ⟨_, laws.isDecisionInfo own⟩ y ≤
+    refine eq_bind_of_proportional (A.placeBelief_none laws (.inl own)) fun x y d => ?_
+    have half (x y : D.Spot) : D.placeBelief limit site (some (x, d)) *
+        D.programBelief source ⟨_, laws.isDecisionInfo own⟩ y ≤
           D.placeBelief limit site (some (y, d)) *
-            programBelief source ⟨_, laws.isDecisionInfo own⟩ x := by
-      have pair (x y : T.History) := ENNReal.Tendsto.mul
+            D.programBelief source ⟨_, laws.isDecisionInfo own⟩ x := by
+      have pair (x y : D.Spot) := ENNReal.Tendsto.mul
         (A.placeBelief_tends site (some (x, d))) (Or.inr (PMF.apply_ne_top _ _))
         (A.programBelief_tends ⟨_, laws.isDecisionInfo own⟩ y) (Or.inr (PMF.apply_ne_top _ _))
       have scaled := ENNReal.Tendsto.mul (A.factor_tends horizon) (Or.inl one_ne_zero)
@@ -458,10 +516,10 @@ theorem exists_hidden_belief [Finite E.History] (laws : D.Laws) {horizon : ℕ}
       (own' : D.Own i site'.1) (same : D.key i site.1 = D.key i site'.1) :
       part site = part site' := by
     have half {site site' : N.InformationSite i} (own : D.Own i site.1) (own' : D.Own i site'.1)
-        (same : D.key i site.1 = D.key i site'.1) (x x' : T.History) (d d' : D.Record) :
+        (same : D.key i site.1 = D.key i site'.1) (x x' : D.Spot) (d d' : D.Record) :
         D.placeBelief limit site (some (x, d)) * D.placeBelief limit site' (some (x', d')) ≤
           D.placeBelief limit site' (some (x', d)) * D.placeBelief limit site (some (x, d')) := by
-      have pair (site site' : N.InformationSite i) (x x' : T.History) (d d' : D.Record) :=
+      have pair (site site' : N.InformationSite i) (x x' : D.Spot) (d d' : D.Record) :=
         ENNReal.Tendsto.mul
           (A.placeBelief_tends site (some (x, d))) (Or.inr (PMF.apply_ne_top _ _))
           (A.placeBelief_tends site' (some (x', d'))) (Or.inr (PMF.apply_ne_top _ _))
@@ -472,17 +530,17 @@ theorem exists_hidden_belief [Finite E.History] (laws : D.Laws) {horizon : ℕ}
       rw [one_mul, one_mul] at scaled
       exact le_of_tendsto_of_tendsto' scaled (pair site' site x' x d d')
         fun n => A.exchange laws bounded n own own' same x x' d d'
-    have entry {i : ι} (site : N.InformationSite i) (own : D.Own i site.1) (x : T.History)
+    have entry {i : ι} (site : N.InformationSite i) (own : D.Own i site.1) (x : D.Spot)
         (d : D.Record) : D.placeBelief limit site (some (x, d)) =
-          programBelief source ⟨_, laws.isDecisionInfo own⟩ x * part site d := by
+          D.programBelief source ⟨_, laws.isDecisionInfo own⟩ x * part site d := by
       conv_lhs => rw [product site own]
       rw [PMF.bind_apply, tsum_eq_single x fun other different => by
         rw [PMF.map_apply]
         simp [Ne.symm different]]
       rw [PMF.map_apply, tsum_eq_single d fun other different => by simp [Ne.symm different],
         ite_eq_left rfl]
-    refine eq_of_exchange (law := programBelief source ⟨_, laws.isDecisionInfo own⟩)
-      (law' := programBelief source ⟨_, laws.isDecisionInfo own'⟩) fun x x' d d' => ?_
+    refine eq_of_exchange (law := D.programBelief source ⟨_, laws.isDecisionInfo own⟩)
+      (law' := D.programBelief source ⟨_, laws.isDecisionInfo own'⟩) fun x x' d d' => ?_
     rw [← entry site own, ← entry site' own', ← entry site own, ← entry site' own']
     refine (half own own' same x x' d d').antisymm ?_
     calc _ = D.placeBelief limit site (some (x, d')) * D.placeBelief limit site' (some (x', d)) :=

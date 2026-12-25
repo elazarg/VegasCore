@@ -17,8 +17,8 @@ by one step, or the delivery fails.
   executes a sample. Including the packet for the open event completes the event, but
   the program has already moved, when the packet was sent. The delivery fails if an
   event expires.
-* A player at its turn chooses between waiting and sending
-  (`Vegas.DeliveryRecord.act`). Sending moves the program.
+* A player at its turn keeps silent (`Vegas.DeliveryRecord.kept`) or sends its choice
+  (`Vegas.DeliveryRecord.sent`). Sending moves the program.
 
 All of this is computed from the delivery record. Hidden values do not occur.
 -/
@@ -112,13 +112,24 @@ def passage (shown : Option (Shown setup)) :
 
 end ServiceRecord
 
-/-- How a player acts at its turn. It waits, or sends its choice the way an honest
-player does, or sends it with another candidate. -/
+/-- How a player sends its choice: the way an honest player does, or with another candidate. -/
 inductive TurnAct (count : Nat) where
-  | wait
   | send
   | sendWith (slot : Fin count)
   deriving Fintype
+
+/-- The number of the candidate that is used. -/
+def TurnAct.number {count : Nat} (way : TurnAct count) (key : TurnKey setup timeouts leaks) : Nat :=
+  match way with
+  | .send => key.canonicalSlot
+  | .sendWith slot => slot
+
+theorem TurnAct.number_within {count : Nat} (way : TurnAct count)
+    (key : TurnKey setup timeouts leaks) :
+    way.number key < count ∨ way.number key = key.canonicalSlot := by
+  cases way with
+  | send => exact .inr rfl
+  | sendWith slot => exact .inl slot.isLt
 
 namespace DeliveryRecord
 
@@ -139,16 +150,21 @@ def passage (d : DeliveryRecord setup timeouts leaks) :
 def key (d : DeliveryRecord setup timeouts leaks) : Option (TurnKey setup timeouts leaks) :=
   d.service.bind fun r => r.actor.map fun who => ⟨who, r.seen who, r.turns who, d.shown⟩
 
-/-- **The effect of a way to act.** -/
-def act {count : Nat} (d : DeliveryRecord setup timeouts leaks) (way : TurnAct count) :
-    Passage setup.intendedProtocol (DeliveryRecord setup timeouts leaks) :=
-  match d.service, d.key with
-  | some r, some key =>
-      match way with
-      | .wait => stayAt (r.respond key.owner none)
-      | .send => moveTo fun _ => r.respond key.owner (key.packet key.canonicalSlot)
-      | .sendWith slot => moveTo fun _ => r.respond key.owner (key.packet slot)
-  | _, _ => .fails
+/-- The record after the player at its turn sent a packet, or none. -/
+def respond (d : DeliveryRecord setup timeouts leaks)
+    (packet : TurnKey setup timeouts leaks → Option (WitnessedPacket setup.informationGraph))
+    (x : setup.intendedProtocol.History) : DeliveryRecord setup timeouts leaks :=
+  .of (d.service.bind fun r => d.key.map fun key => r.respond key.owner (packet key)) x.state
+
+/-- **The effect of silence.** -/
+def kept (d : DeliveryRecord setup timeouts leaks) :
+    setup.intendedProtocol.History → DeliveryRecord setup timeouts leaks :=
+  d.respond fun _ => none
+
+/-- **The effect of sending a choice.** -/
+def sent {count : Nat} (d : DeliveryRecord setup timeouts leaks) (way : TurnAct count) :
+    setup.intendedProtocol.History → DeliveryRecord setup timeouts leaks :=
+  d.respond fun key => key.packet (way.number key)
 
 end DeliveryRecord
 

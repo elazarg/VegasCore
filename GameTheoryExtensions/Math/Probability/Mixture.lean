@@ -87,4 +87,13 @@ theorem PMFConvergesPointwise.mix {α : Type*}
   exact (converges.mul (along.toReal value)).add
     (((tendsto_const_nhds (x := (1 : ℝ))).sub converges).mul_const _)
 
+theorem PMFConvergesPointwise.mix_right {α : Type*} {weight : ℝ} (nonneg : 0 ≤ weight)
+    (small : weight ≤ 1) (first : PMF α) {second : ℕ → PMF α} {law : PMF α}
+    (along : PMFConvergesPointwise second law) :
+    PMFConvergesPointwise (fun n => Probability.mix weight nonneg small first (second n))
+      (Probability.mix weight nonneg small first law) := by
+  refine pmfConvergesPointwise_iff_toReal.mpr fun value => ?_
+  simp only [mix_apply_toReal]
+  exact tendsto_const_nhds.add ((along.toReal value).const_mul _)
+
 end GameTheory.Math.Probability
