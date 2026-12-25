@@ -218,7 +218,8 @@ This replaced deadline games, the hand-made game of Odds–Evens and its compari
 program. The first step for record games is gone too. The theorem about programs that was
 there already covers it, and it also keeps decisions and beliefs.
 
-*Not covered:* private inputs and guards that reject. See item 6.
+*Not covered:* guards that reject (item 5) and private inputs (item 6). The paper's theorem
+about equilibria in which everyone follows the rules has neither restriction.
 
 ### 5. The one-packet game with withholding (next)
 
@@ -246,6 +247,17 @@ The argument (by hand):
    payoff after a failure, with weights that do not depend on the choice: a commitment
    hides its value, and at a disclosure there is only one value to send.
 
+*Guards that reject.* This step should also drop the condition that guards accept every
+value, which is a serious restriction. The theorem about networks needs it because there a
+move that is sent never looks like an omission
+(`Vegas.RecordGame.Deadlines.act_ne_fail`), while a rejected disclosure does. The record form
+of a program has no condition on guards (`Vegas.SourceProgram.Setup.recordForm`): a guard
+reads public data and commitments of its own player, so an owner knows whether its
+disclosure will be rejected. By hand: such a disclosure is an ordinary action that happens
+to lead to the payoff after a failure, so points 2 and 4 hold for it as well. On the ledger the
+others may see the rejected value, which is private data of a player that is out of the game,
+as in point 3.
+
 The sending times come from an existence theorem for lotteries over delivery options
 (`GameTheory.Protocol.InformationModel.exists_shared_lottery_completion`). Point 2 makes an
 option depend on the lotteries at earlier chances, and the theorem now allows this. The
@@ -254,8 +266,8 @@ program has to go on with an omission.
 
 The checked step for forbidden packets starts from any equilibrium of the one-packet game, so
 it applies as it is. *Done when* the three steps compose for equilibria that include
-withholding, for the class of item 4 and any observation rule, and the abstract network is
-deleted.
+withholding, for the class of item 4 with arbitrary guards and any observation rule, and the
+abstract network is deleted.
 
 *Risk:* the payoff after a failure has to be fixed, and the ledger pays a forfeit. The
 theorem is about the disqualification payoff `Vegas.exclusionBase`, which the one-packet game
@@ -263,16 +275,12 @@ already has.
 
 ### 6. A larger class
 
-1. *Independent private inputs.* A record game starts with fixed records. Its start has to
-   become a draw that is independent for each player. The players could make this draw by
-   forced moves, but then one draw of the program corresponds to several moves.
-2. *Guards that can reject* (hand argument). An owner always knows whether its own disclosure will be
-   rejected, and the others see the same as if it withheld. But the owner then has two ways
-   to fail at one turn, and a record form allows one. Actions that lead to the same results
-   have to be identified first.
+*Independent private inputs.* A record game starts with fixed records. Its start has to
+become a draw that is independent for each player. The players could make this draw by
+forced moves, but then one draw of the program corresponds to several moves.
 
 *Done when* `Vegas.SourceProgram.Setup.Elementary` asks for independent inputs in place of a
-known initial state and says nothing about guards.
+known initial state.
 
 ### 7. Removal
 
