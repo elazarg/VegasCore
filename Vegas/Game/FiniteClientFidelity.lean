@@ -69,7 +69,7 @@ theorem onePacketAssessmentFidelity_iff_atoms
       SourceDecisionRealization setup timeouts leaks bounds horizon scheduler source site →
       ∀ h : setup.intendedModel.InformationHistory who source.1,
         ∃ k : (N).InformationHistory who site.1,
-          intendedHistory? setup timeouts leaks bounds horizon scheduler k.1.trace = some h.1)
+          intendedHistory? setup timeouts leaks k.1.state = some h.1)
     (weight : (N).ActionCoordinate → ℝ)
     (run : (E).History → (E).History → ℝ)
     (actions : weight = (N).actionWeights native.strategy)
@@ -86,7 +86,7 @@ theorem onePacketAssessmentFidelity_iff_atoms
         forcedAgent (timeouts := timeouts) (menu) Initial horizon scheduler i site.1 →
         (pendingEvent setup timeouts leaks i site.1).isSome = true →
         let read := fun h : (N).InformationHistory i site.1 =>
-          intendedHistory? setup timeouts leaks bounds horizon scheduler h.1.trace
+          intendedHistory? setup timeouts leaks h.1.state
         ∀ h, fiberWeight read (fun k => (N).beliefWeights native ⟨i, site, k⟩) (read h) =
           (((intended.belief i source).map (fun k => some k.1)) (read h)).toReal) ∧
       ∀ b : Boundary, let read := fun h : (E).History => sourceReadout setup timeouts leaks h.state

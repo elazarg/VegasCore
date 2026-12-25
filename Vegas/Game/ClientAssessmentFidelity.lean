@@ -43,7 +43,7 @@ def rawIntendedHistory? (history : ((raw).protocol Initial horizon scheduler).Hi
     (bounds.rawMenu_recall timeouts leaks) Initial horizon scheduler history
   let embed := (bounds.onePacketRestriction timeouts leaks Initial horizon scheduler).history
   (Function.partialInv embed effective).bind fun retained =>
-    intendedHistory? setup timeouts leaks bounds horizon scheduler retained.trace
+    intendedHistory? setup timeouts leaks retained.state
 
 namespace ClientCompilation
 
@@ -63,7 +63,7 @@ theorem raw_belief_replay {who : Player} (source : setup.intendedModel.Informati
     (intended.belief who source).map (fun history => some history.1) := by
   let embed := (bounds.onePacketRestriction timeouts leaks Initial horizon scheduler).history
   let replay := fun history => (Function.partialInv embed history).bind fun retained =>
-    intendedHistory? setup timeouts leaks bounds horizon scheduler retained.trace
+    intendedHistory? setup timeouts leaks retained.state
   have normalized := MessageBounds.ExtendsOnePacketAssessment.belief_history_map bounds timeouts
     leaks Initial horizon scheduler compiled.refinement.extension who site rawSite same
   have transported := congrArg (fun law => PMF.map replay law) normalized

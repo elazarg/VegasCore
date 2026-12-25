@@ -10,10 +10,10 @@ public import Vegas.Game.OnePacket.Delivery.Record
 /-! # Where a history of the one-packet game stands
 
 A history of the one-packet game stands for a history of the intended game and a
-delivery record (`Vegas.place`). The program history is the replay of the completed
-events (`Vegas.intendedHistory?`), moved ahead by the choice in the packet for the
-event that is open, if one was submitted (`Vegas.withSent`). So the program moves when a
-player sends, not when the contract accepts.
+delivery record (`Vegas.place`). The program history is the one that ends in the decoded point
+(`Vegas.intendedHistory?`), moved ahead by the choice in the packet for the event that is open,
+if one was submitted (`Vegas.withSent`). So the program moves when a player sends, not when the
+contract accepts.
 
 A history stands nowhere once somebody has failed, or has sent something that the
 intended game does not offer.
@@ -21,7 +21,7 @@ intended game does not offer.
 A step of the one-packet game changes the place in one of two ways. Most steps leave the
 contract and the submitted packets alone (`Vegas.Undisturbed`), and then only the
 service record changes. The others complete the open event, and then the completed event
-takes the place of the packet (`Vegas.Replayed.advance_eq_ahead`).
+takes the place of the packet (`Vegas.Replayed.completes_ahead`).
 -/
 
 noncomputable section
@@ -89,6 +89,19 @@ theorem intendedStep_unique {x : setup.intendedProtocol.History} {point : Protoc
       state = some target := fun member =>
     (PMF.mem_support_pure_iff _ _).mp (law ▸ member)
   exact (only' left).trans (only' right).symm
+
+/-- Where a player acts, moving ahead by a choice ends in the state that the choice leads to. -/
+theorem ahead?_state {x y : setup.intendedProtocol.History} {point next : ProtocolState _}
+    (current : x.state = some point) {who : Player}
+    (acting : ProtocolView.actor who setup.program (ProtocolState.observe who _ point) = some who)
+    {choice : Option (OwnAction Player L)} (moved : ahead? setup x choice = some y)
+    (reached : next ∈ (ProtocolState.step setup.program point fun _ => choice).support) :
+    y.state = some next := by
+  obtain ⟨legal, member, _⟩ := ahead?_eq_some moved
+  refine intendedStep_unique current acting member ?_
+  change _ ∈ (setup.protocolStep x.state (actingJoint setup x.state choice)).support
+  rw [current, protocolStep_actingJoint]
+  exact (PMF.mem_support_map_iff _ _ _).mpr ⟨next, reached, rfl⟩
 
 /-- Where a player acts, moving ahead by an offered choice is what the intended game
 does. -/
@@ -196,49 +209,66 @@ def withSent (x : setup.intendedProtocol.History) :
   | none => some x
   | some control => (sentChoice? control).elim (some x) (ahead? setup x)
 
-/-- The place of a state of the one-packet game whose completed events replay to a
-program history. -/
-def stand (replay : Option setup.intendedProtocol.History)
-    (state : (application setup timeouts leaks).ProtocolState) :
+/-- **Where a state of the one-packet game stands**: the program history it has played, with the
+choice already sent for the open event, and its delivery record. -/
+def stand (state : (application setup timeouts leaks).ProtocolState) :
     Option (setup.intendedProtocol.History × DeliveryRecord setup timeouts leaks) :=
-  (replay.bind fun x => withSent timeouts leaks x state).map fun y =>
+  ((intendedHistory? setup timeouts leaks state).bind fun x =>
+      withSent timeouts leaks x state).map fun y =>
     (y, .of (state.map (serviceRecord setup timeouts leaks)) y.state)
+
+variable {setup timeouts leaks} in
+/-- The place of a state, given the program history that it has played. -/
+theorem stand_of_played {state : (application setup timeouts leaks).ProtocolState}
+    {x : setup.intendedProtocol.History}
+    (played : intendedHistory? setup timeouts leaks state = some x) :
+    stand setup timeouts leaks state = (withSent timeouts leaks x state).map fun y =>
+      (y, .of (state.map (serviceRecord setup timeouts leaks)) y.state) := by
+  rw [stand, played, Option.bind_some]
+
+variable {setup timeouts leaks} in
+/-- Before the start, the program is at its start. -/
+theorem stand_none : stand setup timeouts leaks none =
+    some (setup.intendedProtocol.initHistory, .of none none) :=
+  stand_of_played (intendedHistory?_eq_some.mpr rfl)
 
 variable [Fintype Player] (bounds : MessageBounds setup.informationGraph) (horizon : Nat)
   (scheduler : (application setup timeouts leaks).Scheduler)
 
-/-- **Where a history stands**: the program history it has played, with the choice
-already sent for the open event, and its delivery record. -/
-def place (h : (onePacketProtocol setup timeouts leaks bounds horizon scheduler).History) :
+/-- Where a history stands. It depends on the last state only. -/
+abbrev place (h : (onePacketProtocol setup timeouts leaks bounds horizon scheduler).History) :
     Option (setup.intendedProtocol.History × DeliveryRecord setup timeouts leaks) :=
-  stand setup timeouts leaks
-    (intendedHistory? setup timeouts leaks bounds horizon scheduler h.trace) h.state
+  stand setup timeouts leaks h.state
 
-/-- The completed events of a history replay to a program history. -/
+/-- The completed events of a history are those of a program history. -/
 structure Replayed (h : (onePacketProtocol setup timeouts leaks bounds horizon scheduler).History)
     (control : (application setup timeouts leaks).Control) (x : setup.intendedProtocol.History)
     (point : ProtocolState setup.program) : Prop where
   current : h.state = some control
-  replay : intendedHistory? setup timeouts leaks bounds horizon scheduler h.trace = some x
   state : x.state = some point
   decoded : decodedPoint setup control.execution.application.config = some point
   intended : ProtocolState.Intended setup.program point
 
 variable {setup timeouts leaks bounds horizon scheduler}
 
+theorem Replayed.replay {h : (onePacketProtocol setup timeouts leaks bounds horizon
+      scheduler).History} {control : (application setup timeouts leaks).Control}
+    {x : setup.intendedProtocol.History} {point : ProtocolState setup.program}
+    (stands : Replayed setup timeouts leaks bounds horizon scheduler h control x point) :
+    intendedHistory? setup timeouts leaks (some control) = some x :=
+  intendedHistory?_eq_some.mpr (stands.state.trans stands.decoded.symm)
+
 theorem replayed_of_replay (wellFormed : setup.WellFormed)
     {h : (onePacketProtocol setup timeouts leaks bounds horizon scheduler).History}
     {control : (application setup timeouts leaks).Control} {x : setup.intendedProtocol.History}
     (current : h.state = some control)
-    (replay : intendedHistory? setup timeouts leaks bounds horizon scheduler h.trace = some x) :
+    (replay : intendedHistory? setup timeouts leaks (some control) = some x) :
     ∃ point, Replayed setup timeouts leaks bounds horizon scheduler h control x point := by
-  have same := intendedHistory?_state h.trace replay
-  rw [current] at same
   obtain ⟨_, ⟨residual⟩⟩ := protocol_sourceResidual (failureProfile setup.program)
     (bounds.onePacketMenu timeouts leaks) horizon scheduler h.trace control current
   have decoded := decodedPoint_eq residual
-  exact ⟨_, current, replay, same.trans decoded, decoded,
-    setup.intended_of_history wellFormed x.trace _ (same.trans decoded)⟩
+  have state := (intendedHistory?_eq_some.mp replay).trans decoded
+  exact ⟨_, current, state, decoded, setup.intended_of_history wellFormed x.trace _ state⟩
 
 omit [Fintype Player] in
 /-- What a step leaves in place when no event completes and no packet is submitted. -/
@@ -268,68 +298,16 @@ omit [Fintype Player] in
 /-- **An undisturbed step** keeps the program history, and only the service record
 changes. -/
 theorem stand_undisturbed {before after : (application setup timeouts leaks).Control}
-    (same : Undisturbed before after) (replay : Option setup.intendedProtocol.History) :
-    stand setup timeouts leaks (replay.bind fun x =>
-        advanceIntended? setup timeouts leaks x (some before) (some after)) (some after) =
-      (replay.bind fun x => withSent timeouts leaks x (some before)).map fun y =>
-        (y, .of (some (serviceRecord setup timeouts leaks after)) y.state) := by
-  cases replay with
-  | none => rfl
-  | some x =>
-      have still : advanceIntended? setup timeouts leaks x (some before) (some after) =
-          some x := by
-        simp only [advanceIntended?, same.config, List.drop_length]
-      simp only [stand, Option.bind_some, still, withSent, same.sentChoice?_eq, Option.map_some]
-
-omit [Fintype Player] in
-/-- One completion moves the replay by the choice that was made. -/
-theorem advanceIntended?_single {x : setup.intendedProtocol.History}
-    {before after : (application setup timeouts leaks).Control}
-    {completion : setup.informationGraph.Completion}
-    (history : after.execution.application.config.history =
-      before.execution.application.config.history ++ [completion]) :
-    advanceIntended? setup timeouts leaks x (some before) (some after) =
-      extendIntended? setup x
-        (completion.decision.bind (decodeEventAction setup.program completion.event))
-        (decodedPoint setup after.execution.application.config) := by
-  simp only [advanceIntended?, history, List.drop_left]
-
-omit [Fintype Player] in
-/-- The replay extends a program history as the intended game does. -/
-theorem extendIntended?_of_reached {x : setup.intendedProtocol.History}
-    {choice : Option (OwnAction Player L)} {joint : Player → Option (OwnAction Player L)}
-    (same : actingJoint setup x.state choice = joint)
-    (legal : setup.intendedProtocol.Legal x.state joint) {target : setup.ProtocolState}
-    (reached : target ∈ (setup.intendedProtocol.step x.state ⟨joint, legal⟩).support) :
-    extendIntended? setup x choice target = some (x.extend legal reached) := by
-  subst same
-  unfold extendIntended?
-  rw [dite_eq_left legal, dite_eq_left reached]
-  rfl
-
-omit [Fintype Player] in
-/-- Extending by a choice to a state that the choice reaches is moving ahead by it. -/
-theorem extendIntended?_eq_ahead {x : setup.intendedProtocol.History}
-    {choice : Option (OwnAction Player L)} {point next : ProtocolState setup.program}
-    (current : x.state = some point) {who : Player}
-    (acting : ProtocolView.actor who setup.program (ProtocolState.observe who _ point) = some who)
-    (reached : next ∈ (ProtocolState.step setup.program point fun _ => choice).support) :
-    extendIntended? setup x choice (some next) = ahead? setup x choice := by
-  have stepped : (some next : setup.ProtocolState) ∈
-      (setup.protocolStep (some point) (actingJoint setup (some point) choice)).support := by
-    rw [protocolStep_actingJoint]
-    exact (PMF.mem_support_map_iff _ _ _).mpr ⟨next, reached, rfl⟩
-  unfold extendIntended? ahead?
-  by_cases legal : setup.intendedProtocol.Legal x.state (actingJoint setup x.state choice)
-  · have member : (some next : setup.ProtocolState) ∈
-        (setup.intendedProtocol.step x.state ⟨_, legal⟩).support := by
-      change _ ∈ (setup.protocolStep x.state (actingJoint setup x.state choice)).support
-      rw [current]
-      exact stepped
-    rw [dite_eq_left legal, dite_eq_left legal, dite_eq_left member]
-    exact congrArg some (History.extend_congr legal (intendedStep_unique current acting member
-      (setup.intendedProtocol.step x.state ⟨_, legal⟩).support_nonempty.choose_spec))
-  · rw [dite_eq_right legal, dite_eq_right legal]
+    (same : Undisturbed before after) :
+    stand setup timeouts leaks (some after) =
+      ((intendedHistory? setup timeouts leaks (some before)).bind fun x =>
+        withSent timeouts leaks x (some before)).map fun y =>
+          (y, .of (some (serviceRecord setup timeouts leaks after)) y.state) := by
+  have played : intendedHistory? setup timeouts leaks (some after) =
+      intendedHistory? setup timeouts leaks (some before) :=
+    congrArg (fun config => setup.intendedProtocol.historyAt? (decodedPoint setup config))
+      same.config
+  simp only [stand, played, withSent, same.sentChoice?_eq, Option.map_some]
 
 end Native
 

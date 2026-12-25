@@ -43,7 +43,7 @@ omit [Fintype Player] in
 theorem stand_start {initial : State L setup.context}
     (drawn : decodedPoint setup (EventGraphRuntime.State.initial (graph := setup.informationGraph)
       (setup.eventInputs initial)).config = some point) (reached : y.state = some point) :
-    stand setup timeouts leaks (some y) (some ⟨horizon, none,
+    stand setup timeouts leaks (some ⟨horizon, none,
         ReactiveApplication.Execution.initial (application setup timeouts leaks)
           (EventGraphRuntime.State.initial (graph := setup.informationGraph)
             (setup.eventInputs initial))⟩) =
@@ -60,24 +60,16 @@ theorem stand_start {initial : State L setup.context}
       ServiceRecord.start horizon (shown setup True y.state) :=
     congrArg (fun view => (⟨horizon, none, [], ⟨⟨[], [], [], fun _ => 0⟩, view, []⟩, fun _ => [],
       fun _ => []⟩ : ServiceRecord setup timeouts leaks)) view
+  refine (stand_of_played (intendedHistory?_eq_some.mpr
+    (by exact reached.trans drawn.symm))).trans ?_
   exact congrArg (fun r => some (y, DeliveryRecord.of (some r) y.state)) record
 
 /-- **The initial draw.** Both games draw the private inputs, with the same law. -/
-theorem follow_start (before : h.state = none)
-    (placed : (D).place h = some (setup.intendedProtocol.initHistory, d)) :
+theorem follow_start (before : h.state = none) :
     (h.follow (E).noop).map (D).place =
       (setup.intendedProtocol.initHistory.follow setup.intendedProtocol.noop).map fun y =>
         some (y, .of (some (ServiceRecord.start horizon (shown setup True y.state))) y.state) := by
   let first := setup.intendedProtocol.initHistory
-  have replay : intendedHistory? setup timeouts leaks bounds horizon scheduler h.trace =
-      some first := by
-    have placed : place setup timeouts leaks bounds horizon scheduler h = _ := placed
-    unfold place stand at placed
-    obtain ⟨_, moved, same⟩ := Option.map_eq_some_iff.mp placed
-    obtain ⟨_, replay, sent⟩ := Option.bind_eq_some_iff.mp moved
-    rw [before] at sent
-    cases Option.some.inj sent
-    exact replay.trans (congrArg some (congrArg Prod.fst same))
   have legal : (E).Legal h.state (E).noop := (E).noop_isLegal
     (fun over => by rw [before] at over; exact over)
     (fun who active => by rw [before] at active; cases active)
@@ -91,18 +83,11 @@ theorem follow_start (before : h.state = none)
       scheduler h.state (E).noop = _
     rw [before]
     exact PMF.map_comp _ _ _
-  have joint : actingJoint setup first.state none = setup.intendedProtocol.noop :=
-    rfl
-  rw [h.follow_map_eq legal _ (fun target => stand setup timeouts leaks
-      (advanceIntended? setup timeouts leaks first none target) target) fun target _ => by
-        change stand setup timeouts leaks ((intendedHistory? setup timeouts leaks bounds horizon
-          scheduler h.trace).bind fun x => advanceIntended? setup timeouts leaks x h.state _) _ = _
-        rw [replay, before]
-        rfl,
-    step, first.follow_map_eq drawing _ (fun target => (extendIntended? setup first none
+  rw [h.follow_map_eq legal _ (stand setup timeouts leaks) fun _ _ => rfl,
+    step, first.follow_map_eq drawing _ (fun target => (setup.intendedProtocol.historyAt?
       target).map fun y => (y, .of (some (ServiceRecord.start horizon (shown setup True y.state)))
         y.state)) fun target reached => by
-          rw [extendIntended?_of_reached joint drawing reached]
+          rw [historyAt?_extend setup.intended_state_injective first drawing reached]
           rfl]
   have draw : setup.intendedProtocol.step first.state ⟨_, drawing⟩ = setup.initialDistribution.map
       fun initial => some (ProtocolState.entry setup.program (Config.initial initial)) := rfl
@@ -113,11 +98,8 @@ theorem follow_start (before : h.state = none)
     rw [draw]
     exact (PMF.mem_support_map_iff _ _ _).mpr ⟨initial, member, rfl⟩
   have drawn := decodedPoint_initial (setup := setup) initial
-  have extended := extendIntended?_of_reached joint drawing reached
-  refine (congrArg (stand setup timeouts leaks · _) ((congrArg (extendIntended? setup first none)
-    drawn).trans extended)).trans ((stand_start drawn rfl).trans ?_)
-  change _ = (extendIntended? setup first none _).map _
-  rw [extended]
+  refine (stand_start drawn (y := first.extend drawing reached) rfl).trans ?_
+  rw [Function.comp_apply, historyAt?_extend setup.intended_state_injective first drawing reached]
   rfl
 
 namespace Stands
@@ -176,29 +158,18 @@ theorem scheduled_law (wellFormed : setup.WellFormed) {remaining : Nat}
       scheduler h.state (E).noop = _
     rw [stands.current]
     rfl
-  let after := fun target : (E).State => stand setup timeouts leaks ((intendedHistory? setup
-    timeouts leaks bounds horizon scheduler h.trace).bind fun x =>
-      advanceIntended? setup timeouts leaks x h.state target) target
-  have round : ∀ command next, after (some ⟨remaining, command.actor? (application setup timeouts
-      leaks), next⟩) = roundPlace timeouts leaks x remaining execution command next := by
-    intro command next
-    change stand setup timeouts leaks ((intendedHistory? setup timeouts leaks bounds horizon
-      scheduler h.trace).bind fun x => advanceIntended? setup timeouts leaks x h.state _) _ = _
-    rw [stands.replay, stands.current]
-    rfl
-  rw [h.follow_map_eq legal _ after fun _ _ => rfl, step, PMF.map_bind, PMF.bind_bind]
+  rw [h.follow_map_eq legal _ (stand setup timeouts leaks) fun _ _ => rfl, step, PMF.map_bind,
+    PMF.bind_bind]
   refine bind_congr_on_support _ fun command chosen => ?_
   rw [PMF.map_comp]
-  refine (congrArg (fun read => PMF.map read _) (funext (round command))).trans
-    (stands.round_law wellFormed command ?_)
+  refine stands.round_law wellFormed command ?_
   intro event who expires opened due acts next reached
   have member : some ⟨remaining, command.actor? (application setup timeouts leaks), next⟩ ∈
       ((E).step h.state ⟨_, legal⟩).support := by
     rw [step, PMF.mem_support_bind_iff]
     exact ⟨command, chosen, (PMF.mem_support_map_iff _ _ _).mpr ⟨next, reached, rfl⟩⟩
-  exact (round _ next).symm.trans (place_eq_none_of_defaulted (h := h.extend legal member)
-    wellFormed rfl (Finset.ne_empty_of_mem
-      (expired_defaulted opened due acts (expires ▸ reached))))
+  exact place_eq_none_of_defaulted (h := h.extend legal member) wellFormed rfl
+    (Finset.ne_empty_of_mem (expired_defaulted opened due acts (expires ▸ reached)))
 
 end Stands
 

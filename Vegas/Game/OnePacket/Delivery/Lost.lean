@@ -82,31 +82,26 @@ theorem AtTurn.refused {event : setup.informationGraph.EventId}
     {later : (onePacketProtocol setup timeouts leaks bounds horizon scheduler).History}
     {submission : (application setup timeouts leaks).Submission}
     (state : later.state = some (answered setup timeouts leaks control who ⟨some submission⟩))
-    (replay : intendedHistory? setup timeouts leaks bounds horizon scheduler later.trace =
-      advanceIntended? setup timeouts leaks x (some control) later.state)
-    (lost : stand setup timeouts leaks (advanceIntended? setup timeouts leaks x (some control)
-        (some (answered setup timeouts leaks control who ⟨some submission⟩)))
+    (lost : stand setup timeouts leaks
       (some (answered setup timeouts leaks control who ⟨some submission⟩)) = none) :
     Refused setup timeouts leaks bounds horizon scheduler later
       (answered setup timeouts leaks control who ⟨some submission⟩) x point who := by
   have config := ((reactive_respond_application timeouts) leaks control.execution who
     ⟨some submission⟩).1
-  have still : advanceIntended? setup timeouts leaks x (some control)
-      (some (answered setup timeouts leaks control who ⟨some submission⟩)) = some x := by
-    simp only [advanceIntended?, config, List.drop_length]
-  refine ⟨⟨state, replay.trans (by simpa only [state] using still), turn.state, ?_,
-    turn.intended⟩, ?_, event, ?_, turn.owned⟩
-  · exact (congrArg (decodedPoint setup) config).trans turn.decoded
-  · rw [still] at lost
-    exact Option.map_eq_none_iff.mp lost
-  · exact config ▸ turn.ready
+  have decoded := (congrArg (decodedPoint setup) config).trans turn.decoded
+  refine ⟨⟨state, turn.state, decoded, turn.intended⟩, ?_, event, config ▸ turn.ready, turn.owned⟩
+  have played : intendedHistory? setup timeouts leaks
+      (some (answered setup timeouts leaks control who ⟨some submission⟩)) = some x :=
+    intendedHistory?_eq_some.mpr (turn.state.trans decoded.symm)
+  rw [stand, played] at lost
+  exact Option.map_eq_none_iff.mp lost
 
 /-- A history with a refused packet stands nowhere. -/
 theorem Refused.place_eq_none
     (refused : Refused setup timeouts leaks bounds horizon scheduler h control x point who) :
     place setup timeouts leaks bounds horizon scheduler h = none := by
   unfold place stand
-  rw [refused.replay, refused.current, Option.bind_some, refused.lost]
+  rw [refused.current, refused.replay, Option.bind_some, refused.lost]
   rfl
 
 /-- A history at which a player owes a failure stands nowhere. -/
@@ -182,37 +177,15 @@ theorem Refused.undisturbed
     (refused : Refused setup timeouts leaks bounds horizon scheduler h control x point who)
     {later : (onePacketProtocol setup timeouts leaks bounds horizon scheduler).History}
     {after : (application setup timeouts leaks).Control} (state : later.state = some after)
-    (replay : intendedHistory? setup timeouts leaks bounds horizon scheduler later.trace =
-      advanceIntended? setup timeouts leaks x (some control) (some after))
     (same : Undisturbed control after) :
     Refused setup timeouts leaks bounds horizon scheduler later after x point who where
   current := state
-  replay := replay.trans (by simp only [advanceIntended?, same.config, List.drop_length])
   state := refused.state
   decoded := by rw [same.config]; exact refused.decoded
   intended := refused.intended
   lost := (congrArg (fun sent => sent.elim (some x) (ahead? setup x)) same.sentChoice?_eq).trans
     refused.lost
   owned := by rw [same.config]; exact refused.owned
-
-/-- The events completed in a step move the replay. -/
-theorem Replayed.replay_later
-    {h later : (onePacketProtocol setup timeouts leaks bounds horizon scheduler).History}
-    (stands : Replayed setup timeouts leaks bounds horizon scheduler h control x point)
-    (moved : later ≠ (onePacketProtocol setup timeouts leaks bounds horizon
-      scheduler).initHistory) (prior : later.prior = h) :
-    intendedHistory? setup timeouts leaks bounds horizon scheduler later.trace =
-      advanceIntended? setup timeouts leaks x (some control) later.state := by
-  obtain ⟨after, trace⟩ := later
-  cases trace with
-  | start => exact (moved rfl).elim
-  | @extend before _ earlier joint legal reached =>
-  subst prior
-  obtain rfl : before = some control := stands.current
-  change (intendedHistory? setup timeouts leaks bounds horizon scheduler earlier).bind _ = _
-  rw [show intendedHistory? setup timeouts leaks bounds horizon scheduler earlier = some x from
-    stands.replay]
-  rfl
 
 /-- **The steps of the one-packet game**: a response of the player who is activated, or a
 scheduler round. -/
@@ -226,16 +199,12 @@ theorem Replayed.later_cases
           (control.execution.observe (application setup timeouts leaks) who) ∧
         later.state = some (answered setup timeouts leaks control who action) ∧
         place setup timeouts leaks bounds horizon scheduler later =
-          stand setup timeouts leaks (advanceIntended? setup timeouts leaks x (some control)
-              (some (answered setup timeouts leaks control who action)))
-            (some (answered setup timeouts leaks control who action))) ∨
+          stand setup timeouts leaks (some (answered setup timeouts leaks control who action))) ∨
       ∃ remaining execution command next, control = ⟨remaining + 1, none, execution⟩ ∧
         next ∈ (execution.environmentStep (application setup timeouts leaks) command).support ∧
         later.state = some ⟨remaining, command.actor? (application setup timeouts leaks), next⟩ ∧
         place setup timeouts leaks bounds horizon scheduler later =
-          roundPlace timeouts leaks x remaining execution command next := by
-  have placed := congrArg (stand setup timeouts leaks · later.state)
-    (stands.replay_later moved prior)
+          roundPlace timeouts leaks remaining command next := by
   obtain ⟨after, trace⟩ := later
   cases trace with
   | start => exact (moved rfl).elim
@@ -258,7 +227,7 @@ theorem Replayed.later_cases
       rw [transition_respond (horizon := horizon) (scheduler := scheduler) control acting
         joint, show joint who = some action from chosen] at reached
       obtain rfl := (PMF.mem_support_pure_iff _ _).mp reached
-      exact Or.inl ⟨who, action, rfl, member, rfl, placed⟩
+      exact Or.inl ⟨who, action, rfl, member, rfl, rfl⟩
   | none =>
       obtain ⟨remaining, actor, execution⟩ := control
       cases acting
@@ -267,7 +236,7 @@ theorem Replayed.later_cases
       | succ remaining =>
           obtain ⟨command, _, member⟩ := (PMF.mem_support_bind_iff _ _ _).mp reached
           obtain ⟨next, supported, rfl⟩ := (PMF.mem_support_map_iff _ _ _).mp member
-          exact Or.inr ⟨remaining, execution, command, next, rfl, supported, rfl, placed⟩
+          exact Or.inr ⟨remaining, execution, command, next, rfl, supported, rfl, rfl⟩
 
 /-- **A packet stays refused until its event completes or expires**, and then its sender
 owes a failure. -/
@@ -279,13 +248,11 @@ theorem Refused.later (wellFormed : setup.WellFormed)
     (∃ after, Refused setup timeouts leaks bounds horizon scheduler later after x point who) ∨
       Owing who later.state := by
   classical
-  have replay := refused.replay_later moved prior
   obtain ⟨message, sent, never⟩ := exists_packet_of_lost refused.lost
   obtain ⟨event, ready, acts⟩ := refused.owned
   rcases refused.later_cases moved prior with ⟨_, ⟨_ | _⟩, acting, member, state, _⟩ |
     ⟨remaining, execution, command, next, rfl, reached, state, _⟩
-  · exact Or.inl ⟨_, refused.undisturbed state (by simpa only [state] using replay)
-      ⟨rfl, rfl, rfl⟩⟩
+  · exact Or.inl ⟨_, refused.undisturbed state ⟨rfl, rfl, rfl⟩⟩
   · obtain ⟨_, turn, _⟩ := refused.atTurn_of_submits acting member rfl
     cases turn.unsent.symm.trans sent
   have undisturbed : next.application.config = execution.application.config →
@@ -293,8 +260,8 @@ theorem Refused.later (wellFormed : setup.WellFormed)
         next.network.inputs = execution.network.inputs →
           (∃ after, Refused setup timeouts leaks bounds horizon scheduler later after x point
             who) ∨ Owing who later.state :=
-    fun config candidates inputs => Or.inl ⟨_, refused.undisturbed state
-      (by simpa only [state] using replay) ⟨config, candidates, inputs⟩⟩
+    fun config candidates inputs =>
+      Or.inl ⟨_, refused.undisturbed state ⟨config, candidates, inputs⟩⟩
   cases command with
   | wait =>
       rw [ReactiveApplication.Execution.environmentStep, PMF.pure_map] at reached
@@ -386,17 +353,26 @@ theorem place_eq_none_of_prior (wellFormed : setup.WellFormed)
     scheduler).initHistory
   · subst moved
     exact left
-  cases replay : intendedHistory? setup timeouts leaks bounds horizon scheduler h.prior.trace with
+  cases replay : intendedHistory? setup timeouts leaks h.prior.state with
   | none =>
       obtain ⟨after, trace⟩ := h
       cases trace with
       | start => exact left
-      | extend prior joint legal reached =>
-          change stand setup timeouts leaks ((intendedHistory? setup timeouts leaks bounds horizon
-            scheduler prior).bind _) _ = none
-          rw [show intendedHistory? setup timeouts leaks bounds horizon scheduler prior = none from
-            replay]
-          rfl
+      | @extend source _ prior joint legal reached =>
+          cases found : intendedHistory? setup timeouts leaks after with
+          | none => simp only [place, stand, found, Option.bind_none, Option.map_none]
+          | some x =>
+              cases source with
+              | none =>
+                  cases replay.symm.trans
+                    (intendedHistory?_eq_some.mpr rfl : _ = some setup.intendedProtocol.initHistory)
+              | some before =>
+                  cases after with
+                  | none => cases trace_eq_start_of_none (prior.extend joint legal reached)
+                  | some after =>
+                      obtain ⟨_, same⟩ :=
+                        exists_intendedHistory_before wellFormed prior joint reached found
+                      cases replay.symm.trans same
   | some x =>
       have lost : withSent timeouts leaks x h.prior.state = none := by
         unfold place stand at left
@@ -405,7 +381,7 @@ theorem place_eq_none_of_prior (wellFormed : setup.WellFormed)
       cases before : h.prior.state with
       | none => rw [before] at lost; cases lost
       | some control =>
-          rw [before] at lost
+          rw [before] at lost replay
           obtain ⟨point, stands⟩ := replayed_of_replay wellFormed before replay
           obtain ⟨who, refused⟩ := stands.refused lost
           exact (refused.later wellFormed moved rfl).elim (fun ⟨_, still⟩ => still.place_eq_none)

@@ -287,8 +287,9 @@ The one-packet game satisfies the new laws for programs in which everyone follow
 omit. There should be one instance, for a program with any menu between the intended choices and
 all values, so that the paper's theorem and this one share their proof. The parts are:
 
-* *where a history of the ledger stands*, read from its state. The histories of a program should
-  be determined by their states, so that no replay of the completed events is needed;
+* *where a history of the ledger stands*. Done: a state of a program determines its history
+  (`Vegas.SourceProgram.Setup.state_injective`), so the program history that the ledger has played
+  is read from its state (`Vegas.intendedHistory?`), and no completed events are replayed;
 * *what matters of a history*: what everyone sees, and what the players that have not failed
   know. This and the law `mixes` come from the record form of the program;
 * *expiry*: an event that expires, or a disclosure that is rejected, completes with a failure, and

@@ -2,9 +2,11 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
+public import GameTheoryExtensions.Protocol.StateHistory
 public import Vegas.Game.IntendedPreservation
 public import Vegas.Game.OnePacket.Replay.Forced
 public import Vegas.Pending.ReactiveOnePacketMenu
+public import Vegas.Source.StateHistory
 
 @[expose] public section
 
@@ -16,9 +18,9 @@ A native state decodes to a program point, read off its completed prefix
 (`Vegas.decodedPoint_step`). The actor of the decoded point is the owner of the ready event
 (`Vegas.decodedPoint_actor`).
 
-The *replay* of a native history follows it in the intended game (`Vegas.intendedHistory?`). It is
-partial: a completion is replayed only if the intended game has the step. A replay ends at the
-decoded point (`Vegas.intendedHistory?_state`), so its player knows the projected view
+The *replay* of a native state is the history of the intended game that ends in the decoded point
+(`Vegas.intendedHistory?`). A state of a program determines its history, so there is at most one.
+There is none outside intended play. The player who acts knows the projected view there
 (`Vegas.intendedHistory?_infoOf`).
 -/
 
@@ -181,24 +183,8 @@ end Joint
 
 section Replay
 
-variable [Fintype Player] (leaks : MessageNetwork.ObservationRule Player
-    (WitnessedPacket setup.informationGraph)) (bounds : MessageBounds setup.informationGraph)
-      (horizon : Nat)
-  (scheduler : (application setup timeouts leaks).Scheduler)
-
-open Classical in
-/-- Extend an intended history by the acting joint of a choice to a target
-state, when that step is legal and reaches the target. -/
-def extendIntended? (history : setup.intendedProtocol.History)
-    (choice : Option (OwnAction Player L)) (target : setup.ProtocolState) :
-    Option setup.intendedProtocol.History :=
-  if legal : setup.intendedProtocol.Legal history.state
-      (actingJoint setup history.state choice) then
-    if reached : target ∈ (setup.intendedProtocol.step history.state
-        ⟨actingJoint setup history.state choice, legal⟩).support then
-      some ⟨target, history.trace.extend _ legal reached⟩
-    else none
-  else none
+variable (leaks : MessageNetwork.ObservationRule Player
+    (WitnessedPacket setup.informationGraph))
 
 /-- Read the source point of the actual current native configuration,
 preserving none before initialization. The point may lie outside intended play. -/
@@ -206,100 +192,23 @@ def nativeDecodedState : (application setup timeouts leaks).ProtocolState → se
   | none => none
   | some control => decodedPoint setup control.execution.application.config
 
-/-- Advance an intended history along one native transition: the initial
-draw to the decoded initial point; no step when no event completes; the step of
-the decoded action when one event completes; failure otherwise. -/
-def advanceIntended? (history : setup.intendedProtocol.History) :
-    (application setup timeouts leaks).ProtocolState → (application setup timeouts
-      leaks).ProtocolState →
-      Option setup.intendedProtocol.History
-  | none, some after => extendIntended? setup history none
-      (decodedPoint setup after.execution.application.config)
-  | some before, some after =>
-      match after.execution.application.config.history.drop
-          before.execution.application.config.history.length with
-      | [] => some history
-      | [completion] => extendIntended? setup history
-          (completion.decision.bind (decodeEventAction setup.program completion.event))
-          (decodedPoint setup after.execution.application.config)
-      | _ => none
-  | _, none => none
+/-- **The history of the intended game that the contract has played**: the one that ends in the
+decoded point. There is at most one
+(`Vegas.SourceProgram.Setup.intended_state_injective`), and none outside intended play. -/
+def intendedHistory? (state : (application setup timeouts leaks).ProtocolState) :
+    Option setup.intendedProtocol.History :=
+  setup.intendedProtocol.historyAt? (nativeDecodedState setup timeouts leaks state)
 
-/-- The partial intended replay, accepting only stuttering or singleton
-completion transitions whose source steps are intended and actually reach the endpoint. -/
-def intendedHistory? : ∀ {state},
-    ((bounds.onePacketMenu timeouts leaks).protocol (initialDistribution setup) horizon
-      scheduler).Trace
-      state →
-      Option setup.intendedProtocol.History
-  | _, .start => some setup.intendedProtocol.initHistory
-  | _, .extend (source := before) (target := after) prior _ _ _ =>
-      (intendedHistory? prior).bind fun history =>
-        advanceIntended? setup timeouts leaks history before after
+variable {setup timeouts leaks}
 
-variable {setup timeouts leaks bounds horizon scheduler}
+theorem intendedHistory?_eq_some {state : (application setup timeouts leaks).ProtocolState}
+    {history : setup.intendedProtocol.History} :
+    intendedHistory? setup timeouts leaks state = some history ↔
+      history.state = nativeDecodedState setup timeouts leaks state :=
+  historyAt?_eq_some setup.intended_state_injective
 
-omit [Fintype Player] in
-theorem extendIntended?_state {history : setup.intendedProtocol.History}
-    {choice : Option (OwnAction Player L)} {target : setup.ProtocolState}
-    {result : setup.intendedProtocol.History}
-    (extended : extendIntended? setup history choice target = some result) :
-    result.state = target := by
-  unfold extendIntended? at extended
-  split at extended
-  · split at extended
-    · cases extended
-      rfl
-    · cases extended
-  · cases extended
-
-/-- **The replay ends at the decoded point.** Whenever the intended history of
-a native history exists, its state is the decoded point of the native state. -/
-theorem intendedHistory?_state : ∀ {state}
-    (trace : ((bounds.onePacketMenu timeouts leaks).protocol (initialDistribution setup) horizon
-      scheduler).Trace state)
-    {history : setup.intendedProtocol.History},
-    intendedHistory? setup timeouts leaks bounds horizon scheduler trace = some history →
-      history.state = nativeDecodedState setup timeouts leaks state
-  | _, .start, history, replayed => by
-      cases replayed
-      rfl
-  | _, .extend (source := before) (target := after) prior joint legal realized, history,
-      replayed => by
-      obtain ⟨previous, previousReplay, advanced⟩ := Option.bind_eq_some_iff.mp replayed
-      have previousState := intendedHistory?_state prior previousReplay
-      cases before with
-      | none =>
-          cases after with
-          | none => cases advanced
-          | some after => exact extendIntended?_state advanced
-      | some before =>
-          cases after with
-          | none => cases advanced
-          | some after =>
-              change (match after.execution.application.config.history.drop
-                  before.execution.application.config.history.length with
-                | [] => some previous
-                | [completion] => extendIntended? setup previous
-                    (completion.decision.bind (decodeEventAction setup.program completion.event))
-                    (decodedPoint setup after.execution.application.config)
-                | _ => none) = some history at advanced
-              have path := reactive_protocol_graph_steps timeouts leaks (initialDistribution setup)
-                horizon scheduler before after joint realized
-              split at advanced
-              · rename_i dropped
-                cases advanced
-                rw [previousState]
-                have small : after.execution.application.config.history.length ≤
-                    before.execution.application.config.history.length := by
-                  have emptyLength := congrArg List.length dropped
-                  simp only [List.length_drop, List.length_nil] at emptyLength
-                  omega
-                change decodedPoint setup before.execution.application.config =
-                  decodedPoint setup after.execution.application.config
-                rw [EventGraph.Config.Step.path_eq_of_history_length_le path small]
-              · exact extendIntended?_state advanced
-              · cases advanced
+variable [Fintype Player] {bounds : MessageBounds setup.informationGraph} {horizon : Nat}
+  {scheduler : (application setup timeouts leaks).Scheduler}
 
 /-- **The replay lies at the projected intended site.** At a native history of
 a decision site of `who` with recall `past` and view `view`, an existing
@@ -314,8 +223,7 @@ theorem intendedHistory?_infoOf {who : Player} {past : List (application setup t
       scheduler).infoOf who native.trace =
       some (past, view))
     {history : setup.intendedProtocol.History}
-    (replayed : intendedHistory? setup timeouts leaks bounds horizon scheduler native.trace = some
-      history) :
+    (replayed : intendedHistory? setup timeouts leaks native.state = some history) :
     setup.intendedModel.infoOf who history.trace =
       projectView setup timeouts leaks who (some (past, view)) := by
   obtain ⟨state, trace⟩ := native
@@ -334,7 +242,7 @@ theorem intendedHistory?_infoOf {who : Player} {past : List (application setup t
         obtain ⟨rank, ⟨residual⟩⟩ := protocol_sourceResidual (timeouts := timeouts) (failureProfile
           setup.program)
           (bounds.onePacketMenu timeouts leaks) horizon scheduler trace control rfl
-        rw [setup.intended_info, intendedHistory?_state (timeouts := timeouts) trace replayed]
+        rw [setup.intended_info, intendedHistory?_eq_some.mp replayed]
         change setup.protocolObserve who (decodedPoint setup _) = _
         rw [decodedPoint_eq residual, projectView_observe setup timeouts leaks who
           control.execution rank

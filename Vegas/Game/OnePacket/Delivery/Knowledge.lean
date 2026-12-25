@@ -265,7 +265,7 @@ theorem Stands.defaulted_of_lost (wellFormed : setup.WellFormed) {remaining : Na
     {command : (application setup timeouts leaks).Command}
     (reached : next ∈ (execution.environmentStep (application setup timeouts leaks)
       command).support)
-    (lost : roundPlace timeouts leaks x remaining execution command next = none) :
+    (lost : roundPlace timeouts leaks remaining command next = none) :
     ∃ event who, execution.application.publicView.EventReady event ∧
       setup.informationGraph.actor? event = some who ∧
         who ∈ next.application.config.defaulted := by
@@ -275,7 +275,7 @@ theorem Stands.defaulted_of_lost (wellFormed : setup.WellFormed) {remaining : Na
     exact (none_ ⟨event, who, opened, acts, expired_defaulted opened due acts reached⟩).elim)
   have member : (none : Option (setup.intendedProtocol.History × DeliveryRecord setup timeouts
       leaks)) ∈ ((execution.environmentStep (application setup timeouts leaks) command).map
-        (roundPlace timeouts leaks x remaining execution command)).support :=
+        (roundPlace timeouts leaks remaining command)).support :=
     (PMF.mem_support_map_iff _ _ _).mpr ⟨next, reached, lost⟩
   rw [law, PMF.mem_support_bind_iff] at member
   obtain ⟨p, chosen, arrives⟩ := member
@@ -325,7 +325,7 @@ theorem delivery_visible (wellFormed : setup.WellFormed) {n : Nat}
       later.state = some control ∧ control.execution.application.config.defaulted ≠ ∅ := by
     have moved : later ≠ (E).initHistory := by
       rintro rfl
-      cases lost
+      cases stand_none.symm.trans lost
     rcases place_cases wellFormed placed with ⟨before, rfl, rfl⟩ | ⟨control, _, _, stands, rfl⟩
     · obtain ⟨after, trace⟩ := later
       cases trace with
@@ -341,7 +341,7 @@ theorem delivery_visible (wellFormed : setup.WellFormed) {n : Nat}
       have member := (PMF.mem_support_map_iff (D).place _ _).mpr
         ⟨_, (ExecutionProtocol.History.mem_follow_support (h := ⟨source, earlier⟩) legal).mpr
           ⟨_, reached, rfl⟩, rfl⟩
-      rw [follow_start (h := ⟨source, earlier⟩) before placed] at member
+      rw [follow_start (h := ⟨source, earlier⟩) before] at member
       obtain ⟨_, _, same⟩ := (PMF.mem_support_map_iff _ _ _).mp member
       cases same.trans lost
     · rcases stands.later_cases moved prior with ⟨actor, action, acting, member, _, there⟩ |

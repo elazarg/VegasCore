@@ -110,8 +110,7 @@ theorem delivery_forfeits (wellFormed : setup.WellFormed)
     · obtain rfl := Option.some.inj (acting.symm.trans turn.acting)
       obtain ⟨_ | submission⟩ := action
       · cases lost.symm.trans (there.trans (turn.stands.silent rfl))
-      · exact Or.inl ⟨_, x, point, turn.refused state (turn.replay_later moved prior)
-          (there.symm.trans lost)⟩
+      · exact Or.inl ⟨_, x, point, turn.refused state (there.symm.trans lost)⟩
     · cases turn.acting
   · rcases place_cases wellFormed placed with ⟨_, _, rfl⟩ | ⟨control, _, point, stands, rfl⟩
     · cases late

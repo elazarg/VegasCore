@@ -49,7 +49,7 @@ theorem SourceProgram.Setup.intendedProtocol_alone {state : setup.intendedProtoc
         ((ProtocolState.actor_observe setup.program point i j).trans second))
 
 theorem delivery_start : (D).place (E).initHistory =
-    some (setup.intendedProtocol.initHistory, .of none none) := rfl
+    some (setup.intendedProtocol.initHistory, .of none none) := stand_none
 
 theorem delivery_over (wellFormed : setup.WellFormed) (placed : (D).place h = some (x, d))
     (placed' : (D).place h' = some (y, d)) (over : (E).terminal h.state) :
@@ -135,7 +135,7 @@ theorem delivery_passes (wellFormed : setup.WellFormed) (placed : (D).place h = 
     have law : (D).passage (.of none none) = PMF.pure (moveTo (ServiceRecord.start horizon)) :=
       rfl
     rw [law, PMF.pure_bind]
-    exact follow_start before placed
+    exact follow_start before
   · obtain ⟨remaining, actor, execution⟩ := control
     cases actor with
     | some who =>

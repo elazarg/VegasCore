@@ -391,45 +391,18 @@ theorem _root_.Vegas.decodeEventAction_chance {event : setup.informationGraph.Ev
   rw [eventOwner?_eq_actor] at owner
   exact Option.map_eq_none_iff.mp (owner.trans chance)
 
-omit stands in
-omit [Fintype Player] in
-/-- A step of the graph appends one completion, with the choice that was made. -/
-theorem _root_.Vegas.history_of_step {before after : setup.informationGraph.Config}
-    {event : setup.informationGraph.EventId} {ready : before.cut.Ready event}
-    {action : setup.informationGraph.Action event}
-    (active : ∀ who, setup.informationGraph.actor? event = some who → who ∉ before.defaulted)
-    (member : after ∈ (before.step event ready action).support) :
-    ∃ completion : setup.informationGraph.Completion,
-      after.history = before.history ++ [completion] ∧
-        completion.decision.bind (decodeEventAction setup.program completion.event) =
-          decodeEventAction setup.program event action := by
-  obtain ⟨value, _, history⟩ := before.step_completion event ready action after member
-  refine ⟨_, history, ?_⟩
-  change (before.actualDecision event action).bind _ = _
-  cases acts : setup.informationGraph.actor? event with
-  | none =>
-      rw [decodeEventAction_chance acts action]
-      have ownerless : (setup.informationGraph.nodes event).actor = none := acts
-      simp only [EventGraph.Config.actualDecision, EventGraph.EventCode.actualDecision, ownerless]
-      rfl
-  | some who =>
-      rw [before.actualDecision_of_active event who acts (active who acts)]
-      rfl
-
 /-- **Completing the open event is moving ahead by its choice.** If the intended game
 offers the choice, then nobody fails, and the contract is at the point that the program
 is moved to. -/
-theorem advance_eq_ahead {after : (application setup timeouts leaks).Control}
-    {event : setup.informationGraph.EventId} {who : Player}
+theorem completes_ahead {event : setup.informationGraph.EventId} {who : Player}
     (acts : setup.informationGraph.actor? event = some who) {choice : Option (OwnAction Player L)}
     {handle : Option (Handle setup.informationGraph)}
     {native : EventGraphRuntime.State setup.informationGraph}
     (completes : Completes control.execution.application native event choice handle)
-    (drained : after.execution.application = native.drain) (wellFormed : setup.WellFormed) :
-    advanceIntended? setup timeouts leaks x (some control) (some after) = ahead? setup x choice ∧
-      ∀ y, ahead? setup x choice = some y → after.execution.application = native ∧
-        native.config.defaulted = ∅ ∧ ∃ next, decodedPoint setup native.config = some next ∧
-          y.state = some next := by
+    (wellFormed : setup.WellFormed) {y : setup.intendedProtocol.History}
+    (moved : ahead? setup x choice = some y) : native.drain = native ∧
+      native.config.defaulted = ∅ ∧ ∃ next, decodedPoint setup native.config = some next ∧
+        y.state = some next := by
   obtain ⟨⟨ready, action, decode, member⟩, _, _, _⟩ := completes
   obtain ⟨_, ⟨residual⟩⟩ := protocol_sourceResidual (failureProfile setup.program)
     (bounds.onePacketMenu timeouts leaks) horizon scheduler stands.trace control rfl
@@ -437,45 +410,14 @@ theorem advance_eq_ahead {after : (application setup timeouts leaks).Control}
     decodedPoint_step residual event ready action native.config member
   obtain rfl := Option.some.inj (hereEq.symm.trans stands.decoded)
   rw [decode] at reached
-  have active : who ∉ control.execution.application.config.defaulted := by
-    rw [stands.clear]
-    exact Finset.notMem_empty who
   have acting : ProtocolView.actor who setup.program (ProtocolState.observe who _ here) =
       some who := by
-    rw [decodedPoint_actor who ready stands.decoded, acts]
-    simp [Option.filter_some, active]
-  have extended := extendIntended?_eq_ahead stands.state acting reached
-  have ends : ∀ y, ahead? setup x choice = some y → after.execution.application = native ∧
-      native.config.defaulted = ∅ ∧ ∃ next, decodedPoint setup native.config = some next ∧
-        y.state = some next := by
-    intro y moved
-    have state := extendIntended?_state (extended.trans moved)
-    have clear := defaulted_eq_empty_of_decodedIntended nextEq
-      (setup.intended_of_history wellFormed y.trace next state)
-    exact ⟨drained.trans (native.drain_eq_of_empty clear), clear, next, nextEq, state⟩
-  refine ⟨?_, ends⟩
-  obtain ⟨completion, appended, decision⟩ := history_of_step (fun other owns =>
-    Option.some.inj (acts.symm.trans owns) ▸ active) member
-  obtain ⟨extra, whole⟩ := EventGraph.Config.Step.path_history_prefix native.drain_graph_steps
-  have history : after.execution.application.config.history.drop
-      control.execution.application.config.history.length = completion :: extra := by
-    rw [drained, ← whole, appended, List.append_assoc, List.drop_left]
-    rfl
-  cases extra with
-  | nil =>
-      have same : after.execution.application.config = native.config := by
-        rw [drained]
-        exact EventGraph.Config.Step.path_eq_of_history_length_le native.drain_graph_steps
-          (by rw [← whole]; simp)
-      simp only [advanceIntended?, history, decision, decode]
-      rw [same, nextEq, extended]
-  | cons first rest =>
-      simp only [advanceIntended?, history]
-      cases moved : ahead? setup x choice with
-      | none => rfl
-      | some y =>
-          rw [← (ends y moved).1.symm.trans drained] at whole
-          simp at whole
+    rw [decodedPoint_actor who ready stands.decoded, acts, stands.clear]
+    simp [Option.filter_some]
+  have state := ahead?_state stands.state acting moved reached
+  have clear := defaulted_eq_empty_of_decodedIntended nextEq
+    (setup.intended_of_history wellFormed y.trace next state)
+  exact ⟨native.drain_eq_of_empty clear, clear, next, nextEq, state⟩
 
 end Replayed
 

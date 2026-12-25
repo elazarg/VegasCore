@@ -91,9 +91,8 @@ accept everything.
   carries sequential equilibria between two games with the same decisions, and
   [padding](../GameTheoryExtensions/Analysis/Protocol/Padding.lean) derives this
   from conditions on single steps when the games differ in forced moves.
-* [Public states](../Vegas/Source/PublicState.lean) splits the states of a program, and
-  [Unguarded](../Vegas/Source/Unguarded.lean) shows that a player fails only by omitting an
-  action.
+* [Unguarded](../Vegas/Source/Unguarded.lean) shows that a player fails only by omitting an
+  action, if the guards accept everything.
 * The [record form of a program](../Vegas/Game/ProgramRecordGame.lean) and the
   [theorems over a network](../Vegas/Game/ProgramNetwork.lean) put these together.
   [Odds–Evens](../Vegas/Examples/OddsEvens/Network.lean) is an instance.

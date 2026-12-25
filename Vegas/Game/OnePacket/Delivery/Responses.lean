@@ -54,21 +54,15 @@ theorem follow_response (acting : control.actor = some who)
     (legal : (onePacketProtocol setup timeouts leaks bounds horizon scheduler).Legal h.state joint)
     {action : (application setup timeouts leaks).Action} (chosen : joint who = some action) :
     (h.follow joint).map (place setup timeouts leaks bounds horizon scheduler) =
-      PMF.pure (stand setup timeouts leaks (advanceIntended? setup timeouts leaks x (some control)
-          (some (answered setup timeouts leaks control who action)))
+      PMF.pure (stand setup timeouts leaks
         (some (answered setup timeouts leaks control who action))) := by
-  rw [h.follow_map_eq legal _ fun target => stand setup timeouts leaks
-    ((intendedHistory? setup timeouts leaks bounds horizon scheduler h.trace).bind fun x =>
-      advanceIntended? setup timeouts leaks x h.state target) target]
-  · have step : (onePacketProtocol setup timeouts leaks bounds horizon scheduler).step h.state
-        ⟨joint, legal⟩ = PMF.pure (some (answered setup timeouts leaks control who action)) := by
-      change (application setup timeouts leaks).transition (initialDistribution setup) horizon
-        scheduler h.state joint = _
-      rw [stands.current, transition_respond (horizon := horizon) (scheduler := scheduler) control
-        acting joint, chosen, Option.getD_some]
-    rw [step, PMF.pure_map, stands.replay, stands.current]
-    rfl
-  · exact fun _ _ => rfl
+  have step : (onePacketProtocol setup timeouts leaks bounds horizon scheduler).step h.state
+      ⟨joint, legal⟩ = PMF.pure (some (answered setup timeouts leaks control who action)) := by
+    change (application setup timeouts leaks).transition (initialDistribution setup) horizon
+      scheduler h.state joint = _
+    rw [stands.current, transition_respond (horizon := horizon) (scheduler := scheduler) control
+      acting joint, chosen, Option.getD_some]
+  rw [h.follow_map_eq legal _ (stand setup timeouts leaks) fun _ _ => rfl, step, PMF.pure_map]
 
 /-- The packet that a submission emits is the one that the player computes. -/
 theorem emitted_eq (submission : (application setup timeouts leaks).Submission) :
@@ -84,17 +78,15 @@ end Replayed
 theorem Stands.silent (stands : Stands setup timeouts leaks bounds horizon scheduler h control x
     point y) {action : (application setup timeouts leaks).Action}
     (silent : action.transmission = none) :
-    stand setup timeouts leaks (advanceIntended? setup timeouts leaks x (some control)
-        (some (answered setup timeouts leaks control who action)))
-      (some (answered setup timeouts leaks control who action)) =
+    stand setup timeouts leaks (some (answered setup timeouts leaks control who action)) =
       some (y, .of (some ((serviceRecord setup timeouts leaks control).respond who none))
         y.state) := by
   obtain ⟨transmission⟩ := action
   change transmission = none at silent
   subst silent
   have moved := stand_undisturbed (before := control)
-    (after := answered setup timeouts leaks control who ⟨none⟩) ⟨rfl, rfl, rfl⟩ (some x)
-  rw [Option.bind_some, Option.bind_some, stands.sent, Option.map_some,
+    (after := answered setup timeouts leaks control who ⟨none⟩) ⟨rfl, rfl, rfl⟩
+  rw [stands.replay, Option.bind_some, stands.sent, Option.map_some,
     serviceRecord_respond] at moved
   exact moved
 
@@ -214,20 +206,19 @@ theorem sent_submitted {submission : (application setup timeouts leaks).Submissi
 offers it. -/
 theorem submitted {submission : (application setup timeouts leaks).Submission}
     (named : submission.call.packet.event? setup.informationGraph = some event) :
-    stand setup timeouts leaks (advanceIntended? setup timeouts leaks x (some control)
-        (some (answered setup timeouts leaks control who ⟨some submission⟩)))
-      (some (answered setup timeouts leaks control who ⟨some submission⟩)) =
+    stand setup timeouts leaks
+        (some (answered setup timeouts leaks control who ⟨some submission⟩)) =
       (ahead? setup x (callContent setup (answered setup timeouts leaks control who
         ⟨some submission⟩).execution.application submission.call.packet)).map fun z =>
           (z, .of (some ((serviceRecord setup timeouts leaks control).respond who
             (emitted control.execution who ⟨some submission⟩))) z.state) := by
-  have still : advanceIntended? setup timeouts leaks x (some control)
+  have played : intendedHistory? setup timeouts leaks
       (some (answered setup timeouts leaks control who ⟨some submission⟩)) = some x := by
-    simp only [advanceIntended?, ((reactive_respond_application timeouts) leaks control.execution
-      who ⟨some submission⟩).1, List.drop_length]
-  rw [still]
-  simp only [stand, Option.bind_some, withSent, sentChoice?, turn.openPacket_submitted named,
-    Option.map_some, Option.elim_some, serviceRecord_respond]
+    refine Eq.trans ?_ turn.replay
+    exact congrArg (fun config => setup.intendedProtocol.historyAt? (decodedPoint setup config))
+      ((reactive_respond_application timeouts) leaks control.execution who ⟨some submission⟩).1
+  simp only [stand, played, Option.bind_some, withSent, sentChoice?,
+    turn.openPacket_submitted named, Option.map_some, Option.elim_some, serviceRecord_respond]
   rfl
 
 end AtTurn

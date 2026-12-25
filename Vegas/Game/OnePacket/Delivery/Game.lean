@@ -52,7 +52,7 @@ def TurnAct.response {count : Nat} (way : TurnAct count) (who : Player)
 
 open Classical in
 /-- **The one-packet game as a delivery of the intended game.** Everything matters of a history of
-the program. No player omits its choice, and no player is asked who is out. -/
+the program, and no player omits its choice. -/
 def delivery : Delivery setup.intendedModel
     (onePacketInformation setup timeouts leaks bounds horizon scheduler) where
   toOutline := .complete setup.intendedModel
@@ -116,23 +116,19 @@ theorem place_cases (wellFormed : setup.WellFormed)
   | none =>
       have placed : place setup timeouts leaks bounds horizon scheduler h = some (y, d) := placed
       unfold place stand at placed
+      rw [current] at placed
       obtain ⟨z, moved, same⟩ := Option.map_eq_some_iff.mp placed
       cases same
       obtain ⟨x, replay, sent⟩ := Option.bind_eq_some_iff.mp moved
-      rw [current] at sent ⊢
       obtain rfl := Option.some.inj sent
-      have before := intendedHistory?_state h.trace replay
-      rw [current] at before
-      have before : x.state = none := before
+      have before : x.state = none := intendedHistory?_eq_some.mp replay
       exact Or.inl ⟨rfl, eq_initHistory_of_state before, by rw [before]; rfl⟩
 
 theorem Stands.placed (stands : Stands setup timeouts leaks bounds horizon scheduler h control x
     point y) : (D).place h =
       some (y, .of (some (serviceRecord setup timeouts leaks control)) y.state) := by
-  change stand setup timeouts leaks (intendedHistory? setup timeouts leaks bounds horizon scheduler
-    h.trace) h.state = _
-  unfold stand
-  rw [stands.replay, stands.current, Option.bind_some, stands.sent]
+  change stand setup timeouts leaks h.state = _
+  rw [stand, stands.current, stands.replay, Option.bind_some, stands.sent]
   rfl
 
 /-- **The record shows whose turn it is.** -/
@@ -198,8 +194,7 @@ theorem alone (acting : control.actor = some who) (other : Player)
 theorem follow_action (acting : control.actor = some who)
     {action : (application setup timeouts leaks).Action} (member : action ∈ Menu) :
     (h.follow ((E).singletonJoint who (some action))).map (D).place =
-      PMF.pure (stand setup timeouts leaks (advanceIntended? setup timeouts leaks x (some control)
-          (some (answered setup timeouts leaks control who action)))
+      PMF.pure (stand setup timeouts leaks
         (some (answered setup timeouts leaks control who action))) :=
   stands.follow_response acting ((N).legal_singletonJoint (stands.running acting)
       (stands.alone acting) ⟨some action, stands.info acting ▸ ⟨_, member, rfl⟩⟩)
@@ -223,7 +218,8 @@ theorem turn_eq : (DeliveryRecord.of (some (serviceRecord setup timeouts leaks c
 /-- It sees what the player sees in the program. -/
 theorem view_eq : projectView setup timeouts leaks who (some (Past, View)) =
     setup.protocolObserve who x.state :=
-  (intendedHistory?_infoOf h (turn.info turn.acting) turn.replay).symm.trans
+  (intendedHistory?_infoOf h (turn.info turn.acting)
+    ((congrArg _ turn.current).trans turn.replay)).symm.trans
     (setup.intended_info who x.trace)
 
 /-- The player can see the value that it opens next. -/

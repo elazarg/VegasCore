@@ -185,13 +185,14 @@ theorem own_of_projected (wellFormed : setup.WellFormed)
         (decodedPoint_eq_of_isPrefix ordered).trans decoded
       have free := (decoded_invariants_of_projected_intended_site wellFormed source site projected
         ⟨h, info⟩ point (by rw [current]; exact decoded)).1
-      obtain ⟨x, replay⟩ := intendedHistory?_isSome_of_debtFree wellFormed h.trace control current
+      obtain ⟨x, state⟩ := exists_intendedHistory_of_debtFree wellFormed h.trace control current
         fun point' same player => by
           obtain rfl := Option.some.inj (decoded.symm.trans same)
           by_cases own : player = who
           · exact own ▸ free
           · exact (others player own).2
-      obtain ⟨_, stands⟩ := replayed_of_replay wellFormed current replay
+      obtain ⟨_, stands⟩ := replayed_of_replay wellFormed current
+        (intendedHistory?_eq_some.mpr (state.trans (congrArg _ current)))
       have turn := stands.atTurn_of_pending (info ▸ pending)
       exact ⟨h, x, _, ⟨turn.stands.placed, turn.turn_eq⟩, info⟩
 
@@ -209,11 +210,12 @@ theorem Stands.of_boundary (wellFormed : setup.WellFormed) {rank : Nat}
   classical
   have decoded : decodedPoint setup anchor.application.config = some point :=
     (decodedPoint_eq_of_isPrefix boundary.ordered).trans decoded
-  obtain ⟨x, replay⟩ := intendedHistory?_isSome_of_debtFree wellFormed h.trace _ state
+  obtain ⟨x, ends⟩ := exists_intendedHistory_of_debtFree wellFormed h.trace _ state
     fun point' same player => by
       obtain rfl := Option.some.inj (decoded.symm.trans same)
       exact ProtocolState.Intended.not_owesFailure player _ _ intended
-  obtain ⟨point', stands⟩ := replayed_of_replay wellFormed state replay
+  obtain ⟨point', stands⟩ := replayed_of_replay wellFormed state
+    (intendedHistory?_eq_some.mpr (ends.trans (congrArg _ state)))
   obtain rfl := Option.some.inj (decoded.symm.trans stands.decoded)
   have untouched : ∀ event, anchor.application.publicView.EventReady event → ∀ player,
       ∀ entry ∈ anchor.logs player,
@@ -279,12 +281,12 @@ theorem delivery_fidelity [Finite setup.intendedProtocol.History]
     obtain rfl : source = ⟨(D).view who site.1, laws.isDecisionInfo own⟩ := Subtype.ext projected
     have law := follows.belief who site own
     have replays : ∀ k ∈ (native.belief who site).support,
-        intendedHistory? setup timeouts leaks bounds horizon scheduler k.1.trace =
+        intendedHistory? setup timeouts leaks k.1.state =
           ((D).sketch ((D).place k.1)).map Prod.fst := by
       intro k member
       obtain ⟨x, d, acting⟩ := follows.acting_of_belief own member
       obtain ⟨_, _, _, turn, _⟩ := atTurn_of_turn wellFormed acting.1 acting.2
-      rw [turn.replay, acting.1]
+      rw [turn.current, turn.replay, acting.1]
       rfl
     rw [map_congr_on_support _ replays]
     have law := congrArg (PMF.map (Option.map Prod.fst)) law
@@ -343,6 +345,6 @@ theorem delivery_fidelity [Finite setup.intendedProtocol.History]
     have acting' : (D).Acting who h' sourceHistory.1 d := ⟨placed, acting.2⟩
     refine ⟨⟨h', (laws.tells acting acting' view rfl).trans info⟩, ?_⟩
     obtain ⟨_, _, _, turn, _⟩ := atTurn_of_turn wellFormed acting'.1 acting'.2
-    exact turn.replay
+    exact (congrArg _ turn.current).trans turn.replay
 
 end Vegas

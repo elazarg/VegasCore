@@ -56,13 +56,14 @@ theorem Replayed.exists_response (wellFormed : setup.WellFormed)
   induction trace generalizing control x point later with
   | start => cases stands.current
   | @extend source target prior joint legal reached ih =>
-      obtain ⟨x₀, replay, _⟩ := Option.bind_eq_some_iff.mp stands.replay
       cases source with
       | none =>
           obtain ⟨draw, _, same⟩ := (PMF.mem_support_map_iff _ _ _).mp reached
           obtain rfl := Option.some.inj (same.trans stands.current)
           cases earlier <;> cases split
       | some before =>
+          obtain ⟨x₀, replay⟩ := exists_intendedHistory_before wellFormed prior joint
+            (stands.current ▸ reached) stands.replay
           obtain ⟨point₀, there⟩ := replayed_of_replay (h := ⟨some before, prior⟩) wellFormed rfl
             replay
           rcases there.later_cases (later := ⟨target, prior.extend joint legal reached⟩)

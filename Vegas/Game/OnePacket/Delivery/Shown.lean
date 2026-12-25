@@ -407,15 +407,8 @@ theorem shown_next {p p' q q' : ProtocolState setup.program}
 
 /-- A history of the intended game is empty exactly before the initial draw. -/
 theorem eq_initHistory_of_state {y : setup.intendedProtocol.History} (before : y.state = none) :
-    y = setup.intendedProtocol.initHistory := by
-  obtain ⟨state, trace⟩ := y
-  have count := setup.protocol_history_length _ (restrictAvailable.trace trace)
-  have whole : setup.protocolRemaining state = instructionCount setup.program + 1 :=
-    congrArg setup.protocolRemaining before
-  rw [restrictAvailable.trace_length] at count
-  cases trace with
-  | start => rfl
-  | extend => simp only [Trace.length] at count; omega
+    y = setup.intendedProtocol.initHistory :=
+  setup.intended_state_injective before
 
 /-- **What a history shows determines what its predecessor showed.** -/
 theorem shown_prior (wellFormed : setup.WellFormed) {early : Prop}

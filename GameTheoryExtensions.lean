@@ -78,5 +78,6 @@ public import GameTheoryExtensions.Protocol.ContinuationHorizon
 public import GameTheoryExtensions.Protocol.JointDistribution
 public import GameTheoryExtensions.Protocol.MenuRestriction
 public import GameTheoryExtensions.Protocol.SingleStep
+public import GameTheoryExtensions.Protocol.StateHistory
 
 @[expose] public section

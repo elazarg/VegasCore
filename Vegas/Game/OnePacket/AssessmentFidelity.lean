@@ -67,7 +67,7 @@ structure OnePacketAssessmentFidelity
     forcedAgent (timeouts := timeouts) (menu) Initial horizon scheduler who site.1 →
     ∀ {event}, pendingEvent setup timeouts leaks who site.1 = some event →
       (native.belief who site).map (fun history =>
-        intendedHistory? setup timeouts leaks bounds horizon scheduler history.1.trace) =
+        intendedHistory? setup timeouts leaks history.1.state) =
       (intended.belief who source).map (fun history => some history.1)
   continuation : ∀ (rank : Nat) (start : (E).History)
     (anchor : (application setup timeouts leaks).Execution),
@@ -87,7 +87,6 @@ structure OnePacketAssessmentFidelity
     SourceDecisionRealization setup timeouts leaks bounds horizon scheduler source site →
     ∀ sourceHistory : setup.intendedModel.InformationHistory who source.1,
       ∃ history : (N).InformationHistory who site.1,
-        intendedHistory? setup timeouts leaks bounds horizon scheduler history.1.trace =
-          some sourceHistory.1
+        intendedHistory? setup timeouts leaks history.1.state = some sourceHistory.1
 
 end Vegas
