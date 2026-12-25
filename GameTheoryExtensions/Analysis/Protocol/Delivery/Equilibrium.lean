@@ -16,9 +16,7 @@ and `γ` depends on the way to act and on the key
 gains nothing by sending another choice if it gains nothing in the program, and
 nothing by another way if the shared lotteries are undominated
 (`GameTheory.Protocol.InformationModel.Delivery.Follows.gain_nonpos`). If the player might omit
-its choice, then the omission is optimal in the program, so everything is worth `e`. A player that
-is out gets `e` whatever it does
-(`GameTheory.Protocol.InformationModel.Delivery.Follows.gain_aside`).
+its choice, then the omission is optimal in the program, so everything is worth `e`.
 -/
 
 noncomputable section
@@ -117,7 +115,6 @@ structure Follows (D : Delivery M N) (laws : D.Laws) (source : M.BehavioralAsses
     D.placeBelief target site =
       (D.programBelief source ⟨_, laws.isDecisionInfo own⟩).bind fun s =>
         (hidden (D.key i site.1)).map fun d => some (s, d)
-  outside : ∀ i (site : N.InformationSite i), D.Out i site.1 → D.placeBelief target site none = 0
 
 /-- The value in the program of making the choice at a turn once by the given law. -/
 def Laws.turnValue (laws : D.Laws) (source : M.BehavioralAssessment)
@@ -243,7 +240,7 @@ theorem turnValue_eq (remembers : M.DecisionRecall) (ends : T.WellFoundedHistori
     (choices : PMF (M.Choice i (D.view i site.1))) :
     laws.turnValue source ends payoff own choices =
       expect (source.belief i ⟨_, laws.isDecisionInfo own⟩) fun x => expect choices fun choice =>
-        expect (x.1.follow (T.singletonJoint i choice.1))
+        expect (D.advance x.1 (T.singletonJoint i choice.1))
           (programValue M ends source.strategy (payoff i)) := by
   refine (source.onceValue_eq remembers ends (payoff i) laws.alone
     ⟨_, laws.isDecisionInfo own⟩ (fun x believed => (follows.moves own believed).1)
@@ -251,7 +248,8 @@ theorem turnValue_eq (remembers : M.DecisionRecall) (ends : T.WellFoundedHistori
   refine expect_congr_on_support fun x _ => ?_
   rw [PMF.bind_bind, expect_bind_tower _ _ _ (payoffIntegrable_of_finite _ _)]
   exact expect_congr_on_support fun choice _ =>
-    expect_bind_tower _ _ _ (payoffIntegrable_of_finite _ _)
+    (expect_bind_tower _ _ _ (payoffIntegrable_of_finite _ _)).trans
+      (expect_advance D.toOutline ends _ _ _ _).symm
 
 omit [∀ i, DecidableEq (N.InfoState i)] [Finite E.History] in
 /-- Omitting the choice is worth the payoff after a failure. -/
@@ -265,7 +263,7 @@ theorem turnValue_omission (stakes : D.Stakes payoff payoff' floor) (remembers :
   rw [expect_pure]
   have omits' : ∀ {info : M.InfoState i} (_ : M.infoOf i x.1.trace = info)
       (choice : M.Choice i info), D.omission i info = some choice →
-      expect (x.1.follow (T.singletonJoint i choice.1))
+      expect (D.advance x.1 (T.singletonJoint i choice.1))
         (programValue M ends source.strategy (payoff i)) = floor i := by
     rintro _ rfl choice offered
     exact stakes.omission_value ends source.strategy (follows.moves own believed).2 offered
@@ -372,8 +370,8 @@ theorem exists_factor (stakes : D.Stakes payoff payoff' floor) (remembers : M.De
     obtain ⟨x, believed⟩ := (source.belief i ⟨_, laws.isDecisionInfo own⟩).support_nonempty
     obtain ⟨h, y, acts, _, here⟩ := follows.acting own believed possible
     exact first i h y d way acts (by rw [← laws.key_eq acts, here, prompt])
-  · rw [average (some way) (read := fun x => expect (x.follow (T.singletonJoint i choice.1)) V)
-      (fun same running active => laws.follow_congr stakes ends same running active _)
+  · rw [average (some way) (read := fun x => expect (D.advance x (T.singletonJoint i choice.1)) V)
+      (fun same running active => laws.advance_congr stakes ends same running active _)
       fun h x d acts here => ?_, follows.turnValue_eq remembers ends own]
     · simp only [expect_pure]
       rfl
@@ -382,7 +380,7 @@ theorem exists_factor (stakes : D.Stakes payoff payoff' floor) (remembers : M.De
           expect ((h.follow (E.singletonJoint i (D.play i info way choice).1)).bind
               (N.runBehavioralTerminalFrom ends' target.strategy)) (payoff' i) =
             floor i + send d (some way) *
-              (expect (x.follow (T.singletonJoint i choice.1)) V - floor i) := by
+              (expect (D.advance x (T.singletonJoint i choice.1)) V - floor i) := by
         rintro _ rfl choice regular
         exact (worths i h x d acts).1 way choice regular
       exact moved here choice regular
@@ -493,7 +491,7 @@ private theorem exists_values (stakes : D.Stakes payoff payoff' floor)
           exact (PMF.mem_support_iff _ _).mp member never
     · rw [component, ite_eq_right never, silence, flat never, sub_self, mul_zero, mul_zero]
   refine ⟨best - floor i, sub_nonneg.mpr above, first, components, ?_, fun choice => ?_⟩
-  · rw [follows.plays i site.1 (.inl own), carry_of_own own]
+  · rw [follows.plays i site.1 own, carry_of_own own]
     by_cases never : omits (D.omission i (D.view i site.1)) law = 0
     · have split : (D.decide source.strategy lottery (D.key i site.1) i (D.view i site.1)).map
           (D.respond i site.1) = (lottery (D.key i site.1)).bind
@@ -575,45 +573,6 @@ theorem gain_nonpos (stakes : D.Stakes payoff payoff' floor) (remembers : M.Deci
   · refine le_trans ?_ (ways o)
     rw [target.gain_eq_onceValue_sub, target.gain_eq_onceValue_sub, components]
     exact sub_le_sub_right below _
-
-omit [∀ i, DecidableEq (M.InfoState i)] [Finite T.History] in
-/-- **A player that is out gains nothing**, whatever it does. -/
-theorem gain_aside (stakes : D.Stakes payoff payoff' floor) (remembers' : N.DecisionRecall)
-    (ends' : E.WellFoundedHistories) {i : ι} {site : N.InformationSite i} (out : D.Out i site.1)
-    (law : PMF (N.Choice i site.1)) : target.gain ends' payoff' site law = 0 := by
-  have aside {h : N.InformationHistory i site.1} (member : h ∈ (target.belief i site).support) :
-      ∃ x d, D.Aside i h.1 x d := by
-    have placed : D.sketch (D.place h.1) ∈ (D.placeBelief target site).support :=
-      (PMF.mem_support_map_iff _ _ _).mpr ⟨h, member, rfl⟩
-    cases here : D.place h.1 with
-    | none =>
-        rw [here] at placed
-        exact (placed (follows.outside i site out)).elim
-    | some place =>
-        obtain ⟨h₀, x₀, d₀, asks, info⟩ := out
-        exact ⟨place.1, place.2, here, laws.aware_aside asks here (h.2.trans info.symm)⟩
-  have flat (law : PMF (N.Choice i site.1)) :
-      target.onceValue ends' (payoff' i) site law = floor i := by
-    rw [target.onceValue_eq remembers' ends' (payoff' i) laws.alone' site fun h member => by
-      obtain ⟨x, d, asks⟩ := aside member
-      exact (laws.aside asks).1]
-    refine (expect_congr_on_support fun h member => ?_).trans (expect_constant _ (floor i))
-    obtain ⟨x, d, asks⟩ := aside member
-    have lost := stakes.aside asks
-    obtain ⟨running, active, _⟩ := laws.aside asks
-    rw [expect_bind_tower _ _ _ (payoffIntegrable_of_finite _ _)]
-    refine (expect_congr_on_support fun later member => ?_).trans (expect_constant _ (floor i))
-    refine Lost.value (fun n final reaches over => ?_) ends' target.strategy
-    obtain ⟨choice, _, reached⟩ := (PMF.mem_support_bind_iff _ _ _).mp member
-    have legal : E.Legal h.1.state (E.singletonJoint i choice.1) := by
-      have moved : ∀ {info : N.InfoState i} (_ : N.infoOf i h.1.trace = info)
-          (choice : N.Choice i info), E.Legal h.1.state (E.singletonJoint i choice.1) := by
-        rintro _ rfl choice
-        exact N.legal_singletonJoint running (fun _ other => laws.alone' other active) choice
-      exact moved h.2 choice
-    obtain ⟨_, realized, rfl⟩ := (History.mem_follow_support legal).mp reached
-    exact lost (n + 1) final (.step _ legal realized reaches) over
-  rw [target.gain_eq_onceValue_sub, flat, flat, sub_self]
 
 end Follows
 

@@ -14,6 +14,10 @@ player that is out of the game. An outline
 (`GameTheory.Protocol.InformationModel.Outline`) leaves them out: histories with the same
 outline look the same to the player that moves, and go on in the same way
 (`GameTheory.Protocol.InformationModel.Outline.runBehavioralFrom`).
+
+An outline may also leave out steps in which nobody decides anything and only one thing can
+happen, for example the moves that a player would make if it were not out of the game.
+`GameTheory.Protocol.InformationModel.Outline.settle` is the history after these steps.
 -/
 
 noncomputable section
@@ -40,12 +44,16 @@ structure Outline (M : InformationModel T) where
       (y.follow (T.singletonJoint i action)).map spot
   chance : ∀ {x y}, spot x = spot y → T.IsChance x.state →
     (x.follow T.noop).map spot = (y.follow T.noop).map spot
+  /-- The next step does not matter: nobody decides anything, and only one thing can happen. -/
+  skips : T.History → Prop
+  forced : ∀ {x}, skips x → T.IsChance x.state ∧ ∃ y, x.follow T.noop = PMF.pure y
+  skips_congr : ∀ {x y}, spot x = spot y → skips x → skips y
 
 namespace Outline
 
 variable {M : InformationModel T}
 
-/-- Everything matters. -/
+/-- Everything matters, and every step does. -/
 def complete {ι : Type} [DecidableEq ι] {T : ExecutionProtocol.{0, 0, 0} ι}
     (M : InformationModel T) : Outline M where
   Spot := T.History
@@ -56,6 +64,9 @@ def complete {ι : Type} [DecidableEq ι] {T : ExecutionProtocol.{0, 0, 0} ι}
   info := by rintro _ _ _ rfl _; rfl
   step := by rintro _ _ _ rfl _ _ _; rfl
   chance := by rintro _ _ rfl _; rfl
+  skips _ := False
+  forced := False.elim
+  skips_congr _ := False.elim
 
 variable (O : Outline M)
 

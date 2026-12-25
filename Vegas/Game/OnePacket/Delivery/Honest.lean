@@ -36,13 +36,12 @@ theorem honestProfile_plays (wellFormed : setup.WellFormed)
     (intended : setup.intendedModel.BehavioralAssessment) :
     (D).Plays (honestProfile setup timeouts leaks bounds (initialDistribution setup) horizon
       scheduler intended) intended.strategy fun _ => PMF.pure (some .send) := by
-  rintro who info (own | ⟨_, _, _, asks, _⟩)
-  · rw [Delivery.carry_of_sure own rfl rfl]
-    obtain ⟨h, x, d, acting, rfl⟩ := own
-    obtain ⟨control, point, event, turn, -⟩ := atTurn_of_turn wellFormed acting.1 acting.2
-    rw [turn.info turn.acting]
-    exact turn.honestChoice_eq intended
-  · cases asks.2
+  intro who info own
+  rw [Delivery.carry_of_sure own rfl rfl]
+  obtain ⟨h, x, d, acting, rfl⟩ := own
+  obtain ⟨control, point, event, turn, -⟩ := atTurn_of_turn wellFormed acting.1 acting.2
+  rw [turn.info turn.acting]
+  exact turn.honestChoice_eq intended
 
 /-- **Honest play stays on the program and is never late.** -/
 theorem honest_run_intended [(application setup timeouts leaks).FiniteNature

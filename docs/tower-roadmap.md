@@ -273,16 +273,26 @@ the comparison, as before. It follows points 1 to 4:
   independence, so the paper's theorem has no such condition.
 * No law says that a choice that is sent never looks like an omission. So the general theorem
   puts no condition on guards.
+* One step of the delivered game may cover several steps of the program. When a player has
+  failed, the ledger completes the rest of its events at once, while the program still has a
+  step for each of them, in which nobody decides anything. The outline names these steps, and
+  the comparison leaves them out
+  (`GameTheory.Protocol.InformationModel.Outline.settle`). So a player that is out never has
+  a turn, and the theorem needs no case for it.
 
 The one-packet game satisfies the new laws for programs in which everyone follows the rules
 (`Vegas.delivery_laws`), so the paper's theorem is an instance as before.
 
 **The ledger (next).** What is missing is the same instance for programs in which players may
-omit. The parts are:
+omit. There should be one instance, for a program with any menu between the intended choices and
+all values, so that the paper's theorem and this one share their proof. The parts are:
 
-* what matters of a history, and the law `mixes`, from the record form of the program;
-* the step in which an event expires and the program goes on with an omission;
-* turns of a player that is out, at which it keeps silent.
+* *where a history of the ledger stands*, read from its state. The histories of a program should
+  be determined by their states, so that no replay of the completed events is needed;
+* *what matters of a history*: what everyone sees, and what the players that have not failed
+  know. This and the law `mixes` come from the record form of the program;
+* *expiry*: an event that expires, or a disclosure that is rejected, completes with a failure, and
+  then the rest of that player's events do.
 
 Then the abstract network can be deleted.
 

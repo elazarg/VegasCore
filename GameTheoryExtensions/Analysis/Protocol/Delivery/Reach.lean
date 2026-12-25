@@ -57,7 +57,7 @@ theorem Laws.exists_place [Finite E.History] [Finite D.Way] (laws : D.Laws)
 private theorem Laws.exists_passed (laws : D.Laws) {h : E.History} {x y : T.History}
     {d r : D.Record} (placed : D.place h = some (x, d)) (running : ¬ E.terminal h.state)
     (idle : D.turn d = none) {p : Passage T D.Record} (chosen : p ∈ (D.passage d).support)
-    (arrived : some (y, r) ∈ (p.arrive x (x.follow T.noop)).support)
+    (arrived : some (y, r) ∈ (p.arrive x (D.advance x T.noop)).support)
     (program : (i : ι) → M.BehavioralPolicy i) :
     ∃ later, D.place later = some (y, r) ∧ later.trace.length = h.trace.length + 1 := by
   refine laws.exists_later program (fun _ => PMF.pure none) placed running ?_
@@ -69,7 +69,7 @@ private theorem Laws.exists_sent (laws : D.Laws) {i : ι} {h : E.History} {x y :
     {d : D.Record} (acts : D.Acting i h x d) (way : D.Way) {info : M.InfoState i}
     (same : D.view i (N.infoOf i h.trace) = info) {choice : M.Choice i info}
     (regular : D.omission i info ≠ some choice)
-    (step : y ∈ (x.follow (T.singletonJoint i choice.1)).support) :
+    (step : y ∈ (D.advance x (T.singletonJoint i choice.1)).support) :
     ∃ later, D.place later = some (y, D.sent d way y) := by
   subst same
   obtain ⟨later, _, here⟩ := (PMF.mem_support_map_iff _ _ _).mp (laws.plays acts way choice
@@ -107,7 +107,7 @@ private theorem Laws.exists_onward [Finite E.History] (laws : D.Laws)
           have possible : D.Possible x d p := ⟨⟨h, placed, going⟩, .inl ⟨turn, chosen⟩⟩
           cases p with
           | fails =>
-              obtain ⟨_, _, ⟨_, late⟩, _⟩ := laws.fails possible
+              obtain ⟨_, ⟨_, late⟩, _⟩ := laws.fails possible
               cases onTime.symm.trans late
           | drops back next =>
               obtain ⟨_, ⟨_, late⟩, _⟩ := laws.drops possible
@@ -130,7 +130,7 @@ private theorem Laws.exists_dropped [Finite E.History] (laws : D.Laws)
     (waited : D.waited d ≠ []) (active : T.active x.state i)
     (offered : D.omission i (M.infoOf i x.trace) = some choice) :
     ∃ h y r, D.place h = some (y, r) ∧ D.late r = none ∧
-      x.follow (T.singletonJoint i choice.1) = PMF.pure y := by
+      D.advance x (T.singletonJoint i choice.1) = PMF.pure y := by
   obtain ⟨bound, _, bounded⟩ := E.exists_pos_boundedHorizon
   suffices claim : ∀ n (h : E.History) d, bound ≤ h.trace.length + n →
       D.place h = some (x, d) → D.waited d ≠ [] → _ from
@@ -160,7 +160,7 @@ private theorem Laws.exists_dropped [Finite E.History] (laws : D.Laws)
           obtain ⟨p, chosen⟩ := (D.passage d).support_nonempty
           have possible : D.Possible x d p := ⟨⟨h, placed, going⟩, .inl ⟨turn, chosen⟩⟩
           cases p with
-          | fails => cases offered.symm.trans ((laws.fails possible).2.2.2 _ _)
+          | fails => cases offered.symm.trans ((laws.fails possible).2.2 _ _)
           | moves next => exact ((laws.chance turn possible).2 _ active).elim
           | stays next =>
               obtain ⟨later, here, longer⟩ := laws.exists_passed placed going turn chosen
@@ -174,19 +174,19 @@ private theorem Laws.exists_dropped [Finite E.History] (laws : D.Laws)
               exact ⟨later, _, _, here, (laws.drops possible).2.2, law⟩
 
 /-- **Every decision of the program comes up, at a first chance.** -/
-theorem Laws.exists_first_turn [Finite E.History] (laws : D.Laws)
+theorem Laws.exists_first_turn [Finite E.History] (laws : D.Laws) (ends : T.WellFoundedHistories)
     {program : (i : ι) → M.BehavioralPolicy i}
     (mixed : ∀ i (site : M.InformationSite i), FullSupport (program i site.1))
     (x : T.History) {i : ι} (running : ¬ T.terminal x.state) (active : T.active x.state i) :
     ∃ h d way, D.Acting i h x d ∧ D.prompt (D.keyOf d) = some way := by
   classical
-  have reached : ∀ {state} (trace : T.Trace state), ∃ h d, D.place h = some (⟨state, trace⟩, d) ∧
-      D.late d = none := by
+  have reached : ∀ {state} (trace : T.Trace state),
+      ∃ h d, D.place h = some (D.settle ⟨state, trace⟩, d) ∧ D.late d = none := by
     intro state trace
     induction trace with
     | start =>
         obtain ⟨d, begins, onTime, _⟩ := laws.start
-        exact ⟨_, d, begins, onTime⟩
+        exact ⟨_, d, (Outline.settle_of_not_skips (laws.rests begins)).symm ▸ begins, onTime⟩
     | extend prior joint legal realized ih =>
         obtain ⟨h, d, placed, onTime⟩ := ih
         set x : T.History := ⟨_, prior⟩ with isBefore
@@ -198,6 +198,15 @@ theorem Laws.exists_first_turn [Finite E.History] (laws : D.Laws)
           have positive := M.historyReachWeight_pos_of_fullSupport program mixed y
           rw [← reach_mul_step M program (before := x) moved rfl, zero, mul_zero] at positive
           exact positive.false
+        by_cases skips : D.skips x
+        · obtain ⟨idle, z, forced⟩ := D.forced skips
+          rw [M.runBehavioralFrom_one_of_idle program idle.1 idle.2, forced,
+            PMF.mem_support_pure_iff] at step
+          exact ⟨h, d, Outline.settle_of_skipped ends ⟨skips, step ▸ forced⟩ ▸ placed, onTime⟩
+        rw [Outline.settle_of_not_skips skips] at placed
+        have settles {law : PMF T.History} (step : y ∈ law.support) :
+            D.settle y ∈ (law.map D.settle).support :=
+          (PMF.mem_support_map_iff _ _ _).mpr ⟨y, step, rfl⟩
         obtain ⟨h, d, placed, onTime, going, ⟨i, way, turn, first⟩ | ⟨turn, next, chosen⟩⟩ :=
           laws.exists_onward program legal.1 placed onTime
         · have acts : D.Acting i h x d := ⟨placed, turn⟩
@@ -209,22 +218,25 @@ theorem Laws.exists_first_turn [Finite E.History] (laws : D.Laws)
           · obtain ⟨h', kept⟩ := laws.exists_kept acts
             obtain ⟨h', y', r, here, late, law⟩ := laws.exists_dropped program kept
               (by simp [laws.waited_kept acts]) active offered
-            rw [law, PMF.mem_support_pure_iff] at step
-            exact ⟨h', r, step ▸ here, late⟩
-          · obtain ⟨later, here⟩ := laws.exists_sent acts way (laws.view_eq acts) offered step
-            exact ⟨later, _, here, laws.arrives acts first moved rfl⟩
+            have settled := settles step
+            rw [show PMF.map D.settle _ = _ from law, PMF.mem_support_pure_iff] at settled
+            exact ⟨h', r, settled ▸ here, late⟩
+          · obtain ⟨later, here⟩ :=
+              laws.exists_sent acts way (laws.view_eq acts) offered (settles step)
+            exact ⟨later, _, here, laws.arrives acts first ⟨y, moved, rfl, rfl⟩⟩
         · have possible : D.Possible x d (.moves next) :=
             ⟨⟨h, placed, going⟩, .inl ⟨turn, chosen⟩⟩
           have still := laws.chance turn possible
           rw [M.runBehavioralFrom_one_of_idle program still.1 still.2] at step
           obtain ⟨later, here, _⟩ := laws.exists_passed placed going turn chosen
-            ((PMF.mem_support_map_iff _ _ _).mpr ⟨y, step, rfl⟩) program
+            ((PMF.mem_support_map_iff _ _ _).mpr ⟨_, settles step, rfl⟩) program
           refine ⟨later, _, here, by_contra fun late => ?_⟩
           obtain ⟨j, late⟩ := Option.ne_none_iff_exists'.mp late
-          rcases laws.punctual possible ⟨moved, rfl, rfl⟩ late with same | same
+          rcases laws.punctual possible ⟨⟨y, moved, rfl, rfl⟩, rfl⟩ late with same | same
           · cases onTime.symm.trans same
           · cases turn.symm.trans same
   obtain ⟨h, d, placed, onTime⟩ := reached x.trace
+  rw [Outline.settle_of_not_skips fun skips => (D.forced skips).1.2 i active] at placed
   obtain ⟨h, d, placed, onTime, going, ⟨j, way, turn, first⟩ | ⟨turn, next, chosen⟩⟩ :=
     laws.exists_onward program running placed onTime
   · obtain rfl := laws.alone (laws.acting ⟨placed, turn⟩).2.2.2 active

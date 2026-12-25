@@ -179,32 +179,33 @@ theorem QuietRound.sent_iff {r : ServiceRecord setup timeouts leaks}
   change (openPacket outside.network.inputs outside.application).isSome ↔ _
   rw [quiet.inputs, openPacket_congr (second := r.contract) same]
 
-omit [Fintype Player] in
 /-- A record after a passage that keeps the program. -/
 theorem recalls_stayAt {r : ServiceRecord setup timeouts leaks}
     {y' : setup.intendedProtocol.History} {d' : DeliveryRecord setup timeouts leaks}
     (sent : r.Sent → ∃ s ∈ d.service, s.Sent)
     (here : shown setup (∃ r ∈ d.service, r.Sent) x.state = d.shown)
-    (leads : (stayAt r).Leads x y d')
+    (leads : (D).Leads (stayAt r) x y d')
     (fits : shown setup (∃ r ∈ d'.service, r.Sent) y'.state = d'.shown) :
-    shown setup (∃ r ∈ d.service, r.Sent) y'.state = d.shown ∧ (stayAt r).Leads y' y' d' := by
+    shown setup (∃ r ∈ d.service, r.Sent) y'.state = d.shown ∧
+      (D).Leads (stayAt r) y' y' d' := by
   obtain ⟨rfl, rfl⟩ := leads
   exact ⟨(shown_mono (fun ⟨s, member, after⟩ => sent (Option.some.inj member ▸ after)) fits).trans
     here, rfl, DeliveryRecord.ext rfl fits.symm⟩
 
-omit [Fintype Player] in
 /-- A record after a passage that moves the program. -/
 theorem recalls_moveTo (wellFormed : setup.WellFormed)
     {r : Option (Shown setup) → ServiceRecord setup timeouts leaks}
     {y' : setup.intendedProtocol.History} {d' : DeliveryRecord setup timeouts leaks}
     (here : shown setup (∃ r ∈ d.service, r.Sent) x.state = d.shown)
-    (leads : (moveTo r).Leads x y d')
+    (leads : (D).Leads (moveTo r) x y d')
     (fits : shown setup (∃ r ∈ d'.service, r.Sent) y'.state = d'.shown) :
     shown setup (∃ r ∈ d.service, r.Sent) y'.prior.state = d.shown ∧
-      (moveTo r).Leads y'.prior y' d' := by
-  obtain ⟨moved, rfl, rfl⟩ := leads
+      (D).Leads (moveTo r) y'.prior y' d' := by
+  obtain ⟨onward, rfl⟩ := leads
+  obtain ⟨moved, rfl⟩ := (Outline.complete_onward _).mp onward
   obtain ⟨moved', before⟩ := shown_prior wellFormed moved fits.symm
-  refine ⟨(shown_mono False.elim before.symm).trans here, moved', rfl, ?_⟩
+  refine ⟨(shown_mono False.elim before.symm).trans here,
+    (Outline.complete_onward _).mpr ⟨moved', rfl⟩, ?_⟩
   have open_ := shown_mono (late := True) (fun _ => trivial) fits
   refine DeliveryRecord.ext (congrArg (fun shown => some (r shown)) open_.symm) ?_
   refine fits.symm.trans ?_
@@ -272,8 +273,8 @@ theorem possible_shape (wellFormed : setup.WellFormed) (covers : bounds.CoversOu
 theorem delivery_recalls (wellFormed : setup.WellFormed) (covers : bounds.CoversOutputValues)
     (capacity : ∀ who, bindingEventCount setup.informationGraph who < bounds.candidateCount)
     {y' : setup.intendedProtocol.History} {d' : DeliveryRecord setup timeouts leaks}
-    (possible : (D).Possible x d p) (leads : p.Leads x y d') (fits : (D).Fits y' d') :
-    ∃ x' z, (D).Fits x' d ∧ p.Leads x' z d' ∧ (D).spot z = (D).spot y' := by
+    (possible : (D).Possible x d p) (leads : (D).Leads p x y d') (fits : (D).Fits y' d') :
+    ∃ x' z, (D).Fits x' d ∧ (D).Leads p x' z d' ∧ (D).spot z = (D).spot y' := by
   have here := delivery_fits wellFormed possible.1.choose_spec.1
   rcases possible_shape wellFormed covers capacity possible with rfl | ⟨s, sent, _, rfl⟩ |
     ⟨s, _, rfl⟩ | ⟨s, _, _, rfl⟩
@@ -289,8 +290,9 @@ theorem delivery_recalls (wellFormed : setup.WellFormed) (covers : bounds.Covers
 theorem delivery_steady (wellFormed : setup.WellFormed) (covers : bounds.CoversOutputValues)
     (capacity : ∀ who, bindingEventCount setup.informationGraph who < bounds.candidateCount)
     {x' y' : setup.intendedProtocol.History} {r r' : DeliveryRecord setup timeouts leaks}
-    (possible : (D).Possible x d p) (possible' : (D).Possible x' d p) (leads : p.Leads x y r)
-    (leads' : p.Leads x' y' r') : r = r' ∨ (r.late = none ∧ r'.late = none) := by
+    (possible : (D).Possible x d p) (possible' : (D).Possible x' d p)
+    (leads : (D).Leads p x y r) (leads' : (D).Leads p x' y' r') :
+    r = r' ∨ (r.late = none ∧ r'.late = none) := by
   have same : shown setup (∃ r ∈ d.service, r.Sent) x.state =
       shown setup (∃ r ∈ d.service, r.Sent) x'.state :=
     (delivery_fits wellFormed possible.1.choose_spec.1).trans
@@ -304,11 +306,13 @@ theorem delivery_steady (wellFormed : setup.WellFormed) (covers : bounds.CoversO
     · exact Or.inr ⟨late, late⟩
     · exact Or.inl (DeliveryRecord.ext rfl (shown_mono (fun before =>
         ⟨s, rfl, (sent before).resolve_right late⟩) same))
-  · obtain ⟨_, _, rfl⟩ := leads
-    obtain ⟨_, _, rfl⟩ := leads'
+  · obtain ⟨_, rfl⟩ := leads
+    obtain ⟨_, rfl⟩ := leads'
     exact Or.inr ⟨prompt _, prompt _⟩
-  · obtain ⟨moved, rfl, rfl⟩ := leads
-    obtain ⟨moved', rfl, rfl⟩ := leads'
+  · obtain ⟨onward, rfl⟩ := leads
+    obtain ⟨onward', rfl⟩ := leads'
+    obtain ⟨moved, rfl⟩ := (Outline.complete_onward _).mp onward
+    obtain ⟨moved', rfl⟩ := (Outline.complete_onward _).mp onward'
     refine Or.inl (DeliveryRecord.ext rfl (shown_mono (fun _ => ⟨s, rfl, sent⟩)
       (shown_after wellFormed moved moved' turn.state (position_of_ready turn.ready turn.decoded)
         (by rw [turn.owned]; simp) (shown_mono ?_ same))))
@@ -336,7 +340,7 @@ theorem Replayed.earlier_turn
 /-- **Only the player at its turn can make a delivery late.** -/
 theorem delivery_punctual (wellFormed : setup.WellFormed)
     {d' : DeliveryRecord setup timeouts leaks} (possible : (D).Possible x d p)
-    (leads : p.Leads x y d') (late : d'.late = some who) :
+    (leads : (D).Leads p x y d') (late : d'.late = some who) :
     d.late = some who ∨ d.turn = some who := by
   classical
   have respond : ∀ {r : ServiceRecord setup timeouts leaks} {actor packet},
@@ -353,7 +357,7 @@ theorem delivery_punctual (wellFormed : setup.WellFormed)
     · exact Or.inr (here own first)
   rcases possible_cases wellFormed possible with ⟨_, _, rfl⟩ | ⟨h, control, before, point, stands,
     rfl, ⟨actor, event, way, turn, same⟩ | ⟨actor, acting, idle, rfl⟩ | ⟨command, _, _, member⟩⟩
-  · obtain ⟨_, _, rfl⟩ := leads
+  · obtain ⟨_, rfl⟩ := leads
     obtain ⟨_, _, _, _, found, _⟩ := (ServiceRecord.late_eq_some_iff _).mp late
     cases found
   · rcases turn.act_cases way with ⟨_, act⟩ | ⟨_, _, act⟩
@@ -361,7 +365,7 @@ theorem delivery_punctual (wellFormed : setup.WellFormed)
       obtain ⟨_, rfl⟩ := leads
       exact respond rfl late fun _ _ => turn.turn_eq
     · rw [same.trans act] at leads
-      obtain ⟨_, _, rfl⟩ := leads
+      obtain ⟨_, rfl⟩ := leads
       exact respond rfl late fun _ _ => turn.turn_eq
   · obtain ⟨_, rfl⟩ := leads
     refine respond rfl late fun own first => ?_
@@ -378,7 +382,7 @@ theorem delivery_punctual (wellFormed : setup.WellFormed)
       rcases quiet.order with order | ⟨event, ready, _, order⟩
       · exact Or.inl ((ServiceRecord.late_round _ order).symm.trans late)
       · exact (stands.late_completed late ready rfl order).elim
-    · obtain ⟨_, _, rfl⟩ := leads
+    · obtain ⟨_, rfl⟩ := leads
       exact (stands.late_completed late ready rfl rfl).elim
 
 end Vegas

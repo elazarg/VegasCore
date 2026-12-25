@@ -123,7 +123,7 @@ variable [T.FiniteMovers] [E.FiniteMovers]
 def Trembles (D : Delivery M N) (weight : ℝ) (nonnegative : 0 ≤ weight) (small : weight ≤ 1)
     (profile : (i : ι) → N.BehavioralPolicy i) (program : (i : ι) → M.BehavioralPolicy i)
     (lottery : D.Key → PMF (Option D.Way)) : Prop :=
-  ∀ i info, D.Ruled i info → profile i info =
+  ∀ i info, D.Own i info → profile i info =
     D.tremble weight nonnegative small i info (D.carry program lottery i info)
 
 omit [T.FiniteMovers] [E.FiniteMovers] in
@@ -234,19 +234,20 @@ theorem Laws.exists_step_factor (laws : D.Laws) {weight : ℝ} {nonnegative : 0 
       · refine ⟨1, le_one, le_rfl, fun place => ?_⟩
         rw [laws.step_of_over profile placed ended, one_mul, chain, ite_eq_left ended]
       · have running : ¬ E.terminal h.state := fun terminal => ended ⟨h, x, placed, terminal⟩
-        rcases asked_or_automatic placed with ⟨i, asked⟩ | ⟨idle, nobody⟩
-        swap
-        · refine ⟨1, le_one, le_rfl, fun place => ?_⟩
-          rw [laws.passes placed running idle nobody, one_mul, chain, ite_eq_right ended,
-            move_of_idle idle]
+        cases turn : D.turn d with
+        | none =>
+          refine ⟨1, le_one, le_rfl, fun place => ?_⟩
+          rw [laws.passes placed running turn, one_mul, chain, ite_eq_right ended,
+            move_of_idle turn]
+        | some i =>
+        have acts : D.Acting i h x d := ⟨placed, turn⟩
         obtain ⟨chance, from', upTo, stray, atMost, strays, same⟩ :=
           exists_tremble_eq (D := D) weight nonnegative small i (N.infoOf i h.trace)
             (D.carry program lottery i (N.infoOf i h.trace))
         refine ⟨ENNReal.ofReal (1 - chance), ENNReal.ofReal_le_ofReal (by linarith),
           ENNReal.ofReal_le_one.mpr (by linarith), fun place => ?_⟩
-        rw [laws.step_of_turn profile asked, trembles i _ (ruled_of_asked asked), same,
-          PMF.map_bind, mix_bind, laws.carries_of_asked program lottery asked, mix_apply, chain,
-          ite_eq_right ended]
+        rw [laws.step_of_turn profile acts, trembles i _ acts.own, same, PMF.map_bind, mix_bind,
+          laws.carries program lottery acts, mix_apply, chain, ite_eq_right ended]
         by_cases never : chance = 0
         · rw [never, ENNReal.ofReal_zero, zero_mul, zero_add]
         · rw [show (stray.bind fun choice => (h.follow
@@ -255,7 +256,7 @@ theorem Laws.exists_step_factor (laws : D.Laws) {weight : ℝ} {nonnegative : 0 
           rw [← not_ne_iff, ← PMF.mem_support_iff, PMF.mem_support_bind_iff]
           rintro ⟨choice, chosen, reached⟩
           obtain ⟨later, member, found⟩ := (PMF.mem_support_map_iff _ _ _).mp reached
-          rw [laws.strays asked choice (strays never choice chosen) later member] at found
+          rw [laws.strays acts choice (strays never choice chosen) later member] at found
           cases found
 
 /-- Trembles take at most a factor near one from the probability of regular play. -/
@@ -355,36 +356,31 @@ theorem Laws.reach_le_of_irregular (laws : D.Laws) {weight : ℝ} {nonnegative :
     {small : weight ≤ 1} {profile : (i : ι) → N.BehavioralPolicy i}
     {program : (i : ι) → M.BehavioralPolicy i} {lottery : D.Key → PMF (Option D.Way)}
     (trembles : D.Trembles weight nonnegative small profile program lottery) {h : E.History}
-    (irregular : D.place h = none) {i : ι} (ruled : D.Ruled i (N.infoOf i h.trace)) :
+    (irregular : D.place h = none) {i : ι} (own : D.Own i (N.infoOf i h.trace)) :
     N.historyReachWeight profile h ≤ ENNReal.ofReal weight := by
   obtain ⟨n, first, x, d, later, stray', placed, reaches⟩ := first_irregular laws h irregular
   refine (historyReachWeight_le_of_reachesWithin N profile reaches).trans ?_
-  rcases asked_or_automatic placed with ⟨j, asked⟩ | ⟨idle, nobody⟩
-  swap
-  · obtain ⟨notOwn, notOut⟩ := laws.visible placed idle nobody rfl stray' reaches (i := i)
-    exact (ruled.elim notOwn notOut).elim
+  cases turn : D.turn d with
+  | none => exact (laws.visible placed turn rfl stray' reaches own).elim
+  | some j =>
+  have acts : D.Acting j first.prior x d := ⟨placed, turn⟩
   rw [← reach_mul_step N profile later rfl]
   refine (mul_le_of_le_one_left' (PMF.coe_le_one _ _)).trans ?_
   obtain ⟨chance, from', upTo, stray, atMost, _, same⟩ :=
     exists_tremble_eq (D := D) weight nonnegative small j (N.infoOf j first.prior.trace)
       (D.carry program lottery j (N.infoOf j first.prior.trace))
-  rw [laws.step_of_turn profile asked, trembles j _ (ruled_of_asked asked), same, mix_bind,
-    mix_apply]
+  rw [laws.step_of_turn profile acts, trembles j _ acts.own, same, mix_bind, mix_apply]
   have regular : ((D.carry program lottery j (N.infoOf j first.prior.trace)).bind
       fun choice => first.prior.follow (E.singletonJoint j choice.1)) first = 0 := by
     rw [← not_ne_iff, ← PMF.mem_support_iff]
     intro member
     have reached : (none : Option (T.History × D.Record)) ∈
         (D.move program lottery x d).support := by
-      rw [← laws.carries_of_asked program lottery asked, ← PMF.map_bind]
+      rw [← laws.carries program lottery acts, ← PMF.map_bind]
       exact (PMF.mem_support_map_iff _ _ _).mpr ⟨first, member, stray'⟩
-    have running := asked.elim (fun acts => (laws.acting acts).1) fun asks => (laws.aside asks).1
     obtain ⟨p, possible, ⟨_, rfl⟩ | ⟨_, _, same, _⟩⟩ :=
-      laws.exists_passage_of_mem placed running reached
-    · obtain ⟨idle, nobody, _⟩ := laws.fails possible
-      rcases asked with acts | asks
-      · cases idle.symm.trans acts.2
-      · cases nobody.symm.trans asks.2
+      laws.exists_passage_of_mem placed (laws.acting acts).1 reached
+    · cases (laws.fails possible).1.symm.trans turn
     · cases same
   rw [regular, mul_zero, add_zero]
   exact (mul_le_of_le_one_right' (PMF.coe_le_one _ _)).trans (ENNReal.ofReal_le_ofReal atMost)

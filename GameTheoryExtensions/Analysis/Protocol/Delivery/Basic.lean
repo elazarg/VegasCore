@@ -4,7 +4,7 @@ module
 
 public import GameTheory.Analysis.Protocol.Sequential
 public import GameTheoryExtensions.Analysis.Protocol.Delivery.Decision
-public import GameTheoryExtensions.Analysis.Protocol.Delivery.Outline
+public import GameTheoryExtensions.Analysis.Protocol.Delivery.Settling
 
 @[expose] public section
 
@@ -22,6 +22,8 @@ pair: a history of the program and a delivery record
 `GameTheory.Protocol.InformationModel.Delivery.Laws` says, one step at a time, that
 the delivered game moves this way. The law of an automatic step depends on the
 record only. A player who does anything else leaves the regular histories for good.
+The delivered game may leave out steps of the program that do not matter
+(`GameTheory.Protocol.InformationModel.Outline.advance`).
 
 If a delivery fails, there are two cases. If the program offers an omission, then it goes on as
 if the player had omitted its choice (`GameTheory.Protocol.InformationModel.Passage.drops`).
@@ -43,7 +45,8 @@ open scoped ENNReal
 variable {ι : Type*} {T E : ExecutionProtocol ι}
 
 /-- What one step does to a delivery. It fails, leaves the program where it is, moves the
-program by one step, or drops the delivery, and then the program goes on from another history.
+program by one step that matters, or drops the delivery, and then the program goes on from another
+history.
 The next record may depend on the history the program is then at, because the program may
 show something new. -/
 inductive Passage (T : ExecutionProtocol ι) (Record : Type) where
@@ -55,13 +58,6 @@ inductive Passage (T : ExecutionProtocol ι) (Record : Type) where
 namespace Passage
 
 variable {Record : Type}
-
-/-- The passage can take the program from `x` to `y`, with record `d` there. -/
-def Leads : Passage T Record → T.History → T.History → Record → Prop
-  | .fails, _, _, _ => False
-  | .stays next, x, y, d => y = x ∧ d = next y
-  | .moves next, x, y, d => y ≠ T.initHistory ∧ y.prior = x ∧ d = next y
-  | .drops back next, x, y, d => y = back x ∧ d = next y
 
 /-- The place after a passage from `x`, if the program moves by the given law. -/
 def arrive (x : T.History) (law : PMF T.History) :
@@ -79,22 +75,6 @@ def Even {Spot : Type} (spot : T.History → Spot) (fits : T.History → Prop) :
   | .stays next | .moves next => ∀ {x y}, spot x = spot y → next x = next y
   | .drops back next => ∀ {x y}, fits x → fits y → spot x = spot y →
       spot (back x) = spot (back y) ∧ next (back x) = next (back y)
-
-/-- Where a passage arrives is where it leads. -/
-theorem leads_of_mem_arrive {x y : T.History} {law : PMF T.History} {d : Record}
-    {p : Passage T Record} (extends' : ∀ next, p = .moves next →
-      ∀ y ∈ law.support, y ≠ T.initHistory ∧ y.prior = x)
-    (arrived : some (y, d) ∈ (p.arrive x law).support) : p.Leads x y d := by
-  cases p with
-  | fails => simp [arrive] at arrived
-  | stays next | drops _ next =>
-      have same := (PMF.mem_support_pure_iff _ _).mp arrived
-      cases same
-      exact ⟨rfl, rfl⟩
-  | moves next =>
-      obtain ⟨z, member, same⟩ := (PMF.mem_support_map_iff _ _ _).mp arrived
-      cases same
-      exact ⟨(extends' next rfl _ member).1, (extends' next rfl _ member).2, rfl⟩
 
 theorem eq_fails_of_none_mem_arrive {x : T.History} {law : PMF T.History}
     {p : Passage T Record} (arrived : none ∈ (p.arrive x law).support) : p = .fails := by
@@ -123,8 +103,6 @@ structure Delivery [DecidableEq ι] (M : InformationModel T) (N : InformationMod
   turn : Record → Option ι
   /-- The player whose delivery is late, and may fail. -/
   late : Record → Option ι
-  /-- A player who is asked to act although it is out of the program. -/
-  bystander : Record → Option ι
   /-- The chances at which the player who is to act has kept silent, newest first. -/
   waited : Record → List Key
   /-- An automatic step. -/
@@ -158,14 +136,6 @@ def Acting (i : ι) (h : E.History) (x : T.History) (d : D.Record) : Prop :=
 def Own (i : ι) (info : N.InfoState i) : Prop :=
   ∃ h x d, D.Acting i h x d ∧ N.infoOf i h.trace = info
 
-/-- The player is asked although it is out of the program. -/
-def Aside (i : ι) (h : E.History) (x : T.History) (d : D.Record) : Prop :=
-  D.place h = some (x, d) ∧ D.bystander d = some i
-
-/-- An information state at which a player is asked although it is out. -/
-def Out (i : ι) (info : N.InfoState i) : Prop :=
-  ∃ h x d, D.Aside i h x d ∧ N.infoOf i h.trace = info
-
 /-- The choice is not silence, and it does not send a choice of the program. -/
 def Stray (i : ι) (info : N.InfoState i) (choice : N.Choice i info) : Prop :=
   choice ≠ D.silence i info ∧ (D.Own i info → ∀ way carried,
@@ -176,6 +146,13 @@ def Possible (x : T.History) (d : D.Record) (p : Passage T D.Record) : Prop :=
   (∃ h, D.place h = some (x, d) ∧ ¬ E.terminal h.state) ∧
     ((D.turn d = none ∧ p ∈ (D.passage d).support) ∨
       (∃ i, D.turn d = some i) ∧ (p = .stays (D.kept d) ∨ ∃ way, p = .moves (D.sent d way)))
+
+/-- The passage can take the program from `x` to `y`, with record `d` there. -/
+def Leads : Passage T D.Record → T.History → T.History → D.Record → Prop
+  | .fails, _, _, _ => False
+  | .stays next, x, y, d => y = x ∧ d = next y
+  | .moves next, x, y, d => D.Onward x y ∧ d = next y
+  | .drops back next, x, y, d => y = back x ∧ d = next y
 
 /-- The probability that a program omits the choice that is late, at a history of the program. -/
 def omitted (program : (i : ι) → M.BehavioralPolicy i) (x : T.History) (d : D.Record) : ℝ≥0∞ :=
@@ -193,7 +170,7 @@ def sending (program : (i : ι) → M.BehavioralPolicy i) (i : ι) (x : T.Histor
     (next : T.History → D.Record) (place : D.Spot × D.Record) : ℝ≥0∞ :=
   ∑' choice, if D.omission i (M.infoOf i x.trace) = some choice then 0 else
     program i (M.infoOf i x.trace) choice *
-      (x.follow (T.singletonJoint i choice.1)).map (fun y => (D.spot y, next y)) place
+      (D.advance x (T.singletonJoint i choice.1)).map (fun y => (D.spot y, next y)) place
 
 open Classical in
 /-- How much of the weight of a history a passage brings to a place, if a share `rest` of what
@@ -202,7 +179,7 @@ def flow (program : (i : ι) → M.BehavioralPolicy i) (rest : ℝ≥0∞) (d : 
     (place : D.Spot × D.Record) : Passage T D.Record → ℝ≥0∞
   | .fails | .stays _ => 0
   | .moves next => (D.turn d).elim
-      ((x.follow T.noop).map (fun y => (D.spot y, next y)) place) fun i =>
+      ((D.advance x T.noop).map (fun y => (D.spot y, next y)) place) fun i =>
         D.sending program i x next place
   | .drops back next => if (D.spot (back x), next (back x)) = place then
       unsent rest (D.omitted program x d) else 0
@@ -216,13 +193,15 @@ structure Laws [T.FiniteMovers] [E.FiniteMovers] : Prop where
   /-- Both games start together, with nothing late. -/
   start : ∃ d, D.place E.initHistory = some (T.initHistory, d) ∧ D.late d = none ∧
     D.waited d = [] ∧ ∀ x, D.Fits x d → x = T.initHistory
+  /-- The next step of the program matters. -/
+  rests : ∀ {h x d}, D.place h = some (x, d) → ¬ D.skips x
   fits : ∀ {h x d}, D.place h = some (x, d) → D.Fits x d
   fits_spot : ∀ {x y d}, D.spot x = D.spot y → D.Fits x d → D.Fits y d
   /-- A record keeps what it knew about the program: if a passage leads to a record,
   then every history that fits the new record comes from one that fits the old one by
   the same passage. -/
-  recalls : ∀ {x d p y y' d'}, D.Possible x d p → p.Leads x y d' → D.Fits y' d' →
-    ∃ x' z, D.Fits x' d ∧ p.Leads x' z d' ∧ D.spot z = D.spot y'
+  recalls : ∀ {x d p y y' d'}, D.Possible x d p → D.Leads p x y d' → D.Fits y' d' →
+    ∃ x' z, D.Fits x' d ∧ D.Leads p x' z d' ∧ D.spot z = D.spot y'
   /-- A record learns only what matters. -/
   even : ∀ {x d p}, D.Possible x d p → p.Even D.spot fun x => D.Fits x d
   /-- Who has left the regular histories does not return. -/
@@ -235,37 +214,27 @@ structure Laws [T.FiniteMovers] [E.FiniteMovers] : Prop where
     T.terminal x.state ∧ D.late d = none
   /-- An automatic step moves the record by its own law. -/
   passes : ∀ {h x d}, D.place h = some (x, d) → ¬ E.terminal h.state → D.turn d = none →
-    D.bystander d = none → ∀ profile, (N.runBehavioralFrom profile 1 h).map D.place =
-      (D.passage d).bind fun p => p.arrive x (x.follow T.noop)
+    ∀ profile, (N.runBehavioralFrom profile 1 h).map D.place =
+      (D.passage d).bind fun p => p.arrive x (D.advance x T.noop)
   /-- An automatic step moves the program only where the program moves by itself. -/
   chance : ∀ {x d next}, D.turn d = none → D.Possible x d (.moves next) → T.IsChance x.state
   /-- At a turn the player moves in both games. -/
   acting : ∀ {i h x d}, D.Acting i h x d →
     ¬ E.terminal h.state ∧ E.active h.state i ∧ ¬ T.terminal x.state ∧ T.active x.state i
-  /-- A player that is out moves in the delivered game only. -/
-  aside : ∀ {i h x d}, D.Aside i h x d →
-    ¬ E.terminal h.state ∧ E.active h.state i ∧ D.turn d = none
   view_eq : ∀ {i h x d}, D.Acting i h x d → D.view i (N.infoOf i h.trace) = M.infoOf i x.trace
   key_eq : ∀ {i h x d}, D.Acting i h x d → D.key i (N.infoOf i h.trace) = D.keyOf d
   /-- Everyone sees a delivery that failed for good: no history after it looks as if the rules
   said what to do. -/
   visible : ∀ {h x d later final n i}, D.place h = some (x, d) → D.turn d = none →
-    D.bystander d = none → later.prior = h → D.place later = none →
-      E.ReachesWithin n later final →
-        ¬ D.Own i (N.infoOf i final.trace) ∧ ¬ D.Out i (N.infoOf i final.trace)
+    later.prior = h → D.place later = none → E.ReachesWithin n later final →
+      ¬ D.Own i (N.infoOf i final.trace)
   /-- A player knows when it has a turn. -/
   aware : ∀ {i h x d h' x' d'}, D.Acting i h x d → D.place h' = some (x', d') →
     N.infoOf i h'.trace = N.infoOf i h.trace → D.turn d' = some i
-  /-- A player knows when it is out. -/
-  aware_aside : ∀ {i h x d h' x' d'}, D.Aside i h x d → D.place h' = some (x', d') →
-    N.infoOf i h'.trace = N.infoOf i h.trace → D.bystander d' = some i
   /-- At a turn a player knows what it knows in the program, and its key. -/
   tells : ∀ {i h x d h' x' d'}, D.Acting i h x d → D.Acting i h' x' d' →
     M.infoOf i x'.trace = M.infoOf i x.trace → D.keyOf d' = D.keyOf d →
       N.infoOf i h'.trace = N.infoOf i h.trace
-  /-- A player that is out sees the same at every history with the same place. -/
-  tells_aside : ∀ {i h x d h'}, D.Aside i h x d → D.place h' = some (x, d) →
-    N.infoOf i h'.trace = N.infoOf i h.trace
   /-- The key names the player. -/
   owner : ∀ {i j h x d h' x' d'}, D.Acting i h x d → D.Acting j h' x' d' →
     D.keyOf d' = D.keyOf d → j = i
@@ -277,38 +246,34 @@ structure Laws [T.FiniteMovers] [E.FiniteMovers] : Prop where
   plays : ∀ {i h x d}, D.Acting i h x d → ∀ way choice,
     D.omission i (D.view i (N.infoOf i h.trace)) ≠ some choice →
       (h.follow (E.singletonJoint i (D.play i (N.infoOf i h.trace) way choice).1)).map D.place =
-        (x.follow (T.singletonJoint i choice.1)).map fun y => some (y, D.sent d way y)
+        (D.advance x (T.singletonJoint i choice.1)).map fun y => some (y, D.sent d way y)
   /-- Silence leaves the program where it is. -/
   silent : ∀ {i h x d}, D.Acting i h x d →
     (h.follow (E.singletonJoint i (D.silence i (N.infoOf i h.trace)).1)).map D.place =
       PMF.pure (some (x, D.kept d x))
-  /-- If a player that is out keeps silent, this is an automatic step. -/
-  silent_aside : ∀ {i h x d}, D.Aside i h x d →
-    (h.follow (E.singletonJoint i (D.silence i (N.infoOf i h.trace)).1)).map D.place =
-      (D.passage d).bind fun p => p.arrive x (x.follow T.noop)
   /-- Anything else leaves the regular histories. -/
-  strays : ∀ {i h x d}, D.Acting i h x d ∨ D.Aside i h x d → ∀ choice,
+  strays : ∀ {i h x d}, D.Acting i h x d → ∀ choice,
     D.Stray i (N.infoOf i h.trace) choice →
       ∀ later ∈ (h.follow (E.singletonJoint i choice.1)).support, D.place later = none
   /-- Only a late delivery can fail, and it does so in an automatic step. It fails for good only
   if the program offers no omission. -/
-  fails : ∀ {x d}, D.Possible x d .fails → D.turn d = none ∧ D.bystander d = none ∧
-    (∃ i, D.late d = some i) ∧ ∀ i info, D.omission i info = none
+  fails : ∀ {x d}, D.Possible x d .fails → D.turn d = none ∧ (∃ i, D.late d = some i) ∧
+    ∀ i info, D.omission i info = none
   /-- Only a late delivery is dropped, and then nothing is late. -/
   drops : ∀ {x d back next}, D.Possible x d (.drops back next) →
     D.turn d = none ∧ (∃ i, D.late d = some i) ∧ D.late (next (back x)) = none
   /-- Only the player whose turn it is can make a delivery late. -/
-  punctual : ∀ {x d p y d' i}, D.Possible x d p → p.Leads x y d' → D.late d' = some i →
+  punctual : ∀ {x d p y d' i}, D.Possible x d p → D.Leads p x y d' → D.late d' = some i →
     D.late d = some i ∨ D.turn d = some i
   /-- While a delivery is late, nobody else has a turn. -/
   waits : ∀ {d i j}, D.late d = some i → D.turn d = some j → i = j
   /-- Where a passage leads does not depend on the history of the program, as long as
   something is late. -/
-  steady : ∀ {x x' d p y y' r r'}, D.Possible x d p → D.Possible x' d p → p.Leads x y r →
-    p.Leads x' y' r' → r = r' ∨ (D.late r = none ∧ D.late r' = none)
+  steady : ∀ {x x' d p y y' r r'}, D.Possible x d p → D.Possible x' d p → D.Leads p x y r →
+    D.Leads p x' y' r' → r = r' ∨ (D.late r = none ∧ D.late r' = none)
   /-- What is sent at a first chance arrives. -/
   arrives : ∀ {i h x d way y}, D.Acting i h x d → D.prompt (D.keyOf d) = some way →
-    y ≠ T.initHistory → y.prior = x → D.late (D.sent d way y) = none
+    D.Onward x y → D.late (D.sent d way y) = none
   /-- After its first chance a delivery is late. -/
   overdue : ∀ {i h x d}, D.Acting i h x d → D.prompt (D.keyOf d) = none → D.late d = some i
   /-- A player remembers its earlier chances. -/
@@ -320,8 +285,8 @@ structure Laws [T.FiniteMovers] [E.FiniteMovers] : Prop where
   waited_kept : ∀ {i h x d}, D.Acting i h x d → D.waited (D.kept d x) = D.keyOf d :: D.waited d
   waited_stays : ∀ {x d next}, D.turn d = none → D.Possible x d (.stays next) →
     D.waited (next x) = D.waited d
-  waited_moves : ∀ {x d next y}, D.Possible x d (.moves next) → y ≠ T.initHistory →
-    y.prior = x → D.waited (next y) = []
+  waited_moves : ∀ {x d next y}, D.Possible x d (.moves next) → D.Onward x y →
+    D.waited (next y) = []
   waited_drops : ∀ {x d back next}, D.Possible x d (.drops back next) →
     D.waited (next (back x)) = []
   /-- Until it sends something, the player who kept silent is the one who acts in the program. -/
@@ -330,7 +295,7 @@ structure Laws [T.FiniteMovers] [E.FiniteMovers] : Prop where
   /-- If the player sent nothing, then dropping the delivery means that it omits its choice. -/
   dropped : ∀ {i x d back next}, D.Possible x d (.drops back next) → D.waited d ≠ [] →
     T.active x.state i → ∃ choice, D.omission i (M.infoOf i x.trace) = some choice ∧
-      x.follow (T.singletonJoint i choice.1) = PMF.pure (back x)
+      D.advance x (T.singletonJoint i choice.1) = PMF.pure (back x)
   /-- A passage that forgets something about the program forgets only data that are independent
   of what it keeps. So the histories of the program keep their proportions, if they all occur with
   the record. -/
@@ -357,13 +322,12 @@ structure Stakes (D : Delivery M N) (source : ι → T.History → ℝ) (target 
     floor i ≤ source i x
   omits : ∀ {i} {x : T.History} {choice}, T.active x.state i →
     D.omission i (M.infoOf i x.trace) = some choice →
-      ∀ y ∈ (x.follow (T.singletonJoint i choice.1)).support, Lost (source i) (floor i) y
+      ∀ y ∈ (D.advance x (T.singletonJoint i choice.1)).support, Lost (source i) (floor i) y
   drops : ∀ {i x d back next}, D.Possible x d (.drops back next) → D.late d = some i →
     Lost (source i) (floor i) (back x)
-  aside : ∀ {i h x d}, D.Aside i h x d → Lost (target i) (floor i) h
   forfeits : ∀ {i h x d later}, D.place h = some (x, d) → later ≠ E.initHistory →
     later.prior = h → D.place later = none →
-      (D.turn d = some i ∨ D.bystander d = some i ∨ (D.turn d = none ∧ D.late d = some i)) →
+      (D.turn d = some i ∨ (D.turn d = none ∧ D.late d = some i)) →
         Lost (target i) (floor i) later
 
 variable {D}
@@ -417,14 +381,10 @@ theorem carry_of_sure {program : (i : ι) → M.BehavioralPolicy i}
     PMF.map_comp]
   rfl
 
-variable (D) in
-/-- The rules say what to do. -/
-def Ruled (i : ι) (info : N.InfoState i) : Prop := D.Own i info ∨ D.Out i info
-
 /-- The profile follows the rules. -/
 def Plays (D : Delivery M N) (profile : (i : ι) → N.BehavioralPolicy i)
     (program : (i : ι) → M.BehavioralPolicy i) (lottery : D.Key → PMF (Option D.Way)) : Prop :=
-  ∀ i info, D.Ruled i info → profile i info = D.carry program lottery i info
+  ∀ i info, D.Own i info → profile i info = D.carry program lottery i info
 
 variable (D) in
 /-- The passage that a decision to keep silent or to send makes. -/
@@ -438,13 +398,13 @@ def after (x : T.History) (d : D.Record) (i : ι) :
     Option (D.Way × M.Choice i (M.infoOf i x.trace)) → PMF (Option (T.History × D.Record))
   | none => PMF.pure (some (x, D.kept d x))
   | some (way, choice) =>
-      (x.follow (T.singletonJoint i choice.1)).map fun y => some (y, D.sent d way y)
+      (D.advance x (T.singletonJoint i choice.1)).map fun y => some (y, D.sent d way y)
 
 variable (D) in
 /-- One step of the place, if everyone follows the rules. -/
 def move (program : (i : ι) → M.BehavioralPolicy i) (lottery : D.Key → PMF (Option D.Way))
     (x : T.History) (d : D.Record) : PMF (Option (T.History × D.Record)) :=
-  (D.turn d).elim ((D.passage d).bind fun p => p.arrive x (x.follow T.noop)) fun i =>
+  (D.turn d).elim ((D.passage d).bind fun p => p.arrive x (D.advance x T.noop)) fun i =>
     (D.decide program lottery (D.keyOf d) i (M.infoOf i x.trace)).bind (D.after x d i)
 
 theorem move_of_turn {program : (i : ι) → M.BehavioralPolicy i}
@@ -456,16 +416,28 @@ theorem move_of_turn {program : (i : ι) → M.BehavioralPolicy i}
 theorem move_of_idle {program : (i : ι) → M.BehavioralPolicy i}
     {lottery : D.Key → PMF (Option D.Way)} {x : T.History} {d : D.Record}
     (idle : D.turn d = none) : D.move program lottery x d =
-      (D.passage d).bind fun p => p.arrive x (x.follow T.noop) := by
+      (D.passage d).bind fun p => p.arrive x (D.advance x T.noop) := by
   rw [move, idle, Option.elim_none]
 
 theorem Acting.own {i : ι} {h : E.History} {x : T.History} {d : D.Record}
     (acts : D.Acting i h x d) : D.Own i (N.infoOf i h.trace) :=
   ⟨h, x, d, acts, rfl⟩
 
-theorem Aside.out {i : ι} {h : E.History} {x : T.History} {d : D.Record}
-    (asks : D.Aside i h x d) : D.Out i (N.infoOf i h.trace) :=
-  ⟨h, x, d, asks, rfl⟩
+/-- Where a passage arrives is where it leads. -/
+theorem leads_of_mem_arrive {x y : T.History} {law : PMF T.History} {d : D.Record}
+    {p : Passage T D.Record}
+    (onward : ∀ next, p = .moves next → ∀ y ∈ law.support, D.Onward x y)
+    (arrived : some (y, d) ∈ (p.arrive x law).support) : D.Leads p x y d := by
+  cases p with
+  | fails => simp [Passage.arrive] at arrived
+  | stays next | drops _ next =>
+      have same := (PMF.mem_support_pure_iff _ _).mp arrived
+      cases same
+      exact ⟨rfl, rfl⟩
+  | moves next =>
+      obtain ⟨z, member, same⟩ := (PMF.mem_support_map_iff _ _ _).mp arrived
+      cases same
+      exact ⟨onward next rfl _ member, rfl⟩
 
 variable [T.FiniteMovers] [E.FiniteMovers]
 
@@ -485,14 +457,19 @@ theorem Laws.going (laws : D.Laws) {x : T.History} {d : D.Record} {next : T.Hist
       obtain ⟨⟨h, placed, _⟩, _⟩ := possible
       exact (laws.acting ⟨placed, turn⟩).2.2.1
 
-/-- A choice of the program extends the program's history. -/
-theorem Laws.prior_of_mem_follow (laws : D.Laws) {i : ι} {x y : T.History}
-    (going : ¬ T.terminal x.state) (active : T.active x.state i)
-    (choice : M.Choice i (M.infoOf i x.trace))
-    (member : y ∈ (x.follow (T.singletonJoint i choice.1)).support) :
-    y ≠ T.initHistory ∧ y.prior = x :=
-  History.prior_of_mem_follow
+/-- A choice of the program moves the program on. -/
+theorem Laws.onward (laws : D.Laws) {i : ι} {x y : T.History} (going : ¬ T.terminal x.state)
+    (active : T.active x.state i) (choice : M.Choice i (M.infoOf i x.trace))
+    (member : y ∈ (D.advance x (T.singletonJoint i choice.1)).support) : D.Onward x y :=
+  Outline.onward_of_mem_advance
     (M.legal_singletonJoint going (fun _ other => laws.alone other active) choice) member
+
+/-- So does an automatic move. -/
+theorem Laws.onward_of_idle (laws : D.Laws) {x y : T.History} {d : D.Record}
+    {next : T.History → D.Record} (idle : D.turn d = none) (possible : D.Possible x d (.moves next))
+    (member : y ∈ (D.advance x T.noop).support) : D.Onward x y :=
+  have still := laws.chance idle possible
+  Outline.onward_of_mem_advance (T.noop_isLegal still.1 still.2) member
 
 /-- What one step of the place can be. -/
 theorem Laws.exists_passage_of_mem (laws : D.Laws) {program : (i : ι) → M.BehavioralPolicy i}
@@ -501,7 +478,7 @@ theorem Laws.exists_passage_of_mem (laws : D.Laws) {program : (i : ι) → M.Beh
     {place : Option (T.History × D.Record)}
     (member : place ∈ (D.move program lottery x d).support) :
     ∃ p, D.Possible x d p ∧ (place = none ∧ p = .fails ∨
-      ∃ y r, place = some (y, r) ∧ p.Leads x y r) := by
+      ∃ y r, place = some (y, r) ∧ D.Leads p x y r) := by
   cases turn : D.turn d with
   | none =>
       rw [move_of_idle turn, PMF.mem_support_bind_iff] at member
@@ -511,10 +488,9 @@ theorem Laws.exists_passage_of_mem (laws : D.Laws) {program : (i : ι) → M.Beh
       cases place with
       | none => exact .inl ⟨rfl, Passage.eq_fails_of_none_mem_arrive arrived⟩
       | some place =>
-          refine .inr ⟨place.1, place.2, rfl, Passage.leads_of_mem_arrive ?_ arrived⟩
+          refine .inr ⟨place.1, place.2, rfl, leads_of_mem_arrive ?_ arrived⟩
           rintro next rfl y reached
-          exact History.prior_of_mem_follow
-            (T.noop_isLegal (laws.chance turn possible).1 (laws.chance turn possible).2) reached
+          exact laws.onward_of_idle turn possible reached
   | some i =>
       have acts : D.Acting i h x d := ⟨placed, turn⟩
       rw [move_of_turn turn, PMF.mem_support_bind_iff] at member
@@ -523,8 +499,8 @@ theorem Laws.exists_passage_of_mem (laws : D.Laws) {program : (i : ι) → M.Beh
         exact ⟨_, laws.possible_act acts none, .inr ⟨x, _, rfl, rfl, rfl⟩⟩
       · obtain ⟨y, reached, rfl⟩ := (PMF.mem_support_map_iff _ _ _).mp arrived
         obtain ⟨_, _, going, active⟩ := laws.acting acts
-        have later := laws.prior_of_mem_follow going active choice reached
-        exact ⟨_, laws.possible_act acts (some way), .inr ⟨y, _, rfl, later.1, later.2, rfl⟩⟩
+        exact ⟨_, laws.possible_act acts (some way), .inr ⟨y, _, rfl,
+          laws.onward going active choice reached, rfl⟩⟩
 
 /-- What the rules do to the place at a player's turn. -/
 theorem Laws.carries (laws : D.Laws) (program : (i : ι) → M.BehavioralPolicy i)
@@ -539,7 +515,7 @@ theorem Laws.carries (laws : D.Laws) (program : (i : ι) → M.BehavioralPolicy 
             (D.respond i (N.infoOf i h.trace) decided).1)).map D.place) =
         (D.decide program lottery (D.keyOf d) i info).bind fun decided =>
           decided.elim (PMF.pure (some (x, D.kept d x))) fun p =>
-            (x.follow (T.singletonJoint i p.2.1)).map fun y => some (y, D.sent d p.1 y) := by
+            (D.advance x (T.singletonJoint i p.2.1)).map fun y => some (y, D.sent d p.1 y) := by
     rintro _ rfl
     refine bind_congr_on_support _ fun decided member => ?_
     rcases decided with _ | ⟨way, choice⟩
@@ -550,51 +526,12 @@ theorem Laws.carries (laws : D.Laws) (program : (i : ι) → M.BehavioralPolicy 
 
 /-- One step at a player's turn, whatever the profile. -/
 theorem Laws.step_of_turn (laws : D.Laws) (profile : (i : ι) → N.BehavioralPolicy i) {i : ι}
-    {h : E.History} {x : T.History} {d : D.Record}
-    (asked : D.Acting i h x d ∨ D.Aside i h x d) :
+    {h : E.History} {x : T.History} {d : D.Record} (acts : D.Acting i h x d) :
     N.runBehavioralFrom profile 1 h = (profile i (N.infoOf i h.trace)).bind fun choice =>
-      h.follow (E.singletonJoint i choice.1) := by
-  obtain ⟨running, active⟩ : ¬ E.terminal h.state ∧ E.active h.state i :=
-    asked.elim (fun acts => ⟨(laws.acting acts).1, (laws.acting acts).2.1⟩)
-      fun asks => ⟨(laws.aside asks).1, (laws.aside asks).2.1⟩
-  exact N.runBehavioralFrom_one_of_active profile running fun _ other => laws.alone' other active
-
-/-- A player that is out has no turn. -/
-theorem Laws.not_own_of_out (laws : D.Laws) {i : ι} {info : N.InfoState i} (out : D.Out i info) :
-    ¬ D.Own i info := by
-  rintro ⟨h, x, d, acts, here⟩
-  obtain ⟨h', x', d', asks, here'⟩ := out
-  have turn := laws.aware acts asks.1 (here'.trans here.symm)
-  rw [(laws.aside asks).2.2] at turn
-  cases turn
-
-/-- What the rules do to the place, if somebody is asked. -/
-theorem Laws.carries_of_asked (laws : D.Laws) (program : (i : ι) → M.BehavioralPolicy i)
-    (lottery : D.Key → PMF (Option D.Way)) {i : ι} {h : E.History} {x : T.History} {d : D.Record}
-    (asked : D.Acting i h x d ∨ D.Aside i h x d) :
-    ((D.carry program lottery i (N.infoOf i h.trace)).bind fun choice =>
-        (h.follow (E.singletonJoint i choice.1)).map D.place) = D.move program lottery x d := by
-  rcases asked with acts | asks
-  · exact laws.carries program lottery acts
-  · rw [carry, ite_eq_right (laws.not_own_of_out asks.out), PMF.pure_bind,
-      laws.silent_aside asks, move_of_idle (laws.aside asks).2.2]
-
-omit [T.FiniteMovers] [E.FiniteMovers] in
-theorem ruled_of_asked {i : ι} {h : E.History} {x : T.History} {d : D.Record}
-    (asked : D.Acting i h x d ∨ D.Aside i h x d) : D.Ruled i (N.infoOf i h.trace) :=
-  asked.imp Acting.own Aside.out
-
-omit [T.FiniteMovers] [E.FiniteMovers] in
-/-- Somebody is asked, or the step is automatic. -/
-theorem asked_or_automatic {h : E.History} {x : T.History} {d : D.Record}
-    (placed : D.place h = some (x, d)) : (∃ i, D.Acting i h x d ∨ D.Aside i h x d) ∨
-      D.turn d = none ∧ D.bystander d = none := by
-  cases turn : D.turn d with
-  | some i => exact .inl ⟨i, .inl ⟨placed, turn⟩⟩
-  | none =>
-      cases asked : D.bystander d with
-      | some i => exact .inl ⟨i, .inr ⟨placed, asked⟩⟩
-      | none => exact .inr ⟨rfl, rfl⟩
+      h.follow (E.singletonJoint i choice.1) :=
+  have active := (laws.acting acts).2.1
+  N.runBehavioralFrom_one_of_active profile (laws.acting acts).1 fun _ other =>
+    laws.alone' other active
 
 /-- **One step of the delivered game**, if everyone follows the rules. -/
 theorem Laws.step (laws : D.Laws) {profile : (i : ι) → N.BehavioralPolicy i}
@@ -602,10 +539,12 @@ theorem Laws.step (laws : D.Laws) {profile : (i : ι) → N.BehavioralPolicy i}
     (plays : D.Plays profile program lottery) {h : E.History} {x : T.History} {d : D.Record}
     (placed : D.place h = some (x, d)) (running : ¬ E.terminal h.state) :
     (N.runBehavioralFrom profile 1 h).map D.place = D.move program lottery x d := by
-  rcases asked_or_automatic placed with ⟨i, asked⟩ | ⟨idle, nobody⟩
-  · rw [laws.step_of_turn profile asked, plays i _ (ruled_of_asked asked), PMF.map_bind]
-    exact laws.carries_of_asked program lottery asked
-  · rw [laws.passes placed running idle nobody, move_of_idle idle]
+  cases turn : D.turn d with
+  | some i =>
+      have acts : D.Acting i h x d := ⟨placed, turn⟩
+      rw [laws.step_of_turn profile acts, plays i _ acts.own, PMF.map_bind]
+      exact laws.carries program lottery acts
+  | none => rw [laws.passes placed running turn, move_of_idle turn]
 
 end Delivery
 

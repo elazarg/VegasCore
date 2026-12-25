@@ -37,7 +37,7 @@ def Silent (D : Delivery M N) (program : (i : ι) → M.BehavioralPolicy i) (x :
 /-- The value after the player who is late omits its choice. -/
 def omittedValue (D : Delivery M N) (value : T.History → ℝ) (x : T.History) (d : D.Record) : ℝ :=
   (D.late d).elim 0 fun i => (D.omission i (M.infoOf i x.trace)).elim 0 fun choice =>
-    expect (x.follow (T.singletonJoint i choice.1)) value
+    expect (D.advance x (T.singletonJoint i choice.1)) value
 
 open Classical in
 /-- What a place is worth to a player, given the arrival probabilities. -/
@@ -80,7 +80,7 @@ theorem Silent.exists_omission {program : (i : ι) → M.BehavioralPolicy i} {x 
 theorem omittedValue_eq {value : T.History → ℝ} {x : T.History} {d : D.Record} {i : ι}
     {choice : M.Choice i (M.infoOf i x.trace)} (late : D.late d = some i)
     (offered : D.omission i (M.infoOf i x.trace) = some choice) :
-    D.omittedValue value x d = expect (x.follow (T.singletonJoint i choice.1)) value := by
+    D.omittedValue value x d = expect (D.advance x (T.singletonJoint i choice.1)) value := by
   rw [omittedValue, late, Option.elim_some, offered, Option.elim_some]
 
 variable [T.FiniteMovers] [E.FiniteMovers]
@@ -93,11 +93,11 @@ theorem exists_common_arrival (laws : D.Laws) {arrival : D.Record → ℝ}
     ∃ common : ℝ, 0 ≤ common ∧ common ≤ 1 ∧
       (p = .fails ∨ (∃ back next, p = .drops back next) → common = 0) ∧
       ((∃ next, p = .stays next ∨ p = .moves next) →
-        ∀ x y r, D.Possible x d p → p.Leads x y r → arrival r = common) := by
+        ∀ x y r, D.Possible x d p → D.Leads p x y r → arrival r = common) := by
   by_cases regular : ∃ next, p = .stays next ∨ p = .moves next
   · have never : ¬ (p = .fails ∨ ∃ back next, p = .drops back next) := by
       obtain ⟨next, rfl | rfl⟩ := regular <;> simp
-    by_cases some' : ∃ x y r, D.Possible x d p ∧ p.Leads x y r
+    by_cases some' : ∃ x y r, D.Possible x d p ∧ D.Leads p x y r
     · obtain ⟨x, y, r, possible, leads⟩ := some'
       refine ⟨arrival r, (between r).1, (between r).2, fun lost => (never lost).elim,
         fun _ x' y' r' possible' leads' => ?_⟩
@@ -136,14 +136,35 @@ theorem programValue_of_chance (ends : T.WellFoundedHistories)
   rw [← M.runBehavioralFrom_one_of_idle program idle.1 idle.2]
   exact programValue_step ends program payoff x
 
+/-- Steps that do not matter do not change the value. -/
+theorem programValue_settle (O : Outline M) (ends : T.WellFoundedHistories)
+    (program : (i : ι) → M.BehavioralPolicy i) (payoff : T.History → ℝ) (x : T.History) :
+    programValue M ends program payoff (O.settle x) = programValue M ends program payoff x := by
+  have passes := Outline.passes_settle (O := O) x
+  generalize O.settle x = y at passes
+  induction passes with
+  | refl => rfl
+  | tail _ step ih =>
+      rw [← ih, ← programValue_of_chance ends program payoff (O.forced step.1).1, step.2,
+        expect_pure]
+
+theorem expect_advance (O : Outline M) (ends : T.WellFoundedHistories)
+    (program : (i : ι) → M.BehavioralPolicy i) (payoff : T.History → ℝ) (x : T.History)
+    (joint : ∀ i, Option (T.Action i)) :
+    expect (O.advance x joint) (programValue M ends program payoff) =
+      expect (x.follow joint) (programValue M ends program payoff) := by
+  rw [Outline.advance, expect_map]
+  exact congrArg _ (funext fun y => programValue_settle O ends program payoff y)
+
 /-- Where a player moves, the value is an average over its choices. -/
-theorem programValue_of_active (ends : T.WellFoundedHistories)
+theorem programValue_of_active (O : Outline M) (ends : T.WellFoundedHistories)
     (alone : ∀ {state i j}, T.active state i → T.active state j → i = j)
     (program : (i : ι) → M.BehavioralPolicy i) (payoff : T.History → ℝ) {x : T.History} {i : ι}
     (running : ¬ T.terminal x.state) (active : T.active x.state i) :
     (expect (program i (M.infoOf i x.trace)) fun choice =>
-      expect (x.follow (T.singletonJoint i choice.1)) (programValue M ends program payoff)) =
+      expect (O.advance x (T.singletonJoint i choice.1)) (programValue M ends program payoff)) =
       programValue M ends program payoff x := by
+  simp only [expect_advance]
   rw [← programValue_step ends program payoff x,
     M.runBehavioralFrom_one_of_active program running fun _ other => alone other active,
     expect_bind_tower _ _ _ (payoffIntegrable_of_finite _ _)]
@@ -196,7 +217,7 @@ theorem Stakes.omission_value (stakes : D.Stakes source target floor)
     (ends : T.WellFoundedHistories) (program : (i : ι) → M.BehavioralPolicy i) {i : ι}
     {x : T.History} {choice : M.Choice i (M.infoOf i x.trace)} (active : T.active x.state i)
     (offered : D.omission i (M.infoOf i x.trace) = some choice) :
-    expect (x.follow (T.singletonJoint i choice.1)) (programValue M ends program (source i)) =
+    expect (D.advance x (T.singletonJoint i choice.1)) (programValue M ends program (source i)) =
       floor i :=
   (expect_congr_on_support fun y member =>
     Lost.value (stakes.omits active offered y member) ends program).trans (expect_constant _ _)
@@ -230,7 +251,7 @@ theorem worth_integrable {program : (i : ι) → M.BehavioralPolicy i} {floor : 
             simp only [Option.elim_some, offered]
             refine abs_le.mpr ⟨?_, expect_le_const _ _ (payoffIntegrable_of_finite _ _) _
               fun y _ => (abs_le.mp (atMost y)).2⟩
-            rw [← expect_constant (x.follow (T.singletonJoint i choice.1)) (-top)]
+            rw [← expect_constant (D.advance x (T.singletonJoint i choice.1)) (-top)]
             exact expect_mono (fun y _ => (abs_le.mp (atMost y)).1)
               (payoffIntegrable_constant _ _) (payoffIntegrable_of_finite _ _)
   · refine (abs_add_le _ _).trans (add_le_add le_rfl ?_)
@@ -256,7 +277,7 @@ theorem Stakes.reads [T.FiniteMovers] [E.FiniteMovers] (stakes : D.Stakes source
   pays := stakes.pays
   drops := stakes.drops
   fails placed possible late moved prior gone := stakes.forfeits placed moved prior gone
-    (.inr (.inr ⟨(laws.fails possible).1, late⟩))
+    (.inr ⟨(laws.fails possible).1, late⟩)
 
 /-- The results of a player are settled at a place if nothing is late, if its own delivery is, or
 if the player that is late omits its choice. With `none` instead of a player, play is on time. -/
@@ -364,9 +385,9 @@ theorem omits_of_silent (laws : D.Laws) {i : ι} {h : E.History} {x : T.History}
 omit [Finite E.History] [Finite T.History] in
 /-- What is sent leaves nothing to be silent about. -/
 theorem not_silent_sent (laws : D.Laws) {i : ι} {h : E.History} {x y : T.History} {d : D.Record}
-    (acts : D.Acting i h x d) {way : D.Way} (moved : y ≠ T.initHistory) (prior : y.prior = x) :
+    (acts : D.Acting i h x d) {way : D.Way} (onward : D.Onward x y) :
     ¬ D.Silent program y (D.sent d way y) :=
-  not_silent_of_nil (laws.waited_moves (laws.possible_act acts (some way)) moved prior)
+  not_silent_of_nil (laws.waited_moves (laws.possible_act acts (some way)) onward)
 
 variable {floor : ℝ} {arrival : D.Record → ℝ} {value : T.History → ℝ}
 
@@ -374,18 +395,18 @@ omit [Finite E.History] in
 /-- What it is worth to send a choice. -/
 theorem worth_sent (laws : D.Laws) {i : ι} {h : E.History} {x : T.History} {d : D.Record}
     (acts : D.Acting i h x d) {way : D.Way} {common : ℝ}
-    (constant : ∀ y, y ≠ T.initHistory → y.prior = x → arrival (D.sent d way y) = common)
+    (constant : ∀ y, D.Onward x y → arrival (D.sent d way y) = common)
     (choice : M.Choice i (M.infoOf i x.trace)) :
     expect (D.after x d i (some (way, choice))) (D.worth program floor arrival value) =
-      floor + common * (expect (x.follow (T.singletonJoint i choice.1)) value - floor) := by
+      floor + common * (expect (D.advance x (T.singletonJoint i choice.1)) value - floor) := by
   obtain ⟨_, _, going, active⟩ := laws.acting acts
   rw [after, expect_map]
-  calc _ = expect (x.follow (T.singletonJoint i choice.1)) fun y =>
+  calc _ = expect (D.advance x (T.singletonJoint i choice.1)) fun y =>
           common * value y + (floor - common * floor) := by
         refine expect_congr_on_support fun y member => ?_
-        obtain ⟨moved, prior⟩ := laws.prior_of_mem_follow going active choice member
-        refine (worth_of_not_silent (laws.not_silent_sent acts moved prior)).trans ?_
-        rw [constant y moved prior]
+        have onward := laws.onward going active choice member
+        refine (worth_of_not_silent (laws.not_silent_sent acts onward)).trans ?_
+        rw [constant y onward]
         ring
     _ = _ := by
         rw [expect_add (payoffIntegrable_of_finite _ _) (payoffIntegrable_constant _ _),
@@ -402,7 +423,7 @@ theorem worth_kept (laws : D.Laws) {i : ι} {h : E.History} {x : T.History} {d :
     ∀ choice, D.omission i (M.infoOf i x.trace) = some choice →
       program i (M.infoOf i x.trace) choice ≠ 0 →
         expect (D.after x d i none) (D.worth program floor arrival value) =
-          expect (x.follow (T.singletonJoint i choice.1)) value := by
+          expect (D.advance x (T.singletonJoint i choice.1)) value := by
   obtain ⟨late, silent⟩ := laws.silent_kept_iff (program := program) acts
   refine ⟨fun never => ?_, fun choice offered used => ?_⟩
   · rw [after, expect_pure, worth_of_not_silent fun holds => silent.mp holds never]
@@ -421,7 +442,7 @@ theorem worth_first (laws : D.Laws)
     (first : D.prompt (D.keyOf d) = some way) :
     expect (D.move program lottery x d) (D.worth program floor arrival value) =
       expect (program i (M.infoOf i x.trace)) fun choice =>
-        expect (x.follow (T.singletonJoint i choice.1)) value := by
+        expect (D.advance x (T.singletonJoint i choice.1)) value := by
   classical
   have start : D.before (D.keyOf d) = [] := (laws.before_eq acts).trans (laws.first acts first)
   rw [move_of_turn acts.2, decide_of_first prompt first start, PMF.bind_map,
@@ -431,7 +452,7 @@ theorem worth_first (laws : D.Laws)
   split_ifs with offered
   · exact (laws.worth_kept acts).2 choice offered ((PMF.mem_support_iff _ _).mp member)
   · rw [laws.worth_sent acts (common := 1)
-      (fun y moved prior => onTime _ (laws.arrives acts first moved prior))]
+      (fun y onward => onTime _ (laws.arrives acts first onward))]
     ring
 
 omit [Finite E.History] in
@@ -442,15 +463,14 @@ theorem worth_of_never (laws : D.Laws) {i : ι} {h : E.History} {x : T.History} 
     (never : omits (D.omission i (M.infoOf i x.trace)) (program i (M.infoOf i x.trace)) = 0)
     {common : Option D.Way → ℝ} (bounded : ∀ way, 0 ≤ common way ∧ common way ≤ 1)
     (kept : arrival (D.kept d x) = common none)
-    (sent : ∀ way y, y ≠ T.initHistory → y.prior = x →
-      arrival (D.sent d way y) = common (some way)) :
+    (sent : ∀ way y, D.Onward x y → arrival (D.sent d way y) = common (some way)) :
     expect (D.move program lottery x d)
         (D.worth program floor arrival (programValue M ends program payoff)) =
       floor + expect (lottery (D.keyOf d)) common *
         (programValue M ends program payoff x - floor) := by
   obtain ⟨_, _, going, active⟩ := laws.acting acts
   let V := programValue M ends program payoff
-  have average := programValue_of_active ends laws.alone program payoff going active
+  have average := programValue_of_active D.toOutline ends laws.alone program payoff going active
   rw [move_of_turn acts.2, decide_of_never never, PMF.bind_bind,
     expect_bind_tower _ _ _ (worth_integrable between _ _)]
   calc _ = expect (lottery (D.keyOf d)) fun way => floor + (V x - floor) * common way := by
@@ -468,10 +488,10 @@ theorem worth_of_never (laws : D.Laws) {i : ι} {h : E.History} {x : T.History} 
             refine (expect_congr_on_support fun choice _ => each choice).trans ?_
             have integrable := payoffIntegrable_bind_conditionalExpectation
               (program i (M.infoOf i x.trace))
-              (fun choice => x.follow (T.singletonJoint i choice.1)) V
+              (fun choice => D.advance x (T.singletonJoint i choice.1)) V
               (payoffIntegrable_of_finite _ _)
             calc _ = expect (program i (M.infoOf i x.trace)) fun choice =>
-                    common (some way) * expect (x.follow (T.singletonJoint i choice.1)) V +
+                    common (some way) * expect (D.advance x (T.singletonJoint i choice.1)) V +
                       (floor - common (some way) * floor) :=
                   expect_congr_on_support fun _ _ => by ring
               _ = _ := by
@@ -515,7 +535,7 @@ theorem worth_of_silent (laws : D.Laws)
       refine (expect_congr_on_support fun p member => ?_).trans (expect_constant _ _)
       have possible : D.Possible x d p := ⟨⟨h, placed, running⟩, .inl ⟨turn, member⟩⟩
       cases p with
-      | fails => cases offered.symm.trans ((laws.fails possible).2.2.2 i _)
+      | fails => cases offered.symm.trans ((laws.fails possible).2.2 i _)
       | moves next => exact ((laws.chance turn possible).2 i active).elim
       | stays next =>
           obtain ⟨h', here, _⟩ := laws.exists_later program lottery placed running
@@ -549,7 +569,7 @@ theorem worth_of_idle (laws : D.Laws) {payoff : T.History → ℝ}
     {common : Passage T D.Record → ℝ} (bounded : ∀ p, 0 ≤ common p ∧ common p ≤ 1)
     (lost : ∀ {p}, (p = .fails ∨ ∃ back next, p = .drops back next) → common p = 0)
     (constant : ∀ {p}, (∃ next, p = .stays next ∨ p = .moves next) →
-      ∀ x y r, D.Possible x d p → p.Leads x y r → arrival r = common p) :
+      ∀ x y r, D.Possible x d p → D.Leads p x y r → arrival r = common p) :
     expect (D.move program lottery x d)
         (D.worth program (floor) arrival (programValue M ends program payoff)) =
       floor + (if D.late d = none then 1 else expect (D.passage d) common) *
@@ -560,10 +580,10 @@ theorem worth_of_idle (laws : D.Laws) {payoff : T.History → ℝ}
       abs_le.mpr ⟨by linarith [(bounded p).1], (bounded p).2⟩
   rw [move_of_idle idle, expect_bind_tower _ _ _ (worth_integrable between _ _)]
   have each (p : Passage T D.Record) (member : p ∈ (D.passage d).support) :
-      expect (p.arrive x (x.follow T.noop)) (D.worth program (floor) arrival V) =
+      expect (p.arrive x (D.advance x T.noop)) (D.worth program (floor) arrival V) =
         floor + (V x - floor) * (if D.late d = none then 1 else common p) := by
     have possible : D.Possible x d p := ⟨⟨h, placed, running⟩, .inl ⟨idle, member⟩⟩
-    have onward {y : T.History} {r : D.Record} (leads : p.Leads x y r)
+    have onward {y : T.History} {r : D.Record} (leads : D.Leads p x y r)
         (regular : ∃ next, p = .stays next ∨ p = .moves next) :
         arrival r = if D.late d = none then 1 else common p := by
       split_ifs with punctual
@@ -575,7 +595,7 @@ theorem worth_of_idle (laws : D.Laws) {payoff : T.History → ℝ}
       · exact constant regular x y r possible leads
     cases p with
     | fails =>
-        obtain ⟨_, _, ⟨j, late⟩, _⟩ := laws.fails possible
+        obtain ⟨_, ⟨j, late⟩, _⟩ := laws.fails possible
         rw [Passage.arrive, expect_pure, ite_eq_right (by simp [late]), lost (.inl rfl), mul_zero,
           add_zero]
         rfl
@@ -602,16 +622,16 @@ theorem worth_of_idle (laws : D.Laws) {payoff : T.History → ℝ}
     | moves next =>
         have still := laws.chance idle possible
         rw [Passage.arrive, expect_map]
-        have average := programValue_of_chance ends program payoff still
-        calc _ = expect (x.follow T.noop) fun y =>
+        have average := (expect_advance D.toOutline ends program payoff x _).trans
+          (programValue_of_chance ends program payoff still)
+        calc _ = expect (D.advance x T.noop) fun y =>
                 (if D.late d = none then 1 else common (.moves next)) * V y + (floor -
                   (if D.late d = none then 1 else common (.moves next)) * floor) := by
               refine expect_congr_on_support fun y reached => ?_
-              obtain ⟨moved, prior⟩ :=
-                History.prior_of_mem_follow (T.noop_isLegal still.1 still.2) reached
+              have moved := laws.onward_of_idle idle possible reached
               refine (worth_of_not_silent (not_silent_of_nil
-                (laws.waited_moves possible moved prior))).trans ?_
-              rw [onward ⟨moved, prior, rfl⟩ ⟨next, .inr rfl⟩]
+                (laws.waited_moves possible moved))).trans ?_
+              rw [onward ⟨moved, rfl⟩ ⟨next, .inr rfl⟩]
               ring
           _ = _ := by
               rw [expect_add (payoffIntegrable_of_finite _ _) (payoffIntegrable_constant _ _),
@@ -676,8 +696,8 @@ theorem settled_step (laws : D.Laws)
           · obtain ⟨z, reached, same⟩ := (PMF.mem_support_map_iff _ _ _).mp arrived
             cases same
             obtain ⟨_, _, going, active⟩ := laws.acting acts
-            obtain ⟨moved, prior⟩ := laws.prior_of_mem_follow going active choice reached
-            cases late.symm.trans (laws.arrives acts first moved prior)
+            cases late.symm.trans
+              (laws.arrives acts first (laws.onward going active choice reached))
       | none =>
           have overdue := laws.overdue acts first
           obtain rfl : k = j := by
@@ -701,7 +721,7 @@ theorem fails_of_settled (laws : D.Laws) {who : Option ι} {h : E.History} {x : 
     D.Possible x d .fails ∧ D.late d = who := by
   obtain ⟨p, possible, ⟨_, rfl⟩ | ⟨_, _, same, _⟩⟩ :=
     laws.exists_passage_of_mem placed running member
-  · obtain ⟨_, _, ⟨j, late⟩, never⟩ := laws.fails possible
+  · obtain ⟨_, ⟨j, late⟩, never⟩ := laws.fails possible
     refine ⟨possible, ?_⟩
     rcases settled with none' | mine | silent
     · cases none'.symm.trans late
@@ -837,7 +857,7 @@ theorem Laws.exists_arrival (laws : D.Laws)
           cases first : D.prompt (D.keyOf d) with
           | some way =>
               rw [laws.worth_first between onTime prompt acts first,
-                programValue_of_active ends' laws.alone program _ going active]
+                programValue_of_active D.toOutline ends' laws.alone program _ going active]
               simp only [onward, turn, first, Option.elim_some, Option.isSome_some, ↓reduceIte,
                 ite_self]
               ring
@@ -851,25 +871,26 @@ theorem Laws.exists_arrival (laws : D.Laws)
               rw [laws.worth_of_never between acts never (common := fun o => common d (D.act d o))
                 (fun o => ⟨nonnegative d _, le_one d _⟩)
                 (constant d _ ⟨_, .inl rfl⟩ x x _ (laws.possible_act acts none) ⟨rfl, rfl⟩)
-                fun way y moved prior => constant d _ ⟨_, .inr rfl⟩ x y _
-                  (laws.possible_act acts (some way)) ⟨moved, prior, rfl⟩]
+                fun way y moved => constant d _ ⟨_, .inr rfl⟩ x y _
+                  (laws.possible_act acts (some way)) ⟨moved, rfl⟩]
               simp only [onward, turn, first, overdue, Option.elim_some, Option.isSome_none,
                 Bool.false_eq_true, ↓reduceIte, reduceCtorEq]
 
 omit [Finite E.History] in
 /-- What an action is worth in the program depends only on what matters. -/
-theorem Laws.follow_congr (laws : D.Laws) (stakes : D.Stakes source target floor)
+theorem Laws.advance_congr (laws : D.Laws) (stakes : D.Stakes source target floor)
     (ends : T.WellFoundedHistories) {i j : ι} {x y : T.History} (same : D.spot x = D.spot y)
     (running : ¬ T.terminal x.state) (active : T.active x.state i)
     (action : Option (T.Action i)) :
-    expect (x.follow (T.singletonJoint i action)) (programValue M ends program (source j)) =
-      expect (y.follow (T.singletonJoint i action)) (programValue M ends program (source j)) := by
+    expect (D.advance x (T.singletonJoint i action)) (programValue M ends program (source j)) =
+      expect (D.advance y (T.singletonJoint i action))
+        (programValue M ends program (source j)) := by
   let V := programValue M ends program (source j)
   have factors : Function.FactorsThrough V D.spot := fun _ _ same =>
     programValue_congr D.toOutline laws.alone ends program stakes.spot same
   have reads : Function.extend D.spot V 0 ∘ D.spot = V := funext fun z => factors.extend_apply 0 z
   change expect _ V = expect _ V
-  rw [← reads, ← expect_map, ← expect_map, D.step same running active action]
+  rw [← reads, ← expect_map, ← expect_map, Outline.advance_step same running active action]
 
 /-- **What a choice is worth.** If play goes on by the rules, then sending a choice is worth
 `e + γ (V - e)`, with `V` the program's value after the choice. The probability `γ` depends on the
@@ -887,7 +908,7 @@ theorem Laws.exists_worth (laws : D.Laws) (stakes : D.Stakes source target floor
         (∀ way choice, D.omission i (D.view i (N.infoOf i h.trace)) ≠ some choice →
           expect ((h.follow (E.singletonJoint i (D.play i (N.infoOf i h.trace) way choice).1)).bind
               (N.runBehavioralTerminalFrom ends profile)) (target i) =
-            floor i + send d (some way) * (expect (x.follow (T.singletonJoint i choice.1))
+            floor i + send d (some way) * (expect (D.advance x (T.singletonJoint i choice.1))
               (programValue M ends' program (source i)) - floor i)) ∧
         (omits (D.omission i (M.infoOf i x.trace)) (program i (M.infoOf i x.trace)) = 0 →
           expect ((h.follow (E.singletonJoint i (D.silence i (N.infoOf i h.trace)).1)).bind
@@ -917,13 +938,12 @@ theorem Laws.exists_worth (laws : D.Laws) (stakes : D.Stakes source target floor
   let send (d : D.Record) (o : Option D.Way) : ℝ :=
     if o.isSome ∧ D.prompt (D.keyOf d) = o then 1 else common d (D.act d o)
   have onward {i : ι} {h : E.History} {x : T.History} {d : D.Record} (acts : D.Acting i h x d)
-      (way : D.Way) {y : T.History} (moved : y ≠ T.initHistory) (prior : y.prior = x) :
+      (way : D.Way) {y : T.History} (moved : D.Onward x y) :
       arrival (D.sent d way y) = send d (some way) := by
     simp only [send, Option.isSome_some, true_and]
     split_ifs with first
-    · exact onTime _ (laws.arrives acts first moved prior)
-    · exact constant d _ ⟨_, .inr rfl⟩ x y _ (laws.possible_act acts (some way))
-        ⟨moved, prior, rfl⟩
+    · exact onTime _ (laws.arrives acts first moved)
+    · exact constant d _ ⟨_, .inr rfl⟩ x y _ (laws.possible_act acts (some way)) ⟨moved, rfl⟩
   have silence {i : ι} {h : E.History} {x : T.History} {d : D.Record} (acts : D.Acting i h x d) :
       expect ((h.follow (E.singletonJoint i (D.silence i (N.infoOf i h.trace)).1)).bind
           (N.runBehavioralTerminalFrom ends profile)) (target i) =
@@ -945,33 +965,33 @@ theorem Laws.exists_worth (laws : D.Laws) (stakes : D.Stakes source target floor
     · exact ⟨nonnegative _ _, le_one _ _⟩
   · have worths : ∀ {info : M.InfoState i} (_ : info = M.infoOf i x.trace)
         (choice : M.Choice i info),
-        expect ((x.follow (T.singletonJoint i choice.1)).map fun y => some (y, D.sent d way y))
+        expect ((D.advance x (T.singletonJoint i choice.1)).map fun y => some (y, D.sent d way y))
           (D.worth program (floor i) arrival (programValue M ends' program (source i))) =
-        floor i + send d (some way) * (expect (x.follow (T.singletonJoint i choice.1))
+        floor i + send d (some way) * (expect (D.advance x (T.singletonJoint i choice.1))
           (programValue M ends' program (source i)) - floor i) := by
       rintro _ rfl choice
-      exact laws.worth_sent acts (fun y moved prior => onward acts way moved prior) choice
+      exact laws.worth_sent acts (fun y moved => onward acts way moved) choice
     have moves : ∀ {info : M.InfoState i} (_ : info = M.infoOf i x.trace)
-        (choice : M.Choice i info), ∀ y ∈ (x.follow (T.singletonJoint i choice.1)).support,
-          y ≠ T.initHistory ∧ y.prior = x := by
+        (choice : M.Choice i info), ∀ y ∈ (D.advance x (T.singletonJoint i choice.1)).support,
+          D.Onward x y := by
       rintro _ rfl choice y member
-      exact laws.prior_of_mem_follow (laws.acting acts).2.2.1 (laws.acting acts).2.2.2 choice member
+      exact laws.onward (laws.acting acts).2.2.1 (laws.acting acts).2.2.2 choice member
     rw [← worths (laws.view_eq acts) choice]
     refine expect_of_step ends profile (laws.plays acts way choice regular)
       (fun later member gone => lost acts _ member gone) fun later member y r found => ?_
-    have reached : some (y, r) ∈ ((x.follow (T.singletonJoint i choice.1)).map
+    have reached : some (y, r) ∈ ((D.advance x (T.singletonJoint i choice.1)).map
         fun y => some (y, D.sent d way y)).support :=
       laws.plays acts way choice regular ▸
         (PMF.mem_support_map_iff _ _ _).mpr ⟨later, member, found⟩
     obtain ⟨z, chosen, same⟩ := (PMF.mem_support_map_iff _ _ _).mp reached
     cases same
-    obtain ⟨moved, prior⟩ := moves (laws.view_eq acts) choice y chosen
+    have moved := moves (laws.view_eq acts) choice y chosen
     refine values (stakes.reads laws i) later _ _ found ?_
     cases late : D.late (D.sent d way y) with
     | none => exact .inl late
     | some k =>
         have mine : k = i := by
-          rcases laws.punctual (laws.possible_act acts (some way)) ⟨moved, prior, rfl⟩ late with
+          rcases laws.punctual (laws.possible_act acts (some way)) ⟨moved, rfl⟩ late with
             same | same
           · exact laws.waits same acts.2
           · exact Option.some.inj (same.symm.trans acts.2)
@@ -988,7 +1008,7 @@ theorem Laws.exists_worth (laws : D.Laws) (stakes : D.Stakes source target floor
           stakes.omission_value ends' program (laws.acting acts).2.2.2 offered]
   · rw [expect_bind_tower _ _ _ (payoffIntegrable_of_finite _ _)]
     exact (expect_congr_on_support fun later member => (lost acts choice member
-      (laws.strays (.inl acts) choice stray later member)).value ends profile).trans
+      (laws.strays acts choice stray later member)).value ends profile).trans
         (expect_constant _ _)
 
 end GameTheory.Protocol.InformationModel.Delivery

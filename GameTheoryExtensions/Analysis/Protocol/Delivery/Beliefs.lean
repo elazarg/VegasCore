@@ -132,15 +132,6 @@ theorem tsum_fibers (read : α → β) (f : α → ℝ≥0∞) :
   · exact Set.indicator_of_notMem (Ne.symm different) _
   · exact Set.indicator_of_mem rfl _
 
-/-- Laws that agree on what is read agree on everything that can be told from it. -/
-theorem map_congr_of_factors {law law' : PMF α} (read : α → β) (tell : α → γ)
-    (same : law.map read = law'.map read) (factors : ∀ {a b}, read a = read b → tell a = tell b) :
-    law.map tell = law'.map tell := by
-  obtain ⟨a, _⟩ := law.support_nonempty
-  have through : Function.extend read tell (fun _ => tell a) ∘ read = tell :=
-    funext fun b => Function.FactorsThrough.extend_apply (fun _ _ => factors) _ b
-  rw [← through, ← PMF.map_comp, ← PMF.map_comp, same]
-
 omit [E.FiniteMovers] [T.FiniteMovers] in
 theorem map_sketch_apply (law : PMF (Option (T.History × D.Record))) (s : D.Spot) (d : D.Record) :
     law.map D.sketch (some (s, d)) =
@@ -325,11 +316,11 @@ theorem Laws.brings_congr (laws : D.Laws) {h : E.History} {x y : T.History}
       cases turn : D.turn d with
       | none =>
           simp only [brings, flow, turn, Option.elim_none]
-          rw [tell_congr even (D.chance same (laws.chance turn possible))]
+          rw [tell_congr even (Outline.advance_chance same (laws.chance turn possible))]
       | some i =>
           obtain ⟨_, _, running, active⟩ := laws.acting ⟨placed, turn⟩
           simp only [brings, flow, turn, Option.elim_some, sending,
-            fun action => tell_congr even (D.step same running active action)]
+            fun action => tell_congr even (Outline.advance_step same running active action)]
           rw [D.info same active]
 
 /-- A place that a passage brings weight to has not waited, unless the program stayed. -/
@@ -347,16 +338,13 @@ theorem Laws.waited_of_brings (laws : D.Laws) {h : E.History} {x : T.History} {s
         exact laws.waited_drops possible
       · exact (brought (ite_eq_right here)).elim
   | moves next =>
-      have arrived : ∃ y, y ≠ T.initHistory ∧ y.prior = x ∧ next y = d' := by
+      have arrived : ∃ y, D.Onward x y ∧ next y = d' := by
         cases turn : D.turn d with
         | none =>
             simp only [brings, flow, turn, Option.elim_none] at brought
             obtain ⟨y, member, same⟩ :=
               (PMF.mem_support_map_iff _ _ _).mp ((PMF.mem_support_iff _ _).mpr brought)
-            have still := laws.chance turn possible
-            obtain ⟨later, prior⟩ :=
-              History.prior_of_mem_follow (T.noop_isLegal still.1 still.2) member
-            exact ⟨y, later, prior, congrArg Prod.snd same⟩
+            exact ⟨y, laws.onward_of_idle turn possible member, congrArg Prod.snd same⟩
         | some i =>
             simp only [brings, flow, turn, Option.elim_some, sending] at brought
             obtain ⟨choice, nonzero⟩ := not_forall.mp (mt tsum_eq_zero_iff.mpr brought)
@@ -365,10 +353,9 @@ theorem Laws.waited_of_brings (laws : D.Laws) {h : E.History} {x : T.History} {s
             obtain ⟨y, member, same⟩ := (PMF.mem_support_map_iff _ _ _).mp
               ((PMF.mem_support_iff _ _).mpr (right_ne_zero_of_mul nonzero))
             obtain ⟨_, _, running, active⟩ := laws.acting ⟨placed, turn⟩
-            obtain ⟨later, prior⟩ := laws.prior_of_mem_follow running active choice member
-            exact ⟨y, later, prior, congrArg Prod.snd same⟩
-      obtain ⟨y, later, prior, rfl⟩ := arrived
-      exact laws.waited_moves possible later prior
+            exact ⟨y, laws.onward running active choice member, congrArg Prod.snd same⟩
+      obtain ⟨y, onward, rfl⟩ := arrived
+      exact laws.waited_moves possible onward
 
 /-- **A passage keeps the proportions of the program's histories.** -/
 theorem Laws.exists_share (laws : D.Laws)
@@ -661,7 +648,7 @@ theorem Laws.splits_of_turn (laws : D.Laws) {i : ι} (turn : D.turn d = some i) 
       rw [← mul_assoc, laws.held_of_info (acting placed) rfl, decide,
         unsent_mul_decision_some share]
       have moved := arrive_sketch (D := D) (p := .moves (D.sent d way)) x
-        (x.follow (T.singletonJoint i choice.1)) place
+        (D.advance x (T.singletonJoint i choice.1)) place
       simp only [Passage.arrive] at moved
       rw [after, moved]
       split_ifs

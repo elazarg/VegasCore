@@ -319,9 +319,8 @@ theorem defaulted_of_reaches {n : Nat} (reaches : (E).ReachesWithin n h h')
 theorem delivery_visible (wellFormed : setup.WellFormed) {n : Nat}
     {later final : (E).History} (placed : (D).place h = some (x, d)) (idle : d.turn = none)
     (prior : later.prior = h) (lost : (D).place later = none)
-    (reaches : (E).ReachesWithin n later final) : ¬ (D).Own who ((N).infoOf who final.trace) ∧
-      ¬ (D).Out who ((N).infoOf who final.trace) := by
-  refine ⟨?_, fun ⟨_, _, _, asks, _⟩ => by cases asks.2⟩
+    (reaches : (E).ReachesWithin n later final) :
+    ¬ (D).Own who ((N).infoOf who final.trace) := by
   obtain ⟨control, current, failed⟩ : ∃ control : (application setup timeouts leaks).Control,
       later.state = some control ∧ control.execution.application.config.defaulted ≠ ∅ := by
     have moved : later ≠ (E).initHistory := by

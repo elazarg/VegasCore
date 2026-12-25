@@ -63,7 +63,6 @@ def delivery : Delivery setup.intendedModel
   Fits x d := shown setup (∃ r ∈ d.service, r.Sent) x.state = d.shown
   turn := DeliveryRecord.turn
   late := DeliveryRecord.late
-  bystander _ := none
   waited := DeliveryRecord.waited
   passage := DeliveryRecord.passage horizon scheduler
   kept := DeliveryRecord.kept

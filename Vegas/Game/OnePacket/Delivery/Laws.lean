@@ -261,6 +261,7 @@ theorem delivery_mixes (wellFormed : setup.WellFormed) (covers : bounds.CoversOu
             have still := delivery_chance wellFormed turn (occurs fits)
             rw [setup.intendedModel.runBehavioralFrom_one_of_idle program still.1 still.2, ← read]
             simp only [Delivery.flow, show (D).turn d = none from turn, Option.elim_none]
+            rw [show (D).advance _ _ = _ from Outline.complete_advance _ _ _]
             rfl
         | some i =>
             obtain ⟨h, placed, _⟩ := (occurs fits).1
@@ -271,14 +272,18 @@ theorem delivery_mixes (wellFormed : setup.WellFormed) (covers : bounds.CoversOu
             simp only [Delivery.flow, show (D).turn d = some i from turn, Option.elim_some,
               Delivery.sending, show (D).omission i (setup.intendedModel.infoOf i z.trace) = none
                 from rfl, reduceCtorEq, ↓reduceIte]
+            refine tsum_congr fun choice => ?_
+            rw [show (D).advance _ _ = _ from Outline.complete_advance _ _ _]
             rfl
       let brought (y : setup.intendedProtocol.History) : Prop :=
         y ≠ setup.intendedProtocol.initHistory ∧ (D).Fits y.prior d ∧ next y = d'
       refine ⟨if ∃ y, brought y then 1 else 0, fun y fits => ?_⟩
       have shared : (∃ y, brought y) ↔ brought y := by
         refine ⟨fun ⟨z, moved, before, same⟩ => ?_, fun holds => ⟨y, holds⟩⟩
-        obtain ⟨_, _, before', ⟨moved', rfl, same'⟩, rfl⟩ := delivery_recalls wellFormed covers
-          capacity (occurs before) ⟨moved, rfl, same.symm⟩ fits
+        obtain ⟨_, _, before', ⟨onward, same'⟩, rfl⟩ := delivery_recalls wellFormed covers
+          capacity (occurs before)
+            ⟨(Outline.complete_onward _).mpr ⟨moved, rfl⟩, same.symm⟩ fits
+        obtain ⟨moved', rfl⟩ := (Outline.complete_onward _).mp onward
         exact ⟨moved', before', same'.symm⟩
       rw [weighs]
       by_cases holds : brought y
@@ -317,6 +322,7 @@ theorem delivery_laws (wellFormed : setup.WellFormed) (covers : bounds.CoversOut
   alone' := fun first second => Option.some.inj (first.symm.trans second)
   start := ⟨_, delivery_start, rfl, rfl, fun x fits =>
     eq_initHistory_of_state (Option.map_eq_none_iff.mp fits)⟩
+  rests _ := id
   fits := delivery_fits wellFormed
   fits_spot := by rintro _ _ _ rfl; exact id
   recalls := delivery_recalls wellFormed covers capacity
@@ -329,32 +335,29 @@ theorem delivery_laws (wellFormed : setup.WellFormed) (covers : bounds.CoversOut
   closed := place_eq_none_of_prior wellFormed
   over := delivery_over wellFormed
   finished := delivery_finished wellFormed completes
-  passes := fun placed running idle _ => delivery_passes wellFormed placed running idle
+  passes placed running idle profile := by
+    rw [show (D).advance _ _ = _ from Outline.complete_advance _ _ _]
+    exact delivery_passes wellFormed placed running idle profile
   chance := delivery_chance wellFormed
   acting := delivery_acting wellFormed
-  aside asks := nomatch asks.2
   view_eq := delivery_view_eq wellFormed
   key_eq := delivery_key_eq wellFormed
-  visible placed idle _ := delivery_visible wellFormed placed idle
+  visible placed idle := delivery_visible wellFormed placed idle
   aware := delivery_aware wellFormed
-  aware_aside asks := nomatch asks.2
   tells := delivery_tells wellFormed
-  tells_aside asks := nomatch asks.2
   owner := delivery_owner wellFormed
   knows := delivery_knows wellFormed
   plays := by
     intro i h x d acting way choice _
     obtain ⟨_, _, _, turn, rfl⟩ := atTurn_of_turn wellFormed acting.1 acting.2
+    rw [show (D).advance _ _ = _ from Outline.complete_advance _ _ _]
     exact turn.plays covers capacity way choice
   silent := by
     intro i h x d acting
     obtain ⟨_, _, _, turn, rfl⟩ := atTurn_of_turn wellFormed acting.1 acting.2
     exact turn.silence
-  silent_aside asks := nomatch asks.2
   strays := by
-    rintro i h x d (acting | asks) choice stray
-    swap
-    · cases asks.2
+    intro i h x d acting choice stray
     obtain ⟨_, _, _, turn, rfl⟩ := atTurn_of_turn wellFormed acting.1 acting.2
     exact turn.strays (Nat.zero_lt_of_lt (capacity i)) choice stray
   fails := delivery_fails wellFormed
@@ -366,14 +369,14 @@ theorem delivery_laws (wellFormed : setup.WellFormed) (covers : bounds.CoversOut
   punctual := delivery_punctual wellFormed
   waits := delivery_waits
   steady := delivery_steady wellFormed covers capacity
-  arrives acting first _ _ := delivery_arrives wellFormed covers capacity acting first
+  arrives acting first _ := delivery_arrives wellFormed covers capacity acting first
   overdue := delivery_overdue wellFormed
   before_eq := delivery_before_eq wellFormed
   first acting := delivery_first wellFormed acting
   began := delivery_began wellFormed
   waited_kept := delivery_waited_kept wellFormed
   waited_stays := delivery_waited_stays wellFormed
-  waited_moves possible _ _ := delivery_waited_moves wellFormed covers capacity possible
+  waited_moves possible _ := delivery_waited_moves wellFormed covers capacity possible
   waited_drops possible := (not_possible_drops wellFormed covers capacity possible).elim
   waiting := delivery_waiting wellFormed
   dropped possible := (not_possible_drops wellFormed covers capacity possible).elim

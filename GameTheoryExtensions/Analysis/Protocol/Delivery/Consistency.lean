@@ -292,7 +292,7 @@ structure Approach (D : Delivery M N) (remembers : M.DecisionInformationAntichai
   trembles : ∀ n, D.Trembles (weight n) (nonnegative n) (small n).le (play n).strategy
     (program n).strategy (lotteries n)
   waits : ∀ n key, lotteries n key none ≠ 0
-  rare : ∀ i (site : N.InformationSite i), D.Ruled i site.1 → Tendsto (fun n =>
+  rare : ∀ i (site : N.InformationSite i), D.Own i site.1 → Tendsto (fun n =>
     ENNReal.ofReal (weight n) / N.informationMass (play n).strategy i site) atTop (nhds 0)
 
 namespace Approach
@@ -459,7 +459,7 @@ theorem programBelief_tends {i : ι} (site : M.InformationSite i) :
 
 /-- In the limit a player at a turn is sure that play is regular. -/
 theorem placeBelief_none [Finite E.History] (laws : D.Laws) {i : ι} {site : N.InformationSite i}
-    (ruled : D.Ruled i site.1) : D.placeBelief limit site none = 0 := by
+    (own : D.Own i site.1) : D.placeBelief limit site none = 0 := by
   classical
   let _ : Fintype (N.InformationHistory i site.1) := Fintype.ofFinite _
   have bound (n : ℕ) : D.placeBelief (A.play n) site none ≤
@@ -471,10 +471,10 @@ theorem placeBelief_none [Finite E.History] (laws : D.Laws) {i : ι} {site : N.I
     · rw [A.playBayes n i site (A.playMass_pos n site) h]
       exact ENNReal.div_le_div_right
         (laws.reach_le_of_irregular (A.trembles n) (Option.map_eq_none_iff.mp irregular.symm)
-          (h.2.symm ▸ ruled)) _
+          (h.2.symm ▸ own)) _
     · exact zero_le
   have vanishing := ENNReal.Tendsto.const_mul
-    (a := (Fintype.card (N.InformationHistory i site.1) : ℝ≥0∞)) (A.rare i site ruled)
+    (a := (Fintype.card (N.InformationHistory i site.1) : ℝ≥0∞)) (A.rare i site own)
     (Or.inr (ENNReal.natCast_ne_top _))
   rw [mul_zero] at vanishing
   exact tendsto_nhds_unique (A.placeBelief_tends site none)
@@ -498,7 +498,7 @@ theorem exists_hidden_belief [Finite E.History] (laws : D.Laws) {horizon : ℕ}
   have product {i : ι} (site : N.InformationSite i) (own : D.Own i site.1) :
       D.placeBelief limit site = (D.programBelief source ⟨_, laws.isDecisionInfo own⟩).bind
         fun x => (part site).map fun d => some (x, d) := by
-    refine eq_bind_of_proportional (A.placeBelief_none laws (.inl own)) fun x y d => ?_
+    refine eq_bind_of_proportional (A.placeBelief_none laws own) fun x y d => ?_
     have half (x y : D.Spot) : D.placeBelief limit site (some (x, d)) *
         D.programBelief source ⟨_, laws.isDecisionInfo own⟩ y ≤
           D.placeBelief limit site (some (y, d)) *

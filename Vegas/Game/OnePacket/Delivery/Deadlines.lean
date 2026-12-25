@@ -210,15 +210,14 @@ theorem delivery_fails (wellFormed : setup.WellFormed)
       (E).Trace (some control) → control.execution.application.config.defaulted = ∅ →
         ProtectedInclusionAt timeouts leaks control.execution bound)
     (timely : AsyncTimely timeouts delay bound) (possible : (D).Possible x d .fails) :
-    d.turn = none ∧ (D).bystander d = none ∧ (∃ i, d.late = some i) ∧
-      ∀ i info, (D).omission i info = none := by
+    d.turn = none ∧ (∃ i, d.late = some i) ∧ ∀ i info, (D).omission i info = none := by
   rcases possible_cases wellFormed possible with ⟨_, _, absurd⟩ | ⟨h, control, before, point,
     stands, rfl, ⟨who, event, way, turn, same⟩ | ⟨_, _, _, absurd⟩ |
       ⟨command, waiting, idle, member⟩⟩
   · cases absurd
   · rcases turn.act_cases way with ⟨_, act⟩ | ⟨_, _, act⟩ <;> cases same.trans act
   · cases absurd
-  · refine ⟨idle, rfl, ?_, fun _ _ => rfl⟩
+  · refine ⟨idle, ?_, fun _ _ => rfl⟩
     rcases stands.passage_cases member with ⟨_, event, who, _, opened, ⟨entered, activated, due⟩,
       acts⟩ | ⟨_, _, _, absurd⟩ | ⟨_, _, _, absurd⟩
     · have ready := (State.publicView_eventReady _ _).mp opened

@@ -44,6 +44,15 @@ theorem pmf_bind_pure_eq_map (μ : PMF α) (f : α → β) :
     (μ.bind fun a => PMF.pure (f a)) = μ.map f :=
   PMF.bind_pure_comp f μ
 
+/-- Laws that agree on what is read agree on everything that can be told from it. -/
+theorem map_congr_of_factors {law law' : PMF α} (read : α → β) (tell : α → γ)
+    (same : law.map read = law'.map read) (factors : ∀ {a b}, read a = read b → tell a = tell b) :
+    law.map tell = law'.map tell := by
+  obtain ⟨a, _⟩ := law.support_nonempty
+  have through : Function.extend read tell (fun _ => tell a) ∘ read = tell :=
+    funext fun b => Function.FactorsThrough.extend_apply (fun _ _ => factors) _ b
+  rw [← through, ← PMF.map_comp, ← PMF.map_comp, same]
+
 /-- An atom has zero real mass exactly when it lies outside the support. -/
 theorem pmf_toReal_eq_zero_iff {μ : PMF α} {a : α} : (μ a).toReal = 0 ↔ a ∉ μ.support := by
   rw [ENNReal.toReal_eq_zero_iff, or_iff_left (μ.apply_ne_top a), PMF.apply_eq_zero_iff]
