@@ -306,7 +306,11 @@ which they may not, so that the paper's theorem and this one share their proof. 
   ledger a player can still send them, and then it has left the rules and ends with the payoff
   after a failure. If the guards accept everything, the first game is the one of item 4;
 * *what matters of a history*: what everyone sees, and what the players that have not failed
-  know. This and the law `mixes` come from the record form of the program;
+  know. Done: a game in record form in which players can leave has such an outline
+  (`Vegas.RecordForm.Exits.outline`), and leaving keeps the proportions that the law `mixes` asks
+  for (`Vegas.RecordForm.Exits.exists_share`). In the program a player leaves by omitting an
+  action (`Vegas.SourceProgram.Setup.exits`). This puts no condition on guards. The initial state
+  has to be known, as in item 4;
 * *expiry*: an event that expires completes with a failure, and then the rest of that player's
   events do.
 

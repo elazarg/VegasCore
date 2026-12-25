@@ -37,6 +37,7 @@ public import Vegas.Source.Metadata
 public import Vegas.Source.ObservationRecall
 public import Vegas.Source.PrivateInputs
 public import Vegas.Source.PublicObservation
+public import Vegas.Source.Omission
 public import Vegas.Source.PublicPlay
 public import Vegas.Source.PublicState
 public import Vegas.Source.Protocol

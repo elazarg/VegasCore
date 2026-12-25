@@ -443,6 +443,11 @@ Programs reach this theorem in two steps, and only the second one mentions them.
   [results](../Vegas/Game/RecordGame/RecordForm/Results.lean), up to
   [forced moves](../GameTheoryExtensions/Analysis/Protocol/Padding.lean). If some actions are
   [failures](../Vegas/Game/RecordGame/RecordForm/Failures.lean), the network theorem applies.
+  A protocol in record form in which players can
+  [leave](../Vegas/Game/RecordGame/RecordForm/Exits.lean) has an outline for the
+  [delivery theorem](../GameTheoryExtensions/Analysis/Protocol/Delivery/Outline.lean): what a
+  player that left has kept does not matter any more. In the
+  [program](../Vegas/Game/ProgramExits.lean) a player leaves by omitting an action.
 * The [game of a program](../Vegas/Game/ProgramRecordGame.lean) is in record form. The split
   is that of its [states](../Vegas/Source/PublicState.lean). The theorems for programs are
   in [ProgramNetwork](../Vegas/Game/ProgramNetwork.lean).

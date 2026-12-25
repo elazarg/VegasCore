@@ -69,9 +69,8 @@ theorem settle_eq {x y : T.History} (passes : Relation.ReflTransGen O.Skipped x 
 theorem settle_of_not_skips {x : T.History} (rests : ¬ O.skips x) : O.settle x = x :=
   settle_eq .refl rests
 
-/-- A step that does not matter changes nothing about where the game settles. -/
-theorem settle_of_skipped (ends : T.WellFoundedHistories) {x y : T.History}
-    (skipped : O.Skipped x y) : O.settle x = O.settle y := by
+/-- In a game that ends, the next step after settling matters. -/
+theorem rests_settle (ends : T.WellFoundedHistories) (x : T.History) : ¬ O.skips (O.settle x) := by
   have settles (z : T.History) : ∃ w, Relation.ReflTransGen O.Skipped z w ∧ ¬ O.skips w := by
     induction z using ends.induction with
     | _ z ih =>
@@ -82,33 +81,46 @@ theorem settle_of_skipped (ends : T.WellFoundedHistories) {x y : T.History}
           obtain ⟨last, passes, rests⟩ := ih w (moved ▸ ⟨_, _, realized⟩)
           exact ⟨last, passes.head ⟨skips, forced⟩, rests⟩
         · exact ⟨z, .refl, skips⟩
-  obtain ⟨last, passes, rests⟩ := settles y
-  rw [settle_eq passes rests, settle_eq (passes.head skipped) rests]
+  obtain ⟨last, passes, rests⟩ := settles x
+  exact settle_eq passes rests ▸ rests
 
-theorem spot_settle {x y : T.History} (same : O.spot x = O.spot y) :
-    O.spot (O.settle x) = O.spot (O.settle y) := by
-  have follows {x y z : T.History} (same : O.spot x = O.spot y)
+/-- A step that does not matter changes nothing about where the game settles. -/
+theorem settle_of_skipped (ends : T.WellFoundedHistories) {x y : T.History}
+    (skipped : O.Skipped x y) : O.settle x = O.settle y :=
+  settle_eq ((passes_settle y).head skipped) (rests_settle ends y)
+
+/-- Settling preserves whatever tells which steps do not matter and what they lead to. -/
+theorem settle_congr {α : Type*} (read : T.History → α)
+    (skips : ∀ {x y}, read x = read y → O.skips x → O.skips y)
+    (chance : ∀ {x y}, read x = read y → O.skips x →
+      (x.follow T.noop).map read = (y.follow T.noop).map read)
+    {x y : T.History} (same : read x = read y) : read (O.settle x) = read (O.settle y) := by
+  have follows {x y z : T.History} (same : read x = read y)
       (passes : Relation.ReflTransGen O.Skipped x z) :
-      ∃ w, Relation.ReflTransGen O.Skipped y w ∧ O.spot z = O.spot w := by
+      ∃ w, Relation.ReflTransGen O.Skipped y w ∧ read z = read w := by
     induction passes with
     | refl => exact ⟨y, .refl, same⟩
     | tail _ step ih =>
         obtain ⟨w, passes, same⟩ := ih
-        have skips := O.skips_congr same step.1
-        obtain ⟨_, next, forced⟩ := O.forced skips
-        refine ⟨next, passes.tail ⟨skips, forced⟩, ?_⟩
-        have alike := O.chance same (O.forced step.1).1
+        have still := skips same step.1
+        obtain ⟨_, next, forced⟩ := O.forced still
+        refine ⟨next, passes.tail ⟨still, forced⟩, ?_⟩
+        have alike := chance same step.1
         rw [step.2, forced, PMF.pure_map, PMF.pure_map] at alike
         exact (PMF.mem_support_pure_iff _ _).mp (alike ▸ (PMF.mem_support_pure_iff _ _).mpr rfl)
   by_cases found : ∃ z, Relation.ReflTransGen O.Skipped x z ∧ ¬ O.skips z
   · obtain ⟨z, passes, rests⟩ := found
     obtain ⟨w, passes', same'⟩ := follows same passes
-    rw [settle_eq passes rests, settle_eq passes' (mt (O.skips_congr same'.symm) rests), same']
+    rw [settle_eq passes rests, settle_eq passes' (mt (skips same'.symm) rests), same']
   · have lost : ¬ ∃ z, Relation.ReflTransGen O.Skipped y z ∧ ¬ O.skips z := by
       rintro ⟨w, passes, rests⟩
       obtain ⟨z, passes', same'⟩ := follows same.symm passes
-      exact found ⟨z, passes', mt (O.skips_congr same'.symm) rests⟩
+      exact found ⟨z, passes', mt (skips same'.symm) rests⟩
     rw [settle, settle, dite_eq_right found, dite_eq_right lost, same]
+
+theorem spot_settle {x y : T.History} (same : O.spot x = O.spot y) :
+    O.spot (O.settle x) = O.spot (O.settle y) :=
+  settle_congr O.spot O.skips_congr (fun same skips => O.chance same (O.forced skips).1) same
 
 theorem reachesWithin_settle (x : T.History) : ∃ n, T.ReachesWithin n x (O.settle x) := by
   suffices claim : ∀ {y}, Relation.ReflTransGen O.Skipped x y → ∃ n, T.ReachesWithin n x y from

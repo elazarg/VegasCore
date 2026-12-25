@@ -105,6 +105,21 @@ theorem History.follow_map_eq {α : Type*} (h : E.History) {joint : ∀ i, Optio
   obtain ⟨target, reached, rfl⟩ := (History.mem_follow_support legal).mp member
   exact same target reached
 
+/-- If one thing can happen in a step, then there is one history after it. -/
+theorem History.follow_eq_pure (h : E.History) {joint : ∀ i, Option (E.Action i)}
+    (legal : E.Legal h.state joint) {target : E.State}
+    (sure : E.step h.state ⟨joint, legal⟩ = PMF.pure target) :
+    ∃ later, h.follow joint = PMF.pure later := by
+  have reached : target ∈ (E.step h.state ⟨joint, legal⟩).support := by
+    rw [sure]
+    exact (PMF.mem_support_pure_iff _ _).mpr rfl
+  refine ⟨h.extend legal reached, ?_⟩
+  rw [← PMF.map_id (h.follow joint), h.follow_map_eq legal id (fun _ => h.extend legal reached)
+    fun other member => History.extend_congr legal ?_]
+  · exact PMF.map_const _ _
+  · rw [sure] at member
+    exact (PMF.mem_support_pure_iff _ _).mp member
+
 end ExecutionProtocol
 
 namespace InformationModel

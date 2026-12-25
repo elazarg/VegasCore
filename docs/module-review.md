@@ -91,11 +91,21 @@ accept everything.
   carries sequential equilibria between two games with the same decisions, and
   [padding](../GameTheoryExtensions/Analysis/Protocol/Padding.lean) derives this
   from conditions on single steps when the games differ in forced moves.
-* [Unguarded](../Vegas/Source/Unguarded.lean) shows that a player fails only by omitting an
-  action, if the guards accept everything.
+* [Omission](../Vegas/Source/Omission.lean) shows that a player who follows the rules or omits
+  an action fails only by omitting it. If the guards accept everything, then
+  [every action is of this kind](../Vegas/Source/Unguarded.lean).
 * The [record form of a program](../Vegas/Game/ProgramRecordGame.lean) and the
   [theorems over a network](../Vegas/Game/ProgramNetwork.lean) put these together.
   [Odds–Evens](../Vegas/Examples/OddsEvens/Network.lean) is an instance.
+
+The next modules prepare the delivery theorem for programs in which players may omit an
+action. They put no condition on guards.
+
+* [Exits](../Vegas/Game/RecordGame/RecordForm/Exits.lean) treats games in record form in which
+  players can leave, and says that leaving keeps the proportions of what the others may know. It
+  uses the [weights](../Vegas/Game/RecordGame/RecordForm/Weights.lean) of plays. The game may
+  offer [fewer actions](../Vegas/Game/RecordGame/RecordForm/Restriction.lean).
+* In a [program](../Vegas/Game/ProgramExits.lean) a player leaves by omitting an action.
 
 ### Odds–Evens
 

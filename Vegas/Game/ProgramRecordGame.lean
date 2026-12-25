@@ -3,6 +3,7 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import Vegas.Source.PublicPlay
+public import Vegas.Source.Omission
 public import Vegas.Source.Unguarded
 public import Vegas.Source.ProtocolChoiceFiniteness
 public import Vegas.Game.RecordGame.RecordForm.Failures
@@ -134,7 +135,8 @@ theorem sound_trace (wellFormed : setup.WellFormed) (accepts : setup.program.Ung
             (setup.initialConfig_intended wellFormed drawn).intendedFor who
       | some source =>
           obtain ⟨_, moved, rfl⟩ := (PMF.mem_support_map_iff _ _ _).mp reached
-          exact (ProtocolState.sound_step accepts (protocol_menu legal) earlier moved).1
+          exact (ProtocolState.sound_step (fun who => accepts.offeredMenu (protocol_menu legal who))
+            earlier moved).1
 
 /-- The players that have failed. -/
 def out (state : Option (PublicState setup.program)) : Set Player :=
@@ -175,7 +177,7 @@ after that depends on what it did. -/
     | some source =>
         obtain ⟨_, moved, rfl⟩ := (PMF.mem_support_map_iff _ _ _).mp reached
         rw [mem_out, mem_out]
-        exact (ProtocolState.sound_step accepts (protocol_menu legal)
+        exact (ProtocolState.sound_step (fun who => accepts.offeredMenu (protocol_menu legal who))
           (sound_trace wellFormed accepts trace) moved).2 who
   gone_active := by
     rintro ⟨state, _⟩ who acts gone
