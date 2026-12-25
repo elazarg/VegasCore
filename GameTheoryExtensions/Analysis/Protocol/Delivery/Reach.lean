@@ -107,10 +107,10 @@ private theorem Laws.exists_onward [Finite E.History] (laws : D.Laws)
           have possible : D.Possible x d p := ⟨⟨h, placed, going⟩, .inl ⟨turn, chosen⟩⟩
           cases p with
           | fails =>
-              obtain ⟨_, ⟨_, late⟩, _⟩ := laws.fails possible
+              obtain ⟨⟨_, late⟩, _⟩ := laws.fails possible
               cases onTime.symm.trans late
           | drops back next =>
-              obtain ⟨_, ⟨_, late⟩, _⟩ := laws.drops possible
+              obtain ⟨⟨_, late⟩, _⟩ := laws.drops possible
               cases onTime.symm.trans late
           | moves next => exact ⟨h, d, placed, onTime, going, .inr ⟨turn, next, chosen⟩⟩
           | stays next =>
@@ -160,7 +160,7 @@ private theorem Laws.exists_dropped [Finite E.History] (laws : D.Laws)
           obtain ⟨p, chosen⟩ := (D.passage d).support_nonempty
           have possible : D.Possible x d p := ⟨⟨h, placed, going⟩, .inl ⟨turn, chosen⟩⟩
           cases p with
-          | fails => cases offered.symm.trans ((laws.fails possible).2.2 _ _)
+          | fails => cases offered.symm.trans ((laws.fails possible).2 _ _)
           | moves next => exact ((laws.chance turn possible).2 _ active).elim
           | stays next =>
               obtain ⟨later, here, longer⟩ := laws.exists_passed placed going turn chosen
@@ -171,7 +171,7 @@ private theorem Laws.exists_dropped [Finite E.History] (laws : D.Laws)
                 ((PMF.mem_support_pure_iff _ _).mpr rfl) program
               obtain ⟨other, offered', law⟩ := laws.dropped possible waited active
               obtain rfl := Option.some.inj (offered.symm.trans offered')
-              exact ⟨later, _, _, here, (laws.drops possible).2.2, law⟩
+              exact ⟨later, _, _, here, (laws.drops possible).2, law⟩
 
 /-- **Every decision of the program comes up, at a first chance.** -/
 theorem Laws.exists_first_turn [Finite E.History] (laws : D.Laws) (ends : T.WellFoundedHistories)

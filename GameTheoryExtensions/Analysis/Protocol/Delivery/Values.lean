@@ -272,12 +272,12 @@ structure Reads (D : Delivery M N) (who : Option ι) (source : T.History → ℝ
 
 omit [T.FiniteMovers] [E.FiniteMovers] [Finite E.History] [Finite T.History] in
 /-- The payoffs of a player can be read from the program, up to its losses. -/
-theorem Stakes.reads [T.FiniteMovers] [E.FiniteMovers] (stakes : D.Stakes source target floor)
-    (laws : D.Laws) (i : ι) : D.Reads (some i) (source i) (target i) (floor i) where
+theorem Stakes.reads (stakes : D.Stakes source target floor) (i : ι) :
+    D.Reads (some i) (source i) (target i) (floor i) where
   pays := stakes.pays
   drops := stakes.drops
   fails placed possible late moved prior gone := stakes.forfeits placed moved prior gone
-    (.inr ⟨(laws.fails possible).1, late⟩)
+    (.inr ⟨possible, late⟩)
 
 /-- The results of a player are settled at a place if nothing is late, if its own delivery is, or
 if the player that is late omits its choice. With `none` instead of a player, play is on time. -/
@@ -535,7 +535,7 @@ theorem worth_of_silent (laws : D.Laws)
       refine (expect_congr_on_support fun p member => ?_).trans (expect_constant _ _)
       have possible : D.Possible x d p := ⟨⟨h, placed, running⟩, .inl ⟨turn, member⟩⟩
       cases p with
-      | fails => cases offered.symm.trans ((laws.fails possible).2.2 i _)
+      | fails => cases offered.symm.trans ((laws.fails possible).2 i _)
       | moves next => exact ((laws.chance turn possible).2 i active).elim
       | stays next =>
           obtain ⟨h', here, _⟩ := laws.exists_later program lottery placed running
@@ -553,7 +553,7 @@ theorem worth_of_silent (laws : D.Laws)
           obtain rfl := Option.some.inj (offered.symm.trans offered')
           rw [Passage.arrive, expect_pure, law, expect_pure,
             worth_of_not_silent (not_silent_of_nil (laws.waited_drops possible)),
-            onTime _ (laws.drops possible).2.2]
+            onTime _ (laws.drops possible).2]
           ring
 
 omit [Finite E.History] in
@@ -595,12 +595,12 @@ theorem worth_of_idle (laws : D.Laws) {payoff : T.History → ℝ}
       · exact constant regular x y r possible leads
     cases p with
     | fails =>
-        obtain ⟨_, ⟨j, late⟩, _⟩ := laws.fails possible
+        obtain ⟨⟨j, late⟩, _⟩ := laws.fails possible
         rw [Passage.arrive, expect_pure, ite_eq_right (by simp [late]), lost (.inl rfl), mul_zero,
           add_zero]
         rfl
     | drops back next =>
-        obtain ⟨_, ⟨j, late⟩, arrived⟩ := laws.drops possible
+        obtain ⟨⟨j, late⟩, arrived⟩ := laws.drops possible
         rw [Passage.arrive, expect_pure, ite_eq_right (by simp [late]),
           lost (.inr ⟨back, next, rfl⟩), mul_zero, add_zero,
           worth_of_not_silent (not_silent_of_nil (laws.waited_drops possible)), onTime _ arrived,
@@ -673,7 +673,7 @@ theorem settled_step (laws : D.Laws)
         | moves next => exact ((laws.chance turn possible).2 j active).elim
         | drops back next =>
             obtain ⟨rfl, rfl⟩ := leads
-            cases late.symm.trans (laws.drops possible).2.2
+            cases late.symm.trans (laws.drops possible).2
         | stays next =>
             obtain ⟨rfl, rfl⟩ := leads
             have waited := laws.waited_stays turn possible
@@ -721,7 +721,7 @@ theorem fails_of_settled (laws : D.Laws) {who : Option ι} {h : E.History} {x : 
     D.Possible x d .fails ∧ D.late d = who := by
   obtain ⟨p, possible, ⟨_, rfl⟩ | ⟨_, _, same, _⟩⟩ :=
     laws.exists_passage_of_mem placed running member
-  · obtain ⟨_, ⟨j, late⟩, never⟩ := laws.fails possible
+  · obtain ⟨⟨j, late⟩, never⟩ := laws.fails possible
     refine ⟨possible, ?_⟩
     rcases settled with none' | mine | silent
     · cases none'.symm.trans late
@@ -846,7 +846,7 @@ theorem Laws.exists_arrival (laws : D.Laws)
       | none =>
           rw [laws.worth_of_idle between onTime placed terminal silent turn
             (fun possible => (reads.drops possible (settled.resolve_left fun punctual => by
-              obtain ⟨_, ⟨_, late⟩, _⟩ := laws.drops possible
+              obtain ⟨⟨_, late⟩, _⟩ := laws.drops possible
               cases punctual.symm.trans late)).value ends' program)
             (common := common d) (fun p => ⟨nonnegative d p, le_one d p⟩) (lost d _)
             (constant d _)]
@@ -954,7 +954,7 @@ theorem Laws.exists_worth (laws : D.Laws) (stakes : D.Stakes source target floor
     have reached : some (y, r) ∈ (PMF.pure (some (x, D.kept d x))).support :=
       laws.silent acts ▸ (PMF.mem_support_map_iff _ _ _).mpr ⟨later, member, found⟩
     cases (PMF.mem_support_pure_iff _ _).mp reached
-    exact values (stakes.reads laws i) later x _ found
+    exact values (stakes.reads i) later x _ found
       (.inr (.inl (laws.silent_kept_iff (program := program) acts).1))
   refine ⟨send, fun d o => ?_, fun i h x d way _ first => ite_eq_left ⟨rfl, first⟩,
     fun i h x d acts => ⟨fun way choice regular => ?_, fun never => ?_, fun used => ?_,
@@ -986,7 +986,7 @@ theorem Laws.exists_worth (laws : D.Laws) (stakes : D.Stakes source target floor
     obtain ⟨z, chosen, same⟩ := (PMF.mem_support_map_iff _ _ _).mp reached
     cases same
     have moved := moves (laws.view_eq acts) choice y chosen
-    refine values (stakes.reads laws i) later _ _ found ?_
+    refine values (stakes.reads i) later _ _ found ?_
     cases late : D.late (D.sent d way y) with
     | none => exact .inl late
     | some k =>
@@ -1008,7 +1008,8 @@ theorem Laws.exists_worth (laws : D.Laws) (stakes : D.Stakes source target floor
           stakes.omission_value ends' program (laws.acting acts).2.2.2 offered]
   · rw [expect_bind_tower _ _ _ (payoffIntegrable_of_finite _ _)]
     exact (expect_congr_on_support fun later member => (lost acts choice member
-      (laws.strays acts choice stray later member)).value ends profile).trans
+      (laws.strays acts.1 (laws.acting acts).1 (laws.acting acts).2.1 choice stray later
+        member)).value ends profile).trans
         (expect_constant _ _)
 
 end GameTheory.Protocol.InformationModel.Delivery

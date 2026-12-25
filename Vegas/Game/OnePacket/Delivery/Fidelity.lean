@@ -271,7 +271,7 @@ theorem delivery_fidelity [Finite setup.intendedProtocol.History]
           (initialDistribution setup) horizon scheduler intended who info from
       claim _ here ⟨h, x, _, acting, info⟩
     rintro _ rfl own
-    rw [follows.plays who _ own, Delivery.carry_of_sure own rfl ((congrArg lottery
+    rw [follows.plays who _ (laws.asked own), Delivery.carry_of_sure own rfl ((congrArg lottery
       turn.key_eq).trans (follows.prompt _ .send (turn.prompt_of_first first)))]
     exact (turn.honestChoice_eq intended).symm
   belief := by
@@ -321,7 +321,7 @@ theorem delivery_fidelity [Finite setup.intendedProtocol.History]
       (setup.not_terminal_of_active (CommitmentInterface.values setup.program) active) active
     have view := (laws.view_eq acting).trans sourceHistory.2
     obtain ⟨control, point, event, turn, rfl⟩ := atTurn_of_turn wellFormed acting.1 acting.2
-    refine ⟨⟨_, laws.isDecisionInfo' acting.own⟩, view.symm, ⟨h, rfl, ?_⟩, ?_⟩
+    refine ⟨⟨_, (laws.asked acting.own).isDecisionInfo⟩, view.symm, ⟨h, rfl, ?_⟩, ?_⟩
     · rw [turn.current]
       obtain ⟨rank, ordered, decoded⟩ := decodedPoint_isPrefix turn.decoded
       exact ⟨rank, point, ordered, decoded, forcedPoint_of_intended who turn.intended⟩

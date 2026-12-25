@@ -491,7 +491,7 @@ private theorem exists_values (stakes : D.Stakes payoff payoff' floor)
           exact (PMF.mem_support_iff _ _).mp member never
     · rw [component, ite_eq_right never, silence, flat never, sub_self, mul_zero, mul_zero]
   refine ⟨best - floor i, sub_nonneg.mpr above, first, components, ?_, fun choice => ?_⟩
-  · rw [follows.plays i site.1 own, carry_of_own own]
+  · rw [follows.plays i site.1 (laws.asked own), carry_of_own own]
     by_cases never : omits (D.omission i (D.view i site.1)) law = 0
     · have split : (D.decide source.strategy lottery (D.key i site.1) i (D.view i site.1)).map
           (D.respond i site.1) = (lottery (D.key i site.1)).bind
@@ -530,6 +530,33 @@ private theorem exists_values (stakes : D.Stakes payoff payoff' floor)
       refine ⟨some way, (sends way carried regular).trans_le ?_⟩
       exact add_le_add le_rfl (mul_le_mul_of_nonneg_left (sub_le_sub_right (worse carried) _)
         (between _ _).1)
+
+omit [∀ i, DecidableEq (M.InfoState i)] [Finite T.History] in
+/-- Without a turn no choice is a gain: a player who could break the silence has nothing left to
+lose. -/
+theorem gain_nonpos_of_idle (stakes : D.Stakes payoff payoff' floor)
+    (ends' : E.WellFoundedHistories) {i : ι} {site : N.InformationSite i} (asked : D.Asked i site.1)
+    (idle : ¬ D.Own i site.1) (choice : N.Choice i site.1) :
+    target.gain ends' payoff' site (PMF.pure choice) ≤ 0 := by
+  have silent := (follows.plays i site.1 asked).trans (carry_of_not_own idle)
+  by_cases still : choice = D.silence i site.1
+  · rw [still, ← silent, target.gain_strategy]
+  · have lost (h : N.InformationHistory i site.1) : Lost (payoff' i) (floor i) h.1 := by
+      obtain ⟨h₀, x, d, placed, running, active, turn, same⟩ :=
+        (laws.own_or_idle asked).resolve_left idle
+      have moved : ∀ {info : N.InfoState i} (_ : N.infoOf i h₀.trace = info)
+          (choice : N.Choice i info), choice ≠ D.silence i info → ∀ later : E.History,
+          N.infoOf i later.trace = info → Lost (payoff' i) (floor i) later := by
+        rintro _ rfl choice loud later here
+        exact stakes.idles placed running active turn choice loud here
+      exact moved same choice still h.1 h.2
+    have settled (law : PMF (N.Choice i site.1)) :
+        target.onceValue ends' (payoff' i) site law = floor i := by
+      rw [BehavioralAssessment.onceValue, target.continuationContext_value,
+        expect_bind_tower _ _ _ (payoffIntegrable_of_finite _ _)]
+      exact (expect_congr_on_support fun h _ => (lost h).value ends' _).trans
+        (expect_constant _ _)
+    rw [target.gain_eq_onceValue_sub, settled, settled, sub_self]
 
 /-- **No choice at a turn is a gain**, if none is in the program and the lotteries are
 undominated: at a key without a prompt way, a way that is nowhere worse than the lottery

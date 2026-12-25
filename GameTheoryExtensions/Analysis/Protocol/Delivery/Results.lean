@@ -51,7 +51,7 @@ theorem Laws.placed_of_mem (laws : D.Laws) (plays : D.Plays profile program lott
           exact ⟨place.1, place.2, rfl, laws.settled_step prompt here over settled (found ▸ moved)⟩
       | none =>
           obtain ⟨possible, none'⟩ := laws.fails_of_settled here over settled (found ▸ moved)
-          obtain ⟨_, ⟨_, late⟩, _⟩ := laws.fails possible
+          obtain ⟨⟨_, late⟩, _⟩ := laws.fails possible
           cases none'.symm.trans late
 
 open Classical in
@@ -93,10 +93,10 @@ theorem Laws.terminal_map [Finite T.History] (laws : D.Laws) (ends : T.WellFound
       (fun h => if a = read h then 1 else 0) 0 :=
     { pays := fun placed over => by rw [agree placed over]
       drops := fun possible none' => by
-        obtain ⟨_, ⟨_, late⟩, _⟩ := laws.drops possible
+        obtain ⟨⟨_, late⟩, _⟩ := laws.drops possible
         cases none'.symm.trans late
       fails := fun _ possible none' => by
-        obtain ⟨_, ⟨_, late⟩, _⟩ := laws.fails possible
+        obtain ⟨⟨_, late⟩, _⟩ := laws.fails possible
         cases none'.symm.trans late }
   have same := values reads h x d placed (.inl punctual)
   have loud : ¬ D.Silent program x d := fun silent => by

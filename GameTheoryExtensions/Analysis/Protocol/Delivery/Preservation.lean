@@ -42,12 +42,12 @@ private theorem exists_pos_le {α : Type*} [Finite α] [Nonempty α] (bound : α
 variable {ι : Type*} [DecidableEq ι] {T E : ExecutionProtocol ι} [T.FiniteMovers]
   [E.FiniteMovers] {M : InformationModel T} {N : InformationModel E} {D : Delivery M N}
 
-/-- A player at its turn has a decision. -/
-theorem Laws.isDecisionInfo' (laws : D.Laws) {i : ι} {info : N.InfoState i}
-    (own : D.Own i info) : N.IsDecisionInfo i info := by
-  obtain ⟨h, x, d, acts, rfl⟩ := own
-  obtain ⟨site, same⟩ :=
-    N.exists_informationSite_of_active i h (laws.acting acts).1 (laws.acting acts).2.1
+omit [DecidableEq ι] [T.FiniteMovers] [E.FiniteMovers] in
+/-- A player who is asked to act has a decision. -/
+theorem Asked.isDecisionInfo [DecidableEq ι] {D : Delivery M N} {i : ι} {info : N.InfoState i}
+    (asked : D.Asked i info) : N.IsDecisionInfo i info := by
+  obtain ⟨h, x, d, _, running, active, rfl⟩ := asked
+  obtain ⟨site, same⟩ := N.exists_informationSite_of_active i h running active
   rw [← same]
   exact site.2
 
@@ -87,9 +87,8 @@ theorem mem_carry_support {program : (i : ι) → M.BehavioralPolicy i}
   · rw [carry_of_own own]
     exact mem_respond_support (rest_le_one _ _) (rest_ne_zero (fun key => full key none) _)
       (full _) (mixed own) regular
-  · rw [carry, ite_eq_right own, PMF.mem_support_pure_iff]
-    by_contra still
-    exact regular ⟨still, fun own' => (own own').elim⟩
+  · rw [carry_of_not_own own, PMF.mem_support_pure_iff]
+    exact eq_silence_of_not_own own regular
 
 /-- With fully mixed play, every regular place is reached. -/
 theorem Laws.chainLaw_ne_zero [Finite E.History] (laws : D.Laws)
@@ -108,24 +107,24 @@ theorem Laws.chainLaw_ne_zero [Finite E.History] (laws : D.Laws)
     let _ : Nonempty (N.Choice i info) := (D.carry program lottery i info).support_nonempty.nonempty
     uniformLaw (N.Choice i info)
   let base (i : ι) (info : N.InfoState i) : PMF (N.Choice i info) :=
-    if D.Own i info then D.carry program lottery i info
+    if D.Asked i info then D.carry program lottery i info
     else if finite : Finite (N.Choice i info) then even i info finite
     else D.carry program lottery i info
   let profile : (i : ι) → N.BehavioralPolicy i := fun i info =>
     D.tremble (1 / 2) positive.le small.le i info (base i info)
   have trembles : D.Trembles (1 / 2) positive.le small.le profile program lottery :=
-    fun i info own => congrArg (D.tremble (1 / 2) positive.le small.le i info)
-      (show base i info = D.carry program lottery i info from ite_eq_left own)
+    fun i info asked => congrArg (D.tremble (1 / 2) positive.le small.le i info)
+      (show base i info = D.carry program lottery i info from ite_eq_left asked)
   have fully : ∀ i (site : N.InformationSite i), FullSupport (profile i site.1) := by
     intro i site
     have finite : Finite (N.Choice i site.1) :=
       N.finite_choice_of_played (N.site_mem_playedInformation site)
     refine tremble_fullSupport positive small fun choice regular => ?_
-    by_cases own : D.Own i site.1
-    · rw [show base i site.1 = D.carry program lottery i site.1 from ite_eq_left own]
+    by_cases asked : D.Asked i site.1
+    · rw [show base i site.1 = D.carry program lottery i site.1 from ite_eq_left asked]
       exact mem_carry_support full (fun own => mixed i ⟨_, laws.isDecisionInfo own⟩) regular
     · rw [show base i site.1 = even i site.1 finite from
-        (ite_eq_right own).trans (dite_eq_left finite)]
+        (ite_eq_right asked).trans (dite_eq_left finite)]
       exact @mem_support_uniformLaw _ (_) (_) _
   have reached : h ∈ (N.runBehavioral profile h.trace.length).support :=
     (PMF.mem_support_iff _ _).mpr (N.historyReachWeight_pos_of_fullSupport profile fully h).ne'
@@ -314,23 +313,25 @@ theorem Laws.exists_sequentialEquilibrium (laws : D.Laws) {payoff : ι → T.His
     exact le_add_of_nonneg_right zero_le
   let component (n : ℕ) (lotteries : D.Key → PMF (Option D.Way)) (i : ι)
       (info : N.InfoState i) (o : Option D.Way) : PMF (N.Choice i info) :=
-    D.tremble (weight n) (positive n).le (lessThanOne n).le i info
-      ((decision (rest (used n lotteries) (D.before (D.key i info)))
+    D.tremble (weight n) (positive n).le (lessThanOne n).le i info (if D.Own i info then
+      (decision (rest (used n lotteries) (D.before (D.key i info)))
         (ways n (PMF.pure (first (D.key i info) o))) (D.omission i (D.view i info))
-          ((programs n).strategy i (D.view i info))).map (D.respond i info))
+          ((programs n).strategy i (D.view i info))).map (D.respond i info)
+      else PMF.pure (D.silence i info))
   let start (key : D.Key) : ℝ≥0∞ := if (D.prompt key).isSome then 1 else 0
   let limitComponent (i : ι) (info : N.InfoState i) (o : Option D.Way) : PMF (N.Choice i info) :=
-    (decision (start (D.key i info)) (PMF.pure (first (D.key i info) o))
+    if D.Own i info then (decision (start (D.key i info)) (PMF.pure (first (D.key i info) o))
       (D.omission i (D.view i info)) (source.strategy i (D.view i info))).map (D.respond i info)
+    else PMF.pure (D.silence i info)
   let shared (i : ι) (info : N.InfoState i) : Option D.Key :=
-    if D.Own i info then some (D.key i info) else none
-  have shared_own {i : ι} {info : N.InfoState i} (own : D.Own i info) :
-      shared i info = some (D.key i info) := ite_eq_left own
-  have own_of_shared {i : ι} {info : N.InfoState i} {key : D.Key}
-      (same : shared i info = some key) : D.Own i info ∧ D.key i info = key := by
-    by_cases own : D.Own i info
-    · exact ⟨own, Option.some.inj ((shared_own own).symm.trans same)⟩
-    · cases (show shared i info = none from ite_eq_right own).symm.trans same
+    if D.Asked i info then some (D.key i info) else none
+  have shared_asked {i : ι} {info : N.InfoState i} (asked : D.Asked i info) :
+      shared i info = some (D.key i info) := ite_eq_left asked
+  have asked_of_shared {i : ι} {info : N.InfoState i} {key : D.Key}
+      (same : shared i info = some key) : D.Asked i info ∧ D.key i info = key := by
+    by_cases asked : D.Asked i info
+    · exact ⟨asked, Option.some.inj ((shared_asked asked).symm.trans same)⟩
+    · cases (show shared i info = none from ite_eq_right asked).symm.trans same
   have shortKey {i : ι} {info : N.InfoState i} (own : D.Own i info) :
       (D.before (D.key i info)).length ≤ longest := by
     obtain ⟨h, x, d, acts, rfl⟩ := own
@@ -412,24 +413,36 @@ theorem Laws.exists_sequentialEquilibrium (laws : D.Laws) {payoff : ι → T.His
       component limitComponent
       (fun n lotteries i info some' o => by
         obtain ⟨key, same⟩ := Option.isSome_iff_exists.mp some'
-        have own := (own_of_shared same).1
         have _ : Finite (N.Choice i info) := N.finite_choice_of_played
-          (N.site_mem_playedInformation ⟨info, laws.isDecisionInfo' own⟩)
+          (N.site_mem_playedInformation ⟨info, (asked_of_shared same).1.isDecisionInfo⟩)
         refine tremble_fullSupport (positive n) (lessThanOne n) fun choice regular' => ?_
+        by_cases own : D.Own i info
+        swap
+        · rw [ite_eq_right own, PMF.mem_support_pure_iff]
+          exact eq_silence_of_not_own own regular'
+        rw [ite_eq_left own]
         exact mem_respond_support (rest_le_one _ _) (rest_ne_zero (fun key zero =>
           lowNonzero n (nonpos_iff_eq_zero.mp (zero ▸ usedBelow n lotteries key none))) _)
           (FullSupport.mix mem_support_uniformLaw _ (partPositive n) (partSmall n))
           ((regular n).1 i ⟨_, laws.isDecisionInfo own⟩) regular')
       (fun n i info some' o sequence' target' converges => by
         refine tremble_continuous _ _ ?_
+        by_cases own : D.Own i info
+        swap
+        · simp only [own, ↓reduceIte]
+          exact pmfConvergesPointwise_const _
+        simp only [own, ↓reduceIte]
         refine (decision_converges ?_ (pmfConvergesPointwise_const _)
           (pmfConvergesPointwise_const _)).map _
         exact ready_continuous (omits_le_one _ _) (rest_le_one _ _) (rest_converges
           (fun key => ((converges key).map _).mix_right _ _ _) _))
       (fun lotteries i info some' o => by
-        obtain ⟨key, same⟩ := Option.isSome_iff_exists.mp some'
-        have own := (own_of_shared same).1
         refine tremble_converges _ _ vanishes ?_
+        by_cases own : D.Own i info
+        swap
+        · simp only [limitComponent, own, ↓reduceIte]
+          exact pmfConvergesPointwise_const _
+        simp only [limitComponent, own, ↓reduceIte]
         exact (decision_converges (readies lotteries own)
           (pmfConvergesPointwise_mix_zero part (fun n => (partPositive n).le) partSmall
             partVanishes even _)
@@ -437,9 +450,13 @@ theorem Laws.exists_sequentialEquilibrium (laws : D.Laws) {payoff : ι → T.His
   let drawn (n : ℕ) (key : D.Key) : PMF (Option D.Way) := used (index n) (lotteries n) key
   have trembles (n : ℕ) : D.Trembles (weight (index n)) (positive (index n)).le
       (lessThanOne (index n)).le (sequence n).strategy (programs (index n)).strategy (drawn n) := by
-    intro i info own
-    rw [plays n i ⟨info, laws.isDecisionInfo' own⟩ _ (shared_own own), bind_tremble]
+    intro i info asked
+    rw [plays n i ⟨info, asked.isDecisionInfo⟩ _ (shared_asked asked), bind_tremble]
     refine congrArg (D.tremble _ _ _ i info) ?_
+    by_cases own : D.Own i info
+    swap
+    · simp only [own, ↓reduceIte, PMF.bind_const, carry_of_not_own own]
+    simp only [own, ↓reduceIte]
     rw [carry_of_own own, decide, ← PMF.map_bind, ← decision_bind]
     refine congrArg (fun law => (decision _ law _ _).map _) ?_
     calc _ = ((lotteries n (D.key i info)).map (first (D.key i info))).bind fun o =>
@@ -489,9 +506,13 @@ theorem Laws.exists_sequentialEquilibrium (laws : D.Laws) {payoff : ι → T.His
       funext fun other => by simp [first, prompted]
     simp only [final, constant, PMF.map_const]
   have carries : D.Follows laws source target final hidden :=
-    { plays := fun i info own => by
-        rw [follows i ⟨info, laws.isDecisionInfo' own⟩ _ (shared_own own), carry_of_own own,
-          decide, start_eq own prompt, ← PMF.map_bind, ← decision_bind]
+    { plays := fun i info asked => by
+        rw [follows i ⟨info, asked.isDecisionInfo⟩ _ (shared_asked asked)]
+        by_cases own : D.Own i info
+        swap
+        · simp only [limitComponent, own, ↓reduceIte, PMF.bind_const, carry_of_not_own own]
+        simp only [limitComponent, own, ↓reduceIte]
+        rw [carry_of_own own, decide, start_eq own prompt, ← PMF.map_bind, ← decision_bind]
         rfl
       prompt := prompt
       belief := beliefs }
@@ -506,7 +527,7 @@ theorem Laws.exists_sequentialEquilibrium (laws : D.Laws) {payoff : ι → T.His
     have component_eq {j : ι} (site : N.InformationSite j) (own : D.Own j site.1)
         (same : D.key j site.1 = key) :
         limitComponent j site.1 o = D.component source.strategy j site.1 o := by
-      simp only [limitComponent, first, same, prompted, Option.elim_none, start,
+      simp only [limitComponent, own, first, same, prompted, Option.elim_none, start,
         Option.isSome_none, Bool.false_eq_true, ↓reduceIte, Delivery.component]
       split_ifs with never
       · rw [decision_of_never never, PMF.pure_bind]
@@ -517,10 +538,17 @@ theorem Laws.exists_sequentialEquilibrium (laws : D.Laws) {payoff : ι → T.His
         rfl
     rw [← component_eq site own same]
     refine undominated key o (fun j site' shared' => ?_) i site
-      (same ▸ shared_own own)
-    obtain ⟨own', same'⟩ := own_of_shared shared'
-    rw [component_eq site' own' same']
-    exact better j site' own' same'
-  · exact free i site (ite_eq_right own) choice
+      (same ▸ shared_asked (laws.asked own))
+    obtain ⟨asked, same'⟩ := asked_of_shared shared'
+    by_cases own' : D.Own j site'.1
+    · rw [component_eq site' own' same']
+      exact better j site' own' same'
+    · rw [show limitComponent j site'.1 o = target.strategy j site'.1 from
+        (ite_eq_right own').trans
+          ((carries.plays j site'.1 asked).trans (carry_of_not_own own')).symm,
+        target.gain_strategy]
+  · by_cases asked : D.Asked i site.1
+    · exact carries.gain_nonpos_of_idle stakes ends' asked own choice
+    · exact free i site (ite_eq_right asked) choice
 
 end GameTheory.Protocol.InformationModel.Delivery

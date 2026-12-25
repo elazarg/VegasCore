@@ -32,11 +32,16 @@ local notation "N" => onePacketInformation setup timeouts leaks bounds horizon s
 local notation "D" => delivery setup timeouts leaks bounds horizon scheduler
 
 /-- **Honest play delivers the program**, and always sends. -/
-theorem honestProfile_plays (wellFormed : setup.WellFormed)
+theorem honestProfile_plays (wellFormed : setup.WellFormed) (laws : (D).Laws)
     (intended : setup.intendedModel.BehavioralAssessment) :
     (D).Plays (honestProfile setup timeouts leaks bounds (initialDistribution setup) horizon
       scheduler intended) intended.strategy fun _ => PMF.pure (some .send) := by
-  intro who info own
+  intro who info asked
+  rcases laws.own_or_idle asked with own | ⟨h, x, d, placed, _, active, idle, rfl⟩
+  swap
+  · rw [Delivery.carry_of_not_own (laws.not_own placed idle)]
+    exact pmf_eq_pure_of_support_subset_singleton _ _ fun choice _ =>
+      delivery_idles wellFormed placed active idle choice
   rw [Delivery.carry_of_sure own rfl rfl]
   obtain ⟨h, x, d, acting, rfl⟩ := own
   obtain ⟨control, point, event, turn, -⟩ := atTurn_of_turn wellFormed acting.1 acting.2
@@ -56,7 +61,7 @@ theorem honest_run_intended [(application setup timeouts leaks).FiniteNature
         ProtocolState.Intended setup.program point) ∧
       ∀ who, ¬ LateDelivery setup timeouts leaks who ((N).infoOf who h.trace) := by
   classical
-  obtain ⟨y, r, placed, onTime⟩ := laws.placed_of_mem (honestProfile_plays wellFormed intended)
+  obtain ⟨y, r, placed, onTime⟩ := laws.placed_of_mem (honestProfile_plays wellFormed laws intended)
     (fun key way first => by
       obtain ⟨_, _, first⟩ := Option.bind_eq_some_iff.mp first
       split at first

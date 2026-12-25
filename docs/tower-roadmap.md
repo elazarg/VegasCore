@@ -278,7 +278,10 @@ the comparison, as before. It follows points 1 to 4:
   step for each of them, in which nobody decides anything. The outline names these steps, and
   the comparison leaves them out
   (`GameTheory.Protocol.InformationModel.Outline.settle`). So a player that is out never has
-  a turn, and the theorem needs no case for it.
+  a turn.
+* A player without a turn may still be asked to act, and it may be able to send something. The
+  ledger, for example, lets a player send a packet for an event that has expired. The rules tell
+  it to keep silent. This is optimal, because whoever could send something has a fixed payoff.
 
 The one-packet game satisfies the new laws for programs in which everyone follows the rules
 (`Vegas.delivery_laws`), so the paper's theorem is an instance as before.
@@ -302,8 +305,8 @@ which they may not, so that the paper's theorem and this one share their proof. 
   accept everything, this is the game of item 4;
 * *what matters of a history*: what everyone sees, and what the players that have not failed
   know. This and the law `mixes` come from the record form of the program;
-* *expiry*: an event that expires, or a disclosure that is rejected, completes with a failure, and
-  then the rest of that player's events do.
+* *expiry*: an event that expires completes with a failure, and then the rest of that player's
+  events do.
 
 Then the abstract network can be deleted.
 

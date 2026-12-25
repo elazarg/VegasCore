@@ -99,11 +99,11 @@ theorem delivery_forfeits (wellFormed : setup.WellFormed)
     (completes : CompletesPlay timeouts leaks (initialDistribution setup) horizon scheduler)
     (placed : (D).place h = some (x, d)) (moved : later ≠ (E).initHistory)
     (prior : later.prior = h) (lost : (D).place later = none)
-    (blame : d.turn = some who ∨ (d.turn = none ∧ d.late = some who)) :
+    (blame : d.turn = some who ∨ ((D).Possible x d .fails ∧ d.late = some who)) :
     Delivery.Lost (deliveredPayoff parameter utility excludedPayoff who) (excludedPayoff who)
       later := by
   refine lost_of_refused_or_owing parameter utility excludedPayoff wellFormed completes ?_
-  rcases blame with turn | ⟨idle, late⟩
+  rcases blame with turn | ⟨possible, late⟩
   · obtain ⟨control, point, event, turn, _⟩ := atTurn_of_turn wellFormed placed turn
     rcases turn.later_cases moved prior with ⟨actor, action, acting, member, state, there⟩ |
       ⟨_, _, _, _, rfl, _⟩
@@ -116,7 +116,7 @@ theorem delivery_forfeits (wellFormed : setup.WellFormed)
     · cases late
     · rcases stands.later_cases moved prior with ⟨actor, action, acting, member, _, there⟩ |
         ⟨remaining, execution, command, next, rfl, reached, state, there⟩
-      · obtain rfl := stands.silent_of_idle acting idle member
+      · obtain rfl := stands.silent_of_idle acting possible.idle member
         cases lost.symm.trans (there.trans (stands.silent rfl))
       · obtain ⟨event, other, opened, acts, failed⟩ := stands.defaulted_of_lost wellFormed reached
           (there.symm.trans lost)
@@ -146,5 +146,7 @@ theorem delivery_stakes (wellFormed : setup.WellFormed) (covers : bounds.CoversO
     rw [read]
     exact below x terminal read who
   forfeits := delivery_forfeits parameter utility excludedPayoff wellFormed completes
+  idles placed _ active idle choice loud :=
+    (loud (delivery_idles wellFormed placed active idle choice)).elim
 
 end Vegas

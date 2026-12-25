@@ -150,6 +150,33 @@ theorem delivery_passes (wellFormed : setup.WellFormed) (placed : (D).place h = 
             rw [stands.record]
             rfl
 
+/-- Whoever is asked without a turn can only keep silent. -/
+theorem delivery_idles (wellFormed : setup.WellFormed) (placed : (D).place h = some (x, d))
+    (active : (E).active h.state who) (idle : d.turn = none)
+    (choice : (N).Choice who ((N).infoOf who h.trace)) :
+    choice = (D).silence who ((N).infoOf who h.trace) := by
+  rcases place_cases wellFormed placed with ⟨before, _, _⟩ | ⟨control, _, _, stands, rfl⟩
+  · rw [before] at active
+    cases active
+  · have acting := stands.active_iff.mp active
+    revert choice
+    rw [stands.info acting]
+    rintro ⟨_, action, member, rfl⟩
+    obtain rfl := stands.silent_of_idle acting idle member
+    exact Subtype.ext AtTurn.silence_eq.symm
+
+/-- **A stray choice leaves the regular histories.** -/
+theorem delivery_strays (wellFormed : setup.WellFormed) (positive : 0 < bounds.candidateCount)
+    (placed : (D).place h = some (x, d)) (active : (E).active h.state who)
+    (choice : (N).Choice who ((N).infoOf who h.trace)) (stray : (D).Stray who _ choice) :
+    ∀ later ∈ (h.follow ((E).singletonJoint who choice.1)).support, (D).place later = none := by
+  cases turn : d.turn with
+  | none => exact (stray.1 (delivery_idles wellFormed placed active turn choice)).elim
+  | some mover =>
+      obtain ⟨_, _, _, turn, _⟩ := atTurn_of_turn wellFormed placed turn
+      obtain rfl := Option.some.inj ((turn.active_iff.mp active).symm.trans turn.acting)
+      exact turn.strays positive choice stray
+
 /-- **The program moves by itself only where it draws.** -/
 theorem delivery_chance (wellFormed : setup.WellFormed)
     {next : setup.intendedProtocol.History → DeliveryRecord setup timeouts leaks}
@@ -335,14 +362,14 @@ theorem delivery_laws (wellFormed : setup.WellFormed) (covers : bounds.CoversOut
   closed := place_eq_none_of_prior wellFormed
   over := delivery_over wellFormed
   finished := delivery_finished wellFormed completes
-  passes placed running idle profile := by
+  passes placed running idle profile _ := by
     rw [show (D).advance _ _ = _ from Outline.complete_advance _ _ _]
     exact delivery_passes wellFormed placed running idle profile
   chance := delivery_chance wellFormed
   acting := delivery_acting wellFormed
   view_eq := delivery_view_eq wellFormed
   key_eq := delivery_key_eq wellFormed
-  visible placed idle := delivery_visible wellFormed placed idle
+  visible placed possible := delivery_visible wellFormed placed possible.idle
   aware := delivery_aware wellFormed
   tells := delivery_tells wellFormed
   owner := delivery_owner wellFormed
@@ -356,10 +383,8 @@ theorem delivery_laws (wellFormed : setup.WellFormed) (covers : bounds.CoversOut
     intro i h x d acting
     obtain ⟨_, _, _, turn, rfl⟩ := atTurn_of_turn wellFormed acting.1 acting.2
     exact turn.silence
-  strays := by
-    intro i h x d acting choice stray
-    obtain ⟨_, _, _, turn, rfl⟩ := atTurn_of_turn wellFormed acting.1 acting.2
-    exact turn.strays (Nat.zero_lt_of_lt (capacity i)) choice stray
+  strays {i} _ _ _ placed _ active choice stray :=
+    delivery_strays wellFormed (Nat.zero_lt_of_lt (capacity i)) placed active choice stray
   fails := delivery_fails wellFormed
     (fun control trace _ => opportunity control
       ((bounds.onePacketMenu timeouts leaks).toRawTrace _ _ _ trace))

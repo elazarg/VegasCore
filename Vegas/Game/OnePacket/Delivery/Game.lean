@@ -286,6 +286,11 @@ theorem sends (covers : bounds.CoversOutputValues) {choice : Option (OwnAction P
   rfl
 
 omit turn in
+/-- Keeping silent is an answer without a packet. -/
+theorem silence_eq : ((D).silence who (some (Past, View))).1 = some ⟨none⟩ :=
+  congrArg Subtype.val (dite_eq_left (bounds.silence_onePacket timeouts leaks who Past View))
+
+omit turn in
 /-- The choice that sends an offered response is that response. -/
 theorem play_eq (way : TurnAct bounds.candidateCount) (choice : setup.intendedModel.Choice who
       (projectView setup timeouts leaks who (some (Past, View))))
@@ -317,10 +322,9 @@ theorem plays (covers : bounds.CoversOutputValues)
 theorem silence : (h.follow ((E).singletonJoint who ((D).silence who
       ((N).infoOf who h.trace)).1)).map (D).place =
     PMF.pure (some (x, (Recorded).kept)) := by
-  have member := bounds.silence_onePacket timeouts leaks who Past View
-  rw [turn.info turn.acting, show ((D).silence who (some (Past, View))).1 = some ⟨none⟩ from
-    congrArg Subtype.val (dite_eq_left member)]
-  refine (turn.follow_action turn.acting member).trans ?_
+  rw [turn.info turn.acting, silence_eq]
+  refine (turn.follow_action turn.acting
+    (bounds.silence_onePacket timeouts leaks who Past View)).trans ?_
   rw [turn.stands.silent rfl, DeliveryRecord.kept, turn.respond_of]
 
 /-- The passages of silence and of sending. -/
@@ -367,9 +371,7 @@ theorem strays (positive : 0 < bounds.candidateCount)
         (after ▸ (PMF.mem_support_map_iff _ _ _).mpr ⟨later, reached, rfl⟩)
   rw [turn.follow_action turn.acting member]
   obtain ⟨_ | submission⟩ := action
-  · have silent : ((D).silence who (some (Past, View))).1 = some ⟨none⟩ :=
-      congrArg Subtype.val (dite_eq_left member)
-    exact (stray.1 (Subtype.ext silent.symm)).elim
+  · exact (stray.1 (Subtype.ext silence_eq.symm)).elim
   · obtain ⟨other, at_, named, _⟩ := turn.atTurn_of_submits turn.acting member rfl
     obtain rfl := Option.some.inj (at_.own.symm.trans turn.own)
     rw [turn.submitted named]
