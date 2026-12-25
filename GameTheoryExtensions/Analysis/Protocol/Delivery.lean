@@ -1,0 +1,24 @@
+module
+
+/- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
+
+public import GameTheoryExtensions.Analysis.Protocol.Delivery.Basic
+public import GameTheoryExtensions.Analysis.Protocol.Delivery.Beliefs
+public import GameTheoryExtensions.Analysis.Protocol.Delivery.Consistency
+public import GameTheoryExtensions.Analysis.Protocol.Delivery.Equilibrium
+public import GameTheoryExtensions.Analysis.Protocol.Delivery.Preservation
+public import GameTheoryExtensions.Analysis.Protocol.Delivery.Results
+public import GameTheoryExtensions.Analysis.Protocol.Delivery.Trembles
+public import GameTheoryExtensions.Analysis.Protocol.Delivery.Values
+
+/-! # Games played through a delivery process
+
+* `Delivery.Basic`: delivered games, their laws, and one step of play
+* `Delivery.Beliefs`: the probability of a place is a product
+* `Delivery.Values`: the value of a place is `e + γ (V - e)`
+* `Delivery.Trembles`: play with small mistakes
+* `Delivery.Consistency`: the limit belief at a turn is a product
+* `Delivery.Equilibrium`: no choice at a turn is a gain
+* `Delivery.Preservation`: sequential equilibria survive delivery
+* `Delivery.Results`: the results are those of the program
+-/

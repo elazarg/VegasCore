@@ -188,7 +188,13 @@ deleted.
 [incentives](../Vegas/Game/OnePacket/Incentives.lean) of the one-packet game, and the
 exchange of hidden values in packets, states and histories.
 
-*Status:* a plan, checked by hand against the definitions of the one-packet game.
+*Status:* the theorem about delivered games is proved
+(`GameTheory.Protocol.InformationModel.Delivery.Laws.exists_sequentialEquilibrium`,
+and `GameTheory.Protocol.InformationModel.Delivery.Laws.terminal_law` for the results),
+in about 3,200 lines that mention no ledger. It covers any finite number of late
+chances. What is left is to show that the one-packet game of a program is a delivered
+game. So far that has been compared with the definitions by hand only, and nothing of
+the direct stage is deleted yet.
 
 *Open:* the same step for equilibria in which players withhold on purpose. There
 only results can be kept, and correlated information is known to break it

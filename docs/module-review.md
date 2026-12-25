@@ -29,7 +29,32 @@ and the [architecture guide](module-architecture.md) for the main proof paths.
 | [Unilateral payoff bounds](../GameTheoryExtensions/Analysis/Protocol/UnilateralPayoffBound.lean) | Prove a terminal payoff bound against adaptive policies from support closure and a one-step inequality for each pure request. This works without constructing a coupling to a source response. |
 | [Pooled decisions](../GameTheoryExtensions/Analysis/Protocol/PooledDecision.lean) | Test a single lottery across several information sites with different interpretations of each option. The criterion uses the assessment's conditional beliefs and allows zero-reach sites. |
 | [Monetary exit](../Vegas/Game/MonetaryExit.lean) | Determine when a fixed integer transfer realizes a specified exit utility. Two post-default valuations for the same initial draw can rule out every draw-dependent exit. |
+| [Asynchronous intended equilibria](../Vegas/Game/IntendedAsyncNash.lean) | Transfer an approximate Nash equilibrium of the intended game to turn-counted clients, given a bound on every native deviation against the first-turn clients. |
 | [Compiled binding failure](../Vegas/Compile/BindingFailure.lean) | Trace a failed binding through its resolving publication to the owner's default and positive failure count. This connects graph provenance to settlement. |
+
+## Games played through a delivery process
+
+A choice that takes effect at once in a program may have to be delivered in the
+ledger. These modules state when sequential equilibria survive that change, for any
+two games. Item 2 of the [road map](tower-roadmap.md) uses them to replace the direct
+proof from the program to the one-packet game. Until then nothing calls them.
+
+* [Single steps](../GameTheoryExtensions/Protocol/SingleStep.lean) and
+  [shared lotteries](../GameTheoryExtensions/Analysis/Protocol/SharedLotteries.lean)
+  hold the general facts about protocols that the theorem needs.
+* [Basic](../GameTheoryExtensions/Analysis/Protocol/Delivery/Basic.lean) states the
+  laws of a delivered game, and the
+  [index](../GameTheoryExtensions/Analysis/Protocol/Delivery.lean) describes the rest.
+* [Beliefs](../GameTheoryExtensions/Analysis/Protocol/Delivery/Beliefs.lean),
+  [values](../GameTheoryExtensions/Analysis/Protocol/Delivery/Values.lean),
+  [trembles](../GameTheoryExtensions/Analysis/Protocol/Delivery/Trembles.lean),
+  [consistency](../GameTheoryExtensions/Analysis/Protocol/Delivery/Consistency.lean) and
+  [equilibrium](../GameTheoryExtensions/Analysis/Protocol/Delivery/Equilibrium.lean)
+  are the parts of the proof.
+* [Preservation](../GameTheoryExtensions/Analysis/Protocol/Delivery/Preservation.lean)
+  is the theorem, and
+  [results](../GameTheoryExtensions/Analysis/Protocol/Delivery/Results.lean) adds that
+  timely play has the same law of final states.
 
 ## Physical execution and observation
 

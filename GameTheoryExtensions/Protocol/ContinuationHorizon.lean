@@ -23,7 +23,7 @@ namespace GameTheory.Protocol.InformationModel
 
 open GameTheory.Math.Probability ExecutionProtocol
 
-variable {Player : Type} [DecidableEq Player]
+variable {Player : Type*} [DecidableEq Player]
   {E : ExecutionProtocol Player} [E.FiniteMovers] (M : InformationModel E)
 
 omit [DecidableEq Player] in

@@ -17,6 +17,7 @@ public import GameTheoryExtensions.Analysis.Protocol.ConsistencyCompletion
 public import GameTheoryExtensions.Analysis.Protocol.CoupledContinuations
 public import GameTheoryExtensions.Analysis.Protocol.ContinuationDecision
 public import GameTheoryExtensions.Analysis.Protocol.CopiedSiteLimit
+public import GameTheoryExtensions.Analysis.Protocol.Delivery
 public import GameTheoryExtensions.Analysis.Protocol.FiniteAssessmentCertificate
 public import GameTheoryExtensions.Analysis.Protocol.FiniteEquilibrium
 public import GameTheoryExtensions.Analysis.Protocol.FreeKeyedPools
@@ -53,6 +54,7 @@ public import GameTheoryExtensions.Analysis.Protocol.UnilateralMixture
 public import GameTheoryExtensions.Analysis.Protocol.UnilateralPayoffBound
 public import GameTheoryExtensions.Analysis.Protocol.SequentialIncentiveTransfer
 public import GameTheoryExtensions.Analysis.Protocol.SharedDecisions
+public import GameTheoryExtensions.Analysis.Protocol.SharedLotteries
 public import GameTheoryExtensions.Analysis.Protocol.SingleMoverReach
 public import GameTheoryExtensions.Analysis.Protocol.SourceGainTransport
 public import GameTheoryExtensions.Analysis.Protocol.StoppedCharge
@@ -101,6 +103,7 @@ public import GameTheoryExtensions.Protocol.ContinuationHorizon
 public import GameTheoryExtensions.Protocol.JointDistribution
 public import GameTheoryExtensions.Protocol.MenuRestriction
 public import GameTheoryExtensions.Protocol.OwnPlayPrefix
+public import GameTheoryExtensions.Protocol.SingleStep
 public import GameTheoryExtensions.Protocol.StateSymmetry
 public import GameTheoryExtensions.Protocol.TracePrefix
 

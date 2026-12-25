@@ -25,7 +25,7 @@ namespace GameTheory.Protocol.InformationModel
 open GameTheory Math.Probability
 open scoped ENNReal
 
-variable {Player : Type} [DecidableEq Player] {E : ExecutionProtocol Player}
+variable {Player : Type*} [DecidableEq Player] {E : ExecutionProtocol Player}
   [E.FiniteMovers] (M : InformationModel E)
   [∀ who, DecidableEq (M.InfoState who)]
 
