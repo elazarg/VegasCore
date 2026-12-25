@@ -24,15 +24,6 @@ theorem bind_branch_lower {α β : Type*} (timing : PMF α) (index : α)
   rw [PMF.bind_apply]
   exact le_tsum (f := fun other => timing other * (branch other) outcome) index
 
-
-/-- A mixture retains its right component with its original weight. -/
-theorem mix_retains_right {α : Type*} (weight : Set.Icc (0 : ℝ) 1)
-    (extra retained : PMF α) (value : α) :
-    (1 - weight.val) * (retained value).toReal ≤
-      (mix weight.val weight.property.1 weight.property.2 extra retained value).toReal := by
-  rw [mix_apply_toReal]
-  exact le_add_of_nonneg_left (mul_nonneg weight.property.1 ENNReal.toReal_nonneg)
-
 /-- Pushforward preserves a common pointwise mass lower bound. -/
 theorem map_prob_domination {α β : Type*} (source target : PMF α)
     (factor : ℝ) (lower : ∀ value, factor * (source value).toReal ≤ (target value).toReal)

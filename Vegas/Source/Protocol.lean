@@ -240,7 +240,6 @@ theorem step_eq_pure_of_actor (who owner : Player) : {Γ : SourceCtx Player L} �
           obtain ⟨target, stepEq⟩ := step_eq_pure_of_actor who owner next rest joint acts
           exact ⟨Sum.inr target, by simp only [step, Sum.elim_inr, stepEq, PMF.pure_map]⟩
 
-
 end ProtocolState
 
 /-- The actual players are strategic coordinates. Public chance is carried by

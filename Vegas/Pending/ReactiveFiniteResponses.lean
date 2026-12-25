@@ -183,7 +183,6 @@ theorem normalize_submission_mem (who : Player) (view : PlayerView graph)
     ((bounds.calls_mem _).mpr member.1)), bounds.normalize_evidence_mem who
       (submission.call.candidateAfter who view.candidates) known _ member.2⟩
 
-
 def rawMenu (timeouts : EventTimeouts graph)
     (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph)) :
     ((reactiveApplication timeouts) leaks).ResponseMenu :=

@@ -72,5 +72,4 @@ theorem privateStep_focal_playerView_congr
             (focal, slot) same,
           congrFun candidatesEq slot]
 
-
 end Vegas.EventGraphRuntime

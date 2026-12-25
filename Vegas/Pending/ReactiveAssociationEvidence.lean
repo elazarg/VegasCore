@@ -23,7 +23,6 @@ open EventGraph GameTheory.Math.Probability Interaction
 variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
   {graph : Vegas.EventGraph Player L}
 
-
 /-- Arbitrary responses, admissions and environment commands preserve binding
 provenance in the single reactive application, including automatic completion. -/
 theorem reactiveBindingInvariant (timeouts : EventTimeouts graph)

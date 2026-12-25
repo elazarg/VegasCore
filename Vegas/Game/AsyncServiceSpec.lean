@@ -2,16 +2,12 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import Vegas.Game.RevealService
-public import Vegas.Game.SourceServiceTurnPolicy
+public import Interaction.ReactiveResponseEvaluation
 public import Vegas.Game.SourceContinuation
-public import Vegas.Source.DisclosureBehavioral
-public import Interaction.ReactiveMenuPolicy
+public import Vegas.Game.SourceServiceTurnPolicy
 public import Vegas.Pending.ReactiveBoundedValues
 public import Vegas.Pending.ReactiveCompiledMenu
-public import Vegas.Pending.ReactiveAsyncContract
-public import Vegas.Pending.ReactiveRuntime
-public import Interaction.ReactiveResponseEvaluation
+public import Vegas.Source.DisclosureBehavioral
 
 @[expose] public section
 
@@ -97,19 +93,11 @@ instance finiteNature :
     service.setup.informationDependencies
   scheduler_finite := service.schedulerFinite
 
-/-- The scheduler completes every event by the horizon. -/
-theorem completes : CompletesPlay ⟨service.duration⟩
-    service.leaks (initialDistribution service.setup) service.horizon
-      service.scheduler :=
-  service.contract.completes
-
-
 /-- The bounded raw response menu: every native response within the service's
 message bounds. -/
 abbrev rawMenu [Fintype Player] :
     (application service.setup ⟨service.duration⟩ service.leaks).ResponseMenu :=
   service.bounds.rawMenu ⟨service.duration⟩ service.leaks
-
 
 /-- The complete behavioral game in a supplied response menu. -/
 abbrev gameForm [Finite Player]
@@ -199,9 +187,6 @@ theorem clientProfile_update
     exact service.clientProfile_congr admission menu timing _ _ other (by
       simp only [Function.update_of_ne same])
 
-
 end AsyncServiceSpec
-
-
 
 end Vegas

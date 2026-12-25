@@ -268,7 +268,6 @@ private theorem environment_silent_result (timeouts : EventTimeouts graph)
     refine Or.inr ⟨(state.completeFailure event ready).drainFuel_completed_subset _ done, ?_⟩
     rw [drained, silent_step_eq_failure state event ready action silent, PMF.pure_bind]
 
-
 private theorem include_silent_config (timeouts : EventTimeouts graph)
     (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
     (execution : ((reactiveApplication timeouts) leaks).Execution)
@@ -373,7 +372,6 @@ private theorem round_silent_result (timeouts : EventTimeouts graph)
           PMF.mem_support_pure_iff] at chosen
         exact congrArg ReactiveApplication.Action.transmission chosen
 
-
 private theorem runUntil_silent_result (timeouts : EventTimeouts graph)
     (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
     {Result : Type*} (continuation : graph.Config → PMF Result)
@@ -425,7 +423,6 @@ private theorem runUntil_silent_result (timeouts : EventTimeouts graph)
           PMF.mem_support_pure_iff] at rest
         subst stopped
         exact continuation
-
 
 /-- Silence at an owned ready head has the same continuation as the source
 omission, even when expiry automatically completes further events. The initial

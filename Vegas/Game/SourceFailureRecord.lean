@@ -3,12 +3,16 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import Vegas.Game.SourcePrefixPublications
-public import Vegas.Game.OnePacket.History.EventFailure
-public import Vegas.Pending.ReactiveGraphSteps
 
 @[expose] public section
 
-/-! # Source debt recorded by failed compiled event outputs -/
+/-! # A failed event makes its owner owe a failure
+
+An event has failed in a graph store if its output field holds a failure
+(`Vegas.StoreEventFailed`). At every legal history, under arbitrary responses and every scheduler,
+a completed event with a failed output makes its owner owe a failure at the decoded point
+(`Vegas.SourceFailureRecord.history`).
+-/
 
 noncomputable section
 
@@ -18,7 +22,41 @@ open SourceProgram GameTheory GameTheory.Protocol GameTheory.Math.Probability
   Interaction EventGraphRuntime
 
 variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
-  {setup : Setup (Player := Player) (L := L)}
+
+/-- The event's output field holds a failure in the store. -/
+def StoreEventFailed {graph : EventGraph Player L} (store : EventGraph.Store graph.layout)
+    (event : graph.EventId) : Prop :=
+  ∃ value, store (.inr event) = some value ∧ (graph.layout (.inr event)).IsFailure value
+
+omit [DecidableEq Player] in
+/-- Reading a failure through any reference to the event's output field is a
+failure of the event in the store. -/
+theorem storeEventFailed_of_ref {graph : EventGraph Player L}
+    (store : EventGraph.Store graph.layout) (event : graph.EventId)
+    {kind : EventGraph.EventField Player L} (ref : EventGraph.FieldRef graph.layout kind)
+    (field : ref.field = .inr event) {value : kind.Value} (read : ref.get? store = some value)
+    (failed : kind.IsFailure value) : StoreEventFailed store event := by
+  rcases ref with ⟨refField, layoutEq⟩
+  change refField = .inr event at field
+  subst field
+  subst layoutEq
+  exact ⟨value, read, failed⟩
+
+omit [DecidableEq Player] in
+/-- A failure stored in an event's output is a failure read through any
+reference to that output. -/
+theorem storeEventFailed_get? {graph : EventGraph Player L}
+    {store : EventGraph.Store graph.layout} {event : graph.EventId}
+    (failed : StoreEventFailed store event) {kind : EventGraph.EventField Player L}
+    (ref : EventGraph.FieldRef graph.layout kind) (field : ref.field = .inr event) :
+    ∃ value, ref.get? store = some value ∧ kind.IsFailure value := by
+  rcases ref with ⟨refField, layoutEq⟩
+  change refField = .inr event at field
+  subst field
+  subst layoutEq
+  exact failed
+
+variable {setup : Setup (Player := Player) (L := L)}
   {profile : BehavioralProfile setup.program}
 
 /-- A source residual together with the debt recorded by every completed

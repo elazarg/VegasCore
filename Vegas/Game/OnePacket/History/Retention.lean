@@ -2,46 +2,29 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import Vegas.Game.OnePacket.Choice.CanonicalAcceptance
 public import Vegas.Game.OnePacket.History.FreshSlots
-public import Vegas.Game.SourceServiceFacts
-public import Mathlib.Combinatorics.Enumerative.DoubleCounting
 
 @[expose] public section
 
-/-! # Retention of first canonical packets from bounds adequacy
+/-! # The message bounds suffice for canonical play
 
-**What is retained.** A decision of the effective opening is a successful
-binding value at a binding and the disclosure at a reveal
-(`Vegas.EffectiveDecision`). The canonical menu retains every transmitting
-canonical decision of that kind, at a first turn within its inclusion window,
-at every history of the one-packet game (`Vegas.RetainsCoveredCanonical`).
-
-**Bounds adequacy.** Retention follows from two conditions on the message
-bounds (`Vegas.retainsCoveredCanonical_of_adequate`): every value of every
-binding and publication type is a bounded value (`CoversOutputValues`), and the
-candidate capacity exceeds every player's number of binding events.
-
-The capacity suffices because, along every one-packet history, a player's
-canonical slot is at most its number of binding events: its completed bindings
-are distinct binding events of its own, and its commitments name pairwise
-distinct binding events of its own, since the count verdict permits one packet
-per event (`Vegas.canonicalFreshSlot_le_bindingEvents`). Every packet a player
-of the one-packet game emits is allowed by the bounds
-(`Vegas.onePacket_outputsAllowed`), so every accepted handle is within
-capacity.
+Along a history of the one-packet game, the commitments of a player name distinct binding events of
+its own. So its canonical slot is at most its number of binding events
+(`Vegas.canonicalFreshSlot_le_bindingEvents`), and a larger candidate capacity suffices. If the
+bounds also cover the output values, then the menu offers the canonical disclosure at every reveal
+for which the player has not submitted (`Vegas.onePacket_disclosure_offered`).
 -/
 
 noncomputable section
 
 namespace Vegas
 
-open SourceProgram
-
-open GameTheory GameTheory.Protocol GameTheory.Protocol.ExecutionProtocol
+open SourceProgram GameTheory GameTheory.Protocol GameTheory.Protocol.ExecutionProtocol
   GameTheory.Math.Probability Interaction EventGraphRuntime
 
 variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
+
+section
 
 section Generic
 
@@ -51,15 +34,6 @@ variable (graph) in
 /-- The number of binding events owned by `who`. -/
 def bindingEventCount (who : Player) : Nat :=
   (Finset.univ.filter fun event => bindingOwnedBy graph who event = true).card
-
-/-- A decision of the effective opening at an event: a successful binding value
-at a binding, and either disclosure choice at a reveal. -/
-def EffectiveDecision (event : graph.EventId) (action : graph.Action event) : Prop :=
-  match nodeView graph event with
-  | .bind _ payload outputEq _ => ∃ value : L.Val payload,
-      action = cast (congrArg EventGraph.EventField.Action outputEq.symm)
-        (some (PublicationResult.success value))
-  | .resolve .. | .sample .. => True
 
 /-- A player's completed bindings are distinct binding events of its own. -/
 theorem bindingCount_le_bindingEventCount (state : EventGraphRuntime.State graph)
@@ -279,94 +253,101 @@ theorem onePacket_accepted_allowed
       rw [call] at allowed
       exact allowed
 
-variable (setup timeouts leaks) in
-/-- **Retention of first covered canonical packets.** At every history of the
-one-packet game, at an owner's turn at an event its recall has not submitted
-for, while a fresh call still fits the deadline, every transmitting canonical
-decision of the effective opening is retained by the canonical menu. -/
-def RetainsCoveredCanonical (horizon : Nat) (scheduler : (application setup timeouts
-  leaks).Scheduler)
-    (bound : setup.informationGraph.EventId → Nat) : Prop :=
-  ∀ {control : (application setup timeouts leaks).Control},
-    ((bounds.onePacketMenu timeouts leaks).protocol (initialDistribution setup) horizon
-      scheduler).Trace (some control) →
-    ∀ who (event : setup.informationGraph.EventId) (action : setup.informationGraph.Action event),
-    control.execution.application.publicView.ownTurn? who = some event →
-    (eventRecorded timeouts) leaks (control.execution.logs who) event = false →
-    control.execution.application.publicView.InclusionFitsDeadline timeouts bound event →
-    EffectiveDecision event action →
-    ((canonicalServiceDecision timeouts) leaks who (control.execution.logs who)
-      (control.execution.observe (application setup timeouts leaks) who) event
-        action).transmission ≠
-        none →
-    (canonicalServiceDecision timeouts) leaks who (control.execution.logs who)
-        (control.execution.observe (application setup timeouts leaks) who) event action ∈
-      bounds.canonicalActions timeouts leaks who (control.execution.logs who)
-        (control.execution.observe (application setup timeouts leaks) who)
-
-/-- **Retention from bounds adequacy.** If every value of every binding and
-publication type is a bounded value and the candidate capacity exceeds every
-player's number of binding events, the canonical menu retains every first
-covered canonical packet, under every scheduler and inclusion bound. -/
-theorem retainsCoveredCanonical_of_adequate (covers : bounds.CoversOutputValues)
-    (capacity : ∀ who, bindingEventCount setup.informationGraph who < bounds.candidateCount)
-    (horizon : Nat) (scheduler : (application setup timeouts leaks).Scheduler)
-    (bound : setup.informationGraph.EventId → Nat) :
-    RetainsCoveredCanonical setup timeouts leaks bounds horizon scheduler bound := by
-  intro control trace who event action turn unsent fits effective transmits
-  have ready := (PublicView.ownTurn?_spec _ who event turn).1
-  have owned := (PublicView.ownTurn?_spec _ who event turn).2
-  have active : who ∉ (control.execution.observe (application setup timeouts leaks)
-      who).application.publicView.observation.defaulted := by
-    intro inactive
-    rw [(canonicalServiceDecision_defaulted timeouts) leaks who (control.execution.logs who)
-      (control.execution.observe (application setup timeouts leaks) who) event action inactive]
-      at transmits
-    exact transmits rfl
-  cases node : nodeView setup.informationGraph event with
-  | sample payload law outputEq codeEq =>
-      have noActor := nodeView_sample_actor outputEq codeEq
-      rw [owned] at noActor
-      cases noActor
-  | bind owner payload outputEq codeEq =>
-      have ownerEq : owner = who :=
-        Option.some.inj ((EventGraph.actor?_of_outputLayout_binding _ outputEq).symm.trans owned)
-      subst ownerEq
-      simp only [EffectiveDecision, node] at effective
-      obtain ⟨value, rfl⟩ := effective
-      have values := covers event
-      rw [outputEq] at values
-      cases selected : canonicalFreshSlot owner
-          (control.execution.observe (application setup timeouts leaks) owner).application with
-      | none =>
-          exfalso
-          apply transmits
-          simp only [canonicalServiceDecision, canonicalReactiveDecision, node,
-            ite_eq_right active, selected, cast_cast, cast_eq, Option.bind_some, Option.map_none]
-          rfl
-      | some serial =>
-          exact bounds.canonical_binding_value_retained timeouts leaks owner _ _ event
-            payload outputEq codeEq node turn owned ready fits.withinDeadline unsent serial
-            selected
-            (lt_of_le_of_lt (canonicalFreshSlot_le_bindingEvents (timeouts := timeouts) bounds trace
-              owner selected)
-              (capacity owner))
-            value (values value)
-  | resolve actor payload binding checks outputEq codeEq =>
-      have values := covers event
-      rw [outputEq] at values
-      have choiceEq : action = cast (congrArg EventGraph.EventField.Action outputEq.symm)
-          (cast (congrArg EventGraph.EventField.Action outputEq) action : Bool) := by
-        simp
-      rw [choiceEq]
-      exact bounds.canonical_resolution_retained timeouts leaks who _ _ event actor
-        payload binding checks outputEq codeEq node turn owned ready fits.withinDeadline unsent _
-        fun packet sent => bounds.resolutionPacket_allowed who event payload binding checks
-          outputEq _ _ values
-          (fun field candidate accepted =>
-            onePacket_accepted_allowed (timeouts := timeouts) bounds trace field candidate accepted)
-          packet sent
-
 end History
+
+end
+
+section Disclosure
+
+variable {setup : Setup (Player := Player) (L := L)}
+  {timeouts : EventTimeouts setup.informationGraph}
+  {leaks : MessageNetwork.ObservationRule Player (WitnessedPacket setup.informationGraph)}
+  [Fintype Player] {bounds : MessageBounds setup.informationGraph} {horizon : Nat}
+  {scheduler : (application setup timeouts leaks).Scheduler}
+
+/-- **The disclosure is offered.** Along every history of the one-packet game,
+at a reveal of the player's turn its recall has not submitted for, when every
+publication value is a bounded value, the one-packet menu offers the canonical
+decision of the disclosure whenever it transmits. -/
+theorem onePacket_disclosure_offered (covers : bounds.CoversOutputValues)
+    {control : (application setup timeouts leaks).Control}
+    (trace : ((bounds.onePacketMenu timeouts leaks).protocol (initialDistribution setup) horizon
+      scheduler).Trace (some control))
+    (who : Player) (event : setup.informationGraph.EventId)
+    (turn : control.execution.application.publicView.ownTurn? who = some event)
+    (unsent : (eventRecorded timeouts) leaks (control.execution.logs who) event = false)
+    {owner : Player} {payload : L.Ty} {binding : EventGraph.FieldRef setup.informationGraph.layout
+      (.binding owner payload)}
+    {checks : List (EventGraph.GuardCheck setup.informationGraph.layout payload)}
+    {outputEq : setup.informationGraph.outputLayout event = .publication payload}
+    {codeEq : cast (congrArg (EventGraph.EventCode setup.informationGraph.layout) outputEq)
+      (setup.informationGraph.nodes event) = .resolve owner payload binding checks}
+    (node : nodeView setup.informationGraph event = .resolve owner payload binding checks outputEq
+      codeEq)
+    (material : (application setup timeouts leaks).Submission)
+    (sends : ((canonicalServiceDecision timeouts) leaks who (control.execution.logs who)
+      (control.execution.observe (application setup timeouts leaks) who) event
+      (cast (congrArg EventGraph.EventField.Action outputEq.symm) true)).transmission =
+        some material) :
+    (canonicalServiceDecision timeouts) leaks who (control.execution.logs who)
+        (control.execution.observe (application setup timeouts leaks) who) event
+        (cast (congrArg EventGraph.EventField.Action outputEq.symm) true) ∈
+      bounds.onePacketActions timeouts leaks who (control.execution.logs who)
+        (control.execution.observe (application setup timeouts leaks) who) := by
+  classical
+  have rawTrace : ((application setup timeouts leaks).protocol (initialDistribution setup) horizon
+    scheduler).Trace
+      (some control) :=
+    (bounds.onePacketMenu timeouts leaks).toRawTrace (initialDistribution setup) horizon scheduler
+      trace
+  have activeView := (canonicalServiceDecision_active timeouts) leaks who
+    (control.execution.logs who) (control.execution.observe (application setup timeouts leaks) who)
+    event (cast (congrArg EventGraph.EventField.Action outputEq.symm) true) material sends
+  have values := covers event
+  rw [outputEq] at values
+  have allowed : ∀ packet, reactiveResolutionPacket who event payload binding checks outputEq
+      (cast (congrArg EventGraph.EventField.Action outputEq.symm) true)
+      (control.execution.observe (application setup timeouts leaks) who).application = some packet →
+        bounds.AllowsPacket packet := fun packet sent =>
+    bounds.resolutionPacket_allowed who event payload binding checks outputEq _ _ values
+      (fun field candidate accepted =>
+        onePacket_accepted_allowed (timeouts := timeouts) bounds trace field candidate accepted)
+      packet sent
+  have inMenu : (canonicalServiceDecision timeouts) leaks who (control.execution.logs who)
+      (control.execution.observe (application setup timeouts leaks) who) event
+      (cast (congrArg EventGraph.EventField.Action outputEq.symm) true) ∈
+        (bounds.menu timeouts leaks).actions who (control.execution.logs who)
+          (control.execution.observe (application setup timeouts leaks) who) := by
+    apply bounds.canonicalServiceDecision_available timeouts leaks who
+    cases sent : reactiveResolutionPacket who event payload binding checks outputEq
+        (cast (congrArg EventGraph.EventField.Action outputEq.symm) true)
+        (control.execution.observe (application setup timeouts leaks) who).application with
+    | none =>
+        simp only [EventGraphRuntime.canonicalReactiveDecision, ite_eq_right activeView, node,
+          sent, Option.map_none]
+        exact (ReactiveApplication.ResponseMenu.fromSubmissions_mem
+          (app := (reactiveApplication timeouts) leaks)
+          (fun _ past view => bounds.submissions
+            (ReactiveApplication.ResponseMenu.knownPackets past view)) who _ _ _).mpr trivial
+    | some packet =>
+        simp only [EventGraphRuntime.canonicalReactiveDecision, ite_eq_right activeView, node,
+          sent, Option.map_some]
+        apply (ReactiveApplication.ResponseMenu.fromSubmissions_mem
+          (app := (reactiveApplication timeouts) leaks)
+          (fun _ past view => bounds.submissions
+            (ReactiveApplication.ResponseMenu.knownPackets past view)) who _ _ _).mpr
+        have rawAllowed := bounds.disclosureSubmission_allowed _ [] (allowed packet sent)
+        have normalized := (bounds.submissions_mem _ _).mp
+          (bounds.normalize_submission_mem who
+            (control.execution.observe (application setup timeouts leaks) who).application _ _
+            ((bounds.submissions_mem _ _).mpr rawAllowed))
+        exact (bounds.submissions_mem _ _).mpr
+          ⟨normalized.1, bounds.allowsEvidence_mono (List.nil_subset _) _ normalized.2⟩
+  have permits := canonicalServiceDecision_countPermits rawTrace who event turn unsent _ material
+    sends
+  exact (bounds.mem_onePacketActions timeouts leaks who _ _ _).mpr
+    ⟨inMenu, Or.inr ⟨material, sends, permits⟩⟩
+
+end Disclosure
 
 end Vegas

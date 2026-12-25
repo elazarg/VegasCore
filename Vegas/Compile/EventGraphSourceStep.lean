@@ -85,7 +85,6 @@ theorem complete_commit_agrees
       rfl
     exact congrArg some (castInverse (congrArg EventGraph.EventField.Value outputEq) _)
 
-
 /-- The source successor stores the deferred-check result, including guard
 failure. It is unnecessary to discard the registry to obtain store agreement. -/
 theorem complete_guarded_reveal_agrees

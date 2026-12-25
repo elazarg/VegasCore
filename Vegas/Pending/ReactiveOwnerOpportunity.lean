@@ -141,5 +141,4 @@ theorem PublicView.inclusionFitsDeadline_of_response_delay
   have margin := timely event owned
   omega
 
-
 end Vegas.EventGraphRuntime

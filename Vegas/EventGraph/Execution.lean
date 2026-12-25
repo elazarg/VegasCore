@@ -70,7 +70,6 @@ def actualDecision [DecidableEq Player] (config : graph.Config) (event : graph.E
     (requested : graph.Action event) : Option (graph.Action event) :=
   (graph.nodes event).actualDecision config.defaulted requested
 
-
 instance (cut : graph.order.Cut) : Decidable cut.Terminal := by
   unfold EventOrder.Cut.Terminal
   infer_instance
@@ -868,7 +867,6 @@ theorem path_eq_of_ready_of_not_completed {before after : graph.Config}
     exact (pending ((after.history_exact event).mp
       (historyPrefix.subset ((middle.history_exact event).mpr completed)))).elim
 
-
 /-- Every actual completion appends a history entry, including automatic
 completion, so a finite path with no history growth leaves the configuration unchanged. -/
 theorem path_eq_of_history_length_le {before after : graph.Config}
@@ -885,35 +883,6 @@ theorem path_eq_of_history_length_le {before after : graph.Config}
       have continued := congrArg List.length kept
       simp only [List.length_append] at continued
       omega
-
-/-- A finite graph path with one new completion is a single supported step at
-that completion's event. The actual decision remains in the completion record. -/
-theorem path_singleton {before after : graph.Config}
-    (path : Relation.ReflTransGen Step before after) (completion : graph.Completion)
-    (delta : after.history.drop before.history.length = [completion]) :
-    ∃ ready : before.cut.Ready completion.event, ∃ action : graph.Action completion.event,
-      after ∈ (before.step completion.event ready action).support := by
-  induction path using Relation.ReflTransGen.head_induction_on with
-  | refl => simp at delta
-  | @head before middle moved rest _ =>
-      obtain ⟨event, ready, action, supported⟩ := moved
-      obtain ⟨value, _, history⟩ := before.step_completion event ready action middle supported
-      have afterLength : after.history.length = before.history.length + 1 := by
-        have length := congrArg List.length delta
-        have extension := (history_prefix ⟨event, ready, action, supported⟩).trans
-          (path_history_prefix rest)
-        have lower := extension.length_le
-        simp only [List.length_drop, List.length_singleton] at length
-        omega
-      have middleLength := congrArg List.length history
-      simp only [List.length_append, List.length_singleton] at middleLength
-      have same := path_eq_of_history_length_le rest (by omega)
-      subst after
-      rw [history, List.drop_left] at delta
-      have eventEq := congrArg EventCompletion.event (List.singleton_injective delta)
-      change event = completion.event at eventEq
-      subst event
-      exact ⟨ready, action, supported⟩
 
 /-- A path past a unique ready event begins with that event's actual decision.
 An active owner's decision remains present even when later completions are automatic. -/

@@ -2,7 +2,7 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import Vegas.Game.OnePacket.Incentives.AssessmentFidelity
+public import Vegas.Game.OnePacket.AssessmentFidelity
 public import GameTheoryExtensions.Analysis.Protocol.FiniteEquilibrium
 public import GameTheoryExtensions.Math.Probability.FiniteObservation
 
@@ -84,8 +84,7 @@ theorem onePacketAssessmentFidelity_iff_atoms
       (∀ {i} (source : setup.intendedModel.InformationSite i) (site : (N).InformationSite i),
         source.1 = projectView setup timeouts leaks i site.1 →
         forcedAgent (timeouts := timeouts) (menu) Initial horizon scheduler i site.1 →
-        (∃ past view, site.1 = some (past, view) ∧
-          (view.application.publicView.ownTurn? i).isSome = true) →
+        (pendingEvent setup timeouts leaks i site.1).isSome = true →
         let read := fun h : (N).InformationHistory i site.1 =>
           intendedHistory? setup timeouts leaks bounds horizon scheduler h.1.trace
         ∀ h, fiberWeight read (fun k => (N).beliefWeights native ⟨i, site, k⟩) (read h) =
@@ -104,9 +103,9 @@ theorem onePacketAssessmentFidelity_iff_atoms
     · intro i source site selected c
       exact congrArg (fun law : PMF ((N).Choice i site.1) => (law c).toReal)
         (fidelity.strategy source site selected)
-    · rintro i source site projected forced ⟨past, view, shown, active⟩
-      obtain ⟨event, turn⟩ := Option.isSome_iff_exists.mp active
-      exact (map_eq_iff_fiberWeight ..).mp (fidelity.belief source site projected forced shown turn)
+    · intro i source site projected forced active
+      obtain ⟨event, pending⟩ := Option.isSome_iff_exists.mp active
+      exact (map_eq_iff_fiberWeight ..).mp (fidelity.belief source site projected forced pending)
     · intro b
       dsimp only
       intro h
@@ -122,10 +121,9 @@ theorem onePacketAssessmentFidelity_iff_atoms
         ((honestChoice setup timeouts leaks bounds Initial horizon scheduler intended i site.1
           ).apply_ne_top c)).mp
         (policy source site selected c)
-    · intro i source site projected forced past view shown event turn
+    · intro i source site projected forced event pending
       apply (map_eq_iff_fiberWeight ..).mpr
-      exact posterior source site projected forced
-        ⟨past, view, shown, Option.isSome_iff_exists.mpr ⟨event, turn⟩⟩
+      exact posterior source site projected forced (Option.isSome_iff_exists.mpr ⟨event, pending⟩)
     · intro r h anchor state reached point decoded valid
       let b : Boundary := ⟨h, ⟨r, Nat.lt_succ_of_le reached.ordered.1⟩, anchor, point,
         state, reached, decoded, valid⟩

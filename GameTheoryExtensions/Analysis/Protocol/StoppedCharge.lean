@@ -2,7 +2,8 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import GameTheoryExtensions.Analysis.Protocol.StoppedHistoryAtom
+public import GameTheoryExtensions.Analysis.Protocol.StoppedTerminalBound
+public import GameTheory.Protocol.History
 
 @[expose] public section
 
@@ -43,21 +44,6 @@ theorem trace_length_le {horizon : Nat} (bounded : E.BoundedHorizon horizon)
       change prior.length + 1 ≤ horizon
       omega
 
-theorem cumulative_bounds (charge : E.History → ℝ) {bound : ℝ}
-    (nonnegative : ∀ history, 0 ≤ charge history)
-    (atMost : ∀ history, charge history ≤ bound) (history : E.History) :
-    0 ≤ cumulativeCharge charge history ∧
-      cumulativeCharge charge history ≤ bound * history.trace.length := by
-  rcases history with ⟨state, trace⟩
-  induction trace with
-  | start => simp [cumulativeCharge, traceCharge, Trace.length]
-  | @extend source target prior joint legal realized ih =>
-      obtain ⟨lower, upper⟩ := ih
-      have localLower := nonnegative ⟨source, prior⟩
-      have localUpper := atMost ⟨source, prior⟩
-      simp only [cumulativeCharge, traceCharge, Trace.length, Nat.cast_add, Nat.cast_one] at *
-      constructor <;> nlinarith
-
 /-- Absolute prefix charges remain integrable even when their increments change sign. -/
 theorem cumulative_abs_le (charge : E.History → ℝ) {bound : ℝ}
     (atMost : ∀ history, |charge history| ≤ bound) (history : E.History) :
@@ -83,33 +69,6 @@ theorem cumulative_integrable_of_abs_le {horizon : Nat} (bounded : E.BoundedHori
     (mul_le_mul_of_nonneg_left (by exact_mod_cast trace_length_le bounded history)
       boundNonnegative)
 
-theorem cumulative_mono (charge : E.History → ℝ)
-    (nonnegative : ∀ history, 0 ≤ charge history) {first last : E.History}
-    (priorPath : TracePrefix first.trace last.trace) :
-    cumulativeCharge charge first ≤ cumulativeCharge charge last := by
-  rcases first with ⟨firstState, firstTrace⟩
-  rcases last with ⟨lastState, lastTrace⟩
-  change TracePrefix firstTrace lastTrace at priorPath
-  change traceCharge charge firstTrace ≤ traceCharge charge lastTrace
-  induction priorPath with
-  | refl => exact le_rfl
-  | @extend source target prior earlier joint legal realized ih =>
-      change _ ≤ traceCharge charge prior + charge ⟨source, prior⟩
-      exact ih.trans (le_add_of_nonneg_right (nonnegative _))
-
-theorem cumulative_integrable {horizon : Nat} (bounded : E.BoundedHorizon horizon)
-    (charge : E.History → ℝ) {bound : ℝ}
-    (nonnegative : ∀ history, 0 ≤ charge history)
-    (atMost : ∀ history, charge history ≤ bound) (law : PMF E.History) :
-    PayoffIntegrable law (cumulativeCharge charge) := by
-  have boundNonnegative : 0 ≤ bound := (nonnegative E.initHistory).trans (atMost E.initHistory)
-  apply payoffIntegrable_of_bounded law _ (C := bound * horizon)
-  intro history
-  obtain ⟨lower, upper⟩ := cumulative_bounds charge nonnegative atMost history
-  rw [abs_of_nonneg lower]
-  exact upper.trans (mul_le_mul_of_nonneg_left (by exact_mod_cast trace_length_le bounded history)
-    boundNonnegative)
-
 end GameTheory.Protocol.ExecutionProtocol
 
 namespace GameTheory.Protocol.InformationModel
@@ -126,43 +85,6 @@ def expectedCharge (certificate : E.WellFoundedHistories)
     (charge : E.History → ℝ) (history : E.History) : ℝ :=
   expect (M.runBehavioralUntil certificate profile stopped history) (cumulativeCharge charge) -
     cumulativeCharge charge history
-
-theorem expectedCharge_bounds {horizon : Nat} (bounded : E.BoundedHorizon horizon)
-    (certificate : E.WellFoundedHistories) (profile : ∀ who, M.BehavioralPolicy who)
-    (stopped : E.History → Prop) (charge : E.History → ℝ) {bound : ℝ}
-    (nonnegative : ∀ history, 0 ≤ charge history)
-    (atMost : ∀ history, charge history ≤ bound) (history : E.History) :
-    0 ≤ expectedCharge M certificate profile stopped charge history ∧
-      expectedCharge M certificate profile stopped charge history ≤ bound * horizon := by
-  let law := M.runBehavioralUntil certificate profile stopped history
-  have integrable := cumulative_integrable bounded charge nonnegative atMost law
-  have lower := expect_mono (μ := law)
-    (f := fun _ => cumulativeCharge charge history) (g := cumulativeCharge charge)
-    (fun final supported => cumulative_mono charge nonnegative
-      (M.runBehavioralUntil_support_prefix certificate profile stopped history final supported))
-    (payoffIntegrable_constant law _) integrable
-  have upper := expect_le_const law (cumulativeCharge charge) integrable (bound * horizon) (by
-    intro final _
-    have boundNonnegative := (nonnegative E.initHistory).trans (atMost E.initHistory)
-    exact (cumulative_bounds charge nonnegative atMost final).2.trans
-      (mul_le_mul_of_nonneg_left (by exact_mod_cast trace_length_le bounded final)
-        boundNonnegative))
-  rw [expect_constant] at lower
-  have currentNonnegative := (cumulative_bounds charge nonnegative atMost history).1
-  change 0 ≤ expect law _ - _ ∧ expect law _ - _ ≤ _
-  constructor <;> linarith
-
-theorem expectedCharge_integrable {horizon : Nat} (bounded : E.BoundedHorizon horizon)
-    (certificate : E.WellFoundedHistories) (profile : ∀ who, M.BehavioralPolicy who)
-    (stopped : E.History → Prop) (charge : E.History → ℝ) {bound : ℝ}
-    (nonnegative : ∀ history, 0 ≤ charge history)
-    (atMost : ∀ history, charge history ≤ bound) (law : PMF E.History) :
-    PayoffIntegrable law (expectedCharge M certificate profile stopped charge) := by
-  apply payoffIntegrable_of_bounded law _ (C := bound * horizon)
-  intro history
-  obtain ⟨lower, upper⟩ := expectedCharge_bounds M bounded certificate profile stopped charge
-    nonnegative atMost history
-  rwa [abs_of_nonneg lower]
 
 theorem expectedCharge_abs_le {horizon : Nat} (bounded : E.BoundedHorizon horizon)
     (certificate : E.WellFoundedHistories) (profile : ∀ who, M.BehavioralPolicy who)

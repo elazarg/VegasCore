@@ -6,7 +6,8 @@ public import Vegas.Examples.Coordination.Service
 public import Vegas.Examples.OddsEvens.Service
 public import Vegas.Examples.OddsEvens.LedgerClient
 public import Vegas.Pending.ReactiveOpeningConformance
-public import Vegas.Game.NativeExitContinuation
+public import Vegas.Game.OnePacket.ExclusionPayoff
+public import Vegas.Pending.ReactiveGraphSteps
 public import Vegas.Pending.ReactiveCountVerdict
 public import GameTheory.Math.Probability.FiniteUniform
 

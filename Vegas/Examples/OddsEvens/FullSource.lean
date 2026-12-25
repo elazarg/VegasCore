@@ -4,6 +4,7 @@ module
 
 public import Vegas.Examples.OddsEvens.FairDistribution
 public import Vegas.Game.IntendedPreservation
+public import Vegas.Game.OnePacket.ExclusionPayoff
 
 @[expose] public section
 
@@ -54,7 +55,6 @@ theorem cash_zero_of_failedReveals (result : Unit × PublicOutcome program) (who
     first
     | solve | norm_num [PublicationResult.isFailure] at failed
     | norm_num [sourceUtility, cash, publicationOutcome, Env.get, Env.cons, even, odd]
-
 
 abbrev fullAdmission := CommitmentInterface.forfeiture program
 abbrev fullProtocol := setup.executionProtocol fullAdmission

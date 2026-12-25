@@ -37,22 +37,6 @@ theorem config_ne_of_step {config next : graph.Config} {event : graph.EventId}
   rw [same] at completed
   exact ready.1 completed
 
-/-- A common one-step endpoint identifies the completed event. Requested
-actions need not agree when their owner's default suppresses them. -/
-theorem step_event_unique {config next : graph.Config}
-    {first second : graph.EventId} {firstReady : config.cut.Ready first}
-    {secondReady : config.cut.Ready second} {firstAction : graph.Action first}
-    {secondAction : graph.Action second}
-    (firstMember : next ∈ (config.step first firstReady firstAction).support)
-    (secondMember : next ∈ (config.step second secondReady secondAction).support) :
-    first = second := by
-  have completed : first ∈ next.cut.completed := by
-    rw [config.step_cut first firstReady firstAction next firstMember]
-    exact (EventOrder.Cut.mem_complete _ _ _ _).mpr (Or.inl rfl)
-  rw [config.step_cut second secondReady secondAction next secondMember,
-    EventOrder.Cut.mem_complete] at completed
-  exact completed.resolve_right firstReady.1
-
 private theorem completion_eq_of_new_step {config next : graph.Config}
     {event : graph.EventId} {ready : config.cut.Ready event} {action : graph.Action event}
     (member : next ∈ (config.step event ready action).support) (record : graph.Completion)
@@ -466,6 +450,5 @@ theorem new_default_origin (timeouts : EventTimeouts graph)
           owner active nativeMember
         exact ⟨event, owned, ready, failed.of_completionPath native.drain_completionPath,
           Or.inr ⟨rfl, timed⟩⟩
-
 
 end Vegas.EventGraphRuntime.ExclusionEvidence

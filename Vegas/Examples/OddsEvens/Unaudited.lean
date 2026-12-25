@@ -48,7 +48,7 @@ theorem fair_unaudited_onePacket_equilibrium :
       (fun _ => ()) OddsEvens.sourceUtility (fun _ => 0) OddsEvens.wellFormed
       contract.opportunity contract.inclusion contract.completes specification.timely
       specification.exitBelow OddsEvens.uniformAssessment OddsEvens.uniformAssessment_equilibrium
-      OddsEvens.outputValues OddsEvens.inputValues OddsEvens.candidateCapacity
+      OddsEvens.outputValues OddsEvens.candidateCapacity
   exact ⟨target, (target.isSequentialEquilibrium_iff_truncated_of_bounded _ _
     ((one).bounded initial horizon builder).wellFoundedHistories
     ((one).bounded initial horizon builder) _).2 sequential,

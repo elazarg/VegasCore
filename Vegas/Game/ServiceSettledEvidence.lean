@@ -31,7 +31,6 @@ open GameTheory.Math.Probability Interaction EventGraphRuntime EventGraph
 variable {Player : Type} [DecidableEq Player]
   {L : IExpr} [IExpr.ResultTypes L]
 
-
 section Facts
 
 variable (setup : Setup (Player := Player) (L := L))
@@ -601,7 +600,5 @@ theorem settledFacts_history (serial : (serviceGraph setup deps).ActorSerial)
     (fun state _ => settledFacts_initial state) trace
 
 end Facts
-
-
 
 end Vegas

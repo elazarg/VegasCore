@@ -2,9 +2,8 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import Vegas.Game.OnePacket.History.ExclusionPayoff
+public import Vegas.Game.OnePacket.ExclusionPayoff
 public import Vegas.Game.ProgramPayoffs
-public import GameTheoryExtensions.Analysis.QuasilinearSettlement
 
 @[expose] public section
 

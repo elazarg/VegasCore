@@ -76,6 +76,12 @@ def delivery : Delivery setup.intendedModel
     (initialDistribution setup) horizon scheduler who info
       (info.elim ⟨none⟩ fun data => way.response setup timeouts leaks who data.1 data.2 choice.1)
 
+instance : Finite (delivery setup timeouts leaks bounds horizon scheduler).Way :=
+  inferInstanceAs (Finite (TurnAct bounds.candidateCount))
+
+instance : Nonempty (delivery setup timeouts leaks bounds horizon scheduler).Way :=
+  ⟨TurnAct.send⟩
+
 end Definition
 
 variable {Player : Type} [DecidableEq Player] [Fintype Player] {L : IExpr} [IExpr.ResultTypes L]

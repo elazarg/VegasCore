@@ -130,5 +130,4 @@ theorem openedPhysical_bit (bit : Bool) (label : Fin 3) :
     (openedPhysical bit label).config.store (.inr aliceEvent) = some (.success bit) := by
   rfl
 
-
 end Vegas.Examples.LateOpeningLedger

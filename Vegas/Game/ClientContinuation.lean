@@ -4,6 +4,7 @@ module
 
 public import Vegas.Game.ClientSpecification
 public import Vegas.Game.OnePacket.Raw.ContinuationPayoff
+public import Vegas.Game.OnePacket.Replay.Exists
 
 @[expose] public section
 

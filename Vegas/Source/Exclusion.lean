@@ -129,7 +129,6 @@ theorem not_excluded_of_intended (who : Player) : {Γ : SourceCtx Player L} → 
       | inl _ => exact intended.1.not_defaulted who
       | inr rest => exact not_excluded_of_intended who next rest intended.2
 
-
 /-- Every failed publication created by a completed instruction has its owner
 in the current authoritative public default set. Setup publication cells are
 not generated instructions and impose no initialization premise here. -/
@@ -366,7 +365,6 @@ theorem exists_failure_menu (who : Player) :
       | inr later => exact exists_failure_menu who next admission later
 
 end ProtocolView
-
 
 namespace Setup
 

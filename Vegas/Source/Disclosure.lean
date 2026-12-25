@@ -83,5 +83,4 @@ def DisclosesProfitably {who : Player} :
           (revealSuccessor published source config true)) (fun final => utility final.state)) ∧
         DisclosesProfitably k utility (afterReveal profile) policy.2
 
-
 end Vegas.SourceProgram

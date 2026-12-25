@@ -125,6 +125,12 @@ theorem intendedState_trace (wellFormed : setup.WellFormed) :
           revert permitted
           cases joint who <;> exact id
 
+/-- Every point that a history of the intended game reaches is intended. -/
+theorem intended_of_history (wellFormed : setup.WellFormed) {state : setup.ProtocolState}
+    (trace : setup.intendedProtocol.Trace state) (point : SourceProgram.ProtocolState setup.program)
+    (same : state = some point) : SourceProgram.ProtocolState.Intended setup.program point := by
+  simpa only [same, IntendedState] using setup.intendedState_trace wellFormed trace
+
 /-- No reveal of the intended game fails. -/
 theorem failedReveals_eq_zero_of_intendedState {state : setup.ProtocolState}
     (intended : setup.IntendedState state) (who : Player)
@@ -550,7 +556,6 @@ theorem intended_forfeit_sequentialEquilibrium_preserved [Finite Player]
       jointDistribution
     simp only [PMF.map_comp] at readouts
     exact readouts.symm
-
 
 /-- Every intended sequential equilibrium extends to the source game with
 fixed exit utility under any sitewise binding admission. The declared exit

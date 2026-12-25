@@ -148,6 +148,4 @@ theorem timely : (AsyncTimely deadlines) (fun _ => 3) (fun _ => 2) := by
   change 3 + 2 < 6
   decide
 
-
-
 end Vegas.EventGraphRuntime.PeriodicService

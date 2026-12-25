@@ -2,12 +2,18 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import Vegas.Game.OnePacket.History.Extension
-public import Interaction.ReactiveResponseEvaluation
+public import Vegas.Game.OnePacket.Raw.Extension
 
 @[expose] public section
 
-/-! # Exact assessment transport through audit extension and raw aliases -/
+/-! # What the extension to the raw ledger keeps
+
+A raw assessment that extends a one-packet assessment
+(`Vegas.EventGraphRuntime.MessageBounds.ExtendsOnePacketAssessment`) plays the same choices, up to
+renamed packets (`strategy_map`), holds the same beliefs about normalized histories
+(`belief_history_map`), and continues in the same way from matching histories
+(`runFrom_history_map`).
+-/
 
 noncomputable section
 

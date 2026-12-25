@@ -396,7 +396,6 @@ theorem sourceServiceCanonicalPolicy_reveal {Γ : SourceCtx Player L}
     rw [actionDistribution, PMF.map_comp]
     rfl
 
-
 end Generic
 
 end Vegas

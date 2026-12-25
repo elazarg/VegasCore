@@ -2,12 +2,17 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import Vegas.Game.OnePacket.History.Extension
-public import Vegas.Game.OnePacket.History.ExclusionPayoff
+public import Vegas.Game.OnePacket.ExclusionPayoff
+public import Vegas.Game.OnePacket.Raw.Extension
 
 @[expose] public section
 
-/-! # Intended joint laws through the audited raw runtime -/
+/-! # From the one-packet game to the raw ledger, with results
+
+A sequential equilibrium of the one-packet game that has the joint law of results and payoffs of the
+program extends to one of the raw ledger with that joint law, if the audit deters every packet
+outside the menu (`Vegas.intended_raw_sequentialEquilibrium_of_onePacket`).
+-/
 
 noncomputable section
 

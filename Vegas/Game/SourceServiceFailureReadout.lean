@@ -2,11 +2,11 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import Vegas.Game.OnePacket.History.ExclusionPayoff
+public import Vegas.Game.OnePacket.ExclusionPayoff
 public import Vegas.Compile.EventGraphReadoutComplete
 public import Vegas.Game.RevealServicePayoffs
 public import Vegas.Game.SourceServiceDecodedDebt
-public import Vegas.Game.OnePacket.Choice.Forced
+public import Vegas.Game.OnePacket.Replay.Forced
 
 @[expose] public section
 
@@ -59,21 +59,6 @@ theorem decoded_terminal_readout
         (residual.lift (ProtocolState.entry residual.program residual.source)) := residual.decode
   rw [decoded] at read
   exact ⟨_, atEnd, decoded, valid _ residual.decode, read.trans readout⟩
-
-/-- A decoded owed failure appears in every successful terminal source readout. -/
-theorem decoded_owesFailure_failedReveals_of_readout
-    (who : Player) (state : (application setup timeouts leaks).ProtocolState)
-    (owed : DecodedState setup timeouts leaks profile (ProtocolState.OwesFailure
-      who setup.program) state)
-    (terminal : Config Player L setup.program.terminalCtx)
-    (readout : sourceReadout setup timeouts leaks state = some terminal) :
-    1 ≤ failedReveals setup.program who (publicOutcome setup.program terminal) := by
-  cases state with
-  | none => exact owed.elim
-  | some control =>
-      obtain ⟨point, _, _, hasDebt, pointRead⟩ := decoded_terminal_readout control owed terminal
-        readout
-      exact ProtocolState.failedReveals_pos_of_owesFailure who setup.program point hasDebt pointRead
 
 /-- At an initialized native history, an owed failure in a complete readout
 publicly defaults its owner. The publication provenance is derived from the history. -/

@@ -2,7 +2,7 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import GameTheoryExtensions.Math.Probability.ExpectationContraction
+public import GameTheory.Math.Probability.Bounds
 public import Mathlib.Probability.Distributions.Geometric
 
 @[expose] public section

@@ -137,7 +137,6 @@ theorem truthfulAssessment_consistent : (truthfulAssessment prior).IsSequentiall
     (setup prior).intended_decision_antichain :=
   (Classical.choose_spec (exists_consistent_truthful_assessment prior)).2
 
-
 private def sourceProfile (prior : PMF (Player → Bid))
     (profile : Profile (setup prior).intendedModel.behavioralSignature) :
     BehavioralProfile program :=
@@ -193,7 +192,6 @@ private theorem reveals_runFrom (profile : BehavioralProfile revealProgram)
   simp only [revealProgram, runFrom, revealKernel, afterReveal, dite_eq_right active, first,
     PMF.pure_bind,
     dite_eq_right activeAfter, second]
-
 
 private def boundTypes (config : Config Player simpleExpr boundCtx) : Player → Bid
   | .alice => config.state.get (.there (.there .here))
@@ -281,7 +279,6 @@ private theorem bob_payoff_bound (profile : BehavioralProfile bobProgram)
   · simpa only [commitSuccessor, active, ite_false, Env.cons_get_there] using aliceBound
   · simp only [commitSuccessor, active, ite_false, Option.getD_some, Env.cons_get_here]
 
-
 private theorem truthful_honest (who : Player) : Honest program (truthful who) := by
   cases who with
   | alice =>
@@ -351,7 +348,6 @@ private theorem bob_continuation_optimal (profile : BehavioralProfile bobProgram
         (show bobProgram.FiniteBindingTypes from ⟨inferInstance, trivial⟩) profile) config))
   exact fun terminal supported => bob_payoff_bound profile honest config intended
     alice aliceBound terminal supported
-
 
 private theorem alice_runFrom (profile : BehavioralProfile program)
     (config : Config Player simpleExpr context) :
@@ -457,7 +453,6 @@ private theorem alice_continuation_optimal (profile : BehavioralProfile program)
   exact fun terminal supported => alice_payoff_bound profile honest bobTruth config intended
     terminal supported
 
-
 private abbrev openedAliceCtx : SourceCtx Player simpleExpr :=
   (2, .publication (.range 0 6)) :: boundCtx
 
@@ -533,7 +528,6 @@ private theorem source_optimal_of_active (prior : PMF (Player → Bid)) (who : P
           (leftLaw.trans rightLaw.symm)).le
       · change none = some Player.bob at active
         cases active
-
 
 private theorem history_comparison (who : Player)
     (site : (setup prior).intendedModel.InformationSite who)
@@ -640,7 +634,6 @@ theorem truthfulProfile_rational
   rw [intended_continuation_value, intended_continuation_value, sourceProfile_truthful]
   exact history_comparison prior who site history deviation
 
-
 theorem truthfulAssessment_equilibrium :
     (setup prior).IntendedSequentialEquilibrium values utility (truthfulAssessment prior) :=
   ⟨truthfulProfile_rational prior (truthfulAssessment prior) (truthfulAssessment_strategy prior),
@@ -663,7 +656,6 @@ theorem truthfulAssessment_readout_distribution :
   have law := (setup prior).intendedOpeningProfile_run (wellFormed prior) (truthfulProfile prior)
   rw [← same, truthful_source_distribution, PMF.map_comp] at law
   exact law
-
 
 theorem truthfulAssessment_joint_distribution :
     ((setup prior).intendedModel.runBehavioral (truthfulAssessment prior).strategy

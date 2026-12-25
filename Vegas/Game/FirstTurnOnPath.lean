@@ -2,9 +2,10 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import Vegas.Game.FirstTurnReferenceResponse
-public import Vegas.Game.OnePacket.Incentives.InitializedDistribution
+public import Interaction.ReactivePrefixInvariant
 public import Vegas.Game.ClientSpecification
+public import Vegas.Game.FirstTurnReferenceResponse
+public import Vegas.Game.OnePacket.Delivery.Honest
 
 @[expose] public section
 
@@ -79,22 +80,14 @@ theorem OnePacketAssessmentFidelity.firstTurn_run
   let compiled := firstTurnOnePacketProfile (timeouts := timeouts) (leaks := leaks)
     (bounds := bounds) (horizon := horizon)
     (scheduler := scheduler) spec.bound turns intended.strategy
-  let ends := ((menu).bounded initial horizon scheduler).wellFoundedHistories
   have covered : bounds.CoversBindingValues := by
     intro event
     have values := spec.outputValues event
     cases e : setup.informationGraph.outputLayout event <;>
       first | trivial | simpa only [e] using values
-  have intendedAt := counted_honest_initialized_intended (timeouts := timeouts)
-    (fun c tr _ => spec.opportunity c ((menu).toRawTrace initial horizon scheduler tr))
-    (fun c tr _ => spec.inclusion c ((menu).toRawTrace initial horizon scheduler tr))
-    spec.timely (fun c tr _ => spec.completes c ((menu).toRawTrace initial horizon scheduler tr))
-    spec.wellFormed spec.outputValues spec.capacity intended ends
-  have notLate := counted_honest_initialized_not_late (timeouts := timeouts)
-    (fun c tr _ => spec.opportunity c ((menu).toRawTrace initial horizon scheduler tr))
-    (fun c tr _ => spec.inclusion c ((menu).toRawTrace initial horizon scheduler tr))
-    spec.timely (fun c tr _ => spec.completes c ((menu).toRawTrace initial horizon scheduler tr))
-    spec.wellFormed spec.outputValues spec.capacity intended ends
+  have := spec.finiteNature
+  have laws := delivery_laws (horizon := horizon) (scheduler := scheduler) spec.wellFormed
+    spec.outputValues spec.capacity spec.opportunity spec.inclusion spec.completes spec.timely
   suffices shared : ∀ (n : Nat) (h : (protocol).History),
       h ∈ ((model).runBehavioral honest n).support → ¬ (protocol).terminal h.state →
       ∀ who, (protocol).active h.state who →
@@ -115,8 +108,9 @@ theorem OnePacketAssessmentFidelity.firstTurn_run
   rw [state] at active
   change actor = some who at active
   subst actor
-  obtain ⟨point, decoded, main⟩ := intendedAt n h seen _ state
-  have timely := notLate n h seen who
+  obtain ⟨intendedAt, notLate⟩ := honest_run_intended spec.wellFormed laws intended seen
+  obtain ⟨point, decoded, main⟩ := intendedAt _ state
+  have timely := notLate who
   refine ⟨fidelity.honestChoice_eq_of_intended spec.wellFormed h running who state point
     decoded main timely, ?_⟩
   intro visited

@@ -135,33 +135,6 @@ theorem environmentStep_newly_accepted (execution next : app.Execution) (command
   subst included
   exact ⟨next.application, handled, rfl⟩
 
-/-- A new accepting receipt comes from the handler of an included pending packet. -/
-theorem transition_new_accepted_receipt (initial : PMF app.State) (horizon : Nat)
-    (scheduler : app.Scheduler) (before after : app.Control)
-    (joint : Principal → Option app.Action)
-    (reached : some after ∈ (app.transition initial horizon scheduler (some before) joint).support)
-    (id : MessageId Principal) (receipt : (id, true) ∈ after.execution.receipts)
-    (fresh : (id, true) ∉ before.execution.receipts) :
-    ∃ message, before.execution.network.lookup id = some message ∧
-      app.handle before.execution.application message = some after.execution.application := by
-  rcases before with ⟨remaining, current, execution⟩
-  cases current with
-  | some who =>
-      cases Option.some.inj ((PMF.mem_support_pure_iff _ _).mp reached)
-      exact (fresh receipt).elim
-  | none =>
-      cases remaining with
-      | zero =>
-          cases Option.some.inj ((PMF.mem_support_pure_iff _ _).mp reached)
-          exact (fresh receipt).elim
-      | succ remaining =>
-          obtain ⟨command, _, moved⟩ := Set.mem_iUnion₂.mp (PMF.support_bind .. ▸ reached)
-          obtain ⟨next, supported, same⟩ := PMF.support_map .. ▸ moved
-          cases Option.some.inj same
-          exact app.environmentStep_new_accepted_receipt execution next command supported id
-            receipt fresh
-
-
 /-- A later response, timeout or inclusion cannot erase an existing receipt.
 The history may start after arbitrary prior deviations. -/
 theorem reaches_receipts_prefix (initial : PMF app.State) (horizon : Nat)

@@ -4,7 +4,7 @@ module
 
 public import Vegas.Game.SourceServiceDecodedDebt
 public import Vegas.Game.SourceDebtObservation
-public import Vegas.Source.CellSwapDebt
+public import Vegas.Source.SameCells
 public import Vegas.EventGraph.RecordedReplay
 public import Vegas.EventGraph.BindingPrefixObservation
 
@@ -220,7 +220,6 @@ theorem owesFailure_of_decoded_playerStore_eq {graph : EventGraph Player L} (who
       ← decodeViewPrefix?_playerStore who count program refs outputs right, same]
   exact (ProtocolState.owesFailure_iff_of_observe_eq who program registry revelations changed last
     changedStatic lastStatic viewEq).mp changedOwed
-
 
 /-- Source debt in a private prefix is irrevocable on every actual terminal path
 with matching own binding records. Foreign private values, omissions and scheduling

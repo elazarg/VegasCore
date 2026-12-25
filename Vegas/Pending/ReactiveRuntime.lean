@@ -132,13 +132,6 @@ theorem reactiveHandle_none {timeouts : EventTimeouts graph}
   · simp only [rejected, Option.map_none]
   · rfl
 
-theorem reactiveApplication_handle_of_not_tokenValid (timeouts : EventTimeouts graph)
-    (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
-    (state : State graph) (message : Message Player (WitnessedPacket graph))
-    (invalid : message.payload.tokenValid = false) :
-    ((reactiveApplication timeouts) leaks).handle state message = none := by
-  simp only [reactiveApplication_handle, invalid, Bool.false_eq_true, ite_false]
-
 /-- Automatic service preserves both tables after native environment service. -/
 theorem reactiveApplication_environment_tables (timeouts : EventTimeouts graph)
     (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))

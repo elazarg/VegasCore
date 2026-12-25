@@ -56,47 +56,4 @@ theorem legalFacts (horizon : Nat)
   rw [serviceInitialDistribution_eq_inputs setup] at trace
   exact EventGraphRuntime.legalFacts _ leaks _ horizon scheduler control trace
 
-/-- A pending authentic envelope names a submission already retained in its
-sender's recall. It can therefore be attributed before an inclusion attempt. -/
-theorem eventRecorded_of_pending
-    {horizon : Nat} {scheduler : (serviceApplication setup deps duration leaks).Scheduler}
-    {control : (serviceApplication setup deps duration leaks).Control}
-    (trace : ((serviceApplication setup deps duration leaks).protocol
-      (serviceInitialDistribution setup deps) horizon scheduler).Trace (some control))
-    (owner : Player) (event : (serviceGraph setup deps).EventId)
-    (message : Message Player (WitnessedPacket (serviceGraph setup deps)))
-    (member : message ∈ control.execution.network.pending)
-    (sender : message.sender = owner)
-    (named : message.payload.call.event? (serviceGraph setup deps) = some event) :
-    (eventRecorded (serviceTimeouts setup deps duration)) leaks
-      (control.execution.logs owner) event = true := by
-  rw [serviceInitialDistribution_eq_inputs setup] at trace
-  exact EventGraphRuntime.eventRecorded_of_pending _ leaks trace owner event message member sender
-    named
-
-section SolitaryWaiting
-variable {setup}
-
-/-- Before its deadline, no environment command changes the unique ready owned
-configuration when the network has no call from that owner naming that event. -/
-theorem environment_waiting_config (timeouts : EventTimeouts setup.informationGraph)
-    (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket setup.informationGraph))
-    (execution next : (application setup timeouts leaks).Execution)
-    (command : (application setup timeouts leaks).Command)
-    (event : setup.informationGraph.EventId) (owner : Player)
-    (ready : execution.application.config.cut.Ready event)
-    (owned : setup.informationGraph.actor? event = some owner)
-    (within : execution.application.WithinDeadline timeouts event)
-    (quiescent : ∀ query, ¬ execution.application.AutomaticReady query)
-    (safe : ∀ message ∈ execution.network.pending, message.sender = owner →
-      message.payload.call.event? setup.informationGraph ≠ some event)
-    (reached : next ∈
-      (execution.environmentStep (application setup timeouts leaks) command).support) :
-    next.application.config = execution.application.config :=
-  environment_waiting_config_of_solitary timeouts leaks execution next command event
-    (setup.informationGraph.sequentialize_solitary event) owner ready owned within quiescent safe
-    reached
-
-end SolitaryWaiting
-
 end Vegas

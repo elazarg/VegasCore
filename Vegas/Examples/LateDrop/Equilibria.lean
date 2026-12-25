@@ -24,7 +24,6 @@ threat keeps the insider quiet.
   (`exists_same_result`).
 -/
 
-
 noncomputable section
 
 namespace Vegas

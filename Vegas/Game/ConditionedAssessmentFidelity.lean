@@ -89,8 +89,8 @@ theorem componentAssessment_belief_replay {who : Player}
     (forced : forcedAgent (setup := part (read who site.1)) (timeouts := timeouts)
       (one) (law (read who site.1)) horizon scheduler
       who native.1)
-    {past view} (shown : native.1 = some (past, view))
-    {event} (turn : view.application.publicView.ownTurn? who = some event) :
+    {event} (pending : pendingEvent (part (read who site.1)) timeouts leaks who native.1 =
+      some event) :
     ((ledger_componentAssessment (raw) supported read observed
       (fun k => (compiled k).assessment)).belief who site).map
         (componentReplay supported read observed site) =
@@ -104,7 +104,7 @@ theorem componentAssessment_belief_replay {who : Player}
       who site.1 => rawIntendedHistory? (part key) timeouts leaks bounds horizon scheduler h.1
   let embed := setup.conditionInitial_history signal key (supported key)
   have localLaw := (compiled key).raw_belief_replay source native localSite matched
-    projected forced shown turn
+    projected forced pending
   have sourceDistribution := setup.conditionInitial_assessment_belief_map signal key (supported key)
     (inside key) intended who source
   calc
@@ -194,13 +194,11 @@ theorem componentAssessment_source_belief_covered {who : Player}
   subst key
   have siteEq : ledger_componentSite (raw) supported read observed who globalRaw = localRaw :=
     Subtype.ext rawEq
-  obtain ⟨past, view, event, shown, pending, _⟩ := realization.first
-  rw [shown] at pending
-  have turn := (pendingEvent_spec pending).1
+  obtain ⟨_, _, _, _, pending, _⟩ := realization.first
   rw [← sourceEq]
   exact ⟨globalRaw, componentAssessment_belief_replay supported read observed inside intended
     compiled globalRaw localSource native (siteEq.symm ▸ normalized) realization.projected
-      realization.forced shown turn⟩
+      realization.forced pending⟩
 
 private theorem conditionInitial_honestChoice (key : Signal) (who : Player)
     (info : (application setup timeouts leaks).Info) :

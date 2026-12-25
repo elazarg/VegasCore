@@ -319,5 +319,4 @@ theorem canonicalDistribution_eq_of_clear_publication_path
     exact publications prior fresh
       (Config.Step.completed_mono ⟨event, ready, action, member⟩ done)
 
-
 end Vegas.EventGraph

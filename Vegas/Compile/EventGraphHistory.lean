@@ -91,7 +91,6 @@ theorem completed_binding_source_record
     exact decode (some result)
   rw [decoded, OwnAction.binding_commit]
 
-
 /-- Source own history retains precisely the player's actual choices. -/
 def decodeHistory {Γ : SourceCtx Player L} {openNames : Finset VarId}
     (program : SourceProgram Player L Γ openNames)

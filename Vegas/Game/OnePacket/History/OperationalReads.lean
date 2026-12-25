@@ -2,20 +2,18 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import Vegas.Game.OnePacket.History.BindingSilence
+public import Vegas.Game.OnePacket.History.FreshSlots
 
 @[expose] public section
 
-/-! # Reading own submissions from emitted envelopes
+/-! # What a player's own packets show
 
-Along every history of the supplied runtime, a recall entry emitted a packet
-exactly when it transmitted (`Vegas.history_emitted_isSome`). So a player's own
-emitted envelopes determine its number of submissions
-(`Vegas.history_outputs_length`), the events it has submitted for
-(`Vegas.history_eventRecorded_iff`), the prepared slots it has committed to
-(`Vegas.history_slotCommitted_iff`), and, with its number of completed
-bindings, its canonical slot (`Vegas.history_canonicalFreshSlot`). These are
-operational data: none of them reads a stored value or a candidate.
+Every response of a player that transmits emits its packet, at every history under arbitrary
+responses and scheduler choices (`Vegas.transmissionsEmitted_serviceInvariant`). So the packets
+that a player has sent determine the events for which it has submitted
+(`Vegas.history_eventRecorded_iff`), the slots it has used (`Vegas.history_slotCommitted_iff`)
+and, with its number of completed bindings, its canonical slot
+(`Vegas.history_canonicalFreshSlot`). None of these reads a value.
 -/
 
 noncomputable section
@@ -31,7 +29,38 @@ variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
   {setup : Setup (Player := Player) (L := L)}
   {timeouts : EventTimeouts setup.informationGraph}
   {leaks : MessageNetwork.ObservationRule Player (WitnessedPacket setup.informationGraph)}
-  {horizon : Nat} {scheduler : (application setup timeouts leaks).Scheduler}
+
+/-- Every transmitting recall entry emitted the packet of its submission. -/
+def TransmissionsEmitted (execution : (application setup timeouts leaks).Execution) : Prop :=
+  ∀ who, ∀ entry ∈ execution.logs who, ∀ material, entry.action.transmission = some material →
+    ∃ message, entry.emitted = some message ∧ message.payload.call = material.call.packet
+
+/-- Transmissions are emitted at every history, under arbitrary responses and
+scheduler choices. -/
+theorem transmissionsEmitted_serviceInvariant (scheduler : (application setup timeouts
+  leaks).Scheduler) :
+    (application setup timeouts leaks).ServiceInvariant scheduler (TransmissionsEmitted (timeouts :=
+      timeouts) (leaks := leaks))
+    where
+  respond execution responder action valid := by
+    intro who entry member material transmits
+    rw [(respond_recall timeouts) leaks execution responder who action] at member
+    split at member
+    · rename_i same
+      subst same
+      rcases List.mem_append.mp member with old | new
+      · exact valid who entry old material transmits
+      · cases List.mem_singleton.mp new
+        change action.transmission = some material at transmits
+        refine ⟨_, by rw [transmits]; rfl, rfl⟩
+    · exact valid who entry member material transmits
+  environment execution next command valid _ moved := by
+    intro who entry member
+    rw [(application setup timeouts leaks).environmentStep_recall
+      execution next command moved] at member
+    exact valid who entry member
+
+variable {horizon : Nat} {scheduler : (application setup timeouts leaks).Scheduler}
   {control : (application setup timeouts leaks).Control}
 
 omit [DecidableEq Player] in
@@ -45,50 +74,6 @@ theorem publicFreshSlot_congr {graph : EventGraph Player L}
     funext fun serial => propext (same serial)
   unfold publicFreshSlot
   rw [committed]
-
-/-- **Emission is transmission.** Along every history of the supplied runtime, a
-recall entry emitted a packet exactly when it transmitted. -/
-theorem history_emitted_isSome
-    (trace : ((application setup timeouts leaks).protocol (initialDistribution setup) horizon
-      scheduler).Trace
-      (some control))
-    (who : Player) (entry : (application setup timeouts leaks).PlayerEntry)
-    (member : entry ∈ control.execution.logs who) :
-    entry.emitted.isSome = entry.action.transmission.isSome := by
-  have emitted := (transmissionsEmitted_serviceInvariant (timeouts := timeouts) scheduler).history
-    (initialDistribution setup)
-    horizon (fun _ _ _ _ member => (List.not_mem_nil member).elim) trace
-  have signed := signedCommitments_history timeouts leaks (initialDistribution setup)
-    (serviceInitialDistribution_initialized setup) horizon scheduler trace
-  cases transmits : entry.action.transmission with
-  | none =>
-      cases emits : entry.emitted with
-      | none => rfl
-      | some message =>
-          obtain ⟨_, material, sends, _⟩ := signed.emissions who entry member message emits
-          rw [transmits] at sends
-          cases sends
-  | some material =>
-      obtain ⟨message, emits, _⟩ := emitted who entry member material transmits
-      rw [emits]
-      rfl
-
-/-- Along every history of the supplied runtime, a player's emitted envelopes
-number its submissions. -/
-theorem history_outputs_length
-    (trace : ((application setup timeouts leaks).protocol (initialDistribution setup) horizon
-      scheduler).Trace
-      (some control))
-    (who : Player) :
-    ((application setup timeouts leaks).outputs (control.execution.logs who)).length =
-      (application setup timeouts leaks).submissionCount (control.execution.logs who) := by
-  unfold ReactiveApplication.outputs ReactiveApplication.submissionCount
-  rw [List.length_filterMap_eq_countP]
-  apply List.countP_congr
-  intro entry member
-  rw [history_emitted_isSome (timeouts := timeouts) trace who entry member]
-  unfold ReactiveApplication.Action.isSubmission
-  cases entry.action.transmission <;> simp
 
 /-- Along every history of the supplied runtime, a player's recall has submitted
 for an event exactly when one of its emitted envelopes names it. -/

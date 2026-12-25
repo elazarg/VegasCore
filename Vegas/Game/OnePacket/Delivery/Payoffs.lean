@@ -44,19 +44,19 @@ abbrev programPayoff (who : Player) (final : setup.intendedProtocol.History) : �
     fun terminal => utility (setup.parameterOutcome parameter terminal) who
 
 /-- What a history of the one-packet game pays when it is over. -/
-abbrev ledgerPayoff (who : Player) (final : (E).History) : ℝ :=
+abbrev deliveredPayoff (who : Player) (final : (E).History) : ℝ :=
   exclusionBase setup timeouts parameter utility excludedPayoff leaks final.state who
 
 /-- **A completed program pays what it pays without a ledger.** -/
 theorem delivery_pays (wellFormed : setup.WellFormed)
     (completes : CompletesPlay timeouts leaks (initialDistribution setup) horizon scheduler)
     (placed : (D).place h = some (x, d)) (over : (E).terminal h.state) :
-    ledgerPayoff parameter utility excludedPayoff who h =
+    deliveredPayoff parameter utility excludedPayoff who h =
       programPayoff parameter utility who x := by
   obtain ⟨control, _, stands, _, _⟩ := delivery_ending wellFormed completes placed over
   have read := delivery_readout wellFormed completes placed over
   rw [stands.current] at read
-  unfold ledgerPayoff
+  unfold deliveredPayoff
   rw [stands.current, exclusionBase_of_not_defaulted _ _ _ _ _ _ _ _
     (stands.clear ▸ Finset.notMem_empty who), read]
   exact setup.intended_exclusionReadoutUtility wellFormed parameter utility excludedPayoff x who
@@ -67,7 +67,8 @@ theorem lost_of_refused_or_owing (wellFormed : setup.WellFormed)
     (completes : CompletesPlay timeouts leaks (initialDistribution setup) horizon scheduler)
     (failing : (∃ control x point, Refused setup timeouts leaks bounds horizon scheduler h control
       x point who) ∨ Owing who h.state) :
-    Delivery.Lost (ledgerPayoff parameter utility excludedPayoff who) (excludedPayoff who) h := by
+    Delivery.Lost (deliveredPayoff parameter utility excludedPayoff who) (excludedPayoff who)
+      h := by
   intro n final reaches over
   induction reaches with
   | refl _ h =>
@@ -99,7 +100,7 @@ theorem delivery_forfeits (wellFormed : setup.WellFormed)
     (placed : (D).place h = some (x, d)) (moved : later ≠ (E).initHistory)
     (prior : later.prior = h) (lost : (D).place later = none)
     (blame : d.turn = some who ∨ (d.turn = none ∧ d.late = some who)) :
-    Delivery.Lost (ledgerPayoff parameter utility excludedPayoff who) (excludedPayoff who)
+    Delivery.Lost (deliveredPayoff parameter utility excludedPayoff who) (excludedPayoff who)
       later := by
   refine lost_of_refused_or_owing parameter utility excludedPayoff wellFormed completes ?_
   rcases blame with turn | ⟨idle, late⟩
@@ -132,7 +133,7 @@ theorem delivery_stakes (wellFormed : setup.WellFormed)
       setup.protocolReadout final.state = some terminal →
         ∀ who, excludedPayoff who ≤ utility (setup.parameterOutcome parameter terminal) who) :
     (D).Stakes (programPayoff parameter utility)
-      (ledgerPayoff parameter utility excludedPayoff) excludedPayoff where
+      (deliveredPayoff parameter utility excludedPayoff) excludedPayoff where
   pays := delivery_pays parameter utility excludedPayoff wellFormed completes
   below := by
     intro who x over

@@ -2,8 +2,9 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import Vegas.Game.UnrestrictedClientNash
 public import Vegas.Game.FixedExitNash
+public import Vegas.Game.OnePacket.ExclusionPayoff
+public import Vegas.Game.UnrestrictedClientNash
 
 @[expose] public section
 

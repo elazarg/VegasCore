@@ -12,9 +12,7 @@ public import GameTheoryExtensions.Math.Probability.Domination
 
 Two laws are within `error` in total variation when every event's
 probabilities differ by at most `error`. Closeness survives pushforward, chains
-additively, and is preserved by a common start law with close kernels. A
-lottery that takes one branch with probability at least `1 - error` is within
-`error` of that branch.
+additively, and is preserved by a common start law with close kernels.
 -/
 
 noncomputable section
@@ -107,13 +105,6 @@ theorem WithinTV.expect_sub_le {error : ℝ} {μ ν : PMF α} (close : WithinTV 
     expect μ f - expect ν f ≤ error * range :=
   (le_abs_self _).trans (close.abs_expect_sub_le_interval f low range bounded)
 
-/-- A common continuation kernel contracts total variation. -/
-theorem WithinTV.bind_left {error : ℝ} {first second : PMF α}
-    (close : WithinTV error first second) (kernel : α → PMF β) :
-    WithinTV error (first.bind kernel) (second.bind kernel) :=
-  withinTV_iff_statisticalDistance_le.mpr ((statisticalDistance_bind_left_le first second
-    kernel).trans (withinTV_iff_statisticalDistance_le.mp close))
-
 /-- A lottery retaining one branch loses at most its missing mass. -/
 theorem WithinTV.of_bind_point (timing : PMF ι) (index : ι)
     (branch : ι → PMF α) {error : ℝ} (mass : 1 - (timing index).toReal ≤ error) :
@@ -138,21 +129,6 @@ theorem WithinTV.bind_right_expect (μ : PMF α) {first second : α → PMF β} 
   intro a
   rw [abs_of_nonneg (statisticalDistance_nonneg ..)]
   exact statisticalDistance_le_one ..
-
-/-- Constant kernel errors are the constant case of expected kernel error. -/
-theorem WithinTV.bind_right {error : ℝ} (law : PMF α) {first second : α → PMF β}
-    (close : ∀ point ∈ law.support, WithinTV error (first point) (second point)) :
-    WithinTV error (law.bind first) (law.bind second) := by
-  simpa only [expect_constant] using WithinTV.bind_right_expect law (fun _ => error)
-    (payoffIntegrable_constant law error) close
-
-/-- A mixture stays within its extra component's weight of the retained law. -/
-theorem WithinTV.mix_right (weight : ℝ) (nonnegative : 0 ≤ weight) (small : weight ≤ 1)
-    (extra retained : PMF α) :
-    WithinTV weight (mix weight nonnegative small extra retained) retained := by
-  have bound := WithinTV.of_domination retained (mix weight nonnegative small extra retained)
-    (1 - weight) (by linarith) (mix_retains_right ⟨weight, nonnegative, small⟩ extra retained)
-  simpa only [sub_sub_cancel] using bound.symm
 
 /-- **Coupling up to failure.** A start law `μ` reads, through `decode`, either a
 point of `γ` or a failure (`none`), and its successful readouts are dominated
@@ -214,22 +190,6 @@ theorem WithinTV.bind_of_dominated {γ : Type*} (μ : PMF α) (ν : PMF γ)
 end PMF
 
 namespace GameTheory.Math.Probability
-
-/-- A function bounded by `bound` has expectations under two laws on a finite
-type within `bound` times their `ℓ¹` distance. -/
-theorem expect_sub_le_of_bounded {α : Type*} [Finite α] (first second : PMF α) (value : α → ℝ)
-    {bound : ℝ} (bounded : ∀ point, |value point| ≤ bound) :
-    expect first value - expect second value ≤
-      bound * ∑' point, |(first point).toReal - (second point).toReal| := by
-  let := Fintype.ofFinite α
-  rw [tsum_fintype, expect_eq_sum, expect_eq_sum, ← Finset.sum_sub_distrib, Finset.mul_sum]
-  refine Finset.sum_le_sum fun point _ => ?_
-  rw [← sub_mul]
-  calc _ ≤ |((first point).toReal - (second point).toReal) * value point| := le_abs_self _
-    _ = |(first point).toReal - (second point).toReal| * |value point| := abs_mul _ _
-    _ ≤ _ := by
-        rw [mul_comm bound]
-        exact mul_le_mul_of_nonneg_left (bounded point) (abs_nonneg _)
 
 /-- Classification with arbitrary unclassified outputs contracts TV without
 doubling the error. Classified outputs must have their declared actual image. -/

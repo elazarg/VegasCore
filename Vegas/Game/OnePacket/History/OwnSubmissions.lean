@@ -2,46 +2,35 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
+public import Vegas.Game.OnePacket.Choice.CanonicalPermits
+public import Vegas.Game.OnePacket.Choice.PendingEvent
 public import Vegas.Game.OnePacket.History.ActorRecord
-public import Vegas.Game.SourceServiceFacts
-public import Vegas.Game.SourceServiceCompletion
-public import Vegas.Pending.ReactiveSignedCommitments
-public import Vegas.Source.FailedBindingDeviation
+public import Vegas.Game.OnePacket.History.OperationalReads
+public import Vegas.Game.OnePacket.Replay.Points
 
 @[expose] public section
 
-/-! # Own submissions on one-packet histories are made at the owner's turns
+/-! # A player submits once, at its turn
 
-**Intended points owe nothing.** At a point of the intended game no player owes
-a failure (`Vegas.SourceProgram.ProtocolState.Intended.not_owesFailure`): every
-written commitment cell holds a value, every obligation's guard accepts its
-bound value, and every written reveal cell holds a value.
-
-**The own-turn record.** A one-packet response that transmits carries the
-readiness token of its event, which is issued only once all the event's
-predecessors have completed, and names an event of its sender. In the
-sequential order the predecessors of an event are all earlier events, so the
-event is then ready, and it is the sender's own turn, or it has completed. In
-the latter case, by the actor record, either the sender's accepted packet for
-it is an earlier own packet naming the event, which the count verdict forbids,
-or the sender owes a failure. So at every history of the one-packet game, every
-own submission was made at the owner's turn at its event, or the owner owes a
-failure at the decoded point (`Vegas.ownTurnRecord_history`). At a history
-decoding to a point of the intended game, every own submission was therefore
-made at the owner's turn (`Vegas.onePacket_ownSubmissionsAtTurn`).
+A response of the one-packet game carries the token of its event, which is issued only when all
+earlier events are complete. So at a history that decodes to an intended point, every packet of a
+player was sent at the player's turn (`Vegas.onePacket_ownSubmissionsAtTurn`). The menu offers no
+second packet for an event (`Vegas.onePacket_recorded_not_offered`). So a player without a pending
+event has only one choice, which is silence (`Vegas.onePacket_choice_subsingleton_of_no_pending`).
 -/
 
 noncomputable section
 
 namespace Vegas
 
-open SourceProgram
-
-open GameTheory GameTheory.Protocol GameTheory.Protocol.ExecutionProtocol
+open SourceProgram GameTheory GameTheory.Protocol GameTheory.Protocol.ExecutionProtocol
   GameTheory.Math.Probability Interaction EventGraphRuntime
 
 variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
-  {setup : Setup (Player := Player) (L := L)}
+
+section OwnTurn
+
+variable {setup : Setup (Player := Player) (L := L)}
   {timeouts : EventTimeouts setup.informationGraph}
   {leaks : MessageNetwork.ObservationRule Player (WitnessedPacket setup.informationGraph)}
 
@@ -290,33 +279,184 @@ theorem onePacket_ownSubmissionsAtTurn {horizon : Nat}
   · exact (ProtocolState.Intended.not_owesFailure who setup.program point intendedPoint
       (owed point decoded)).elim
 
+end OwnTurn
 
-/-- **One-packet boundaries are reached boundaries.** A history of the
-one-packet game ending between rounds at an execution whose configuration is a
-prefix of `rank`, with every event from `rank` on untouched and a decoding to a
-point of the intended game, ends at a reached boundary: its own submissions
-were made at the owners' turns (`Vegas.onePacket_ownSubmissionsAtTurn`). -/
-theorem reachedBoundary_of_onePacket (bounds : MessageBounds setup.informationGraph)
-    {horizon : Nat} {scheduler : (application setup timeouts leaks).Scheduler} {rank : Nat}
-    {anchor : (application setup timeouts leaks).Execution}
-    (start : ((bounds.onePacketMenu timeouts leaks).protocol (initialDistribution setup) horizon
-      scheduler).History)
-    (state : start.state = some ⟨horizon - anchor.environmentRecall.length, none, anchor⟩)
-    (bounded : anchor.environmentRecall.length ≤ horizon)
-    (ordered : anchor.application.config.cut.IsPrefix rank)
-    (untouched : ∀ event : setup.informationGraph.EventId, rank ≤ event.val →
-      Untouched setup leaks event anchor)
+section Silence
+
+variable {setup : Setup (Player := Player) (L := L)}
+  {timeouts : EventTimeouts setup.informationGraph}
+  {leaks : MessageNetwork.ObservationRule Player (WitnessedPacket setup.informationGraph)}
+  [Fintype Player] {bounds : MessageBounds setup.informationGraph}
+  {initial : PMF (application setup timeouts leaks).State} {horizon : Nat}
+  {scheduler : (application setup timeouts leaks).Scheduler}
+
+/-- **No second packet.** Along every history of the one-packet game, the menu
+offers no packet naming an event the player's recall has submitted for. -/
+theorem onePacket_recorded_not_offered {control : (application setup timeouts leaks).Control}
+    (trace : ((bounds.onePacketMenu timeouts leaks).protocol (initialDistribution setup) horizon
+      scheduler).Trace (some control))
+    (who : Player) (event : setup.informationGraph.EventId)
+    (recorded : (eventRecorded timeouts) leaks (control.execution.logs who) event = true)
+    (response : (application setup timeouts leaks).Action)
+    (named : (submittedEvent? timeouts) leaks response = some event) :
+    response ∉ bounds.onePacketActions timeouts leaks who (control.execution.logs who)
+      (control.execution.observe (application setup timeouts leaks) who) := by
+  intro member
+  have rawTrace : ((application setup timeouts leaks).protocol (initialDistribution setup) horizon
+    scheduler).Trace
+      (some control) :=
+    (bounds.onePacketMenu timeouts leaks).toRawTrace (initialDistribution setup) horizon scheduler
+      trace
+  unfold EventGraphRuntime.submittedEvent? at named
+  cases sends : response.transmission with
+  | none =>
+      rw [sends] at named
+      cases named
+  | some material =>
+      rw [sends] at named
+      dsimp only at named
+      obtain ⟨entry, entryMember, submitted⟩ := List.any_eq_true.mp recorded
+      have submittedEq := of_decide_eq_true submitted
+      unfold EventGraphRuntime.submittedEvent? at submittedEq
+      cases transmits : entry.action.transmission with
+      | none =>
+          rw [transmits] at submittedEq
+          cases submittedEq
+      | some earlier =>
+          rw [transmits] at submittedEq
+          dsimp only at submittedEq
+          obtain ⟨message, emits, call⟩ := (transmissionsEmitted_serviceInvariant (timeouts :=
+            timeouts) scheduler).history
+            (initialDistribution setup) horizon (fun _ _ _ _ member =>
+              (List.not_mem_nil member).elim)
+            rawTrace who entry entryMember earlier transmits
+          have output : message ∈ (application setup timeouts leaks).outputs
+              (control.execution.logs who) :=
+            List.mem_filterMap.mpr ⟨entry, entryMember, emits⟩
+          obtain ⟨_, permitted⟩ := (bounds.mem_onePacketActions timeouts leaks who _ _
+            response).mp member
+          have verdict : CountPermits ((application setup timeouts leaks).outputs
+              (control.execution.logs who))
+              ((localEnvelope timeouts) leaks who (control.execution.logs who)
+                (control.execution.observe (application setup timeouts leaks) who) material) := by
+            rcases permitted with silent | ⟨other, otherSends, counted⟩
+            · rw [sends] at silent
+              cases silent
+            · rw [sends] at otherSends
+              cases Option.some.inj otherSends
+              exact (countPermits_eq_true_iff _ _).mp counted
+          have recalled := (countRecall_history timeouts) leaks rawTrace
+          have callEq : ((localEnvelope timeouts) leaks who (control.execution.logs who)
+              (control.execution.observe (application setup timeouts leaks) who)
+                material).payload.call =
+              material.call.packet := rfl
+          have first := verdict.2.2 message
+          rw [(localEnvelope_eq_of_recall timeouts) leaks control.execution recalled.1
+            recalled.2.1 who material] at first
+          apply first (earlierOwnPacket_of_output rawTrace who _ message output)
+          rw [call, submittedEq]
+          rw [(localEnvelope_eq_of_recall timeouts) leaks control.execution recalled.1
+            recalled.2.1 who material] at callEq
+          rw [callEq, named]
+
+end Silence
+
+section Choices
+
+variable [Fintype Player] {setup : Setup (Player := Player) (L := L)}
+  {timeouts : EventTimeouts setup.informationGraph}
+  {leaks : MessageNetwork.ObservationRule Player (WitnessedPacket setup.informationGraph)}
+  {bounds : MessageBounds setup.informationGraph}
+
+local notation "Clear" => ReactiveApplication.stateInvariant
+  (app := application setup timeouts leaks)
+    (fun native : EventGraphRuntime.State setup.informationGraph =>
+      EventGraph.Config.defaulted (EventGraphRuntime.State.config native) = ∅)
+
+/-- At a decoded intended point with no pending event, the one-packet menu
+forces silence. This holds for every legal policy at the input. -/
+theorem onePacket_response_eq_silence_of_no_pending
+    {horizon : Nat} {scheduler : (application setup timeouts leaks).Scheduler}
+    {remaining : Nat} {owner : Player} {execution : (application setup timeouts leaks).Execution}
+    (trace : (onePacketProtocol setup timeouts leaks bounds horizon scheduler).Trace
+      (some ⟨remaining, some owner, execution⟩))
     (point : ProtocolState setup.program)
-    (decoded : sourceServicePrefix? setup rank anchor.application.config = some point)
-    (intendedPoint : ProtocolState.Intended setup.program point) :
-    ReachedBoundary setup timeouts leaks horizon scheduler rank anchor := by
-  have trace : ((bounds.onePacketMenu timeouts leaks).protocol (initialDistribution setup) horizon
-      scheduler).Trace (some ⟨horizon - anchor.environmentRecall.length, none, anchor⟩) :=
-    state ▸ start.trace
-  exact ⟨⟨(bounds.onePacketMenu timeouts leaks).toRawTrace (initialDistribution setup) horizon
-      scheduler trace⟩, bounded, ordered, untouched,
-    onePacket_ownSubmissionsAtTurn (timeouts := timeouts) bounds trace ordered point decoded
-      intendedPoint⟩
+    (decoded : decodedPoint setup execution.application.config = some point)
+    (intended : ProtocolState.Intended setup.program point)
+    (noPending : pendingEvent setup timeouts leaks owner (some (execution.logs owner,
+      execution.observe (application setup timeouts leaks) owner)) = none)
+    (response : (application setup timeouts leaks).Action)
+    (offered : response ∈ bounds.onePacketActions timeouts leaks owner
+      (execution.logs owner) (execution.observe (application setup timeouts leaks) owner)) :
+    response = ⟨none⟩ := by
+  have rawTrace := (bounds.onePacketMenu timeouts leaks).toRawTrace (initialDistribution setup)
+    horizon scheduler trace
+  obtain ⟨rank, ⟨residual⟩⟩ := protocol_sourceResidual (timeouts := timeouts) (failureProfile
+    setup.program)
+    (bounds.onePacketMenu timeouts leaks) horizon scheduler trace _ rfl
+  have samePoint := Option.some.inj ((decodedPoint_eq residual).symm.trans decoded)
+  subst point
+  have records : ∀ event, execution.application.publicView.ownTurn? owner = some event →
+      (eventRecorded timeouts) leaks (execution.logs owner) event = true := by
+    intro event turn
+    cases actual : (eventRecorded timeouts) leaks (execution.logs owner) event with
+    | true => rfl
+    | false =>
+        have pending : pendingEvent setup timeouts leaks owner (some (execution.logs owner,
+            execution.observe (application setup timeouts leaks) owner)) = some event :=
+          pendingEvent_of_spec (timeouts := timeouts) turn actual
+        rw [noPending] at pending
+        cases pending
+  have silent : response.transmission = none := by
+    rcases ((bounds.mem_onePacketActions timeouts leaks owner _ _ response).mp
+      offered).2 with
+      silent | ⟨material, transmits, permitted⟩
+    · exact silent
+    · exfalso
+      have valid := ((countPermits_eq_true_iff _ _).mp permitted).1
+      obtain ⟨event, named, _⟩ := (WitnessedPacket.tokenValid_iff _).mp valid
+      have submitted : (submittedEvent? timeouts) leaks response = some event := by
+        unfold EventGraphRuntime.submittedEvent?
+        rw [transmits]
+        exact named
+      have atTurn := onePacket_submission_atTurn (timeouts := timeouts) bounds (failureProfile
+        setup.program) rawTrace
+        residual response offered event submitted
+      rcases atTurn with turn | owed
+      · exact onePacket_recorded_not_offered (timeouts := timeouts) trace owner event (records event
+          turn) response
+          submitted offered
+      · exact ProtocolState.Intended.not_owesFailure owner setup.program _ intended
+          (owed _ residual.decode)
+  cases response
+  cases silent
+  rfl
 
+/-- Every legal response law is identical at an idle input of an intended point. -/
+theorem onePacket_choice_subsingleton_of_no_pending
+    {horizon : Nat} {scheduler : (application setup timeouts leaks).Scheduler}
+    {remaining : Nat} {owner : Player} {execution : (application setup timeouts leaks).Execution}
+    (trace : (onePacketProtocol setup timeouts leaks bounds horizon scheduler).Trace
+      (some ⟨remaining, some owner, execution⟩))
+    (point : ProtocolState setup.program)
+    (decoded : decodedPoint setup execution.application.config = some point)
+    (intended : ProtocolState.Intended setup.program point)
+    (noPending : pendingEvent setup timeouts leaks owner (some (execution.logs owner,
+      execution.observe (application setup timeouts leaks) owner)) = none) :
+    Subsingleton ((onePacketModel setup timeouts leaks bounds (initialDistribution setup) horizon
+      scheduler).Choice owner (some (execution.logs owner,
+        execution.observe (application setup timeouts leaks) owner))) := by
+  constructor
+  intro first second
+  apply Subtype.ext
+  obtain ⟨left, leftOffered, leftValue⟩ := first.2
+  obtain ⟨right, rightOffered, rightValue⟩ := second.2
+  rw [leftValue, rightValue,
+    onePacket_response_eq_silence_of_no_pending trace point decoded intended noPending left
+      leftOffered,
+    onePacket_response_eq_silence_of_no_pending trace point decoded intended noPending right
+      rightOffered]
+
+end Choices
 
 end Vegas

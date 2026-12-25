@@ -42,8 +42,6 @@ theorem serviceTurn_of_turn {owner : Player} {event : graph.EventId}
   · rename_i idle
     exact (idle selected).elim
 
-
-
 /-- Another player's response that transmits the same packet as its
 counterpart, or is silent with it, keeps equal deviator traffic. -/
 theorem bindingTraffic_respond_other {who actor : Player} (different : who ≠ actor)
@@ -103,7 +101,6 @@ theorem bindingTraffic_respond_other {who actor : Player} (different : who ≠ a
       (right.respond app actor rightResponse).logs who
     rw [(app).respond_recall_other left actor who different,
       (app).respond_recall_other right actor who different, recalled]
-
 
 section Round
 

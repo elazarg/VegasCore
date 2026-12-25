@@ -157,7 +157,6 @@ theorem publicPayoffs_eq (penalty : Int) (outcome : PublicOutcome (program penal
   rw [eval_cashExpr, eval_cashExpr]
   rfl
 
-
 def result (penalty : Int) (alice bob : PublicationResult Bid) :
     PublicOutcome (program penalty) :=
   ⟨Env.cons bob (Env.cons alice (Env.empty simpleExpr.Val)),
@@ -218,7 +217,6 @@ theorem compiled_nash_iff (penalty : Int) (values : Player → ℝ)
         error profile :=
   (setup penalty).eventGame_paymentSum_approximate_nash_iff (finiteBindingTypes penalty)
     scheduler (valuation penalty values) error profile
-
 
 /-- Alice reports a bounded value and discloses it. -/
 def alicePolicy (penalty : Int) (report : Bid) :

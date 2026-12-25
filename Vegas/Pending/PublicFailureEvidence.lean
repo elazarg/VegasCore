@@ -102,7 +102,6 @@ theorem completionStep_environmentStep (state next : State graph)
       · exact Or.inr ⟨event, ready, action, stepped, activatedEq,
           fun field changed => (unchanged field changed).elim⟩
 
-
 /-- Every native completion step preserves all previously completed events. -/
 theorem CompletionStep.completed_mono {before after : State graph}
     (step : CompletionStep before after) :
@@ -141,7 +140,6 @@ def publicationFailed (state : State graph) (event : graph.EventId) : Bool :=
           | .failure => true
           | .success _ => false
   | .bind .. | .sample .. => false
-
 
 /-- Public failure means a completed binding lacking an accepted handle or a
 failed public resolution. Hidden binding values are irrelevant. -/

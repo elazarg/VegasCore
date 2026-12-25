@@ -379,7 +379,6 @@ theorem reactiveHandle_opening_decision
   simp only [State.complete, Config.complete_history, decision]
   exact List.mem_append_right _ (List.mem_singleton_self _)
 
-
 private theorem environment_primary_or_stutter (timeouts : EventTimeouts graph)
     (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
     (before after : ((reactiveApplication timeouts) leaks).Execution)
@@ -603,40 +602,6 @@ theorem runUntil_fixed_primary_drain
   have sameAction := Option.some.inj decisionEq
   rw [sameAction] at primary
   exact ⟨native, primary, drained⟩
-
-/-- A quiescent native protocol transition retains its graph configuration or
-performs one supported primary completion followed by automatic service. -/
-theorem reactive_protocol_primary_or_stutter (timeouts : EventTimeouts graph)
-    (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
-    (initial : PMF (State graph)) (horizon : Nat)
-    (scheduler : ((reactiveApplication timeouts) leaks).Scheduler)
-    (before after : ((reactiveApplication timeouts) leaks).Control)
-    (joint : Player → Option ((reactiveApplication timeouts) leaks).Action)
-    (quiescent : ∀ event, ¬ before.execution.application.AutomaticReady event)
-    (supported : some after ∈ (((reactiveApplication timeouts) leaks).transition
-      initial horizon scheduler (some before) joint).support) :
-    after.execution.application.config = before.execution.application.config ∨
-      ∃ (event : graph.EventId) (ready : before.execution.application.config.cut.Ready event)
-        (action : graph.Action event) (native : State graph),
-        native.config ∈ (before.execution.application.config.step event ready action).support ∧
-          after.execution.application.config = native.drain.config := by
-  rcases before with ⟨remaining, actor, execution⟩
-  cases actor with
-  | some who =>
-      cases Option.some.inj ((PMF.mem_support_pure_iff _ _).mp supported)
-      exact Or.inl ((reactive_respond_application timeouts) leaks execution who _).1
-  | none =>
-      cases remaining with
-      | zero =>
-          cases Option.some.inj ((PMF.mem_support_pure_iff _ _).mp supported)
-          exact Or.inl rfl
-      | succ remaining =>
-          obtain ⟨command, _selected, moved⟩ :=
-            Set.mem_iUnion₂.mp (PMF.support_bind .. ▸ supported)
-          obtain ⟨next, reached, same⟩ := PMF.support_map .. ▸ moved
-          cases Option.some.inj same
-          exact environment_primary_or_stutter timeouts leaks execution next command
-            quiescent reached
 
 private theorem handle_binding_defaulted
     {graph : Vegas.EventGraph Player L} (timeouts : EventTimeouts graph)
@@ -966,7 +931,6 @@ theorem reactive_runUntil_dependent_pending_of_clear
           rw [cuts, EventOrder.Cut.mem_complete]
           exact not_or.mpr ⟨different, future pending⟩
       · exact ih middle final stopped rest clear
-
 
 /-- Protected foreign bindings leave only the focal owner exposed to default in a round. -/
 theorem reactive_round_bindings_clear_or_focal_default

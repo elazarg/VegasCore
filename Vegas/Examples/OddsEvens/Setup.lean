@@ -2,12 +2,9 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import Vegas.Expr.Simple
-public import Vegas.Game.RevealService
-public import Vegas.Game.OnePacket.Beliefs.SwapFiberSum
-public import Vegas.Game.ProgramPayoffs
-public import Vegas.Game.IntendedHistory
+public import Vegas.Examples.TwoGuests.Program
 public import Vegas.Game.OnePacket.History.Retention
+public import Vegas.Game.OnePacket.Raw.InputValues
 
 @[expose] public section
 

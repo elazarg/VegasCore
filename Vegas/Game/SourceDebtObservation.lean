@@ -2,8 +2,8 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import Vegas.Game.OnePacket.Choice.IntendedProjection
-public import Vegas.Source.DebtObservation
+public import Vegas.Game.OnePacket.Replay.Points
+public import Vegas.Source.AuthenticOpening
 
 @[expose] public section
 
@@ -86,32 +86,6 @@ theorem decodedPoint_staticAt {config : setup.informationGraph.Config}
 
 variable {leaks : MessageNetwork.ObservationRule Player (WitnessedPacket setup.informationGraph)}
 
-/-- **Owing a failure is a function of the projected view.** Two native
-executions whose decoded points `who` sees through the same projected view agree
-on whether `who` owes a failure there. -/
-theorem owesFailure_iff_of_projectView_eq (who : Player)
-    {first second : (application setup timeouts leaks).Execution}
-    {firstPast secondPast : List (application setup timeouts leaks).PlayerEntry}
-    {firstPoint secondPoint : ProtocolState setup.program}
-    (firstDecoded : decodedPoint setup first.application.config = some firstPoint)
-    (secondDecoded : decodedPoint setup second.application.config = some secondPoint)
-    (same : projectView setup timeouts leaks who
-        (some (firstPast, first.observe (application setup timeouts leaks) who)) =
-      projectView setup timeouts leaks who
-        (some (secondPast, second.observe (application setup timeouts leaks) who))) :
-    ProtocolState.OwesFailure who setup.program firstPoint ↔
-      ProtocolState.OwesFailure who setup.program secondPoint := by
-  obtain ⟨firstRank, firstOrdered, firstRead⟩ := decodedPoint_isPrefix firstDecoded
-  obtain ⟨secondRank, secondOrdered, secondRead⟩ := decodedPoint_isPrefix secondDecoded
-  rw [projectView_observe setup timeouts leaks who first firstRank firstOrdered firstPoint firstRead
-      firstPast,
-    projectView_observe setup timeouts leaks who second secondRank secondOrdered secondPoint
-      secondRead secondPast]
-    at same
-  exact ProtocolState.owesFailure_iff_of_observe_eq who setup.program []
-    (Revelations.initial setup.context) firstPoint secondPoint (decodedPoint_staticAt firstDecoded)
-    (decodedPoint_staticAt secondDecoded) (Option.some.inj same)
-
 variable {menu : (application setup timeouts leaks).ResponseMenu}
   {initial : PMF (application setup timeouts leaks).State} {horizon : Nat}
   {scheduler : (application setup timeouts leaks).Scheduler}
@@ -138,29 +112,5 @@ theorem control_of_infoOf {who : Player}
       · simp only [ReactiveApplication.observe, active, ↓reduceIte] at seen
         exact ⟨control, rfl, (Prod.mk.inj (Option.some.inj seen)).2⟩
       · simp [ReactiveApplication.observe, active] at seen
-
-/-- **All histories of a decision input agree on owing.** Any two histories of
-an arbitrary native response menu at the same decision input of `who` agree on whether `who`
-owes a failure at their decoded points. -/
-theorem owesFailure_iff_of_infoOf {who : Player}
-    {past : List (application setup timeouts leaks).PlayerEntry}
-    {view : (application setup timeouts leaks).PlayerView}
-    (first second : (menu.information initial horizon scheduler).InformationHistory
-      who (some (past, view)))
-    {firstPoint secondPoint : ProtocolState setup.program}
-    (firstDecoded : nativeDecodedState setup timeouts leaks first.1.state = some firstPoint)
-    (secondDecoded : nativeDecodedState setup timeouts leaks second.1.state = some secondPoint) :
-    ProtocolState.OwesFailure who setup.program firstPoint ↔
-      ProtocolState.OwesFailure who setup.program secondPoint := by
-  obtain ⟨firstControl, firstState, firstView⟩ := control_of_infoOf (timeouts := timeouts) first.1
-    first.2
-  obtain ⟨secondControl, secondState, secondView⟩ := control_of_infoOf (timeouts := timeouts)
-    second.1 second.2
-  rw [firstState] at firstDecoded
-  rw [secondState] at secondDecoded
-  refine owesFailure_iff_of_projectView_eq (timeouts := timeouts) (firstPast := past) (secondPast :=
-    past) who
-    firstDecoded secondDecoded ?_
-  rw [firstView, secondView]
 
 end Vegas

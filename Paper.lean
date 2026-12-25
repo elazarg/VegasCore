@@ -7,7 +7,7 @@ public import Vegas.Source.Safety
 public import Vegas.Game.IntendedNash
 public import Vegas.Game.IntendedEquilibriumExistence
 public import Vegas.Game.IntendedLedgerNash
-public import Vegas.Game.OnePacket.Beliefs.SplicePoint
+public import Vegas.Game.SplicePoint
 public import Vegas.Game.PrefixClientNash
 public import Vegas.Game.SourcePrefixCorrespondence
 public import Vegas.Game.IntendedSourceProfile
@@ -1581,7 +1581,7 @@ theorem Vegas.Paper.intended_onePacket_preservation
     (below : ∀ (h : setup.intendedProtocol.History) terminal,
       setup.protocolReadout h.state = some terminal →
         ∀ who, excludedPayoff who ≤ utility (setup.parameterOutcome parameter terminal) who)
-    (values : bounds.CoversOutputValues) (inputs : bounds.CoversInputValues)
+    (values : bounds.CoversOutputValues)
     (slots : ∀ who, bindingEventCount setup.informationGraph who < bounds.candidateCount)
     (intended : setup.intendedModel.BehavioralAssessment)
     (equilibrium : setup.IntendedSequentialEquilibrium parameter utility intended) :
@@ -1601,7 +1601,7 @@ theorem Vegas.Paper.intended_onePacket_preservation
   obtain ⟨native, fidelity, rational, clean, law⟩ :=
     intended_onePacket_sequentialEquilibrium_preserved parameter utility excludedPayoff
       wellFormed contract.opportunity contract.inclusion contract.completes timely below
-      intended equilibrium values inputs slots
+      intended equilibrium values slots
   exact ⟨native, fidelity, (native.isSequentialEquilibrium_iff_truncated_of_bounded _ _
     ((permittedMenu).bounded Initial horizon scheduler).wellFoundedHistories
     ((permittedMenu).bounded Initial horizon scheduler) _).2 rational, clean, law⟩
@@ -1734,8 +1734,8 @@ theorem Vegas.Paper.firstTurn_history_laws (turns : Nat) :
 #guard_msgs (whitespace := lax) in
 #print axioms Vegas.Paper.firstTurn_history_laws
 
-/-- At matching raw sites, replay of the actual ledger belief has the supplied
-source posterior, even at a later activation or a zero-probability site. -/
+/-- At matching raw sites with a pending event, replay of the actual ledger belief has the
+supplied source posterior, even at a later activation or a zero-probability site. -/
 theorem Vegas.Paper.raw_belief_replay {who : Player}
     (source : setup.intendedModel.InformationSite who)
     (site : (onePacketModel setup timeouts leaks bounds Initial horizon
@@ -1747,13 +1747,12 @@ theorem Vegas.Paper.raw_belief_replay {who : Player}
     (projected : source.1 = projectView setup timeouts leaks who site.1)
     (forced : forcedAgent (timeouts := timeouts) (bounds.onePacketMenu timeouts leaks)
       Initial horizon scheduler who site.1)
-    {past : List (app).PlayerEntry} {view : (app).PlayerView}
-    (shown : site.1 = some (past, view)) {event : setup.informationGraph.EventId}
-    (ownTurn : view.application.publicView.ownTurn? who = some event) :
+    {event : setup.informationGraph.EventId}
+    (pending : pendingEvent setup timeouts leaks who site.1 = some event) :
     (compiled.assessment.belief who rawSite).map (fun history =>
       rawIntendedHistory? setup timeouts leaks bounds horizon scheduler history.1) =
     (intended.belief who source).map (fun history => some history.1) :=
-  compiled.raw_belief_replay source site rawSite same projected forced shown ownTurn
+  compiled.raw_belief_replay source site rawSite same projected forced pending
 
 /-- info: 'Vegas.Paper.raw_belief_replay' depends on axioms:
 [propext, Classical.choice, Quot.sound] -/

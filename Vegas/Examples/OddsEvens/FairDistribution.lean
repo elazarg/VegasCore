@@ -2,9 +2,10 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import Vegas.Examples.OddsEvens.FairValue
-public import Vegas.Game.OnePacket.Beliefs.DistributionApproximation
 public import GameTheory.Math.Probability.FiniteUniform
+public import Vegas.Examples.OddsEvens.FairValue
+public import Vegas.Game.OnePacket.Choice.HonestResponse
+public import Vegas.Game.OnePacket.ExclusionPayoff
 
 @[expose] public section
 

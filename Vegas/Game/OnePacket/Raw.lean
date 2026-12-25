@@ -4,5 +4,7 @@ module
 
 public import Vegas.Game.OnePacket.Raw.AssessmentExtension
 public import Vegas.Game.OnePacket.Raw.ContinuationPayoff
+public import Vegas.Game.OnePacket.Raw.Extension
+public import Vegas.Game.OnePacket.Raw.InputValues
 public import Vegas.Game.OnePacket.Raw.RawCoverage
 public import Vegas.Game.OnePacket.Raw.RawDistribution

@@ -100,7 +100,6 @@ theorem firstTurn_inclusionFits {event : graph.EventId}
   rw [activated]
   omega
 
-
 private theorem waiting_no_pending
     {horizon : Nat} {scheduler : (app).Scheduler}
     (control : (app).Control)

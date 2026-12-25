@@ -2,49 +2,35 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import Vegas.Game.RevealService
-public import Vegas.Pending.ReactiveAssociationEvidence
+public import Vegas.Game.SourceServiceFacts
 public import Vegas.Pending.ReactiveGuardedResponse
 public import Vegas.Pending.ReactiveOnePacketMenu
 public import Vegas.Pending.ReactiveOpeningWindow
-public import Vegas.Pending.ReactiveSignedCommitments
 
 @[expose] public section
 
-/-! # Canonical decisions are permitted first packets
+/-! # Canonical decisions are permitted
 
-At every history of the service runtime, under arbitrary responses and
-scheduler choices, a canonical decision at the owner's turn for an event its
-recall has not submitted for transmits a packet the count verdict permits
-against the owner's earlier packets
-(`Vegas.canonicalServiceDecision_countPermits`):
-
-* its readiness token is the event's, which is ready;
-* a commitment names a binding event of its sender, carries no evidence, and
-  uses a prepared slot that is fresh, which no own commitment has named, since
-  an own commitment fixes its handle;
-* an opening carries its exact certificate, and opens the handle accepted for
-  the binding: the fixed handle of an initial binding input, or a handle an own
-  earlier commitment named for the binding event;
-* no own earlier packet names the event, since the recall has not submitted for
-  it.
-
-So, at a one-packet history of the supplied runtime, every canonical decision
-the canonical menu retains at a pending event lies in the one-packet menu
-(`Vegas.canonical_mem_onePacket_of_pending`).
+The count rule accepts one well-formed packet of a player per event. At its turn, for an event it
+has not submitted for, the canonical decision of a player transmits a packet that the rule permits
+(`Vegas.canonicalServiceDecision_countPermits`): it carries the token of the event, a commitment
+names a fresh slot, and an opening opens the accepted handle with its certificate. Some slot is
+always fresh (`Vegas.onePacket_canonicalFreshSlot_exists`). Conversely, a player of the one-packet
+game never sends two packets for one event (`Vegas.onePacket_not_emitsOtherFor`).
 -/
 
 noncomputable section
 
 namespace Vegas
 
-open SourceProgram
+open SourceProgram GameTheory.Math.Probability Interaction GameTheory GameTheory.Protocol
+  GameTheory.Protocol.ExecutionProtocol EventGraphRuntime
 
-open GameTheory.Math.Probability Interaction EventGraphRuntime
+variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
 
-variable {Player : Type} [DecidableEq Player]
-  {L : IExpr} [IExpr.ResultTypes L]
-  (setup : Setup (Player := Player) (L := L))
+section Permits
+
+variable (setup : Setup (Player := Player) (L := L))
   (timeouts : EventTimeouts setup.informationGraph) {deps : setup.dataflowGraph.Dependencies}
   {duration : (serviceGraph setup deps).EventId → Nat}
   (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket (serviceGraph setup deps)))
@@ -336,6 +322,15 @@ theorem canonicalServiceDecision_countPermits {horizon : Nat}
       · rw [packet] at submits
         cases submits
 
+end Permits
+
+section
+
+variable {setup : Setup (Player := Player) (L := L)}
+  {timeouts : EventTimeouts setup.informationGraph} {deps : setup.dataflowGraph.Dependencies}
+  {duration : (serviceGraph setup deps).EventId → Nat}
+  {leaks : MessageNetwork.ObservationRule Player (WitnessedPacket (serviceGraph setup deps))}
+
 section OnePacket
 
 variable [Fintype Player] {setup : Setup (Player := Player) (L := L)}
@@ -343,36 +338,100 @@ variable [Fintype Player] {setup : Setup (Player := Player) (L := L)}
   {leaks : MessageNetwork.ObservationRule Player (WitnessedPacket setup.informationGraph)}
   (bounds : MessageBounds setup.informationGraph)
 
-/-- **Retained canonical decisions are one-packet responses.** At a history of
-the one-packet game of the supplied runtime, under any scheduler, a canonical
-decision of `who` at its turn `event`, for which its recall has not submitted,
-lies in the one-packet menu whenever the canonical menu retains it. -/
-theorem canonical_mem_onePacket_of_pending {horizon : Nat}
+/-- **One packet per event.** At a history of the one-packet game of the
+supplied runtime, under any scheduler, no entry of a player's recall emits a
+packet for an event other than a given own packet for that event. -/
+theorem onePacket_not_emitsOtherFor {horizon : Nat}
     {scheduler : (application setup timeouts leaks).Scheduler} {control : (application setup
       timeouts leaks).Control}
     (trace : ((bounds.onePacketMenu timeouts leaks).protocol (initialDistribution setup) horizon
       scheduler).Trace (some control))
     (who : Player) (event : setup.informationGraph.EventId)
-    (turn : control.execution.application.publicView.ownTurn? who = some event)
-    (unsent : (eventRecorded timeouts) leaks (control.execution.logs who) event = false)
-    (action : setup.informationGraph.Action event)
-    (retained : (canonicalServiceDecision timeouts) leaks who (control.execution.logs who)
-        (control.execution.observe (application setup timeouts leaks) who) event action ∈
-      bounds.canonicalActions timeouts leaks who (control.execution.logs who)
-        (control.execution.observe (application setup timeouts leaks) who)) :
-    (canonicalServiceDecision timeouts) leaks who (control.execution.logs who)
-        (control.execution.observe (application setup timeouts leaks) who) event action ∈
-      bounds.onePacketActions timeouts leaks who (control.execution.logs who)
-        (control.execution.observe (application setup timeouts leaks) who) := by
+    (message : Message Player (WitnessedPacket setup.informationGraph))
+    (member : message ∈ (application setup timeouts leaks).outputs (control.execution.logs who))
+    (named : message.payload.call.event? setup.informationGraph = some event)
+    (entry : (application setup timeouts leaks).PlayerEntry) (_ : entry ∈ control.execution.logs
+      who) :
+    ¬ EmitsOtherFor timeouts leaks entry event message.id := by
+  rintro ⟨other, emitted, sender, otherNamed, different⟩
   have rawTrace : ((application setup timeouts leaks).protocol (initialDistribution setup) horizon
     scheduler).Trace
       (some control) :=
     (bounds.onePacketMenu timeouts leaks).toRawTrace (initialDistribution setup) horizon scheduler
       trace
-  exact bounds.canonical_mem_onePacket timeouts leaks who _ _ _ retained fun material submits
-    =>
-    canonicalServiceDecision_countPermits rawTrace who event turn unsent action material submits
+  have clean := (bounds.onePacketMenu_countClean timeouts leaks scheduler).history
+    (initialDistribution setup) horizon (fun state _ => (countClean_initial timeouts) leaks state)
+    trace
+  have recalled := clean.1
+  have signed := signedCommitments_history timeouts leaks (initialDistribution setup)
+    (serviceInitialDistribution_initialized setup) horizon scheduler rawTrace
+  -- Both packets are inputs of the network, signed by `who`.
+  have messageSender : message.sender = who := by
+    obtain ⟨recorded, recordedMember, recordedEmitted⟩ := List.mem_filterMap.mp member
+    exact (signed.emissions who recorded recordedMember message recordedEmitted).1
+  have otherMember : other ∈ (application setup timeouts leaks).outputs (control.execution.logs
+    who) :=
+    List.mem_filterMap.mpr ⟨entry, by assumption, emitted⟩
+  have inputOf (packet : Message Player (WitnessedPacket setup.informationGraph))
+      (output : packet ∈ (application setup timeouts leaks).outputs (control.execution.logs who)) :
+      packet ∈ control.execution.network.inputs := by
+    rw [← recalled.1 who] at output
+    exact (List.mem_filter.mp output).1
+  have otherSender : other.sender = who := sender.trans messageSender
+  have serials : other.id.2 ≠ message.id.2 := by
+    intro same
+    apply different
+    exact Prod.ext (otherSender.trans messageSender.symm) same
+  -- The later of the two packets is not first for the event.
+  have firstFor (packet earlierPacket : Message Player (WitnessedPacket setup.informationGraph))
+      (packetInput : packet ∈ control.execution.network.inputs)
+      (earlierInput : earlierPacket ∈ control.execution.network.inputs)
+      (sameSender : earlierPacket.sender = packet.sender)
+      (lower : earlierPacket.id.2 < packet.id.2) :
+      earlierPacket.payload.call.event? setup.informationGraph ≠
+        packet.payload.call.event? setup.informationGraph := by
+    have permitted := (countPermits_eq_true_iff _ _).mp (clean.2 packet packetInput)
+    exact permitted.2.2 earlierPacket ⟨earlierInput, sameSender, lower⟩
+  rcases Nat.lt_or_gt_of_ne serials with lower | higher
+  · exact firstFor message other (inputOf message member) (inputOf other otherMember)
+      (otherSender.trans messageSender.symm) lower (otherNamed.trans named.symm)
+  · exact firstFor other message (inputOf other otherMember) (inputOf message member)
+      (messageSender.trans otherSender.symm) higher (named.trans otherNamed.symm)
 
 end OnePacket
+
+end
+
+section FreshSlot
+
+variable {setup : Setup (Player := Player) (L := L)}
+  {timeouts : EventTimeouts setup.informationGraph}
+  {leaks : MessageNetwork.ObservationRule Player (WitnessedPacket setup.informationGraph)}
+  [Fintype Player] {bounds : MessageBounds setup.informationGraph} {horizon : Nat}
+  {scheduler : (application setup timeouts leaks).Scheduler}
+
+/-- **The canonical slot exists.** Along every history of the one-packet game,
+every player has a canonical slot. -/
+theorem onePacket_canonicalFreshSlot_exists {control : (application setup timeouts leaks).Control}
+    (trace : ((bounds.onePacketMenu timeouts leaks).protocol (initialDistribution setup) horizon
+      scheduler).Trace (some control))
+    (who : Player) :
+    ∃ serial, canonicalFreshSlot who
+      (control.execution.observe (application setup timeouts leaks) who).application = some serial
+        := by
+  have rawTrace := (bounds.onePacketMenu timeouts leaks).toRawTrace
+    (initialDistribution setup) horizon
+    scheduler trace
+  rw [initialDistribution, serviceInitialDistribution_eq_inputs
+    (deps := setup.informationDependencies) setup]
+    at rawTrace
+  have recalled := (candidateRecall_history timeouts) leaks
+    (setup.initialDistribution.map setup.eventInputs)
+    horizon scheduler rawTrace
+  obtain ⟨serial, _bound, fresh⟩ := (reactiveFreshSlot_le_recall timeouts) leaks
+    control.execution who recalled
+  exact canonicalFreshSlot_isSome who _ serial fresh
+
+end FreshSlot
 
 end Vegas

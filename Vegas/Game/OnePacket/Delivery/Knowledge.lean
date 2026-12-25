@@ -5,8 +5,7 @@ module
 public import Vegas.Game.OnePacket.Delivery.Automatic
 public import Vegas.Game.OnePacket.Delivery.Lost
 public import Vegas.Game.OnePacket.Delivery.Passing
-public import Vegas.Game.OnePacket.Incentives.OwnerInfoSite
-public import Vegas.Source.FailedBindingDeviation
+public import Vegas.Game.OnePacket.History.OwnerInfo
 
 @[expose] public section
 
@@ -144,8 +143,9 @@ theorem agree {control' : (application setup timeouts leaks).Control}
       ProtocolState.observe who setup.program point)
     (outputs : (application setup timeouts leaks).outputs (control'.execution.logs who) =
       (application setup timeouts leaks).outputs (control.execution.logs who)) :
-    setup.informationGraph.playerStore who control'.execution.application.config.store =
-        setup.informationGraph.playerStore who control.execution.application.config.store ∧
+    (∀ field, setup.informationGraph.fieldVisibleTo who field →
+      control'.execution.application.config.store field =
+        control.execution.application.config.store field) ∧
       ∀ slot, control'.execution.application.candidates.lookup (who, slot) =
         control.execution.application.candidates.lookup (who, slot) := by
   classical
@@ -156,50 +156,32 @@ theorem agree {control' : (application setup timeouts leaks).Control}
     refine pointStore_eq_of_cell?_eq (visibleCellsAgree_of_observe seen _ ?_)
     rw [← layout_fieldCell]
     exact visible
-  refine ⟨funext fun field => ?_, fun slot => ?_⟩
-  · unfold EventGraph.playerStore
-    split
-    · rename_i visible
-      exact store field visible
-    · rfl
-  · have settled := ownerSettled_of_trace turn.trace (fun _ => turn.notOwed) turn.pending
-    have settled' := ownerSettled_of_trace turn'.trace (fun _ => turn'.notOwed) turn'.pending
-    rw [outputs] at settled'
-    cases slot with
-    | prepared serial =>
-        by_cases named : NamedSlot who ((application setup timeouts leaks).outputs
-            (control.execution.logs who)) serial
-        · obtain ⟨message, output, event, call⟩ := named
-          obtain ⟨payload, layoutEq, value, stored, holds⟩ := stored_of_named turn.trace
-            (fun _ => turn.notOwed) turn.pending output call
-          obtain ⟨payload', layoutEq', value', stored', holds'⟩ := stored_of_named turn'.trace
-            (fun _ => turn'.notOwed) turn'.pending (outputs ▸ output) call
-          obtain rfl : payload = payload' := by
-            cases layoutEq.symm.trans layoutEq'
-            rfl
-          unfold EventGraph.FieldRef.get? at stored stored'
-          have visible := (privateTo_of_binding (field := .inr event) layoutEq).1
-          rw [store (.inr event) visible, stored] at stored'
-          cases stored'
-          exact holds'.trans holds.symm
-        · exact ((settled'.fresh serial).mpr named).trans ((settled.fresh serial).mpr named).symm
-    | initial input =>
-        rw [settled.initial, settled'.initial]
-        have inputs : setup.informationGraph.fieldVisibleTo who (.inl input) →
-            control'.execution.application.config.inputs input =
-              control.execution.application.config.inputs input :=
-          fun visible => Option.some.inj (store (.inl input) visible)
-        have general : ∀ (kind : EventGraph.EventField Player L) (left right : kind.Value),
-            (kind.VisibleTo who → left = right) →
-              State.candidateOfValue who kind left = State.candidateOfValue who kind right := by
-          intro kind left right same
-          cases kind with
-          | publicData | publication | privateInput => rfl
-          | binding owner payload =>
-              by_cases owned : owner = who
-              · rw [same owned]
-              · simp only [State.candidateOfValue, owned, ↓reduceIte]
-        exact general _ _ _ inputs
+  refine ⟨store, fun slot => ?_⟩
+  have now := OwnerEarlier.now turn.trace who
+  have now' := OwnerEarlier.now turn'.trace who
+  rw [outputs] at now'
+  cases slot with
+  | prepared serial =>
+      by_cases named : NamedSlot who ((application setup timeouts leaks).outputs
+          (control.execution.logs who)) serial
+      · obtain ⟨message, output, event, call⟩ := named
+        obtain ⟨payload, layoutEq, value, stored, holds⟩ := stored_of_named turn.trace
+          (fun _ => turn.notOwed) turn.pending output call
+        obtain ⟨payload', layoutEq', value', stored', holds'⟩ := stored_of_named turn'.trace
+          (fun _ => turn'.notOwed) turn'.pending (outputs ▸ output) call
+        obtain rfl : payload = payload' := by
+          cases layoutEq.symm.trans layoutEq'
+          rfl
+        unfold EventGraph.FieldRef.get? at stored stored'
+        rw [store (.inr event) (privateTo_of_binding (field := .inr event) layoutEq).1,
+          stored] at stored'
+        cases stored'
+        exact holds'.trans holds.symm
+      · exact ((now'.fresh serial).mpr named).trans ((now.fresh serial).mpr named).symm
+  | initial input =>
+      rw [now.initial, now'.initial]
+      exact candidateOfValue_congr who _ _ _ fun visible =>
+        Option.some.inj (store (.inl input) visible)
 
 end AtTurn
 
@@ -217,12 +199,9 @@ theorem delivery_tells (wellFormed : setup.WellFormed) (acting : (D).Acting who 
       (application setup timeouts leaks).outputs (control.execution.logs who) :=
     (turnKey_outputs ..).symm.trans ((congrArg TurnKey.outputs key).trans (turnKey_outputs ..))
   obtain ⟨store, candidates⟩ := turn.agree turn' (Option.some.inj seen) outputs
-  have moved := ownerSwap_info_of_traces turn'.trace turn.trace (congrArg TurnKey.seen key)
-    (congrArg TurnKey.turns key) (fun _ => turn'.notOwed) (fun _ => turn.notOwed) turn'.pending
-    turn.pending
-  rw [ownerSwap_info_of_agree store (funext candidates)] at moved
   rw [turn'.info turn'.acting, turn.info turn.acting]
-  exact moved
+  exact congrArg some (ownerInfo_eq_of_traces turn'.trace turn.trace (congrArg TurnKey.seen key)
+    (congrArg TurnKey.turns key) (fun _ => turn'.notOwed) (fun _ => turn.notOwed) store candidates)
 
 /-- **After its first opportunity a delivery is late.** -/
 theorem delivery_overdue (wellFormed : setup.WellFormed) (acting : (D).Acting who h x d)

@@ -2,8 +2,9 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import Vegas.Game.OnePacket.Beliefs.CertificateField
 public import Vegas.Game.OnePacket.Delivery.Place
+public import Vegas.Game.OnePacket.History.OwnSubmissions
+public import Vegas.Game.OnePacket.History.SentPackets
 
 @[expose] public section
 
@@ -450,7 +451,7 @@ theorem advance_eq_ahead {after : (application setup timeouts leaks).Control}
     intro y moved
     have state := extendIntended?_state (extended.trans moved)
     have clear := defaulted_eq_empty_of_decodedIntended nextEq
-      (intended_of_history wellFormed y.trace next state)
+      (setup.intended_of_history wellFormed y.trace next state)
     exact ⟨drained.trans (native.drain_eq_of_empty clear), clear, next, nextEq, state⟩
   refine ⟨?_, ends⟩
   obtain ⟨completion, appended, decision⟩ := history_of_step (fun other owns =>

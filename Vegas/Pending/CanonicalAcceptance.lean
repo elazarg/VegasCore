@@ -24,7 +24,6 @@ namespace Vegas.EventGraphRuntime
 open Interaction GameTheory.Math.Probability
 variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
 
-
 variable {graph : Vegas.EventGraph Player L} {timeouts : EventTimeouts graph}
   {leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph)}
 

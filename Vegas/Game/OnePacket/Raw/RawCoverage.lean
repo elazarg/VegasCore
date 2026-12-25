@@ -7,7 +7,13 @@ public import Interaction.ReactiveMenuInvariant
 
 @[expose] public section
 
-/-! # Every retained native information site has a canonical raw representative -/
+/-! # Every one-packet decision occurs in the raw ledger
+
+A recall of the one-packet game is normal
+(`Vegas.EventGraphRuntime.MessageBounds.onePacket_history_info_normal`). So each of its decision
+sites is the canonical image of a site of the raw ledger
+(`Vegas.EventGraphRuntime.MessageBounds.exists_raw_site_of_onePacket_site`).
+-/
 
 noncomputable section
 

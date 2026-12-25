@@ -341,47 +341,6 @@ theorem canonical_decision_retained (who : Player)
   · exact (canonicalServiceDecision_firstSubmission timeouts) leaks who past view event choice
       unsent
 
-/-- Every covered typed binding value is retained at the selected canonical
-slot, including after earlier bindings completed by expiry. -/
-theorem canonical_binding_value_retained (who : Player)
-    (past : List ((reactiveApplication timeouts) leaks).PlayerEntry)
-    (view : ((reactiveApplication timeouts) leaks).PlayerView)
-    (event : graph.EventId) (payload : L.Ty)
-    (outputEq : graph.outputLayout event = .binding who payload)
-    (codeEq : cast (congrArg (EventCode graph.layout) outputEq)
-      (graph.nodes event) = .bind who payload)
-    (node : nodeView graph event = .bind who payload outputEq codeEq)
-    (turn : view.application.publicView.ownTurn? who = some event)
-    (owned : graph.actor? event = some who)
-    (ready : view.application.publicView.EventReady event)
-    (timely : view.application.publicView.WithinDeadline timeouts event)
-    (unsent : (eventRecorded timeouts) leaks past event = false)
-    (serial : Nat) (selected : canonicalFreshSlot who view.application = some serial)
-    (capacity : serial < bounds.candidateCount)
-    (value : L.Val payload) (included : (⟨payload, value⟩ : Raw L) ∈ bounds.values) :
-    (canonicalServiceDecision timeouts) leaks who past view event
-        (cast (congrArg EventField.Action outputEq.symm) (some (PublicationResult.success value))) ∈
-      bounds.canonicalActions timeouts leaks who past view := by
-  classical
-  by_cases inactive : who ∈ view.application.publicView.observation.defaulted
-  · rw [(canonicalServiceDecision_defaulted timeouts) leaks who past view event _ inactive]
-    exact bounds.silence_canonical timeouts leaks who past view
-  apply bounds.canonical_decision_retained timeouts leaks who past view event _ turn owned ready
-    timely unsent
-  · simp only [canonicalChoices, node]
-    refine Finset.mem_image.mpr ⟨some (.success value), ?_, rfl⟩
-    apply Finset.mem_union_right
-    exact Finset.mem_image.mpr ⟨value, (bounds.typedValues_mem payload value).mpr
-      ⟨⟨payload, value⟩, included, Raw.as?_mk payload value⟩, rfl⟩
-  · rw [(canonicalServiceDecision_binding timeouts) leaks who past view event payload outputEq
-      codeEq node inactive serial selected]
-    rw [← (reactiveBinding_normal_of_fresh timeouts) leaks who past view event payload
-      (.success value) serial (canonicalFreshSlot_spec who view.application serial selected)]
-    exact bounds.binding_normalized_available timeouts leaks who past view event payload _ serial
-      capacity (fun chosen same => by
-        cases PublicationResult.success.inj same
-        exact included)
-
 /-- Both resolution choices are retained whenever their actual selected packet
 fits the bounds. Withholding and unavailable opening material use silence. -/
 theorem canonical_resolution_retained (who : Player)

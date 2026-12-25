@@ -82,7 +82,6 @@ private theorem old_response_mem_before (inputs : graph.Inputs)
     ⟨valid, le_rfl, fun _ _ member => Or.inl member⟩ reached
   exact (cut.2.2 owner entry recorded).resolve_right (Nat.not_le_of_lt old)
 
-
 /-- During a processing segment no player is activated, even under arbitrary
 raw response policies. The resulting execution is the deterministic batch. -/
 theorem processing_segment_distribution (players : Player → (app).Policy)
@@ -339,7 +338,5 @@ theorem protectedInclusion :
     rw [recalled]
     exact List.mem_append_right _ List.mem_cons_self
   exact emission_receipt current trace owner entry member message emitted elapsed
-
-
 
 end Vegas.EventGraphRuntime.PeriodicService

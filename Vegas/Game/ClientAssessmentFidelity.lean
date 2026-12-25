@@ -3,6 +3,7 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import Vegas.Game.ClientCompiler
+public import Vegas.Game.OnePacket.Raw.AssessmentExtension
 
 @[expose] public section
 
@@ -46,8 +47,8 @@ def rawIntendedHistory? (history : ((raw).protocol Initial horizon scheduler).Hi
 
 namespace ClientCompilation
 
-/-- On a forced own turn displaying an intended site, replay of the raw
-posterior gives the entire intended posterior, including at repeated turns. -/
+/-- At a forced information set that shows an intended site and has a pending event, replay of
+the raw posterior gives the entire intended posterior, including at repeated turns. -/
 theorem raw_belief_replay {who : Player} (source : setup.intendedModel.InformationSite who)
     (site : (N).InformationSite who)
     (rawSite : ((raw).information Initial horizon scheduler).InformationSite who)
@@ -56,8 +57,7 @@ theorem raw_belief_replay {who : Player} (source : setup.intendedModel.Informati
       (bounds.onePacketRestriction timeouts leaks Initial horizon scheduler).site who site)
     (projected : source.1 = projectView setup timeouts leaks who site.1)
     (forced : forcedAgent (timeouts := timeouts) (one) Initial horizon scheduler who site.1)
-    {past view} (shown : site.1 = some (past, view))
-    {event} (ownTurn : view.application.publicView.ownTurn? who = some event) :
+    {event} (pending : pendingEvent setup timeouts leaks who site.1 = some event) :
     (compiled.assessment.belief who rawSite).map (fun history =>
       rawIntendedHistory? setup timeouts leaks bounds horizon scheduler history.1) =
     (intended.belief who source).map (fun history => some history.1) := by
@@ -71,7 +71,7 @@ theorem raw_belief_replay {who : Player} (source : setup.intendedModel.Informati
     Function.partialInv_left (bounds.onePacketRestriction timeouts leaks Initial horizon
       scheduler).history.injective, Option.bind_some] at transported
   exact transported.trans (compiled.refinement.fidelity.belief source site projected forced
-    shown ownTurn)
+    pending)
 
 /-- At every realized source decision, restricting the physical client and normalizing its
 response gives precisely the intended decision law retained by the audit extension. -/

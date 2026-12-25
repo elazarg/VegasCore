@@ -428,7 +428,6 @@ theorem Patched.commit_own {who : Player} {Γ : SourceCtx Player L}
       · have leftActive : who ∉ left.defaulted := valid.defaulted ▸ inactive
         simp [commitSuccessor, inactive, leftActive]
 
-
 omit [IExpr.ResultTypes L] in
 private theorem back_foreign_commit_view {who : Player} {Γ : SourceCtx Player L}
     {name : VarId} {owner : Player} {payload : L.Ty}
@@ -506,7 +505,6 @@ theorem Patched.commit_foreign {who : Player} {Γ : SourceCtx Player L}
       simp only [commitSuccessor]
       split <;> simp only [Function.update_of_ne (Ne.symm different)]
 
-
 omit [IExpr.ResultTypes L] in
 /-- Identical actual publication proposals face identical completed guard checks. -/
 theorem Patched.reveal_result {who : Player} {Γ : SourceCtx Player L}
@@ -547,7 +545,6 @@ theorem Patched.reveal_result {who : Player} {Γ : SourceCtx Player L}
     cases cell with
     | here => rfl
     | there prior => exact valid.publicationEq prior
-
 
 omit [IExpr.ResultTypes L] in
 /-- Matched actual publications preserve private reconstruction and public timing. -/
@@ -632,7 +629,6 @@ theorem Patched.reveal {who : Player} {Γ : SourceCtx Player L}
           List.append_nil, revealSuccessor]
         split <;> simp only [Function.update_of_ne (Ne.symm own)]
 
-
 omit [IExpr.ResultTypes L] in
 /-- A repaired private failure is withheld; every other proposal is unchanged. -/
 theorem Patched.own_proposal {who : Player} {Γ : SourceCtx Player L}
@@ -651,7 +647,6 @@ theorem Patched.own_proposal {who : Player} {Γ : SourceCtx Player L}
     cases replaced : patched selected (right.view who) with
     | true => simp [(valid.replacedEq selected replaced).1]
     | false => simp [valid.keptEq selected replaced]
-
 
 omit [IExpr.ResultTypes L] in
 private theorem active_callback_congr {who : Player} {Γ : SourceCtx Player L} {α : Type}
@@ -884,7 +879,6 @@ by
     PMF.map (fun final : Config Player L program.terminalCtx =>
       (⟨sourcePublicEnv final.state, final.defaults⟩ : PublicOutcome program)) _
   simpa only [PMF.map_comp, Function.comp_def] using mapped
-
 
 namespace Setup
 

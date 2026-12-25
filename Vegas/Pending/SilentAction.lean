@@ -24,7 +24,6 @@ def SilentAction (event : graph.EventId)
       (cast (congrArg EventGraph.EventField.Action outputEq) action : Bool) = false
   | _ => False
 
-
 variable {timeouts : EventTimeouts graph}
   {leaks : Interaction.MessageNetwork.ObservationRule Player (WitnessedPacket graph)}
 

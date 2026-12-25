@@ -329,6 +329,4 @@ theorem opportunity :
       beforeClock
   exact ⟨entry, member, chosen, stamp, wasReady⟩
 
-
-
 end Vegas.EventGraphRuntime.PeriodicService

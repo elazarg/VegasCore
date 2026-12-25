@@ -3,7 +3,7 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import Vegas.Source.GuardPrediction
-public import Vegas.Source.SetupProtocol
+public import Vegas.Source.SetupProtocolRecall
 public import GameTheoryExtensions.Protocol.MenuRestriction
 
 @[expose] public section
@@ -320,6 +320,10 @@ def intendedRestriction (admission : CommitmentInterface setup.program) :
     (progress := setup.intendedProgress admission)
     setup.intendedMenu (setup.intendedMenu_adequate admission) (setup.intendedMenu_subset admission)
 
+/-- The intended model has decision recall. -/
+theorem intendedModel_decisionRecall : setup.intendedModel.DecisionRecall :=
+  setup.intendedModel.decisionRecall_of_perfectRecall
+    ((setup.informationModel _).restrictMenu_perfectRecall _ _ (setup.protocol_perfectRecall _))
 
 end Setup
 

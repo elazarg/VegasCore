@@ -2,38 +2,18 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import Vegas.Game.OnePacket.History.Completion
-public import Vegas.Game.OnePacket.Choice.Forced
-public import Vegas.Game.SourceServiceFacts
-public import Vegas.Pending.ReactiveOnePacketMenu
-public import Interaction.ReactivePublication
+public import Vegas.Game.SourcePrefixPublications
+public import Vegas.Pending.ReactiveCompletion
 
 @[expose] public section
 
-/-! # Completed events with an actor and the silence of other players
+/-! # Why an event of a player is complete
 
-**Failing completions owe a failure.** A source action that commits a failed
-binding or withholds a disclosure is *failing* (`Vegas.SourceProgram.Failing`).
-The decoded action of a binding event completed with failure, or of a
-publication event completed with withholding, is failing
-(`Vegas.SourceProgram.decodeEventAction_failing_binding`,
-`Vegas.SourceProgram.decodeEventAction_failing_publication`). Stepping a decoded
-point with a failing action at the event of a player makes that player owe a
-failure (`Vegas.SourceProgram.ProtocolState.owesFailure_of_decode_failing`).
-
-**The actor record.** A scheduler command completes an event with an actor
-either by including an accepted packet of that actor naming it, or with a
-failing decoded action, as at an expiry (`Vegas.actor_completion_cause`). So at
-every legal history of the supplied runtime, under arbitrary responses and
-every scheduler, every completed event with an actor was completed by an
-accepted packet of its actor, or that actor owes a failure at the decoded point
-(`Vegas.actorRecord_history`).
-
-**Silence of the others.** Hence, at a history of the one-packet game in a
-forced state of an event's actor, while that event is ready, every one-packet
-response of another player keeps silence (`Vegas.onePacket_silent_of_pending`):
-a packet for a later event has no readiness token, and a packet for one of the
-player's own completed events is a second packet for it.
+At every legal history of the runtime, under arbitrary responses and every scheduler, a completed
+event of a player was completed by an accepted packet of that player, or the player owes a failure
+at the decoded point (`Vegas.actorRecord_history`). A scheduler command completes the event either
+way (`Vegas.actor_completion_cause`): it includes the player's packet, or it lets the event expire,
+which stands for a failing action of the program.
 -/
 
 noncomputable section
@@ -48,6 +28,30 @@ variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
   {setup : Setup (Player := Player) (L := L)}
   {timeouts : EventTimeouts setup.informationGraph}
   {leaks : MessageNetwork.ObservationRule Player (WitnessedPacket setup.informationGraph)}
+
+/-- An expired owned completion has a failing source action. -/
+theorem expiredAction_failing {event : setup.informationGraph.EventId}
+    {action : setup.informationGraph.Action event} (expired : ExpiredAction event action) :
+    Failing (decodeEventAction setup.program event action) := by
+  cases expired with
+  | binding owner payload outputEq =>
+      exact decodeEventAction_failing_binding setup.program event.val event.isLt outputEq none rfl
+  | publication payload outputEq =>
+      exact decodeEventAction_failing_publication setup.program event.val event.isLt outputEq
+
+/-- Suppressing an expired action contributes no successful binding or disclosure. -/
+theorem expired_record_failing (config : setup.informationGraph.Config)
+    {event : setup.informationGraph.EventId} {action : setup.informationGraph.Action event}
+    (expired : ExpiredAction event action) :
+    Failing ((config.actualDecision event action).bind
+      (decodeEventAction setup.program event)) := by
+  unfold EventGraph.Config.actualDecision EventGraph.EventCode.actualDecision
+  cases (setup.informationGraph.nodes event).actor with
+  | none => simp [Failing, OwnAction.disclosure]
+  | some owner =>
+      by_cases inactive : owner ∈ config.defaulted
+      · simp [inactive, Failing, OwnAction.disclosure]
+      · simpa only [ite_eq_right inactive, Option.bind_some] using expiredAction_failing expired
 
 /-- **How an event with an actor completes.** When a scheduler command completes
 an event with an actor, either an included packet of that actor naming the
@@ -65,16 +69,17 @@ theorem actor_completion_cause (execution next : (application setup timeouts lea
         message.payload.call.event? setup.informationGraph = some record.event ∧ message.sender =
           actor) ∨
       Failing (record.decision.bind (decodeEventAction setup.program record.event)) := by
-  rcases owned_completion_cases (timeouts := timeouts) execution next command reached record fresh
-    present acts with accepted | expired | automatic
-  · obtain ⟨accepted⟩ := accepted
-    exact Or.inl ⟨accepted.message, accepted.ledger, accepted.receipt, accepted.named,
-      accepted.sender⟩
+  rcases reactive_new_completion_cases timeouts leaks execution next command reached record fresh
+    present with accepted | expired | ownerless | automatic
+  · obtain ⟨message, _, _, ledger, receipt, named, sender, _⟩ := accepted
+    exact Or.inl ⟨message, ledger, receipt, named, Option.some.inj (sender.symm.trans acts)⟩
   · obtain ⟨_, _, _, _, action, value, expires, recorded⟩ := expired
     have decision := eq_of_heq (EventCompletion.mk.inj recorded).2.1
     rw [decision]
     exact Or.inr (expired_record_failing execution.application.config expires)
-  · obtain ⟨_, _, _, _, silent, _, _⟩ := automatic
+  · rw [acts] at ownerless
+    cases ownerless
+  · obtain ⟨_, _, _, _, silent, _⟩ := automatic
     right
     simp only [silent, Option.bind_none]
     simp [Failing, OwnAction.disclosure]
@@ -250,89 +255,5 @@ theorem actorRecord_history (profile : BehavioralProfile setup.program) (horizon
       refine ⟨0, ⟨residual⟩, fun event completed => ?_⟩
       have below := (residual.checkpoint.ordered.2 event).mp completed
       exact absurd below (Nat.not_lt_zero _)) trace
-
-
-variable [Fintype Player] (bounds : MessageBounds setup.informationGraph)
-
-/-- **Other players are silent while an event is pending.** At a history of the
-one-packet game in a forced state of `owner`, while an event of `owner` is
-ready, every one-packet response of another player keeps silence. A packet for
-a later event has no readiness token, and a packet for one of the player's own
-completed events is a second packet for it: on a forced history its event was
-completed by an accepted packet of the player, since otherwise it would owe a
-failure. -/
-theorem onePacket_silent_of_pending (horizon : Nat)
-    (scheduler : (application setup timeouts leaks).Scheduler) (owner : Player)
-    (history : ((bounds.onePacketMenu timeouts leaks).protocol (initialDistribution setup) horizon
-      scheduler).History)
-    (forced : ForcedState setup timeouts leaks owner history.state)
-    {control : (application setup timeouts leaks).Control} (current : history.state = some control)
-    {event : setup.informationGraph.EventId} (ready :
-      control.execution.application.config.cut.Ready event)
-    (owned : setup.informationGraph.actor? event = some owner) (other : Player) (different : other
-      ≠ owner)
-    (response : (application setup timeouts leaks).Action)
-    (member : response ∈ bounds.onePacketActions timeouts leaks other
-      (control.execution.logs other)
-      (control.execution.observe (application setup timeouts leaks) other)) :
-    response.transmission = none := by
-  let app := application setup timeouts leaks
-  rcases ((bounds.mem_onePacketActions timeouts leaks other _ _ response).mp member).2 with
-    silent | ⟨material, _, permitted⟩
-  · exact silent
-  exfalso
-  have trace : (app.protocol (initialDistribution setup) horizon scheduler).Trace (some control) :=
-    current ▸ (bounds.onePacketMenu timeouts leaks).toRawTrace (initialDistribution setup) horizon
-      scheduler history.trace
-  rw [current] at forced
-  obtain ⟨rank, point, ordered, decoded, forcedPoint⟩ := forced
-  obtain ⟨inputRecall, serialRecall, _⟩ := (countRecall_history timeouts) leaks trace
-  have facts := legalFacts setup leaks horizon scheduler control trace
-  obtain ⟨recordRank, ⟨residual⟩, record⟩ :=
-    actorRecord_history (timeouts := timeouts) (failureProfile setup.program) horizon scheduler
-      trace
-  have sameRank := EventOrder.Cut.IsPrefix.unique ordered residual.checkpoint.ordered
-  subst sameRank
-  set envelope := (localEnvelope timeouts) leaks other (control.execution.logs other)
-    (control.execution.observe app other) material with envelopeEq
-  obtain ⟨tokenValid, correct, first⟩ := (countPermits_eq_true_iff _ _).mp permitted
-  obtain ⟨named, namedEvent, tokenEq⟩ := (WitnessedPacket.tokenValid_iff _).mp tokenValid
-  have sender : envelope.sender = other := rfl
-  have actor := correct.actor namedEvent
-  rw [sender] at actor
-  have issued : ∀ predecessor ∈ setup.informationGraph.order.predecessors named,
-      predecessor ∈ control.execution.application.config.cut.completed := by
-    have token : control.execution.application.publicView.tokenFor envelope.payload.call =
-        some ⟨named⟩ := tokenEq
-    unfold PublicView.tokenFor at token
-    rw [namedEvent, Option.bind_some] at token
-    obtain ⟨_, complete⟩ := (PublicView.readinessToken?_eq_some_iff _ named ⟨named⟩).mp token
-    intro predecessor member
-    exact (control.execution.application.config.history_exact predecessor).mp
-      (complete predecessor member)
-  have completed : named ∈ control.execution.application.config.cut.completed := by
-    by_contra open_
-    have same := setup.informationGraph.sequentialize_ready_unique _
-      ⟨open_, fun predecessor member => issued predecessor member⟩ ready
-    subst same
-    exact different (Option.some.inj (actor.symm.trans owned))
-  rcases record named completed other actor with
-    ⟨message, onLedger, _, messageNamed, messageSender⟩ | owed
-  · obtain ⟨entry, entryPresent, material, _transmission, emitted, _packet⟩ :=
-      facts.provenance.ledger message onLedger
-    have recalled : message ∈ app.outputs (control.execution.logs other) := by
-      apply List.mem_filterMap.mpr
-      exact ⟨entry, messageSender ▸ entryPresent, emitted⟩
-    have emitted : message ∈ control.execution.network.inputs := by
-      rw [← inputRecall other] at recalled
-      exact (List.mem_filter.mp recalled).1
-    have lower : message.id.2 < envelope.id.2 := by
-      have bound := facts.serials.inputs message emitted
-      change message.id.2 < control.execution.network.nextSerial message.sender at bound
-      rw [messageSender, serialRecall other] at bound
-      exact bound
-    exact first message ⟨recalled, messageSender.trans sender.symm, lower⟩
-      (messageNamed.trans namedEvent.symm)
-  · exact ((forcedPoint.2 other different).2) (owed point decoded)
 
 end Vegas

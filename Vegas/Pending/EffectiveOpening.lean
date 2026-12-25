@@ -368,7 +368,6 @@ theorem erasureTwins_effectiveOpening_honest (base : graph.BehavioralProfile)
           dite_eq_right inactive, dite_eq_right inactive]
         rw [effectiveOpening_of_not_publication base publication ownerEq]
 
-
 private theorem actionDistribution_effectiveOpening_of_not_publication
     (base : graph.BehavioralProfile) (config : graph.Config) (event : graph.EventId)
     (plain : ¬ (graph.outputLayout event).IsPublication) :

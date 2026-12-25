@@ -2,28 +2,20 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import Vegas.Game.DecodedRevelations
+public import Vegas.Game.OnePacket.Replay.Points
+public import Vegas.Game.SourceFieldCells
 public import Vegas.Game.SourcePrefixPublications
+public import Vegas.Source.CellLookup
 
 @[expose] public section
 
 /-! # The cells of a decoded point are the stored fields
 
-The decoded point of a native configuration finds the cell of a field exactly
-when the store holds a value at the field, and the two values are the same
-(`Vegas.decodedPoint_store`). An input is stored and found from the start. An
-event before the length of the completed prefix is stored, and its cell is in the
-decoded context (`Vegas.decodeSourcePrefix?_cell_of_lt`). A later event has no
-output, and its cell's name is fresh in the decoded context
-(`Vegas.decodeSourcePrefix?_cell_of_le`).
-
-So the pair of the swap between two points at a field consists of the two values
-stored there (`Vegas.betweenPair_eq_pointStore`).
-
-The instructions remaining at a decoded point are those after the completed
-prefix (`Vegas.decodeSourcePrefix?_remaining`), so configurations with the same
-completed events decode to points with the same number of remaining instructions
-(`Vegas.decodedPoint_remaining_eq`).
+The decoded point of a native configuration holds a value for the cell of a field exactly if the
+store holds one at the field, and the two are the same (`Vegas.decodedPoint_store`). Inputs are
+stored from the start. An event before the completed prefix ends is stored, and its cell is in the
+decoded context (`Vegas.decodeSourcePrefix?_cell_of_lt`). A later event has no output, and the
+name of its cell is fresh (`Vegas.decodeSourcePrefix?_cell_of_le`).
 -/
 
 noncomputable section
@@ -152,27 +144,6 @@ end Decode
 
 variable {setup : Setup (Player := Player) (L := L)}
 
-/-- **Equal completed events, equally many remaining instructions.** -/
-theorem decodedPoint_remaining_eq {first second : setup.informationGraph.Config}
-    {p q : ProtocolState setup.program} (firstDecoded : decodedPoint setup first = some p)
-    (secondDecoded : decodedPoint setup second = some q) (sameCut : first.cut = second.cut) :
-    ProtocolState.remaining setup.program p = ProtocolState.remaining setup.program q := by
-  have countOf : ∀ {config : setup.informationGraph.Config} {point : ProtocolState setup.program},
-      decodedPoint setup config = some point → ∃ rank, config.cut.IsPrefix rank ∧
-        ProtocolState.remaining setup.program point + rank = instructionCount setup.program := by
-    intro config point decoded
-    have found := decoded
-    unfold decodedPoint at decoded
-    split at decoded
-    · rename_i ordered
-      exact ⟨_, ordered.choose_spec, decodeSourcePrefix?_remaining _ _ _ _ _ _ _ _ _ _ decoded⟩
-    · cases decoded
-  obtain ⟨firstRank, firstOrdered, firstCount⟩ := countOf firstDecoded
-  obtain ⟨secondRank, secondOrdered, secondCount⟩ := countOf secondDecoded
-  rw [sameCut] at firstOrdered
-  rw [firstOrdered.unique secondOrdered] at firstCount
-  omega
-
 variable [DecidableEq (CellTy Player L)]
 
 variable (setup) in
@@ -208,39 +179,6 @@ theorem pointStore_eq_of_cell?_eq {p q : ProtocolState setup.program}
     pointStore setup p field = pointStore setup q field := by
   unfold pointStore
   rw [same]
-
-open Classical in
-/-- The pair of two found values, when both are found and differ. -/
-def foundPair {Value : Type} (first second : Option Value) : Option (Value × Value) :=
-  match first, second with
-  | some left, some right => if left = right then none else some (left, right)
-  | _, _ => none
-
-/-- **The pair at a field between two points** consists of the two stored values,
-when both points store one and they differ. -/
-theorem betweenPair_eq_pointStore (p q : ProtocolState setup.program)
-    (field : setup.informationGraph.Field) :
-    betweenPair setup p q field =
-      foundPair (pointStore setup p field) (pointStore setup q field) := by
-  have general : ∀ (kind : EventGraph.EventField Player L) (cell : VarId × CellTy Player L)
-      (kindEq : kind = cellField cell.2),
-      cellPairAt setup p q cell kindEq =
-        foundPair ((ProtocolState.cell? setup.program p cell.1 cell.2).map fun value =>
-            cast (congrArg EventGraph.EventField.Value kindEq.symm) (cellValue value))
-          ((ProtocolState.cell? setup.program q cell.1 cell.2).map fun value =>
-            cast (congrArg EventGraph.EventField.Value kindEq.symm) (cellValue value)) := by
-    rintro _ cell rfl
-    unfold cellPairAt
-    rcases ProtocolState.cell? setup.program p cell.1 cell.2 with _ | left <;>
-    rcases ProtocolState.cell? setup.program q cell.1 cell.2 with _ | right
-    all_goals try rfl
-    by_cases same : left = right
-    · subst same
-      simp [cellPair, transportPair, foundPair]
-    · have valuesNe : cellValue left ≠ cellValue right := fun equal =>
-        same (cellValue_injective equal)
-      simp [cellPair, transportPair, foundPair, same, valuesNe]
-  exact general _ (fieldCell setup field) (layout_fieldCell setup field)
 
 /-- **The store holds the cells of the decoded point.** A field is stored
 exactly when the decoded point finds its cell, with the same value. -/

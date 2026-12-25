@@ -287,7 +287,6 @@ private theorem realizesPureMixtures_reveal {who : Player} {Γ : SourceCtx Playe
     rw [bind_congr_on_support _ fun disclose hdisclose => htail _ (hmember disclose hdisclose),
       PMF.bind_comm]
 
-
 /-- One mixture of pure policies reproduces a behavioral policy's law from every
 configuration in a list, against unchanged opponents. The list is what lets a
 single mixture serve every branch: the successors of a chance step, or of

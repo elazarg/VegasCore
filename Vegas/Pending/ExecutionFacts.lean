@@ -246,39 +246,6 @@ theorem ownTurn?_of_entry_ready
   · exact ownerSolitary.ready_actor_unique execution.application.config.cut ready
       (ready_of_eventReady_extends order otherSeen done) owned otherOwned
 
-
-/-- A pending authentic envelope names a submission already retained in its
-sender's recall. It can therefore be attributed before an inclusion attempt. -/
-theorem eventRecorded_of_pending {inputs : PMF graph.Inputs}
-    {horizon : Nat} {scheduler : (app).Scheduler}
-    {control : (app).Control}
-    (trace : ((app).protocol
-      (inputs.map State.initial) horizon scheduler).Trace (some control))
-    (owner : Player) (event : graph.EventId)
-    (message : Message Player (WitnessedPacket graph))
-    (member : message ∈ control.execution.network.pending)
-    (sender : message.sender = owner)
-    (named : message.payload.call.event? graph = some event) :
-    (eventRecorded timeouts) leaks
-      (control.execution.logs owner) event = true := by
-  have signed := signedCommitments_history timeouts leaks
-    (inputs.map State.initial) (fun state supported => by
-      obtain ⟨initial, _, rfl⟩ := PMF.support_map .. ▸ supported
-      exact ⟨_, rfl⟩) horizon scheduler trace
-  obtain ⟨entry, remembered, material, transmitted, emitted, _⟩ :=
-    signed.provenance.pending message member
-  rw [sender] at remembered
-  obtain ⟨_, actual, sent, call⟩ := signed.emissions owner entry remembered message emitted
-  apply ((eventRecorded_iff timeouts) leaks
-    (control.execution.logs owner) event).mpr
-  refine ⟨entry, remembered, ?_⟩
-  unfold EventGraphRuntime.submittedEvent?
-  rw [sent]
-  change actual.call.packet.event? graph = some event
-  rw [← call]
-  exact named
-
-
 section SolitaryWaiting
 
 open EventGraph
@@ -394,8 +361,6 @@ theorem environment_waiting_config_of_solitary
       obtain ⟨native, nativeMoved, rfl⟩ := PMF.support_map .. ▸ changed
       exact native_waiting_config timeouts execution.application native operation event solitary
         ready owner owned within quiescent nativeMoved
-
-
 
 end SolitaryWaiting
 

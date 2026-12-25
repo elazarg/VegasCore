@@ -2,11 +2,8 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import Vegas.Game.OnePacket.Delivery.Record
-public import Vegas.Game.OnePacket.History.DecodedActor
-public import Vegas.Game.OnePacket.History.OwnSubmissions
-public import Vegas.Game.OnePacket.History.SwapRegular
 public import GameTheoryExtensions.Protocol.SingleStep
+public import Vegas.Game.OnePacket.Delivery.Record
 
 @[expose] public section
 
@@ -150,6 +147,33 @@ theorem offered_of_ahead? {x y : setup.intendedProtocol.History} {point : Protoc
 
 end Program
 
+section Content
+
+variable (setup : Setup (Player := Player) (L := L))
+
+/-- **The content of a call** at a contract state: at a binding event, the
+commitment of the value its handle binds there; at a resolve event, the
+disclosure; nothing otherwise. -/
+def callContent (state : EventGraphRuntime.State setup.informationGraph)
+    (call : Payload setup.informationGraph) : Option (OwnAction Player L) :=
+  match call with
+  | .commitment event handle =>
+      match nodeView setup.informationGraph event with
+      | .bind _ payload outputEq _ =>
+          decodeEventAction setup.program event
+            (cast (congrArg EventGraph.EventField.Action outputEq.symm)
+              (some (state.bindingResult handle payload)))
+      | _ => none
+  | .opening event _ _ =>
+      match nodeView setup.informationGraph event with
+      | .resolve _ _ _ _ outputEq _ =>
+          decodeEventAction setup.program event
+            (cast (congrArg EventGraph.EventField.Action outputEq.symm) true)
+      | _ => none
+  | .malformed _ => none
+
+end Content
+
 section Native
 
 variable (setup : Setup (Player := Player) (L := L))
@@ -214,7 +238,7 @@ theorem replayed_of_replay (wellFormed : setup.WellFormed)
     (bounds.onePacketMenu timeouts leaks) horizon scheduler h.trace control current
   have decoded := decodedPoint_eq residual
   exact ⟨_, current, replay, same.trans decoded, decoded,
-    intended_of_history wellFormed x.trace _ (same.trans decoded)⟩
+    setup.intended_of_history wellFormed x.trace _ (same.trans decoded)⟩
 
 omit [Fintype Player] in
 /-- What a step leaves in place when no event completes and no packet is submitted. -/

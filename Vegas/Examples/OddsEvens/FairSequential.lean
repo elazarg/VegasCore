@@ -2,8 +2,9 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import Vegas.Examples.OddsEvens.FairProfile
 public import GameTheory.Analysis.Protocol.InformationLocalization
+public import Vegas.Examples.OddsEvens.FairProfile
+public import Vegas.Game.IntendedPreservation
 
 @[expose] public section
 

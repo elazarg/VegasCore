@@ -2,8 +2,10 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import Vegas.Examples.OddsEvens.Setup
 public import GameTheory.Analysis.Protocol.SequentialExistence
+public import Vegas.Examples.OddsEvens.Setup
+public import Vegas.Game.IntendedPreservation
+public import Vegas.Game.IntendedSourceProfile
 
 @[expose] public section
 

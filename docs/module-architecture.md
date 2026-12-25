@@ -35,9 +35,9 @@ transfers Nash across different game forms. [Continuation comparisons](../GameTh
 can establish the deviation bound after the two policies are fixed.
 The [stochastic readout adapter](../GameTheoryExtensions/Analysis/IncentiveReadout.lean)
 transports these comparisons through terminal settlement kernels.
-[Readout convergence](../GameTheoryExtensions/Analysis/Protocol/ReadoutLimit.lean)
-and [pure-choice optimality at a limit](../GameTheoryExtensions/Analysis/Protocol/LocalSimulationLimit.lean)
-are independent inputs to certification of a compiled assessment. The
+If a choice of one game has to be delivered in the other, the theorem about
+[delivered games](../GameTheoryExtensions/Analysis/Protocol/Delivery.lean) carries
+over whole sequential equilibria. The
 [research notes](sequential-se-open-problems.md#interfaces-between-compilation-passes)
 spell out the separate semantic, incentive and consistency obligations.
 
@@ -351,7 +351,7 @@ Start with [sequential preservation](../Vegas/Game/SequentialCompilation.lean),
 [initial-draw outside options](../Vegas/Game/InitialDrawExit.lean) and their
 [shared-signal implementation](../Vegas/Game/SharedSignalInitialExit.lean),
 [monetary preservation](../Vegas/Game/PaymentPreservation.lean) and
-the [one-packet raw extension](../Vegas/Game/OnePacket/History/Extension.lean).
+the [one-packet raw extension](../Vegas/Game/OnePacket/Raw/Extension.lean).
 Their imports identify the actual proof adapters. The
 [open-problems guide](sequential-se-open-problems.md) distinguishes hypotheses
 from future service, audit and source refinements.
@@ -367,23 +367,18 @@ consumes the forced-exit theorem and the
 The [instance guide](sequential-se-instances.md) describes their exact scope.
 The [semantic client compiler](../Vegas/Game/ClientCompiler.lean) selects
 a consistent bounded-menu completion uniformly for each source equilibrium.
-The [assessment fidelity contract](../Vegas/Game/OnePacket/Incentives/AssessmentFidelity.lean)
+The [assessment fidelity contract](../Vegas/Game/OnePacket/AssessmentFidelity.lean)
 retains intended decision laws, actual replay posteriors and clean-boundary
-continuations of that common completion. Its assembly owner combines strategy,
-belief and continuation limits. Projected-site adapters derive cleanliness and
-own-debt freedom from the intended source view. Decision coverage supplies a
-genuine native site for every intended site; exact replay coverage realizes
-every legal history in that source fiber at every corresponding native site.
+continuations of that completion. Every intended site has a genuine native site,
+and every legal history in the source fiber is replayed there.
 
-The one-packet equilibrium proof supplies the initialized readout law and
-pure-choice optimality at zero-mass decisions of the same faithful
-assessment. The fixed-exit adapter combines those bounds and consistency with
-the root comparison from the first-turn Nash reference. The reference exit
-proof establishes active-law agreement up to own exit under the ledger
-service guarantees.
-[One-packet preservation](../Vegas/Game/OnePacket/Incentives/EquilibriumPreservation.lean),
-[fixed-exit adapter](../Vegas/Game/FixedExitSequentialFromNash.lean),
-[reference exit proof](../Vegas/Game/FirstTurnReferenceExit.lean).
+The one-packet game [delivers the program](../Vegas/Game/OnePacket/Delivery/Laws.lean),
+and a failure costs its player
+[what the general theorem asks](../Vegas/Game/OnePacket/Delivery/Payoffs.lean). The
+[one-packet equilibrium](../Vegas/Game/OnePacket/Delivery/Preservation.lean) is an
+instance of the theorem about delivered games, and the
+[fidelity proof](../Vegas/Game/OnePacket/Delivery/Fidelity.lean) reads the contract off
+the delivered assessment.
 
 The [raw assessment transport](../Vegas/Game/OnePacket/Raw/AssessmentExtension.lean)
 keeps corresponding local laws and complete normalized history laws through
@@ -451,18 +446,19 @@ game to the same game with a smaller menu.
 ## One-packet assessment layers
 
 The [one-packet library](../Vegas/Game/OnePacket.lean) uses a single acyclic
-directory order. Later directories can use earlier interfaces.
+order. Later parts can use earlier ones.
 
-| Directory | Responsibility |
+| Part | Responsibility |
 | --- | --- |
-| [Choice](../Vegas/Game/OnePacket/Choice.lean) | Canonical responses, their acceptance and their realization at a source decision. |
-| [History](../Vegas/Game/OnePacket/History.lean) | Native records, stopped readouts and the structural relation to raw histories. |
-| [Beliefs](../Vegas/Game/OnePacket/Beliefs.lean) | Reach factorization, rarity of irregular histories, and exchange of hidden values for belief consistency. |
-| [Incentives](../Vegas/Game/OnePacket/Incentives.lean) | Exact continuation comparisons, fidelity and sequential preservation. |
+| [Protocol](../Vegas/Game/OnePacket/Protocol.lean) | The protocol of the game and its information model. |
+| [Replay](../Vegas/Game/OnePacket/Replay.lean) | The program history that a ledger history replays, and the debts of players who broke the rules. |
+| [Choice](../Vegas/Game/OnePacket/Choice.lean) | As-if-honest play, commitments at a chosen slot, and first and later opportunities. |
+| [History](../Vegas/Game/OnePacket/History.lean) | What a history records: submissions, sent packets, settled calls and what an owner can recall. |
+| [Fidelity](../Vegas/Game/OnePacket/AssessmentFidelity.lean) and [payoffs](../Vegas/Game/OnePacket/ExclusionPayoff.lean) | When an assessment of the ledger realizes one of the program, and the payoff with disqualification. |
 | [Delivery](../Vegas/Game/OnePacket/Delivery.lean) | The one-packet game as a delivery of the intended game: places, records, laws and payoffs. |
-| [Raw](../Vegas/Game/OnePacket/Raw.lean) | Assessment extension, raw coverage and realized payoff distributions. |
+| [Raw](../Vegas/Game/OnePacket/Raw.lean) | The passage to the raw ledger: assessment extension, coverage and realized payoffs. |
 
-The directory boundaries preserve the existing declaration namespaces.
+The directory boundaries do not appear in the declaration names.
 The [main assembly](../Vegas/Game/SequentialCompilation.lean) composes
 these interfaces with the source specification.
 

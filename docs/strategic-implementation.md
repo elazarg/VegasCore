@@ -139,9 +139,8 @@ allows any bounded charge on the specified terminal observation. Realizing
 one through the ledger's count audit requires separate evidence.
 
 For the one-packet compiler,
-[intended_onePacket_assessment_with_unreached_optimality](../Vegas/Game/OnePacket/Incentives/EquilibriumPreservation.lean)
-retains a single consistent assessment and isolates pure comparisons at
-zero-mass sites. The
+[intended_onePacket_sequentialEquilibrium_preserved](../Vegas/Game/OnePacket/Delivery/Preservation.lean)
+supplies such an assessment for every sequential equilibrium of the program. The
 [analysis of correlated private information](sequential-correlated-prior-analysis.md)
 explains why a failure to pool across particular sites still leaves open
 the possibility of other preserving equilibria.

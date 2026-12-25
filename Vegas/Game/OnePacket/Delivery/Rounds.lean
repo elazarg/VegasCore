@@ -5,7 +5,6 @@ module
 public import Interaction.ReactiveMessageReadout
 public import Vegas.Game.OnePacket.Delivery.Acceptance
 public import Vegas.Game.OnePacket.Delivery.Passages
-public import Vegas.Game.OnePacket.History.ReplayExists
 
 @[expose] public section
 
@@ -552,7 +551,7 @@ theorem sampled (wellFormed : setup.WellFormed) {event : setup.informationGraph.
           rw [← joint, stands.state, protocolStep_actingJoint]
           exact (PMF.mem_support_map_iff _ _ _).mpr ⟨next, reached, rfl⟩
         have clear : native.config.defaulted = ∅ := defaulted_eq_empty_of_decodedIntended nextEq
-          (intended_of_history wellFormed (x.extend legal target).trace next rfl)
+          (setup.intended_of_history wellFormed (x.extend legal target).trace next rfl)
         have quiet : native.drain = native := native.drain_eq_of_empty clear
         obtain ⟨completion, appended, decision⟩ := history_of_step
           (setup := setup) (fun who owns => by rw [chance] at owns; cases owns) member

@@ -292,5 +292,4 @@ theorem beforeLottery_bobRecall (bit : Bool) (label : Fin 3) (slot : Fin 2) (see
     (beforeLottery bit label slot seen).logs bob =
       (bobObserved bit label slot seen).logs bob := rfl
 
-
 end Vegas.Examples.LateOpeningLedger

@@ -334,7 +334,6 @@ theorem decodeSourcePrefix?_available (who : Player) {Field : Type} [DecidableEq
           exact decodeSourcePrefix?_available who count next _ _ _ _ store history defaults rest
             restDecoded (by simpa [eventCount] using inside)
 
-
 /-- Current typed agreement reconstructs the whole source configuration,
 including its nonempty deferred-guard registry and original own histories. -/
 theorem decodeSourcePrefix?_zero_of_agrees
@@ -487,18 +486,6 @@ def sourceContinuation (setup : Setup (Player := Player) (L := L))
     (config : (setup.dataflowGraph.withDependencies deps).Config) :
     PMF (Option (Config Player L setup.program.terminalCtx)) :=
   (setup.continuationDistribution profile (serviceSourcePrefix? setup deps rank config)).map some
-
-theorem serviceSourcePrefix?_initial (setup : Setup (Player := Player) (L := L))
-    {deps : setup.dataflowGraph.Dependencies} (initial : State L setup.context) :
-      serviceSourcePrefix? setup
-    deps 0
-    (EventGraph.Config.initial (graph := setup.dataflowGraph.withDependencies deps)
-        (setup.eventInputs initial)) =
-      some (ProtocolState.entry setup.program (Config.initial initial)) := by
-  unfold serviceSourcePrefix?
-  rw [initial_history setup initial]
-  exact decodeSourcePrefix?_zero_of_agrees setup.program _ _ (Config.initial initial) _
-    (initial_agrees setup initial)
 
 /-- A semantic runtime checkpoint supplies the readout identity directly;
 there is no additional posterior or source-state equality premise. -/
@@ -688,19 +675,6 @@ theorem serviceSourcePrefix?_terminal
   | some point =>
       exact ⟨point, rfl,
         decodeSourcePrefix?_terminal setup.program _ _ _ _ _ _ _ point decodedPoint⟩
-
-/-- At a completed native cut, the source continuation is the pure full source
-readout of that cut, including private decisions and the public default record. -/
-theorem sourceContinuation_terminal
-    (setup : Setup (Player := Player) (L := L)) {deps : setup.dataflowGraph.Dependencies}
-    (profile : BehavioralProfile setup.program)
-    (config : (setup.dataflowGraph.withDependencies deps).Config)
-    (terminal : config.cut.Terminal) :
-    sourceContinuation setup profile (eventCount setup.program) config =
-      PMF.pure (setup.protocolReadout
-        (serviceSourcePrefix? setup deps (eventCount setup.program) config)) := by
-  obtain ⟨point, decoded, stopped⟩ := serviceSourcePrefix?_terminal setup deps config terminal
-  exact setup.continuationDistribution_terminal profile _ (by rw [decoded]; exact stopped)
 
 /-- The full terminal prefix is the return point of its retained configuration. -/
 theorem decodeSourcePrefix?_terminal_state

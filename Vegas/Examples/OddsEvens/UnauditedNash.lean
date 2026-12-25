@@ -70,7 +70,7 @@ theorem fair_unaudited_physical_nash :
     intended_onePacket_sequentialEquilibrium_preserved (timeouts := rt) (fun _ => ()) sourceUtility
       (fun _ => 0) wellFormed contract.opportunity contract.inclusion
       contract.completes specification.timely specification.exitBelow uniformAssessment
-      uniformAssessment_equilibrium outputValues inputValues candidateCapacity
+      uniformAssessment_equilibrium outputValues candidateCapacity
   have histories := fidelity.firstTurn_run specification horizon (2 * horizon + 1)
   have physical := physicalService.admissible_physical_run (one) players
     (onePacketMenu_admits_client coversBindings (candidateValues_initial (setup := setup)

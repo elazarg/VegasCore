@@ -4,8 +4,9 @@ module
 
 public import Vegas.Examples.OddsEvens.FullSource
 public import Vegas.Game.IntendedSourceProfile
-public import Vegas.Game.SourcePrefixCorrespondence
+public import Vegas.Game.OnePacket.ExclusionPayoff
 public import Vegas.Game.RevealService
+public import Vegas.Game.SourcePrefixCorrespondence
 
 @[expose] public section
 

@@ -34,7 +34,6 @@ def sentEnvelope (execution : ((reactiveApplication timeouts) leaks).Execution) 
       (((reactiveApplication timeouts) leaks).submit execution.application who material) who
       (execution.network.known who) material⟩
 
-
 /-- The recall entry a response appends: the view it was made from, the
 response, and the envelope it emits. -/
 def respondEntry (execution : ((reactiveApplication timeouts) leaks).Execution) (who : Player)

@@ -24,7 +24,6 @@ open Vegas.EventGraph SourceProgram
 
 variable {Player : Type} [DecidableEq Player] {L : IExpr} [R : IExpr.ResultTypes L]
 
-
 omit [DecidableEq Player] R in
 private theorem fieldRef_heq_of_field_eq {Field : Type}
     {layout : Field → EventField Player L} {first second : EventField Player L}

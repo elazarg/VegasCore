@@ -2,12 +2,13 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
+public import Vegas.Game.ClientContinuation
 public import Vegas.Game.ClientSpecification
 public import Vegas.Game.IntendedHistory
-public import Vegas.Game.SourceServiceChoiceSupport
-public import Vegas.Game.ClientContinuation
-public import Vegas.Game.OnePacket.Incentives.EquilibriumPreservation
+public import Vegas.Game.OnePacket.Delivery.Preservation
+public import Vegas.Game.OnePacket.Raw.RawCoverage
 public import Vegas.Game.OnePacket.Raw.RawDistribution
+public import Vegas.Game.SourceServiceChoiceSupport
 
 @[expose] public section
 
@@ -79,7 +80,7 @@ theorem intended_raw_sequentialEquilibrium_preserved
     intended_onePacket_sequentialEquilibrium_preserved (timeouts := timeouts) parameter utility
       excludedPayoff spec.wellFormed spec.opportunity
       spec.inclusion spec.completes spec.timely spec.exitBelow intended equilibrium
-      spec.outputValues spec.inputValues spec.capacity
+      spec.outputValues spec.capacity
   obtain ⟨target, refinement, targetSE, clean, states, joint⟩ :=
     intended_raw_sequentialEquilibrium_of_onePacket (timeouts := timeouts) (initial := Initial)
       parameter utility excludedPayoff intended native nativeSE nativeDistribution

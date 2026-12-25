@@ -112,7 +112,6 @@ theorem sourceObserve_congr (who : Player) (left right : State L Γ)
 
 end SourceObserve
 
-
 namespace SourceProgram
 variable {Player : Type} [DecidableEq Player] {L : IExpr} [resultTypes : IExpr.ResultTypes L]
 variable {Γ : SourceCtx Player L} {O : Finset VarId} {name x : VarId} {owner : Player}

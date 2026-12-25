@@ -2,15 +2,11 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import Vegas.Game.OnePacket.History.ExclusionPayoff
-public import Vegas.Game.OnePacket.Incentives.AssessmentFidelity
-public import Vegas.Game.OnePacket.Raw.AssessmentExtension
-public import Vegas.Game.OnePacket.Raw.RawCoverage
+public import Vegas.Game.OnePacket.AssessmentFidelity
+public import Vegas.Game.OnePacket.ExclusionPayoff
 public import Vegas.Game.OnePacket.History.Retention
-public import Vegas.Game.OnePacket.Beliefs.SwapFiberSum
-public import Vegas.Pending.ReactiveAsyncContract
-public import Vegas.Pending.ReactiveOnePacketMenu
-public import Interaction.ReactiveResponseEvaluation
+public import Vegas.Game.OnePacket.Raw.Extension
+public import Vegas.Game.OnePacket.Raw.InputValues
 
 @[expose] public section
 
@@ -234,6 +230,5 @@ structure ClientCompilation (intended : setup.intendedModel.BehavioralAssessment
     (setup.intendedModel.runBehavioral intended.strategy
       (instructionCount setup.program + 1)).map
       (intendedReadoutExclusion setup parameter utility excludedPayoff)
-
 
 end Vegas

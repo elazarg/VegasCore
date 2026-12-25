@@ -4,7 +4,7 @@ module
 
 public import Vegas.Game.OnePacket.Delivery.Lost
 public import Vegas.Game.OnePacket.Delivery.Passing
-public import Vegas.Game.OnePacket.History.CountedService
+public import Vegas.Game.OnePacket.History.Settlement
 
 @[expose] public section
 

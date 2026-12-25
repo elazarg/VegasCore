@@ -121,7 +121,6 @@ private theorem round_prefix (scheduler : ((reactiveApplication timeouts) leaks)
     rw [recallEq] at member
     exact seen observer entry member
 
-
 /-- Every execution from an empty initial cut ends a round at a prefix, and no
 recorded activation has seen an event beyond that prefix ready. -/
 theorem roundsFrom_prefix (initial : PMF (State graph.sequentialize))

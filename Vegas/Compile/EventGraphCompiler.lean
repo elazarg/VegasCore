@@ -537,7 +537,6 @@ theorem ContextRefsBefore.tail_cons {inputCount totalCount : Nat}
       exact embedding.strictMono (by simp)
   | there source => exact before source (Fin.cast countEq.symm (Fin.succ index))
 
-
 /-- Executable node code paired with its locally constructed causal read
 certificate. The certificate is derived during lowering, not assumed of the
 finished graph. -/

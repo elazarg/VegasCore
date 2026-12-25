@@ -2,12 +2,17 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import Vegas.Game.OnePacket.Beliefs.DistributionApproximation
-public import Vegas.Game.OnePacket.Incentives.AssessmentFidelity
+public import Vegas.Game.OnePacket.AssessmentFidelity
+public import Vegas.Game.OnePacket.ExclusionPayoff
 
 @[expose] public section
 
-/-! # Joint source readout and base payoff from clean continuation laws -/
+/-! # Results and payoffs from a clean boundary
+
+From a clean service boundary, an assessment that realizes an intended one gives the source readout
+and the payoff with disqualification the joint law that the program gives them
+(`Vegas.OnePacketAssessmentFidelity.continuation_jointDistribution`).
+-/
 
 noncomputable section
 

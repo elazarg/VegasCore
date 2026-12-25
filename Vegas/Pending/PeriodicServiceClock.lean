@@ -6,7 +6,7 @@ public import Vegas.Pending.PeriodicService
 public import Vegas.Pending.ReactiveServiceProgress
 public import Interaction.ReactiveResponseMenu
 public import Interaction.ReactiveResponseAccounting
-public import GameTheoryExtensions.Protocol.TracePrefix
+public import GameTheory.Protocol.History
 
 @[expose] public section
 
@@ -103,7 +103,5 @@ theorem clock_history (control : (app).Control)
       simp [ReactiveApplication.Execution.initial, State.initial]⟩) trace
   obtain ⟨_, valid⟩ := actual
   simpa only [Nat.zero_add] using valid.clock
-
-
 
 end Vegas.EventGraphRuntime.PeriodicService

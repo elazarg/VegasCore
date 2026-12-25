@@ -3,7 +3,6 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import Vegas.Game.OnePacket.Delivery.Rounds
-public import Vegas.Game.OnePacket.History.Factorization
 
 @[expose] public section
 

@@ -9,21 +9,17 @@ public import GameTheory.Analysis.Protocol.RestrictionDomination
 
 /-! # Continuations under choices dominated along the reference play
 
-From any starting history, if a target profile gives every choice at least a
-fixed fraction of the probability a reference profile gives it, at every
-history the reference continuation reaches, then each history of the target
-continuation of a given length keeps that fraction to the power of the number
-of players times the length (`runBehavioralFrom_domination_of_supported_choices`),
-and the two continuations are within the missing mass in total variation
-(`runBehavioralFrom_withinTV_of_supported_choices`). The missing mass is at
-most the number of players times the length times the per-choice loss
-(`GameTheory.Math.Probability.one_sub_pow_le_mul`).
+Suppose that a target profile gives every choice of an active player at least a fixed fraction of
+the probability that a reference profile gives it, at every history that the reference
+continuation reaches. Then every history of the target continuation keeps that fraction to the
+power of the number of moves
+(`GameTheory.Protocol.InformationModel.runBehavioralFrom_domination_of_supported_active_choices`),
+and the two continuations are close in total variation
+(`GameTheory.Protocol.InformationModel.runBehavioralFrom_withinTV_of_supported_active_choices`).
 
-The active-choice form replaces the player count by an actual bound on the
-number of active players at reference-supported histories. In particular, at
-most one mover gives exponent `fuel`, independently of the ambient player
-count. A chance step has no active player and its exact one-step factor is one;
-its transition law is still the protocol's stochastic kernel.
+The number of moves is the length times a bound on the number of active players at the histories
+reached. With at most one mover it is the length, whatever the number of players. A chance step
+has no active player and costs nothing.
 -/
 
 noncomputable section
@@ -97,27 +93,6 @@ private theorem runBehavioralFrom_domination_of_supported_steps [E.FiniteMovers]
         (pow_nonneg nonnegative _) (fun last => ih last)
       exact lower fuel
 
-/-- **Continuation domination from supported choices.** Choice domination is
-required only at histories the reference continuation reaches from the start. -/
-theorem runBehavioralFrom_domination_of_supported_choices
-    (source target : ∀ who, M.BehavioralPolicy who)
-    (factor : ℝ) (nonnegative : 0 ≤ factor) (start : E.History)
-    (lower : ∀ fuel history,
-      history ∈ (M.runBehavioralFrom source fuel start).support → ∀ who choice,
-      factor * ((source who (M.infoOf who history.trace)) choice).toReal ≤
-          ((target who (M.infoOf who history.trace)) choice).toReal)
-    (fuel : Nat) (next : E.History) :
-    factor ^ (Fintype.card Player * fuel) *
-        ((M.runBehavioralFrom source fuel start) next).toReal ≤
-      ((M.runBehavioralFrom target fuel start) next).toReal := by
-  have bound := M.runBehavioralFrom_domination_of_supported_steps source target
-    (factor ^ Fintype.card Player) (pow_nonneg nonnegative _) start (by
-      intro count history reached next
-      have bound := M.runBehavioralFrom_one_domination_of_choices source target
-        (fun _ => factor) (fun _ => nonnegative) history (lower count history reached) next
-      simpa only [Finset.prod_const, Finset.card_univ] using bound) fuel next
-  simpa only [← pow_mul] using bound
-
 open Classical in
 /-- A reference-support bound on the number of active players controls the
 continuation exponent. Choice domination is needed only for those players and
@@ -149,24 +124,6 @@ theorem runBehavioralFrom_domination_of_supported_active_choices
             history (lower count history reached) next)) fuel next
   simpa only [← pow_mul] using bound
 
-/-- **Continuations within the missing mass.** Under the hypotheses of
-`runBehavioralFrom_domination_of_supported_choices`, with a fraction at most
-one, the two continuations are within the missing mass in total variation. -/
-theorem runBehavioralFrom_withinTV_of_supported_choices
-    (source target : ∀ who, M.BehavioralPolicy who)
-    (factor : ℝ) (nonnegative : 0 ≤ factor) (small : factor ≤ 1) (start : E.History)
-    (lower : ∀ fuel history,
-      history ∈ (M.runBehavioralFrom source fuel start).support → ∀ who choice,
-      factor * ((source who (M.infoOf who history.trace)) choice).toReal ≤
-          ((target who (M.infoOf who history.trace)) choice).toReal)
-    (fuel : Nat) :
-    PMF.WithinTV (1 - factor ^ (Fintype.card Player * fuel))
-      (M.runBehavioralFrom source fuel start)
-      (M.runBehavioralFrom target fuel start) := by
-  apply PMF.WithinTV.of_domination _ _ _ (pow_le_one₀ nonnegative small)
-  exact M.runBehavioralFrom_domination_of_supported_choices source target factor
-    nonnegative start lower fuel
-
 open Classical in
 /-- With a fixed active-player bound on reference-supported histories,
 the continuation loses at most `1 - factor ^ (activeBound * fuel)` in TV. -/
@@ -190,15 +147,3 @@ theorem runBehavioralFrom_withinTV_of_supported_active_choices
     nonnegative small start activeBound activeCount lower fuel
 
 end GameTheory.Protocol.InformationModel
-
-namespace GameTheory.Math.Probability
-
-/-- The mass missing from a power of a fraction is at most the exponent times
-the mass missing from the fraction. -/
-theorem one_sub_pow_le_mul {factor : ℝ} (nonnegative : 0 ≤ factor) (count : ℕ) :
-    1 - factor ^ count ≤ count * (1 - factor) := by
-  have bernoulli := one_add_mul_le_pow (a := factor - 1) (by linarith) count
-  rw [add_sub_cancel] at bernoulli
-  linarith
-
-end GameTheory.Math.Probability

@@ -9,14 +9,13 @@ public import Vegas.Source.DisclosureBehavioral
 
 @[expose] public section
 
-/-! # Ready sites and the initialized source law
+/-! # From first-turn play to the source law
 
-A decision on the sequentialized graph is located by its ready site: the event
-whose phase it lies in, that event's readiness, and that it is the only ready
-event (`Vegas.ReadySite`). No plan position, roster or calendar is involved.
-
-The source continuation from the initial boundary, averaged over the native
-prior, is the source law (`Vegas.initialDistribution_bind_sourceContinuation`).
+If the clients of the service reproduce the disclosure-normalized source law at first turns, then
+they reproduce every observation of the original source's typed state and defaults
+(`Vegas.sourceServiceClientPolicy_source_observation_distribution_eq_of_firstTurn`). An equality
+of graph configuration laws gives one of typed readouts
+(`Vegas.sourceReadout_distribution_of_config_distribution`).
 -/
 
 noncomputable section
@@ -30,41 +29,6 @@ open GameTheory.Math.Probability Interaction EventGraphRuntime
 
 variable {Player : Type} [DecidableEq Player]
   {L : IExpr} [IExpr.ResultTypes L]
-
-/-- The position-free datum of a decision: the event whose phase the execution
-is in, that event's readiness, and that it is the only ready event. -/
-structure ReadySite (setup : Setup (Player := Player) (L := L))
-    (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket setup.informationGraph))
-    (execution : (application setup (Vegas.timeouts setup) leaks).Execution) where
-  event : setup.informationGraph.EventId
-  ready : execution.application.config.cut.Ready event
-  sole : execution.application.publicView.SoleReady event
-
-/-! ## The initialized law -/
-
-section Initialized
-
-variable (setup : Setup (Player := Player) (L := L))
-  (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket setup.informationGraph))
-
-/-- The source continuation from the initial boundary, averaged over the
-native prior, is the source law. -/
-theorem initialDistribution_bind_sourceContinuation (profile : BehavioralProfile setup.program) :
-    (initialDistribution setup).bind (fun state => sourceContinuation setup profile 0 state.config)
-      =
-      (setup.run profile).map some := by
-  rw [initialDistribution, serviceInitialDistribution, PMF.bind_map, Setup.run, PMF.map_bind]
-  congr 1
-  funext initial
-  change sourceContinuation setup profile 0
-    (EventGraph.Config.initial (graph := setup.informationGraph) (setup.eventInputs initial)) = _
-  simp only [sourceContinuation, serviceSourcePrefix?_initial, Setup.continuationDistribution,
-    ProtocolState.continuationDistribution_entry]
-  rfl
-
-variable {setup leaks} [Fintype Player]
-
-end Initialized
 
 /-- The complete clients preserve every observation of the original source's
 typed state and public defaults once their first-turn source law holds. -/

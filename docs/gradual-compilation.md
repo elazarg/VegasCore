@@ -1,18 +1,21 @@
 # Adding ledger operations one at a time
 
-The compiler correctness proof goes from the game with disqualification to the
-ledger in one large step. This note considers splitting that step. Every
-intermediate game would run on the same states, histories and observations, and
-only the menus would grow: one more kind of ledger operation at each step, down
-to the ledger's full menu. An operation that a game does not offer stays
-expressible, so a strategy of a smaller game is a strategy of a larger one.
+The compiler correctness proof goes from the program to the ledger in two steps. The
+ledger [delivers](../GameTheoryExtensions/Analysis/Protocol/Delivery.lean) the choices
+of the program in packets, and an [audit](../Vegas/Game/OnePacket/Raw/Extension.lean)
+deters all other packets. The first step assumes that everyone follows the rules. This
+note considers finer steps, which also cover players who break them. Every intermediate
+game would run on the same states, histories and observations, and only the menus would
+grow: one more kind of ledger operation at each step, down to the ledger's full menu. An
+operation that a game does not offer stays expressible, so a strategy of a smaller game
+is a strategy of a larger one.
 
 | Added to the menu | What it can cost | Status |
 | --- | --- | --- |
 | omit, bind an unopenable value, withhold | disqualification | checked at the source level; a separate step for deadline games, see below |
-| wait and send late, where a message can be dropped | a failure nobody can attribute | part of the ledger proof; a separate step for deadline games, see below |
-| send forbidden packets | the funded audit | checked for the ledger |
-| repeat a packet under another name | nothing | checked for the ledger |
+| wait and send late, where a message can be dropped | a failure nobody can attribute | checked for programs if everyone follows the rules; a separate step for deadline games, see below |
+| send forbidden packets | the funded audit | checked for programs |
+| repeat a packet under another name | nothing | checked for programs |
 
 The [road map](tower-roadmap.md) lists the steps that are still missing.
 

@@ -403,74 +403,24 @@ bounded by a legal source replacement. The
 connects this last step to actual play and also serves the deferred-client
 proof. The deferred case uses a settlement range to bound its error.
 
-### A Nash route for the fixed-exit proof
+### Delivered games
 
-For finite bounded protocols with decision recall, the
+A choice that takes effect at once in a program is delivered by the ledger: a player
+sends a packet, and a scheduler includes it. The theorem about
+[delivered games](../GameTheoryExtensions/Analysis/Protocol/Delivery.lean) states when
+sequential equilibria survive this change, for any two games. The
+[one-packet instance](../Vegas/Game/OnePacket/Delivery.lean) shows that the one-packet
+game of a program is such a game, and the
+[preservation theorem](../Vegas/Game/OnePacket/Delivery/Preservation.lean) follows. The
+[road map](tower-roadmap.md) describes the argument and what is open.
+
+For finite bounded protocols with decision recall, there is also a
 [Nash characterization](../GameTheoryExtensions/Analysis/Protocol/SequentialFromNash.lean)
-states an equivalence for a given assessment. Its strategy must be Nash,
+of sequential equilibrium for a given assessment. Its strategy must be Nash,
 its beliefs must be sequentially consistent, and each pure one-shot choice
 at a zero-mass information site must have nonpositive gain. This can replace
 the reached-site portion of a local-comparison proof if Nash is available
 for the same strategy and payoff.
-
-The [fixed-exit checkpoint comparison](../Vegas/Game/FixedExitSequentialFromNash.lean)
-gives a unilateral payoff bound by matching the active laws on supported
-reference prefixes until own exit or another chosen checkpoint. Public
-exclusion fixes base utility immediately, and irrevocable decoded source debt
-fixes it under complete play. A supported checkpoint at which the deviator
-can still play needs a separate inequality between the actual continuation
-values. This permits a proof to stop, for example, at a foreign public
-default without assuming that the deviator's value is fixed there. The
-same-menu SE adapter uses the special case with own exit as its only stop.
-For different runtimes the stopped-law coupling permits different histories
-and separate upper and lower bounds.
-
-The [fixed-exit Nash reference](../Vegas/Game/FixedExitNash.lean) applies the
-first-turn Nash correspondence to the source exclusion utility. Completion
-identifies that utility with the native fixed-exit payoff on every supported
-terminal history. The one-packet reference uses the original scheduler,
-response menu and per-owner candidate budget. The proof invokes raw Nash
-preservation in a larger catalogue, then embeds every one-packet deviation
-into that game. The [menu transfer](../Interaction/ReactiveMenuNash.lean)
-requires the prescribed physical policy to be admitted at every legal
-decision of the smaller menu. Here the canonical packet and counted slot
-provide that condition, including at decisions reached after a deviation.
-The root transfer applies to every prior covered by finite branching.
-
-The first-turn reference and the candidate have the same prescribed expected
-payoff by their initialized readout laws. The
-[unilateral prefix proof](../Vegas/Game/FirstTurnReferenceRegularity.lean)
-checks agreement on deviation histories, including histories with zero
-prescribed reach. Before default or focal debt, an actual earlier timely
-first response records a submission for a still-ready foreign event. A
-repeat callback therefore has no pending submission for that event. This
-argument allows repeated activation directly, independently of the prior
-condition used for belief consistency. Assessment fidelity identifies the
-candidate strategy at genuine first decisions, and the menu forces silence
-at the remaining callbacks.
-
-The [exit proof](../Vegas/Game/FirstTurnReferenceExit.lean) rules out foreign
-default before own exit using the opportunity and protected inclusion
-guarantees. Such a default would give an earlier first response outside the
-canonical support on the same history. Together these facts discharge the
-root comparison in the original one-packet game.
-
-The one-packet assessment theorem supplies fidelity, consistency, the exact
-initialized readout law, and pure-choice optimality at every site of zero
-mass under its strategy. The fixed-exit proof combines those local bounds
-with the first-turn Nash comparison for the same assessment.
-[One-packet assessment and preservation](../Vegas/Game/OnePacket/Incentives/EquilibriumPreservation.lean).
-
-Pooled optimality covers free sites, and own source debt gives indifference.
-For a forced site without own debt, the proof selects the keyed or nonlate
-gain comparison for the chosen pure alternative and uses its vanishing
-error. The site limit lemma accepts different source and native history
-types and payoff functions.
-[Site limit lemma](../GameTheoryExtensions/Analysis/Protocol/LocalSimulationLimit.lean).
-
-The initialized readout proof depends on strategy convergence and the ledger
-service law.
-[Initialized readout proof](../Vegas/Game/OnePacket/Incentives/ComparisonRetention.lean).
 
 ## First priority: an explicit audit backend
 

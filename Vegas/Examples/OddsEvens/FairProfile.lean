@@ -2,9 +2,10 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import Vegas.Examples.OddsEvens.Equilibrium
 public import GameTheory.Analysis.Protocol.BehavioralBayes
 public import GameTheory.Math.Probability.FiniteUniform
+public import Vegas.Examples.OddsEvens.Equilibrium
+public import Vegas.Game.IntendedPreservation
 
 @[expose] public section
 

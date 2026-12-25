@@ -61,31 +61,6 @@ theorem BehavioralAssessment.exists_consistent_completion_subsequence
   exact ⟨assessment, rfl, index, increasing, limit,
     ⟨fun n => sequence (index n), fun n => ⟨mixed (index n), bayes (index n)⟩, limit⟩⟩
 
-/-- A varying sequence of fully mixed Bayes assessments has one common
-subsequence converging in both strategies and beliefs. Unlike completion of a
-fixed profile, this permits optimal continuation policies to be selected along
-the sequence before taking the limit. Optimality itself remains a separate
-obligation. -/
-theorem BehavioralAssessment.exists_sequentiallyConsistent_subsequence
-    [∀ who, Countable (M.InformationSite who)]
-    (antichain : M.DecisionInformationAntichain)
-    (sequence : ℕ → M.BehavioralAssessment)
-    (mixed : ∀ n, (sequence n).IsFullyMixed)
-    (bayes : ∀ n, BehavioralAssessment.IsBayesConsistent M (sequence n) antichain)
-    (strategyTight : ∀ who (site : M.InformationSite who),
-      UniformlyTight (fun n => (sequence n).strategy who site.1))
-    (beliefTight : ∀ who site, UniformlyTight (fun n => (sequence n).belief who site)) :
-    ∃ assessment : M.BehavioralAssessment, ∃ index : ℕ → ℕ,
-      StrictMono index ∧
-      BehavioralAssessmentConvergesPointwise (fun n => sequence (index n)) assessment ∧
-      assessment.IsSequentiallyConsistent antichain := by
-  obtain ⟨assessment, index, increasing, converges⟩ :=
-    M.exists_subseq_behavioralAssessmentConvergesPointwise_atSites_of_uniformlyTight
-      sequence strategyTight beliefTight
-  exact ⟨assessment, index, increasing, converges,
-    converges.isSequentiallyConsistent antichain (fun n => mixed (index n))
-      (fun n => bayes (index n))⟩
-
 /-- Compactness retains any already established convergence of projected
 Bayes beliefs. The projection law is an explicit premise: arbitrary consistent
 completion alone supplies no compatibility with another game's beliefs. -/

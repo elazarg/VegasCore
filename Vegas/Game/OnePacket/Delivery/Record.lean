@@ -2,7 +2,7 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import Vegas.Game.OnePacket.Choice.Trembles
+public import Vegas.Game.OnePacket.Choice.HonestResponse
 public import Vegas.Game.OnePacket.Delivery.Shown
 public import Vegas.Game.OnePacket.History.FreshSlots
 public import Vegas.Pending.PublicCompletion

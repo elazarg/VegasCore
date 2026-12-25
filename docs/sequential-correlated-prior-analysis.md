@@ -9,10 +9,14 @@ shared signals say.
 
 ## Why the compiler needs no condition
 
-Beliefs at first turns are the intended beliefs. Histories in which another player
-bound something its client would not are compared with one fixed regular history of
-the same information set, whose prior weight does not vanish along the sequence of
-trembles (`Vegas.exists_irregularReachBound`).
+The one-packet game *delivers* the program: a ledger history stands for a history of
+the program together with a delivery record. The record has everything but the hidden
+values, and it moves by a law that depends on the record only
+(`Vegas.delivery_laws`). So if everyone follows the rules, the probability of a ledger
+history is the probability of the program history times a weight of the record. At a
+turn, a player knows its view of the program and a part of the record. Its belief about
+the program is therefore the one it has in the program, whatever the law of the initial
+draw (`GameTheory.Protocol.InformationModel.Delivery.Laws.exists_sequentialEquilibrium`).
 
 Late decisions are the delicate case. The compiled client uses one lottery at all
 late decisions with the same key: the same packets sent and seen, and the same
@@ -29,16 +33,8 @@ $$ e + (1-f)(v-e), $$
 where $e$ is the payoff after a default, $f$ the probability of failure, and $v$
 the expected payoff from the program's continuation. Private information changes
 $v$, but $v\ge e$, so it does not change which option is best. The probability $f$
-depends only on the packets, and its law is the same at all decisions with one key.
-
-That last claim is where a condition on the prior used to enter. The proof takes two
-intended histories, one from each decision, and exchanges *every* hidden value
-between them, the player's own and the others'. The first history becomes the second,
-so its prior weight does not have to be compared with anything. The packets do not
-show hidden values, so they stay as they are. Hence every function of the packets has
-one sum over the ledger histories that replay either intended history
-(`Vegas.fiber_sum_eq_between`), and the prior weights cancel when the sums are
-normalized (`Vegas.baseExpectationAgrees_of_late`).
+depends only on the record, and the law of the record is the same at all decisions
+with one key.
 
 This uses that commitments hide their values, and that the player prefers finishing
 to a default.

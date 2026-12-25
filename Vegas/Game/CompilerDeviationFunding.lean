@@ -2,8 +2,9 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import Vegas.Game.ClientSpecification
+public import GameTheoryExtensions.Analysis.UtilityComparison
 public import Interaction.ReactiveMenuRationality
+public import Vegas.Game.ClientSpecification
 
 @[expose] public section
 

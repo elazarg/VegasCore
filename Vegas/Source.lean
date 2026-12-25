@@ -6,8 +6,8 @@ public import Vegas.Source.Accounting
 public import Vegas.Source.Basic
 public import Vegas.Source.BindingSubmission
 public import Vegas.Source.BindingNormalization
-public import Vegas.Source.CellSwap
-public import Vegas.Source.CellSwapDebt
+public import Vegas.Source.CellLookup
+public import Vegas.Source.SameCells
 public import Vegas.Source.CommitmentInterface
 public import Vegas.Source.ConditionedInitialFiber
 public import Vegas.Source.ConditionedInitialHistory
@@ -29,12 +29,10 @@ public import Vegas.Source.Forfeit
 public import Vegas.Source.GuardPrediction
 public import Vegas.Source.Honest
 public import Vegas.Source.InitialState
-public import Vegas.Source.IntendedBetween
 public import Vegas.Source.IntendedDeparture
 public import Vegas.Source.IntendedForPlayer
 public import Vegas.Source.IntendedGame
 public import Vegas.Source.IntendedPlay
-public import Vegas.Source.IntendedPrefixSwap
 public import Vegas.Source.Metadata
 public import Vegas.Source.ObservationRecall
 public import Vegas.Source.PrivateInputs

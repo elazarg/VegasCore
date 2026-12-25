@@ -27,15 +27,6 @@ theorem cut_eq_of_completionOrder_eq (left right : graph.Config)
   intro event
   rw [← left.history_exact, ← right.history_exact, order]
 
-omit [DecidableEq Player] in
-/-- Extending chronological history preserves every completed event. -/
-theorem completed_subset_of_history_prefix (before after : graph.Config)
-    (histories : before.history.IsPrefix after.history) :
-    before.cut.completed ⊆ after.cut.completed := by
-  intro event completed
-  rw [← after.history_exact]
-  exact (histories.map EventCompletion.event).subset ((before.history_exact event).mpr completed)
-
 /-- Equal player observations identify all fields visible to that player. -/
 theorem store_eq_of_playerObserve_eq (who : Player) (left right : graph.Config)
     (observations : graph.playerObserve who left = graph.playerObserve who right)

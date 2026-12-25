@@ -329,7 +329,6 @@ theorem SettlesFreshCalls.environment
         exact ⟨fun completedNow => (notCompleted completedNow).elim, before.2.1,
           fun receipt => (finished (before.2.2 receipt)).elim⟩
 
-
 /-- The settlement invariant holds at every legal history. -/
 theorem settlesFreshCalls_history {horizon : Nat}
     {scheduler : (app).Scheduler}
@@ -370,6 +369,5 @@ theorem settlesFreshCalls_history {horizon : Nat}
                     remaining execution
                     (inclusion ⟨remaining + 1, none, execution⟩ prior) prior valid command next
                     supported
-
 
 end Vegas.EventGraphRuntime

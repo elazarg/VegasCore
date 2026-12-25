@@ -90,30 +90,4 @@ theorem eventRecorded_iff (past : List ((reactiveApplication timeouts) leaks).Pl
   classical
   simp only [eventRecorded, List.any_eq_true, decide_eq_true_eq]
 
-/-- The actual native response records the submitted event immediately,
-independently of later inclusion or rejection. -/
-theorem eventRecorded_respond
-    (execution : ((reactiveApplication timeouts) leaks).Execution) (who : Player)
-    (response : ((reactiveApplication timeouts) leaks).Action) (event : graph.EventId)
-    (submitted : (submittedEvent? timeouts) leaks response = some event) :
-    (eventRecorded timeouts) leaks
-      ((execution.respond ((reactiveApplication timeouts) leaks) who response).logs who) event =
-        true := by
-  apply ((eventRecorded_iff timeouts) leaks _ event).mpr
-  simp only [ReactiveApplication.Execution.respond, ↓reduceIte]
-  exact ⟨_, List.mem_append_right _ (List.mem_singleton_self _), submitted⟩
-
-/-- The discipline persists when any player takes another native response. -/
-theorem eventRecorded_respond_of_recorded
-    (execution : ((reactiveApplication timeouts) leaks).Execution) (who observer : Player)
-    (response : ((reactiveApplication timeouts) leaks).Action) (event : graph.EventId)
-    (recorded : (eventRecorded timeouts) leaks (execution.logs observer) event = true) :
-    (eventRecorded timeouts) leaks
-      ((execution.respond ((reactiveApplication timeouts) leaks) who response).logs observer)
-        event = true := by
-  obtain ⟨entry, member, submitted⟩ := ((eventRecorded_iff timeouts) leaks _ event).mp recorded
-  apply ((eventRecorded_iff timeouts) leaks _ event).mpr
-  exact ⟨entry, ((reactiveApplication timeouts) leaks).respond_recall_mono execution who observer
-    response member, submitted⟩
-
 end Vegas.EventGraphRuntime

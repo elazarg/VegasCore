@@ -150,10 +150,8 @@ abbrev idle (n : Nat) (ex : app.Execution) : app.ProtocolState := some ⟨n, non
 abbrev active (n : Nat) (i : Player) (ex : app.Execution) : app.ProtocolState :=
   some ⟨n, some i, ex⟩
 
-
 abbrev Called (ex : app.Execution) (i : Player) :=
   builder ex.environmentRecall (ex.observeEnvironment app) = PMF.pure (.activate i)
-
 
 theorem activation_step (n : Nat) (ex : app.Execution) (i : Player)
     (called : Called ex i) (joint : Player → Option app.Action) :

@@ -2,7 +2,6 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import Vegas.Game.OnePacket.Beliefs.DisclosureResolves
 public import Vegas.Game.OnePacket.Delivery.Game
 
 @[expose] public section

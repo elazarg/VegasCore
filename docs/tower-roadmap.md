@@ -11,54 +11,42 @@ For a stated class of programs, every law of results of a sequential equilibrium
 of the program's game is one of the ledger game. The proof is a composition of
 one theorem per step, and each condition appears at the step that needs it.
 
-The paper already has an end-to-end theorem for equilibria in which everyone
-follows the rules (`Vegas.Paper.intended_raw_sequentialEquilibrium_preserved`).
-**The tower is meant to replace its proof, not to stand next to it.** It should
-also explain which ledger operation needs which condition, and cover equilibria
-in which players withhold on purpose. The paper leaves those open for sequential
-equilibrium.
+The paper has an end-to-end theorem for equilibria in which everyone follows the
+rules (`Vegas.Paper.intended_raw_sequentialEquilibrium_preserved`). Its proof is now
+a composition of two steps of the tower. What is missing are equilibria in which
+players withhold on purpose. The paper leaves those open for sequential equilibrium.
 
-### What gets replaced
+### The proof of the paper's theorem
 
-The paper's proof has two stages. The second, from the one-packet game to the raw
-ledger, is already one step of the tower and stays. The first,
-`Vegas.intended_onePacket_sequentialEquilibrium_preserved`, goes from the program
-to the one-packet game at once. It handles withholding, late messages and pending
-messages together, and it is the part to replace.
+| From | To | Theorem |
+| --- | --- | --- |
+| the program | the one-packet game | [delivered games](../GameTheoryExtensions/Analysis/Protocol/Delivery.lean), applied to the [one-packet game](../Vegas/Game/OnePacket/Delivery.lean) |
+| the one-packet game | the raw ledger | the [count audit](../Vegas/Game/OnePacket/Raw/Extension.lean) deters every other packet |
 
-The transition is finished when
+The first row replaces a proof that treated the ledger directly. It bounded the
+influence of hidden deviations, exchanged hidden values between histories, and
+compared incentives site by site, all on ledger histories. That proof is deleted; the
+tag `paper-2026-12-24` has it.
 
-1. the paper's theorem is proved through the steps of the tower;
-2. no result of the paper uses the direct first stage;
-3. the code that only the direct stage needed is deleted.
+| Lines of Lean | Direct proof | Delivery |
+| --- | --- | --- |
+| behind the paper's results, whole files | 282,000 | 201,000 |
+| about the one-packet game | 80,000 | 14,500 |
+| general theorem, which mentions no ledger | none | 3,000 |
 
-Counting whole files, the third point covers at most about 63,000 of the 253,000
-lines behind the paper's results. The rest of what the direct stage uses also
-serves other results.
+The statements differ from the tagged ones in three places:
 
-No module of the tower occurs in the proof of the paper's theorem yet. But the
-direct stage is being taken apart from its own side. Its longest argument showed
-that hidden deviations of other players do not disturb a player's beliefs, by
-repairing each such history into a regular one. One estimate replaces it
-(`Vegas.exists_irregularReachBound`): the trembles that allow hidden deviations are
-made rarer than any regular history. The estimate needs no condition on private
-information, and the repair code is deleted.
+* The theorem holds for every law of the initial draw, without a condition on private
+  information.
+* The first step does not assume that the message bounds cover the private inputs.
+* The statement about beliefs covers only turns at which the player has not yet sent a
+  packet for the open event. It used to cover later turns as well.
 
-The comparison of late decisions that look alike has been replaced too. It used to
-exchange one player's private information between two histories, so the initial draw
-had to satisfy a condition. Now it exchanges all hidden values between two histories
-of the program (`Vegas.fiber_sum_eq_between`,
-`Vegas.baseExpectationAgrees_of_late`). The paper's theorem therefore holds for every
-law of the initial draw, and the code for the condition is deleted.
+### What could limit it
 
-### What could prevent it
-
-* For equilibria that include withholding, late messages together with visible
-  pending messages may lose results. Then the tower covers only play that follows
-  the rules there.
-* The paper's theorem keeps the decisions and beliefs of the original
-  equilibrium. The late-message step keeps results only. For play that follows the
-  rules, the tower needs the stronger form described in item 2.
+For equilibria that include withholding, late messages together with visible pending
+messages may lose results. Then the tower covers only play that follows the rules
+there.
 
 ## The steps
 
@@ -68,8 +56,8 @@ source programs.
 | Step adds | Condition | What it keeps | Deadline games | Programs |
 | --- | --- | --- | --- | --- |
 | omitting and withholding | nobody prefers to fail | results, and play before a failure | checked | checked, with a forfeit as large as the payoff range |
-| late messages that can be lost | independent private information, a fixed payoff after a failure | results | checked, one late chance per event | checked for Odds–Evens through its deadline game; otherwise only together with the next step, and only for play that follows the rules |
-| seeing pending messages | no step of its own, see item 2 | with the step before | not expressible | only together with the step before |
+| late messages that can be lost | independent private information, a fixed payoff after a failure | results | checked, one late chance per event | checked for Odds–Evens through its deadline game; for all programs together with the next step, if everyone follows the rules |
+| seeing pending messages | no step of its own, see item 2 | with the step before | not expressible | checked together with the step before, for play that follows the rules |
 | forbidden packets | a funded audit | play, up to renamed packets | not needed | checked, from any equilibrium of the game above it |
 
 The checked entries are `Vegas.DeadlineGame.Deterrent.results_withhold`,
@@ -132,27 +120,24 @@ Two facts proved for this hold in general: the theorem about forced moves
 that a state of any source program determines its history
 (`Vegas.SourceProgram.Setup.protocol_state_injective`).
 
-### 2. Late and pending messages for play that follows the rules (next)
+### 2. Late and pending messages for play that follows the rules (done)
 
-The plan was to add pending messages as a step of its own, after late messages.
-That order does not work. The points below are hand arguments, except where a
-theorem is named.
+These two operations have to be added together. The points below are hand
+arguments, except where a theorem is named.
 
 * The events of a program are totally ordered
   (`Vegas.SourceProgram.Setup.informationGraph_total`), so nothing else is ready
   while a message is pending. Seeing it early matters only if it is lost later. So
-  this step has no content without late messages.
+  pending messages have no content without late messages.
 * If late messages come first and are invisible, players can use them to correlate
-  their play. Showing pending messages then changes that game. So the two have to
-  be added together.
+  their play. Showing pending messages then changes that game.
 * If everyone follows the rules, a ledger history is a history of the program
   together with a history of deliveries: when messages are sent, seen and included.
   Deliveries depend only on public data and on the value being opened. Sending at
   once is optimal in the delivery part.
 
-So for this kind of play one theorem should cover late messages, repeated chances
-and pending messages, and it should keep decisions and beliefs. It needs no
-independence of private information.
+So one theorem covers late messages, repeated chances and pending messages. It keeps
+decisions and beliefs, and it needs no independence of private information.
 
 **The theorem.** A *delivered game* is a game together with a *delivery process*. At
 a history in which everyone followed the rules, the state is a pair: a history of the
@@ -176,35 +161,24 @@ argument has three parts:
    over options, whatever else they know. If the lottery is best on average, it is
    best for each of them, because $f$ is the same for all and $v\ge e$.
 
-Then a ledger only has to be shown to be such a game, one step at a time. The direct
-stage proves these three parts as well, but on the ledger itself, with estimates
-along the way and by exchanging hidden values between histories.
+Then a ledger only has to be shown to be such a game, one step at a time.
 
-*Done when* the direct stage is an instance of this theorem and the code it covers is
-deleted.
+The theorem is
+`GameTheory.Protocol.InformationModel.Delivery.Laws.exists_sequentialEquilibrium`,
+with `GameTheory.Protocol.InformationModel.Delivery.Laws.terminal_law` for the results.
+It covers any finite number of late chances. The one-packet game of a program is a
+delivered game (`Vegas.delivery_laws`), and a failure costs what the theorem asks
+(`Vegas.delivery_stakes`). The preservation theorem follows
+(`Vegas.intended_onePacket_sequentialEquilibrium_preserved`).
 
-*Replaces* the direct stage: most of the
-[beliefs](../Vegas/Game/OnePacket/Beliefs.lean) and
-[incentives](../Vegas/Game/OnePacket/Incentives.lean) of the one-packet game, and the
-exchange of hidden values in packets, states and histories.
-
-*Status:* the theorem about delivered games is proved
-(`GameTheory.Protocol.InformationModel.Delivery.Laws.exists_sequentialEquilibrium`,
-and `GameTheory.Protocol.InformationModel.Delivery.Laws.terminal_law` for the results),
-in about 3,200 lines that mention no ledger. It covers any finite number of late
-chances. The one-packet game of a program is proved to be a delivered game
-(`Vegas.delivery_laws`) in which a failure costs what the theorem asks
-(`Vegas.delivery_stakes`). What is left is to derive the statement of the direct stage
-from the two, and then to delete the direct stage. So far these modules only add code.
-
-*Open:* the same step for equilibria in which players withhold on purpose. There
+*Not covered:* the same step for equilibria in which players withhold on purpose. There
 only results can be kept, and correlated information is known to break it
 (`Vegas.LateDrop.exists_result_lost`).
 
-### 3. Several late chances
+### 3. Several late chances for equilibria with withholding (next)
 
-For play that follows the rules this is part of item 2. It remains a separate item
-for equilibria that include withholding.
+This is the next item. For play that follows the rules it is part of item 2. What
+remains are equilibria that include withholding.
 
 The ledger activates a player repeatedly before a deadline. Deadline games give
 one late chance per event, with an inclusion probability that depends only on
@@ -252,17 +226,22 @@ its results are deleted when the general theorem covers it.
 
 Join the result with the checked step for forbidden packets.
 
-*Done when* the paper's theorem follows from the tower with its present statement,
-or the statement is changed on purpose.
+For play that follows the rules the paper's theorem is this composition. *Done when*
+the same holds for equilibria that include withholding, for a stated class of
+programs.
 
 ### 6. Removal
 
-*Done when* the direct first stage and the code that only it used are gone, and
-the paper describes the new proof.
+The direct first stage and the code that only it used are gone. *Done when* the
+paper describes the new proof, and what served only the old one is deleted.
+
+One such result is left, because the paper states it:
+`Vegas.Paper.two_player_repair_retains_draw`, with its
+[proof](../Vegas/Game/SplicePoint.lean). No other proof uses it.
 
 The theorems about [shared signals](../Vegas/Game/SharedSignalImplementation.lean)
 and the [example with correlated bits](../Vegas/Examples/CorrelatedInitialBits.lean)
-go in this step too. They served to get around a condition on private information
+go in this step too. They served to get around the condition on private information
 that the paper's theorem no longer has.
 
 ## Clients

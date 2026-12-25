@@ -187,5 +187,4 @@ theorem SourceResidual.prescribed_defaultDistribution_fromSequential [Finite Pla
   simp only [PMF.map_comp, Function.comp_def, graph.fromSequentialConfig_defaulted] at transported
   exact transported.symm.trans law
 
-
 end Vegas

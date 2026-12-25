@@ -138,7 +138,6 @@ theorem runFrom_support_finite [Finite ι] (transitions : E.FiniteTransitions)
   exact runBehavioralFrom_support_finite_of_choices transitions _
     (fun _ _ _ => by simp [Policy.toBehavioral]) fuel history
 
-
 theorem runBehavioralFrom_expect_tendsto
     [∀ who (site : M.InformationSite who), Finite (M.Choice who site.1)]
     (transitions : E.FiniteTransitions)
@@ -206,47 +205,5 @@ theorem runBehavioralFrom_expect_tendsto
             (runBehavioralFrom_support_finite transitions profile fuel _)
         intro target realized
         exact induction _
-
-variable [DecidableEq ι]
-
-omit [Finite ι] in
-theorem truncatedContinuationContext_integrableAt_of_finite
-    [Finite ι] [∀ who (site : M.InformationSite who), Finite (M.Choice who site.1)]
-    (transitions : E.FiniteTransitions)
-    (assessment : M.BehavioralAssessment) {who : ι} (site : M.InformationSite who)
-    [Finite (M.InformationHistory who site.1)]
-    (payoff : E.History → ℝ) (fuel : ℕ) (alternative : M.BehavioralPolicy who) :
-    (assessment.truncatedContinuationContext site payoff fuel).IntegrableAt alternative :=
-  payoffIntegrable_bind_of_finite _ _ _ fun _ => payoffIntegrable_of_finite_support _ _
-    (runBehavioralFrom_support_finite transitions _ fuel _)
-
-theorem BehavioralAssessmentConvergesPointwise.context_value
-    [∀ who (site : M.InformationSite who), Finite (M.Choice who site.1)]
-    (transitions : E.FiniteTransitions)
-    {sequence : ℕ → M.BehavioralAssessment} {assessment : M.BehavioralAssessment}
-    (converges : BehavioralAssessmentConvergesPointwise sequence assessment)
-    {who : ι} (site : M.InformationSite who)
-    [Finite (M.InformationHistory who site.1)]
-    (payoff : E.History → ℝ) (fuel : ℕ)
-    (alternatives : ℕ → M.BehavioralPolicy who) (alternative : M.BehavioralPolicy who)
-    (alternativesConverge : ∀ decision : M.InformationSite who,
-      PMFConvergesPointwise (fun n => alternatives n decision.1) (alternative decision.1)) :
-    Tendsto (fun n => ((sequence n).truncatedContinuationContext site payoff fuel).value
-      (alternatives n)) atTop
-      (nhds ((assessment.truncatedContinuationContext site payoff fuel).value alternative)) := by
-  let _ : Fintype (M.InformationHistory who site.1) := Fintype.ofFinite _
-  have tower (current : M.BehavioralAssessment) (policy : M.BehavioralPolicy who) :=
-    current.continuationContextWith_value_tower (M.truncatedRunner fuel) site payoff policy
-      (truncatedContinuationContext_integrableAt_of_finite transitions current site payoff fuel
-          policy)
-  simp_rw [BehavioralAssessment.truncatedContinuationContext, tower]
-  apply (converges.belief who site).expect_varying_finite
-  intro history
-  apply runBehavioralFrom_expect_tendsto transitions
-  intro player decision
-  by_cases same : player = who
-  · subst player
-    simpa only [Profile.update_same] using alternativesConverge decision
-  · simpa only [Profile.update_of_ne _ _ same] using converges.strategy player decision
 
 end GameTheory.Protocol.InformationModel

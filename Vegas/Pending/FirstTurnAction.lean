@@ -358,5 +358,4 @@ theorem firstTurn_fixedAction_continuation
         action execution
       ready supported untouched bounded effective silent
 
-
 end Vegas.EventGraphRuntime

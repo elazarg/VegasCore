@@ -3,7 +3,6 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import Vegas.Game.IntendedPreservation
-public import Vegas.Game.OnePacket.History.ReplayInputs
 public import GameTheory.Analysis.Protocol.SequentialExistence
 
 @[expose] public section

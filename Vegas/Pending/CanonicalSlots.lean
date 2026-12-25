@@ -258,7 +258,6 @@ def CanonicalSlotsUsed (execution : (app).Execution)
     (serial = execution.application.publicView.bindingCount who ∧ PendingBinding timeouts leaks
         execution who)
 
-
 /-- At an owner-solitary turn at an event it has not submitted for, no binding
 of `who` it has submitted for is unfinished: that binding would be ready too. -/
 theorem not_pendingBinding_at_turn

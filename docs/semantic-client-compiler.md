@@ -106,7 +106,7 @@ bound or sufficiency proof.
 
 `ClientCompilation.refinement` records one native one-packet assessment and
 its exact extension to the selected raw assessment. Its
-[`OnePacketAssessmentFidelity`](../Vegas/Game/OnePacket/Incentives/AssessmentFidelity.lean)
+[`OnePacketAssessmentFidelity`](../Vegas/Game/OnePacket/AssessmentFidelity.lean)
 certificate identifies genuine first source decisions: the intended source
 view is displayed, the site is forced, and its pending event has no earlier
 activation. In a well-formed setup, the projected intended view entails no
@@ -115,9 +115,10 @@ At every such site the native choice law equals the canonical realization
 `honestChoice` of the supplied intended strategy. This is pointwise agreement,
 including at sites of zero equilibrium probability.
 
-At forced own-turn sites whose projection is an intended
-decision, the actual partial replay law of the native posterior equals the
-supplied intended posterior on complete source histories. Replay failure has
+At forced sites with a pending event of the player whose projection is an
+intended decision, the actual partial replay law of the native posterior equals
+the supplied intended posterior on complete source histories. This includes later
+activations, as long as the player has not submitted for the event. Replay failure has
 zero posterior mass. Every intended information site has a native realization.
 At each such corresponding native site, every legal history in its intended
 source information set has a native history that replays to it exactly,

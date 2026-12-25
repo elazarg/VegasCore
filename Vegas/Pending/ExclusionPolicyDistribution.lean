@@ -129,7 +129,6 @@ theorem AcceptanceWitness.reactive_runPlan (graph : Vegas.EventGraph Player L)
   rw [← nextEq]
   simpa only [completed] using (State.drain_runPlan_canonical graph profile native).symm
 
-
 /-- Acceptance has the continuation of its certified graph completion, for every
 continuation that automatic default completion leaves unchanged. -/
 theorem AcceptanceWitness.reactive_continuation {graph : Vegas.EventGraph Player L}

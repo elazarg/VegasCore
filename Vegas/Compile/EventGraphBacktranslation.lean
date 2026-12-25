@@ -257,7 +257,6 @@ theorem encodeCompletions?_decodeCompletions_eq_some
       · exact chosen.symm
       · exact noNew.symm
 
-
 /-- A source action other than withholding encodes, at a publication event, to
 disclosure. -/
 theorem encodeEventAction?_discloses :

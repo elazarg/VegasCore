@@ -214,7 +214,6 @@ theorem completesPlay : CompletesPlay deadlines leaks startLaw horizon schedule 
   exact runRounds_complete (input) ((app).anchoredPolicy execution players)
     execution reached
 
-
 omit [Fact (graph.order.eventCount ≤ 4)]
   [Fact (∀ event : graph.EventId, (graph.actor? event).isSome = true)] in
 /-- Every raw history receives an owner opportunity, protected inclusion and

@@ -2,9 +2,13 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import Vegas.Game.OnePacket.Beliefs.OpeningUnique
-public import Vegas.Game.OnePacket.Beliefs.RevealMasses
+public import Vegas.Game.OnePacket.Choice.Opening
+public import Vegas.Game.OnePacket.Choice.SlotResponse
+public import Vegas.Game.OnePacket.Choice.SourceTurn
 public import Vegas.Game.OnePacket.Delivery.Responses
+public import Vegas.Game.OnePacket.History.OperationalReads
+public import Vegas.Game.OnePacket.History.Retention
+public import Vegas.Pending.ReactiveUnusableBinding
 
 @[expose] public section
 

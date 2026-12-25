@@ -143,7 +143,6 @@ theorem handle_opening_playerView_congr
       exact timely
     simp [handle, Message.sender, inactive, rightActive, leftReady, rightReady, timely, rightLate]
 
-
 /-- The canonical opening of a stored successful binding is exactly its opening
 submission. -/
 theorem canonical_opening_exact
@@ -364,7 +363,6 @@ private theorem opening_response_matched
         (rightActive.application.ownTurn?_of_ready ownerSolitary rightReady owned) rightClosed, rfl,
       bindingTraffic_respond_other foreign.symm activated _ _ (Or.inl ⟨rfl, rfl⟩)⟩
 
-
 private theorem opening_ready_handler
     {event : graph.EventId} {owner : Player} {payload : L.Ty}
     {binding : FieldRef graph.layout (.binding owner payload)}
@@ -531,7 +529,6 @@ private theorem opening_stopped_readout_congr
   · exact ⟨⟨leftRemaining, ⟨leftTrace⟩⟩, fun _ => rfl⟩
   · exact ⟨⟨rightRemaining, ⟨rightTrace⟩⟩, fun _ => rfl⟩
   · exact same
-
 
 private theorem recorded_false_round
     {scheduler : (app).Scheduler}
@@ -722,7 +719,6 @@ private theorem silent_foreign_stopped_readout_congr
   · exact ⟨⟨leftRemaining, ⟨leftTrace⟩⟩, fun _ => rfl, leftUnrecorded⟩
   · exact ⟨⟨rightRemaining, ⟨rightTrace⟩⟩, fun _ => rfl, rightUnrecorded⟩
   · exact same
-
 
 /-- Equal fixed public choices at a solitary foreign publication have equal
 stopped focal traffic. For a disclosure, the raw value must also agree. -/

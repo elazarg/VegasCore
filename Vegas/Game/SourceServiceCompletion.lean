@@ -248,13 +248,7 @@ theorem blockRun_untouched
   intro event later
   exact finalSeen.untouched (Nat.not_lt.mpr later)
 
-
 end
-
-/-- Every recorded response saw only events of rank at most `bound` ready. -/
-abbrev ReadySeen (bound : Nat)
-    (execution : (serviceApplication setup deps duration leaks).Execution) : Prop :=
-  EventGraphRuntime.RememberedReadyAtMost bound execution
 
 /-- An execution where the events of rank below `rank` have completed, no
 recorded response has seen the event of rank `rank` ready, and which the
@@ -288,28 +282,6 @@ variable (setup : Setup (Player := Player) (L := L))
   (timeouts : EventTimeouts setup.informationGraph)
   (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket setup.informationGraph))
 
-variable {setup} in
-/-- Every saved ready event lies at or before the current actual sequential prefix. -/
-theorem readySeen_of_rawTrace {horizon rank : Nat}
-    {scheduler : (application setup timeouts leaks).Scheduler}
-    {control : (application setup timeouts leaks).Control}
-    (trace : ((application setup timeouts leaks).protocol (initialDistribution setup) horizon
-      scheduler).Trace
-      (some control))
-    (ordered : control.execution.application.config.cut.IsPrefix rank) :
-    ReadySeen setup leaks rank control.execution := by
-  have facts := legalFacts setup leaks horizon scheduler control trace
-  intro owner entry member event readyView
-  by_cases completed : event ∈ control.execution.application.config.cut.completed
-  · exact Nat.le_of_lt ((ordered.2 event).mp completed)
-  · obtain ⟨extra, order, _together, _activated, _accepted⟩ :=
-      facts.eventStable owner entry member event readyView completed
-    have ready := ready_of_eventReady_extends order readyView completed
-    have actual : control.execution.application.config.cut.IsPrefix event.val :=
-      ⟨event.isLt.le, fun query =>
-        setup.informationGraph.sequentialize_mem_completed_iff_lt_of_ready _ ready⟩
-    exact (actual.unique ordered).le
-
 /-- **A reached boundary.** The execution of a legal history at a scheduler
 boundary, whose configuration is a prefix at `rank`, with every event from
 `rank` on untouched and every own submission made at its author's turn. -/
@@ -323,9 +295,7 @@ structure ReachedBoundary (horizon : Nat) (scheduler : (application setup timeou
     Untouched setup leaks event execution
   turns : ∀ who, OwnSubmissionsAtTurn timeouts leaks execution who
 
-
 end Sequential
-
 
 section
 

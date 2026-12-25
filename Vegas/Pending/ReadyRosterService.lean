@@ -93,8 +93,6 @@ private theorem skippedRosterEntry {event : graph.EventId}
     activation := by intros; contradiction
     inclusion := fun late => absurd late (by omega) }
 
-
-
 private theorem readyRoster_environment {event : graph.EventId}
     {offset entryClock : Nat} {obsolete : Bool} {control : (app).Control}
     (network : (NetworkPolicy (rosterTimeouts graph)) leaks)
@@ -223,8 +221,6 @@ theorem readyRoster_history
   | _, .extend prior joint _ reached =>
       readyRoster_transition graph inputs leaks rosters network _ _ prior
         (readyRoster_history graph inputs leaks rosters network prior) joint reached
-
-
 
 theorem readyRoster_contract (inputs : PMF graph.Inputs)
     (network : (NetworkPolicy (rosterTimeouts graph)) leaks)

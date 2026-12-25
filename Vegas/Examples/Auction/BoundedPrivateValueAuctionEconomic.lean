@@ -111,5 +111,4 @@ theorem truthful_joint_distribution_expected (who : Player) :
   rw [expect_map]
   exact uniformPrior_expected_surplus who
 
-
 end Vegas.Examples.BoundedPrivateValueAuction

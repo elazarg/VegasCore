@@ -164,5 +164,4 @@ theorem CompletionBoundary.runToHorizon_distribution {Outcome : Type*}
     exact ⟨next, later⟩
   exact localLaw.runToHorizon completes execution ⟨rank, boundary⟩ boundary.supported bounded
 
-
 end Vegas

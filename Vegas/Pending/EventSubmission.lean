@@ -29,7 +29,6 @@ structure Submission (graph : Vegas.EventGraph Player L) where
   packet : Payload graph
   opening : Option (Raw L)
 
-
 /-- Register opening data only for a fresh handle owned by the sender. Initial
 handles and foreign handles cannot acquire meanings through this operation. -/
 def Submission.register (submission : Submission graph) (state : State graph)

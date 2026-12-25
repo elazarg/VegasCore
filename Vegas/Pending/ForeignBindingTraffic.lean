@@ -245,8 +245,6 @@ theorem decidedOpportunity_transmits {bound : graph.EventId → Nat}
   unfold fixedOpportunity
   simp only [unrecorded, Bool.false_eq_true, ↓reduceIte, fitsView, decision, reduceCtorEq]
 
-
-
 private theorem decided_binding_response
     {horizon remaining : Nat}
     {scheduler : (app).Scheduler}
@@ -444,7 +442,6 @@ theorem binding_response_matched
                   rightClosed, rfl,
               bindingTraffic_respond_other foreign.symm activated _ _ (Or.inl ⟨rfl, rfl⟩)⟩
 
-
 /-- Decided foreign bindings of equal admission, run until the binding completes from
 equal starting readouts, give equal stopped readout laws. -/
 theorem binding_stopped_readout_congr
@@ -584,7 +581,6 @@ theorem binding_stopped_readout_congr
   · exact ⟨⟨leftRemaining, ⟨leftTrace⟩⟩, fun _ => rfl, leftOwn, leftSlots⟩
   · exact ⟨⟨rightRemaining, ⟨rightTrace⟩⟩, fun _ => rfl, rightOwn, rightSlots⟩
   · exact same
-
 
 /-- Fixed decisions of equal admission at a solitary foreign binding have the
 same stopped focal traffic law. The starting prefixes come from the actual
@@ -754,8 +750,6 @@ theorem foreign_firstTurn_fixedRun
     exact holds running
   · exact fun _ => ready
 
-
-
 /-- The honest foreign first-turn phase is the native mixture of fixed
 canonical decisions, with the same arbitrary focal policy in every branch. -/
 theorem foreign_firstTurn_mixture
@@ -790,6 +784,5 @@ theorem foreign_firstTurn_mixture
   intro action _
   exact foreign_firstTurn_fixedRun scheduler bound turns reference focal deviation owner event
     owned solitary action execution ready
-
 
 end Vegas.EventGraphRuntime

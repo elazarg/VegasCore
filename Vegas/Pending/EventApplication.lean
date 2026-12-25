@@ -53,6 +53,17 @@ omit R in
     (Raw.mk payload value).as? payload = some value := by
   simp [as?]
 
+omit R in
+/-- Raw data read at its own type is its value. -/
+theorem eq_of_as?_eq_some {raw : Raw L} {payload : L.Ty} {value : L.Val payload}
+    (read : raw.as? payload = some value) : raw = ⟨payload, value⟩ := by
+  rcases raw with ⟨ty, rawValue⟩
+  unfold Raw.as? at read
+  split_ifs at read with same
+  subst same
+  cases Option.some.inj read
+  rfl
+
 end Raw
 
 instance : DecidableEq (Raw L) := fun left right =>
@@ -1139,22 +1150,6 @@ theorem handle_commitment_tables (timeouts : EventTimeouts graph)
     (handle_commitment_iff timeouts state next id event candidate).mp accepted
   rw [nextEq]
   exact ⟨rfl, rfl, handleOwner.trans sender.symm⟩
-
-/-- An accepted commitment completes its ready event and installs its handle there. -/
-theorem handle_commitment_accepted (timeouts : EventTimeouts graph)
-    (state next : State graph) (id : MessageId Player) (event : graph.EventId)
-    (candidate : Handle graph)
-    (accepted : handle timeouts state ⟨id, .commitment event candidate⟩ = some next) :
-    state.config.cut.Ready event ∧ state.accepted (.inr event) = none ∧
-      next.accepted = Function.update state.accepted (.inr event) (some candidate) ∧
-      event ∈ next.config.cut.completed := by
-  obtain ⟨_, ready, _, owner, payload, outputEq, codeEq, _, _, _, vacant, _, nextEq⟩ :=
-    (handle_commitment_iff timeouts state next id event candidate).mp accepted
-  refine ⟨ready, vacant, (handle_commitment_tables timeouts state next id event candidate
-    accepted).2.1, ?_⟩
-  rw [nextEq]
-  change event ∈ (state.config.cut.complete event ready).completed
-  exact (EventOrder.Cut.mem_complete _ _ ready _).mpr (Or.inl rfl)
 
 /-- Resolution traffic never changes accepted binding handles or candidate meanings. -/
 theorem handle_resolution_tables (timeouts : EventTimeouts graph)

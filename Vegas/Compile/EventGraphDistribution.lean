@@ -44,7 +44,6 @@ private theorem canonical_ready_least
   rw [ordered.2] at unfinished
   omega
 
-
 theorem commit_head_policy_eq
     {wholeΓ : SourceCtx Player L} {wholeOpen : Finset VarId}
     (whole : SourceProgram Player L wholeΓ wholeOpen)

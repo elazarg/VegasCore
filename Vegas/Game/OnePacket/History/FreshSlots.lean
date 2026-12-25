@@ -10,19 +10,14 @@ public import Vegas.Pending.ReactiveSignedCommitments
 
 @[expose] public section
 
-/-! # Fresh prepared slots are public
+/-! # Which slots are fresh is public
 
-A prepared slot of a player stops being fresh only when that player submits a
-commitment naming it: registration and freezing touch only the sender's own
-handle, inclusion freezes only a handle whose commitment was already submitted,
-and no other step changes the catalogue. So at every legal history of the
-supplied runtime, under arbitrary responses and every scheduler, a player's
-prepared slot is fresh exactly when none of its submitted packets commits to
-it (`Vegas.preparedFresh_history`). Submitted packets are public inputs, so the
-canonical slot a player's decisions use is a function of the public view and
-the inputs (`Vegas.canonicalFreshSlot_eq_publicFreshSlot`): the slot of a
-canonical commitment reveals nothing private beyond what the operational state
-records.
+A prepared slot of a player stops being fresh only if the player sends a commitment that names it.
+So at every legal history, under arbitrary responses and every scheduler, a slot is fresh exactly
+if no packet of the player commits to it (`Vegas.preparedFresh_history`). The slot of a canonical
+commitment is therefore a function of public data
+(`Vegas.canonicalFreshSlot_eq_publicFreshSlot`) and tells nothing about the value. In the one-packet
+game, a commitment that the menu offers names a fresh slot (`Vegas.onePacket_commitment_fresh`).
 -/
 
 noncomputable section

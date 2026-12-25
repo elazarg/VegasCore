@@ -187,6 +187,4 @@ theorem pending_le_budget (control : (app).Control)
   (pending_bound_invariant.history startLaw horizon (fun _ _ => le_rfl) trace).trans
     (inputs_le_budget control trace)
 
-
-
 end Vegas.EventGraphRuntime.PeriodicService

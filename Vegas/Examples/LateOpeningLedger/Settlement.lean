@@ -239,7 +239,6 @@ theorem reply_rounds (q : Chance) (bit : Bool) (label : Fin 3) (slot : Fin 2) (a
     ReactiveApplication.runRounds, opening_receipt q bit label slot answer, PMF.pure_bind,
     ReactiveApplication.runRounds]
 
-
 private theorem terminal_tail (q : Chance) (players : Player → app.Policy) (first rest : Nat)
     (start middle final : app.Execution)
     (prefixLaw : app.runRounds (scheduler q) players first start = PMF.pure middle)

@@ -86,5 +86,4 @@ theorem serviceDecision_resolution_cases
       evidence, first, disclosureSubmission, WitnessedSubmission.normalizeReactive,
       Submission.normalizeReactive_none]
 
-
 end Vegas.EventGraphRuntime

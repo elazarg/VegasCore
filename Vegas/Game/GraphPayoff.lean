@@ -184,7 +184,6 @@ theorem graphObservation_factors (setup : Setup (Player := Player) (L := L))
   · have rightTerminal : ¬ right.cut.Terminal := cut ▸ terminal
     simp only [dite_eq_right terminal, dite_eq_right rightTerminal]
 
-
 /-- Canonical execution has the joint source-order configuration and fixed-exit
 payoff law of the compiled source-information game, for every dependency choice
 and arbitrary setup initial law. -/
@@ -266,6 +265,5 @@ theorem expect_graphPayoff_canonical
     (setup.canonical_graphObservation_distribution deps parameter utility excludedPayoff profile)
   simp only [expect_map, Function.comp_def, graphObservation, project] at law
   exact law
-
 
 end Vegas.SourceProgram.Setup

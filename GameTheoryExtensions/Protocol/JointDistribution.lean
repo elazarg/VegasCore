@@ -26,19 +26,4 @@ theorem behavioralJoint_map_val_eq_product [Fintype ι]
   rw [M.behavioralJoint_eq_independentProduct, PMF.map_comp, ← independentProduct_map]
   rfl
 
-/-- Each player's marginal is its local law, even with infinitely many players
-and only finitely many active movers. -/
-theorem behavioralJoint_map_player [E.FiniteMovers]
-    (policies : ∀ i, M.BehavioralPolicy i) {state : E.State}
-    (trace : E.Trace state) (running : ¬ E.terminal state) (who : ι) :
-    (M.behavioralJoint policies trace running).map (fun joint => joint.1 who) =
-      (policies who (M.infoOf who trace)).map Subtype.val := by
-  rw [behavioralJoint, PMF.map_comp]
-  change (finitaryProduct _ (E.movers state)).map
-    (Subtype.val ∘ fun choices : ∀ i, M.Choice i (M.infoOf i trace) => choices who) = _
-  rw [← PMF.map_comp, finitaryProduct_map_eval]
-  by_cases moving : who ∈ E.movers state
-  · exact Or.inl moving
-  · exact Or.inr (M.isPointMass_of_not_mem_movers policies trace who moving)
-
 end GameTheory.Protocol.InformationModel

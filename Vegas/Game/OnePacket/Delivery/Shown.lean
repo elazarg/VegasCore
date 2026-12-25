@@ -3,9 +3,9 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import Vegas.Game.DecodedCells
-public import Vegas.Game.DecodedRevelations
-public import Vegas.Game.OnePacket.History.SwapRegular
-public import Vegas.EventGraph.SchedulerReplay
+public import Vegas.Game.SourceFieldCells
+public import Vegas.Game.VisibleCells
+public import Vegas.Game.OnePacket.Replay.Exists
 public import Vegas.Source.ProtocolTree
 
 @[expose] public section
@@ -464,8 +464,9 @@ theorem shown_prior (wellFormed : setup.WellFormed) {early : Prop}
           obtain ⟨q, inner, rfl⟩ := PMF.support_map .. ▸ reached
           obtain ⟨q', inner', rfl⟩ := PMF.support_map .. ▸ reached'
           exact shown_step legal.1 legal'.1 inner inner'
-            (intended_of_history wellFormed (prior.extend joint legal reached) q rfl)
-            (intended_of_history wellFormed (prior'.extend joint' legal' reached') q' rfl) same
+            (setup.intended_of_history wellFormed (prior.extend joint legal reached) q rfl)
+            (setup.intended_of_history wellFormed (prior'.extend joint' legal' reached') q' rfl)
+            same
 
 /-- What the public sees after a player's step, from what was shown before it. -/
 theorem shown_after (wellFormed : setup.WellFormed) {y y' : setup.intendedProtocol.History}
@@ -494,9 +495,9 @@ theorem shown_after (wellFormed : setup.WellFormed) {y y' : setup.intendedProtoc
       obtain ⟨q, inner, rfl⟩ := PMF.support_map .. ▸ reached
       obtain ⟨q', inner', rfl⟩ := PMF.support_map .. ▸ reached'
       exact shown_next legal.1 legal'.1 inner inner'
-        (intended_of_history wellFormed (prior.extend joint legal reached) q rfl)
-        (intended_of_history wellFormed (prior'.extend joint' legal' reached') q' rfl) place owned
-          same
+        (setup.intended_of_history wellFormed (prior.extend joint legal reached) q rfl)
+        (setup.intended_of_history wellFormed (prior'.extend joint' legal' reached') q' rfl)
+        place owned same
 
 /-- The open event is the next instruction. -/
 theorem position_of_ready {config : setup.informationGraph.Config}

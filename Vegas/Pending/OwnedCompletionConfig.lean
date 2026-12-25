@@ -574,5 +574,4 @@ theorem focal_single_event_config_distribution
   exact State.drainConfig_of_quiescent (State.ofConfig final) fun other eligible =>
     eligible.1.1 ((same other).symm ▸ completed)
 
-
 end Vegas.EventGraphRuntime
