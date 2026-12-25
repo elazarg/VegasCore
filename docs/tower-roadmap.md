@@ -51,24 +51,23 @@ play that follows the rules.
 
 ## The steps
 
-"Deadline games" are the abstract model of the tower. "Programs" are compiled
-source programs.
+"Programs" are source programs, and "one packet" is their one-packet game on the ledger.
 
-| Step adds | Condition | What it keeps | Deadline games | Programs |
+| Step adds | Condition | What it keeps | Programs | One packet |
 | --- | --- | --- | --- | --- |
-| omitting and withholding | nobody prefers to fail | results, and play before a failure | checked | checked, with a forfeit as large as the payoff range |
-| late messages that can be lost, and seeing pending messages | independent private information, a fixed payoff after a failure | results | checked, for any finite number of late chances | checked for Odds–Evens through its deadline game; for all programs if everyone follows the rules |
+| omitting and withholding | nobody prefers to fail | results, and play before a failure | checked, with a forfeit as large as the payoff range or a fixed payoff after a failure | included in the next row |
+| late messages that can be lost, and seeing pending messages | independent private information, a fixed payoff after a failure | results | checked for the [class of item 4](#4-a-class-of-programs-done), for any finite number of late chances | checked if everyone follows the rules |
 | forbidden packets | a funded audit | play, up to renamed packets | not needed | checked, from any equilibrium of the game above it |
 
-The checked entries are `Vegas.DeadlineGame.Deterrent.results_withhold`,
-`Vegas.RecordGame.Network.exists_same_outcome`,
-`Vegas.Paper.intended_forfeit_sequentialEquilibrium_preserved`,
-`Vegas.Paper.intended_onePacket_preservation` and
-`Vegas.Paper.funded_onePacket_lift`.
+The checked entries for programs are
+`Vegas.SourceProgram.Setup.intended_sequentialEquilibrium_preserved`,
+`Vegas.Paper.intended_forfeit_sequentialEquilibrium_preserved` and
+`Vegas.SourceProgram.Setup.Settles.results_subset`. Those for the one-packet game are
+`Vegas.Paper.intended_onePacket_preservation` and `Vegas.Paper.funded_onePacket_lift`.
 
-The game above the last step is the paper's one-packet game. So the missing part
-of the tower lies between the game with disqualification and the one-packet
-game, for equilibria that may include withholding.
+The game above the last step is the paper's one-packet game. The missing part of the tower
+is to show that it is the program's game over a network, for equilibria that may include
+withholding.
 
 Seeing pending messages adds information and no new actions. On its own it changes
 nothing, because it matters only for a message that is lost later. So it is one step
@@ -98,24 +97,13 @@ These results restrict the design of every later step.
 
 The order is by risk first and then by dependency. Each item says when it is done.
 
-### 1. One program as a deadline game (done)
+### 1. One program as an abstract game (done)
 
-The Odds–Evens program, in which a player may fail at each instruction, and
-[its deadline game](../Vegas/Examples/DeadlineOddsEvens/Game.lean) have the same laws
-of results in sequential equilibrium (`Vegas.DeadlineOddsEvens.program_results`).
+The Odds–Evens program, in which a player may fail at each instruction, was matched with a
+hand-made abstract game. Item 4 does this for a class of programs and replaced it.
 
-The definitions disagreed in these places:
-
-| Difference | How it is resolved |
-| --- | --- |
-| The program completes the events of a failed player by itself; a deadline game gives them to a third player | a skipped event now offers one action, so this move is forced too |
-| The program starts with a silent draw of the initial state | the deadline game starts after it, which is allowed if only one initial state is possible |
-| The program can offer a binding that cannot be opened | excluded by the admission rule |
-
-Two facts proved for this hold in general: the theorem about forced moves
-(`GameTheory.Protocol.InformationModel.Reading.Pads.results_eq`), and the fact
-that a state of any source program determines its history
-(`Vegas.SourceProgram.Setup.protocol_state_injective`).
+One fact proved for this holds in general and is still used, the theorem about forced moves
+(`GameTheory.Protocol.InformationModel.Reading.Pads.results_eq`).
 
 ### 2. Late and pending messages for play that follows the rules (done)
 
@@ -184,9 +172,6 @@ includes messages at random, and the others may see pending messages. Every law 
 of a sequential equilibrium is kept
 (`Vegas.RecordGame.Network.exists_same_outcome`).
 
-For Odds–Evens every law of results of the program is one of its deadline game over any
-network (`Vegas.DeadlineOddsEvens.program_results_subset`).
-
 This replaced the theorem for one late chance per event, which added the chances of one
 event after the other. Two things in the plan turned out differently:
 
@@ -203,41 +188,41 @@ event after the other. Two things in the plan turned out differently:
   express this, because it would make private records dependent.
 * Inclusion that depends on the content of a message.
 * The identification of a program's one-packet game with its own game over a network.
-  This is now a part of item 5.
+  This is a part of item 5.
 
-### 4. A class of programs (next)
+### 4. A class of programs (done)
 
-Show that the game of a program is itself a record game in which players may fail. Then
-both theorems about such games apply to the program directly.
+The game of a program is itself a record game in which players may fail. So the theorem
+about networks applies to the program directly.
 
-**Plan.** A state of the program splits into what everyone sees and what each player keeps
-to itself. The first part becomes the public node, and the second the private records. An
-instruction changes the public part and the record of its owner, by a law that depends on
-these two only. That is what a record game asks for. A state determines its history
-(`Vegas.SourceProgram.Setup.protocol_state_injective`), so the public nodes form a tree.
-Draws and skipped events become moves with one option, which do not matter.
+**The class.** The initial state is known, there are finitely many values, and the guards
+accept every value (`Vegas.SourceProgram.Setup.Elementary`). A player that failed gets a
+payoff that depends only on what it did (`Vegas.SourceProgram.Setup.Settles`).
 
-This goes by recursion on the program and needs no list of stages. It is better than the
-earlier plan, which first turned the program into a deadline game.
+**How.** A state of the program splits into what everyone sees and what each player has done.
+The first part becomes the public node, and the second the private records. An instruction
+changes the public part and the record of its owner, by a law that depends on these two only.
+A protocol with this property is in *record form*, and has the same results as its record
+game (`Vegas.RecordForm.results_eq`). Draws and skipped events become moves with one option.
 
-The class grows in this order:
+**Theorems.**
 
-1. Programs without private inputs and with guards that accept everything. A failed
-   player's payoff depends on its own record only.
-2. Independent private inputs. A record game starts with fixed records. Its start has to
-   become a draw that is independent for each player.
-3. Guards that can reject an opening. The player then fails although it acted. In a record
-   game with deadlines a failure is always a choice, so the owner has to know in advance
-   that its opening will be rejected.
+* Every network keeps every equilibrium result of the program
+  (`Vegas.SourceProgram.Setup.Settles.results_subset`). The results include those of
+  equilibria in which players fail on purpose.
+* If the payoff after a failure is fixed and nobody prefers it, this also holds for the
+  results of the program in which everyone follows the rules
+  (`Vegas.SourceProgram.Setup.intended_results_kept`).
 
-*Done when* the first two steps of the table hold for these programs, as
-corollaries of the theorems about record games.
+Odds–Evens is an instance ([network](../Vegas/Examples/OddsEvens/Network.lean)).
 
-*Replaces* [deadline games](../Vegas/Game/RecordGame/DeadlineGame.lean) and the files of
-[the Odds–Evens example](../Vegas/Examples/DeadlineOddsEvens.lean). Odds–Evens becomes an
-instance of the general theorem.
+This replaced deadline games, the hand-made game of Odds–Evens and its comparison with the
+program. The first step for record games is gone too. The theorem about programs that was
+there already covers it, and it also keeps decisions and beliefs.
 
-### 5. Composition
+*Not covered:* private inputs and guards that reject. See item 6.
+
+### 5. Composition (next)
 
 Join the result with the ledger. Two parts are needed:
 
@@ -256,7 +241,20 @@ forfeit. The forfeit has to be replaced by a disqualification payoff in the one-
 game, or the class has to be restricted to programs in which a failed player is paid
 nothing anyway, as in Odds–Evens.
 
-### 6. Removal
+### 6. A larger class
+
+1. *Independent private inputs.* A record game starts with fixed records. Its start has to
+   become a draw that is independent for each player. The players could make this draw by
+   forced moves, but then one draw of the program corresponds to several moves.
+2. *Guards that can reject* (hand argument). An owner always knows whether its own disclosure will be
+   rejected, and the others see the same as if it withheld. But the owner then has two ways
+   to fail at one turn, and a record form allows one. Actions that lead to the same results
+   have to be identified first.
+
+*Done when* `Vegas.SourceProgram.Setup.Elementary` asks for independent inputs in place of a
+known initial state and says nothing about guards.
+
+### 7. Removal
 
 The direct first stage and the code that only it used are gone. *Done when* the
 paper describes the new proof, and what served only the old one is deleted.
@@ -287,8 +285,9 @@ language covers every audit (`Vegas.Paper.offPath_audit_outside_client_code`), s
 the client side needs either a restricted class of audits or an approximate
 statement.
 
-*Next:* state the first row as a theorem about clients of deadline games. It
-should follow from `Vegas.RecordGame.Deadlines.exists_same_play`. Not started.
+*Next:* state the first row as a theorem about clients of programs. It should follow from
+`Vegas.SourceProgram.Setup.intended_sequentialEquilibrium_preserved`, which extends the
+strategies without changing them. Not started.
 
 ## Beside the route
 
@@ -296,8 +295,8 @@ should follow from `Vegas.RecordGame.Deadlines.exists_same_play`. Not started.
   equilibrium (`Vegas.Paper.concurrent_ledger_nash_iff`). Sequential equilibrium
   is open. The tower stays in program order until it reaches the ledger.
 * **New equilibria.** No step says whether the added operation creates results
-  that the smaller game did not have. The passage from the Odds–Evens program to
-  its deadline game creates none.
+  that the smaller game did not have. The passage from a program to its record game
+  creates none.
 * **Necessity.** It is open whether the first step needs that nobody prefers to
   fail, and whether the late-message step needs the fixed payoff when no pending
   message is shown.

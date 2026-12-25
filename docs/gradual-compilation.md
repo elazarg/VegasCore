@@ -12,8 +12,8 @@ is a strategy of a larger one.
 
 | Added to the menu | What it can cost | Status |
 | --- | --- | --- |
-| omit, bind an unopenable value, withhold | disqualification | checked at the source level; a separate step for deadline games, see below |
-| wait and send late, where a message can be dropped | a failure nobody can attribute | checked for programs if everyone follows the rules; a separate step for deadline games, see below |
+| omit, bind an unopenable value, withhold | disqualification | checked for programs |
+| wait and send late, where a message can be dropped | a failure nobody can attribute | checked for programs if everyone follows the rules, and for a class of programs in which players may withhold on purpose, see below |
 | send forbidden packets | the funded audit | checked for programs |
 | repeat a packet under another name | nothing | checked for programs |
 
@@ -116,80 +116,22 @@ its action: the others learn at most what they would learn from its inclusion. A
 opening may be seen early. A binding must not show its bit, and in these games it does
 not, because its action does not either.
 
-### Deadline games
+### Programs as record games
 
-A [deadline game](../Vegas/Game/RecordGame/DeadlineGame.lean) is a finite sequence of
-scheduled events, and each may have a deadline. An event publishes one signal to everyone
-and may tell its owner something in private. A player that fails is out: its later events
-are skipped, and its payoff depends only on the actions that it completed. So it is a
-record game with deadlines, and the theorem above applies to it with every network.
+A state of a program has a part that everyone sees: the next instruction, the public
+values and the record of failures. Everything else that a player knows follows from what it
+did itself. An instruction changes the public part and the history of its owner, by a law
+that depends on these two only. So the game of the program is a record game, with the
+public parts as nodes and the players' own histories as records.
 
-[Odds–Evens with deadlines](../Vegas/Examples/DeadlineOddsEvens/Game.lean) is an
-instance with two bindings, two openings and four deadlines. It is the deadline
-game of a source program, as shown [below](#from-a-program-to-its-deadline-game). On
-its network `Vegas.DeadlineOddsEvens.mempool` everyone sees an opening while it is
-pending.
+This holds for any protocol in [record form](../Vegas/Game/RecordGame/RecordForm/Basic.lean),
+that is, whose states split into a public part and private parts in this way.
 
-### Withholding as the step before
+**Theorem** (`Vegas.RecordForm.results_eq`). A protocol in record form and its record game
+have the same laws of final states in sequential equilibrium.
 
-Withholding has the same form. At the top everyone has to act
-(`Vegas.RecordGame.Deadlines.obliged`). In the next game a player may fail at a deadline,
-and in the third its actions travel over a network.
-
-| Game | What the step from the game above keeps |
-| --- | --- |
-| everyone acts | |
-| withholding is possible | results, and decisions and beliefs before a failure |
-| messages can be late, lost and seen while pending | results |
-
-**Theorem** (`Vegas.RecordGame.Deadlines.exists_same_play`). Take a sequential
-equilibrium of a record game with deadlines in which everyone has to act. Suppose that at
-none of its information sets the mover would prefer to fail. Then the game in which
-players may fail has a sequential equilibrium with the same law over final states. At every
-information set before a failure, it has the same decisions and the same beliefs about
-records.
-
-The proof gives every record the same small probability of failing by mistake.
-Such a mistake says nothing about the record, so beliefs before it do not
-change. The contrast with late messages is in what the smaller game already
-decided. Here nobody can fail in the smaller game, so it has no reachable play
-after a failure that the new equilibrium could contradict. In the late-message
-step the smaller game already has such play, and a lost message can contradict
-the beliefs behind it.
-
-A deadline game is *deterrent* if failing pays at most what any way to finish
-without failures pays (`Vegas.DeadlineGame.Deterrent`). Then nobody prefers to
-fail, and the two steps compose.
-
-**Theorem** (`Vegas.DeadlineGame.Deterrent.results_subset`). In a deterrent
-game, each law over final states of a sequential equilibrium in which everyone
-has to act is one of the game over any network.
-
-The first step needs the payoff after a failure to be low enough. The second only
-needs it to be fixed. In Odds–Evens with deadlines a failed player's whole payoff
-is zero, so in the paper's terms it is a disqualification utility and not a
-deduction from the player's winnings. Nobody ever receives less than zero, so the
-first step holds, and the second one holds for every network
-(`Vegas.DeadlineOddsEvens.results_subset_of_deterrent`).
-
-### From a program to its deadline game
-
-The steps above are about deadline games. For one program they are also about the
-program. In the game of the [Odds–Evens program](../Vegas/Examples/OddsEvens/Setup.lean)
-a player may fail at each instruction, and its settlement pays a failed player
-nothing. Every accepted binding can be opened.
-
-**Theorem** (`Vegas.DeadlineOddsEvens.program_results`). The program and its
-deadline game have the same laws of final states in
-sequential equilibrium. The states of the deadline game are read as states of the
-program.
-
-With the theorem about networks, every such law of the program is also one of its
-deadline game over any network (`Vegas.DeadlineOddsEvens.program_results_subset`).
-
-The two games are not the same. In the deadline game a third player takes over the
-events of a player that failed. The program has a first step in which nobody acts. All
-the extra moves have one option only. The general fact behind the theorem is that
+The two games are not the same. In the record game an additional player makes the moves
+that belong to nobody, such as public draws. All the extra moves have one option only, and
 such moves do not matter.
 
 **Theorem** (`GameTheory.Protocol.InformationModel.Reading.Pads.results_eq`).
@@ -200,11 +142,54 @@ finite, one player moves at a time, players remember their play, and a state
 determines its history. The payoffs at corresponding final states are equal. Then
 the two games have the same laws of final states in sequential equilibrium.
 
-This is an equality, so the deadline game adds no equilibrium results at this
-step. The proof goes through a stronger statement, which carries whole equilibria
-with their strategies and beliefs
-(`GameTheory.Protocol.InformationModel.SharedDecisions.exists_right` and
+This is an equality, so the record game adds no equilibrium results. The proof goes
+through a stronger statement, which carries whole equilibria with their strategies and
+beliefs (`GameTheory.Protocol.InformationModel.SharedDecisions.exists_right` and
 `GameTheory.Protocol.InformationModel.SharedDecisions.exists_left`).
+
+In a program a player fails by omitting a commitment or a disclosure. The program goes on
+without it, and everyone sees that it failed. The result about networks needs three more
+things (`Vegas.SourceProgram.Setup.Elementary`, `Vegas.SourceProgram.Setup.Settles`):
+
+* The initial state is known. Then the records are independent, because each holds only what
+  its player did.
+* The guards accept every value. Then a disclosure never fails, so a player fails only if it
+  chooses to.
+* The payoff of a player that failed depends only on what it did.
+
+**Theorem** (`Vegas.SourceProgram.Setup.Settles.results_subset`). For such a program, every
+law of final states of a sequential equilibrium is one of the program over any network.
+
+An example of a network is `Vegas.SourceProgram.Setup.Settles.mempool`, on which everyone
+sees what a pending message will publish.
+
+### Withholding as the step before
+
+Withholding has the same form. At the top everyone follows the rules. In the next game a
+player may omit its actions, and in the third its actions travel over a network.
+
+| Game | What the step from the game above keeps |
+| --- | --- |
+| everyone follows the rules | |
+| withholding is possible | results, and decisions and beliefs before a failure |
+| messages can be late, lost and seen while pending | results |
+
+The first step holds if the payoff after a failure is fixed and at most what a player gets if
+everyone follows the rules
+(`Vegas.SourceProgram.Setup.intended_sequentialEquilibrium_preserved`). It needs no
+condition on private information. The contrast with late messages is in what the smaller game
+already decided. Here nobody can fail in the smaller game, so it has no reachable play after a
+failure that the new equilibrium could contradict. In the late-message step the smaller game
+already has such play, and a lost message can contradict the beliefs behind it.
+
+**Theorem** (`Vegas.SourceProgram.Setup.intended_results_kept`). If the conditions of both
+steps hold, then every law of results of a sequential equilibrium in which everyone follows the
+rules is one of the program over any network.
+
+In [Odds–Evens](../Vegas/Examples/OddsEvens/Network.lean) a failed player's whole payoff is
+zero, so in the paper's terms it is a disqualification utility and not a deduction from the
+player's winnings. Nobody ever receives less than zero. So both steps hold, for every network
+(`Vegas.Examples.OddsEvens.intended_results_kept`).
 
 ### How the two conditions matter
 
@@ -214,7 +199,7 @@ expects a failure that others do not expect. So the first condition cannot
 simply be dropped. No example here shows that the second one is needed.
 
 The theorems do not say that withholding and late messages create no new
-equilibria. Only one program is connected to its deadline game so far.
+equilibria.
 
 ## What this means for the split
 
@@ -226,7 +211,7 @@ equilibria. Only one program is connected to its deadline game so far.
   play that follows the rules needs none.
 * Steps do not compose freely. The first step produces equilibria with
   withholding, and those are the ones that the second step can lose when private
-  information is correlated. In a deadline game it cannot lose their results, so
+  information is correlated. In the programs above it cannot lose their results, so
   the two steps compose.
 
 Not checked, and argued only by hand:

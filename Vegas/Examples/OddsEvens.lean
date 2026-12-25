@@ -26,6 +26,7 @@ public import Vegas.Examples.OddsEvens.FullSource
 public import Vegas.Examples.OddsEvens.HonestCommitment
 public import Vegas.Examples.OddsEvens.LedgerClient
 public import Vegas.Examples.OddsEvens.LedgerValue
+public import Vegas.Examples.OddsEvens.Network
 public import Vegas.Examples.OddsEvens.OnPathPosterior
 public import Vegas.Examples.OddsEvens.RawEquilibrium
 public import Vegas.Examples.OddsEvens.ReadyCommitment

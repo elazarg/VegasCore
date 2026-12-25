@@ -45,6 +45,23 @@ def remaining : {Γ : SourceCtx Player L} → {O : Finset VarId} →
     remaining program (entry program config) = instructionCount program := by
   cases program <;> rfl
 
+theorem remaining_le : {Γ : SourceCtx Player L} → {O : Finset VarId} →
+    (program : SourceProgram Player L Γ O) → (state : ProtocolState program) →
+    remaining program state ≤ instructionCount program
+  | _, _, .ret _, _ => le_rfl
+  | _, _, .sample _ _ _ next, state => by
+      cases state with
+      | inl config => exact le_rfl
+      | inr rest => exact (remaining_le next rest).trans (Nat.le_succ _)
+  | _, _, .commit _ _ _ _ next, state => by
+      cases state with
+      | inl config => exact le_rfl
+      | inr rest => exact (remaining_le next rest).trans (Nat.le_succ _)
+  | _, _, .reveal _ _ _ _ _ _ next, state => by
+      cases state with
+      | inl config => exact le_rfl
+      | inr rest => exact (remaining_le next rest).trans (Nat.le_succ _)
+
 theorem remaining_zero_iff_terminal : {Γ : SourceCtx Player L} → {O : Finset VarId} →
     (program : SourceProgram Player L Γ O) → (state : ProtocolState program) →
     remaining program state = 0 ↔ terminal program state

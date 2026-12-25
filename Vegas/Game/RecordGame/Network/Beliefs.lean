@@ -3,7 +3,6 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import Vegas.Game.RecordGame.Network.Weights
-public import Vegas.Game.RecordGame.Restriction
 
 @[expose] public section
 
@@ -223,7 +222,7 @@ theorem tendsto_failed {early : ℕ → G.Table} {table : G.Table} {belief : G.N
   have positive : 0 < ∑ record, belief node (G.mover node) record *
       (table node record D.pass).toReal := by
     obtain ⟨record, likely, used⟩ := expected
-    exact Finset.sum_pos' (fun other _ => mul_nonneg (limit.approach.belief_nonneg _ _ _)
+    exact Finset.sum_pos' (fun other _ => mul_nonneg (limit.belief_nonneg _ _ _)
       ENNReal.toReal_nonneg) ⟨record, Finset.mem_univ _, mul_pos likely
         (ENNReal.toReal_pos ((PMF.mem_support_iff _ _).mp used) (PMF.apply_ne_top _ _))⟩
   have whole := converges fun _ => 1
@@ -300,7 +299,7 @@ theorem belief_own (trail : N.Trail) : ∀ (node : G.Node) (valid : N.Valid node
             Ne.symm other
           have before (n : ℕ) : 0 < N.game.mass (late n) who ⟨(node, trail), valid.1⟩ :=
             (positive n).trans_eq (mass_other (G := N.game) _ entered apart)
-          rw [passage.after.approach.belief_other entered apart]
+          rw [passage.after.belief_other entered apart]
           exact ih node valid.1 path who (fun acts => absurd acts other) before g
       | .done seen, valid =>
           have entered : (⟨(node, .done seen :: trail), valid⟩ : N.Node) ≠ N.game.root :=
@@ -312,8 +311,8 @@ theorem belief_own (trail : N.Trail) : ∀ (node : G.Node) (valid : N.Valid node
           · have earlier (n : ℕ) :
                 0 < N.game.mass (late n) who ⟨(G.parent node, trail), valid.2⟩ :=
               (positive n).trans_eq (mass_other (G := N.game) _ entered (Ne.symm acts))
-            rw [passage.after.approach.belief_other entered (Ne.symm acts),
-              passage.before.approach.belief_other valid.1 (Ne.symm acts)]
+            rw [passage.after.belief_other entered (Ne.symm acts),
+              passage.before.belief_other valid.1 (Ne.symm acts)]
             exact ih (G.parent node) valid.2 before who (fun same => absurd same acts) earlier g
           subst acts
           have tracked (n : ℕ) := (passage.follows n (place := ⟨(G.parent node, trail), valid.2⟩)
@@ -448,7 +447,7 @@ theorem likely_read {place : N.Node} (path : ¬ N.Stray table belief place.1.1 p
     rw [← own]
     refine Finset.sum_pos' (fun other _ => ?_) ⟨record, Finset.mem_univ _, by simpa using likely⟩
     split_ifs
-    · exact passage.after.approach.belief_nonneg _ _ _
+    · exact passage.after.belief_nonneg _ _ _
     · exact le_rfl
   · cases sent : record.pending with
     | none => rfl

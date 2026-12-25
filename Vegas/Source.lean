@@ -37,8 +37,8 @@ public import Vegas.Source.Metadata
 public import Vegas.Source.ObservationRecall
 public import Vegas.Source.PrivateInputs
 public import Vegas.Source.PublicObservation
+public import Vegas.Source.PublicState
 public import Vegas.Source.Protocol
-public import Vegas.Source.ProtocolTree
 public import Vegas.Source.ProtocolBehavioralEvaluation
 public import Vegas.Source.ProtocolBehavioralPolicy
 public import Vegas.Source.ProtocolChoiceFiniteness
@@ -48,6 +48,7 @@ public import Vegas.Source.ProtocolTermination
 public import Vegas.Source.Purification
 public import Vegas.Source.Safety
 public import Vegas.Source.Semantics
+public import Vegas.Source.Unguarded
 public import Vegas.Source.Utility
 public import Vegas.Source.Setup
 public import Vegas.Source.SetupProtocol

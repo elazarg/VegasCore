@@ -422,27 +422,32 @@ finite-prefix fuel remains local to the corresponding proof adapters.
 
 A [record game](../Vegas/Game/RecordGame/Basic.lean) has a finite public tree
 and one private record for each player. It is an abstract game class for studying
-a single compilation step. One source program is connected to it, by
-[reading](../Vegas/Examples/DeadlineOddsEvens/Reading.lean) the deadline game's
-states as those of the program and removing its
-[forced moves](../GameTheoryExtensions/Analysis/Protocol/Padding.lean).
+a single compilation step.
 [Protocol](../Vegas/Game/RecordGame/Protocol.lean) presents it as a protocol
 with perfect recall, [Play](../Vegas/Game/RecordGame/Play.lean) and
 [Beliefs](../Vegas/Game/RecordGame/Beliefs.lean) reduce outcomes and Bayes
 beliefs to recursions on the tree, and
 [Equilibrium](../Vegas/Game/RecordGame/Equilibrium.lean) characterizes sequential
-equilibria by limits of tables. [Restriction](../Vegas/Game/RecordGame/Restriction.lean)
-relates a game to the same game with a smaller menu.
+equilibria by limits of tables.
 
 [Deadlines](../Vegas/Game/RecordGame/Deadlines.lean) says at which turns a player may
-fail and what a failure means. Two theorems start from it.
-[Withholding](../Vegas/Game/RecordGame/Withholding.lean) compares the game with the one
-in which everyone has to act. The
-[network theorem](../Vegas/Game/RecordGame/Network/Preservation.lean) compares it with
-the game in which actions travel as messages.
-[Deadline games](../Vegas/Game/RecordGame/DeadlineGame.lean) are sequences of scheduled
-events, and both theorems apply to them.
-[Adding ledger operations one at a time](gradual-compilation.md) discusses both.
+fail and what a failure means. The
+[network theorem](../Vegas/Game/RecordGame/Network/Preservation.lean) compares such a game
+with the one in which actions travel as messages.
+
+Programs reach this theorem in two steps, and only the second one mentions them.
+
+* A protocol is in [record form](../Vegas/Game/RecordGame/RecordForm/Basic.lean) if its
+  states split into a public part and private parts. Its
+  [record game](../Vegas/Game/RecordGame/RecordForm/Game.lean) has the same
+  [results](../Vegas/Game/RecordGame/RecordForm/Results.lean), up to
+  [forced moves](../GameTheoryExtensions/Analysis/Protocol/Padding.lean). If some actions are
+  [failures](../Vegas/Game/RecordGame/RecordForm/Failures.lean), the network theorem applies.
+* The [game of a program](../Vegas/Game/ProgramRecordGame.lean) is in record form. The split
+  is that of its [states](../Vegas/Source/PublicState.lean). The theorems for programs are
+  in [ProgramNetwork](../Vegas/Game/ProgramNetwork.lean).
+
+[Adding ledger operations one at a time](gradual-compilation.md) discusses the steps.
 
 ## One-packet assessment layers
 

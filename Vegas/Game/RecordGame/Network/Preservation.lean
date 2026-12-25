@@ -163,7 +163,7 @@ theorem score_read {choice : Option G.Action} (h : (G.Player → G.Record) → �
       refine passage.likely_read path (fun acts => absurd acts other) (fun n => (met n).2 who) ?_
       have nonzero := positive who
       rw [focus_of_ne (G := N.game) other] at nonzero
-      exact lt_of_le_of_ne (passage.after.approach.belief_nonneg _ _ _) nonzero.symm
+      exact lt_of_le_of_ne (passage.after.belief_nonneg _ _ _) nonzero.symm
     subst own
     exact same records rfl (fun who other => (others who other).2) fun who =>
       (Classical.em _).imp_right fun other => (others who other).1
@@ -189,7 +189,7 @@ theorem score_plain (running : ¬ G.Leaf place.1.1) (untimed : place.1.1 ∉ D.t
 omit path in
 theorem met_total (who : G.Player) :
     ∑ value, focus (belief place.1.1) (G.mover place.1.1) record.own who value = 1 :=
-  focus_total (fun other _ => passage.before.approach.total fun n =>
+  focus_total (fun other _ => passage.before.total fun n =>
     (passage.met_read n (met n)).2 other) record.own who
 
 section Timed
@@ -462,7 +462,7 @@ theorem exists_same_outcome (N : Network D) {assessment : G.model.BehavioralAsse
   refine (expect_outcome agrees' _).trans (Eq.trans ?_ (expect_outcome agrees f).symm)
   exact (passages increasing isLimit prescribed).reads (spared := fun _ => False)
     (fun _ absurd => absurd.elim) G.root [] rfl (fun stray => stray) rfl _ (fun _ => rfl)
-    fun who => .inr (by rw [limit.approach.belief_root]; exact one_pos)
+    fun who => .inr (by rw [limit.belief_root]; exact one_pos)
 
 /-- A network keeps every equilibrium result. -/
 theorem results_subset (N : Network D) :

@@ -96,6 +96,69 @@ theorem Limit.held {tables : ℕ → G.Table} {table : G.Table} {belief : G.Node
     (limit.shares node who record))
   rw [RecordGame.share, weight_eq_zero (limit.full n).legal never, zero_div]
 
+/-! ## Limit beliefs along the tree -/
+
+section Limits
+
+variable {tables : ℕ → G.Table} {table : G.Table} {belief : G.Node → G.Law}
+
+theorem Limit.belief_nonneg (limit : G.Limit tables table belief) (node : G.Node)
+    (who : G.Player) (record : G.Record) : 0 ≤ belief node who record :=
+  ge_of_tendsto' (limit.shares node who record) fun _ => share_nonneg _ _ _ _
+
+/-- Limit shares of a reachable node add up to one. -/
+theorem Limit.total (limit : G.Limit tables table belief) {node : G.Node} {who : G.Player}
+    (positive : ∀ n, 0 < G.mass (tables n) who node) : ∑ record, belief node who record = 1 :=
+  tendsto_nhds_unique (tendsto_finsetSum _ fun record _ => limit.shares node who record)
+    (tendsto_const_nhds.congr fun n => (sum_share _ (positive n)).symm)
+
+theorem Limit.belief_root (limit : G.Limit tables table belief) (who : G.Player) :
+    belief G.root who (G.start who) = 1 := by
+  refine tendsto_nhds_unique (limit.shares G.root who (G.start who)) ?_
+  refine tendsto_const_nhds.congr fun n => ?_
+  simp [share, mass, weight_root]
+
+/-- A move of another player says nothing about a player's record. -/
+theorem Limit.belief_other (limit : G.Limit tables table belief) {who : G.Player}
+    {node : G.Node} (entered : node ≠ G.root)
+    (other : G.mover (G.parent node) ≠ who) : belief node who = belief (G.parent node) who := by
+  funext record
+  refine tendsto_nhds_unique (limit.shares node who record) ?_
+  refine (limit.shares (G.parent node) who record).congr fun n => ?_
+  simp only [share, mass, weight_other _ entered other]
+
+/-- A record that is not ruled out stays so after its own likely moves. -/
+theorem Limit.belief_own (limit : G.Limit tables table belief) {node : G.Node}
+    (running : ¬ G.Leaf node) {record : G.Record} {action : G.Action} {child : G.Node × G.Record}
+    (likely : 0 < belief node (G.mover node) record) (used : action ∈ (table node record).support)
+    (reached : child ∈ (G.move node record action).support) :
+    0 < belief child.1 (G.mover node) child.2 := by
+  have offered := limit.legal _ _ _ used
+  obtain ⟨entered, parent⟩ := G.enters (running_iff.mp running) offered reached
+  have positive : 0 < belief node (G.mover node) record *
+      ((table node record action).toReal * (G.move node record action child).toReal) :=
+    mul_pos likely (mul_pos
+      (ENNReal.toReal_pos ((PMF.mem_support_iff _ _).mp used) (PMF.apply_ne_top _ _))
+      (ENNReal.toReal_pos ((PMF.mem_support_iff _ _).mp reached) (PMF.apply_ne_top _ _)))
+  refine positive.trans_le (le_of_tendsto_of_tendsto
+    ((limit.shares node _ record).mul (((limit.converges node record).toReal action).mul_const _))
+    (limit.shares child.1 _ child.2) (Eventually.of_forall fun n => ?_))
+  have grows := weight_child_ge (tables n) (record := record) (action := action) entered parent
+  have shrinks := parent ▸ mass_child_le (tables n) (G.mover node) entered
+  have nonneg := mul_nonneg (weight_nonneg (tables n) (G.mover node) node record)
+    (mul_nonneg (ENNReal.toReal_nonneg (a := tables n node record action))
+      (ENNReal.toReal_nonneg (a := G.move node record action child)))
+  simp only [share]
+  rw [div_mul_eq_mul_div]
+  rcases (mass_nonneg (tables n) (G.mover node) child.1).eq_or_lt with zero | positive
+  · have none := le_antisymm (grows.trans ((weight_le_mass (tables n) (G.mover node) child.1
+      child.2).trans_eq zero.symm)) nonneg
+    rw [none, zero_div]
+    exact div_nonneg (weight_nonneg _ _ _ _) (mass_nonneg _ _ _)
+  · exact div_le_div₀ (weight_nonneg _ _ _ _) grows positive shrinks
+
+end Limits
+
 /-! ## Profiles and tables -/
 
 /-- The table that plays like a profile at information sets, and like `rest`

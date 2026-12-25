@@ -161,7 +161,7 @@ public import Vegas.Game.PublicationSurvival
 public import Vegas.Game.NativeChargedContinuation
 
 public import Vegas.Game.NashImplementation
-public import Vegas.Game.RecordGame.DeadlineGame
+public import Vegas.Game.ProgramNetwork
 public import Vegas.Game.PrefixClientDeviation
 public import Vegas.Game.PrefixClientDeferral
 public import Vegas.Game.PrefixClientCorrespondence

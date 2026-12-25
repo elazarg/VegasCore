@@ -62,8 +62,7 @@ These modules prove that sending actions over a
 [network](../Vegas/Game/RecordGame/Network/Basic.lean) preserves the law over final states
 of every sequential equilibrium when records are independent and failures pay their owner
 a fixed amount. Messages can be late, lost, and seen while pending. No paper result uses
-them. They state the positive half of the late-message comparison. The step before it,
-which only allows failures, also preserves decisions and beliefs.
+them. They state the positive half of the late-message comparison.
 
 * [Basic](../Vegas/Game/RecordGame/Basic.lean) defines the games,
   [protocol](../Vegas/Game/RecordGame/Protocol.lean) gives their histories and
@@ -72,34 +71,34 @@ which only allows failures, also preserves decisions and beliefs.
 * [Equilibrium](../Vegas/Game/RecordGame/Equilibrium.lean) passes between
   sequential equilibria and limits of tables.
 * [Deadlines](../Vegas/Game/RecordGame/Deadlines.lean) says where players may fail.
-  [Restriction](../Vegas/Game/RecordGame/Restriction.lean) reads a smaller game's limits
-  in the larger one, and [withholding](../Vegas/Game/RecordGame/Withholding.lean)
-  allows failures in a game in which everyone had to act.
 * [Timing](../Vegas/Game/RecordGame/Network/Timing.lean) says when a player sends,
   [weights](../Vegas/Game/RecordGame/Network/Weights.lean) and
   [beliefs](../Vegas/Game/RecordGame/Network/Beliefs.lean) show what the others learn from
   it, [values](../Vegas/Game/RecordGame/Network/Values.lean) compares payoffs, and
   [preservation](../Vegas/Game/RecordGame/Network/Preservation.lean) proves the theorem.
-* [Deadline games](../Vegas/Game/RecordGame/DeadlineGame.lean) schedule events with
-  deadlines. Both steps of the tower apply to them.
+  [Mempool](../Vegas/Game/RecordGame/Network/Mempool.lean) is a network on which everyone
+  sees pending messages.
 * [Mixture](../GameTheoryExtensions/Math/Probability/Mixture.lean) has the facts about
   averages and mixtures that the limits need.
 
-[Odds–Evens with deadlines](../Vegas/Examples/DeadlineOddsEvens.lean) connects one
-source program to its deadline game. Both have the same laws of results.
+The next modules apply the theorem to programs whose initial state is known and whose guards
+accept everything.
 
+* [Record form](../Vegas/Game/RecordGame/RecordForm/Basic.lean) says when a protocol is a
+  record game. [Game](../Vegas/Game/RecordGame/RecordForm/Game.lean) builds that game,
+  [results](../Vegas/Game/RecordGame/RecordForm/Results.lean) shows that both have the same
+  results, and [failures](../Vegas/Game/RecordGame/RecordForm/Failures.lean) gives it
+  deadlines.
 * [Shared decisions](../GameTheoryExtensions/Analysis/Protocol/SharedDecisions.lean)
   carries sequential equilibria between two games with the same decisions, and
   [padding](../GameTheoryExtensions/Analysis/Protocol/Padding.lean) derives this
   from conditions on single steps when the games differ in forced moves.
-* The [game](../Vegas/Examples/DeadlineOddsEvens/Game.lean) is played in
-  [stages](../Vegas/Examples/DeadlineOddsEvens/Stages.lean), which describe its
-  [moves](../Vegas/Examples/DeadlineOddsEvens/Moves.lean) and the
-  [states of the program](../Vegas/Examples/DeadlineOddsEvens/Source.lean).
-* The [views](../Vegas/Examples/DeadlineOddsEvens/Views.lean) in both games carry the
-  same information, so one game can be
-  [read](../Vegas/Examples/DeadlineOddsEvens/Reading.lean) as the other, and the
-  [results](../Vegas/Examples/DeadlineOddsEvens/Results.lean) agree.
+* [Public states](../Vegas/Source/PublicState.lean) splits the states of a program, and
+  [Unguarded](../Vegas/Source/Unguarded.lean) shows that a player fails only by omitting an
+  action.
+* The [record form of a program](../Vegas/Game/ProgramRecordGame.lean) and the
+  [theorems over a network](../Vegas/Game/ProgramNetwork.lean) put these together.
+  [Odds–Evens](../Vegas/Examples/OddsEvens/Network.lean) is an instance.
 
 ### Odds–Evens
 

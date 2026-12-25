@@ -374,8 +374,8 @@ theorem likely_child {node : G.Node} (running : ¬ G.Leaf node) {records : G.Pla
     rcases used with fine | used
     · exact .inl fine
     · exact (likely _).imp_right fun positive =>
-        passage.before.approach.belief_own running positive used reached
-  · rw [Function.update_of_ne acts, passage.before.approach.belief_other entered
+        passage.before.belief_own running positive used reached
+  · rw [Function.update_of_ne acts, passage.before.belief_other entered
       (parent.symm ▸ Ne.symm acts), parent]
     exact likely who
 

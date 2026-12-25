@@ -6,7 +6,7 @@ public import Vegas.Game.DecodedCells
 public import Vegas.Game.SourceFieldCells
 public import Vegas.Game.VisibleCells
 public import Vegas.Game.OnePacket.Replay.Exists
-public import Vegas.Source.ProtocolTree
+public import Vegas.Source.ProtocolTermination
 
 @[expose] public section
 
