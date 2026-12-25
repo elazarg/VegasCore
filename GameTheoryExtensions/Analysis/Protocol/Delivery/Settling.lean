@@ -122,20 +122,6 @@ theorem spot_settle {x y : T.History} (same : O.spot x = O.spot y) :
     O.spot (O.settle x) = O.spot (O.settle y) :=
   settle_congr O.spot O.skips_congr (fun same skips => O.chance same (O.forced skips).1) same
 
-theorem reachesWithin_settle (x : T.History) : ∃ n, T.ReachesWithin n x (O.settle x) := by
-  suffices claim : ∀ {y}, Relation.ReflTransGen O.Skipped x y → ∃ n, T.ReachesWithin n x y from
-    claim (passes_settle x)
-  intro y passes
-  induction passes with
-  | refl => exact ⟨0, .refl 0 _⟩
-  | tail _ step ih =>
-      obtain ⟨n, reaches⟩ := ih
-      have idle := (O.forced step.1).1
-      have legal := T.noop_isLegal idle.1 idle.2
-      obtain ⟨_, realized, rfl⟩ := (History.mem_follow_support legal).mp
-        (step.2 ▸ (PMF.mem_support_pure_iff _ _).mpr rfl)
-      exact ⟨_, reaches.trans (.step _ legal realized (.refl 0 _))⟩
-
 /-! ## Moves that matter -/
 
 variable (O) in
@@ -202,17 +188,6 @@ section Complete
 variable {ι : Type} [DecidableEq ι] {T : ExecutionProtocol.{0, 0, 0} ι} (M : InformationModel T)
 
 theorem complete_settle (x : T.History) : (complete M).settle x = x := settle_of_not_skips id
-
-theorem complete_advance (x : T.History) (joint : ∀ i, Option (T.Action i)) :
-    (complete M).advance x joint = x.follow joint := by
-  rw [advance, funext (complete_settle M)]
-  exact PMF.map_id _
-
-theorem complete_onward {x y : T.History} :
-    (complete M).Onward x y ↔ y ≠ T.initHistory ∧ y.prior = x := by
-  simp only [Onward, complete_settle]
-  exact ⟨fun ⟨_, moved, prior, same⟩ => same ▸ ⟨moved, prior⟩,
-    fun ⟨moved, prior⟩ => ⟨y, moved, prior, rfl⟩⟩
 
 end Complete
 

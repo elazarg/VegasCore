@@ -867,23 +867,6 @@ theorem path_eq_of_ready_of_not_completed {before after : graph.Config}
     exact (pending ((after.history_exact event).mp
       (historyPrefix.subset ((middle.history_exact event).mpr completed)))).elim
 
-/-- Every actual completion appends a history entry, including automatic
-completion, so a finite path with no history growth leaves the configuration unchanged. -/
-theorem path_eq_of_history_length_le {before after : graph.Config}
-    (path : Relation.ReflTransGen Step before after)
-    (noGrowth : after.history.length ≤ before.history.length) : after = before := by
-  induction path using Relation.ReflTransGen.head_induction_on with
-  | refl => rfl
-  | @head current middle moved rest _ =>
-      obtain ⟨event, ready, action, supported⟩ := moved
-      obtain ⟨value, _, history⟩ := current.step_completion event ready action middle supported
-      have advanced := congrArg List.length history
-      simp only [List.length_append, List.length_singleton] at advanced
-      obtain ⟨suffix, kept⟩ := path_history_prefix rest
-      have continued := congrArg List.length kept
-      simp only [List.length_append] at continued
-      omega
-
 /-- A path past a unique ready event begins with that event's actual decision.
 An active owner's decision remains present even when later completions are automatic. -/
 theorem path_first_owned_decision {before after : graph.Config}

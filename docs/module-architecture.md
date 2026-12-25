@@ -420,41 +420,24 @@ equality with terminal play at every legal starting history. Compiler artifacts
 and paper-facing results use complete execution and full sequential equilibrium;
 finite-prefix fuel remains local to the corresponding proof adapters.
 
-## Record games
+## Programs in which players may omit actions
 
-A [record game](../Vegas/Game/RecordGame/Basic.lean) has a finite public tree
-and one private record for each player. It is an abstract game class for studying
-a single compilation step.
-[Protocol](../Vegas/Game/RecordGame/Protocol.lean) presents it as a protocol
-with perfect recall, [Play](../Vegas/Game/RecordGame/Play.lean) and
-[Beliefs](../Vegas/Game/RecordGame/Beliefs.lean) reduce outcomes and Bayes
-beliefs to recursions on the tree, and
-[Equilibrium](../Vegas/Game/RecordGame/Equilibrium.lean) characterizes sequential
-equilibria by limits of tables.
+A protocol is in [record form](../Vegas/Game/RecordForm/Basic.lean) if its states split into a
+part that everyone sees and private parts, and a move of a player depends only on the first part
+and its own. The [game of a program](../Vegas/Game/ProgramRecordForm.lean) is in record form if
+its initial state is known. The split is that of its [states](../Vegas/Source/PublicState.lean).
 
-[Deadlines](../Vegas/Game/RecordGame/Deadlines.lean) says at which turns a player may
-fail and what a failure means. The
-[network theorem](../Vegas/Game/RecordGame/Network/Preservation.lean) compares such a game
-with the one in which actions travel as messages.
+If players can [leave](../Vegas/Game/RecordForm/Exits.lean) such a game, what a player that left
+has kept does not matter any more. So the game has an outline for the
+[delivery theorem](../GameTheoryExtensions/Analysis/Protocol/Delivery/Outline.lean). Leaving keeps
+the proportions of what the others may know, by a count of the
+[weights](../Vegas/Game/RecordForm/Weights.lean) of plays. In the
+[program](../Vegas/Game/ProgramExits.lean) a player leaves by omitting an action. The game may
+also offer [fewer actions](../Vegas/Game/RecordForm/Restriction.lean).
 
-Programs reach this theorem in two steps, and only the second one mentions them.
-
-* A protocol is in [record form](../Vegas/Game/RecordGame/RecordForm/Basic.lean) if its
-  states split into a public part and private parts. Its
-  [record game](../Vegas/Game/RecordGame/RecordForm/Game.lean) has the same
-  [results](../Vegas/Game/RecordGame/RecordForm/Results.lean), up to
-  [forced moves](../GameTheoryExtensions/Analysis/Protocol/Padding.lean). If some actions are
-  [failures](../Vegas/Game/RecordGame/RecordForm/Failures.lean), the network theorem applies.
-  A protocol in record form in which players can
-  [leave](../Vegas/Game/RecordGame/RecordForm/Exits.lean) has an outline for the
-  [delivery theorem](../GameTheoryExtensions/Analysis/Protocol/Delivery/Outline.lean): what a
-  player that left has kept does not matter any more. In the
-  [program](../Vegas/Game/ProgramExits.lean) a player leaves by omitting an action.
-* The [game of a program](../Vegas/Game/ProgramRecordGame.lean) is in record form. The split
-  is that of its [states](../Vegas/Source/PublicState.lean). The theorems for programs are
-  in [ProgramNetwork](../Vegas/Game/ProgramNetwork.lean).
-
-[Adding ledger operations one at a time](gradual-compilation.md) discusses the steps.
+[Program outlines](../Vegas/Game/ProgramOutline.lean) treat this program and the one in which
+nobody may omit an action together. [Adding ledger operations one at a
+time](gradual-compilation.md) discusses what each step costs.
 
 ## One-packet assessment layers
 

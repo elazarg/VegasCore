@@ -60,12 +60,19 @@ def exclusionReadoutUtility (readout : Option (Config Player L setup.program.ter
   readout.elim 0 fun terminal =>
     exclusionTerminalUtility setup parameter utility excludedPayoff terminal who
 
-/-- The full source configuration of a history of the program, and its payoff under exclusion. -/
+variable {setup} in
+/-- What a history of the program pays when it is over. A player that has failed has its exit
+payoff. -/
+abbrev programPayoff {omits : Bool} (who : Player) (final : (setup.offeredProtocol omits).History) :
+    ℝ :=
+  exclusionReadoutUtility setup parameter utility excludedPayoff (setup.protocolReadout final.state)
+    who
+
+/-- The full source configuration of a history of the program, and its payoffs. -/
 def programReadoutExclusion {omits : Bool} (final : (setup.offeredProtocol omits).History) :
     Option (Config Player L setup.program.terminalCtx) × (Player → ℝ) :=
   (setup.protocolReadout final.state,
-    exclusionReadoutUtility setup parameter utility excludedPayoff
-      (setup.protocolReadout final.state))
+    fun who => programPayoff parameter utility excludedPayoff who final)
 
 /-- A publicly defaulted player receives exactly its declared exit payoff. -/
 theorem exclusionTerminalUtility_of_defaulted

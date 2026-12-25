@@ -99,8 +99,6 @@ structure LedgerSpec where
   /-- The finite wire catalogue contains every value of each binding and
   publication payload type, including off-equilibrium values. -/
   outputValues : bounds.CoversOutputValues
-  /-- Every value of each initial binding input type belongs to the catalogue. -/
-  inputValues : bounds.CoversInputValues
   capacity : ∀ who, bindingEventCount setup.informationGraph who < bounds.candidateCount
   observationRate : Player → ℝ
   deliveryRate : Player → ℝ
@@ -123,6 +121,8 @@ structure ClientSpec extends LedgerSpec setup timeouts leaks bounds horizon sche
   exitBelow : ∀ (final : setup.intendedProtocol.History) terminal,
     setup.protocolReadout final.state = some terminal →
       ∀ who, excludedPayoff who ≤ utility (setup.parameterOutcome parameter terminal) who
+  /-- Every value of each initial binding input type belongs to the catalogue. -/
+  inputValues : bounds.CoversInputValues
 
 variable {setup timeouts leaks bounds horizon scheduler parameter utility excludedPayoff}
 

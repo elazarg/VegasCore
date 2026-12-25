@@ -37,31 +37,6 @@ def eventRecorded (past : List ((reactiveApplication timeouts) leaks).PlayerEntr
     (event : graph.EventId) : Bool :=
   past.any fun entry => decide ((submittedEvent? timeouts) leaks entry.action = some event)
 
-/-- The submitted event identities already present in the player's own recall. -/
-def submissionRecall (past : List ((reactiveApplication timeouts) leaks).PlayerEntry) :
-    List (Option graph.EventId) :=
-  past.map fun entry => (submittedEvent? timeouts) leaks entry.action
-
-theorem eventRecorded_congr
-    (left right : List ((reactiveApplication timeouts) leaks).PlayerEntry)
-    (same : (submissionRecall timeouts) leaks left = (submissionRecall timeouts) leaks right)
-    (event : graph.EventId) :
-    (eventRecorded timeouts) leaks left event = (eventRecorded timeouts) leaks right event := by
-  classical
-  have observed := congrArg (fun records : List (Option graph.EventId) =>
-    records.any fun selected => decide (selected = some event)) same
-  simpa only [submissionRecall, eventRecorded, List.any_map, Function.comp_def] using observed
-
-theorem submissionRecall_respond
-    (execution : ((reactiveApplication timeouts) leaks).Execution) (who : Player)
-    (response : ((reactiveApplication timeouts) leaks).Action) :
-    (submissionRecall timeouts) leaks
-      ((execution.respond ((reactiveApplication timeouts) leaks) who response).logs who) =
-      (submissionRecall timeouts) leaks (execution.logs who) ++
-        [(submittedEvent? timeouts) leaks response] := by
-  simp only [submissionRecall, ReactiveApplication.Execution.respond, ↓reduceIte, List.map_append,
-    List.map_cons, List.map_nil]
-
 /-- A fresh event call is allowed only before the first submitted call naming
 the same event. Every other response is unaffected by this discipline. -/
 def firstSubmission (past : List ((reactiveApplication timeouts) leaks).PlayerEntry)

@@ -2,9 +2,9 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import Vegas.Game.ProgramRecordGame
-public import Vegas.Game.RecordGame.RecordForm.Exits
-public import Vegas.Game.RecordGame.RecordForm.Restriction
+public import Vegas.Game.ProgramRecordForm
+public import Vegas.Game.RecordForm.Exits
+public import Vegas.Game.RecordForm.Restriction
 
 @[expose] public section
 

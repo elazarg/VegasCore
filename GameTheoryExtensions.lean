@@ -25,7 +25,6 @@ public import GameTheoryExtensions.Analysis.Protocol.LocalizedEnforcement
 public import GameTheoryExtensions.Analysis.Protocol.OneShotDeviation
 public import GameTheoryExtensions.Analysis.Protocol.ObservableSanctionBound
 public import GameTheoryExtensions.Analysis.Protocol.OwnPlayReach
-public import GameTheoryExtensions.Analysis.Protocol.Padding
 public import GameTheoryExtensions.Analysis.Protocol.PassageRestrictionExtension
 public import GameTheoryExtensions.Analysis.Protocol.PooledDecision
 public import GameTheoryExtensions.Analysis.Protocol.Perturbation
@@ -44,7 +43,6 @@ public import GameTheoryExtensions.Analysis.Protocol.DisclosureObstruction
 public import GameTheoryExtensions.Analysis.Protocol.UnilateralMixture
 public import GameTheoryExtensions.Analysis.Protocol.UnilateralPayoffBound
 public import GameTheoryExtensions.Analysis.Protocol.SequentialIncentiveTransfer
-public import GameTheoryExtensions.Analysis.Protocol.SharedDecisions
 public import GameTheoryExtensions.Analysis.Protocol.SharedLotteries
 public import GameTheoryExtensions.Analysis.Protocol.StoppedCharge
 public import GameTheoryExtensions.Analysis.Protocol.SequentialSupportInvariant

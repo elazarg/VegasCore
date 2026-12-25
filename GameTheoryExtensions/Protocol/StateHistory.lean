@@ -73,8 +73,6 @@ def History.readAll (h : E.History) : Option α := h.trace.readAll read
 
 variable {read} {h : E.History}
 
-theorem History.readAll_init : E.initHistory.readAll read = read E.init := rfl
-
 theorem History.readAll_next {a : α} (moved : h ≠ E.initHistory)
     (before : h.prior.readAll read = some a) : h.readAll read = read h.state := by
   obtain ⟨_, trace⟩ := h

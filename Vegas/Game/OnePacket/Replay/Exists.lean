@@ -400,26 +400,6 @@ theorem exists_intendedHistory_of_debtFree (wellFormed : setup.WellFormed) : ∀
             ((eventOwner?_eq_actor setup.program event).trans acts) reachedPoint
             (free target decodedNext actor)
 
-/-- **Who has left intended play does not return.** If the state after a native transition has a
-replay, then so has the state before it. -/
-theorem exists_intendedHistory_before (wellFormed : setup.WellFormed)
-    {before after : (application setup timeouts leaks).Control}
-    (prior : (onePacketProtocol setup timeouts leaks bounds horizon scheduler).Trace (some before))
-    (joint : Player → Option (application setup timeouts leaks).Action)
-    (realized : some after ∈ ((application setup timeouts leaks).transition
-      (initialDistribution setup) horizon scheduler (some before) joint).support)
-    {history : setup.intendedProtocol.History}
-    (replayed : intendedHistory? setup timeouts leaks (some after) = some history) :
-    ∃ earlier, intendedHistory? setup timeouts leaks (some before) = some earlier := by
-  have free : ∀ point, decodedPoint setup after.execution.application.config = some point →
-      ∀ player, ¬ ProtocolState.OwesFailure player setup.program point :=
-    fun point decoded player => ProtocolState.Intended.not_owesFailure player setup.program point
-      (setup.intended_of_history wellFormed history.trace point
-        ((intendedHistory?_eq_some.mp replayed).trans decoded))
-  obtain ⟨earlier, state⟩ := exists_intendedHistory_of_debtFree wellFormed prior before rfl
-    (debtFree_of_transition prior joint realized free)
-  exact ⟨earlier, intendedHistory?_eq_some.mpr state⟩
-
 /-- **The projected view of a debt-free forced history is an intended
 decision.** For a well-formed setup, at a decision input of `who` whose view
 shows `who`'s own ready event, a history in a forced state of `who` at whose

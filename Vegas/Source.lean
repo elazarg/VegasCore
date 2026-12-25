@@ -51,7 +51,6 @@ public import Vegas.Source.Purification
 public import Vegas.Source.Safety
 public import Vegas.Source.Semantics
 public import Vegas.Source.StateHistory
-public import Vegas.Source.Unguarded
 public import Vegas.Source.Utility
 public import Vegas.Source.Setup
 public import Vegas.Source.SetupProtocol

@@ -77,12 +77,6 @@ def freeze [DecidableEq Principal] [DecidableEq Slot]
         if (owner, slot) = handle then .unopenable else state.table owner slot⟩
   | .openable _ | .unopenable => state
 
-theorem freeze_eq_self_of_not_fresh [DecidableEq Principal] [DecidableEq Slot]
-    (state : CommitmentCandidates Principal Slot Value)
-    (handle : CommitmentHandle Principal Slot) (fixed : state.lookup handle ≠ .fresh) :
-    state.freeze handle = state := by
-  cases h : state.lookup handle <;> simp_all [freeze]
-
 theorem prepare_eq_self_of_not_fresh [DecidableEq Principal] [DecidableEq Slot]
     (state : CommitmentCandidates Principal Slot Value)
     (owner : Principal) (slot : Slot) (value : Value)
@@ -237,15 +231,6 @@ def candidates (state : IdealCommitments Principal Slot Value) :
 @[simp] theorem candidates_lookup (state : IdealCommitments Principal Slot Value)
     (handle : CommitmentHandle Principal Slot) :
     state.candidates.lookup handle = (state.lookup handle).elim .fresh .openable := rfl
-
-/-- A prepared candidate needs no further catalog update at acceptance. -/
-theorem candidates_freeze [DecidableEq Principal] [DecidableEq Slot]
-    (state : IdealCommitments Principal Slot Value)
-    (handle : CommitmentHandle Principal Slot) (hprepared : (state.lookup handle).isSome) :
-    state.candidates.freeze handle = state.candidates := by
-  cases hlookup : state.lookup handle with
-  | none => simp [hlookup] at hprepared
-  | some value => simp [CommitmentCandidates.freeze, hlookup]
 
 end IdealCommitments
 

@@ -129,7 +129,7 @@ def specification (service : EvidenceReportService (CountEvidence graph))
     finiteNature := ?_, wellFormed := ?_, delay := fun e => e.val,
     bound := fun _ => 0, opportunity := contract.opportunity, inclusion := contract.inclusion,
     completes := contract.completes, timely := rosterScheduler_asyncTimely setup.dataflowGraph,
-    exitBelow := fun _ _ _ _ => le_rfl, outputValues := ?_, inputValues := ?_, capacity := ?_,
+    exitBelow := fun _ _ _ _ => le_rfl, outputValues := ?_, capacity := ?_, inputValues := ?_,
     game := ⟨service, fun _ => 1⟩, observationRate := obs, deliveryRate := del,
     delivery_nonnegative := hdel, coverage := covered,
     deposit_nonnegative := fun _ => zero_le_one, funded := ?_ }
@@ -141,7 +141,6 @@ def specification (service : EvidenceReportService (CountEvidence graph))
     · intro _ _ _ _ _ cell; cases cell
     · intro _ _ _ _; trivial
   · intro e; fin_cases e; trivial
-  · intro input; exact Fin.elim0 input
   · intro who; cases who <;> decide
   · intro h k i
     have le := ClientSpec.basePayoffGap_le_of_readoutBounds
@@ -150,5 +149,6 @@ def specification (service : EvidenceReportService (CountEvidence graph))
       (fun _ => 0) (fun _ => 0) (fun _ _ => ⟨le_rfl, le_rfl⟩) h.1.state k.1.state i
     simp only [max_self, min_self, sub_self] at le
     simpa using le.trans (mul_nonneg (hobs i) (hdel i))
+  · intro input; exact Fin.elim0 input
 
 end Vegas.Examples.OffPathAudit

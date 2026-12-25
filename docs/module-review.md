@@ -56,17 +56,6 @@ and the [architecture guide](module-architecture.md) for the main proof paths.
 
 | [Late, droppable message](../Vegas/Examples/LateDrop.lean): [game](../Vegas/Examples/LateDrop/Game.lean), [limits](../Vegas/Examples/LateDrop/Limits.lean), [beliefs](../Vegas/Examples/LateDrop/Beliefs.lean), [rationality](../Vegas/Examples/LateDrop/Rationality.lean) and [equilibria](../Vegas/Examples/LateDrop/Equilibria.lean) | Two versions of one game that differ only in a late opening. Offering it removes the decisions of a sequential equilibrium, and its result law when the insider's information is correlated with the sender's. |
 
-### Record games
-
-These modules prove that sending actions over an abstract
-[network](../Vegas/Game/RecordGame/Network/Mempool.lean) keeps the results of every sequential
-equilibrium of a program whose initial state is known and whose guards accept everything. No
-paper result uses them. The ledger has a stronger theorem, which is to replace them
-(`Vegas.offered_onePacket_sequentialEquilibrium_preserved`).
-
-* The [theorems for programs](../Vegas/Game/ProgramNetwork.lean) have
-  [Odds–Evens](../Vegas/Examples/OddsEvens/Network.lean) as an instance.
-
 ### Odds–Evens
 
 * [Commitment observation](../Vegas/Examples/OddsEvens/CommitmentObservation.lean)

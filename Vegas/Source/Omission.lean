@@ -24,13 +24,6 @@ open GameTheory GameTheory.Protocol GameTheory.Math.Probability
 
 variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
 
-omit [IExpr.ResultTypes L] [DecidableEq Player] in
-theorem OwnAction.sent_eq_none {action : OwnAction Player L} :
-    action.sent = none ↔ action.IsFailure := by
-  match action with
-  | .commit _ _ _ none | .reveal _ _ false => exact iff_of_true rfl rfl
-  | .commit _ _ _ (some _) | .reveal _ _ true => exact iff_of_false nofun nofun
-
 /-- If players may not omit actions, then no offered action omits anything. -/
 theorem ProtocolView.sent_of_intendedAvailable {who : Player} {action : OwnAction Player L} :
     {Γ : SourceCtx Player L} → {O : Finset VarId} → (program : SourceProgram Player L Γ O) →

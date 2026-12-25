@@ -14,8 +14,7 @@ public import Vegas.Source.CellLookup
 Every field of the default graph is the field of one source cell (`Vegas.fieldCell`). An
 initial input is the cell of the setup context at its position, and an event's output is the
 cell that its source node binds. The layout of the field is that of the cell
-(`Vegas.layout_fieldCell`). The binding that a reveal reads is the field of the commitment that
-it reveals (`Vegas.fieldCell_resolveBinding`).
+(`Vegas.layout_fieldCell`).
 -/
 
 noncomputable section
@@ -97,32 +96,5 @@ theorem cellField_eq_binding {kind : CellTy Player L} {owner : Player} {payload 
   | commitment => cases same; rfl
 
 variable {setup : Setup (Player := Player) (L := L)}
-
-/-- **The binding a resolve event reads is the commitment cell it reveals.** At
-an event whose node code is a resolve node, the event is a reveal of a commitment
-name, and the binding field the node reads is the field of that commitment
-cell. -/
-theorem fieldCell_resolveBinding {event : setup.informationGraph.EventId} {owner : Player}
-    {payload : L.Ty} {binding : EventGraph.FieldRef setup.informationGraph.layout (.binding owner
-      payload)}
-    {checks : List (EventGraph.GuardCheck setup.informationGraph.layout payload)}
-    (outputEq : setup.informationGraph.outputLayout event = .publication payload)
-    (codeEq : cast (congrArg (EventGraph.EventCode setup.informationGraph.layout) outputEq)
-      (setup.informationGraph.nodes event) = .resolve owner payload binding checks) :
-    ∃ name, resolutionName? setup.program event = some name ∧
-      revealedCell setup.program event = some (name, .commitment owner payload) ∧
-      fieldCell setup binding.field = (name, .commitment owner payload) := by
-  have kind := cellField_eq_binding
-    ((layout_fieldCell setup binding.field).symm.trans binding.layout_eq)
-  have cell : fieldCell setup binding.field =
-      ((fieldCell setup binding.field).1, .commitment owner payload) := Prod.ext rfl kind
-  have revealed : revealedCell setup.program event = some (fieldCell setup binding.field) := by
-    rw [← nodes_revealedCell setup event,
-      ← EventGraph.EventCode.resolutionField?_cast outputEq, codeEq]
-    rfl
-  rw [cell] at revealed
-  refine ⟨_, ?_, revealed, cell⟩
-  rw [← revealedCell_map_fst, revealed]
-  rfl
 
 end Vegas

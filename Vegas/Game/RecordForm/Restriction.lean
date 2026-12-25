@@ -3,7 +3,7 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import GameTheoryExtensions.Protocol.MenuRestriction
-public import Vegas.Game.RecordGame.RecordForm.Basic
+public import Vegas.Game.RecordForm.Basic
 
 @[expose] public section
 

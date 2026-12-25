@@ -131,17 +131,6 @@ theorem normalize_idempotent (who : Player)
   rw [resolve_normalize]
   rfl
 
-theorem normalize_eq_iff_resolve_eq (who : Player)
-    (candidates : CandidateSlot graph → CommitmentCandidate (Raw L))
-    (known : List (Message Player (WitnessedPacket graph))) (first second : EvidenceRequest graph) :
-    first.normalize who candidates known = second.normalize who candidates known ↔
-      first.resolve who candidates known = second.resolve who candidates known := by
-  constructor
-  · intro same
-    simpa only [resolve_normalize] using
-      congrArg (fun request => request.resolve who candidates known) same
-  · exact congrArg (canonical known)
-
 @[simp] theorem normalize_none (who : Player)
     (candidates : CandidateSlot graph → CommitmentCandidate (Raw L))
     (known : List (Message Player (WitnessedPacket graph))) :

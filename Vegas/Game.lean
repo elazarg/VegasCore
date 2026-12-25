@@ -161,7 +161,6 @@ public import Vegas.Game.NativeChargedContinuation
 
 public import Vegas.Game.NashImplementation
 public import Vegas.Game.ProgramExits
-public import Vegas.Game.ProgramNetwork
 public import Vegas.Game.ProgramOutline
 public import Vegas.Game.ProgramOutlineWeights
 public import Vegas.Game.PublicCells

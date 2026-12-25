@@ -70,10 +70,6 @@ def complete {ι : Type} [DecidableEq ι] {T : ExecutionProtocol.{0, 0, 0} ι}
 
 variable (O : Outline M)
 
-theorem terminal_iff {x y : T.History} (same : O.spot x = O.spot y) :
-    T.terminal x.state ↔ T.terminal y.state :=
-  ⟨O.terminal same, O.terminal same.symm⟩
-
 theorem isChance {x y : T.History} (same : O.spot x = O.spot y) (idle : T.IsChance x.state) :
     T.IsChance y.state :=
   ⟨mt (O.terminal same.symm) idle.1, fun i => mt (O.active same.symm) (idle.2 i)⟩

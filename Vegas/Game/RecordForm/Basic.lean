@@ -7,15 +7,12 @@ public import GameTheory.Protocol.Information
 
 @[expose] public section
 
-/-! # Protocols that are record games
+/-! # Protocols in record form
 
 A protocol is in record form (`Vegas.RecordForm`) if its states split into a public part and
 a private part for each player. A step may change the public part and the private part of
-the player who moves, by a law that depends on these two parts only.
-
-Then it is a record game (`Vegas.RecordForm.game`), and the two games have the same laws of
-final states in sequential equilibrium (`Vegas.RecordForm.results_eq`). Here is what the
-parts say about the plays of the protocol.
+the player who moves, by a law that depends on these two parts only. Here is what the parts say
+about the plays of the protocol.
 -/
 
 noncomputable section

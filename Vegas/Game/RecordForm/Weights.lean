@@ -5,7 +5,7 @@ module
 public import GameTheoryExtensions.Analysis.Protocol.ReachBounds
 public import GameTheoryExtensions.Math.Probability.Support
 public import GameTheoryExtensions.Protocol.SingleStep
-public import Vegas.Game.RecordGame.RecordForm.Basic
+public import Vegas.Game.RecordForm.Basic
 
 @[expose] public section
 

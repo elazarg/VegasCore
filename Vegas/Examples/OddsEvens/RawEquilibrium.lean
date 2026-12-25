@@ -127,6 +127,31 @@ theorem intended_equilibrium_preserved
   refine ⟨target, ?_, clear, noCharges, joint⟩
   exact rational
 
+/-- **Withholding is kept.** Every sequential equilibrium of Odds–Evens in which players may omit
+actions is played on the audited ledger, with the same results and payoffs. A player that omits an
+action receives nothing. -/
+theorem withholding_equilibrium_preserved
+    {assessment : (OddsEvens.setup.offeredModel true).BehavioralAssessment}
+    (equilibrium : assessment.IsSequentialEquilibrium
+      (OddsEvens.setup.offeredModel_decisionRecall true).decisionInformationAntichain
+      (OddsEvens.setup.offered_bounded true).wellFoundedHistories
+      (programPayoff (fun _ => ()) OddsEvens.sourceUtility (fun _ => 0))) :
+    let raw := OddsEvens.bounds.rawMenu rt leaks
+    ∃ target : (raw.information initial steps serviceScheduler).BehavioralAssessment,
+      target.IsSequentialEquilibrium
+        (raw.decisionInformationAntichain initial steps serviceScheduler)
+        (raw.bounded initial steps serviceScheduler).wellFoundedHistories
+        (fun who final => specification.game.payoff who final.state) ∧
+      (raw.run initial steps serviceScheduler target.strategy).bind
+          (fun final => specification.game.observation final.state) =
+        ((OddsEvens.setup.offeredModel true).runBehavioral assessment.strategy
+          (instructionCount OddsEvens.setup.program + 1)).map
+          (programReadoutExclusion OddsEvens.setup (fun _ => ()) OddsEvens.sourceUtility
+            (fun _ => 0)) := by
+  obtain ⟨target, rational, _, law⟩ := Vegas.offered_raw_sequentialEquilibrium_preserved
+    specification.toLedgerSpec rfl equilibrium
+  exact ⟨target, rational, law⟩
+
 /-- The actual forced-exit runtime realizes the fair independent-bit source
 assessment, with its complete typed/payoff law and expected payoff one hundred. -/
 theorem fair_equilibrium_exists :

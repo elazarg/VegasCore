@@ -56,13 +56,12 @@ play that follows the rules.
 | Step adds | Condition | What it keeps | Programs | One packet |
 | --- | --- | --- | --- | --- |
 | omitting and withholding | nobody prefers to fail | results, and play before a failure | checked, with a forfeit as large as the payoff range or a fixed payoff after a failure | included in the next row |
-| late messages that can be lost, and seeing pending messages | independent private information, a fixed payoff after a failure | results | checked for the [class of item 4](#4-a-class-of-programs-done), for any finite number of late chances | checked, for a known initial state; if everyone follows the rules, for any |
+| late messages that can be lost, and seeing pending messages | a known initial state, a fixed payoff after a failure; none of the two if everyone follows the rules | results; decisions and beliefs too if everyone follows the rules | not needed | checked |
 | forbidden packets | a funded audit | play, up to renamed packets | not needed | checked, from any equilibrium of the game above it |
 
 The checked entries for programs are
-`Vegas.SourceProgram.Setup.intended_sequentialEquilibrium_preserved`,
-`Vegas.Paper.intended_forfeit_sequentialEquilibrium_preserved` and
-`Vegas.SourceProgram.Setup.Settles.results_subset`. Those for the one-packet game are
+`Vegas.SourceProgram.Setup.intended_sequentialEquilibrium_preserved` and
+`Vegas.Paper.intended_forfeit_sequentialEquilibrium_preserved`. Those for the one-packet game are
 `Vegas.offered_onePacket_sequentialEquilibrium_preserved`,
 `Vegas.Paper.intended_onePacket_preservation` and `Vegas.Paper.funded_onePacket_lift`.
 
@@ -83,18 +82,13 @@ with late messages.
 
 These results restrict the design of every later step.
 
-* **Forced moves do not matter.** Turns with one option can be added or removed
-  without changing the results in sequential equilibrium
-  (`GameTheory.Protocol.InformationModel.Reading.Pads.results_eq`). So the two
-  levels of a step may differ in such turns.
 * **Decisions and beliefs cannot be carried through the late-message step.** Only
   results can (`Vegas.LateDrop.exists_decisions_lost`).
 * **Results can be lost there too** if private information is correlated and
   someone withholds on purpose (`Vegas.LateDrop.exists_result_lost`).
 * **A forfeit is not a fixed payoff.** A forfeit is deducted from what the player
   would have received. The late-message step assumes that a failed player's whole
-  payoff is fixed by its own completed actions, which is what the paper calls a
-  disqualification utility. The difference matters on the ledger with visible
+  payoff is fixed, which is what the paper calls a disqualification utility. The difference matters on the ledger with visible
   pending messages. In one program, every forfeit is defeated by some reward and
   inclusion probability, for all large enough deposits
   (`Vegas.Examples.LateOpeningLedger.no_uniform_native_forfeit`).
@@ -103,15 +97,7 @@ These results restrict the design of every later step.
 
 The order is by risk first and then by dependency. Each item says when it is done.
 
-### 1. One program as an abstract game (done)
-
-The Odds–Evens program, in which a player may fail at each instruction, was matched with a
-hand-made abstract game. Item 4 does this for a class of programs and replaced it.
-
-One fact proved for this holds in general and is still used, the theorem about forced moves
-(`GameTheory.Protocol.InformationModel.Reading.Pads.results_eq`).
-
-### 2. Late and pending messages for play that follows the rules (done)
+### 1. Late and pending messages for play that follows the rules (done)
 
 These two operations have to be added together. The points below are hand
 arguments, except where a theorem is named.
@@ -162,146 +148,54 @@ delivered game (`Vegas.delivery_laws`), and a failure costs what the theorem ask
 (`Vegas.delivery_stakes`). The preservation theorem follows
 (`Vegas.intended_onePacket_sequentialEquilibrium_preserved`).
 
-The theorem also covers programs in which players may omit their choices, which item 5 uses.
+The theorem also covers programs in which players may omit their choices, which item 2 uses.
 
-### 3. Late and pending messages for equilibria with withholding (done)
+### 2. Late and pending messages for equilibria with withholding (done)
 
-For play that follows the rules this is part of item 2. This item adds equilibria in which
-players withhold on purpose.
+This step adds equilibria in which players omit actions on purpose. It uses the theorem of item 1.
 
-**The theorem.** A *network* is a transformer of games. It takes a record game in which
-players may fail at some turns, and gives the game in which actions travel as messages.
-There is any finite number of chances to send, the time of sending is private, the network
-includes messages at random, and the others may see pending messages. Every law of results
-of a sequential equilibrium is kept
-(`Vegas.RecordGame.Network.exists_same_outcome`).
+**The class.** The initial state is known, there are finitely many values, and a player that
+failed gets a fixed payoff. The guards are arbitrary, and so is the rule for who sees pending
+messages. The scheduler may read them.
 
-This replaced the theorem for one late chance per event, which added the chances of one
-event after the other. Two things in the plan turned out differently:
+**The argument.**
 
-* Pending messages were thought to be a separate and doubtful step for these equilibria.
-  They cost nothing, as long as a message shows at most what its action shows.
-* The time of a late message can carry information only where the smaller game
-  expected no failure. Play there is chosen again, so the types that separate in the
-  late-opening ledger ([timing](../Vegas/Examples/LateOpeningLedger/TimingChoice.lean))
-  are no obstacle. That game has a forfeit in place of a fixed payoff.
-
-*Not covered:*
-
-* Networks that show a pending message to some of the players only. A record game cannot
-  express this, because it would make private records dependent.
-* Inclusion that depends on the content of a message.
-* The identification of a program's one-packet game with its own game over a network.
-  This is a part of item 5.
-
-### 4. A class of programs (done)
-
-The game of a program is itself a record game in which players may fail. So the theorem
-about networks applies to the program directly.
-
-**The class.** The initial state is known, there are finitely many values, and the guards
-accept every value (`Vegas.SourceProgram.Setup.Elementary`). A player that failed gets a
-payoff that depends only on what it did (`Vegas.SourceProgram.Setup.Settles`).
-
-**How.** A state of the program splits into what everyone sees and what each player has done.
-The first part becomes the public node, and the second the private records. An instruction
-changes the public part and the record of its owner, by a law that depends on these two only.
-A protocol with this property is in *record form*, and has the same results as its record
-game (`Vegas.RecordForm.results_eq`). Draws and skipped events become moves with one option.
-
-**Theorems.**
-
-* Every network keeps every equilibrium result of the program
-  (`Vegas.SourceProgram.Setup.Settles.results_subset`). The results include those of
-  equilibria in which players fail on purpose.
-* If the payoff after a failure is fixed and nobody prefers it, this also holds for the
-  results of the program in which everyone follows the rules
-  (`Vegas.SourceProgram.Setup.intended_results_kept`).
-
-Odds–Evens is an instance ([network](../Vegas/Examples/OddsEvens/Network.lean)).
-
-This replaced deadline games, the hand-made game of Odds–Evens and its comparison with the
-program. The first step for record games is gone too. The theorem about programs that was
-there already covers it, and it also keeps decisions and beliefs.
-
-*Not covered:* guards that reject (item 5) and private inputs (item 6). The paper's theorem
-about equilibria in which everyone follows the rules has neither restriction.
-
-### 5. The one-packet game with withholding (removal left)
-
-Item 4 ends at an abstract network, on which everyone or nobody sees a pending message.
-On the ledger each player sees pending messages in its own way, the scheduler may read
-them, and commitments use slots. So the one-packet game is not a program over such a
-network. The route is to prove the step for the ledger directly, in the way of item 2: a
-delivery theorem for the program in which players may omit actions. It replaces the
-abstract network.
-
-The argument (by hand):
-
-1. *What a failure does.* In item 2 a history stands for nothing once somebody has failed.
+1. *What a failure does.* In item 1 a history stands for nothing once somebody has failed.
    Here the program goes on: a message that is lost has the effect of an omission. The
    player that failed has a fixed payoff, so it may as well be silent from then on.
-2. *Late actions look like actions on time.* A player chooses an action or an omission as in
-   the program, and separately a time to send. So a late action tells the others the same
-   as one on time. A player that has not sent yet may be late or may have chosen to omit.
-   The probability of sending now depends on how likely it was to have waited so far.
+2. *Late actions look like actions on time.* A player first draws its choice as in the program and
+   then a time to send. At each chance it sends with the probability that this gives, if it has
+   kept silent so far (`GameTheory.Protocol.InformationModel.Delivery.decision`). So a late
+   action tells the others the same as one on time.
 3. *What changes after a failure.* The others may believe something else than in the program
    about the player that failed, for example because they saw the lost message. This
-   concerns only private data of a player that is out of the game. If private data are
-   independent, nobody else's decision depends on it.
+   concerns only private data of a player that is out of the game. Beliefs are compared only in
+   *what matters* of a program history, which leaves these data out
+   (`GameTheory.Protocol.InformationModel.Delivery.Outline`).
 4. *Late actions are optimal.* An action sent late gives a mixture of its value and of the
    payoff after a failure, with weights that do not depend on the choice: a commitment
    hides its value, and at a disclosure there is only one value to send.
 
-*Guards that reject.* This step should also drop the condition that guards accept every
-value, which is a serious restriction. The theorem about networks needs it because there a
-move that is sent never looks like an omission
-(`Vegas.RecordGame.Deadlines.act_ne_fail`), while a rejected disclosure does. The record form
-of a program has no condition on guards (`Vegas.SourceProgram.Setup.recordForm`): a guard
-reads public data and commitments of its own player, so an owner knows whether its
-disclosure will be rejected. By hand: such a disclosure is an ordinary action that happens
-to lead to the payoff after a failure, so points 2 and 4 hold for it as well. On the ledger the
-others may see the rejected value, which is private data of a player that is out of the game,
-as in point 3.
+**One theorem for both.** The delivery theorem has one proof, and the program decides what a
+failure does. If the program offers an omission, a lost message becomes that omission. If not, a
+failure ends the comparison.
 
-**The general theorem (done).** The delivery theorem of item 2 now covers programs in which
-players may omit (`GameTheory.Protocol.InformationModel.Delivery.Laws.exists_sequentialEquilibrium`).
-It is one theorem, and the program decides what a failure does. If the program offers an
-omission, a lost message becomes that omission and the program goes on. If not, a failure ends
-the comparison, as before. It follows points 1 to 4:
-
-* A player that may omit first draws its choice and then a time to send. At each chance it
-  sends with the probability that this gives, if it has kept silent so far
-  (`GameTheory.Protocol.InformationModel.Delivery.decision`).
-* Beliefs are compared only in *what matters* of a program history, which may leave out the
-  private data of a player that is out
-  (`GameTheory.Protocol.InformationModel.Delivery.Outline`).
 * Independence is one law, `mixes`. When a passage forgets something, the histories that still
   matter must keep their proportions. A delivery that forgets nothing satisfies it without
   independence, so the paper's theorem has no such condition.
-* No law says that a choice that is sent never looks like an omission. So the general theorem
-  puts no condition on guards.
+* No law says that a choice that is sent never looks like an omission. So nothing is asked of
+  guards. A rejected disclosure happens only after a player has left the rules.
 * One step of the delivered game may cover several steps of the program. When a player has
   failed, the ledger completes the rest of its events at once, while the program still has a
-  step for each of them, in which nobody decides anything. The outline names these steps, and
-  the comparison leaves them out
-  (`GameTheory.Protocol.InformationModel.Outline.settle`). So a player that is out never has
-  a turn.
+  step for each of them, in which nobody decides anything
+  (`GameTheory.Protocol.InformationModel.Outline.settle`).
 * A player without a turn may still be asked to act, and it may be able to send something. The
-  ledger, for example, lets a player send a packet for an event that has expired. The rules tell
-  it to keep silent. This is optimal, because whoever could send something has a fixed payoff.
+  rules tell it to keep silent. This is optimal, because whoever could send something has a fixed
+  payoff.
 
-**The ledger (done).** The one-packet game delivers both programs, the one in which players may
+**The ledger.** The one-packet game delivers both programs, the one in which players may
 omit actions and the one in which they may not (`Vegas.delivery_laws`). It is one instance with
 one proof. What the two programs do differently is in `Vegas.ProgramOutline`.
-
-* If players may omit, every sequential equilibrium of the program is played on the ledger, with
-  the same results and payoffs (`Vegas.offered_onePacket_sequentialEquilibrium_preserved`). The
-  guards and the rule for who sees pending messages are arbitrary. The initial state has to be
-  known.
-* If they may not, this is the paper's theorem, for any law of the initial state.
-
-The parts are:
 
 * *The program that is delivered* (`Vegas.SourceProgram.Setup.offeredModel`). A player at each
   decision does what the program asks or, if this is allowed, omits it. A player can commit only
@@ -322,30 +216,30 @@ The parts are:
   still owes an event, gets the exit payoff whatever happens. If players may omit, nothing is
   assumed about how this compares with the payoffs of the program.
 
-**The composition (done).** The audit deters every other packet, so the equilibria are played on
-the raw ledger too (`Vegas.offered_raw_sequentialEquilibrium_preserved`). What the ledger has to
-provide is stated apart from any comparison of payoffs (`Vegas.LedgerSpec`), because only the
-theorem about rule-following play needs that nobody prefers to be excluded (`Vegas.ClientSpec`).
+**The theorems.** Every sequential equilibrium of the program in which players may omit actions is
+played with one packet per event, with the same results and payoffs
+(`Vegas.offered_onePacket_sequentialEquilibrium_preserved`). The audit deters every other packet,
+so it is played on the raw ledger too (`Vegas.offered_raw_sequentialEquilibrium_preserved`). What
+the ledger has to provide is stated apart from any comparison of payoffs (`Vegas.LedgerSpec`),
+because only the theorem about rule-following play needs that nobody prefers to be excluded
+(`Vegas.ClientSpec`). Odds–Evens is an instance
+(`Vegas.Examples.OddsEvensRaw.withholding_equilibrium_preserved`).
 
-**What is left.** The abstract network of item 3 can now be deleted, with the parts of item 4 that
-serve only it. Odds–Evens has to move to the new theorem first.
+*Limit:* the payoff after a failure has to be fixed, and the ledger pays a forfeit. The
+theorem is about the disqualification payoff `Vegas.exclusionBase`.
 
-*Done when* the abstract network is deleted.
+### 3. Independent private inputs (next)
 
-*Risk:* the payoff after a failure has to be fixed, and the ledger pays a forfeit. The
-theorem is about the disqualification payoff `Vegas.exclusionBase`, which the one-packet game
-already has.
+The theorem of item 2 asks for a known initial state. Independent private inputs should do. The
+place where this enters is `Vegas.RecordForm`: a protocol in record form starts from one state.
+Its start has to become a draw that is independent for each player, and the count of
+[weights](../Vegas/Game/RecordForm/Weights.lean) has to allow for it.
 
-### 6. A larger class
+*Done when* `Vegas.offered_raw_sequentialEquilibrium_preserved` asks for independent inputs in
+place of a known initial state. With correlated inputs the step fails in an abstract game
+(`Vegas.LateDrop.exists_result_lost`). There is no example yet that is a program.
 
-*Independent private inputs.* A record game starts with fixed records. Its start has to
-become a draw that is independent for each player. The players could make this draw by
-forced moves, but then one draw of the program corresponds to several moves.
-
-*Done when* `Vegas.SourceProgram.Setup.Elementary` asks for independent inputs in place of a
-known initial state.
-
-### 7. Removal
+### 4. Removal
 
 The direct first stage and the code that only it used are gone. *Done when* the
 paper describes the new proof, and what served only the old one is deleted.
@@ -386,8 +280,7 @@ strategies without changing them. Not started.
   equilibrium (`Vegas.Paper.concurrent_ledger_nash_iff`). Sequential equilibrium
   is open. The tower stays in program order until it reaches the ledger.
 * **New equilibria.** No step says whether the added operation creates results
-  that the smaller game did not have. The passage from a program to its record game
-  creates none.
+  that the smaller game did not have.
 * **Necessity.** It is open whether the first step needs that nobody prefers to
   fail, and whether the late-message step needs the fixed payoff when no pending
   message is shown.

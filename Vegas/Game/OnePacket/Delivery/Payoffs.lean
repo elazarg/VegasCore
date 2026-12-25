@@ -42,12 +42,6 @@ local notation "E" => onePacketProtocol setup timeouts leaks bounds horizon sche
 local notation "N" => onePacketInformation setup timeouts leaks bounds horizon scheduler
 local notation "D" => delivery O timeouts leaks bounds horizon scheduler
 
-/-- What a history of the program pays when it is over. A player that has failed has its exit
-payoff. -/
-abbrev programPayoff (who : Player) (final : (setup.offeredProtocol omits).History) : ℝ :=
-  exclusionReadoutUtility setup parameter utility excludedPayoff (setup.protocolReadout final.state)
-    who
-
 /-- What a history of the one-packet game pays when it is over. -/
 abbrev deliveredPayoff (who : Player) (final : (E).History) : ℝ :=
   exclusionBase setup timeouts parameter utility excludedPayoff leaks final.state who

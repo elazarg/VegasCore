@@ -44,36 +44,6 @@ theorem eq_expect_of_le {α : Type*} [Finite α] {law : PMF α} {f : α → ℝ}
   have positive := ENNReal.toReal_pos ((PMF.mem_support_iff _ _).mp used) (PMF.apply_ne_top _ _)
   linarith [(mul_eq_zero.mp each).resolve_left positive.ne']
 
-/-- What a mixture can give. -/
-theorem mem_support_mix {α : Type*} {weight : ℝ} {nonneg : 0 ≤ weight} {small : weight ≤ 1}
-    {first second : PMF α} {value : α} :
-    value ∈ (mix weight nonneg small first second).support ↔
-      (0 < weight ∧ value ∈ first.support) ∨ (weight < 1 ∧ value ∈ second.support) := by
-  have positive (law : PMF α) : value ∈ law.support ↔ 0 < (law value).toReal := by
-    rw [PMF.mem_support_iff, ENNReal.toReal_pos_iff, pos_iff_ne_zero]
-    exact (and_iff_left (PMF.apply_lt_top _ _)).symm
-  rw [positive, positive, positive, mix_apply_toReal]
-  have left := ENNReal.toReal_nonneg (a := first value)
-  have right := ENNReal.toReal_nonneg (a := second value)
-  constructor
-  · intro total
-    by_contra neither
-    simp only [not_or, not_and, not_lt] at neither
-    have first_zero : weight * (first value).toReal = 0 := by
-      rcases nonneg.eq_or_lt with zero | more
-      · rw [← zero, zero_mul]
-      · rw [le_antisymm (neither.1 more) left, mul_zero]
-    have second_zero : (1 - weight) * (second value).toReal = 0 := by
-      rcases small.eq_or_lt with one | less
-      · rw [one, sub_self, zero_mul]
-      · rw [le_antisymm (neither.2 less) right, mul_zero]
-    linarith
-  · rintro (⟨more, likely⟩ | ⟨less, likely⟩)
-    · exact add_pos_of_pos_of_nonneg (mul_pos more likely)
-        (mul_nonneg (sub_nonneg.mpr small) right)
-    · exact add_pos_of_nonneg_of_pos (mul_nonneg nonneg left)
-        (mul_pos (sub_pos.mpr less) likely)
-
 /-- Mixtures of convergent laws with convergent weights converge. -/
 theorem PMFConvergesPointwise.mix {α : Type*}
     {weights : ℕ → ℝ} {weight : ℝ} {nonneg : ∀ n, 0 ≤ weights n} {small : ∀ n, weights n ≤ 1}

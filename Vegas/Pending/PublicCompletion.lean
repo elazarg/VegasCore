@@ -50,10 +50,6 @@ theorem openEvent?_eq_some {view : PublicView graph} {event : graph.EventId}
       exact (absent (decide_eq_true ready)).elim
   | some other => rw [only other (openEvent?_ready first)]
 
-theorem openEvent?_eq_none {view : PublicView graph} (none_ : view.openEvent? = none)
-    (event : graph.EventId) : ¬ view.EventReady event := fun ready =>
-  List.find?_eq_none.mp none_ event (List.mem_finRange event) (decide_eq_true ready)
-
 /-- There is time to include a packet for the event. -/
 def Timely (timeouts : EventTimeouts graph) (view : PublicView graph) (event : graph.EventId) :
     Prop :=
