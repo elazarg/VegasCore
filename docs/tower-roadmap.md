@@ -235,6 +235,13 @@ place where this enters is `Vegas.RecordForm`: a protocol in record form starts 
 Its start has to become a draw that is independent for each player, and the count of
 [weights](../Vegas/Game/RecordForm/Weights.lean) has to allow for it.
 
+The payoffs need a condition as well (by hand). After a player has left, its private data are
+dropped from what matters. So the payoff of the others must not depend on them. With a known
+initial state this holds, but in general the utility may read every private input
+(`Vegas.programPayoff`). It is enough that a player's utility depends on the public result, the
+public inputs and its own inputs, as in an auction with private values. Common values are not
+covered then.
+
 *Done when* `Vegas.offered_raw_sequentialEquilibrium_preserved` asks for independent inputs in
 place of a known initial state. With correlated inputs the step fails in an abstract game
 (`Vegas.LateDrop.exists_result_lost`). There is no example yet that is a program.
