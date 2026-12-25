@@ -45,8 +45,7 @@ The statements differ from the tagged ones in three places:
 ### What could limit it
 
 For equilibria that include withholding, the late-message step needs independent private
-information and a fixed payoff after a failure, and pending messages that everyone or
-nobody sees. Where a program or its ledger does not provide these, the tower covers only
+information and a fixed payoff after a failure. Where a program or its ledger does not provide these, the tower covers only
 play that follows the rules.
 
 ## The steps
@@ -66,8 +65,7 @@ The checked entries for programs are
 `Vegas.Paper.intended_onePacket_preservation` and `Vegas.Paper.funded_onePacket_lift`.
 
 The game above the last step is the paper's one-packet game. The missing part of the tower
-is to show that it is the program's game over a network, for equilibria that may include
-withholding.
+is the step from the program to it, for equilibria that may include withholding.
 
 Seeing pending messages adds information and no new actions. On its own it changes
 nothing, because it matters only for a message that is lost later. So it is one step
@@ -222,24 +220,45 @@ there already covers it, and it also keeps decisions and beliefs.
 
 *Not covered:* private inputs and guards that reject. See item 6.
 
-### 5. Composition (next)
+### 5. The one-packet game with withholding (next)
 
-Join the result with the ledger. Two parts are needed:
+Item 4 ends at an abstract network, on which everyone or nobody sees a pending message.
+On the ledger each player sees pending messages in its own way, the scheduler may read
+them, and commitments use slots. So the one-packet game is not a program over such a
+network. The route is to prove the step for the ledger directly, in the way of item 2: a
+delivery theorem for the program in which players may omit actions. It replaces the
+abstract network.
 
-* The one-packet game of a program is its record game over a network, up to forced
-  moves. This holds at best for observation rules that show a pending message to everyone
-  or to nobody.
-* The checked step for forbidden packets starts from any equilibrium of the one-packet
-  game, so it applies as it is.
+The argument (by hand):
 
-For play that follows the rules the paper's theorem is such a composition. *Done when*
-the same holds for equilibria that include withholding, for a stated class of
-programs.
+1. *What a failure does.* In item 2 a history stands for nothing once somebody has failed.
+   Here the program goes on: a message that is lost has the effect of an omission. The
+   player that failed has a fixed payoff, so it may as well be silent from then on.
+2. *Late actions look like actions on time.* A player chooses an action or an omission as in
+   the program, and separately a time to send. So a late action tells the others the same
+   as one on time. A player that has not sent yet may be late or may have chosen to omit.
+   The probability of sending now depends on how likely it was to have waited so far.
+3. *What changes after a failure.* The others may believe something else than in the program
+   about the player that failed, for example because they saw the lost message. This
+   concerns only private data of a player that is out of the game. If private data are
+   independent, nobody else's decision depends on it.
+4. *Late actions are optimal.* An action sent late gives a mixture of its value and of the
+   payoff after a failure, with weights that do not depend on the choice: a commitment
+   hides its value, and at a disclosure there is only one value to send.
 
-*Risk:* the late-message step needs a fixed payoff after a failure, and the ledger pays a
-forfeit. The forfeit has to be replaced by a disqualification payoff in the one-packet
-game, or the class has to be restricted to programs in which a failed player is paid
-nothing anyway, as in Odds–Evens.
+The sending times come from an existence theorem in which each option is a fixed law
+(`GameTheory.Protocol.InformationModel.exists_shared_lottery_completion`). Because of point 2
+the options have to depend on the lotteries at earlier chances, so that theorem has to be
+generalized first.
+
+The checked step for forbidden packets starts from any equilibrium of the one-packet game, so
+it applies as it is. *Done when* the three steps compose for equilibria that include
+withholding, for the class of item 4 and any observation rule, and the abstract network is
+deleted.
+
+*Risk:* the payoff after a failure has to be fixed, and the ledger pays a forfeit. The
+theorem is about the disqualification payoff `Vegas.exclusionBase`, which the one-packet game
+already has.
 
 ### 6. A larger class
 
