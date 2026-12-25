@@ -2,23 +2,24 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import Vegas.Game.RecordGame.Deadline.Withholding
+public import Vegas.Game.RecordGame.DeadlineGame
 public import Vegas.Examples.OddsEvens.Setup
 
 @[expose] public section
 
 /-! # Odds–Evens with a deadline for every message
 
-Even and Odd each bind a bit, and then each opens it. All four events have a
-deadline. A message sent after waiting is included with probability `q`, and
-nothing shows that it was lost. The payoffs are those of the program
-`Vegas.Examples.OddsEvens.program`: a player that fails receives nothing, and a
-player whose opponent alone failed receives the whole pot.
+Even and Odd each bind a bit, and then each opens it. All four events have a deadline. The
+payoffs are those of the program `Vegas.Examples.OddsEvens.program`: a player that fails
+receives nothing, and a player whose opponent alone failed receives the whole pot.
 
-Allowing late messages at all four deadlines keeps the law of results of every
-sequential equilibrium, including those in which a player fails on purpose.
-Failing never pays more than playing, so the results of the game in which nobody
-can fail are kept as well.
+On the network `Vegas.DeadlineOddsEvens.mempool` everyone sees pending messages. A pending
+binding does not show the bit, and a pending opening does. A message sent at the first
+chance is surely included by the deadline, and a later one may be lost.
+
+Every network keeps the law of results of every sequential equilibrium, including those in
+which a player fails on purpose. Failing never pays more than playing, so the results of the
+game in which nobody can fail are kept as well.
 -/
 
 noncomputable section
@@ -36,23 +37,23 @@ inductive DeadlineOddsEvens.Choice
 namespace DeadlineOddsEvens
 
 /-- The bit that a player has bound. -/
-def bound : List (DeadlineGame.Fact Choice Unit) → Bool
-  | .acted (.bind bit) _ :: _ => bit
+def bound : List (Option (Choice × Unit)) → Bool
+  | some (.bind bit, _) :: _ => bit
   | _ :: log => bound log
   | [] => false
 
 /-- The published result of an opening. -/
-def opened : Option Bool ⊕ Option Unit → PublicationResult Bool
-  | .inl (some bit) => .success bit
+def opened : Option (Option Bool) → PublicationResult Bool
+  | some (some bit) => .success bit
   | _ => .failure
 
 /-- The payoff of a player that did not fail. The bystander is `none`. -/
-def pay (who : Option Bool) (past : List (Option Bool ⊕ Option Unit)) : ℝ :=
+def pay (who : Option Bool) (past : List (Option (Option Bool))) : ℝ :=
   match who, past with
   | some who, odd :: even :: _ => Examples.OddsEvens.cash (opened even) (opened odd) who
   | _, _ => 0
 
-theorem pay_nonneg (who : Option Bool) (past : List (Option Bool ⊕ Option Unit)) :
+theorem pay_nonneg (who : Option Bool) (past : List (Option (Option Bool))) :
     0 ≤ pay who past := by
   unfold pay
   split
@@ -63,11 +64,10 @@ theorem pay_nonneg (who : Option Bool) (past : List (Option Bool ⊕ Option Unit
 /-- Four events: Even binds, Odd binds, Even opens, Odd opens. A signal is
 `none` for a binding and the bit for an opening. A third player, `none`, takes
 over skipped events. -/
-def game (q : ℝ) (positive : 0 < q) (proper : q ≤ 1) : DeadlineGame where
+def rounds : DeadlineGame where
   Player := Option Bool
   Signal := Option Bool
   Private := Unit
-  Residue := Unit
   Action := Choice
   length := 4
   schedule past := some (past.length % 2 == 1)
@@ -82,39 +82,75 @@ def game (q : ℝ) (positive : 0 < q) (proper : q ≤ 1) : DeadlineGame where
   perform _ log
     | .bind _ => PMF.pure (none, ())
     | .open => PMF.pure (some (bound log), ())
-  residue _ _ _ := none
-  inclusion _ := q
-  inclusion_pos _ := positive
-  inclusion_le_one _ := proper
   pay who past _ := pay who past
   leave _ _ := 0
 
-variable (q : ℝ) (positive : 0 < q) (proper : q ≤ 1)
+/-- What everyone sees of a pending message: nothing of a bit that is bound, and the bit that
+is opened. -/
+def shown (past : rounds.Past) (log : rounds.Log) : Choice → Option Bool
+  | .bind _ => none
+  | .open => if rounds.schedule past ∈ DeadlineGame.out past then none else some (bound log)
 
-/-- Every law of results of a sequential equilibrium without late messages is
-one with late messages. -/
-theorem results_subset : (game q positive proper).results (game q positive proper).second ⊆
-    (game q positive proper).results ∅ :=
-  DeadlineGame.results_subset _
+/-- A message shows no more than its action. -/
+theorem signal_shown {past : rounds.Past} {log : rounds.Log} {action : Choice}
+    {result : Option Bool × Unit} (reached : result ∈ (rounds.act past log action).support) :
+    result.1 = shown past log action := by
+  unfold DeadlineGame.act at reached
+  unfold shown
+  split_ifs at reached ⊢ with skipped
+  all_goals cases action <;> obtain rfl := (PMF.mem_support_pure_iff _ _).mp reached <;> rfl
+
+/-- A network on which everyone sees pending messages. Each pending message is included with
+probability `q` at each chance. One that was sent at the first chance is included at the last
+chance at the latest. -/
+def mempool (patience : ℕ) (q : ℝ) (nonneg : 0 ≤ q) (proper : q ≤ 1) :
+    RecordGame.Network rounds.deadlines where
+  Trace := Option Bool
+  patience := patience
+  chance _ _ sent now := if sent = 0 ∧ now = patience then 1 else q
+  chance_nonneg _ _ _ _ := by split_ifs <;> [exact zero_le_one; exact nonneg]
+  chance_le_one _ _ _ _ := by split_ifs <;> [exact le_rfl; exact proper]
+  prompt _ _ := ⟨patience, le_rfl, ite_eq_left ⟨rfl, rfl⟩⟩
+  trace node record choice := choice.map (shown node.1 record.1)
+  reveals {node record record' choice choice' child child'} running sends sends' reached reached'
+      same := by
+    have room := not_not.mp (DeadlineGame.leaf_iff.not.mp running)
+    have shows {record : rounds.Record} {choice : Option Choice}
+        {child : rounds.Node × rounds.Record} (sends : rounds.deadlines.Sends node record choice)
+        (reached : child ∈ (rounds.game.move node record choice).support) :
+        child.1.1.head? = some (choice.map (shown node.1 record.1)) := by
+      cases choice with
+      | none => exact absurd rfl (sends.2 sends.1)
+      | some action =>
+          obtain ⟨result, performed, rfl⟩ := (PMF.mem_support_map_iff _ _ _).mp reached
+          have valid : DeadlineGame.Valid (D := rounds) (some result.1 :: node.1) :=
+            ⟨node.2, room, fun failed => absurd failed (Option.some_ne_none _)⟩
+          exact (congrArg List.head? (DeadlineGame.extend_val valid)).trans
+            (congrArg (fun signal => some (some signal)) (signal_shown performed))
+    exact Option.some.inj ((shows sends reached).symm.trans
+      ((congrArg (fun node : rounds.Node => node.1.head?) same).trans (shows sends' reached')))
+
+/-- Every law of results of a sequential equilibrium of the game itself is one over any
+network. -/
+theorem results_subset (N : RecordGame.Network rounds.deadlines) :
+    rounds.game.Results rounds.utility ⊆ PMF.map N.read '' N.game.Results N.utility :=
+  N.results_subset
 
 /-- Failing never pays. -/
-theorem deterrent : (game q positive proper).Deterrent := by
-  intro who log past logs _ _ _ _
-  exact pay_nonneg who past
+theorem deterrent : rounds.Deterrent := fun who _ past _ _ _ _ _ => pay_nonneg who past
 
-/-- Every law of results of the game in which nobody can fail or be late is one
-with both options. -/
-theorem results_subset_of_deterrent :
-    (game q positive proper).results Set.univ ⊆ (game q positive proper).results ∅ :=
-  (deterrent q positive proper).results_subset
+/-- Every law of results of the game in which everyone has to act is one over any network. -/
+theorem results_subset_of_deterrent (N : RecordGame.Network rounds.deadlines) :
+    rounds.obliged.Results rounds.utility ⊆ PMF.map N.read '' N.game.Results N.utility :=
+  deterrent.results_subset N
 
 /-- There is such a law. -/
-theorem results_nonempty : ((game q positive proper).results Set.univ).Nonempty :=
+theorem results_nonempty : (rounds.obliged.Results rounds.utility).Nonempty :=
   RecordGame.results_nonempty _ _
 
-/-- Even can be late with its first message. -/
-theorem even_waits : (game q positive proper).timed [] :=
-  ⟨Finset.notMem_empty _, Option.some_ne_none _, trivial, by simp [game]⟩
+/-- Even can fail to send its first message. -/
+theorem even_timed : rounds.timed [] :=
+  ⟨Finset.notMem_empty _, Option.some_ne_none _, trivial, by simp [rounds]⟩
 
 end DeadlineOddsEvens
 

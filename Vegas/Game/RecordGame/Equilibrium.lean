@@ -77,6 +77,25 @@ theorem met_iff {table table' : G.Table} (full : G.Full table) (full' : G.Full t
     obtain ⟨site, same⟩ := met.site full'.legal running
     simpa [same] using met_of_site full site
 
+/-- The average of a function of a player's record tends to the average under the belief. -/
+theorem Limit.average {tables : ℕ → G.Table} {table : G.Table} {belief : G.Node → G.Law}
+    (limit : G.Limit tables table belief) (who : G.Player) (node : G.Node) (g : G.Record → ℝ) :
+    Tendsto (fun n => G.tally (tables n) who node g / G.mass (tables n) who node) atTop
+      (nhds (∑ record, belief node who record * g record)) := by
+  refine (tendsto_finsetSum Finset.univ fun record _ =>
+    (limit.shares node who record).mul_const (g record)).congr fun n => ?_
+  simp only [tally, share, Finset.sum_div]
+  exact Finset.sum_congr rfl fun _ _ => by ring
+
+/-- Nobody expects a record that a player cannot have. -/
+theorem Limit.held {tables : ℕ → G.Table} {table : G.Table} {belief : G.Node → G.Law}
+    (limit : G.Limit tables table belief) {who : G.Player} {node : G.Node} {record : G.Record}
+    (likely : 0 < belief node who record) : record ∈ G.held node who := by
+  by_contra never
+  refine likely.ne (tendsto_nhds_unique (tendsto_const_nhds.congr fun n => ?_)
+    (limit.shares node who record))
+  rw [RecordGame.share, weight_eq_zero (limit.full n).legal never, zero_div]
+
 /-! ## Profiles and tables -/
 
 /-- The table that plays like a profile at information sets, and like `rest`
@@ -366,6 +385,23 @@ theorem exists_equilibrium (payoff : G.Player → G.State → ℝ) (free : Set G
     have along := pointwise node record
     simp only [prescribed _ node outside] at along
     exact along.unique ((converges node record).subseq increasing)
+
+/-! ## Results -/
+
+variable (G) in
+/-- The laws over final states of the sequential equilibria of a game. -/
+def Results (payoff : G.Player → G.State → ℝ) : Set (PMF G.State) :=
+  {law | ∃ assessment : G.model.BehavioralAssessment,
+    G.IsEquilibrium payoff assessment ∧ G.outcome assessment.strategy = law}
+
+variable (G) in
+/-- Every record game has a sequential equilibrium. -/
+theorem results_nonempty (payoff : G.Player → G.State → ℝ) : (G.Results payoff).Nonempty := by
+  obtain ⟨assessment, _, _, _, _, equilibrium, -⟩ := G.exists_equilibrium payoff Set.univ
+    (tables := fun _ => G.spread) (table := G.spread) (fun _ => G.spread_full)
+    (fun _ _ _ => tendsto_const_nhds)
+    (fun _ _ _ _ _ _ _ node inside => absurd (Set.mem_univ node) inside)
+  exact ⟨_, assessment, equilibrium, rfl⟩
 
 end RecordGame
 

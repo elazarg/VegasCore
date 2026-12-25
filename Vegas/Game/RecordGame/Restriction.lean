@@ -86,9 +86,6 @@ variable {G : RecordGame}
 def Proportional (first second : G.Record → ℝ) : Prop :=
   ∃ factor : ℝ, 0 < factor ∧ ∀ record, first record = factor * second record
 
-theorem Proportional.refl (weights : G.Record → ℝ) : Proportional weights weights :=
-  ⟨1, one_pos, fun _ => (one_mul _).symm⟩
-
 theorem Proportional.positive {first second : G.Record → ℝ} (same : Proportional first second)
     (record : G.Record) : 0 < first record ↔ 0 < second record := by
   obtain ⟨factor, positive, scaled⟩ := same

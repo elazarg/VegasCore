@@ -249,6 +249,25 @@ theorem value_congr {table table' : G.Table} (legal : G.Legal table) (legal' : G
     rw [rank_child stopped offered reached] at below
     omega
 
+/-- The value for a player that is out of the game and whose payoff depends on its record. -/
+theorem value_absent {table : G.Table} (legal : G.Legal table) {f : G.State → ℝ} {who : G.Player}
+    {out : Set G.Node} (closed : ∀ {node}, node ≠ G.root → G.parent node ∈ out → node ∈ out)
+    (idle : ∀ {node}, node ∈ out → ¬ G.Leaf node → G.mover node ≠ who) {pay : G.Record → ℝ}
+    (pays : ∀ {node}, node ∈ out → G.Leaf node → ∀ records, f (node, records) = pay (records who))
+    (node : G.Node) : node ∈ out → ∀ records, G.value table f (node, records) =
+      pay (records who) := by
+  refine children_induction G (motive := fun node => node ∈ out → ∀ records,
+    G.value table f (node, records) = pay (records who)) (fun node ih inside records => ?_) node
+  by_cases stopped : G.Leaf node
+  · rw [value_leaf table f stopped, pays inside stopped]
+  · rw [value_step legal f stopped]
+    refine (expect_congr_on_support fun action used =>
+      (expect_congr_on_support fun child reached => ?_).trans
+        (expect_constant _ (pay (records who)))).trans (expect_constant _ _)
+    obtain ⟨entered, parent⟩ := G.enters (running_iff.mp stopped) (legal _ _ _ used) reached
+    refine (ih child.1 entered parent (closed entered (parent ▸ inside)) _).trans ?_
+    exact congrArg pay (Function.update_of_ne (Ne.symm (idle inside stopped)) _ _)
+
 /-! ## Reach weights -/
 
 variable (G)
@@ -458,6 +477,83 @@ theorem mass_child_le (table : G.Table) (who : G.Player) {node : G.Node}
             (fun _ _ => Finset.sum_nonneg fun _ _ => ENNReal.toReal_nonneg) (Finset.mem_univ node)
       _ = 1 := by rw [← expect_eq_sum, expect_constant]
   · simp only [mass, weight_other table entered own, le_refl]
+
+/-- A move of another player does not change a player's total. -/
+theorem mass_other (table : G.Table) {who : G.Player} {node : G.Node} (entered : node ≠ G.root)
+    (other : G.mover (G.parent node) ≠ who) : G.mass table who node =
+      G.mass table who (G.parent node) := by
+  simp only [mass, weight_other table entered other]
+
+/-- A move that uses an offered action keeps a positive weight. -/
+theorem weight_child_pos {table : G.Table} (full : G.Full table) {node : G.Node}
+    {record : G.Record} {action : G.Action} {child : G.Node × G.Record} (running : ¬ G.Leaf node)
+    (positive : 0 < G.weight table (G.mover node) node record)
+    (offered : action ∈ G.menu node record)
+    (reached : child ∈ (G.move node record action).support) :
+    0 < G.weight table (G.mover node) child.1 child.2 := by
+  obtain ⟨entered, parent⟩ := G.enters (running_iff.mp running) offered reached
+  refine lt_of_lt_of_le (mul_pos positive (mul_pos ?_ ?_)) (weight_child_ge table
+    (action := action) entered parent)
+  · exact ENNReal.toReal_pos ((PMF.mem_support_iff _ _).mp ((full _ _ _).mpr offered))
+      (PMF.apply_ne_top _ _)
+  · exact ENNReal.toReal_pos ((PMF.mem_support_iff _ _).mp reached) (PMF.apply_ne_top _ _)
+
+variable (G) in
+/-- The sum of `g` over a player's records at a node, with their weights. -/
+def tally (table : G.Table) (who : G.Player) (node : G.Node) (g : G.Record → ℝ) : ℝ :=
+  ∑ record, G.weight table who node record * g record
+
+theorem tally_congr {table : G.Table} (legal : G.Legal table) {who : G.Player} {node : G.Node}
+    {g h : G.Record → ℝ} (same : ∀ record ∈ G.held node who, g record = h record) :
+    G.tally table who node g = G.tally table who node h := by
+  refine Finset.sum_congr rfl fun record _ => ?_
+  by_cases holds : record ∈ G.held node who
+  · rw [same record holds]
+  · rw [weight_eq_zero legal holds, zero_mul, zero_mul]
+
+theorem tally_other (table : G.Table) {who : G.Player} {node : G.Node} (entered : node ≠ G.root)
+    (other : G.mover (G.parent node) ≠ who) (g : G.Record → ℝ) :
+    G.tally table who node g = G.tally table who (G.parent node) g := by
+  simp only [tally, weight_other table entered other]
+
+theorem tally_own (table : G.Table) {node : G.Node} (entered : node ≠ G.root)
+    (g : G.Record → ℝ) : G.tally table (G.mover (G.parent node)) node g =
+      G.tally table (G.mover (G.parent node)) (G.parent node) fun prior =>
+        expect (table (G.parent node) prior) fun action =>
+          expect (G.move (G.parent node) prior action) fun child =>
+            if child.1 = node then g child.2 else 0 := by
+  simp only [tally, weight_own table entered, Finset.sum_mul]
+  rw [Finset.sum_comm]
+  refine Finset.sum_congr rfl fun prior _ => ?_
+  simp only [mul_assoc]
+  rw [← Finset.mul_sum]
+  congr 1
+  simp only [expect_eq_sum, Finset.sum_mul]
+  rw [Finset.sum_comm]
+  refine Finset.sum_congr rfl fun action _ => ?_
+  simp only [mul_assoc]
+  rw [← Finset.mul_sum, Fintype.sum_prod_type, Finset.sum_eq_single node]
+  · simp
+  · exact fun other _ different => by simp [different]
+  · exact fun absent => absurd (Finset.mem_univ _) absent
+
+theorem tally_mul (table : G.Table) (who : G.Player) (node : G.Node) (c : ℝ) (g : G.Record → ℝ) :
+    G.tally table who node (fun record => c * g record) = c * G.tally table who node g := by
+  simp only [tally, Finset.mul_sum]
+  exact Finset.sum_congr rfl fun _ _ => by ring
+
+theorem tally_root (table : G.Table) (who : G.Player) (g : G.Record → ℝ) :
+    G.tally table who G.root g = g (G.start who) := by
+  simp [tally, weight_root]
+
+theorem tally_eq_zero {table : G.Table} {who : G.Player} {node : G.Node}
+    (empty : G.mass table who node = 0) (g : G.Record → ℝ) : G.tally table who node g = 0 := by
+  refine Finset.sum_eq_zero fun record _ => ?_
+  rw [le_antisymm ((weight_le_mass _ _ _ _).trans_eq empty) (weight_nonneg _ _ _ _), zero_mul]
+
+theorem tally_one (table : G.Table) (who : G.Player) (node : G.Node) :
+    G.tally table who node (fun _ => 1) = G.mass table who node := by
+  simp [tally, mass]
 
 /-! ## Averages over records -/
 

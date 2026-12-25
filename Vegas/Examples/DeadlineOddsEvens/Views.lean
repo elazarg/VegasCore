@@ -9,7 +9,7 @@ public import Vegas.Examples.DeadlineOddsEvens.Source
 /-! # Both games show a player the same
 
 At a stage where a player decides, its view in the source protocol determines
-the public trail and its own log in the deadline game, and conversely.
+the public history and its own log in the deadline game, and conversely.
 -/
 
 noncomputable section
@@ -148,7 +148,7 @@ private theorem three_skipped (second : Option Bool) (opens opens' : Bool) :
 
 private theorem count_eq {stage stage' : Stage} (same : stage'.trail = stage.trail) :
     stage'.count = stage.count := by
-  rw [← count_trail (q := 1) (positive := one_pos) (proper := le_rfl) stage', same, count_trail]
+  rw [← count_trail stage', same, count_trail]
 
 private theorem same_one {first first' : Option Bool} :
     (one first').trail = (one first).trail ↔ (one first').view true = (one first).view true := by

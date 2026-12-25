@@ -64,6 +64,7 @@ public import GameTheoryExtensions.Math.Probability.Expectation
 public import GameTheoryExtensions.Math.Probability.FiniteObservation
 public import GameTheoryExtensions.Math.Probability.FiniteRational
 public import GameTheoryExtensions.Math.Probability.JointSupport
+public import GameTheoryExtensions.Math.Probability.Mixture
 public import GameTheoryExtensions.Math.Probability.ObservedChoice
 public import GameTheoryExtensions.Math.Probability.ObservedPath
 public import GameTheoryExtensions.Math.Probability.OptionalDomination

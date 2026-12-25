@@ -431,16 +431,17 @@ with perfect recall, [Play](../Vegas/Game/RecordGame/Play.lean) and
 [Beliefs](../Vegas/Game/RecordGame/Beliefs.lean) reduce outcomes and Bayes
 beliefs to recursions on the tree, and
 [Equilibrium](../Vegas/Game/RecordGame/Equilibrium.lean) characterizes sequential
-equilibria by limits of tables. The
-[late-turn theorem](../Vegas/Game/RecordGame/LateTurn/Preservation.lean) adds one
-second chance to act. [Deadline games](../Vegas/Game/RecordGame/Deadline/Basic.lean)
-schedule events with deadlines, and the
-[deadline theorem](../Vegas/Game/RecordGame/Deadline/Preservation.lean) adds the
-second chances of all events in turn. [Exit](../Vegas/Game/RecordGame/Exit.lean)
-adds the option to leave, and
-[withholding](../Vegas/Game/RecordGame/Deadline/Withholding.lean) applies it to
-deadline games. [Restriction](../Vegas/Game/RecordGame/Restriction.lean) relates a
-game to the same game with a smaller menu.
+equilibria by limits of tables. [Restriction](../Vegas/Game/RecordGame/Restriction.lean)
+relates a game to the same game with a smaller menu.
+
+[Deadlines](../Vegas/Game/RecordGame/Deadlines.lean) says at which turns a player may
+fail and what a failure means. Two theorems start from it.
+[Withholding](../Vegas/Game/RecordGame/Withholding.lean) compares the game with the one
+in which everyone has to act. The
+[network theorem](../Vegas/Game/RecordGame/Network/Preservation.lean) compares it with
+the game in which actions travel as messages.
+[Deadline games](../Vegas/Game/RecordGame/DeadlineGame.lean) are sequences of scheduled
+events, and both theorems apply to them.
 [Adding ledger operations one at a time](gradual-compilation.md) discusses both.
 
 ## One-packet assessment layers

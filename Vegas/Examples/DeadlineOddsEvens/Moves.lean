@@ -8,8 +8,7 @@ public import Vegas.Examples.DeadlineOddsEvens.Stages
 
 /-! # Play of the deadline game goes through the stages
 
-At a stage, the owner of the next event acts, and the next stage follows, or it
-waits. After waiting it can only fail, which leads to the next stage as well.
+At a stage, the owner of the next event acts or fails, and the next stage follows.
 -/
 
 noncomputable section
@@ -18,21 +17,13 @@ namespace Vegas
 
 open GameTheory GameTheory.Protocol GameTheory.Math.Probability DeadlineGame
 
-namespace DeadlineOddsEvens
+namespace DeadlineOddsEvens.Stage
 
-/-- The game in which a player may withhold a message but not send it late. -/
-abbrev timely (q : ℝ) (positive : 0 < q) (proper : q ≤ 1) : RecordGame :=
-  (game q positive proper).game (game q positive proper).second
+variable {stage : Stage} {state : rounds.game.State}
 
-namespace Stage
-
-variable {q : ℝ} {positive : 0 < q} {proper : q ≤ 1} {stage : Stage}
-  {state : (timely q positive proper).State}
-
-/-- The state shows this stage, after the given steps. -/
-structure Shows (stage : Stage) (extra : List (Step (Option Bool) Unit))
-    (state : (timely q positive proper).State) : Prop where
-  trail : state.1.1 = extra ++ stage.trail
+/-- The state shows this stage. -/
+structure Shows (stage : Stage) (state : rounds.game.State) : Prop where
+  trail : state.1.1 = stage.trail
   log : ∀ who, (state.2 who).1 = stage.log who
 
 /-- Skipped openings count as opened. -/
@@ -61,193 +52,123 @@ theorem log_length (stage : Stage) (who : Option Bool) : (stage.log who).length 
   rcases stage with _ | _ | _ | ⟨_ | _, _, _⟩ | ⟨_ | _, _ | _, _, _⟩ <;>
     rcases who with _ | _ | _ <;> simp [log]
 
-theorem Shows.mover (shows_ : stage.Shows [] state) (running : stage.count < 4) :
-    (timely q positive proper).mover state.1 = stage.mover := by
-  change (game q positive proper).owner (past state.1.1) = _
+theorem Shows.mover (shows_ : stage.Shows state) (running : stage.count < 4) :
+    rounds.game.mover state.1 = stage.mover := by
+  change rounds.owner state.1.1 = _
   rw [shows_.trail]
   exact owner_trail running
 
-theorem Shows.waiting (shows_ : stage.Shows [] state) : waiting state.1.1 = false := by
-  rw [shows_.trail]
-  exact waiting_trail stage
-
-theorem Shows.length (shows_ : stage.Shows [] state) : (past state.1.1).length = stage.count := by
+theorem Shows.length (shows_ : stage.Shows state) : state.1.1.length = stage.count := by
   rw [shows_.trail]
   exact count_trail stage
 
-theorem Shows.room {extra : List (Step (Option Bool) Unit)} (shows_ : stage.Shows extra state)
-    (who : Option Bool) : (state.2 who).1.length < (game q positive proper).length := by
+theorem Shows.room (shows_ : stage.Shows state) (who : Option Bool) :
+    (state.2 who).1.length < rounds.length := by
   rw [shows_.log]
   exact (log_length stage who).trans_lt (by decide : 2 < 4)
 
-theorem menu_trail (running : stage.count < 4) (log : (game q positive proper).Log) :
-    (game q positive proper).menu (past stage.trail) log = {action | stage.Allows action} := by
-  change (if (past (D := game q positive proper) stage.trail).length < 2 then _ else _) = _
-  rw [count_trail]
+theorem menu_trail (running : stage.count < 4) (log : rounds.Log) :
+    rounds.menu stage.trail log = {action | stage.Allows action} := by
+  change (if stage.trail.length < 2 then _ else _) = _
   rcases stage with _ | _ | _ | _ | _
-  · rw [ite_eq_left (by decide)]
+  on_goal 5 => exact absurd running (lt_irrefl _)
+  all_goals
+    simp only [trail, List.length_nil, List.length_cons, Nat.reduceAdd, Nat.reduceLT, ite_true,
+      ite_false]
     ext action
     cases action <;> simp [Allows]
-  · rw [ite_eq_left (by simp [count])]
-    ext action
-    cases action <;> simp [Allows]
-  · rw [ite_eq_right (by simp [count])]
-    ext action
-    cases action <;> simp [Allows]
-  · rw [ite_eq_right (by simp [count])]
-    ext action
-    cases action <;> simp [Allows]
-  · exact absurd running (lt_irrefl _)
 
 private theorem allows_skipped (skipped : stage.mover = none) {action other : Choice}
     (allowed : stage.Allows action) (allowed' : stage.Allows other) : action = other := by
   cases stage <;> cases action <;> cases other <;>
     first | rfl | exact allowed.elim | exact allowed'.elim | cases skipped
 
-theorem options_trail (running : stage.count < 4) (log : (game q positive proper).Log) :
-    (game q positive proper).options (past stage.trail) log = {action | stage.Allows action} := by
+theorem options_trail (running : stage.count < 4) (log : rounds.Log) :
+    rounds.options stage.trail log = {action | stage.Allows action} := by
   unfold options
   split_ifs with skipped
   · have offered := (Set.ext_iff.mp (menu_trail running log) _).mp
-      ((game q positive proper).menu_nonempty (past stage.trail) log).some_mem
+      (rounds.menu_nonempty stage.trail log).some_mem
     ext action
     exact ⟨fun same => same ▸ offered,
       fun allowed => allows_skipped ((skipped_trail running).mp skipped) allowed offered⟩
   · exact menu_trail running log
 
 theorem act_trail (running : stage.count < 4) {action : Choice} (allowed : stage.Allows action) :
-    (game q positive proper).act (past stage.trail) (stage.log stage.mover) action =
-      PMF.pure (stage.signal, ()) := by
+    rounds.act stage.trail (stage.log stage.mover) action = PMF.pure (stage.signal, ()) := by
   unfold DeadlineGame.act
   split_ifs with skipped
   · have silent := (skipped_trail running).mp skipped
     rcases stage with _ | _ | ⟨_ | _, _⟩ | ⟨_, _ | _, _⟩ | _ <;> first | rfl | cases silent
-  · have decides := mt (skipped_trail (positive := positive) (proper := proper) running).mpr skipped
+  · have decides := mt (skipped_trail running).mpr skipped
     rcases stage with _ | _ | ⟨_ | _, _⟩ | ⟨_, _ | _, _⟩ | _ <;> cases action <;>
       first | rfl | exact allowed.elim | exact (decides rfl).elim
 
-theorem Shows.timed (shows_ : stage.Shows [] state) (running : stage.count < 4) :
-    (game q positive proper).timed (past state.1.1) ↔ stage.mover ≠ none := by
+theorem Shows.timed (shows_ : stage.Shows state) (running : stage.count < 4) :
+    rounds.timed state.1.1 ↔ stage.mover ≠ none := by
   rw [shows_.trail]
   refine ⟨fun timed => mt (skipped_trail running).mpr timed.1, fun decides =>
     ⟨mt (skipped_trail running).mp decides, Option.some_ne_none _, trivial, ?_⟩⟩
   exact (count_trail stage).trans_lt running
 
-private theorem next_record {mover : Option Bool}
-    (moves : (timely q positive proper).mover state.1 = mover)
-    (child : (game q positive proper).Node × (game q positive proper).Record) (who : Option Bool) :
-    ((timely q positive proper).next state child).2 who =
-      if who = mover then child.2 else state.2 who := by
-  subst moves
-  exact Function.update_apply ..
+/-- A move adds one result and one fact. -/
+private theorem Shows.advance (shows_ : stage.Shows state) (running : stage.count < 4)
+    {choice : Option Choice} {result : Option (Option Bool)} {fact : Option (Choice × Unit)}
+    (valid : result = none → rounds.timed state.1.1)
+    (trail : (stage.next choice).trail = result :: stage.trail)
+    (log : ∀ who, (stage.next choice).log who =
+      if who = stage.mover then fact :: stage.log who else stage.log who) :
+    (stage.next choice).Shows
+      (rounds.game.next state (extend state.1 result, note (state.2 stage.mover) fact)) := by
+  refine ⟨?_, fun who => ?_⟩
+  · refine (extend_val ⟨state.1.2, shows_.length.trans_lt running, valid⟩).trans ?_
+    rw [shows_.trail, trail]
+  · rw [log, ← shows_.log who]
+    change (Function.update state.2 (rounds.game.mover state.1) _ who).1 = _
+    rw [shows_.mover running, Function.update_apply]
+    split_ifs with own
+    · subst own
+      exact note_val (shows_.room _)
+    · rfl
 
 /-- An action leads to the next stage. -/
-theorem Shows.act (shows_ : stage.Shows [] state) (running : stage.count < 4) {action : Choice}
+theorem Shows.act (shows_ : stage.Shows state) (running : stage.count < 4) {action : Choice}
     (allowed : stage.Allows action) : ∃ child,
-      (timely q positive proper).move state.1 (state.2 stage.mover) (some action) =
-        PMF.pure child ∧
-      (stage.next (some action)).Shows [] ((timely q positive proper).next state child) := by
-  have valid : Valid (.sent stage.signal :: state.1.1) :=
-    ⟨state.1.2, shows_.waiting, shows_.length.trans_lt running⟩
-  refine ⟨(extend state.1 (.sent stage.signal), note (state.2 stage.mover) (.acted action ())),
-    ?_, ?_, fun who => ?_⟩
-  · change DeadlineGame.move state.1 (state.2 stage.mover) (some action) = _
-    simp only [DeadlineGame.move, shows_.waiting, Bool.false_eq_true, ite_false, included]
-    rw [shows_.log, shows_.trail]
-    exact (congrArg (PMF.map _) (act_trail running allowed)).trans (PMF.pure_map _ _)
-  · refine (extend_val valid).trans ?_
-    rw [shows_.trail]
-    exact (trail_act allowed).symm
-  · rw [log_act allowed, ← shows_.log who, next_record (shows_.mover running)]
-    split_ifs with own
-    · subst own
-      exact note_val (shows_.room _)
-    · rfl
+      rounds.game.move state.1 (state.2 stage.mover) (some action) = PMF.pure child ∧
+        (stage.next (some action)).Shows (rounds.game.next state child) := by
+  refine ⟨_, ?_, shows_.advance running (result := some stage.signal) (fact := some (action, ()))
+    nofun (trail_act allowed) (log_act allowed)⟩
+  change (rounds.act state.1.1 (state.2 stage.mover).1 action).map _ = _
+  rw [shows_.log, shows_.trail, act_trail running allowed]
+  exact PMF.pure_map _ _
 
-/-- Waiting shows. -/
-theorem Shows.wait (shows_ : stage.Shows [] state) (running : stage.count < 4)
+/-- A failure leads to the next stage as well. -/
+theorem Shows.fail (shows_ : stage.Shows state) (running : stage.count < 4)
     (decides : stage.mover ≠ none) : ∃ child,
-      (timely q positive proper).move state.1 (state.2 stage.mover) none = PMF.pure child ∧
-      stage.Shows [.wait] ((timely q positive proper).next state child) := by
-  have valid : Valid (.wait :: state.1.1) :=
-    ⟨state.1.2, shows_.waiting, (shows_.timed running).mpr decides⟩
-  refine ⟨(extend state.1 .wait, state.2 stage.mover), ?_, ?_, fun who => ?_⟩
-  · change DeadlineGame.move state.1 (state.2 stage.mover) none = _
-    simp only [DeadlineGame.move, shows_.waiting, Bool.false_eq_true, ite_false]
-  · refine (extend_val valid).trans ?_
-    rw [shows_.trail]
-    rfl
-  · rw [← shows_.log who, next_record (shows_.mover running)]
-    split_ifs with own
-    · rw [own]
-    · rfl
-
-theorem Shows.mover_wait (shows_ : stage.Shows [.wait] state) (running : stage.count < 4) :
-    (timely q positive proper).mover state.1 = stage.mover := by
-  change (game q positive proper).owner (past state.1.1) = _
-  rw [shows_.trail]
-  exact owner_trail running
-
-/-- After waiting, the player fails, and the next stage follows. -/
-theorem Shows.fail (shows_ : stage.Shows [.wait] state) (running : stage.count < 4)
-    (decides : stage.mover ≠ none) : ∃ child,
-      (timely q positive proper).move state.1 (state.2 stage.mover) none = PMF.pure child ∧
-      (stage.next none).Shows [] ((timely q positive proper).next state child) := by
-  have waited : DeadlineGame.waiting state.1.1 = true := by
-    rw [shows_.trail]
-    rfl
-  have valid : Valid (.failed none :: state.1.1) := ⟨state.1.2, waited⟩
-  refine ⟨(extend state.1 (.failed none), note (state.2 stage.mover) .quiet), ?_, ?_, fun who => ?_⟩
-  · change DeadlineGame.move state.1 (state.2 stage.mover) none = _
-    simp only [DeadlineGame.move, waited, ite_true]
-  · refine (extend_val valid).trans ?_
-    rw [shows_.trail]
-    exact (trail_fail decides).symm
-  · rw [log_fail decides, ← shows_.log who, next_record (shows_.mover_wait running)]
-    split_ifs with own
-    · subst own
-      exact note_val (shows_.room _)
-    · rfl
+      rounds.game.move state.1 (state.2 stage.mover) none = PMF.pure child ∧
+        (stage.next none).Shows (rounds.game.next state child) :=
+  ⟨_, rfl, shows_.advance running (fun _ => (shows_.timed running).mpr decides)
+    (trail_fail decides) (log_fail decides)⟩
 
 /-! ## Offers -/
 
-theorem Shows.leaf (shows_ : stage.Shows [] state) :
-    (timely q positive proper).Leaf state.1 ↔ ¬ stage.count < 4 := by
+theorem Shows.leaf (shows_ : stage.Shows state) :
+    rounds.game.Leaf state.1 ↔ ¬ stage.count < 4 := by
   refine leaf_iff.trans ?_
   rw [shows_.length]
   rfl
 
-theorem Shows.waited (shows_ : stage.Shows [.wait] state) :
-    DeadlineGame.waiting state.1.1 = true := by
-  rw [shows_.trail]
+theorem Shows.offers_act (shows_ : stage.Shows state) (running : stage.count < 4)
+    {action : Choice} (record : rounds.Record) :
+    some action ∈ rounds.game.menu state.1 record ↔ stage.Allows action := by
+  change action ∈ rounds.options state.1.1 record.1 ↔ _
+  rw [shows_.trail, options_trail running]
   rfl
 
-theorem Shows.not_leaf_wait (shows_ : stage.Shows [.wait] state) :
-    ¬ (timely q positive proper).Leaf state.1 := fun leaf =>
-  leaf_iff.mp leaf ((Valid.bound state.1.2).2.1 shows_.waited)
-
-theorem Shows.offers_act (shows_ : stage.Shows [] state) (running : stage.count < 4)
-    {action : Choice} (record : (game q positive proper).Record) :
-    some action ∈ (timely q positive proper).menu state.1 record ↔ stage.Allows action := by
-  refine act_mem.trans ?_
-  rw [show state.1.1 = stage.trail from shows_.trail, options_trail running]
-  refine and_iff_left fun waits => ?_
-  exact absurd ((waiting_trail stage).symm.trans waits) Bool.false_ne_true
-
-theorem Shows.offers_pass (shows_ : stage.Shows [] state) (running : stage.count < 4)
-    (record : (game q positive proper).Record) :
-    none ∈ (timely q positive proper).menu state.1 record ↔ stage.mover ≠ none := by
-  refine pass_mem.trans ?_
-  rw [shows_.waiting, shows_.timed running]
-  refine (or_iff_right Bool.false_ne_true).trans (and_iff_left fun waits => ?_)
-  exact absurd (shows_.waiting.symm.trans waits) Bool.false_ne_true
-
-theorem Shows.offers_wait (shows_ : stage.Shows [.wait] state) {choice : Option Choice}
-    {record : (game q positive proper).Record}
-    (offered : choice ∈ (timely q positive proper).menu state.1 record) : choice = none := by
-  cases choice with
-  | none => rfl
-  | some action => exact absurd shows_.waited ((act_mem.mp offered).2 shows_.waited)
+theorem Shows.offers_pass (shows_ : stage.Shows state) (running : stage.count < 4)
+    (record : rounds.Record) :
+    none ∈ rounds.game.menu state.1 record ↔ stage.mover ≠ none :=
+  shows_.timed running
 
 /-! ## Every play -/
 
@@ -258,40 +179,40 @@ theorem allows_skipped_open (skipped : stage.mover = none) {action : Choice}
     (allowed : stage.Allows action) : action = .open := by
   cases stage <;> cases action <;> first | rfl | exact allowed.elim | cases skipped
 
-/-- Every reached state shows a stage, or a stage after which the player waited. -/
-theorem shows_of_trace : ∀ {state : (timely q positive proper).State},
-    (timely q positive proper).arena.Trace state →
-    (∃ stage, Canonical stage ∧ stage.Shows [] state) ∨
-      ∃ stage, Canonical stage ∧ stage.mover ≠ none ∧ stage.Shows [.wait] state
-  | _, .start => .inl ⟨.start, trivial, rfl, fun _ => rfl⟩
+/-- Every move leads to the next stage. -/
+theorem Shows.move (shows_ : stage.Shows state) (canonical : stage.Canonical)
+    (running : stage.count < 4) {choice : Option Choice}
+    (offered : choice ∈ rounds.game.menu state.1 (state.2 stage.mover)) : ∃ child,
+      rounds.game.move state.1 (state.2 stage.mover) choice = PMF.pure child ∧
+        (stage.next choice).Shows (rounds.game.next state child) ∧
+          (stage.next choice).Canonical ∧ (stage.mover = none → choice = some .open) := by
+  cases choice with
+  | none =>
+      have decides := (shows_.offers_pass running _).mp offered
+      obtain ⟨child, moved, after⟩ := shows_.fail running decides
+      have skips (skipped : stage.mover = none) : none = some Choice.open :=
+        absurd skipped decides
+      exact ⟨child, moved, after, canonical_next canonical _ skips, skips⟩
+  | some action =>
+      have allowed := (shows_.offers_act running _).mp offered
+      obtain ⟨child, moved, after⟩ := shows_.act running allowed
+      have skips (skipped : stage.mover = none) : some action = some Choice.open :=
+        congrArg some (allows_skipped_open skipped allowed)
+      exact ⟨child, moved, after, canonical_next canonical _ skips, skips⟩
+
+/-- Every reached state shows a stage. -/
+theorem shows_of_trace : ∀ {state : rounds.game.State}, rounds.game.arena.Trace state →
+    ∃ stage, Canonical stage ∧ stage.Shows state
+  | _, .start => ⟨.start, trivial, rfl, fun _ => rfl⟩
   | _, .extend prior joint legal reached => by
-      have earlier := shows_of_trace prior
+      obtain ⟨stage, canonical, shows_⟩ := shows_of_trace prior
       obtain ⟨choice, child, offered, support, rfl, -⟩ := RecordGame.exists_move legal reached
-      rcases earlier with ⟨stage, canonical, shows_⟩ | ⟨stage, canonical, decides, shows_⟩
-      · have running : stage.count < 4 := not_not.mp (mt shows_.leaf.mpr legal.1)
-        rw [shows_.mover running] at offered support
-        cases choice with
-        | none =>
-            have decides := (shows_.offers_pass running _).mp offered
-            obtain ⟨other, moved, after⟩ := shows_.wait running decides
-            rw [moved, PMF.mem_support_pure_iff] at support
-            exact .inr ⟨stage, canonical, decides, support ▸ after⟩
-        | some action =>
-            have allowed := (shows_.offers_act running _).mp offered
-            obtain ⟨other, moved, after⟩ := shows_.act running allowed
-            rw [moved, PMF.mem_support_pure_iff] at support
-            exact .inl ⟨_, canonical_next canonical _ fun skipped =>
-              congrArg some (allows_skipped_open skipped allowed), support ▸ after⟩
-      · have running := running_of_mover decides
-        rw [shows_.mover_wait running] at offered support
-        obtain rfl := shows_.offers_wait offered
-        obtain ⟨other, moved, after⟩ := shows_.fail running decides
-        rw [moved, PMF.mem_support_pure_iff] at support
-        exact .inl ⟨_, canonical_next canonical _ fun skipped => absurd skipped decides,
-          support ▸ after⟩
+      have running : stage.count < 4 := not_not.mp (mt shows_.leaf.mpr legal.1)
+      rw [shows_.mover running] at offered support
+      obtain ⟨other, moved, after, canonical', -⟩ := shows_.move canonical running offered
+      rw [moved, PMF.mem_support_pure_iff] at support
+      exact ⟨_, canonical', support ▸ after⟩
 
-end Stage
-
-end DeadlineOddsEvens
+end DeadlineOddsEvens.Stage
 
 end Vegas

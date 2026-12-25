@@ -8,10 +8,9 @@ public import Vegas.Examples.DeadlineOddsEvens.Reading
 
 /-! # Odds–Evens as a program and as a deadline game
 
-The program, in which a player may fail at each instruction, and the deadline
-game without late messages have the same laws of final states in sequential
-equilibrium (`Vegas.DeadlineOddsEvens.program_results`). With late messages, the
-deadline game keeps all of these laws
+The program, in which a player may fail at each instruction, and the deadline game have the
+same laws of final states in sequential equilibrium
+(`Vegas.DeadlineOddsEvens.program_results`). Every network keeps all of these laws
 (`Vegas.DeadlineOddsEvens.program_results_subset`).
 -/
 
@@ -39,8 +38,6 @@ def programResults : Set (PMF rules.State) :=
         (setup.protocol_bounded (.values program)).wellFoundedHistories assessment.strategy
           rules.initHistory).map ExecutionProtocol.History.state = law}
 
-variable {q : ℝ} {positive : 0 < q} {proper : q ≤ 1}
-
 /-- What an opening publishes in the program. -/
 def published (bit : Option Bool) (opens : Bool) : PublicationResult Bool :=
   if opens then bit.elim .failure .success else .failure
@@ -52,39 +49,35 @@ theorem settlement_four (first second : Option Bool) (opens opens' : Bool) (who 
     cases first <;> cases second <;> cases opens <;> cases opens' <;> rfl
 
 private theorem pay_four (first second : Option Bool) (opens opens' : Bool) (who : Bool) :
-    pay (some who) (past (D := game q positive proper)
-      (Stage.four first second opens opens').trail) =
-        cash (published first opens) (published second opens') who := by
+    pay (some who) (Stage.four first second opens opens').trail =
+      cash (published first opens) (published second opens') who := by
   cases first <;> cases second <;> cases opens <;> cases opens' <;> rfl
 
 private theorem even_out {first second : Option Bool} {opens opens' : Bool}
-    (gone : some false ∈ out (D := game q positive proper)
-      (past (Stage.four first second opens opens').trail)) :
+    (gone : some false ∈ out (D := rounds) (Stage.four first second opens opens').trail) :
     published first opens = .failure := by
   rcases first with _ | first
   · cases opens <;> rfl
   · cases opens
     · rfl
     · cases second <;> cases opens' <;>
-        simp [Stage.trail, Stage.bindings, Stage.record, Stage.opening, past, out, game] at gone
+        simp [Stage.trail, Stage.binding, Stage.opening, out, rounds] at gone
 
 private theorem odd_out {first second : Option Bool} {opens opens' : Bool}
-    (gone : some true ∈ out (D := game q positive proper)
-      (past (Stage.four first second opens opens').trail)) :
+    (gone : some true ∈ out (D := rounds) (Stage.four first second opens opens').trail) :
     published second opens' = .failure := by
   rcases second with _ | second
   · cases opens' <;> rfl
   · cases opens'
     · rfl
     · cases first <;> cases opens <;>
-        simp [Stage.trail, Stage.bindings, Stage.record, Stage.opening, past, out, game] at gone
+        simp [Stage.trail, Stage.binding, Stage.opening, out, rounds] at gone
 
 theorem utility_four {first second : Option Bool} {opens opens' : Bool}
-    {state : (timely q positive proper).State}
-    (shows_ : (Stage.four first second opens opens').Shows [] state) (who : Bool) :
-    (game q positive proper).utility (some who) state =
+    {state : rounds.game.State} (shows_ : (Stage.four first second opens opens').Shows state)
+    (who : Bool) : rounds.utility (some who) state =
       cash (published first opens) (published second opens') who := by
-  unfold utility DeadlineGame.payoff
+  unfold utility
   rw [shows_.trail]
   split_ifs with gone
   · change (0 : ℝ) = _
@@ -96,42 +89,37 @@ theorem utility_four {first second : Option Bool} {opens opens' : Bool}
   · exact pay_four first second opens opens' who
 
 /-- Both games pay the same. -/
-theorem utility_eq (history : (timely q positive proper).arena.History)
-    (stopped : (timely q positive proper).arena.terminal history.state) (who : Bool) :
-    (game q positive proper).utility (some who) history.state =
-      settlement who ((reading q positive proper).read history.state) := by
-  rcases Stage.shows_of_trace history.trace with
-    ⟨stage, canonical, shows_⟩ | ⟨stage, canonical, decides, shows_⟩
-  · rw [read_shows shows_ canonical]
-    have over := shows_.leaf.mp stopped
-    cases stage with
-    | four first second opens opens' =>
-        exact (utility_four shows_ who).trans (settlement_four first second opens opens' who).symm
-    | _ => exact absurd (by simp [Stage.count]) over
-  · exact absurd stopped shows_.not_leaf_wait
+theorem utility_eq (history : rounds.game.arena.History)
+    (stopped : rounds.game.arena.terminal history.state) (who : Bool) :
+    rounds.utility (some who) history.state = settlement who (reading.read history.state) := by
+  obtain ⟨stage, canonical, shows_⟩ := Stage.shows_of_trace history.trace
+  rw [read_shows shows_ canonical]
+  have over := shows_.leaf.mp stopped
+  cases stage with
+  | four first second opens opens' =>
+      exact (utility_four shows_ who).trans (settlement_four first second opens opens' who).symm
+  | _ => exact absurd (by simp [Stage.count]) over
 
 /-- **The program and the deadline game have the same results in sequential
 equilibrium.** The deadline game's states are read as states of the program. -/
-theorem program_results (q : ℝ) (positive : 0 < q) (proper : q ≤ 1) :
-    (PMF.map (reading q positive proper).read) ''
-      (game q positive proper).results (game q positive proper).second = programResults := by
+theorem program_results :
+    PMF.map reading.read '' rounds.game.Results rounds.utility = programResults := by
   have : setup.FiniteInitialSupport := inferInstance
   have : Finite rules.History :=
     setup.finite_history Examples.OddsEvens.finiteBindingTypes (.values program)
   have : Nonempty ((who : Bool) → observed.BehavioralPolicy who) :=
     ⟨(setup.uniformReference Examples.OddsEvens.finiteBindingTypes (.values program)).strategy⟩
-  have : Nonempty (timely q positive proper).Profiles := by
-    obtain ⟨_, assessment, _⟩ := (timely q positive proper).results_nonempty
-      (game q positive proper).utility
+  have : Nonempty rounds.game.Profiles := by
+    obtain ⟨_, assessment, _⟩ := rounds.game.results_nonempty rounds.utility
     exact ⟨assessment.strategy⟩
-  have : Finite (timely q positive proper).arena.History :=
-    Finite.of_injective _ (timely q positive proper).state_injective
-  have same := (pads (q := q) (positive := positive) (proper := proper)).results_eq
+  have : Finite rounds.game.arena.History :=
+    Finite.of_injective _ rounds.game.state_injective
+  have same := pads.results_eq
     (payoff := fun who history => settlement who history.state)
-    (payoff' := fun who history => (game q positive proper).utility who history.state)
-    (timely q positive proper).terminates
+    (payoff' := fun who history => rounds.utility who history.state)
+    rounds.game.terminates
     (setup.protocol_bounded (.values program)).wellFoundedHistories
-    (setup.protocol_decisionRecall _) (timely q positive proper).decisionRecall
+    (setup.protocol_decisionRecall _) rounds.game.decisionRecall
     fun who history _ stopped reads => reads ▸ utility_eq history stopped who
   refine Eq.trans ?_ same
   ext law
@@ -143,15 +131,19 @@ theorem program_results (q : ℝ) (positive : 0 < q) (proper : q ≤ 1) :
 
 /-- The program has such a law. -/
 theorem programResults_nonempty : programResults.Nonempty := by
-  rw [← program_results 1 one_pos le_rfl]
+  rw [← program_results]
   exact (RecordGame.results_nonempty _ _).image _
 
-/-- Late messages keep every result of the program. -/
-theorem program_results_subset (q : ℝ) (positive : 0 < q) (proper : q ≤ 1) :
+/-- **Every network keeps every result of the program.** This holds in particular for
+`Vegas.DeadlineOddsEvens.mempool`, where messages can be late and lost, and everyone sees an
+opening while it is pending. -/
+theorem program_results_subset (N : RecordGame.Network rounds.deadlines) :
     programResults ⊆
-      (PMF.map (reading q positive proper).read) '' (game q positive proper).results ∅ := by
-  rw [← program_results q positive proper]
-  exact Set.image_mono (results_subset q positive proper)
+      PMF.map (fun state => reading.read (N.read state)) '' N.game.Results N.utility := by
+  rw [← program_results]
+  refine (Set.image_mono (results_subset N)).trans ?_
+  rintro _ ⟨_, ⟨law, isResult, rfl⟩, rfl⟩
+  exact ⟨law, isResult, (PMF.map_comp _ _ _).symm⟩
 
 end DeadlineOddsEvens
 

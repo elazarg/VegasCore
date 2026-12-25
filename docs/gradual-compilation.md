@@ -80,72 +80,76 @@ probabilities depend only on the node, that record and the action. Private
 draws, commitments, openings, silence and public draws all have this form.
 Showing something to some of the other players only does not.
 
-A [late turn](../Vegas/Game/RecordGame/LateTurn/Basic.lean) adds one second
-chance at one node. An action there is included with a positive probability and
-then has the same consequences as a timely one. Otherwise it is lost. Silence
-and loss end the owner's moves and pay it an amount that depends on its own
-record only. Others may see that an action was late. The smaller game is the
-same game with only silence allowed at the second turn.
+In a [record game with deadlines](../Vegas/Game/RecordGame/Deadlines.lean) a player
+may fail at some of its turns. Everyone sees the failure. The player then never moves
+again, and its payoff depends on its own record only.
 
-**Theorem** (`Vegas.RecordGame.LateTurn.exists_same_outcome`). For every
-sequential equilibrium of the smaller game, the larger game has a sequential
+A [network](../Vegas/Game/RecordGame/Network/Basic.lean) turns such a game into another
+record game. In the first game an action takes effect at once. In the second a player
+sends it as a message:
+
+* At each turn with a deadline the player has several chances to send, as many as the
+  network allows. If nothing was included by the last chance, the player has failed.
+* At each chance a pending message is included with some probability. It can depend on the
+  public history, on the time of sending and on the current time. The one assumption is
+  that a message sent at the first chance surely arrives by the deadline.
+* The time of sending is private. Everyone sees when a message is included.
+* The others may see something of a pending message, up to everything that its
+  inclusion will show. A lost message may have been seen.
+
+**Theorem** (`Vegas.RecordGame.Network.exists_same_outcome`). For every sequential
+equilibrium of a record game with deadlines, the game over any network has a sequential
 equilibrium with the same law over final states.
 
-The proof makes late play a vanishing copy of timely play: every record delays
-the same small share of every action. A late success then carries the same belief
-as a timely one. Waiting is a lottery between the timely value and the exit
-payoff, so it never pays. If the smaller game expected some silence, a loss does
-not change the belief that silence carries. If it did not, a failure is
-unexpected, and play after it is chosen again. This is where decisions can
-change. The owner does not mind, because its exit payoff is fixed. The others do
-not mind, because they give the failure probability zero.
+The proof makes late play a vanishing copy of timely play. Every record delays every
+action with the same small probability, so sending late says nothing about the action or
+the record. A player that finds itself late with an action waits for the best of the
+remaining chances. Sending late is a lottery between the value of the action and the exit
+payoff, so it is never better than sending at once. If the smaller game expected some
+silence, a loss does not change the belief that silence carries. If it did not, or if the
+others saw a message that was then lost, play after the failure is chosen again. This is
+where decisions can change. The owner does not mind, because its exit payoff is fixed. The
+others do not mind, because they give the failure probability zero.
 
-### Late messages at every deadline
+So seeing pending messages costs nothing here. What a pending message shows is tied to
+its action: the others learn at most what they would learn from its inclusion. An
+opening may be seen early. A binding must not show its bit, and in these games it does
+not, because its action does not either.
 
-A [deadline game](../Vegas/Game/RecordGame/Deadline/Basic.lean) is a finite
-sequence of scheduled events, and each may have a deadline. The rules contain
-both conditions. An event publishes one signal to everyone and may tell its
-owner something in private. A player that fails is out: its later events are
-skipped, and its payoff depends only on the actions that it completed. A lost
-message may or may not leave a public trace.
+### Deadline games
 
-**Theorem** (`Vegas.DeadlineGame.results_subset`). For every deadline game, each
-law over final states of a sequential equilibrium without late messages is also
-one with late messages at every deadline.
-
-The proof adds the late turns one at a time, those of earlier events first
-(`Vegas.DeadlineGame.results_insert`). While all later events still forbid late
-messages, play after a late success is a copy of play after a timely one. This
-is what the one-turn theorem needs. The set of equilibrium results never
-shrinks along the way (`Vegas.DeadlineGame.results_open`). It is not empty at the
-start, because every record game has a sequential equilibrium
-(`Vegas.RecordGame.results_nonempty`).
+A [deadline game](../Vegas/Game/RecordGame/DeadlineGame.lean) is a finite sequence of
+scheduled events, and each may have a deadline. An event publishes one signal to everyone
+and may tell its owner something in private. A player that fails is out: its later events
+are skipped, and its payoff depends only on the actions that it completed. So it is a
+record game with deadlines, and the theorem above applies to it with every network.
 
 [Odds–Evens with deadlines](../Vegas/Examples/DeadlineOddsEvens/Game.lean) is an
 instance with two bindings, two openings and four deadlines. It is the deadline
-game of a source program, as shown [below](#from-a-program-to-its-deadline-game).
+game of a source program, as shown [below](#from-a-program-to-its-deadline-game). On
+its network `Vegas.DeadlineOddsEvens.mempool` everyone sees an opening while it is
+pending.
 
 ### Withholding as the step before
 
-In a deadline game the step above fits the same description. At the top every
-owner has to act. In the next game it may wait at a deadline, but then it can
-only stay silent and fail. `Vegas.DeadlineGame.game` contains all three games. A
-set of closed nodes says where the option to wait, or to act late, is missing.
+Withholding has the same form. At the top everyone has to act
+(`Vegas.RecordGame.Deadlines.obliged`). In the next game a player may fail at a deadline,
+and in the third its actions travel over a network.
 
-| Game | Closed nodes | What the step from the game above keeps |
-| --- | --- | --- |
-| everyone acts | all | |
-| withholding is possible | second turns | results, and decisions and beliefs before a failure |
-| late messages are possible | none | results |
+| Game | What the step from the game above keeps |
+| --- | --- |
+| everyone acts | |
+| withholding is possible | results, and decisions and beliefs before a failure |
+| messages can be late, lost and seen while pending | results |
 
-**Theorem** (`Vegas.RecordGame.Exit.exists_same_play`). Take a sequential
-equilibrium of a record game in which nobody may leave. Suppose that at none of
-its information sets the mover would prefer to leave, for a payoff that depends
-on its own record. Then the game that offers to leave has a sequential
-equilibrium with the same law over final states. At every information set before
-anybody left, it has the same decisions and the same beliefs about records.
+**Theorem** (`Vegas.RecordGame.Deadlines.exists_same_play`). Take a sequential
+equilibrium of a record game with deadlines in which everyone has to act. Suppose that at
+none of its information sets the mover would prefer to fail. Then the game in which
+players may fail has a sequential equilibrium with the same law over final states. At every
+information set before a failure, it has the same decisions and the same beliefs about
+records.
 
-The proof gives every record the same small probability of leaving by mistake.
+The proof gives every record the same small probability of failing by mistake.
 Such a mistake says nothing about the record, so beliefs before it do not
 change. The contrast with late messages is in what the smaller game already
 decided. Here nobody can fail in the smaller game, so it has no reachable play
@@ -159,13 +163,13 @@ fail, and the two steps compose.
 
 **Theorem** (`Vegas.DeadlineGame.Deterrent.results_subset`). In a deterrent
 game, each law over final states of a sequential equilibrium in which everyone
-has to act is one of the game with withholding and late messages.
+has to act is one of the game over any network.
 
 The first step needs the payoff after a failure to be low enough. The second only
 needs it to be fixed. In Odds–Evens with deadlines a failed player's whole payoff
 is zero, so in the paper's terms it is a disqualification utility and not a
 deduction from the player's winnings. Nobody ever receives less than zero, so the
-first step holds for every inclusion probability
+first step holds, and the second one holds for every network
 (`Vegas.DeadlineOddsEvens.results_subset_of_deterrent`).
 
 ### From a program to its deadline game
@@ -176,16 +180,15 @@ a player may fail at each instruction, and its settlement pays a failed player
 nothing. Every accepted binding can be opened.
 
 **Theorem** (`Vegas.DeadlineOddsEvens.program_results`). The program and its
-deadline game without late messages have the same laws of final states in
+deadline game have the same laws of final states in
 sequential equilibrium. The states of the deadline game are read as states of the
 program.
 
-With the late-message theorem, every such law of the program is also one of the
-deadline game with late messages (`Vegas.DeadlineOddsEvens.program_results_subset`).
+With the theorem about networks, every such law of the program is also one of its
+deadline game over any network (`Vegas.DeadlineOddsEvens.program_results_subset`).
 
-The two games are not the same. The deadline game has more moves: a player that
-has waited must fail in a second turn, and a third player takes over the events
-of a player that failed. The program has a first step in which nobody acts. All
+The two games are not the same. In the deadline game a third player takes over the
+events of a player that failed. The program has a first step in which nobody acts. All
 the extra moves have one option only. The general fact behind the theorem is that
 such moves do not matter.
 

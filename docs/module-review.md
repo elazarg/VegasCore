@@ -58,35 +58,32 @@ and the [architecture guide](module-architecture.md) for the main proof paths.
 
 ### Record games
 
-These modules prove that adding [late turns](../Vegas/Game/RecordGame/LateTurn/Basic.lean)
-preserves the law over final states of every sequential equilibrium when
-records are independent and failures pay their owner a fixed amount. No paper
-result uses them. They state the positive half of the late-message comparison.
-The step before it, which only offers to leave, also preserves decisions and
-beliefs.
+These modules prove that sending actions over a
+[network](../Vegas/Game/RecordGame/Network/Basic.lean) preserves the law over final states
+of every sequential equilibrium when records are independent and failures pay their owner
+a fixed amount. Messages can be late, lost, and seen while pending. No paper result uses
+them. They state the positive half of the late-message comparison. The step before it,
+which only allows failures, also preserves decisions and beliefs.
 
 * [Basic](../Vegas/Game/RecordGame/Basic.lean) defines the games,
   [protocol](../Vegas/Game/RecordGame/Protocol.lean) gives their histories and
   recall, and [play](../Vegas/Game/RecordGame/Play.lean) and
   [beliefs](../Vegas/Game/RecordGame/Beliefs.lean) compute outcomes and beliefs.
-* [Restriction](../Vegas/Game/RecordGame/Restriction.lean) reads the smaller
-  game's limits in the larger one, and [exit](../Vegas/Game/RecordGame/Exit.lean)
-  adds the option to leave.
-* [Deadline games](../Vegas/Game/RecordGame/Deadline/Basic.lean) schedule events
-  with deadlines. [Late turns](../Vegas/Game/RecordGame/Deadline/LateTurns.lean),
-  their [iteration](../Vegas/Game/RecordGame/Deadline/Preservation.lean) and
-  [withholding](../Vegas/Game/RecordGame/Deadline/Withholding.lean) are the two
-  steps of the tower there.
 * [Equilibrium](../Vegas/Game/RecordGame/Equilibrium.lean) passes between
   sequential equilibria and limits of tables.
-* [Weights](../Vegas/Game/RecordGame/LateTurn/Weights.lean),
-  [shares](../Vegas/Game/RecordGame/LateTurn/Shares.lean),
-  [values](../Vegas/Game/RecordGame/LateTurn/Values.lean) and
-  [rates](../Vegas/Game/RecordGame/LateTurn/Rates.lean) compare timely play with
-  its delayed copy.
-* [Passage](../Vegas/Game/RecordGame/LateTurn/Passage.lean) takes the limit, and
-  [preservation](../Vegas/Game/RecordGame/LateTurn/Preservation.lean) proves the
-  theorem.
+* [Deadlines](../Vegas/Game/RecordGame/Deadlines.lean) says where players may fail.
+  [Restriction](../Vegas/Game/RecordGame/Restriction.lean) reads a smaller game's limits
+  in the larger one, and [withholding](../Vegas/Game/RecordGame/Withholding.lean)
+  allows failures in a game in which everyone had to act.
+* [Timing](../Vegas/Game/RecordGame/Network/Timing.lean) says when a player sends,
+  [weights](../Vegas/Game/RecordGame/Network/Weights.lean) and
+  [beliefs](../Vegas/Game/RecordGame/Network/Beliefs.lean) show what the others learn from
+  it, [values](../Vegas/Game/RecordGame/Network/Values.lean) compares payoffs, and
+  [preservation](../Vegas/Game/RecordGame/Network/Preservation.lean) proves the theorem.
+* [Deadline games](../Vegas/Game/RecordGame/DeadlineGame.lean) schedule events with
+  deadlines. Both steps of the tower apply to them.
+* [Mixture](../GameTheoryExtensions/Math/Probability/Mixture.lean) has the facts about
+  averages and mixtures that the limits need.
 
 [Odds–Evens with deadlines](../Vegas/Examples/DeadlineOddsEvens.lean) connects one
 source program to its deadline game. Both have the same laws of results.
