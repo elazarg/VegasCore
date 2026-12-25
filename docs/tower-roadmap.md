@@ -246,10 +246,11 @@ The argument (by hand):
    payoff after a failure, with weights that do not depend on the choice: a commitment
    hides its value, and at a disclosure there is only one value to send.
 
-The sending times come from an existence theorem in which each option is a fixed law
-(`GameTheory.Protocol.InformationModel.exists_shared_lottery_completion`). Because of point 2
-the options have to depend on the lotteries at earlier chances, so that theorem has to be
-generalized first.
+The sending times come from an existence theorem for lotteries over delivery options
+(`GameTheory.Protocol.InformationModel.exists_shared_lottery_completion`). Point 2 makes an
+option depend on the lotteries at earlier chances, and the theorem now allows this. The
+delivery theorem itself is still to be generalized: where it now stops at a failure, the
+program has to go on with an omission.
 
 The checked step for forbidden packets starts from any equilibrium of the one-packet game, so
 it applies as it is. *Done when* the three steps compose for equilibria that include

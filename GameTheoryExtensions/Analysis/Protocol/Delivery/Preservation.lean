@@ -195,16 +195,17 @@ theorem Laws.exists_sequentialEquilibrium (laws : D.Laws) {payoff : ι → T.His
     simp [shared, other] at some'
   obtain ⟨index, lotteries, lottery, sequence, target, increasing, mixed, bayes, converges,
       consistent, _, plays, follows, free, undominated⟩ :=
-    N.exists_shared_lottery_completion remembers' fallback ends' payoff' shared component
-      limitComponent
-      (fun n i info own way => by
+    N.exists_shared_lottery_completion remembers' fallback ends' payoff' shared
+      (fun n _ => component n) limitComponent
+      (fun n _ i info own way => by
         have _ : Finite (N.Choice i info) := N.finite_choice_of_played
           (N.site_mem_playedInformation ⟨info, laws.isDecisionInfo' (own_of_isSome own)⟩)
         refine tremble_fullSupport (positive n) (lessThanOne n) fun choice regular' => ?_
         refine mem_carry_support (lottery := fun key => ways n (PMF.pure (first key way)))
           (FullSupport.mix mem_support_uniformLaw _ (partPositive n) (partSmall n))
           ((regular n).1 i ⟨_, laws.isDecisionInfo (own_of_isSome own)⟩) regular')
-      (fun i info own way => by
+      (fun _ _ _ _ _ _ _ _ => pmfConvergesPointwise_const _)
+      (fun _ i info own way => by
         refine tremble_converges _ _ vanishes ?_
         have drawn := (pmfConvergesPointwise_mix_zero part (fun n => (partPositive n).le) partSmall
           partVanishes even (PMF.pure (first (D.key i info) way))).bind fun way =>

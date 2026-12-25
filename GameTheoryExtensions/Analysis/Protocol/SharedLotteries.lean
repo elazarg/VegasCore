@@ -2,7 +2,12 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import GameTheory.Analysis.Protocol.ComponentCompletion
+public import GameTheory.Analysis.LocalChoiceFixedPoint
+public import GameTheory.Analysis.Protocol.AssessmentCompactness
+public import GameTheory.Analysis.Protocol.BehavioralContinuity
+public import GameTheory.Analysis.Protocol.ExtensiveFormPerfection
+public import GameTheory.Analysis.Protocol.RestrictionIncentives
+public import GameTheory.Analysis.Protocol.SequentialLimits
 public import GameTheory.Math.Probability.FiniteUniform
 
 @[expose] public section
@@ -10,8 +15,10 @@ public import GameTheory.Math.Probability.FiniteUniform
 /-! # Sites that share a lottery
 
 At some decision sites of a game the player only picks one of finitely many ways to
-act, and each way is a fixed law over the site's choices. Sites with a common key use
-one lottery over the ways, so the lottery reveals nothing but the key. At every other
+act, and each way is a law over the site's choices. Sites with a common key use
+one lottery over the ways, so the lottery reveals nothing but the key. The law of a way
+may depend on the lotteries, also on those of other keys, as long as it does so
+continuously (`GameTheory.Protocol.InformationModel.LotteryContinuous`). At every other
 site the player is free.
 
 Such a game has a consistent assessment in which every free site is optimal and no
@@ -77,23 +84,60 @@ theorem BehavioralAssessmentConvergesPointwise.gain [Finite E.History]
     simpa only [BehavioralPolicy.withLaw_of_ne _ _ _ different] using
       converges.strategy i decision
 
+/-- Drawing a law first is a lottery over its gains. -/
+theorem BehavioralAssessment.gain_bind [Finite E.History] (remembers : N.DecisionRecall)
+    (assessment : N.BehavioralAssessment) (ends : E.WellFoundedHistories)
+    (payoff : ι → E.History → ℝ) {i : ι} (site : N.InformationSite i) {α : Type*} [Finite α]
+    (lottery : PMF α) (law : α → PMF (N.Choice i site.1)) :
+    assessment.gain ends payoff site (lottery.bind law) =
+      expect lottery fun option => assessment.gain ends payoff site (law option) := by
+  have _ : Finite (N.Choice i site.1) :=
+    let _ := Fintype.ofFinite E.History
+    N.finite_choice_of_played (N.site_mem_playedInformation site)
+  have linear (law : PMF (N.Choice i site.1)) :=
+    assessment.continuationContext_withLaw_eq_expect remembers.actsOnceWhereItMatters ends site
+      (assessment.strategy i) law (payoff i)
+  have finite (value : α → ℝ) : PayoffIntegrable lottery value := payoffIntegrable_of_finite _ _
+  simp only [gain]
+  rw [expect_sub (finite _) (finite _), expect_constant]
+  refine congrArg (· - _) ?_
+  rw [linear, expect_bind_tower _ _ _ (payoffIntegrable_of_finite _ _)]
+  simp only [linear]
+
+/-- A player gains nothing by what it does anyway. -/
+theorem BehavioralAssessment.gain_strategy (assessment : N.BehavioralAssessment)
+    (ends : E.WellFoundedHistories) (payoff : ι → E.History → ℝ) {i : ι}
+    (site : N.InformationSite i) :
+    assessment.gain ends payoff site (assessment.strategy i site.1) = 0 := by
+  rw [gain, BehavioralPolicy.withLaw_eq_self, sub_self]
+
+/-- Nearby lotteries give nearby laws. -/
+def LotteryContinuous {Key Way α : Type*} (law : (Key → PMF Way) → PMF α) : Prop :=
+  ∀ (sequence : ℕ → Key → PMF Way) (target : Key → PMF Way),
+    (∀ key, PMFConvergesPointwise (fun n => sequence n key) (target key)) →
+      PMFConvergesPointwise (fun n => law (sequence n)) (law target)
+
 section Completion
 
 variable {ι : Type*} [Finite ι] [DecidableEq ι] {E : ExecutionProtocol ι} [E.FiniteMovers]
   (N : InformationModel E) [Finite E.History] [∀ i, DecidableEq (N.InfoState i)]
 
 /-- **Completion with shared lotteries.** `shared` gives the key of a site, or `none`
-if the player is free there. `component n` are fully supported laws of the ways, which
-converge pointwise. -/
+if the player is free there. `component n` are fully supported laws of the ways, which may
+depend on the lotteries and converge pointwise. -/
 theorem exists_shared_lottery_completion (remembers : N.DecisionRecall)
     (fallback : (i : ι) → N.Policy i) (ends : E.WellFoundedHistories)
     (payoff : ι → E.History → ℝ) {Key Way : Type*} [Finite Way] [Nonempty Way]
     (shared : ∀ i, N.InfoState i → Option Key)
-    (component : ℕ → ∀ i info, Way → PMF (N.Choice i info))
+    (component : ℕ → (Key → PMF Way) → ∀ i info, Way → PMF (N.Choice i info))
     (limitComponent : ∀ i info, Way → PMF (N.Choice i info))
-    (full : ∀ n i info, (shared i info).isSome → ∀ way, FullSupport (component n i info way))
-    (tends : ∀ i info, (shared i info).isSome → ∀ way,
-      PMFConvergesPointwise (fun n => component n i info way) (limitComponent i info way)) :
+    (full : ∀ n lotteries i info, (shared i info).isSome → ∀ way,
+      FullSupport (component n lotteries i info way))
+    (continuous : ∀ n i info, (shared i info).isSome → ∀ way,
+      LotteryContinuous fun lotteries => component n lotteries i info way)
+    (tends : ∀ (lotteries : ℕ → Key → PMF Way) i info, (shared i info).isSome → ∀ way,
+      PMFConvergesPointwise (fun n => component n (lotteries n) i info way)
+        (limitComponent i info way)) :
     ∃ (index : ℕ → ℕ) (lotteries : ℕ → Key → PMF Way) (lottery : Key → PMF Way)
       (sequence : ℕ → N.BehavioralAssessment) (limit : N.BehavioralAssessment),
       StrictMono index ∧ (∀ n, (sequence n).IsFullyMixed) ∧
@@ -104,7 +148,7 @@ theorem exists_shared_lottery_completion (remembers : N.DecisionRecall)
       (∀ key, PMFConvergesPointwise (fun n => lotteries n key) (lottery key)) ∧
       (∀ n i (site : N.InformationSite i) key, shared i site.1 = some key →
         (sequence n).strategy i site.1 =
-          (lotteries n key).bind (component (index n) i site.1)) ∧
+          (lotteries n key).bind (component (index n) (lotteries n) i site.1)) ∧
       (∀ i (site : N.InformationSite i) key, shared i site.1 = some key →
         limit.strategy i site.1 = (lottery key).bind (limitComponent i site.1)) ∧
       (∀ i (site : N.InformationSite i), shared i site.1 = none → ∀ choice,
@@ -117,93 +161,188 @@ theorem exists_shared_lottery_completion (remembers : N.DecisionRecall)
   classical
   let _ : Fintype ι := Fintype.ofFinite _
   let _ : Fintype E.History := Fintype.ofFinite _
+  let antichain := remembers.decisionInformationAntichain
   let Agent := N.InformationAgent N.playedInformation
   let _ (agent : Agent) : Finite (N.Choice agent.1 agent.2.1) :=
     N.finite_choice_of_played agent.2.2
   let _ (agent : Agent) : Fintype (N.Choice agent.1 agent.2.1) := Fintype.ofFinite _
   have inhabited (agent : Agent) : Nonempty (N.Choice agent.1 agent.2.1) :=
     N.nonempty_choice_of_played agent.2.2
+  have finiteChoice (i : ι) (site : N.InformationSite i) : Finite (N.Choice i site.1) :=
+    N.finite_choice_of_played (N.site_mem_playedInformation site)
   let Part := (Σ agent : Agent, N.Choice agent.1 agent.2.1) ⊕ Way
+  let _ : Fintype Part := Fintype.ofFinite _
+  let _ : Nonempty Part := ⟨.inr (Classical.arbitrary _)⟩
   let group (agent : Agent) : Agent ⊕ Key := (shared agent.1 agent.2.1).elim (.inl agent) .inr
+  let Block := Set.range group
+  let _ : Fintype Block := Fintype.ofFinite _
   let choiceOf (agent : Agent) : Part → N.Choice agent.1 agent.2.1
     | .inl chosen => if same : chosen.1 = agent then same ▸ chosen.2 else Classical.arbitrary _
     | .inr _ => Classical.arbitrary _
   let wayOf : Part → Way
     | .inl _ => Classical.arbitrary _
     | .inr way => way
+  let lotteryOf (laws : Block → PMF Part) (key : Key) : PMF Way :=
+    if used : .inr key ∈ Set.range group then (laws ⟨.inr key, used⟩).map wayOf
+    else PMF.pure (Classical.arbitrary _)
   let weight (n : ℕ) : ℝ := 1 / ((n : ℝ) + 1)
   have positive (n : ℕ) : 0 < weight n := by dsimp only [weight]; positivity
   have small (n : ℕ) : weight n ≤ 1 := by
     apply (div_le_one (by positivity : 0 < (n : ℝ) + 1)).mpr
     linarith [Nat.cast_nonneg (α := ℝ) n]
   have vanishes : Tendsto weight atTop (nhds 0) := tendsto_one_div_add_atTop_nhds_zero_nat
-  let law (n : ℕ) (agent : Agent) (part : Part) : PMF (N.Choice agent.1 agent.2.1) :=
-    if (shared agent.1 agent.2.1).isSome then component n agent.1 agent.2.1 (wayOf part) else
-      mix (weight n) (positive n).le (small n) (uniformLaw _)
-        (PMF.pure (choiceOf agent part))
+  let law (n : ℕ) (laws : Block → PMF Part) (agent : Agent) (part : Part) :
+      PMF (N.Choice agent.1 agent.2.1) :=
+    if (shared agent.1 agent.2.1).isSome then
+      component n (lotteryOf laws) agent.1 agent.2.1 (wayOf part)
+    else mix (weight n) (positive n).le (small n) (uniformLaw _) (PMF.pure (choiceOf agent part))
   let limitLaw (agent : Agent) (part : Part) : PMF (N.Choice agent.1 agent.2.1) :=
     if (shared agent.1 agent.2.1).isSome then limitComponent agent.1 agent.2.1 (wayOf part) else
       PMF.pure (choiceOf agent part)
-  have lawFull (n : ℕ) (agent : Agent) (part : Part) : FullSupport (law n agent part) := by
+  have lawFull (n : ℕ) (laws : Block → PMF Part) (agent : Agent) (part : Part) :
+      FullSupport (law n laws agent part) := by
     dsimp only [law]
     split_ifs with keyed
-    · exact full n _ _ keyed _
+    · exact full n _ _ _ keyed _
     · exact FullSupport.mix mem_support_uniformLaw _ (positive n) (small n)
-  have lawTends (agent : Agent) (part : Part) :
-      PMFConvergesPointwise (fun n => law n agent part) (limitLaw agent part) := by
+  have lawTends (laws : ℕ → Block → PMF Part) (agent : Agent) (part : Part) :
+      PMFConvergesPointwise (fun n => law n (laws n) agent part) (limitLaw agent part) := by
     dsimp only [law, limitLaw]
     split_ifs with keyed
-    · exact tends _ _ keyed _
+    · exact tends _ _ _ keyed _
     · exact pmfConvergesPointwise_mix_zero weight _ small vanishes _ _
-  obtain ⟨weights, sequence, limit, index, played, mixed, bayes, increasing, converges,
-      consistent, optimal, _⟩ :=
-    N.exists_consistent_completion_with_shared_mixture_weights remembers fallback ends payoff
-      (WeightGroup := Set.range group) (fun agent => ⟨group agent, agent, rfl⟩)
-      (Part := fun _ => Part) law lawFull
+  let own (agent : Agent) : Block := ⟨group agent, agent, rfl⟩
+  let profile (n : ℕ) (laws : Block → PMF Part) : (i : ι) → N.BehavioralPolicy i :=
+    N.agentBehavior N.playedInformation fallback fun agent =>
+      (laws (own agent)).bind (law n laws agent)
+  have at' (n : ℕ) (laws : Block → PMF Part) (agent : Agent) :
+      profile n laws agent.1 agent.2.1 = (laws (own agent)).bind (law n laws agent) :=
+    N.agentBehavior_at N.playedInformation fallback _ agent
+  have profileFull (n : ℕ) (laws : Block → PMF Part) (i : ι) (site : N.InformationSite i)
+      (choice : N.Choice i site.1) : choice ∈ (profile n laws i site.1).support := by
+    rw [at' n laws (N.agentAt site)]
+    obtain ⟨part, member⟩ := (laws (own (N.agentAt site))).support_nonempty
+    exact (PMF.mem_support_bind_iff _ _ _).mpr ⟨part, member,
+      lawFull n laws (N.agentAt site) part choice⟩
+  let assess (n : ℕ) (laws : Block → PMF Part) : N.BehavioralAssessment :=
+    N.bayesAssessment (profile n laws) (profileFull n laws) antichain
+  -- the assessments depend continuously on the lotteries
+  let Domain := Set.pi Set.univ fun _ : Block => simplexWeights Part
+  let lawsOf (x : Domain) (block : Block) : PMF Part :=
+    PMF.ofSimplex (x.property block (Set.mem_univ block))
+  have lawsTend {points : ℕ → Domain} {point : Domain} (near : Tendsto points atTop (nhds point))
+      (block : Block) : PMFConvergesPointwise (fun m => lawsOf (points m) block)
+        (lawsOf point block) := by
+    refine pmfConvergesPointwise_iff_toReal.mpr fun part => ?_
+    have value (x : Domain) : (lawsOf x block part).toReal = x.1 block part :=
+      congrFun (PMF.ofSimplex_toReal (x.property block (Set.mem_univ block))) part
+    simp only [value]
+    exact (((continuous_apply part).comp ((continuous_apply block).comp
+      continuous_subtypeVal)).tendsto point).comp near
+  have lawNear (n : ℕ) {points : ℕ → Domain} {point : Domain}
+      (near : Tendsto points atTop (nhds point)) (agent : Agent) (part : Part) :
+      PMFConvergesPointwise (fun m => law n (lawsOf (points m)) agent part)
+        (law n (lawsOf point) agent part) := by
+    dsimp only [law]
+    split_ifs with keyed
+    · refine continuous n _ _ keyed _ _ _ fun key => ?_
+      dsimp only [lotteryOf]
+      split_ifs with used
+      · exact (lawsTend near _).map _
+      · exact pmfConvergesPointwise_const _
+    · exact pmfConvergesPointwise_const _
+  have profileNear (n : ℕ) {points : ℕ → Domain} {point : Domain}
+      (near : Tendsto points atTop (nhds point)) (i : ι) (info : N.InfoState i) :
+      PMFConvergesPointwise (fun m => profile n (lawsOf (points m)) i info)
+        (profile n (lawsOf point) i info) := by
+    by_cases played : info ∈ N.playedInformation i
+    · simp only [at' n _ ⟨i, info, played⟩]
+      exact (lawsTend near _).bind fun part => lawNear n near _ part
+    · simp only [profile, agentBehavior, played, ↓reduceDIte]
+      exact pmfConvergesPointwise_const _
+  have assessNear (n : ℕ) {points : ℕ → Domain} {point : Domain}
+      (near : Tendsto points atTop (nhds point)) : BehavioralAssessmentConvergesPointwise
+        (fun m => assess n (lawsOf (points m))) (assess n (lawsOf point)) := by
+    refine ⟨fun i site => profileNear n near i site.1, fun i site =>
+      pmfConvergesPointwise_iff_toReal.mpr fun h => ?_⟩
+    exact ((N.continuous_bayesBelief_prob (.of_finite_history) (fun x => profile n (lawsOf x))
+      (fun i info choice => continuous_iff_seqContinuous.mpr fun _ _ near' =>
+        (profileNear n near' i info).toReal choice) i site (antichain i site)
+      (fun x => N.informationMass_pos_of_fullSupport _ (profileFull n (lawsOf x)) i site)
+      h).tendsto point).comp near
+  let score (n : ℕ) (laws : Block → PMF Part) (block : Block) (part : Part) : ℝ :=
+    ∑ agent ∈ Finset.univ.filter fun agent => own agent = block,
+      if decision : N.IsDecisionInfo agent.1 agent.2.1 then
+        (assess n laws).gain ends payoff ⟨agent.2.1, decision⟩ (law n laws agent part) else 0
+  choose points best using fun n =>
+    exists_localChoice_fixedPoint (fun x : Domain => score n (lawsOf x)) fun block part =>
+      continuous_iff_seqContinuous.mpr fun _ _ near => tendsto_finsetSum _ fun agent _ => by
+        by_cases decision : N.IsDecisionInfo agent.1 agent.2.1
+        · simp only [decision, ↓reduceDIte]
+          exact (assessNear n near).gain ends payoff ⟨agent.2.1, decision⟩ (lawNear n near _ _)
+        · simp only [decision, ↓reduceDIte]
+          exact tendsto_const_nhds
+  let weights (n : ℕ) : Block → PMF Part := lawsOf (points n)
+  have optimal (n : ℕ) (block : Block) (part : Part) : score n (weights n) block part ≤ 0 := by
+    refine le_trans (le_of_eq (expect_pure _ _).symm) ((best n block (PMF.pure part)).trans
+      (le_of_eq ?_))
+    change expect (weights n block) (score n (weights n) block) = 0
+    simp only [score, Finset.sum_filter]
+    rw [expect_sum _ _ fun _ => payoffIntegrable_of_finite _ _]
+    refine Finset.sum_eq_zero fun agent _ => ?_
+    by_cases mine : own agent = block
+    swap
+    · simp only [mine, ↓reduceIte]
+      exact expect_constant _ _
+    subst mine
+    simp only [↓reduceIte]
+    by_cases decision : N.IsDecisionInfo agent.1 agent.2.1
+    · simp only [decision, ↓reduceDIte]
+      rw [← BehavioralAssessment.gain_bind remembers]
+      exact (congrArg _ (at' n (weights n) agent).symm).trans
+        ((assess n (weights n)).gain_strategy ends payoff ⟨agent.2.1, decision⟩)
+    · simp only [decision, ↓reduceDIte]
+      exact expect_constant _ _
+  let sequence (n : ℕ) : N.BehavioralAssessment := assess n (weights n)
+  obtain ⟨limit, index, increasing, converges⟩ :=
+    N.exists_subseq_behavioralAssessmentConvergesPointwise_atSites_of_uniformlyTight sequence
+      (fun _ _ => uniformlyTight_of_finite _) (fun _ _ => uniformlyTight_of_finite _)
+  have mixed (n : ℕ) : (sequence n).IsFullyMixed := profileFull n (weights n)
+  have bayes (n : ℕ) : BehavioralAssessment.IsBayesConsistent N (sequence n) antichain :=
+    N.bayesAssessment_isBayesConsistent _ _ _
+  have consistent := converges.isSequentiallyConsistent antichain (fun n => mixed (index n))
+    fun n => bayes (index n)
   obtain ⟨limitWeights, inner, innerIncreasing, weightsConverge⟩ :=
     exists_subseq_pmfConvergesPointwise_pi fun n => weights (index n)
-  let lotteryOf (laws : Set.range group → PMF Part) (key : Key) : PMF Way :=
-    if used : .inr key ∈ Set.range group then (laws ⟨.inr key, used⟩).map wayOf
-    else PMF.pure (Classical.arbitrary _)
-  have at' (n : ℕ) (agent : Agent) : (sequence n).strategy agent.1 agent.2.1 =
-      (weights n ⟨group agent, agent, rfl⟩).bind (law n agent) := by
-    rw [played]
-    exact N.agentBehavior_at N.playedInformation fallback _ agent
   have groupOf {agent : Agent} {key : Key} (keyed : shared agent.1 agent.2.1 = some key) :
       group agent = .inr key := by simp only [group, keyed, Option.elim_some]
   have mixture {agent : Agent} {key : Key} (keyed : shared agent.1 agent.2.1 = some key)
-      (laws : Set.range group → PMF Part)
-      (kernel : ∀ i info, Way → PMF (N.Choice i info)) :
-      (laws ⟨group agent, agent, rfl⟩).bind
-          (fun part => kernel agent.1 agent.2.1 (wayOf part)) =
+      (laws : Block → PMF Part) (kernel : ∀ i info, Way → PMF (N.Choice i info)) :
+      (laws (own agent)).bind (fun part => kernel agent.1 agent.2.1 (wayOf part)) =
         (lotteryOf laws key).bind (kernel agent.1 agent.2.1) := by
     have used : .inr key ∈ Set.range group := ⟨agent, groupOf keyed⟩
-    have same : (⟨group agent, agent, rfl⟩ : Set.range group) = ⟨.inr key, used⟩ :=
-      Subtype.ext (groupOf keyed)
+    have same : own agent = ⟨.inr key, used⟩ := Subtype.ext (groupOf keyed)
     simp only [lotteryOf, used, ↓reduceDIte, PMF.bind_map, same]
     rfl
   have converges' := fun (i : ι) (site : N.InformationSite i) =>
     (converges.strategy i site).subseq innerIncreasing
   have limitAt (i : ι) (site : N.InformationSite i) : limit.strategy i site.1 =
-      (limitWeights ⟨group (N.agentAt site), N.agentAt site, rfl⟩).bind
-        (limitLaw (N.agentAt site)) := by
+      (limitWeights (own (N.agentAt site))).bind (limitLaw (N.agentAt site)) := by
     refine (converges' i site).unique ?_
-    have joined := (weightsConverge ⟨group (N.agentAt site), N.agentAt site, rfl⟩).bind
-      (kernel := fun n => law (index (inner n)) (N.agentAt site))
-      fun part => (lawTends (N.agentAt site) part).subseq (increasing.comp innerIncreasing)
-    exact (funext fun n => at' (index (inner n)) (N.agentAt site)) ▸ joined
-  have total (block : Set.range group) (part : Part) :
-      ∑ agent ∈ Finset.univ.filter (fun agent : Agent => (⟨group agent, agent, rfl⟩ :
-          Set.range group) = block),
+    have joined := (weightsConverge (own (N.agentAt site))).bind
+      (kernel := fun n => law (index (inner n)) (weights (index (inner n))) (N.agentAt site))
+      fun part => (lawTends weights (N.agentAt site) part).subseq (increasing.comp innerIncreasing)
+    exact (funext fun n => at' (index (inner n)) _ (N.agentAt site)) ▸ joined
+  have total (block : Block) (part : Part) :
+      ∑ agent ∈ Finset.univ.filter (fun agent : Agent => own agent = block),
         (if decision : N.IsDecisionInfo agent.1 agent.2.1 then
           limit.gain ends payoff ⟨agent.2.1, decision⟩ (limitLaw agent part) else 0) ≤ 0 := by
-    refine le_of_tendsto' (x := atTop) ?_
-      fun n => optimal (index n) (fun _ => PMF.pure part) block
+    refine le_of_tendsto' (x := atTop) ?_ fun n => optimal (index n) block part
     refine tendsto_finsetSum _ fun agent _ => ?_
     by_cases decision : N.IsDecisionInfo agent.1 agent.2.1
-    · simp only [decision, ↓reduceDIte, PMF.pure_bind]
+    · simp only [decision, ↓reduceDIte]
       exact converges.gain ends payoff ⟨agent.2.1, decision⟩
-        ((lawTends agent part).subseq increasing)
+        ((lawTends weights agent part).subseq increasing)
     · simp only [decision, ↓reduceDIte]
       exact tendsto_const_nhds
   refine ⟨index ∘ inner, fun n => lotteryOf (weights (index (inner n))), lotteryOf limitWeights,
@@ -216,7 +355,7 @@ theorem exists_shared_lottery_completion (remembers : N.DecisionRecall)
     split_ifs with used
     · exact (weightsConverge _).map _
     · exact pmfConvergesPointwise_const _
-  · refine (at' _ (N.agentAt site)).trans
+  · refine (at' _ _ (N.agentAt site)).trans
       (Eq.trans ?_ (mixture (agent := N.agentAt site) keyed _ _))
     exact congrArg _ (funext fun part =>
       ite_eq_left (Option.isSome_iff_exists.mpr ⟨key, keyed⟩))
