@@ -37,7 +37,7 @@ theorem sequentialEquilibrium_preserved (intended : setup.intendedModel.Behavior
       (((raw).run initial horizon scheduler A.strategy).bind fun h =>
         (specification false).game.observation h.state) =
         (setup.intendedModel.runBehavioral intended.strategy (instructionCount program + 1)).map
-          (intendedReadoutExclusion setup (fun _ => ()) utility (fun _ => 0)) := by
+          (programReadoutExclusion setup (fun _ => ()) utility (fun _ => 0)) := by
   obtain ⟨a, _, law, se⟩ := sharedSignal.preservesImplementation signal_supported
     specification false (fun _ => rfl) (fun _ => rfl) intended equilibrium
   rw [ClientGame.implementationProblem_law] at law

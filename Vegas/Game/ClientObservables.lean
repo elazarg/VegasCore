@@ -52,7 +52,7 @@ theorem clients_postprocessDistribution {Result : Type}
       (setup.intendedModel.runBehavioral intended.strategy
         (instructionCount setup.program + 1)).bind
         (fun final =>
-          read (intendedReadoutExclusion setup parameter utility excludedPayoff final)) := by
+          read (programReadoutExclusion setup parameter utility excludedPayoff final)) := by
   have same := congrArg (fun law => law.bind read) compiled.clients_outcomeDistribution
   simpa only [PMF.bind_bind, PMF.bind_map, Function.comp_def] using same
 
@@ -64,7 +64,7 @@ theorem ledgerClients_postprocessDistribution (unobserved : leaks.DeliversNothin
       (setup.intendedModel.runBehavioral intended.strategy
         (instructionCount setup.program + 1)).bind
         (fun final =>
-          read (intendedReadoutExclusion setup parameter utility excludedPayoff final)) := by
+          read (programReadoutExclusion setup parameter utility excludedPayoff final)) := by
   rw [compiled.ledgerClients_finish_eq_clients unobserved]
   exact compiled.clients_postprocessDistribution read
 
@@ -80,7 +80,7 @@ theorem intended_outcomeDistributions_subset (spec : ClientSpec setup timeouts l
       setup.IntendedSequentialEquilibrium parameter utility intended ∧
         (setup.intendedModel.runBehavioral intended.strategy
           (instructionCount setup.program + 1)).map
-          (intendedReadoutExclusion setup parameter utility excludedPayoff) = law} ⊆
+          (programReadoutExclusion setup parameter utility excludedPayoff) = law} ⊆
     {law | ∃ target : (model).BehavioralAssessment,
       target.IsSequentialEquilibrium
       ((raw).decisionInformationAntichain Initial horizon scheduler)

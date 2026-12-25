@@ -9,9 +9,9 @@ public import Vegas.Game.OnePacket.Raw.Extension
 
 /-! # From the one-packet game to the raw ledger, with results
 
-A sequential equilibrium of the one-packet game that has the joint law of results and payoffs of the
-program extends to one of the raw ledger with that joint law, if the audit deters every packet
-outside the menu (`Vegas.intended_raw_sequentialEquilibrium_of_onePacket`).
+A sequential equilibrium of the one-packet game extends to one of the raw ledger with the same joint
+law of results and payoffs, if the audit deters every packet outside the menu
+(`Vegas.raw_sequentialEquilibrium_of_onePacket`).
 -/
 
 noncomputable section
@@ -39,14 +39,12 @@ local notation "N" => ReactiveApplication.ResponseMenu.information
 local notation "R" => ReactiveApplication.ResponseMenu.information
   (bounds.rawMenu timeouts leaks) initial horizon scheduler
 
-/-- The audited raw extension preserves an intended joint law of a
-native one-packet equilibrium, with zero charges, its complete normalized
-state law, and actual settled payoffs. -/
-theorem intended_raw_sequentialEquilibrium_of_onePacket {Parameter : Type}
+/-- The audited raw extension of a one-packet equilibrium keeps its joint law of results and
+settled payoffs and its complete normalized state law. Nobody is charged. -/
+theorem raw_sequentialEquilibrium_of_onePacket {Parameter : Type}
     (parameter : State L setup.context → Parameter)
     (utility : Parameter × PublicOutcome setup.program → Player → ℝ)
     (excludedPayoff : Player → ℝ)
-    (source : setup.intendedModel.BehavioralAssessment)
     (native : (N).BehavioralAssessment)
     (equilibrium : native.IsSequentialEquilibriumFor
       ((menu).decisionInformationAntichain initial horizon scheduler)
@@ -54,12 +52,6 @@ theorem intended_raw_sequentialEquilibrium_of_onePacket {Parameter : Type}
         (fun final => exclusionBase setup timeouts parameter utility excludedPayoff leaks
           final.state who)
         (2 * horizon + 1)))
-    (law : ((N).runBehavioral native.strategy (2 * horizon + 1)).map (fun final =>
-        (sourceReadout setup timeouts leaks final.state,
-          exclusionBase setup timeouts parameter utility excludedPayoff leaks final.state)) =
-      (setup.intendedModel.runBehavioral source.strategy
-        (instructionCount setup.program + 1)).map
-        (intendedReadoutExclusion setup parameter utility excludedPayoff))
     (service : EvidenceReportService (CountEvidence setup.informationGraph))
     (observationRate deliveryRate : Player → ℝ)
     (delivery_nonnegative : ∀ who, 0 ≤ deliveryRate who)
@@ -89,9 +81,9 @@ theorem intended_raw_sequentialEquilibrium_of_onePacket {Parameter : Type}
       ((R).runBehavioral target.strategy (2 * horizon + 1)).bind
         (fun final => (settle final.state).map fun payoffs =>
           (sourceReadout setup timeouts leaks final.state, payoffs)) =
-        (setup.intendedModel.runBehavioral source.strategy
-          (instructionCount setup.program + 1)).map
-          (intendedReadoutExclusion setup parameter utility excludedPayoff) := by
+        ((N).runBehavioral native.strategy (2 * horizon + 1)).map
+          (readoutExclusion setup timeouts leaks bounds initial horizon scheduler parameter utility
+            excludedPayoff) := by
   intro observe audit base payoff settle
   have nativeSE := (native.isSequentialEquilibrium_iff_truncated_of_bounded (N)
     ((menu).decisionInformationAntichain initial horizon scheduler)
@@ -112,6 +104,6 @@ theorem intended_raw_sequentialEquilibrium_of_onePacket {Parameter : Type}
   have pairs := congrArg (PMF.map (Prod.map read id)) joint
   simp only [PMF.map_bind, PMF.map_comp, Function.comp_def, Prod.map_apply, id_eq,
     normalized] at pairs
-  rw [pairs, ← law]
+  exact pairs
 
 end Vegas

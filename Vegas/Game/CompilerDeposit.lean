@@ -184,7 +184,7 @@ theorem ClientSpec.sourceEquilibrium_scale (spec : ClientSpec setup timeouts lea
     (eq : setup.IntendedSequentialEquilibrium parameter utility intended)
     (scale : Player → ℝ) (pos : ∀ i, 0 ≤ scale i) :
     setup.IntendedSequentialEquilibrium parameter (fun o i => scale i * utility o i) intended := by
-  let := spec.finiteSource
+  let := spec.finiteSource false
   apply BehavioralAssessment.isSequentialEquilibrium_of_scale eq scale pos
   intro i h
   cases setup.protocolReadout h.state <;> simp

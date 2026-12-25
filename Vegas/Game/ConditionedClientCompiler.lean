@@ -58,7 +58,7 @@ theorem compileComponent_outcomeDistribution
       (compileComponent signal supported inside spec intended equilibrium key).clients) none).bind
         observation =
       (setup.intendedModel.runBehavioral intended.strategy (instructionCount setup.program + 1)).map
-        (intendedReadoutExclusion setup parameter utility exit) := by
+        (programReadoutExclusion setup parameter utility exit) := by
   apply setup.signalClients_intendedDistribution signal horizon read observed _ formed
     intended.strategy
     parameter utility exit observation

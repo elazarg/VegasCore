@@ -229,7 +229,7 @@ def rawJointDistribution :
 private theorem intended_jointDistribution (prior : PMF (Player → Bid)) :
     (((setup prior).intendedModel.runBehavioral (truthfulAssessment prior).strategy
       (instructionCount program + 1)).map
-      (intendedReadoutExclusion (setup prior) values utility (fun _ => -6))) =
+      (programReadoutExclusion (setup prior) values utility (fun _ => -6))) =
         prior.map (fun types => (some (finalConfig types (types .alice) (types .bob)),
           surplus types (types .alice) (types .bob))) := by
   have law := truthfulAssessment_joint_distribution prior
@@ -280,7 +280,7 @@ private theorem raw_readout_distribution :
         (fun _ => sourceReadout game timeouts leaks final.state) =
       PMF.pure (sourceReadout game timeouts leaks final.state) := PMF.map_const _ _
   simp only [ClientGame.observation, PMF.map_bind, PMF.map_comp, Function.comp_def,
-    intendedReadoutExclusion] at projected
+    programReadoutExclusion] at projected
   simp_rw [constant] at projected
   exact projected
 

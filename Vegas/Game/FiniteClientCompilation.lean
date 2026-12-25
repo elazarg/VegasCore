@@ -126,7 +126,7 @@ def ClientCompilation.ofFiniteReadout [Fintype (RP).History]
         (sourceReadout setup timeouts leaks h.state, base h.state)
       ∀ h, fiberWeight read mass (read h) =
         (((setup.intendedModel.runBehavioral source.strategy (instructionCount setup.program + 1)
-          ).map (intendedReadoutExclusion setup parameter utility exit)) (read h)).toReal) :
+          ).map (programReadoutExclusion setup parameter utility exit)) (read h)).toReal) :
     ClientCompilation spec source := by
   let refn : ClientAssessmentRefinement setup timeouts leaks bounds horizon scheduler
       source target :=

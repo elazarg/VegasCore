@@ -14,9 +14,8 @@ one theorem per step, and each condition appears at the step that needs it.
 The paper has an end-to-end theorem for equilibria in which everyone follows the
 rules (`Vegas.Paper.intended_raw_sequentialEquilibrium_preserved`). Its proof is now
 a composition of two steps of the tower. The paper leaves open equilibria in which
-players withhold on purpose. For these the step to the one-packet game is now checked too
-(`Vegas.offered_onePacket_sequentialEquilibrium_preserved`), and the composition with the
-raw ledger is missing.
+players withhold on purpose. The same two steps now cover these too
+(`Vegas.offered_raw_sequentialEquilibrium_preserved`), for a known initial state.
 
 ### The proof of the paper's theorem
 
@@ -67,8 +66,14 @@ The checked entries for programs are
 `Vegas.offered_onePacket_sequentialEquilibrium_preserved`,
 `Vegas.Paper.intended_onePacket_preservation` and `Vegas.Paper.funded_onePacket_lift`.
 
-The game above the last step is the paper's one-packet game, so the steps meet. Their
-composition for equilibria that may include withholding is not stated yet.
+The game above the last step is the paper's one-packet game, so the last two rows compose
+(`Vegas.offered_raw_sequentialEquilibrium_preserved`).
+
+The first row does not meet the second one exactly. It ends at the source game, in which a player
+may also commit to a value that its guard rejects. The second row starts from the game without
+such moves. If the guards accept everything, these are the same game. For equilibria in which
+everyone follows the rules this gap does not matter, because the second row starts from them
+directly.
 
 Seeing pending messages adds information and no new actions. On its own it changes
 nothing, because it matters only for a message that is lost later. So it is one step
@@ -222,7 +227,7 @@ there already covers it, and it also keeps decisions and beliefs.
 *Not covered:* guards that reject (item 5) and private inputs (item 6). The paper's theorem
 about equilibria in which everyone follows the rules has neither restriction.
 
-### 5. The one-packet game with withholding (composition left)
+### 5. The one-packet game with withholding (removal left)
 
 Item 4 ends at an abstract network, on which everyone or nobody sees a pending message.
 On the ledger each player sees pending messages in its own way, the scheduler may read
@@ -317,13 +322,15 @@ The parts are:
   still owes an event, gets the exit payoff whatever happens. If players may omit, nothing is
   assumed about how this compares with the payoffs of the program.
 
+**The composition (done).** The audit deters every other packet, so the equilibria are played on
+the raw ledger too (`Vegas.offered_raw_sequentialEquilibrium_preserved`). What the ledger has to
+provide is stated apart from any comparison of payoffs (`Vegas.LedgerSpec`), because only the
+theorem about rule-following play needs that nobody prefers to be excluded (`Vegas.ClientSpec`).
+
 **What is left.** The abstract network of item 3 can now be deleted, with the parts of item 4 that
 serve only it. Odds–Evens has to move to the new theorem first.
 
-The checked step for forbidden packets starts from any equilibrium of the one-packet game, so
-it applies as it is. *Done when* the three steps compose for equilibria that include
-withholding, for the class of item 4 with arbitrary guards and any observation rule, and the
-abstract network is deleted.
+*Done when* the abstract network is deleted.
 
 *Risk:* the payoff after a failure has to be fixed, and the ledger pays a forfeit. The
 theorem is about the disqualification payoff `Vegas.exclusionBase`, which the one-packet game

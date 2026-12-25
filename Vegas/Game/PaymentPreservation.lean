@@ -98,7 +98,7 @@ theorem intended_raw_programPayments_preserved
         (spec.game.settlement final.state).map (fun _ => read final.state) =
           PMF.pure (read final.state) := PMF.map_const _ _
     simp only [ClientGame.observation, PMF.map_bind, PMF.map_comp, Function.comp_def,
-      intendedReadoutExclusion] at projected
+      programReadoutExclusion] at projected
     simp_rw [constant] at projected
     exact projected
   have clear : ∀ control, some control ∈ states.support →

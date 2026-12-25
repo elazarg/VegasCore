@@ -99,7 +99,6 @@ public import Vegas.Pending.ExclusionCompletion
 public import Vegas.Pending.ExclusionEvidence
 public import Vegas.Pending.ExclusionFailureOwners
 public import Vegas.Pending.ExclusionInvariant
-public import Vegas.Pending.ExclusionNativeFailure
 public import Vegas.Pending.ExclusionPolicyDistribution
 public import Vegas.Pending.GraphRefinement
 public import Vegas.Pending.OpeningEvidence

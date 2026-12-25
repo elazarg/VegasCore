@@ -8,7 +8,7 @@ over behavioral deviations within that finite menu. Arbitrary physical
 `app.Policy` deviations that leave the menu are outside this result.
 
 The [implementation theorem](../Vegas/Game/ClientImplementation.lean)
-`ClientSpec.preserves` supplies a faithful witness in `ClientSpec.game` for every
+`ClientSpec.preserves` supplies a faithful witness in `LedgerSpec.game` for every
 intended SE. To ask whether one can also implement it with a particular
 representation of client rows, use `ClientSpec.implements_with_iff`. The
 [implementation guide](strategic-implementation.md) distinguishes the

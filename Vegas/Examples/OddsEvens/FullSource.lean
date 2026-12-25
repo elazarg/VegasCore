@@ -147,7 +147,7 @@ theorem fair_full_source_equilibrium_exists :
     sourceCertificate setup.intended_bounded]
   have same : (fun final : setup.intendedProtocol.History =>
       (setup.protocolReadout final.state, fun who => terminalUtility who final)) =
-      intendedReadoutExclusion setup (fun _ => ()) sourceUtility (fun _ => 0) := by
+      programReadoutExclusion setup (fun _ => ()) sourceUtility (fun _ => 0) := by
     funext final
     apply Prod.ext
     · rfl

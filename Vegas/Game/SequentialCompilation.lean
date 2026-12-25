@@ -12,12 +12,17 @@ public import Vegas.Game.SourceServiceChoiceSupport
 
 @[expose] public section
 
-/-! # Intended sequential equilibria in the audited native raw runtime
+/-! # Sequential equilibria of a program on the audited raw ledger
 
-The actual bounded raw menu retains the source equilibrium's joint complete
-configuration and settled payoff law. Sequential rationality covers whole
-continuation policies in that supplied bounded menu. Supported play has no
-public defaults and pays no count-audit charge.
+Two steps compose. A sequential equilibrium of the program is played with one packet per event, and
+the audit deters every other packet. So it is played on the raw ledger, with the same joint law of
+complete source configurations and settled payoffs, and nobody is charged. Sequential rationality
+covers whole continuation policies in the supplied bounded raw menu.
+
+* If players may omit actions, this holds for every equilibrium, also one in which players
+  withhold (`Vegas.offered_raw_sequentialEquilibrium_preserved`). The initial state is known.
+* If everyone has to follow the rules, the initial law is arbitrary. The decisions and beliefs are
+  kept as well, and nobody defaults (`Vegas.intended_raw_sequentialEquilibrium_preserved`).
 -/
 
 noncomputable section
@@ -42,12 +47,22 @@ variable {Parameter : Type} {parameter : State L setup.context → Parameter}
   {utility : Parameter × PublicOutcome setup.program → Player → ℝ}
   {excludedPayoff : Player → ℝ}
 
-/-- The encoded initial law retains every source input, and the wire catalogue
-covers every binding value. These two finiteness conditions bound the entire
-intended history tree, including off-path decisions. -/
-theorem ClientSpec.finiteSource
-    (spec : ClientSpec setup timeouts leaks bounds horizon scheduler
-      parameter utility excludedPayoff) : Finite setup.intendedProtocol.History := by
+/-- The wire catalogue covers every binding value, so there are finitely many. -/
+theorem LedgerSpec.finiteBindingTypes
+    (spec : LedgerSpec setup timeouts leaks bounds horizon scheduler
+      parameter utility excludedPayoff) : setup.program.FiniteBindingTypes :=
+  sourceService_finiteBindingTypes setup (deps := setup.informationDependencies) bounds (by
+    intro event
+    have allValues := spec.outputValues event
+    cases layout : setup.informationGraph.outputLayout event <;>
+      first | trivial | simpa only [layout] using allValues)
+
+/-- The encoded initial law retains every source input. With finitely many binding values this
+bounds the entire history tree of the program, including off-path decisions. -/
+theorem LedgerSpec.finiteSource
+    (spec : LedgerSpec setup timeouts leaks bounds horizon scheduler
+      parameter utility excludedPayoff) (omits : Bool) :
+    Finite (setup.offeredProtocol omits).History := by
   have imageFinite := spec.finiteNature.initial_finite
   change ((setup.initialDistribution.map fun draw => EventGraphRuntime.State.initial
     (graph := setup.informationGraph) (setup.eventInputs draw)).support).Finite at imageFinite
@@ -56,13 +71,48 @@ theorem ClientSpec.finiteSource
     intro x _ y _ same
     exact eventInputs_injective (congrArg
       (fun state : EventGraphRuntime.State setup.informationGraph => state.config.inputs) same))⟩
-  have covered : bounds.CoversBindingValues := by
-    intro event
-    have allValues := spec.outputValues event
-    cases layout : setup.informationGraph.outputLayout event <;>
-      first | trivial | simpa only [layout] using allValues
-  exact setup.intended_finite_history
-    (sourceService_finiteBindingTypes setup (deps := setup.informationDependencies) bounds covered)
+  exact setup.offered_finite_history omits spec.finiteBindingTypes
+
+/-- **Sequential equilibria of a program in which players may omit actions are played on the raw
+ledger.** A player that omits an action leaves with its exit payoff. The joint law of source
+configurations and settled payoffs is the same, and nobody is charged. -/
+theorem offered_raw_sequentialEquilibrium_preserved
+    (spec : LedgerSpec setup timeouts leaks bounds horizon scheduler
+      parameter utility excludedPayoff)
+    {initial : State L setup.context} (certain : setup.initialDistribution = PMF.pure initial)
+    {assessment : (setup.offeredModel true).BehavioralAssessment}
+    (equilibrium : assessment.IsSequentialEquilibrium
+      (setup.offeredModel_decisionRecall true).decisionInformationAntichain
+      (setup.offered_bounded true).wellFoundedHistories
+      (programPayoff parameter utility excludedPayoff)) :
+    ∃ target : ((bounds.rawMenu timeouts leaks).information Initial horizon
+        scheduler).BehavioralAssessment,
+      target.IsSequentialEquilibrium
+        ((bounds.rawMenu timeouts leaks).decisionInformationAntichain Initial horizon scheduler)
+        ((bounds.rawMenu timeouts leaks).bounded Initial horizon scheduler).wellFoundedHistories
+        (fun who final => spec.game.payoff who final.state) ∧
+      (∀ final ∈ ((bounds.rawMenu timeouts leaks).run Initial horizon scheduler
+          target.strategy).support, ∀ who,
+        TerminalAudit.charge (application setup timeouts leaks).stateTraffic
+          ((countAudit timeouts) leaks spec.game.evidenceService.sample) final.state who = 0) ∧
+      ((bounds.rawMenu timeouts leaks).run Initial horizon scheduler target.strategy).bind
+          (fun final => spec.game.observation final.state) =
+        ((setup.offeredModel true).runBehavioral assessment.strategy
+          (instructionCount setup.program + 1)).map
+          (programReadoutExclusion setup parameter utility excludedPayoff) := by
+  have := spec.finiteNature
+  have := spec.finiteSource true
+  obtain ⟨native, rational, law⟩ := offered_onePacket_sequentialEquilibrium_preserved parameter
+    utility excludedPayoff certain spec.finiteBindingTypes spec.wellFormed spec.opportunity
+    spec.inclusion spec.completes spec.timely spec.outputValues spec.capacity equilibrium
+  obtain ⟨target, -, sequential, clean, -, joint⟩ :=
+    raw_sequentialEquilibrium_of_onePacket parameter utility excludedPayoff native rational
+      spec.game.evidenceService spec.observationRate spec.deliveryRate spec.delivery_nonnegative
+      spec.coverage spec.game.deposit spec.deposit_nonnegative spec.funded
+  exact ⟨target, (target.isSequentialEquilibrium_iff_truncated_of_bounded _ _
+    ((bounds.rawMenu timeouts leaks).bounded Initial horizon scheduler).wellFoundedHistories
+    ((bounds.rawMenu timeouts leaks).bounded Initial horizon scheduler) _).mpr sequential, clean,
+    joint.trans law⟩
 
 open Classical in
 /-- An intended sequential equilibrium compiles to an actual native assessment
@@ -75,16 +125,15 @@ theorem intended_raw_sequentialEquilibrium_preserved
     (equilibrium : setup.IntendedSequentialEquilibrium parameter utility intended) :
     Nonempty (ClientCompilation spec intended) := by
   let := spec.finiteNature
-  let := spec.finiteSource
+  let := spec.finiteSource false
   obtain ⟨native, fidelity, nativeSE, nativeClear, nativeDistribution⟩ :=
     intended_onePacket_sequentialEquilibrium_preserved (timeouts := timeouts) parameter utility
       excludedPayoff spec.wellFormed spec.opportunity
       spec.inclusion spec.completes spec.timely spec.exitBelow intended equilibrium
       spec.outputValues spec.capacity
   obtain ⟨target, refinement, targetSE, clean, states, joint⟩ :=
-    intended_raw_sequentialEquilibrium_of_onePacket (timeouts := timeouts) (initial := Initial)
-      parameter utility excludedPayoff intended native nativeSE nativeDistribution
-        spec.game.evidenceService
+    raw_sequentialEquilibrium_of_onePacket (timeouts := timeouts) (initial := Initial)
+      parameter utility excludedPayoff native nativeSE spec.game.evidenceService
       spec.observationRate spec.deliveryRate spec.delivery_nonnegative spec.coverage
       spec.game.deposit spec.deposit_nonnegative spec.funded
   have fullSE := (target.isSequentialEquilibrium_iff_truncated_of_bounded _ _
@@ -99,7 +148,7 @@ theorem intended_raw_sequentialEquilibrium_preserved
     MessageBounds.ExtendsOnePacketAssessment.runFrom_history_map bounds timeouts leaks Initial
       horizon scheduler refinement⟩
   refine ⟨⟨target, assessmentRefinement, fullNativeSE, fullSE,
-    assessmentRefinement.continuation_correct spec, ?_, clean, joint⟩⟩
+    assessmentRefinement.continuation_correct spec, ?_, clean, joint.trans nativeDistribution⟩⟩
   intro final supported control current
   let raw := bounds.rawMenu timeouts leaks
   let normalize := ((reactiveNormalization timeouts) leaks).state

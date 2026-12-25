@@ -81,12 +81,11 @@ def payoff (who : Player) (state : (app).ProtocolState) : ℝ :=
 
 end ClientGame
 
-/-- The checked source, service and enforcement obligations of compilation.
-The source assessment is supplied separately, so one specification serves
-every intended equilibrium of the game. Catalogue coverage includes every
-off-path payload value and therefore entails finite binding and publication
-value carriers. -/
-structure ClientSpec where
+/-- What the supplied ledger has to provide: its service, its catalogue of values, and an audit
+whose charges outweigh what a packet outside the rules can gain. This does not compare payoffs of
+the program. Catalogue coverage includes every off-path payload value and therefore entails finite
+binding and publication value carriers. -/
+structure LedgerSpec where
   game : ClientGame setup timeouts leaks bounds horizon scheduler parameter utility excludedPayoff
   /-- Every physical nature kernel has finite support. -/
   finiteNature : (app).FiniteNature Initial scheduler
@@ -97,9 +96,6 @@ structure ClientSpec where
   inclusion : ProtectedInclusion timeouts leaks Initial horizon scheduler bound
   completes : CompletesPlay timeouts leaks Initial horizon scheduler
   timely : AsyncTimely timeouts delay bound
-  exitBelow : ∀ (final : setup.intendedProtocol.History) terminal,
-    setup.protocolReadout final.state = some terminal →
-      ∀ who, excludedPayoff who ≤ utility (setup.parameterOutcome parameter terminal) who
   /-- The finite wire catalogue contains every value of each binding and
   publication payload type, including off-equilibrium values. -/
   outputValues : bounds.CoversOutputValues
@@ -118,6 +114,15 @@ structure ClientSpec where
     exclusionBase setup timeouts parameter utility excludedPayoff leaks deviating.1.state who -
       exclusionBase setup timeouts parameter utility excludedPayoff leaks compliant.1.state who ≤
       observationRate who * deliveryRate who * game.deposit who
+
+/-- The obligations for compiling a program in which everyone follows the rules: a ledger as
+specified, on which nobody prefers to be excluded. The source assessment is supplied separately, so
+one specification serves every intended equilibrium of the game. -/
+structure ClientSpec extends LedgerSpec setup timeouts leaks bounds horizon scheduler parameter
+    utility excludedPayoff where
+  exitBelow : ∀ (final : setup.intendedProtocol.History) terminal,
+    setup.protocolReadout final.state = some terminal →
+      ∀ who, excludedPayoff who ≤ utility (setup.parameterOutcome parameter terminal) who
 
 variable {setup timeouts leaks bounds horizon scheduler parameter utility excludedPayoff}
 
@@ -229,6 +234,6 @@ structure ClientCompilation (intended : setup.intendedModel.BehavioralAssessment
       (fun final => spec.game.observation final.state) =
     (setup.intendedModel.runBehavioral intended.strategy
       (instructionCount setup.program + 1)).map
-      (intendedReadoutExclusion setup parameter utility excludedPayoff)
+      (programReadoutExclusion setup parameter utility excludedPayoff)
 
 end Vegas

@@ -112,7 +112,7 @@ theorem intended_equilibrium_preserved
           (sourceReadout OddsEvens.setup rt leaks final.state, payoffs)) =
         (OddsEvens.setup.intendedModel.runBehavioral intended.strategy
           (instructionCount OddsEvens.setup.program + 1)).map
-          (intendedReadoutExclusion OddsEvens.setup (fun _ => ()) OddsEvens.sourceUtility
+          (programReadoutExclusion OddsEvens.setup (fun _ => ()) OddsEvens.sourceUtility
             (fun _ => 0)) := by
   intro raw observe audit settle
   let : app.FiniteNature (Vegas.initialDistribution OddsEvens.setup) serviceScheduler :=

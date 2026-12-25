@@ -71,9 +71,8 @@ theorem delivery_sequentialEquilibrium [Finite (setup.offeredProtocol omits).His
         (readoutExclusion setup timeouts leaks bounds Initial horizon scheduler parameter utility
           excludedPayoff) =
         ((setup.offeredModel omits).runBehavioral assessment.strategy
-          (instructionCount setup.program + 1)).map fun final =>
-            (setup.protocolReadout final.state,
-              fun who => programPayoff parameter utility excludedPayoff who final) := by
+          (instructionCount setup.program + 1)).map
+            (programReadoutExclusion setup parameter utility excludedPayoff) := by
   classical
   have : Finite ((Menu).protocol Initial horizon scheduler).History :=
     (Menu).finite_history Initial horizon scheduler
@@ -120,9 +119,8 @@ theorem offered_onePacket_sequentialEquilibrium_preserved
         (readoutExclusion setup timeouts leaks bounds Initial horizon scheduler parameter utility
           excludedPayoff) =
         ((setup.offeredModel true).runBehavioral assessment.strategy
-          (instructionCount setup.program + 1)).map fun final =>
-            (setup.protocolReadout final.state,
-              fun who => programPayoff parameter utility excludedPayoff who final) := by
+          (instructionCount setup.program + 1)).map
+            (programReadoutExclusion setup parameter utility excludedPayoff) := by
   obtain ⟨native, _, _, _, optimal, same⟩ := delivery_sequentialEquilibrium parameter utility
     excludedPayoff (delivery_laws (O := .exits certain finite wellFormed) covers capacity
       opportunity inclusion completes timely) completes nofun equilibrium
@@ -158,7 +156,7 @@ theorem intended_onePacket_sequentialEquilibrium_preserved [Finite setup.intende
           excludedPayoff) =
         (setup.intendedModel.runBehavioral intended.strategy
           (instructionCount setup.program + 1)).map
-          (intendedReadoutExclusion setup parameter utility excludedPayoff) := by
+          (programReadoutExclusion setup parameter utility excludedPayoff) := by
   classical
   have laws := delivery_laws (O := .whole wellFormed) covers capacity opportunity inclusion
     completes timely

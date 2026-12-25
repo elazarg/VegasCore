@@ -1597,7 +1597,7 @@ theorem Vegas.Paper.intended_onePacket_preservation
           (readoutExclusion setup timeouts leaks bounds Initial horizon scheduler parameter
             utility excludedPayoff) =
         (setup.intendedModel.runBehavioral intended.strategy sourceFuel).map
-          (intendedReadoutExclusion setup parameter utility excludedPayoff) := by
+          (programReadoutExclusion setup parameter utility excludedPayoff) := by
   obtain ⟨native, fidelity, rational, clean, law⟩ :=
     intended_onePacket_sequentialEquilibrium_preserved parameter utility excludedPayoff
       wellFormed contract.opportunity contract.inclusion contract.completes timely below
@@ -1684,7 +1684,7 @@ theorem Vegas.Paper.compile_correct :
       compiled.assessment.strategy who) ∧
     ((app).finish Initial horizon scheduler compiled.clients none).bind spec.game.observation =
       (setup.intendedModel.runBehavioral intended.strategy sourceFuel).map
-        (intendedReadoutExclusion setup parameter utility excludedPayoff) := by
+        (programReadoutExclusion setup parameter utility excludedPayoff) := by
   exact spec.compile_correct intended equilibrium
 
 /-- info: 'Vegas.Paper.compile_correct' depends on axioms:
@@ -1990,7 +1990,7 @@ theorem Vegas.Paper.sharedSignal_sequentialEquilibrium_preserved
       (spec baseKey).game.observation h.state) =
       (setup.intendedModel.runBehavioral intended.strategy
         (instructionCount setup.program + 1)).map
-        (intendedReadoutExclusion setup parameter utility exit) ∧
+        (programReadoutExclusion setup parameter utility exit) ∧
     ∀ h ∈ ((raw).run fullInitial horizon scheduler (sharedAssessment).strategy).support,
       (∀ control, h.state = some control →
         control.execution.application.config.defaulted = ∅) ∧
@@ -2729,7 +2729,7 @@ theorem Vegas.Paper.correlatedBits_sequentialEquilibrium_preserved
       (((raw).run initial horizon scheduler A.strategy).bind fun h =>
         (specification false).game.observation h.state) =
         (setup.intendedModel.runBehavioral intended.strategy (instructionCount program + 1)).map
-          (intendedReadoutExclusion setup (fun _ => ()) utility (fun _ => 0)) :=
+          (programReadoutExclusion setup (fun _ => ()) utility (fun _ => 0)) :=
   sequentialEquilibrium_preserved intended equilibrium
 
 /-- info: 'Vegas.Paper.correlatedBits_sequentialEquilibrium_preserved' depends on axioms:

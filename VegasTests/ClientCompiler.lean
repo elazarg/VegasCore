@@ -73,7 +73,7 @@ example (intended : Vegas.Examples.OddsEvens.setup.intendedModel.BehavioralAsses
       (specification.game.observation) =
     (Vegas.Examples.OddsEvens.setup.intendedModel.runBehavioral intended.strategy
       (instructionCount Vegas.Examples.OddsEvens.setup.program + 1)).map
-      (Vegas.intendedReadoutExclusion Vegas.Examples.OddsEvens.setup (fun _ => ())
+      (Vegas.programReadoutExclusion Vegas.Examples.OddsEvens.setup (fun _ => ())
         Vegas.Examples.OddsEvens.sourceUtility (fun _ => 0)) :=
   (compiled intended equilibrium).ledgerClients_outcomeDistribution (by intro _ _; rfl)
 

@@ -108,7 +108,7 @@ theorem clients_outcomeDistribution (intended : setup.intendedModel.BehavioralAs
           (fun key => (compiled intended equilibrium key).clients))
         none).bind (specification false).game.observation =
       (setup.intendedModel.runBehavioral intended.strategy (instructionCount program + 1)).map
-        (intendedReadoutExclusion setup (fun _ => ()) utility (fun _ => 0)) :=
+        (programReadoutExclusion setup (fun _ => ()) utility (fun _ => 0)) :=
   Setup.compileComponent_outcomeDistribution (setup := setup) (bounds := bounds)
     (timeouts := timeouts)
     (leaks := leaks) (scheduler := scheduler) (horizon := horizon) (parameter := fun _ => ())

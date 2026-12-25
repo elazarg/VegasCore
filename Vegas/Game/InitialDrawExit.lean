@@ -193,7 +193,7 @@ theorem intended_raw_sequentialEquilibrium_initialExit
   let := spec.finiteNature
   let : Finite ((raw).protocol Initial horizon scheduler).History :=
     ReactiveApplication.ResponseMenu.finite_history (raw) Initial horizon scheduler
-  let := spec.finiteSource
+  let := spec.finiteSource false
   obtain ⟨compiled⟩ := intended_raw_sequentialEquilibrium_preserved spec intended
     (intended_equilibrium_netOfInitialExit parameter utility exit intended equilibrium)
   intro base audit

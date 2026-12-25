@@ -96,11 +96,11 @@ theorem signalClients_intendedDistribution [Finite Player]
       ((setup.conditionInitial signal key).intendedModel.runBehavioral
         (fun who => setup.conditionInitial_policy signal key who (policies who))
         (instructionCount setup.program + 1)).map
-        (intendedReadoutExclusion (setup.conditionInitial signal key) parameter utility exit)) :
+        (programReadoutExclusion (setup.conditionInitial signal key) parameter utility exit)) :
     ((application setup timeouts leaks).finish (Vegas.initialDistribution setup) horizon scheduler
       (signalClients read clients) none).bind observation =
       (setup.intendedModel.runBehavioral policies (instructionCount setup.program + 1)).map
-        (intendedReadoutExclusion setup parameter utility exit) := by
+        (programReadoutExclusion setup parameter utility exit) := by
   let app := application setup timeouts leaks
   have finish (initial : PMF app.State) (profile : Player → app.Policy) :
       app.finish initial horizon scheduler profile none =

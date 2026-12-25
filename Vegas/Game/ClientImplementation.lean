@@ -49,7 +49,7 @@ def SourceProgram.Setup.intendedImplementationProblem
       (Option (Config Player L setup.program.terminalCtx) × (Player → ℝ)) where
   law intended := (setup.intendedModel.runBehavioral intended.strategy
     (instructionCount setup.program + 1)).map
-    (intendedReadoutExclusion setup parameter utility excludedPayoff)
+    (programReadoutExclusion setup parameter utility excludedPayoff)
   equilibrium := setup.IntendedSequentialEquilibrium parameter utility
 
 namespace ClientGame

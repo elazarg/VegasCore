@@ -4,7 +4,8 @@ module
 
 public import Vegas.Pending.PeriodicCallSettlement
 public import Vegas.Pending.ExclusionEvidence
-public import Vegas.Pending.ExclusionNativeFailure
+public import Vegas.Pending.PublicFailureEvidence
+public import Interaction.ReactiveHistory
 public import Vegas.Pending.ReactiveOwnerOpportunity
 
 @[expose] public section

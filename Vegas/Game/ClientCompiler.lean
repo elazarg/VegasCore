@@ -184,7 +184,7 @@ theorem clients_outcomeDistribution :
     ((app).finish Initial horizon scheduler compiled.clients none).bind (spec.game.observation) =
     (setup.intendedModel.runBehavioral intended.strategy
       (instructionCount setup.program + 1)).map
-      (intendedReadoutExclusion setup parameter utility excludedPayoff) := by
+      (programReadoutExclusion setup parameter utility excludedPayoff) := by
   have same := congrArg (fun law => law.bind spec.game.observation)
     compiled.clients_stateDistribution
   rw [PMF.bind_map] at same
@@ -245,7 +245,7 @@ theorem ledgerClients_outcomeDistribution
       spec.game.observation =
     (setup.intendedModel.runBehavioral intended.strategy
       (instructionCount setup.program + 1)).map
-      (intendedReadoutExclusion setup parameter utility excludedPayoff) := by
+      (programReadoutExclusion setup parameter utility excludedPayoff) := by
   rw [compiled.ledgerClients_finish_eq_clients unobserved]
   exact compiled.clients_outcomeDistribution
 
@@ -291,7 +291,7 @@ theorem compile_correct (intended : setup.intendedModel.BehavioralAssessment)
     ((app).finish Initial horizon scheduler compiled.clients none).bind (spec.game.observation) =
       (setup.intendedModel.runBehavioral intended.strategy
         (instructionCount setup.program + 1)).map
-        (intendedReadoutExclusion setup parameter utility excludedPayoff) := by
+        (programReadoutExclusion setup parameter utility excludedPayoff) := by
   intro compiled
   exact ⟨⟨compiled.refinement⟩, compiled.equilibrium, compiled.clients_strategy,
     compiled.clients_outcomeDistribution⟩
@@ -317,7 +317,7 @@ theorem compile_ledger_correct (intended : setup.intendedModel.BehavioralAssessm
       spec.game.observation =
       (setup.intendedModel.runBehavioral intended.strategy
         (instructionCount setup.program + 1)).map
-        (intendedReadoutExclusion setup parameter utility excludedPayoff) := by
+        (programReadoutExclusion setup parameter utility excludedPayoff) := by
   intro compiled
   exact ⟨⟨compiled.refinement⟩, compiled.equilibrium, compiled.ledgerClients_ignoreLeakedFields,
     compiled.ledgerClients_strategy_at_history unobserved,

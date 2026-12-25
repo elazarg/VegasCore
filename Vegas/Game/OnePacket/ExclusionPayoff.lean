@@ -60,8 +60,8 @@ def exclusionReadoutUtility (readout : Option (Config Player L setup.program.ter
   readout.elim 0 fun terminal =>
     exclusionTerminalUtility setup parameter utility excludedPayoff terminal who
 
-/-- An intended history's full source configuration and fixed-exit payoff. -/
-def intendedReadoutExclusion (final : setup.intendedProtocol.History) :
+/-- The full source configuration of a history of the program, and its payoff under exclusion. -/
+def programReadoutExclusion {omits : Bool} (final : (setup.offeredProtocol omits).History) :
     Option (Config Player L setup.program.terminalCtx) × (Player → ℝ) :=
   (setup.protocolReadout final.state,
     exclusionReadoutUtility setup parameter utility excludedPayoff

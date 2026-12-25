@@ -35,7 +35,7 @@ theorem bitConfig_exclusion_value (e o : Bool) (who : Player) :
 
 theorem uniform_source_joint_distribution :
     (setup.intendedModel.runBehavioral uniformProfile (instructionCount setup.program + 1)).map
-      (intendedReadoutExclusion setup (fun _ => ()) sourceUtility (fun _ => 0)) =
+      (programReadoutExclusion setup (fun _ => ()) sourceUtility (fun _ => 0)) =
         uniformJointDistribution := by
   let joint := fun readout : Option (Config Player simpleExpr program.terminalCtx) =>
     (readout, exclusionReadoutUtility setup (fun _ => ()) sourceUtility (fun _ => 0) readout)

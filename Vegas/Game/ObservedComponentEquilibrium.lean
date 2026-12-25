@@ -110,7 +110,7 @@ theorem compileComponent_sequentialEquilibrium
         (spec baseKey).game.observation h.state) =
         (setup.intendedModel.runBehavioral intended.strategy
           (instructionCount setup.program + 1)).map
-          (intendedReadoutExclusion setup parameter utility exit) := by
+          (programReadoutExclusion setup parameter utility exit) := by
   let assessments := fun key => (compiled key).assessment
   let A := compiledComponentAssessment signal supported inside spec intended equilibrium
     baseKey read observed
