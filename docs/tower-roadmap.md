@@ -259,10 +259,30 @@ conditions. A known initial state satisfies both.
 An auction with independent private values is an instance on the raw ledger
 (`Vegas.Examples.BoundedAuctionService.withholding_equilibrium_preserved`).
 
-*Open:* whether the conditions are necessary for programs. The step fails in an abstract game
-(`Vegas.LateDrop.exists_result_lost`). It violates both conditions: the insider's private
-information is correlated with the sender's, and the listener's payoff after a failure depends on
-the sender's type. So it does not show which of the two is needed, and it is not a program.
+*Are both conditions needed?* For decisions, yes, by a hand argument that is not checked in Lean.
+Take the program of `Vegas.Examples.LateOpeningRuntimeSource`: Alice publishes a committed bit, then
+Bob commits to an answer and publishes it. Alice also has a private label, which is 0, 1 or 2 with
+equal probability.
+
+* Alice gets 0 if she is out. If she publishes, she loses 1 with label 0 and gains 1 otherwise. So in
+  the program she withholds exactly with label 0.
+* After a publication, Bob's answer 2 pays 1 unless the label is 0, and then -2. After a failure, his
+  answer 1 pays 1 if the label is 0, and otherwise -2. Other answers pay 0, and being out pays -1.
+  So in the program he answers 2 after a publication and 1 after a failure.
+* On the ledger, let Bob see a late opening while it is pending, and let it be included with a
+  probability strictly between 0 and 1. Whether it is included says nothing about the label. So Bob
+  believes the same about the label if it is included and if it is dropped. Answer 2 in the first
+  case needs a probability of label 0 of at most 1/3, and answer 1 in the second case one of at
+  least 2/3. So no sequential equilibrium of the one-packet game keeps both decisions.
+
+Only Alice has private inputs, so they are independent, and only the second condition fails. If the
+label is also given to a third player without instructions, and Bob's payoff reads that copy, then
+only the first condition fails, and the argument is the same.
+
+*Open:* whether results can be lost in a program, and whether they can be lost if only one condition
+fails. The step loses results in an abstract game that violates both
+(`Vegas.LateDrop.exists_result_lost`): the insider's private information is correlated with the
+sender's, and the listener's payoff after a failure depends on the sender's type.
 
 ### 4. Removal (done)
 
@@ -318,8 +338,7 @@ that plays a given equilibrium of the program in which players may omit actions
 speak after a missed chance, how its packets look, and what to do after somebody has broken the
 rules.
 
-*Next for clients:* a program, instead of an abstract game, whose decisions late messages change.
-It has to violate one of the two conditions on private inputs. This is the open question of item 3.
+*Next for clients:* check in Lean the program of item 3 whose decisions late messages change.
 
 ## Beside the route
 
