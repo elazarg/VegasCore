@@ -58,8 +58,8 @@ theorem supported_wait_timing (q : Chance) (offers : 0 < q.1) (drops : q.1 < 1)
     deposit alice) fun x => expect_abs_le_of_bounded (by linarith) bound
   have upper := expect_le_const law score integrable late cap
   obtain ⟨site, info⟩ := first_late_site q bit label
-  have chosen := menu.supported_response_value initial horizon (scheduler q) a
-    (fun i s => payoff reward forfeit deposit s i) equilibrium.1 alice site 22 e info
+  have chosen := menu.supported_response_value initial horizon (scheduler q)
+    (utility := fun i s => payoff reward forfeit deposit s i) (site := site) equilibrium.1 22 e info
     (first_late_history_state q bit label site info) ⟨none⟩ wait
   change expect (app.finish initial horizon (scheduler q) p
     (some ⟨22, none, beforeBob bit label 1⟩)) _ = _ at chosen

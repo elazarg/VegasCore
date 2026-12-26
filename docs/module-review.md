@@ -85,7 +85,34 @@ equilibrium of the concurrent ledger excludes a player, although no play of the 
 * [Subgame perfection](../GameTheoryExtensions/Analysis/Protocol/SequentialSubgamePerfection.lean)
   of sequential equilibria, its [form for ledger policies](../Interaction/ReactiveSubgames.lean) and
   [invariants of alternating turns](../Interaction/ReactiveTurnInvariant.lean) are general, and only
-  this example uses them.
+  this example and the next one use them.
+
+### Guessing with a small risk
+
+[The guessing game](../Vegas/Examples/GuessingGame.lean) is the program in which a builder that
+leaves out one late packet with a small probability moves every sequential equilibrium at least one
+half away from the program (`Vegas.Examples.GuessingGame.small_risk`). See
+[why concurrency breaks sequential equilibrium](concurrent-sequential-equilibrium.md#the-guessing-game-on-the-ledger).
+
+* [Program](../Vegas/Examples/GuessingGame/Program.lean) and
+  [Ledger](../Vegas/Examples/GuessingGame/Ledger.lean) define the two games.
+  [Blind](../Vegas/Examples/GuessingGame/Blind.lean) computes the law of the guess in the program.
+* [Results](../Vegas/Examples/GuessingGame/Results.lean),
+  [Calendar](../Vegas/Examples/GuessingGame/Calendar.lean) and
+  [Values](../Vegas/Examples/GuessingGame/Values.lean) say what can happen at each step whatever
+  the players send, and what it is worth.
+* [Turns](../Vegas/Examples/GuessingGame/Turns.lean),
+  [Runs](../Vegas/Examples/GuessingGame/Runs.lean) and
+  [Plans](../Vegas/Examples/GuessingGame/Plans.lean) compute what the clients used as deviations
+  achieve, against any policy of the other player.
+* [Choices](../Vegas/Examples/GuessingGame/Choices.lean) shows that in equilibrium Alice opens,
+  Alice commits once Bob has, and Bob's timing tells its bit.
+  [FirstBlock](../Vegas/Examples/GuessingGame/FirstBlock.lean) and
+  [Equilibrium](../Vegas/Examples/GuessingGame/Equilibrium.lean) conclude that no wrong guess is
+  published (`Vegas.Examples.GuessingGame.equilibrium_right`).
+* [Service](../Vegas/Examples/GuessingGame/Service.lean) proves that the builder is timely,
+  [Nash](../Vegas/Examples/GuessingGame/Nash.lean) applies the Nash theorem to the same ledger, and
+  [Separation](../Vegas/Examples/GuessingGame/Separation.lean) compares the two equilibrium notions.
 
 ### Odds–Evens
 

@@ -1,11 +1,11 @@
 # Why concurrency breaks sequential equilibrium
 
 Everything here is argued by hand, except where a checked theorem is named. The three
-games below were also solved in exact arithmetic as small game trees. The first is also a
-program on the formal ledger, and its conclusion is checked there
-([below](#the-same-game-on-the-ledger)). The other two are not yet; the
-[last section](#from-the-small-games-to-the-ledger) says what is missing. The other checked
-results are for Nash equilibrium
+games below were also solved in exact arithmetic as small game trees. The first two are also
+programs on the formal ledger, and their conclusions are checked there
+([first](#the-same-game-on-the-ledger), [second](#the-guessing-game-on-the-ledger)). The third is
+not yet; a [later section](#from-the-small-games-to-the-ledger) says what is missing. The other
+checked results are for Nash equilibrium
 ([concurrent commitments](concurrent-commitment-preservation.md)) and for sequential
 equilibrium in program order
 (`Vegas.Paper.intended_raw_sequentialEquilibrium_preserved`).
@@ -90,7 +90,8 @@ disqualifies anyone. The payoff comparison is checked in the
 Bob privately knows a fair bit $b$. Alice commits to a guess and Bob to an irrelevant
 value; then both open. Alice receives 1 if her guess is right, 0 if it is wrong and $-1$
 if she is disqualified. Bob receives 0, except that when Alice is disqualified he receives
-$+1$ if $b=0$ and $-1$ if $b=1$. If he is disqualified he receives $-2$.
+$+1$ if $b=0$ and $-1$ if $b=1$. If he is disqualified himself he receives a negative amount: $-2$ in
+the small tree and $-1$ in the formal version.
 
 Alice has a turn, then a block, Bob has a turn, then a block, then Alice and Bob each
 have a second turn before the last block. First turns are always included in time. In
@@ -123,6 +124,37 @@ fixed behavior moves the nearest equilibrium outcome by $\tfrac12$.
 At $e=0$ the equilibrium of the game survives only because Bob is indifferent about when to
 commit. The equilibria in which his timing reveals $b$ exist there too, and they are the only ones that
 remain when $e>0$.
+
+### The guessing game on the ledger
+
+The [formal version](../Vegas/Examples/GuessingGame.lean) has the payoffs above, no deposits, and any
+rule for who sees which pending packets. Both players may send any packet at each of their turns. The
+builder leaves out the packet of Alice's second turn with probability $e$ if Bob's commitment is not
+complete by then; every other packet gets into the next block. For every $0<e<\tfrac12$ the following is
+checked.
+
+* A sequential equilibrium exists, and in every one of them each guess that Alice publishes is right
+  (`Vegas.Examples.GuessingGame.equilibrium_right`). In the program the guess is independent of the bit
+  and wrong with probability $\tfrac12$, in every profile
+  (`Vegas.Examples.GuessingGame.program_missed`). So the joint laws of the bit and of what Alice publishes
+  are at least $\tfrac12$ apart (`Vegas.Examples.GuessingGame.equilibrium_apart`).
+* For fixed clients, which may send anything, the law of the executions is within $e$ of the one with
+  $e=0$ (`Vegas.Examples.GuessingGame.lottery_close`).
+* The builder is timely after every history (`Vegas.Examples.GuessingGame.contract`). The compiled clients
+  of every profile are a Nash equilibrium (`Vegas.Examples.GuessingGame.clients_nash`), and their guess
+  has the law that it has in the program (`Vegas.Examples.GuessingGame.clients_report`).
+
+`Vegas.Examples.GuessingGame.small_risk` puts these together.
+
+The last two items hold for every $e$ from 0 to 1. Not checked are the equality in the formula for
+$\delta(e)$, that is, that the distance $\tfrac12$ is attained and that it is 0 at $e=0$.
+
+The proof compares the equilibrium with a few deviations. Alice does better by opening what she has
+committed to, and by committing once she sees that Bob has. Then Bob's two types strictly prefer
+different times, as above. So Alice can earn $1-e$ by waiting and reading the bit, and a wrong guess with positive
+probability would leave her with less.
+
+### A larger loss does not help
 
 No fixed loss repairs this. If Alice loses $C$ when she is disqualified, waiting still pays
 whenever $e(1+C)<1$, and the builder can be chosen after $C$.
@@ -188,17 +220,18 @@ omissions stay hidden until all concurrent commitments are complete.
 
 ## From the small games to the ledger
 
-The first game has made this step. For the other two:
+The first two games have made this step. For the third:
 
 * The builder must be timely after every raw history, including histories with malformed and competing packets, so
-  each game needs an explicit builder that handles them.
+  the game needs an explicit builder that handles them.
 * The raw menu has more actions than the small trees. `Vegas.Paper.funded_onePacket_lift` extends an equilibrium of the
   one-packet game to the raw ledger; it does not say that every equilibrium of the raw ledger comes from one, which is what an
   impossibility needs. With deposits strictly above the payoff spread, a player with a clean record never sends
   a forbidden packet in equilibrium ([strict count deterrence](../Vegas/Game/StrictCountDeterrence.lean)), as used for the
   [late-opening ledger](sequential-se-open-problems.md#checked-starting-points).
 * None of the three games uses a forbidden packet, so we expect that no size of the deposits changes the conclusion.
-  In the first game this is checked. It needed no lifting: the deviations are compared directly on the raw ledger.
+  In the first game this is checked. The second is checked without deposits. Neither needed the lifting: the
+  deviations are compared directly on the raw ledger.
 
 ## Open questions
 

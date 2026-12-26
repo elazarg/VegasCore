@@ -123,8 +123,9 @@ theorem waits_of_late_preference (q : Chance) (reward forfeit : ℝ) (deposit : 
   apply pmf_eq_pure_of_support_subset_singleton
   rintro ⟨_ | m⟩ chosen
   · rfl
-  · have score := menu.supported_response_value initial horizon (scheduler q) a
-      (fun i s => payoff reward forfeit deposit s i) equilibrium.1 alice site 22 e info
+  · have score := menu.supported_response_value initial horizon (scheduler q)
+      (utility := fun i s => payoff reward forfeit deposit s i) (site := site) equilibrium.1 22 e
+      info
       (first_late_history_state q bit label site info) ⟨some m⟩ chosen
     simp only [ReactiveApplication.finish, ReactiveApplication.resume, PMF.pure_bind,
       expect_map, Function.comp_def] at score

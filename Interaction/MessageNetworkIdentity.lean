@@ -95,7 +95,8 @@ theorem IdsDistinct.learn (valid : network.IdsDistinct) (who : Principal)
     (selected : Finset (MessageId Principal)) : (network.learn who selected).IdsDistinct :=
   valid
 
-private theorem perm_removeFirst (id : MessageId Principal)
+/-- Removing a found envelope takes away exactly this one. -/
+theorem perm_removeFirst (id : MessageId Principal)
     (messages : List (Message Principal Payload)) (selected : Message Principal Payload)
     (found : messages.find? (fun message => message.id = id) = some selected) :
     List.Perm messages (selected :: MessagePool.removeFirst id messages) := by

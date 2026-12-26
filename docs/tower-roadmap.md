@@ -354,8 +354,11 @@ design, and nothing of it is formalized.
 * **Concurrency.** Running independent events out of program order preserves Nash
   equilibrium (`Vegas.Paper.concurrent_ledger_nash_iff`). Sequential equilibrium
   is lost for some timely builders ([why](concurrent-sequential-equilibrium.md)). Of three
-  small games that show it, the first is checked on the ledger
-  (`Vegas.Examples.WaitingGame.nash_but_not_sequential`), and the other two are argued by hand.
+  small games that show it, two are checked on the ledger
+  (`Vegas.Examples.WaitingGame.nash_but_not_sequential`,
+  `Vegas.Examples.GuessingGame.small_risk`), and the third is argued by hand. In the second game a
+  builder that leaves out one late packet with a small probability moves every sequential
+  equilibrium at least one half away from the program.
   Which builders keep sequential equilibrium is open. The tower stays in program order until it
   reaches the ledger.
 * **New equilibria.** No step says whether the added operation creates results
