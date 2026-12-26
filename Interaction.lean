@@ -89,6 +89,7 @@ public import Interaction.ReactiveRoundPaths
 public import Interaction.ReactiveRoundTrace
 public import Interaction.ReactiveContinuationCongruence
 public import Interaction.ReactivePrivateRecall
+public import Interaction.ReactiveSubgames
 public import Interaction.ReactiveSupportedResponse
 public import Interaction.ReactiveRounds
 public import Interaction.ReactiveRationalExecution
@@ -104,6 +105,7 @@ public import Interaction.ReactivePrefixInvariant
 public import Interaction.ReactiveCommittedRecall
 public import Interaction.ReactiveObservedInvariant
 public import Interaction.ReactiveLegalContinuation
+public import Interaction.ReactiveTurnInvariant
 public import Interaction.ScheduledOpening
 public import Interaction.ThinnedEvidenceService
 public import Interaction.TimedDelivery

@@ -57,6 +57,32 @@ and the [architecture guide](module-architecture.md) for the main proof paths.
 | [Late, droppable message](../Vegas/Examples/LateDrop.lean) | An entry point for the two versions of one game that differ only in a late opening. The paper states what is lost (`Vegas.Paper.lateDrop_result_lost`). |
 | [Seen and dropped opening](../Vegas/Examples/DroppedOpening.lean) | An entry point for a compiled program whose decisions no sequential equilibrium of its one-packet game keeps (`Vegas.Paper.droppedOpening_decisions_lost`). |
 
+### Waiting together
+
+[The waiting game](../Vegas/Examples/WaitingGame.lean) is the program in which every sequential
+equilibrium of the concurrent ledger excludes a player, although no play of the program does
+(`Vegas.Examples.WaitingGame.equilibrium_excludes`). See
+[why concurrency breaks sequential equilibrium](concurrent-sequential-equilibrium.md).
+
+* [Program](../Vegas/Examples/WaitingGame/Program.lean) and
+  [Ledger](../Vegas/Examples/WaitingGame/Ledger.lean) define the two games.
+  [Results](../Vegas/Examples/WaitingGame/Results.lean),
+  [Calendar](../Vegas/Examples/WaitingGame/Calendar.lean) and
+  [Values](../Vegas/Examples/WaitingGame/Values.lean) say what can happen at each step whatever
+  the players send, and what it is worth.
+* [Clients](../Vegas/Examples/WaitingGame/Clients.lean),
+  [Phases](../Vegas/Examples/WaitingGame/Phases.lean) and
+  [Continuations](../Vegas/Examples/WaitingGame/Continuations.lean) compute what a player earns
+  with a client that opens at a chosen turn, against any policy of the other player.
+* [Deviations](../Vegas/Examples/WaitingGame/Deviations.lean),
+  [Subgame](../Vegas/Examples/WaitingGame/Subgame.lean) and
+  [Equilibrium](../Vegas/Examples/WaitingGame/Equilibrium.lean) apply these deviations at the
+  start and in the subgame that begins when Alice stays silent.
+* [Subgame perfection](../GameTheoryExtensions/Analysis/Protocol/SequentialSubgamePerfection.lean)
+  of sequential equilibria, its [form for ledger policies](../Interaction/ReactiveSubgames.lean) and
+  [invariants of alternating turns](../Interaction/ReactiveTurnInvariant.lean) are general, and only
+  this example uses them.
+
 ### Odds–Evens
 
 * [Commitment observation](../Vegas/Examples/OddsEvens/CommitmentObservation.lean)

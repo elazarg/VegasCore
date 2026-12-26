@@ -1,9 +1,11 @@
 # Why concurrency breaks sequential equilibrium
 
 Everything here is argued by hand, except where a checked theorem is named. The three
-games below were also solved in exact arithmetic as small game trees. They are not yet
-programs on the formal ledger; the [last section](#from-the-small-games-to-the-ledger)
-says what is missing. The checked results are for Nash equilibrium
+games below were also solved in exact arithmetic as small game trees. The first is also a
+program on the formal ledger, and its conclusion is checked there
+([below](#the-same-game-on-the-ledger)). The other two are not yet; the
+[last section](#from-the-small-games-to-the-ledger) says what is missing. The other checked
+results are for Nash equilibrium
 ([concurrent commitments](concurrent-commitment-preservation.md)) and for sequential
 equilibrium in program order
 (`Vegas.Paper.intended_raw_sequentialEquilibrium_preserved`).
@@ -53,6 +55,23 @@ timely. If both wait, they compete for block 2 and a fair coin decides.
 In every sequential equilibrium both wait, and exactly one player is disqualified. In
 the game nobody ever is. The strategies that open at once form a Nash equilibrium. They
 rest on Bob opening at once even after Alice has waited, which he would not do.
+
+### The same game on the ledger
+
+The [formal version](../Vegas/Examples/WaitingGame.lean) has a loss and a reward with
+0 < loss < reward, any nonnegative deposits and any rule for who sees which pending packets. Both
+players may send any packet at each of their turns, including malformed ones. A sequential
+equilibrium exists (`Vegas.Examples.WaitingGame.equilibrium_exists`), and in every one of them
+the contract excludes a player with probability one
+(`Vegas.Examples.WaitingGame.equilibrium_excludes`). The same holds for every subgame-perfect
+equilibrium (`Vegas.Examples.WaitingGame.perfect_excludes`), so beliefs play no part in this
+failure: it is enough that late play is rational. That this builder is timely is still argued by
+hand.
+
+The proof does not solve the ledger game. It uses four deviations, each a client that sends one
+opening at a chosen turn, and it compares them with whatever the equilibrium does.
+
+### When a larger loss helps
 
 A larger loss repairs this game: waiting pays only while the reward for the other's
 disqualification exceeds the loss from one's own. More generally, suppose that a player that is not
@@ -164,6 +183,8 @@ omissions stay hidden until all concurrent commitments are complete.
 
 ## From the small games to the ledger
 
+The first game has made this step. For the other two:
+
 * The builder must be timely after every raw history, including histories with malformed and competing packets, so
   each game needs an explicit builder that handles them.
 * The raw menu has more actions than the small trees. `Vegas.Paper.funded_onePacket_lift` extends an equilibrium of the
@@ -171,7 +192,8 @@ omissions stay hidden until all concurrent commitments are complete.
   impossibility needs. With deposits strictly above the payoff spread, a player with a clean record never sends
   a forbidden packet in equilibrium ([strict count deterrence](../Vegas/Game/StrictCountDeterrence.lean)), as used for the
   [late-opening ledger](sequential-se-open-problems.md#checked-starting-points).
-* None of the three games uses a forbidden packet, so we expect that no size of the deposits changes the conclusion. This needs its own proof.
+* None of the three games uses a forbidden packet, so we expect that no size of the deposits changes the conclusion.
+  In the first game this is checked. It needed no lifting: the deviations are compared directly on the raw ledger.
 
 ## Open questions
 
