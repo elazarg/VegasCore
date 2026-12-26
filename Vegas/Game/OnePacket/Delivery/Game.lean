@@ -261,7 +261,7 @@ theorem sends (covers : bounds.CoversOutputValues) {choice : Option (OwnAction P
       (O.outline.advance x ((setup.offeredProtocol omits).singletonJoint who choice)).map
         fun y => some (y, ⟨some ((serviceRecord setup timeouts leaks control).respond who
           ((Knows).packet number)), toOpen setup point⟩) := by
-  obtain ⟨member, submission, sent, named, content, packet⟩ := turn.carries covers offered
+  obtain ⟨member, submission, sent, named, content, -, packet⟩ := turn.carries covers offered
     sends within
   obtain ⟨y, moved, law⟩ := ahead?_of_offered (O := O) turn.state turn.acts offered
   rw [turn.follow_action turn.acting member, sent, turn.submitted named, content, packet, moved,
@@ -359,7 +359,7 @@ theorem strays (positive : 0 < bounds.candidateCount)
     obtain rfl := Option.some.inj (at_.own.symm.trans turn.own)
     rw [turn.submitted named]
     cases moved : ahead? O x (callContent setup (answered setup timeouts leaks control who
-        ⟨some submission⟩).execution.application submission.call.packet) with
+        ⟨some submission⟩).execution.application.bindingResult submission.call.packet) with
     | none => rfl
     | some y =>
         have offered := offered_of_ahead? turn.state turn.acts moved

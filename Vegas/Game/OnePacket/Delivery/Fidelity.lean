@@ -14,7 +14,8 @@ public import Vegas.Game.OnePacket.Delivery.Laws
 
 An assessment of the one-packet game that follows an assessment of the program is faithful
 to it (`Vegas.delivery_fidelity`). At a first opportunity it sends the packet that carries
-the choice of the program. Its beliefs at the turns are those of the program, and from a
+the choice of the program, so what it says has the program's law (`Vegas.spoken_honestChoice`). Its
+beliefs at the turns are those of the program, and from a
 history at which nothing is under way it has the program's results. Every decision of the
 program comes up, with every history that the program allows there.
 
@@ -247,6 +248,34 @@ theorem exists_stands_of_boundary {rank : Nat}
     exact untouched event opened _ entry member (of_decide_eq_true (List.find?_some
       (p := fun turn : TurnRecord setup timeouts leaks =>
         decide (turn.1.1.ownTurn? player = some event)) found))
+
+/-- **At a first opportunity an honest player says what its strategy says.** -/
+theorem spoken_honestChoice (wellFormed : setup.WellFormed) (covers : bounds.CoversOutputValues)
+    (capacity : ∀ who, bindingEventCount setup.informationGraph who < bounds.candidateCount)
+    (assessment : setup.intendedModel.BehavioralAssessment)
+    (source : setup.intendedModel.InformationSite who) (site : (N).InformationSite who)
+    (realization : SourceDecisionRealization setup timeouts leaks bounds horizon scheduler source
+      site) :
+    (honestChoice setup timeouts leaks bounds (initialDistribution setup) horizon scheduler
+        assessment who site.1).map (fun choice => choice.1.bind (spoken setup timeouts leaks)) =
+      (assessment.strategy who source.1).map Subtype.val := by
+  obtain ⟨_, _, _, _, pending, _⟩ := realization.first
+  obtain ⟨h, x, d, acting, info⟩ := own_of_projected (.whole wellFormed) source site
+    realization.projected realization.forced pending
+  obtain ⟨control, point, event, turn, rfl⟩ := atTurn_of_turn acting.1 acting.2
+  rw [realization.projected, ← info, turn.info turn.acting, turn.honestChoice_eq assessment,
+    PMF.map_comp]
+  refine congrArg (PMF.map · _) (funext fun choice => ?_)
+  obtain ⟨member, submission, sent, _, _, content, _⟩ := turn.carries covers
+    (show choice.1 ∈ (setup.offeredModel false).menu who (setup.protocolObserve who x.state) from
+      turn.view_eq ▸ choice.2)
+    (turn.sends_of_ne (bounds := bounds) fun same =>
+      nomatch ((ProgramOutline.whole wellFormed).omission_eq_none rfl who _).symm.trans same)
+    (turn.slot_lt capacity (TurnAct.send.number_within _))
+  have played := AtTurn.play_eq (O := .whole wellFormed) (horizon := horizon)
+    (scheduler := scheduler) .send choice member
+  exact (congrArg (Option.bind · _) played).trans
+    ((congrArg (spoken setup timeouts leaks) sent).trans content)
 
 /-- **An assessment that follows the program is faithful to it.** -/
 theorem delivery_fidelity [Finite setup.intendedProtocol.History]

@@ -292,9 +292,23 @@ language covers every audit (`Vegas.Paper.offPath_audit_outside_client_code`), s
 the client side needs either a restricted class of audits or an approximate
 statement.
 
-*Next:* one statement about clients for rule-following play through all three rows. The parts are
-there: the last two rows keep the decisions at every realized turn of the program
-(`Vegas.ClientCompilation.clients_strategy_at_sourceDecision`). Not started.
+**Rule-following play, through all three rows.** A client compiled from an equilibrium of a
+program keeps its decisions and beliefs on the raw ledger
+(`Vegas.ClientCompilation.clients_keep_decisions_and_beliefs`):
+
+* Every decision of the program, also off the path, has a first turn on the ledger.
+* At that turn, what the client says has the same probabilities as in the program. What a packet
+  says is read from the packet and the value submitted with it (`Vegas.spoken`).
+* At every turn for the decision, the first or a later one, the client believes about the program
+  what the player believes.
+
+The statement is about the compiled clients. It does not mention the one-packet game or the
+encoding of packets, except to say which turns count (`Vegas.ClientTurn`).
+
+*Open:* what a client does at a later turn, after it had a chance to send and kept silent. In the
+one-packet game it keeps silent again with some probability and otherwise makes the program's
+choice, but the compiled client does not record this. If it did, the ledger would add to a
+rule-following client only the question of when to send.
 
 ## Beside the route
 

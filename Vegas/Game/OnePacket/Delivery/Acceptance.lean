@@ -56,7 +56,7 @@ theorem completes_of_handle {state native : EventGraphRuntime.State setup.inform
     {event : setup.informationGraph.EventId}
     (named : call.event? setup.informationGraph = some event)
     (handled : handle timeouts state ⟨id, call⟩ = some native) :
-    Completes state native event (callContent setup state call) call.handle? := by
+    Completes state native event (callContent setup state.bindingResult call) call.handle? := by
   obtain ⟨clock, activated⟩ := handle_clock_activated timeouts state native _ handled
   cases call with
   | malformed raw => cases named

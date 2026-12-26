@@ -419,8 +419,8 @@ theorem ahead_of_sent (sent : withSent O x (some control) = some y)
     {message : Message Player (WitnessedPacket setup.informationGraph)}
     (packet : openPacket control.execution.network.inputs
       control.execution.application.publicView = some message) :
-    ahead? O x (callContent setup control.execution.application message.payload.call) =
-      some y := by
+    ahead? O x (callContent setup control.execution.application.bindingResult
+      message.payload.call) = some y := by
   simpa only [withSent, sentChoice?, packet, Option.map_some, Option.elim_some] using sent
 
 variable {remaining : Nat} {execution : (application setup timeouts leaks).Execution}

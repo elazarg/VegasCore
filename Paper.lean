@@ -1744,30 +1744,27 @@ theorem Vegas.Paper.firstTurn_history_laws (turns : Nat) :
 #guard_msgs (whitespace := lax) in
 #print axioms Vegas.Paper.firstTurn_history_laws
 
-/-- At matching raw sites with a pending event, replay of the actual ledger belief has the
-supplied source posterior, even at a later activation or a zero-probability site. -/
-theorem Vegas.Paper.raw_belief_replay {who : Player}
-    (source : setup.intendedModel.InformationSite who)
-    (site : (onePacketModel setup timeouts leaks bounds Initial horizon
-      scheduler).InformationSite who)
-    (rawSite : (model).InformationSite who)
-    (same : ((reactiveNormalization timeouts) leaks).site (raw)
-      (bounds.rawMenu_recall timeouts leaks) Initial horizon scheduler who rawSite =
-      (bounds.onePacketRestriction timeouts leaks Initial horizon scheduler).site who site)
-    (projected : source.1 = projectView setup timeouts leaks who site.1)
-    (forced : forcedAgent (timeouts := timeouts) (bounds.onePacketMenu timeouts leaks)
-      Initial horizon scheduler who site.1)
-    {event : setup.informationGraph.EventId}
-    (pending : pendingEvent setup timeouts leaks who site.1 = some event) :
-    (compiled.assessment.belief who rawSite).map (fun history =>
-      rawIntendedHistory? setup timeouts leaks bounds horizon scheduler history.1) =
-    (intended.belief who source).map (fun history => some history.1) :=
-  compiled.raw_belief_replay source site rawSite same projected forced pending
+/-- Every decision of the program has a first turn on the raw ledger, also off the path. At every
+turn for a decision the client's belief decodes to the player's belief. At the first turn what the
+client says has the law of the program's strategy. -/
+theorem Vegas.Paper.clients_keep_decisions_and_beliefs {who : Player}
+    (source : setup.intendedModel.InformationSite who) :
+    (∃ site, ClientTurn setup timeouts leaks bounds horizon scheduler source site ∧
+      FirstActivation setup timeouts leaks who site.1) ∧
+    ∀ site, ClientTurn setup timeouts leaks bounds horizon scheduler source site →
+      (compiled.assessment.belief who site).map (fun history =>
+          rawIntendedHistory? setup timeouts leaks bounds horizon scheduler history.1) =
+        (intended.belief who source).map (fun history => some history.1) ∧
+      ∀ past view, site.1 = some (past, view) →
+        FirstActivation setup timeouts leaks who site.1 →
+          (compiled.clients who past view).map (spoken setup timeouts leaks) =
+            (intended.strategy who source.1).map Subtype.val :=
+  compiled.clients_keep_decisions_and_beliefs source
 
-/-- info: 'Vegas.Paper.raw_belief_replay' depends on axioms:
+/-- info: 'Vegas.Paper.clients_keep_decisions_and_beliefs' depends on axioms:
 [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
-#print axioms Vegas.Paper.raw_belief_replay
+#print axioms Vegas.Paper.clients_keep_decisions_and_beliefs
 
 /-- Physical continuations at represented clean source boundaries preserve
 ordinary source utility jointly with the full source configuration, without

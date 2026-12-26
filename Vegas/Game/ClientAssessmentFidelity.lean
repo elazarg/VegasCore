@@ -7,7 +7,20 @@ public import Vegas.Game.OnePacket.Raw.AssessmentExtension
 
 @[expose] public section
 
-/-! # Intended assessment fidelity of the decoded physical clients -/
+/-! # What a client of the ledger keeps from the program
+
+A client compiled from an equilibrium of a program follows it on the raw ledger
+(`Vegas.ClientCompilation.clients_keep_decisions_and_beliefs`). A *turn* of the client for a
+decision of the program is an information set of the ledger at which that decision is open
+(`Vegas.ClientTurn`). Every decision of the program has such a turn, also off the equilibrium path.
+
+* At every turn the client believes about the program what the player of the program believes.
+* At the first turn for a decision the client says (`Vegas.spoken`) what the strategy of the program
+  says, with the same probabilities.
+
+So the ledger adds to a client only what the program has no answer for: how a packet looks, what to
+do at a second chance after missing the first, and what to do after somebody has broken the rules.
+-/
 
 noncomputable section
 
@@ -45,11 +58,86 @@ def rawIntendedHistory? (history : ((raw).protocol Initial horizon scheduler).Hi
   (Function.partialInv embed effective).bind fun retained =>
     intendedHistory? setup timeouts leaks retained.state
 
+section Normalization
+
+variable {who : Player}
+
+omit [Fintype Player] in
+private theorem projectView_normal (info : (app).Info) :
+    projectView setup timeouts leaks who (((reactiveNormalization timeouts) leaks).info who info) =
+      projectView setup timeouts leaks who info := by
+  cases info <;> rfl
+
+omit [Fintype Player] in
+private theorem eventRecorded_normal (past : List (app).PlayerEntry)
+    (event : setup.informationGraph.EventId) :
+    (eventRecorded timeouts) leaks (((reactiveNormalization timeouts) leaks).logs who past) event =
+      (eventRecorded timeouts) leaks past event := by
+  induction past using List.reverseRecOn with
+  | nil => rfl
+  | append_singleton past entry ih =>
+      rw [ReactiveApplication.SubmissionNormalization.recall_append]
+      simp only [eventRecorded, List.any_append, List.any_cons, List.any_nil] at ih ⊢
+      rw [ih]
+      obtain ⟨_, ⟨_ | _⟩, _⟩ := entry <;> rfl
+
+omit [Fintype Player] in
+private theorem pendingEvent_normal (info : (app).Info) :
+    pendingEvent setup timeouts leaks who (((reactiveNormalization timeouts) leaks).info who info) =
+      pendingEvent setup timeouts leaks who info := by
+  obtain _ | ⟨past, view⟩ := info
+  · rfl
+  · exact congrArg (Option.filter · _) (funext fun event =>
+      congrArg not (eventRecorded_normal past event))
+
+omit [Fintype Player] in
+private theorem activated_normal (past : List (app).PlayerEntry)
+    (event : setup.informationGraph.EventId) :
+    (∀ entry ∈ ((reactiveNormalization timeouts) leaks).logs who past,
+        ¬ ActivatedAt setup timeouts leaks who event entry) ↔
+      ∀ entry ∈ past, ¬ ActivatedAt setup timeouts leaks who event entry := by
+  induction past using List.reverseRecOn with
+  | nil => exact Iff.rfl
+  | append_singleton past entry ih =>
+      rw [ReactiveApplication.SubmissionNormalization.recall_append]
+      simp only [List.forall_mem_append, List.forall_mem_singleton, ih]
+      exact Iff.rfl
+
+omit [Fintype Player] in
+private theorem firstActivation_normal (info : (app).Info) :
+    FirstActivation setup timeouts leaks who (((reactiveNormalization timeouts) leaks).info who
+        info) ↔ FirstActivation setup timeouts leaks who info := by
+  unfold FirstActivation
+  rw [pendingEvent_normal]
+  constructor
+  · rintro ⟨_, view, event, same, pending, never⟩
+    obtain _ | ⟨past, view⟩ := info
+    · cases same
+    · cases same
+      exact ⟨past, view, event, rfl, pending, (activated_normal past event).mp never⟩
+  · rintro ⟨past, view, event, rfl, pending, never⟩
+    exact ⟨_, view, event, rfl, pending, (activated_normal past event).mpr never⟩
+
+end Normalization
+
+variable (setup timeouts leaks bounds horizon scheduler) in
+/-- **A turn of a client for a decision of the program.** What the client sees of the program is
+what the player sees at the decision, and the client has sent nothing for the open event. What it
+sees is consistent with a play in which everyone has sent at most one packet for each event, no
+reveal of its own has failed, and no other player has failed or must fail. -/
+structure ClientTurn {who : Player} (source : setup.intendedModel.InformationSite who)
+    (site : ((raw).information Initial horizon scheduler).InformationSite who) : Prop where
+  projected : source.1 = projectView setup timeouts leaks who site.1
+  pending : (pendingEvent setup timeouts leaks who site.1).isSome
+  regular : ∃ retained : (N).InformationSite who,
+    ((reactiveNormalization timeouts) leaks).site (raw) (bounds.rawMenu_recall timeouts leaks)
+        Initial horizon scheduler who site =
+      (bounds.onePacketRestriction timeouts leaks Initial horizon scheduler).site who retained ∧
+    forcedAgent (timeouts := timeouts) (one) Initial horizon scheduler who retained.1
+
 namespace ClientCompilation
 
-/-- At a forced information set that shows an intended site and has a pending event, replay of
-the raw posterior gives the entire intended posterior, including at repeated turns. -/
-theorem raw_belief_replay {who : Player} (source : setup.intendedModel.InformationSite who)
+private theorem belief_replay {who : Player} (source : setup.intendedModel.InformationSite who)
     (site : (N).InformationSite who)
     (rawSite : ((raw).information Initial horizon scheduler).InformationSite who)
     (same : ((reactiveNormalization timeouts) leaks).site (raw)
@@ -73,31 +161,59 @@ theorem raw_belief_replay {who : Player} (source : setup.intendedModel.Informati
   exact transported.trans (compiled.refinement.fidelity.belief source site projected forced
     pending)
 
-/-- At every realized source decision, restricting the physical client and normalizing its
-response gives precisely the intended decision law retained by the audit extension. -/
-theorem clients_strategy_at_sourceDecision
-    {who : Player} (sourceSite : setup.intendedModel.InformationSite who)
-    (nativeSite : (N).InformationSite who)
-    (realization : SourceDecisionRealization setup timeouts leaks bounds horizon scheduler
-      sourceSite nativeSite)
-    (rawInfo : ((raw).information Initial horizon scheduler).InfoState who)
-    (same : ((reactiveNormalization timeouts) leaks).info who rawInfo =
-      (bounds.onePacketRestriction timeouts leaks Initial horizon scheduler).information who
-        nativeSite.1) :
-    (((raw).restrictPolicy Initial horizon scheduler who (compiled.clients who)) rawInfo).map
-      (fun choice => Eq.mp (congrArg (((bounds.menu timeouts leaks).information Initial horizon
-        scheduler).Choice who) same)
-          (((reactiveNormalization timeouts) leaks).choice (raw)
-            (bounds.rawMenu_recall timeouts leaks) Initial horizon scheduler who rawInfo choice)) =
-    (honestChoice setup timeouts leaks bounds Initial horizon scheduler intended who
-      nativeSite.1).map
-        ((bounds.onePacketRestriction timeouts leaks Initial horizon scheduler).choice who
-          nativeSite.1) := by
-  rw [compiled.clients_strategy who]
-  have transported := MessageBounds.ExtendsOnePacketAssessment.strategy_map bounds timeouts leaks
-    Initial horizon scheduler compiled.refinement.extension who nativeSite rawInfo same
-  rw [compiled.refinement.fidelity.strategy sourceSite nativeSite realization] at transported
-  exact transported
+/-- **A client keeps the decisions and beliefs of the program.** Every decision of the program,
+also off the equilibrium path, has a first turn on the ledger. At every turn for a decision the
+client's belief about the program is the player's belief there. At the first turn what the client
+says has the law of the program's strategy. -/
+theorem clients_keep_decisions_and_beliefs {who : Player}
+    (source : setup.intendedModel.InformationSite who) :
+    (∃ site, ClientTurn setup timeouts leaks bounds horizon scheduler source site ∧
+      FirstActivation setup timeouts leaks who site.1) ∧
+    ∀ site, ClientTurn setup timeouts leaks bounds horizon scheduler source site →
+      (compiled.assessment.belief who site).map (fun history =>
+          rawIntendedHistory? setup timeouts leaks bounds horizon scheduler history.1) =
+        (intended.belief who source).map (fun history => some history.1) ∧
+      ∀ past view, site.1 = some (past, view) →
+        FirstActivation setup timeouts leaks who site.1 →
+          (compiled.clients who past view).map (spoken setup timeouts leaks) =
+            (intended.strategy who source.1).map Subtype.val := by
+  have shown {site : ((raw).information Initial horizon scheduler).InformationSite who}
+      {retained : (N).InformationSite who}
+      (same : ((reactiveNormalization timeouts) leaks).site (raw)
+        (bounds.rawMenu_recall timeouts leaks) Initial horizon scheduler who site =
+        (bounds.onePacketRestriction timeouts leaks Initial horizon scheduler).site who retained) :
+      retained.1 = ((reactiveNormalization timeouts) leaks).info who site.1 :=
+    (congrArg Subtype.val same).symm
+  constructor
+  · obtain ⟨retained, realization⟩ := compiled.refinement.fidelity.coverage source
+    obtain ⟨site, same⟩ := compiled.refinement.rawSites who retained
+    have first : FirstActivation setup timeouts leaks who site.1 :=
+      (firstActivation_normal site.1).mp (shown same ▸ realization.first)
+    refine ⟨site, ⟨?_, ?_, retained, same, realization.forced⟩, first⟩
+    · rw [realization.projected, shown same, projectView_normal]
+    · obtain ⟨_, _, _, _, pending, _⟩ := first
+      exact Option.isSome_of_eq_some pending
+  · rintro site ⟨projected, open_, retained, same, forced⟩
+    have projected' : source.1 = projectView setup timeouts leaks who retained.1 := by
+      rw [shown same, projectView_normal, projected]
+    obtain ⟨event, pending⟩ := Option.isSome_iff_exists.mp open_
+    refine ⟨compiled.belief_replay source retained site same projected' forced
+      (event := event) (by rw [shown same, pendingEvent_normal, pending]),
+      fun past view here first => ?_⟩
+    have realization : SourceDecisionRealization setup timeouts leaks bounds horizon scheduler
+        source retained :=
+      ⟨projected', forced, shown same ▸ (firstActivation_normal site.1).mpr first⟩
+    have input : retained.1 = some (((reactiveNormalization timeouts) leaks).logs who past, view) :=
+      (shown same).trans (congrArg _ here)
+    refine (congrArg (PMF.map _) (compiled.refinement.extension.decodeProfile_eq bounds timeouts
+      leaks Initial horizon scheduler who retained input)).trans ?_
+    rw [PMF.map_comp, compiled.refinement.fidelity.strategy source retained realization]
+    refine Eq.trans (congrArg (PMF.map · _) (funext fun choice => ?_))
+      (spoken_honestChoice spec.wellFormed spec.outputValues spec.capacity intended source retained
+        realization)
+    cases sent : choice.1 with
+    | none => simp [sent, spoken]
+    | some response => simp [sent]
 
 /-- Physical continuations from represented clean source boundaries retain
 the joint source-configuration and actual settled-payoff law, with no defaults,

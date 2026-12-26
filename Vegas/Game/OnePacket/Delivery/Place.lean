@@ -178,10 +178,12 @@ section Content
 
 variable (setup)
 
-/-- **The content of a call** at a contract state: at a binding event, the
-commitment of the value its handle binds there; at a resolve event, the
-disclosure; nothing otherwise. -/
-def callContent (state : EventGraphRuntime.State setup.informationGraph)
+/-- **The content of a call**, if handles are read by `meaning`: at a binding event, the
+commitment of the value that its handle means there; at a resolve event, the disclosure; nothing
+otherwise. -/
+def callContent
+    (meaning : Handle setup.informationGraph → (payload : L.Ty) →
+      PublicationResult (L.Val payload))
     (call : Payload setup.informationGraph) : Option (OwnAction Player L) :=
   match call with
   | .commitment event handle =>
@@ -189,7 +191,7 @@ def callContent (state : EventGraphRuntime.State setup.informationGraph)
       | .bind _ payload outputEq _ =>
           decodeEventAction setup.program event
             (cast (congrArg EventGraph.EventField.Action outputEq.symm)
-              (some (state.bindingResult handle payload)))
+              (some (meaning handle payload)))
       | _ => none
   | .opening event _ _ =>
       match nodeView setup.informationGraph event with
@@ -202,9 +204,11 @@ def callContent (state : EventGraphRuntime.State setup.informationGraph)
 variable {setup}
 
 /-- A call never omits an action. -/
-theorem sent_of_callContent {state : EventGraphRuntime.State setup.informationGraph}
+theorem sent_of_callContent
+    {meaning : Handle setup.informationGraph → (payload : L.Ty) →
+      PublicationResult (L.Val payload)}
     {call : Payload setup.informationGraph} {action : OwnAction Player L}
-    (content : action ∈ callContent setup state call) : action.sent ≠ none := by
+    (content : action ∈ callContent setup meaning call) : action.sent ≠ none := by
   cases call with
   | malformed => cases content
   | commitment event handle =>
@@ -234,7 +238,8 @@ no such packet was submitted. -/
 def sentChoice? (control : (application setup timeouts leaks).Control) :
     Option (Option (OwnAction Player L)) :=
   (openPacket control.execution.network.inputs control.execution.application.publicView).map
-    fun message => callContent setup control.execution.application message.payload.call
+    fun message =>
+      callContent setup control.execution.application.bindingResult message.payload.call
 
 /-- The program history after the choice already sent for the open event, if the
 program offers that choice. -/
@@ -344,12 +349,8 @@ theorem Undisturbed.sentChoice?_eq {before after : (application setup timeouts l
     rfl)]
   congr 1
   funext message
-  have results : after.execution.application.bindingResult =
-      before.execution.application.bindingResult := by
-    funext handle payload
-    simp only [State.bindingResult, same.candidates]
-  unfold callContent
-  rw [results]
+  refine congrArg (callContent setup · _) (funext fun handle => funext fun payload => ?_)
+  simp only [State.bindingResult, same.candidates]
 
 /-- **An undisturbed step** keeps the program history, and only the service record changes. -/
 theorem Replayed.stand_undisturbed (stands : Replayed h control x point)

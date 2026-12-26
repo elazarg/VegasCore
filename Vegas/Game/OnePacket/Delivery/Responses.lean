@@ -266,7 +266,7 @@ theorem submitted {submission : (application setup timeouts leaks).Submission}
     (named : submission.call.packet.event? setup.informationGraph = some event) :
     stand O (some (answered setup timeouts leaks control who ⟨some submission⟩)) =
       (ahead? O x (callContent setup (answered setup timeouts leaks control who
-        ⟨some submission⟩).execution.application submission.call.packet)).map fun z =>
+        ⟨some submission⟩).execution.application.bindingResult submission.call.packet)).map fun z =>
           (z, ⟨some ((serviceRecord setup timeouts leaks control).respond who
             (emitted control.execution who ⟨some submission⟩)), toOpen setup point⟩) := by
   have decoded : nativeDecodedState setup timeouts leaks (some (answered setup timeouts leaks

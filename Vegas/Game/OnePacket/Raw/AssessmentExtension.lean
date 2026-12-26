@@ -9,8 +9,8 @@ public import Vegas.Game.OnePacket.Raw.Extension
 /-! # What the extension to the raw ledger keeps
 
 A raw assessment that extends a one-packet assessment
-(`Vegas.EventGraphRuntime.MessageBounds.ExtendsOnePacketAssessment`) plays the same choices, up to
-renamed packets (`strategy_map`), holds the same beliefs about normalized histories
+(`Vegas.EventGraphRuntime.MessageBounds.ExtendsOnePacketAssessment`) sends the same packets
+(`decodeProfile_eq`), holds the same beliefs about normalized histories
 (`belief_history_map`), and continues in the same way from matching histories
 (`runFrom_history_map`).
 -/
@@ -29,15 +29,9 @@ variable {Player : Type} [DecidableEq Player] [Fintype Player]
   (initial : PMF (State graph)) (horizon : Nat)
   (scheduler : ((reactiveApplication timeouts) leaks).Scheduler)
 
-private theorem map_transport_distribution {Index : Type*} {Value : Index → Type*}
-    (laws : ∀ info, PMF (Value info)) {first second : Index} (same : first = second) :
-    (laws first).map (fun value => Eq.mp (congrArg Value same) value) = laws second := by
-  subst second
-  exact PMF.map_id _
-
-/-- Every raw action law normalizes to the retained native law at the corresponding information
-value, including values outside the equilibrium path. -/
-theorem ExtendsOnePacketAssessment.strategy_map
+/-- **The raw client sends what the one-packet strategy says**, at every information set of the
+one-packet game, reached or not. What the client recalls of its own submissions is normalized. -/
+theorem ExtendsOnePacketAssessment.decodeProfile_eq
     {source : ((bounds.onePacketMenu timeouts leaks).information initial horizon
       scheduler).BehavioralAssessment}
     {target : ((bounds.rawMenu timeouts leaks).information initial horizon
@@ -45,46 +39,26 @@ theorem ExtendsOnePacketAssessment.strategy_map
     (extension : bounds.ExtendsOnePacketAssessment timeouts leaks initial horizon scheduler
       source target)
     (who : Player)
-    (sourceSite : ((bounds.onePacketMenu timeouts leaks).information initial horizon
+    (site : ((bounds.onePacketMenu timeouts leaks).information initial horizon
       scheduler).InformationSite who)
-    (rawInfo : ((bounds.rawMenu timeouts leaks).information initial horizon
-      scheduler).InfoState who)
-    (same : ((reactiveNormalization timeouts) leaks).info who rawInfo =
-      (bounds.onePacketRestriction timeouts leaks initial horizon scheduler).information who
-        sourceSite.1) :
-    (target.strategy who rawInfo).map (fun choice =>
-      Eq.mp (congrArg (((bounds.menu timeouts leaks).information initial horizon
-        scheduler).Choice who) same)
-        (((reactiveNormalization timeouts) leaks).choice (bounds.rawMenu timeouts leaks)
-          (bounds.rawMenu_recall timeouts leaks) initial horizon scheduler who rawInfo choice)) =
-    (source.strategy who sourceSite.1).map
-      ((bounds.onePacketRestriction timeouts leaks initial horizon scheduler).choice who
-        sourceSite.1) := by
-  obtain ⟨effective, strategy, _beliefs, canonical, _normalized⟩ := extension
-  have projected := ((reactiveNormalization timeouts) leaks).canonicalPolicy_project
+    {past : List ((reactiveApplication timeouts) leaks).PlayerEntry}
+    {view : ((reactiveApplication timeouts) leaks).PlayerView}
+    (same : site.1 = some (((reactiveNormalization timeouts) leaks).logs who past, view)) :
+    (bounds.rawMenu timeouts leaks).decodeProfile initial horizon scheduler target.strategy who
+        past view =
+      (source.strategy who site.1).map fun choice => choice.1.getD ⟨none⟩ := by
+  obtain ⟨effective, strategy, _, canonical, _⟩ := extension
+  have retained := strategy who site
+  rw [canonical]
+  refine (((reactiveNormalization timeouts) leaks).decode_canonicalPolicy
     (bounds.rawMenu timeouts leaks) (bounds.rawMenu_recall timeouts leaks)
     (bounds.rawMenu_closed timeouts leaks) initial horizon scheduler who (effective.strategy who)
-    rawInfo
-  rw [canonical]
-  change ((bounds.canonicalRawPolicy timeouts leaks initial horizon scheduler who
-    (effective.strategy who)) rawInfo).map _ = _
-  calc
-    _ = (((bounds.canonicalRawPolicy timeouts leaks initial horizon scheduler who
-        (effective.strategy who)) rawInfo).map
-          (((reactiveNormalization timeouts) leaks).choice (bounds.rawMenu timeouts leaks)
-            (bounds.rawMenu_recall timeouts leaks) initial horizon scheduler who rawInfo)).map
-          (fun value => Eq.mp (congrArg (((bounds.menu timeouts leaks).information initial horizon
-            scheduler).Choice who) same) value) := (PMF.map_comp _ _ _).symm
-    _ = (effective.strategy who (((reactiveNormalization timeouts) leaks).info who rawInfo)).map
-          (fun value => Eq.mp (congrArg (((bounds.menu timeouts leaks).information initial horizon
-            scheduler).Choice who) same) value) := by
-      exact congrArg (fun law => law.map (fun value => Eq.mp
-        (congrArg (((bounds.menu timeouts leaks).information initial horizon scheduler).Choice who)
-          same) value)) projected
-    _ = effective.strategy who
-        ((bounds.onePacketRestriction timeouts leaks initial horizon scheduler).information who
-          sourceSite.1) := map_transport_distribution (effective.strategy who) same
-    _ = _ := strategy who sourceSite
+    past view).trans ?_
+  obtain ⟨info, occurs⟩ := site
+  cases same
+  have mapped := congrArg (PMF.map fun choice => choice.1.getD ⟨none⟩) retained
+  rw [PMF.map_comp] at mapped
+  exact (PMF.map_comp _ _ _).trans mapped
 
 /-- At corresponding sites, normalizing the raw posterior gives exactly the native posterior
 embedded as complete effective histories, retaining the whole normalized history. -/

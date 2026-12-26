@@ -141,10 +141,13 @@ retains local strategies and complete normalized-history posteriors at
 corresponding sites, and complete continuation histories when the normalized
 raw starting history equals its embedded one-packet history. This full history
 correspondence is stronger than equality of the decoded source view.
-[Physical fidelity](../Vegas/Game/ClientAssessmentFidelity.lean) carries the
-intended action law and clean-boundary joint settled-payoff law through the
-client decoder, with no defaults, failed reveals or audit charges on supported
-continuations. No pending-delivery restriction is needed for ordinary clients.
+[Physical fidelity](../Vegas/Game/ClientAssessmentFidelity.lean) states this for
+the clients themselves (`Vegas.ClientCompilation.clients_keep_decisions_and_beliefs`).
+Every decision of the program has a first turn on the raw ledger. There, what the
+client says (`Vegas.spoken`) has the law of the program's strategy. At every turn
+for the decision its belief is the program's belief. The same file carries the
+clean-boundary joint settled-payoff law through the client decoder, with no
+defaults, failed reveals or audit charges on supported continuations. No pending-delivery restriction is needed for ordinary clients.
 
 All these properties are proved for the same common limit as the equilibrium
 and stored before `ClientSpec.compile` applies `Classical.choice`. Completion

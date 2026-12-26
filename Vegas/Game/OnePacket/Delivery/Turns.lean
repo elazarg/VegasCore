@@ -50,6 +50,13 @@ theorem turnKey_outputs (who : Player)
     (turnKey setup timeouts leaks who past view).outputs =
       (application setup timeouts leaks).outputs past := List.filterMap_map
 
+/-- **What a response says** about the program. A commitment says the value that the player submits
+with it, and an opening says to open. Silence says nothing. -/
+def spoken (response : (application setup timeouts leaks).Action) : Option (OwnAction Player L) :=
+  response.transmission.bind fun submission => callContent setup
+    (fun _ payload => submission.call.opening.elim .failure fun raw =>
+      (raw.as? payload).elim .failure .success) submission.call.packet
+
 /-- **The response that carries a choice** of the program at the open event, with the
 candidate that the number means. -/
 def carrying (who : Player) (past : List (application setup timeouts leaks).PlayerEntry)
@@ -319,7 +326,8 @@ theorem packet_names (number : Nat) : ∃ packet,
       exact ⟨_, rfl, rfl⟩
 
 /-- **Every offered choice that is not an omission can be sent**, with every number whose candidate
-is within the bounds. The packet is the one that the delivery record computes. -/
+is within the bounds. The response says the choice, and the packet is the one that the delivery
+record computes. -/
 theorem carries (covers : bounds.CoversOutputValues) {choice : Option (OwnAction Player L)}
     (offered : choice ∈ (setup.offeredModel omits).menu who (setup.protocolObserve who x.state))
     (sends : ∀ action ∈ choice, action.sent ≠ none)
@@ -335,7 +343,8 @@ theorem carries (covers : bounds.CoversOutputValues) {choice : Option (OwnAction
           ⟨some submission⟩ ∧
       submission.call.packet.event? setup.informationGraph = some event ∧
       callContent setup (answered setup timeouts leaks control who
-        ⟨some submission⟩).execution.application submission.call.packet = choice ∧
+        ⟨some submission⟩).execution.application.bindingResult submission.call.packet = choice ∧
+      spoken setup timeouts leaks ⟨some submission⟩ = choice ∧
       emitted control.execution who ⟨some submission⟩ =
         (turnKey setup timeouts leaks who (control.execution.logs who)
           (control.execution.observe (application setup timeouts leaks) who)).packet number := by
@@ -359,7 +368,7 @@ theorem carries (covers : bounds.CoversOutputValues) {choice : Option (OwnAction
       have free := turn.slot_free number
       have values := covers event
       rw [outputEq] at values
-      refine ⟨?_, _, sent, rfl, ?_, ?_⟩
+      refine ⟨?_, _, sent, rfl, ?_, ?_, ?_⟩
       · have member := (slotResponse_mem_onePacket_iff setup timeouts leaks bounds owner
           (control.execution.logs owner)
           (control.execution.observe (application setup timeouts leaks) owner) event node _ within
@@ -378,6 +387,8 @@ theorem carries (covers : bounds.CoversOutputValues) {choice : Option (OwnAction
         rw [← decoded, commitsValue]
         refine congrArg _ (congrArg _ (congrArg some (Eq.trans result ?_)))
         simp [Raw.as?]
+      · rw [← decoded, commitsValue]
+        simp only [spoken, Option.bind_some, callContent, node, Option.elim_some, Raw.as?_mk]
       · rw [turn.emitted_eq]
         unfold TurnKey.packet
         rw [here, Option.bind_some]
@@ -397,9 +408,11 @@ theorem carries (covers : bounds.CoversOutputValues) {choice : Option (OwnAction
       rw [normal] at member
       obtain ⟨_, _, _, permitted⟩ := turn.atTurn_of_submits
         (turn.active turn.ready turn.owned) turn.acting member rfl
-      refine ⟨sent ▸ member, submission, sent, by rw [packet]; rfl, ?_, ?_⟩
+      refine ⟨sent ▸ member, submission, sent, by rw [packet]; rfl, ?_, ?_, ?_⟩
       · rw [packet]
         simp only [callContent, node]
+        rw [← decoded, opens]
+      · simp only [spoken, Option.bind_some, packet, callContent, node]
         rw [← decoded, opens]
       · have certified := permitted.2.1
         unfold CountCallCorrect at certified
@@ -433,7 +446,7 @@ theorem carried (positive : 0 < bounds.candidateCount)
     (named : submission.call.packet.event? setup.informationGraph = some event)
     {choice : Option (OwnAction Player L)}
     (content : callContent setup (answered setup timeouts leaks control who
-      ⟨some submission⟩).execution.application submission.call.packet = choice)
+      ⟨some submission⟩).execution.application.bindingResult submission.call.packet = choice)
     (offered : choice ∈ (setup.offeredModel omits).menu who (setup.protocolObserve who x.state)) :
     ∃ number < bounds.candidateCount, carrying setup timeouts leaks who
       (control.execution.logs who) (control.execution.observe (application setup timeouts leaks)
