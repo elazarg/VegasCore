@@ -7,7 +7,6 @@ public import Vegas.Source.Safety
 public import Vegas.Game.IntendedNash
 public import Vegas.Game.IntendedEquilibriumExistence
 public import Vegas.Game.IntendedLedgerNash
-public import Vegas.Game.SplicePoint
 public import Vegas.Game.PrefixClientNash
 public import Vegas.Game.SourcePrefixCorrespondence
 public import Vegas.Game.IntendedSourceProfile
@@ -41,6 +40,7 @@ public import Vegas.Examples.Auction.BoundedAuctionService
 public import Vegas.Examples.OddsEvens.FullSource
 public import Vegas.Examples.Auction.CommitRevealAuction
 public import Vegas.Examples.ConcurrentRevealOrderDistribution
+public import Vegas.Examples.LateDrop.Equilibria
 public import Vegas.Examples.LateLeak
 public import Vegas.Examples.LateOpeningLedger.Receipt
 public import Vegas.Examples.LateOpeningLedger.Separation
@@ -56,13 +56,8 @@ public import Vegas.Foundation.AlgebraicRow
 public import GameTheoryExtensions.Analysis.ObservableEnforcement
 public import GameTheoryExtensions.Analysis.Protocol.ObservableSanctionBound
 public import GameTheoryExtensions.Analysis.Protocol.DisclosureObstruction
-public import Vegas.Game.SharedSignalInitialExit
-public import Vegas.Game.ObservedComponentEquilibrium
-public import Vegas.Game.ConditionedAssessmentFidelity
 public import Vegas.Examples.TwoGuests
 public import Vegas.Examples.Auction.BoundedAuctionRoster
-public import Vegas.Examples.CorrelatedInitialBits.Equilibrium
-public import Vegas.Examples.CorrelatedInitialBits.Retry
 
 @[expose] public section
 
@@ -1545,23 +1540,6 @@ theorem Vegas.Paper.funding_gap_add_constant
 #guard_msgs (whitespace := lax) in
 #print axioms Vegas.Paper.funding_gap_add_constant
 
-/-- In a two-player responder repair, the other player's matching observation
-ensures that the original initial draw still supplies every initial cell. -/
-theorem Vegas.Paper.two_player_repair_retains_draw [DecidableEq (CellTy Player L)]
-    (players : Fintype.card Player ≤ 2) {who responder : Player} (different : responder ≠ who)
-    {first other : Vegas.SourceProgram.ProtocolState setup.program}
-    (sameView : Vegas.SourceProgram.ProtocolState.observe who setup.program first =
-      Vegas.SourceProgram.ProtocolState.observe who setup.program other)
-    {initial : Vegas.State L setup.context} (cells : InitialCellsAt initial first) :
-    InitialCellsAt initial (Vegas.SourceProgram.ProtocolState.splicePoint setup.program
-      responder first other) :=
-  initialCellsAt_splicePoint_of_two_players players different sameView cells
-
-/-- info: 'Vegas.Paper.two_player_repair_retains_draw' depends on axioms:
-[propext, Classical.choice, Quot.sound] -/
-#guard_msgs (whitespace := lax) in
-#print axioms Vegas.Paper.two_player_repair_retains_draw
-
 section OnePacketPreservation
 
 local notation "permittedMenu" => bounds.onePacketMenu timeouts leaks
@@ -1654,6 +1632,38 @@ theorem Vegas.Paper.funded_onePacket_lift
 [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms Vegas.Paper.funded_onePacket_lift
+
+/-- Equilibria of the game in which players may also omit an instruction are played on the audited
+ledger, for every payoff after a disqualification. The private inputs are independent given the
+public ones, and no other payoff depends on those of a disqualified player. The joint law of
+complete source configurations and settled payoffs is the same, and nobody is charged. -/
+theorem Vegas.Paper.withholding_sequentialEquilibrium_preserved
+    (spec : LedgerSpec setup timeouts leaks bounds horizon scheduler
+      parameter utility excludedPayoff)
+    (independent : setup.IndependentInputs)
+    (irrelevant : setup.FailedInputsIrrelevant parameter utility)
+    (assessment : (setup.offeredModel true).BehavioralAssessment)
+    (equilibrium : assessment.IsSequentialEquilibrium
+      (setup.offeredModel_decisionRecall true).decisionInformationAntichain
+      (setup.offered_bounded true).wellFoundedHistories
+      (programPayoff parameter utility excludedPayoff)) :
+    ∃ target : (model).BehavioralAssessment,
+      target.IsSequentialEquilibrium ((raw).decisionInformationAntichain Initial horizon scheduler)
+        ((raw).bounded Initial horizon scheduler).wellFoundedHistories
+        (fun who final => spec.game.payoff who final.state) ∧
+      (∀ final ∈ ((raw).run Initial horizon scheduler target.strategy).support, ∀ who,
+        TerminalAudit.charge (app).stateTraffic
+          ((countAudit timeouts) leaks spec.game.evidenceService.sample) final.state who = 0) ∧
+      ((raw).run Initial horizon scheduler target.strategy).bind
+          (fun final => spec.game.observation final.state) =
+        ((setup.offeredModel true).runBehavioral assessment.strategy sourceFuel).map
+          (programReadoutExclusion setup parameter utility excludedPayoff) :=
+  offered_raw_sequentialEquilibrium_preserved spec independent irrelevant equilibrium
+
+/-- info: 'Vegas.Paper.withholding_sequentialEquilibrium_preserved' depends on axioms:
+[propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms Vegas.Paper.withholding_sequentialEquilibrium_preserved
 
 end OnePacketPreservation
 
@@ -1885,192 +1895,6 @@ end Payments
 end ClientRuntime
 
 end PhysicalClients
-
-section SharedInitialSignal
-
-/-! # Conditioning on a privately shared initial signal
-
-When every player can compute the same signal from its own initial observation,
-the sequential compiler runs on each conditional game and the resulting
-assessments combine into one ledger sequential equilibrium.
--/
-
-open Vegas Vegas.SourceProgram Vegas.EventGraphRuntime Interaction
-open GameTheory GameTheory.Protocol GameTheory.Protocol.ExecutionProtocol
-open GameTheory.Math.Probability GameTheory.Enforcement
-
-variable {Player : Type} [DecidableEq Player] [Fintype Player]
-  {L : IExpr} [IExpr.ResultTypes L]
-  {setup : Setup (Player := Player) (L := L)} {Signal : Type*}
-  {signal : Vegas.State L setup.context → Signal}
-  {timeouts : EventTimeouts setup.informationGraph}
-  {leaks : MessageNetwork.ObservationRule Player (WitnessedPacket setup.informationGraph)}
-  {scheduler : (application setup timeouts leaks).Scheduler} {horizon : Nat}
-  {bounds : MessageBounds setup.informationGraph}
-  {Parameter : Type} {parameter : Vegas.State L setup.context → Parameter}
-  {utility : Parameter × PublicOutcome setup.program → Player → ℝ} {exit : Player → ℝ}
-
-local notation "raw" => bounds.rawMenu timeouts leaks
-local notation "fullInitial" => Vegas.initialDistribution setup
-
-variable (supported : ∀ key, key ∈ (setup.initialDistribution.map signal).support)
-  (spec : ∀ key, ClientSpec (setup.conditionInitial signal key) timeouts leaks bounds horizon
-    scheduler parameter utility exit)
-  (intended : setup.intendedModel.BehavioralAssessment)
-  (equilibrium : setup.IntendedSequentialEquilibrium parameter utility intended)
-  (baseKey : Signal) (common : setup.SharesInitialSignal signal)
-
-local notation "sharedReader" =>
-  Setup.nativeInitialSignal (setup := setup) (timeouts := timeouts) (leaks := leaks) signal
-local notation "sharedFibers" => fun key => common.sourceFiber key (supported key)
-local notation "sharedAssessment" =>
-  Setup.compiledComponentAssessment signal supported sharedFibers spec intended equilibrium
-    baseKey sharedReader common.native
-
-open Vegas.SourceProgram.Setup in
-/-- A shared signal selects the compiler component. The outside option may still vary with
-unobserved initial data within that component. The ledger uses one actual audit and deposit. -/
-theorem Vegas.Paper.sharedSignal_sequentialEquilibrium_initialExit
-    (outside : Parameter → Player → ℝ)
-    (common : setup.SharesInitialSignal signal)
-    (supported : ∀ key, key ∈ (setup.initialDistribution.map signal).support)
-    (spec : ∀ key, ClientSpec (setup.conditionInitial signal key) timeouts leaks bounds horizon
-      scheduler parameter (netOfInitialExit utility outside) (fun _ => 0))
-    (baseKey : Signal)
-    (audit : ∀ key, (spec key).game.evidenceService = (spec baseKey).game.evidenceService)
-    (deposits : ∀ key, (spec key).game.deposit = (spec baseKey).game.deposit)
-    (intended : setup.intendedModel.BehavioralAssessment)
-    (equilibrium : setup.IntendedSequentialEquilibrium parameter utility intended) :
-    let base := initialExitBase (timeouts := timeouts) (leaks := leaks) parameter utility outside
-    let alarm := (countAudit timeouts) leaks (spec baseKey).game.evidenceService.sample
-    ∃ A : ((raw).information fullInitial horizon scheduler).BehavioralAssessment,
-      A.IsSequentialEquilibrium ((raw).decisionInformationAntichain fullInitial horizon scheduler)
-        ((raw).bounded fullInitial horizon scheduler).wellFoundedHistories
-        (fun who h => TerminalAudit.utility base (application setup timeouts leaks).stateTraffic
-          alarm (spec baseKey).game.deposit h.state who) ∧
-      (((raw).run fullInitial horizon scheduler A.strategy).bind fun h =>
-        (TerminalAudit.settlement base (application setup timeouts leaks).stateTraffic alarm
-          (spec baseKey).game.deposit h.state).map
-          fun payoffs => (sourceReadout setup timeouts leaks h.state, payoffs)) =
-        (setup.intendedModel.runBehavioral intended.strategy
-          (instructionCount setup.program + 1)).map (fun final =>
-            let readout := setup.protocolReadout final.state
-            (readout, fun who => readout.elim 0
-              (fun result => utility (setup.parameterOutcome parameter result) who))) ∧
-      (∀ h ∈ ((raw).run fullInitial horizon scheduler A.strategy).support,
-        (∀ control, h.state = some control → control.execution.application.config.defaulted = ∅) ∧
-        ∀ who, TerminalAudit.charge (application setup timeouts leaks).stateTraffic alarm
-          h.state who = 0) ∧
-      ∀ who (source : setup.intendedModel.InformationSite who),
-        ∃ site : ((raw).information fullInitial horizon scheduler).InformationSite who,
-          (A.belief who site).map
-            (componentReplay supported (callbackSignal (setup := setup) (timeouts := timeouts)
-              (leaks := leaks) baseKey (nativeInitialSignal signal)) common.native site) =
-            (intended.belief who source).map (fun h => some h.1) :=
-  common.preservesSequentialEquilibrium_initialExit supported spec baseKey audit deposits
-    intended equilibrium
-
-/-- info: 'Vegas.Paper.sharedSignal_sequentialEquilibrium_initialExit' depends on axioms:
-[propext, Classical.choice, Quot.sound] -/
-#guard_msgs (whitespace := lax) in
-#print axioms Vegas.Paper.sharedSignal_sequentialEquilibrium_initialExit
-
-/-- If every player recovers the same signal from its own initial observation, and
-each positive-probability conditional game meets the sequential compiler's
-hypotheses under one service, audit and deposit, the compiled assessment is a
-ledger sequential equilibrium with the exact joint law and clean supported play. -/
-theorem Vegas.Paper.sharedSignal_sequentialEquilibrium_preserved
-    (audit : ∀ key, (spec key).game.evidenceService = (spec baseKey).game.evidenceService)
-    (deposits : ∀ key, (spec key).game.deposit = (spec baseKey).game.deposit) :
-    (sharedAssessment).IsSequentialEquilibrium
-      ((raw).decisionInformationAntichain fullInitial horizon scheduler)
-      ((raw).bounded fullInitial horizon scheduler).wellFoundedHistories
-      (fun who h => (spec baseKey).game.payoff who h.state) ∧
-    (((raw).run fullInitial horizon scheduler (sharedAssessment).strategy).bind fun h =>
-      (spec baseKey).game.observation h.state) =
-      (setup.intendedModel.runBehavioral intended.strategy
-        (instructionCount setup.program + 1)).map
-        (programReadoutExclusion setup parameter utility exit) ∧
-    ∀ h ∈ ((raw).run fullInitial horizon scheduler (sharedAssessment).strategy).support,
-      (∀ control, h.state = some control →
-        control.execution.application.config.defaulted = ∅) ∧
-      ∀ who, TerminalAudit.charge (application setup timeouts leaks).stateTraffic
-        ((countAudit timeouts) leaks (spec baseKey).game.evidenceService.sample)
-        h.state who = 0 := by
-  obtain ⟨se, outcome⟩ := Setup.compileComponent_sequentialEquilibrium signal supported
-    sharedFibers spec intended equilibrium baseKey sharedReader common.native audit deposits
-  exact ⟨se, outcome, Setup.compiledComponent_clean signal supported sharedFibers spec intended
-    equilibrium baseKey sharedReader common.native audit⟩
-
-/-- info: 'Vegas.Paper.sharedSignal_sequentialEquilibrium_preserved' depends on axioms:
-[propext, Classical.choice, Quot.sound] -/
-#guard_msgs (whitespace := lax) in
-#print axioms Vegas.Paper.sharedSignal_sequentialEquilibrium_preserved
-
-/-- Every intended information set, even one of zero probability, has a ledger
-counterpart in that same assessment whose posterior replays to the intended one. -/
-theorem Vegas.Paper.sharedSignal_belief_covered {who : Player}
-    (source : setup.intendedModel.InformationSite who) :
-    ∃ site : ((raw).information fullInitial horizon scheduler).InformationSite who,
-      ((sharedAssessment).belief who site).map
-        (Setup.componentReplay supported
-          (Setup.callbackSignal (setup := setup) (timeouts := timeouts) (leaks := leaks)
-            baseKey sharedReader) common.native site) =
-      (intended.belief who source).map (fun h => some h.1) :=
-  Setup.compiledComponent_source_belief_covered signal supported sharedFibers spec intended
-    equilibrium baseKey sharedReader common.native source
-
-/-- info: 'Vegas.Paper.sharedSignal_belief_covered' depends on axioms:
-[propext, Classical.choice, Quot.sound] -/
-#guard_msgs (whitespace := lax) in
-#print axioms Vegas.Paper.sharedSignal_belief_covered
-
-/-- Physical continuations of the same assessment at represented clean source
-boundaries, including off-path ones, preserve the full source configuration and
-ordinary utility, without defaults, failed reveals or audit charges. -/
-theorem Vegas.Paper.sharedSignal_continuation
-    (audit : ∀ key, (spec key).game.evidenceService = (spec baseKey).game.evidenceService)
-    (deposits : ∀ key, (spec key).game.deposit = (spec baseKey).game.deposit)
-    (rank : Nat)
-    (nativeStart : ((bounds.onePacketMenu timeouts leaks).protocol fullInitial horizon
-      scheduler).History)
-    (rawStart : ((raw).protocol fullInitial horizon scheduler).History)
-    (same : ((reactiveNormalization timeouts) leaks).history (raw)
-      (bounds.rawMenu_recall timeouts leaks) fullInitial horizon scheduler rawStart =
-      (bounds.onePacketRestriction timeouts leaks fullInitial horizon scheduler).history
-        nativeStart)
-    (anchor : (application setup timeouts leaks).Execution)
-    (state : nativeStart.state = some ⟨horizon - anchor.environmentRecall.length, none, anchor⟩)
-    (boundary : ReachedBoundary setup timeouts leaks horizon scheduler rank anchor)
-    (point : ProtocolState setup.program)
-    (decoded : sourceServicePrefix? setup rank anchor.application.config = some point)
-    (valid : ProtocolState.Intended setup.program point) :
-    let clients := (raw).decodeProfile fullInitial horizon scheduler (sharedAssessment).strategy
-    let continuation := (application setup timeouts leaks).finish fullInitial horizon scheduler
-      clients rawStart.state
-    continuation.bind (spec baseKey).game.observation =
-      (setup.continuationDistribution (setup.intendedOpeningProfile intended.strategy)
-        (some point)).map
-        (fun terminal => (some terminal, utility (setup.parameterOutcome parameter terminal))) ∧
-    ∀ final ∈ continuation.support,
-      ∃ (control : (application setup timeouts leaks).Control)
-        (terminal : Config Player L setup.program.terminalCtx),
-        final = some control ∧
-        sourceReadout setup timeouts leaks final = some terminal ∧
-        control.execution.application.config.defaulted = ∅ ∧
-        (∀ who, failedReveals setup.program who (publicOutcome setup.program terminal) = 0) ∧
-        ∀ who, TerminalAudit.charge (application setup timeouts leaks).stateTraffic
-          ((countAudit timeouts) leaks (spec baseKey).game.evidenceService.sample) final who = 0 :=
-  Setup.compiledComponent_continuation_at_globalSourceBoundary signal supported sharedFibers spec
-    intended equilibrium baseKey sharedReader common.native audit deposits rank nativeStart
-    rawStart same anchor state boundary point decoded valid
-
-/-- info: 'Vegas.Paper.sharedSignal_continuation' depends on axioms:
-[propext, Classical.choice, Quot.sound] -/
-#guard_msgs (whitespace := lax) in
-#print axioms Vegas.Paper.sharedSignal_continuation
-
-end SharedInitialSignal
 
 section ConcreteInstances
 
@@ -2695,60 +2519,42 @@ theorem Vegas.Paper.privateValueAuction_fixed_builder (prior : PMF (auctionPlaye
 
 end PrivateValueAuctionRoster
 
-section CorrelatedBits
+section LateDrop
 
-open Vegas Vegas.SourceProgram Vegas.EventGraphRuntime Interaction GameTheory.Protocol
-open Vegas.Examples.CorrelatedInitialBits Vegas.Examples.CorrelatedInitialBits.Service
+open Vegas Vegas.LateDrop
 
-local notation "cbTimeouts" => Vegas.Examples.CorrelatedInitialBits.Service.timeouts
-local notation "raw" => bounds.rawMenu cbTimeouts leaks
-local notation "initial" => Vegas.initialDistribution setup
-local notation "ledger" => Interaction.ReactiveApplication.ResponseMenu.information (raw)
-  initial horizon scheduler
+/-- With correlated private information, offering a late opening that can be dropped can remove
+the law of results of an equilibrium in which a player withholds. -/
+theorem Vegas.Paper.lateDrop_result_lost :
+    ∃ (G : LateDrop) (assessment : (G.model false).BehavioralAssessment),
+      IsEquilibrium assessment ∧ ∀ other : (G.model true).BehavioralAssessment,
+        IsEquilibrium other → result other ≠ result assessment :=
+  exists_result_lost
 
-/-- Odds--Evens with one fair bit privately copied to both players has an
-intended sequential equilibrium. -/
-theorem Vegas.Paper.correlatedBits_intended_equilibrium_exists :
-    ∃ assessment, setup.IntendedSequentialEquilibrium (fun _ => ()) utility assessment :=
-  intended_equilibrium_exists
-
-/-- info: 'Vegas.Paper.correlatedBits_intended_equilibrium_exists' depends on axioms:
+/-- info: 'Vegas.Paper.lateDrop_result_lost' depends on axioms:
 [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
-#print axioms Vegas.Paper.correlatedBits_intended_equilibrium_exists
+#print axioms Vegas.Paper.lateDrop_result_lost
 
-/-- The periodic ledger realizes every intended sequential equilibrium of the
-correlated-bit game with its exact joint law. -/
-theorem Vegas.Paper.correlatedBits_sequentialEquilibrium_preserved
-    (intended : setup.intendedModel.BehavioralAssessment)
-    (equilibrium : setup.IntendedSequentialEquilibrium (fun _ => ()) utility intended) :
-    ∃ A : (ledger).BehavioralAssessment,
-      A.IsSequentialEquilibrium ((raw).decisionInformationAntichain initial horizon scheduler)
-        ((raw).bounded initial horizon scheduler).wellFoundedHistories
-        (fun who h => (specification false).game.payoff who h.state) ∧
-      (((raw).run initial horizon scheduler A.strategy).bind fun h =>
-        (specification false).game.observation h.state) =
-        (setup.intendedModel.runBehavioral intended.strategy (instructionCount program + 1)).map
-          (programReadoutExclusion setup (fun _ => ()) utility (fun _ => 0)) :=
-  sequentialEquilibrium_preserved intended equilibrium
+/-- If every type wants to open, the law of results survives, but the decisions at the information
+sets of the smaller game can be lost. -/
+theorem Vegas.Paper.lateDrop_decisions_lost :
+    ∃ (G : LateDrop) (assessment : (G.model false).BehavioralAssessment),
+      IsEquilibrium assessment ∧ G.mass .loath = 0 ∧
+      (∀ other : (G.model true).BehavioralAssessment, IsEquilibrium other →
+        ∃ (who : Role) (site : (G.model false).InformationSite who),
+          (∀ kind, site.1 ≠ .late kind) ∧
+            heads (other.strategy who) site.1 ≠ heads (assessment.strategy who) site.1) ∧
+      ∃ other : (G.model true).BehavioralAssessment,
+        IsEquilibrium other ∧ result other = result assessment :=
+  exists_decisions_lost
 
-/-- info: 'Vegas.Paper.correlatedBits_sequentialEquilibrium_preserved' depends on axioms:
+/-- info: 'Vegas.Paper.lateDrop_decisions_lost' depends on axioms:
 [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
-#print axioms Vegas.Paper.correlatedBits_sequentialEquilibrium_preserved
+#print axioms Vegas.Paper.lateDrop_decisions_lost
 
-/-- After silence, the first binding's owner gets a second turn on the periodic ledger. -/
-theorem Vegas.Paper.correlatedBits_repeated_turn :
-    ∃ site : (onePacketInformation setup cbTimeouts leaks bounds horizon scheduler).InformationSite
-        false, LateDelivery setup cbTimeouts leaks false site.1 :=
-  repeated_opportunity
-
-/-- info: 'Vegas.Paper.correlatedBits_repeated_turn' depends on axioms:
-[propext, Classical.choice, Quot.sound] -/
-#guard_msgs (whitespace := lax) in
-#print axioms Vegas.Paper.correlatedBits_repeated_turn
-
-end CorrelatedBits
+end LateDrop
 
 section AuctionObstruction
 open Vegas.Examples.CommitRevealAuction

@@ -19,24 +19,7 @@ public import Vegas.Game.AsyncServiceRawNash
 public import Vegas.Game.AsyncServiceSpec
 public import Vegas.Game.BindingWindowTransport
 public import Vegas.Game.ClientImplementation
-public import Vegas.Game.CommonInitialSignal
-public import Vegas.Game.ConditionedAssessmentFidelity
-public import Vegas.Game.ConditionedClientCompiler
-public import Vegas.Game.ConditionedClientSpecification
-public import Vegas.Game.ConditionedLedgerAssessment
-public import Vegas.Game.ConditionedLedgerReach
-public import Vegas.Game.ConditionedLedgerClients
-public import Vegas.Game.ConditionedLedgerConsistency
-public import Vegas.Game.ConditionedLedgerPath
-public import Vegas.Game.ConditionedLedgerRationality
-public import Vegas.Game.ConditionedLedgerService
-public import Vegas.Game.ConditionedSourceBayes
-public import Vegas.Game.ConditionedSourceReach
-public import Vegas.Game.ConditionedSourceRationality
 public import Vegas.Game.InitialDrawExit
-public import Vegas.Game.SharedSignalInitialExit
-public import Vegas.Game.SharedSignalImplementation
-public import Vegas.Game.ObservedComponentEquilibrium
 public import Vegas.Game.CompiledProfileRealizability
 public import Vegas.Game.CompilerCorrectness
 public import Vegas.Game.DecodedCells
@@ -144,7 +127,6 @@ public import Vegas.Game.RevealRunCoupling
 public import GameTheoryExtensions.Math.Probability.Support
 
 public import Vegas.Game.SourceReplayDebt
-public import Vegas.Game.SplicePoint
 public import Vegas.Game.BindingSourceObservation
 public import Vegas.Game.NativeBindingRecord
 public import Vegas.Game.SourceBindingFiber

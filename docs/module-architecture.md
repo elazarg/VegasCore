@@ -346,10 +346,7 @@ sequential preservation and the uniform semantic client compiler use
 this same runtime and preserve the complete source configuration and payoff law.
 
 Start with [sequential preservation](../Vegas/Game/SequentialCompilation.lean),
-[shared signals](../Vegas/Game/SharedSignalImplementation.lean) and
-[component continuations](../Vegas/Game/ObservedComponentEquilibrium.lean),
-[initial-draw outside options](../Vegas/Game/InitialDrawExit.lean) and their
-[shared-signal implementation](../Vegas/Game/SharedSignalInitialExit.lean),
+[initial-draw outside options](../Vegas/Game/InitialDrawExit.lean),
 [monetary preservation](../Vegas/Game/PaymentPreservation.lean) and
 the [one-packet raw extension](../Vegas/Game/OnePacket/Raw/Extension.lean).
 Their imports identify the actual proof adapters. The
@@ -465,7 +462,6 @@ these interfaces with the source specification.
 The [example index](../Vegas/Examples.lean) exposes entry modules for
 [Odds–Evens](../Vegas/Examples/OddsEvens.lean),
 [coordination](../Vegas/Examples/Coordination.lean),
-[correlated initial bits](../Vegas/Examples/CorrelatedInitialBits.lean),
 [late opening](../Vegas/Examples/LateOpeningLedger.lean),
 [auctions](../Vegas/Examples/Auction.lean), and
 [native payments](../Vegas/Examples/ProgramPayments.lean).
@@ -487,8 +483,6 @@ its declarations. These standalone examples each protect a concrete behavior:
 | [ConcurrentRevealOrderDistribution](../Vegas/Examples/ConcurrentRevealOrderDistribution.lean) | The actual raw callbacks at independent reveals yield different terminal store laws under two reveal orders. |
 | [OddsEvensConcurrentNative](../Vegas/Examples/OddsEvens/ConcurrentNative.lean) | Actual concurrent bindings and reveals preserve the compiled fair Nash equilibrium and full configuration/payoff law under a checked periodic builder and full pending observation. |
 | [TwoGuests](../Vegas/Examples/TwoGuests.lean) | A two-guest Monty Hall game whose open-door guard has three clauses with different completing reveals: exact dataflow and relaxed layers, wrong doors caught at once or only at the car's reveal even after a guest withholds, satisfiable guards with four doors but not three, and Nash preservation on the relaxed graph under every timely builder and in source order under a concrete roster. |
-| [CorrelatedInitialBitsInformation](../Vegas/Examples/CorrelatedInitialBits/Information.lean) | Actual private views identify the shared-bit component of an information fiber and support the conditional Bayes-belief transport. |
-| [CorrelatedInitialBitsEquilibrium](../Vegas/Examples/CorrelatedInitialBits/Equilibrium.lean) | Existence of intended sequential equilibrium and preservation of every supplied equilibrium on the periodic ledger with a common private bit. |
 | [LateDrop.Equilibria](../Vegas/Examples/LateDrop/Equilibria.lean) | Offering a late opening that can be dropped removes a sequential equilibrium: always its decisions, and also its law of results when a type prefers to withhold. Nobody observes the dropped message. |
 | [LateLeak.CalibratedPenaltyPreservation](../Vegas/Examples/LateLeak/CalibratedPenaltyPreservation.lean) | The finite late-leak game admits a preserving sequential equilibrium under the calibrated cost bounds, including a forfeit-only construction. |
 | [LateLeak.ObservableOutcomeSeparation](../Vegas/Examples/LateLeak/ObservableOutcomeSeparation.lean) | Profitable deferral creates a positive total-variation gap in the observable result law of the finite late-leak game. |

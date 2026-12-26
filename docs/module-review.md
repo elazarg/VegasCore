@@ -30,6 +30,7 @@ and the [architecture guide](module-architecture.md) for the main proof paths.
 | [Pooled decisions](../GameTheoryExtensions/Analysis/Protocol/PooledDecision.lean) | Test a single lottery across several information sites with different interpretations of each option. The criterion uses the assessment's conditional beliefs and allows zero-reach sites. |
 | [Monetary exit](../Vegas/Game/MonetaryExit.lean) | Determine when a fixed integer transfer realizes a specified exit utility. Two post-default valuations for the same initial draw can rule out every draw-dependent exit. |
 | [Asynchronous intended equilibria](../Vegas/Game/IntendedAsyncNash.lean) | Transfer an approximate Nash equilibrium of the intended game to turn-counted clients, given a bound on every native deviation against the first-turn clients. |
+| [Audited clients as an implementation](../Vegas/Game/ClientImplementation.lean) and [distance from the attained laws](../GameTheoryExtensions/Analysis/Protocol/ImplementationDistance.lean) | State preservation as implementation of a target law, with a separate choice of what else a candidate has to satisfy. An implementation that is faithful to the assessment is the same as a compilation certificate, and a law that no equilibrium attains has a positive distance from those that are attained. |
 | [Compiled binding failure](../Vegas/Compile/BindingFailure.lean) | Trace a failed binding through its resolving publication to the owner's default and positive failure count. This connects graph provenance to settlement. |
 
 ## Physical execution and observation
@@ -53,8 +54,7 @@ and the [architecture guide](module-architecture.md) for the main proof paths.
 | [Protected publication](../Vegas/Examples/LateOpeningLedger/EquilibriumProtection.lean) | Under the strict forfeit inequality, every supported early execution of an equilibrium completes the sender's event at the protected opportunity. |
 | [Off-path audit](../Vegas/Examples/OffPathAudit/Implementation.lean) | The same game and law admit faithful implementation and exclude faithful implementation with entirely rational strategy rows. |
 | [Payment runtime](../Vegas/Examples/ProgramPayments/Runtime.lean) and [native representation](../Vegas/Examples/ProgramPayments/NativeRepresentation.lean) | Compare source and runtime Nash choices as the bonus changes. Two actual executions with equal graph configurations require different handles, so the configuration cannot determine the callback observation or opening. |
-
-| [Late, droppable message](../Vegas/Examples/LateDrop.lean): [game](../Vegas/Examples/LateDrop/Game.lean), [limits](../Vegas/Examples/LateDrop/Limits.lean), [beliefs](../Vegas/Examples/LateDrop/Beliefs.lean), [rationality](../Vegas/Examples/LateDrop/Rationality.lean) and [equilibria](../Vegas/Examples/LateDrop/Equilibria.lean) | Two versions of one game that differ only in a late opening. Offering it removes the decisions of a sequential equilibrium, and its result law when the insider's information is correlated with the sender's. |
+| [Late, droppable message](../Vegas/Examples/LateDrop.lean) | An entry point for the two versions of one game that differ only in a late opening. The paper states what is lost (`Vegas.Paper.lateDrop_result_lost`, `Vegas.Paper.lateDrop_decisions_lost`). |
 
 ### Odds–Evens
 
@@ -122,7 +122,6 @@ can import only the specific module it needs.
 * [Examples](../Vegas/Examples.lean) groups standalone games and the
   [auction](../Vegas/Examples/Auction.lean),
   [coordination](../Vegas/Examples/Coordination.lean),
-  [correlated bits](../Vegas/Examples/CorrelatedInitialBits.lean),
   [late-opening](../Vegas/Examples/LateOpeningLedger.lean),
   [Odds–Evens](../Vegas/Examples/OddsEvens.lean) and
   [program payment](../Vegas/Examples/ProgramPayments.lean) families.

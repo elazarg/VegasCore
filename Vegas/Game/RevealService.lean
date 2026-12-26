@@ -76,26 +76,6 @@ abbrev timeouts (setup : Setup (Player := Player) (L := L)) :
   serviceTimeouts setup setup.informationDependencies
     (rankDuration setup setup.informationDependencies)
 
-/-- In the sequentialized graph a ready event is the only ready event, so each
-player either has it as its turn or is idle. -/
-theorem soleReady_of_ready (setup : Setup (Player := Player) (L := L))
-    (state : EventGraphRuntime.State setup.informationGraph)
-    {event : setup.informationGraph.EventId}
-    (ready : state.config.cut.Ready event) : state.publicView.SoleReady event :=
-  ⟨(state.publicView_eventReady event).mpr ready, fun other otherReady =>
-    setup.informationGraph.sequentialize_ready_unique state.config.cut
-      ((state.publicView_eventReady other).mp otherReady) ready⟩
-
-/-- A ready event is its actor's turn. -/
-theorem ownTurn?_of_ready (setup : Setup (Player := Player) (L := L))
-    (state : EventGraphRuntime.State setup.informationGraph)
-    {event : setup.informationGraph.EventId}
-    (ready : state.config.cut.Ready event) {who : Player}
-    (owned : setup.informationGraph.actor? event = some who) :
-    state.publicView.ownTurn? who = some event :=
-  state.publicView.ownTurn?_of_ownTurn who event
-    ((soleReady_of_ready setup state ready).ownTurn owned)
-
 section Configured
 
 variable (setup : Setup (Player := Player) (L := L))
@@ -160,31 +140,5 @@ theorem eventInputs_injective :
   rw [same, secondValue] at firstValue
   change cellValue (second name kind source) = cellValue (first name kind source) at firstValue
   cases kind <;> exact firstValue.symm
-
-/-- The mass of the initial state of a draw is the mass of the draw. -/
-theorem initialDistribution_initial (draw : State L setup.context) :
-    initialDistribution setup (EventGraphRuntime.State.initial (graph := setup.informationGraph)
-        (setup.eventInputs draw)) =
-      setup.initialDistribution draw := by
-  have injective : Function.Injective fun draw : State L setup.context =>
-      EventGraphRuntime.State.initial (graph := setup.informationGraph) (setup.eventInputs draw) :=
-        by
-    intro first second same
-    apply eventInputs_injective
-    exact congrArg (fun state : EventGraphRuntime.State setup.informationGraph =>
-      state.config.inputs)
-      same
-  exact GameTheory.Math.Probability.pmf_map_apply_of_injective setup.initialDistribution injective
-    draw
-
-/-- A state of the initial law's support is the initial state of its inputs. -/
-theorem eq_initial_of_mem_support {state : EventGraphRuntime.State setup.informationGraph}
-    (member : state ∈ (initialDistribution setup).support) :
-    ∃ draw ∈ setup.initialDistribution.support,
-      state = EventGraphRuntime.State.initial (graph := setup.informationGraph) (setup.eventInputs
-        draw) := by
-  rw [initialDistribution, serviceInitialDistribution, PMF.support_map] at member
-  obtain ⟨draw, drawMember, rfl⟩ := member
-  exact ⟨draw, drawMember, rfl⟩
 
 end Vegas

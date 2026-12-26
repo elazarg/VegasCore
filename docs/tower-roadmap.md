@@ -12,10 +12,10 @@ of the program's game is one of the ledger game. The proof is a composition of
 one theorem per step, and each condition appears at the step that needs it.
 
 The paper has an end-to-end theorem for equilibria in which everyone follows the
-rules (`Vegas.Paper.intended_raw_sequentialEquilibrium_preserved`). Its proof is now
-a composition of two steps of the tower. The paper leaves open equilibria in which
-players withhold on purpose. The same two steps now cover these too
-(`Vegas.offered_raw_sequentialEquilibrium_preserved`), for independent private inputs.
+rules (`Vegas.Paper.intended_raw_sequentialEquilibrium_preserved`). Its proof is
+a composition of two steps of the tower. The same two steps cover equilibria in which
+players withhold on purpose, for independent private inputs
+(`Vegas.Paper.withholding_sequentialEquilibrium_preserved`).
 
 ### The proof of the paper's theorem
 
@@ -31,11 +31,11 @@ tag `paper-2026-12-24` has it.
 
 | Lines of Lean | Direct proof | Delivery |
 | --- | --- | --- |
-| behind the paper's results, whole files | 282,000 | 201,000 |
-| about the one-packet game | 80,000 | 14,500 |
-| general theorem, which mentions no ledger | none | 5,400 |
+| behind the paper's results, whole files | 282,000 | 205,000 |
+| about the one-packet game | 81,000 | 16,000 |
+| general theorem, which mentions no ledger | none | 5,600 |
 
-The statements differ from the tagged ones in three places:
+The statement about rule-following play differs from the tagged one in three places:
 
 * The theorem holds for every law of the initial draw, without a condition on private
   information.
@@ -248,23 +248,21 @@ conditions. A known initial state satisfies both.
 An auction with independent private values is an instance on the raw ledger
 (`Vegas.Examples.BoundedAuctionService.withholding_equilibrium_preserved`).
 
-*Open:* whether the conditions are necessary for programs. With correlated inputs the step fails in
-an abstract game (`Vegas.LateDrop.exists_result_lost`), but there is no example yet that is a
-program. There is no example at all against the second condition.
+*Open:* whether the conditions are necessary for programs. The step fails in an abstract game
+(`Vegas.LateDrop.exists_result_lost`). It violates both conditions: the insider's private
+information is correlated with the sender's, and the listener's payoff after a failure depends on
+the sender's type. So it does not show which of the two is needed, and it is not a program.
 
-### 4. Removal (next)
+### 4. Removal (done)
 
-The direct first stage and the code that only it used are gone. *Done when* the
-paper describes the new proof, and what served only the old one is deleted.
+The paper describes the new proof, and what served only the old one is deleted: the direct first
+stage, the exchange of hidden values between histories, and the theorems about shared signals with
+their example. The latter got around a condition on private information that the paper's theorem no
+longer has. The tag `paper-2026-12-24` has all of it.
 
-One such result is left, because the paper states it:
-`Vegas.Paper.two_player_repair_retains_draw`, with its
-[proof](../Vegas/Game/SplicePoint.lean). No other proof uses it.
-
-The theorems about [shared signals](../Vegas/Game/SharedSignalImplementation.lean)
-and the [example with correlated bits](../Vegas/Examples/CorrelatedInitialBits.lean)
-go in this step too. They served to get around the condition on private information
-that the paper's theorem no longer has.
+The paper also states what item 2 adds (`Vegas.Paper.withholding_sequentialEquilibrium_preserved`)
+and what late messages can cost (`Vegas.Paper.lateDrop_result_lost`,
+`Vegas.Paper.lateDrop_decisions_lost`).
 
 ## Clients
 
