@@ -345,8 +345,9 @@ If a payoff depends on what a failed player knew, then a program can have decisi
 equilibrium of the one-packet game keeps (`Vegas.Examples.DroppedOpening.not_preserved`). So a client
 that is compiled decision by decision needs the second condition of item 3.
 
-*Next for clients:* a language of clients that can be executed, for a restricted class of audits or
-with an approximate statement.
+*Next for clients:* [a language of clients with holes](client-language.md). It says what each action of
+the program becomes at each step, and it names the choices that the compiler cannot compute. This is a
+design, and nothing of it is formalized.
 
 ## Beside the route
 

@@ -16,6 +16,7 @@ The maintained development centers on checked non-concurrent SE preservation.
 * [Absorbing defaults and the compiler tower](source-absorbing-failure.md).
 * [Adding ledger operations one at a time](gradual-compilation.md): which equilibria a late, droppable message can remove.
 * [Road map to the compilation tower](tower-roadmap.md): what each step preserves, what is missing, and in which order.
+* [A language of clients with holes](client-language.md): what each action of a client becomes at each step (design).
 * [Ledger-client correctness and observation scope](ledger-client-correctness.md).
 * [Sequential-client scenarios](sequential-client-scenarios.md).
 * [Compilation and runtime boundary](compilation-design.md).
