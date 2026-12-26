@@ -1745,8 +1745,9 @@ theorem Vegas.Paper.firstTurn_history_laws (turns : Nat) :
 #print axioms Vegas.Paper.firstTurn_history_laws
 
 /-- Every decision of the program has a first turn on the raw ledger, also off the path. At every
-turn for a decision the client's belief decodes to the player's belief. At the first turn what the
-client says has the law of the program's strategy. -/
+turn for a decision the client's belief decodes to the player's belief, and the client draws whether
+to speak now. If so, what it says has the law of the program's strategy. At a first turn it surely
+speaks. -/
 theorem Vegas.Paper.clients_keep_decisions_and_beliefs {who : Player}
     (source : setup.intendedModel.InformationSite who) :
     (∃ site, ClientTurn setup timeouts leaks bounds horizon scheduler source site ∧
@@ -1756,9 +1757,11 @@ theorem Vegas.Paper.clients_keep_decisions_and_beliefs {who : Player}
           rawIntendedHistory? setup timeouts leaks bounds horizon scheduler history.1) =
         (intended.belief who source).map (fun history => some history.1) ∧
       ∀ past view, site.1 = some (past, view) →
-        FirstActivation setup timeouts leaks who site.1 →
+        ∃ now : PMF Bool,
+          (FirstActivation setup timeouts leaks who site.1 → now = PMF.pure true) ∧
           (compiled.clients who past view).map (spoken setup timeouts leaks) =
-            (intended.strategy who source.1).map Subtype.val :=
+            now.bind fun speaks =>
+              if speaks then (intended.strategy who source.1).map Subtype.val else PMF.pure none :=
   compiled.clients_keep_decisions_and_beliefs source
 
 /-- info: 'Vegas.Paper.clients_keep_decisions_and_beliefs' depends on axioms:

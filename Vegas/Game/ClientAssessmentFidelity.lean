@@ -15,11 +15,11 @@ decision of the program is an information set of the ledger at which that decisi
 (`Vegas.ClientTurn`). Every decision of the program has such a turn, also off the equilibrium path.
 
 * At every turn the client believes about the program what the player of the program believes.
-* At the first turn for a decision the client says (`Vegas.spoken`) what the strategy of the program
-  says, with the same probabilities.
+* At every turn the client either keeps silent or says (`Vegas.spoken`) what the strategy of the
+  program says, with the same probabilities. At the first turn for a decision it surely speaks.
 
-So the ledger adds to a client only what the program has no answer for: how a packet looks, what to
-do at a second chance after missing the first, and what to do after somebody has broken the rules.
+So the ledger adds to a client only what the program has no answer for: how a packet looks, when to
+speak after missing the first chance, and what to do after somebody has broken the rules.
 -/
 
 noncomputable section
@@ -163,8 +163,9 @@ private theorem belief_replay {who : Player} (source : setup.intendedModel.Infor
 
 /-- **A client keeps the decisions and beliefs of the program.** Every decision of the program,
 also off the equilibrium path, has a first turn on the ledger. At every turn for a decision the
-client's belief about the program is the player's belief there. At the first turn what the client
-says has the law of the program's strategy. -/
+client's belief about the program is the player's belief there, and the client draws whether to
+speak now. If so, what it says has the law of the program's strategy. At a first turn it surely
+speaks. -/
 theorem clients_keep_decisions_and_beliefs {who : Player}
     (source : setup.intendedModel.InformationSite who) :
     (∃ site, ClientTurn setup timeouts leaks bounds horizon scheduler source site ∧
@@ -174,9 +175,11 @@ theorem clients_keep_decisions_and_beliefs {who : Player}
           rawIntendedHistory? setup timeouts leaks bounds horizon scheduler history.1) =
         (intended.belief who source).map (fun history => some history.1) ∧
       ∀ past view, site.1 = some (past, view) →
-        FirstActivation setup timeouts leaks who site.1 →
+        ∃ now : PMF Bool,
+          (FirstActivation setup timeouts leaks who site.1 → now = PMF.pure true) ∧
           (compiled.clients who past view).map (spoken setup timeouts leaks) =
-            (intended.strategy who source.1).map Subtype.val := by
+            now.bind fun speaks => if speaks then
+              (intended.strategy who source.1).map Subtype.val else PMF.pure none := by
   have shown {site : ((raw).information Initial horizon scheduler).InformationSite who}
       {retained : (N).InformationSite who}
       (same : ((reactiveNormalization timeouts) leaks).site (raw)
@@ -197,20 +200,19 @@ theorem clients_keep_decisions_and_beliefs {who : Player}
     have projected' : source.1 = projectView setup timeouts leaks who retained.1 := by
       rw [shown same, projectView_normal, projected]
     obtain ⟨event, pending⟩ := Option.isSome_iff_exists.mp open_
-    refine ⟨compiled.belief_replay source retained site same projected' forced
-      (event := event) (by rw [shown same, pendingEvent_normal, pending]),
-      fun past view here first => ?_⟩
-    have realization : SourceDecisionRealization setup timeouts leaks bounds horizon scheduler
-        source retained :=
-      ⟨projected', forced, shown same ▸ (firstActivation_normal site.1).mpr first⟩
+    have pending' : pendingEvent setup timeouts leaks who retained.1 = some event := by
+      rw [shown same, pendingEvent_normal, pending]
+    refine ⟨compiled.belief_replay source retained site same projected' forced pending',
+      fun past view here => ?_⟩
+    obtain ⟨now, prompt, law⟩ :=
+      compiled.refinement.fidelity.speech source retained projected' forced pending'
+    refine ⟨now, fun first => prompt (shown same ▸ (firstActivation_normal site.1).mpr first), ?_⟩
     have input : retained.1 = some (((reactiveNormalization timeouts) leaks).logs who past, view) :=
       (shown same).trans (congrArg _ here)
     refine (congrArg (PMF.map _) (compiled.refinement.extension.decodeProfile_eq bounds timeouts
       leaks Initial horizon scheduler who retained input)).trans ?_
-    rw [PMF.map_comp, compiled.refinement.fidelity.strategy source retained realization]
-    refine Eq.trans (congrArg (PMF.map · _) (funext fun choice => ?_))
-      (spoken_honestChoice spec.wellFormed spec.outputValues spec.capacity intended source retained
-        realization)
+    rw [PMF.map_comp]
+    refine Eq.trans (congrArg (PMF.map · _) (funext fun choice => ?_)) law
     cases sent : choice.1 with
     | none => simp [sent, spoken]
     | some response => simp [sent]

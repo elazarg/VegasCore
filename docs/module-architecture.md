@@ -447,7 +447,7 @@ order. Later parts can use earlier ones.
 | --- | --- |
 | [Protocol](../Vegas/Game/OnePacket/Protocol.lean) | The protocol of the game and its information model. |
 | [Replay](../Vegas/Game/OnePacket/Replay.lean) | The program history that the ledger has played, read from its state, and the debts of players who broke the rules. |
-| [Choice](../Vegas/Game/OnePacket/Choice.lean) | As-if-honest play, commitments at a chosen slot, and first and later opportunities. |
+| [Choice](../Vegas/Game/OnePacket/Choice.lean) | As-if-honest play, commitments at a chosen slot, what a packet says, and first and later opportunities. |
 | [History](../Vegas/Game/OnePacket/History.lean) | What a history records: submissions, sent packets, settled calls and what an owner can recall. |
 | [Fidelity](../Vegas/Game/OnePacket/AssessmentFidelity.lean) and [payoffs](../Vegas/Game/OnePacket/ExclusionPayoff.lean) | When an assessment of the ledger realizes one of the program, and the payoff with disqualification. |
 | [Delivery](../Vegas/Game/OnePacket/Delivery.lean) | The one-packet game as a delivery of the intended game: places, records, laws and payoffs. |

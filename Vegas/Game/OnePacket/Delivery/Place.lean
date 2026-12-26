@@ -3,6 +3,7 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import GameTheoryExtensions.Protocol.StateHistory
+public import Vegas.Game.OnePacket.Choice.Content
 public import Vegas.Game.OnePacket.Delivery.Record
 
 @[expose] public section
@@ -173,60 +174,6 @@ theorem moves_of_ahead? (sends : ∀ action ∈ choice, action.sent ≠ none)
       exact chosen
 
 end Program
-
-section Content
-
-variable (setup)
-
-/-- **The content of a call**, if handles are read by `meaning`: at a binding event, the
-commitment of the value that its handle means there; at a resolve event, the disclosure; nothing
-otherwise. -/
-def callContent
-    (meaning : Handle setup.informationGraph → (payload : L.Ty) →
-      PublicationResult (L.Val payload))
-    (call : Payload setup.informationGraph) : Option (OwnAction Player L) :=
-  match call with
-  | .commitment event handle =>
-      match nodeView setup.informationGraph event with
-      | .bind _ payload outputEq _ =>
-          decodeEventAction setup.program event
-            (cast (congrArg EventGraph.EventField.Action outputEq.symm)
-              (some (meaning handle payload)))
-      | _ => none
-  | .opening event _ _ =>
-      match nodeView setup.informationGraph event with
-      | .resolve _ _ _ _ outputEq _ =>
-          decodeEventAction setup.program event
-            (cast (congrArg EventGraph.EventField.Action outputEq.symm) true)
-      | _ => none
-  | .malformed _ => none
-
-variable {setup}
-
-/-- A call never omits an action. -/
-theorem sent_of_callContent
-    {meaning : Handle setup.informationGraph → (payload : L.Ty) →
-      PublicationResult (L.Val payload)}
-    {call : Payload setup.informationGraph} {action : OwnAction Player L}
-    (content : action ∈ callContent setup meaning call) : action.sent ≠ none := by
-  cases call with
-  | malformed => cases content
-  | commitment event handle =>
-      cases view : nodeView setup.informationGraph event with
-      | bind _ _ outputEq _ =>
-          simp only [callContent, view] at content
-          rw [Ne, decodeEventAction_sent _ _ _ content, EventGraph.EventField.omits_cast outputEq]
-          exact nofun
-      | _ => simp only [callContent, view] at content; cases content
-  | opening event =>
-      cases view : nodeView setup.informationGraph event with
-      | resolve _ _ _ _ outputEq _ =>
-          simp only [callContent, view] at content
-          rw [Ne, decodeEventAction_sent _ _ _ content, EventGraph.EventField.omits_cast outputEq]
-          exact nofun
-      | _ => simp only [callContent, view] at content; cases content
-
-end Content
 
 section Native
 

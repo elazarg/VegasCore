@@ -50,13 +50,6 @@ theorem turnKey_outputs (who : Player)
     (turnKey setup timeouts leaks who past view).outputs =
       (application setup timeouts leaks).outputs past := List.filterMap_map
 
-/-- **What a response says** about the program. A commitment says the value that the player submits
-with it, and an opening says to open. Silence says nothing. -/
-def spoken (response : (application setup timeouts leaks).Action) : Option (OwnAction Player L) :=
-  response.transmission.bind fun submission => callContent setup
-    (fun _ payload => submission.call.opening.elim .failure fun raw =>
-      (raw.as? payload).elim .failure .success) submission.call.packet
-
 /-- **The response that carries a choice** of the program at the open event, with the
 candidate that the number means. -/
 def carrying (who : Player) (past : List (application setup timeouts leaks).PlayerEntry)

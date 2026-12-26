@@ -113,7 +113,8 @@ activation. In a well-formed setup, the projected intended view entails no
 public default and no own source debt; callers supply neither as a premise.
 At every such site the native choice law equals the canonical realization
 `honestChoice` of the supplied intended strategy. This is pointwise agreement,
-including at sites of zero equilibrium probability.
+including at sites of zero equilibrium probability. At a later activation the
+player may keep silent again. If it speaks, it follows the same law.
 
 At forced sites with a pending event of the player whose projection is an
 intended decision, the actual partial replay law of the native posterior equals
@@ -143,9 +144,10 @@ raw starting history equals its embedded one-packet history. This full history
 correspondence is stronger than equality of the decoded source view.
 [Physical fidelity](../Vegas/Game/ClientAssessmentFidelity.lean) states this for
 the clients themselves (`Vegas.ClientCompilation.clients_keep_decisions_and_beliefs`).
-Every decision of the program has a first turn on the raw ledger. There, what the
-client says (`Vegas.spoken`) has the law of the program's strategy. At every turn
-for the decision its belief is the program's belief. The same file carries the
+Every decision of the program has a first turn on the raw ledger. At every turn for
+the decision the client's belief is the program's belief, and the client draws
+whether to speak now. If so, what it says (`Vegas.spoken`) has the law of the
+program's strategy. At a first turn it surely speaks. The same file carries the
 clean-boundary joint settled-payoff law through the client decoder, with no
 defaults, failed reveals or audit charges on supported continuations. No pending-delivery restriction is needed for ordinary clients.
 

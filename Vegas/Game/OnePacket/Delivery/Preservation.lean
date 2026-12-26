@@ -176,8 +176,8 @@ theorem intended_onePacket_sequentialEquilibrium_preserved [Finite setup.intende
           utility (setup.parameterOutcome parameter terminal) who) read)).symm)
     (by rw [pays]; exact equilibrium)
   obtain ⟨_, regular, -⟩ := equilibrium.2
-  refine ⟨native, delivery_fidelity completes laws follows fun who site => (regular 0).1 who site,
-    optimal, fun final member control current => ?_, same⟩
+  refine ⟨native, delivery_fidelity completes covers capacity laws follows
+      fun who site => (regular 0).1 who site, optimal, fun final member control current => ?_, same⟩
   have : Finite ((Menu).protocol Initial horizon scheduler).History :=
     (Menu).finite_history Initial horizon scheduler
   have bounded := (Menu).bounded Initial horizon scheduler

@@ -4,6 +4,7 @@ module
 
 public import Interaction.ReactiveResponseEvaluation
 public import Vegas.Game.IntendedAuthenticOpening
+public import Vegas.Game.OnePacket.Choice.Content
 public import Vegas.Game.OnePacket.Choice.PendingEvent
 public import Vegas.Game.OnePacket.Replay.Points
 
@@ -13,8 +14,9 @@ public import Vegas.Game.OnePacket.Replay.Points
 
 `Vegas.OnePacketAssessmentFidelity` says that an assessment of the one-packet game realizes an
 intended one. At the first activation of a decision of the program the player follows its
-intended law. Its belief about the program is the intended belief, as long as its event is
-pending. From a clean service boundary, the results have the intended law. All three hold off the
+intended law. If it kept silent then, it may keep silent again, but whenever it speaks it follows
+the same law. Its belief about the program is the intended belief, as long as its event is
+pending. From a clean service boundary, the results have the intended law. All this holds off the
 equilibrium path as well.
 -/
 
@@ -51,8 +53,9 @@ structure SourceDecisionRealization {who : Player}
   first : FirstActivation setup timeouts leaks who native.1
 
 open Classical in
-/-- Pointwise intended decision laws, actual replay posteriors and clean-boundary
-continuations of one native assessment. The statements include off-path sites. -/
+/-- Pointwise intended decision laws, when a player speaks and what it says, actual replay
+posteriors and clean-boundary continuations of one native assessment. The statements include
+off-path sites. -/
 structure OnePacketAssessmentFidelity
     (intended : setup.intendedModel.BehavioralAssessment)
     (native : (N).BehavioralAssessment) : Prop where
@@ -61,6 +64,19 @@ structure OnePacketAssessmentFidelity
     SourceDecisionRealization setup timeouts leaks bounds horizon scheduler source site →
       native.strategy who site.1 =
         honestChoice setup timeouts leaks bounds Initial horizon scheduler intended who site.1
+  /-- At every turn the player draws whether to speak now. If so, it says what the intended strategy
+  says. At a first turn it surely speaks. -/
+  speech : ∀ {who} (source : setup.intendedModel.InformationSite who)
+    (site : (N).InformationSite who),
+    source.1 = projectView setup timeouts leaks who site.1 →
+    forcedAgent (timeouts := timeouts) (menu) Initial horizon scheduler who site.1 →
+    ∀ {event}, pendingEvent setup timeouts leaks who site.1 = some event →
+      ∃ now : PMF Bool,
+        (FirstActivation setup timeouts leaks who site.1 → now = PMF.pure true) ∧
+        (native.strategy who site.1).map
+            (fun choice => choice.1.bind (spoken setup timeouts leaks)) =
+          now.bind fun speaks =>
+            if speaks then (intended.strategy who source.1).map Subtype.val else PMF.pure none
   belief : ∀ {who} (source : setup.intendedModel.InformationSite who)
     (site : (N).InformationSite who),
     source.1 = projectView setup timeouts leaks who site.1 →

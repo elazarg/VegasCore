@@ -8,7 +8,7 @@ public import GameTheoryExtensions.Math.Probability.FiniteObservation
 
 @[expose] public section
 
-/-! # Finite equations for prescribed source decisions, replay and clean continuations -/
+/-! # Finite equations for prescribed source decisions, speech, replay and clean continuations -/
 
 noncomputable section
 
@@ -56,12 +56,13 @@ instance [Finite (E).History] : Finite (Boundary) := by
 variable {setup timeouts leaks bounds horizon scheduler}
 
 open Classical in
-/-- For fixed source data the three probability requirements on the selected
+/-- For fixed source data the four probability requirements on the selected
 native assessment are equations on finite real coordinates. Coverage and
 replay concern only the legal trees and can be supplied once for all candidates. -/
 theorem onePacketAssessmentFidelity_iff_atoms
     [Fintype (E).History]
     [∀ i (s : (N).InformationSite i), Fintype ((N).InformationHistory i s.1)]
+    [∀ i (s : (N).InformationSite i), Fintype ((N).Choice i s.1)]
     (intended : setup.intendedModel.BehavioralAssessment) (native : (N).BehavioralAssessment)
     (covered : ∀ {who} (source : setup.intendedModel.InformationSite who),
       ∃ site, SourceDecisionRealization setup timeouts leaks bounds horizon scheduler source site)
@@ -85,6 +86,17 @@ theorem onePacketAssessmentFidelity_iff_atoms
         source.1 = projectView setup timeouts leaks i site.1 →
         forcedAgent (timeouts := timeouts) (menu) Initial horizon scheduler i site.1 →
         (pendingEvent setup timeouts leaks i site.1).isSome = true →
+        let read := fun choice : (N).Choice i site.1 =>
+          choice.1.bind (spoken setup timeouts leaks)
+        ∃ now : PMF Bool,
+          (FirstActivation setup timeouts leaks i site.1 → now = PMF.pure true) ∧
+          ∀ c, fiberWeight read (fun c => weight ⟨i, site, c⟩) (read c) =
+            ((now.bind fun speaks => if speaks then
+              (intended.strategy i source.1).map Subtype.val else PMF.pure none) (read c)).toReal) ∧
+      (∀ {i} (source : setup.intendedModel.InformationSite i) (site : (N).InformationSite i),
+        source.1 = projectView setup timeouts leaks i site.1 →
+        forcedAgent (timeouts := timeouts) (menu) Initial horizon scheduler i site.1 →
+        (pendingEvent setup timeouts leaks i site.1).isSome = true →
         let read := fun h : (N).InformationHistory i site.1 =>
           intendedHistory? setup timeouts leaks h.1.state
         ∀ h, fiberWeight read (fun k => (N).beliefWeights native ⟨i, site, k⟩) (read h) =
@@ -99,10 +111,14 @@ theorem onePacketAssessmentFidelity_iff_atoms
   subst run
   constructor
   · intro fidelity
-    refine ⟨?_, ?_, ?_⟩
+    refine ⟨?_, ?_, ?_, ?_⟩
     · intro i source site selected c
       exact congrArg (fun law : PMF ((N).Choice i site.1) => (law c).toReal)
         (fidelity.strategy source site selected)
+    · intro i source site projected forced active
+      obtain ⟨event, pending⟩ := Option.isSome_iff_exists.mp active
+      obtain ⟨now, first, law⟩ := fidelity.speech source site projected forced pending
+      exact ⟨now, first, (map_eq_iff_fiberWeight ..).mp law⟩
     · intro i source site projected forced active
       obtain ⟨event, pending⟩ := Option.isSome_iff_exists.mp active
       exact (map_eq_iff_fiberWeight ..).mp (fidelity.belief source site projected forced pending)
@@ -113,14 +129,18 @@ theorem onePacketAssessmentFidelity_iff_atoms
         (fidelity.continuation b.rank b.start b.anchor b.state b.reached b.point
           b.decoded b.intended)
         h
-  · rintro ⟨policy, posterior, continuation⟩
-    refine ⟨?_, ?_, ?_, covered, replayed⟩
+  · rintro ⟨policy, speech, posterior, continuation⟩
+    refine ⟨?_, ?_, ?_, ?_, covered, replayed⟩
     · intro i source site selected
       ext c
       exact (ENNReal.toReal_eq_toReal_iff' ((native.strategy i site.1).apply_ne_top c)
         ((honestChoice setup timeouts leaks bounds Initial horizon scheduler intended i site.1
           ).apply_ne_top c)).mp
         (policy source site selected c)
+    · intro i source site projected forced event pending
+      obtain ⟨now, first, law⟩ := speech source site projected forced
+        (Option.isSome_iff_exists.mpr ⟨event, pending⟩)
+      exact ⟨now, first, (map_eq_iff_fiberWeight ..).mpr law⟩
     · intro i source site projected forced event pending
       apply (map_eq_iff_fiberWeight ..).mpr
       exact posterior source site projected forced (Option.isSome_iff_exists.mpr ⟨event, pending⟩)

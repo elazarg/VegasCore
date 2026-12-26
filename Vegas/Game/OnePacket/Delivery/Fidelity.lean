@@ -14,8 +14,7 @@ public import Vegas.Game.OnePacket.Delivery.Laws
 
 An assessment of the one-packet game that follows an assessment of the program is faithful
 to it (`Vegas.delivery_fidelity`). At a first opportunity it sends the packet that carries
-the choice of the program, so what it says has the program's law (`Vegas.spoken_honestChoice`). Its
-beliefs at the turns are those of the program, and from a
+the choice of the program. Its beliefs at the turns are those of the program, and from a
 history at which nothing is under way it has the program's results. Every decision of the
 program comes up, with every history that the program allows there.
 
@@ -135,6 +134,34 @@ theorem honestResponse_eq (assessment : setup.intendedModel.BehavioralAssessment
   | sample payload law outputEq codeEq =>
       cases (nodeView_sample_actor outputEq codeEq).symm.trans turn.owned
 
+/-- At a first activation the player had no turn before. -/
+theorem not_again (first : FirstActivation setup timeouts leaks who (some (Past, View))) :
+    ¬ (turnKey setup timeouts leaks who Past View).Again := by
+  obtain ⟨_, _, _, same, pending, never⟩ := first
+  cases same
+  rw [turn.pendingEvent_eq] at pending
+  cases pending
+  exact fun again =>
+    let ⟨entry, member, activated⟩ := turn.again_iff.mp again
+    never entry member activated
+
+/-- **Whatever way a player picks, it says the choice that it sends.** -/
+theorem spoken_play (covers : bounds.CoversOutputValues)
+    (capacity : ∀ who, bindingEventCount setup.informationGraph who < bounds.candidateCount)
+    (way : TurnAct bounds.candidateCount)
+    (choice : setup.intendedModel.Choice who
+      (projectView setup timeouts leaks who (some (Past, View)))) :
+    ((D).play who (some (Past, View)) way choice).1.bind (spoken setup timeouts leaks) =
+      choice.1 := by
+  obtain ⟨member, submission, sent, _, _, content, _⟩ := turn.carries covers
+    (show choice.1 ∈ (setup.offeredModel false).menu who (setup.protocolObserve who x.state) from
+      turn.view_eq ▸ choice.2)
+    (turn.sends_of_ne (bounds := bounds) fun same =>
+      nomatch (O.omission_eq_none rfl who _).symm.trans same)
+    (turn.slot_lt capacity (way.number_within _))
+  rw [AtTurn.play_eq (O := O) way choice member]
+  exact (congrArg (spoken setup timeouts leaks) sent).trans content
+
 /-- An honest player always sends. -/
 theorem honestChoice_eq (assessment : setup.intendedModel.BehavioralAssessment) :
     honestChoice setup timeouts leaks bounds (initialDistribution setup) horizon scheduler
@@ -249,38 +276,12 @@ theorem exists_stands_of_boundary {rank : Nat}
       (p := fun turn : TurnRecord setup timeouts leaks =>
         decide (turn.1.1.ownTurn? player = some event)) found))
 
-/-- **At a first opportunity an honest player says what its strategy says.** -/
-theorem spoken_honestChoice (wellFormed : setup.WellFormed) (covers : bounds.CoversOutputValues)
-    (capacity : ∀ who, bindingEventCount setup.informationGraph who < bounds.candidateCount)
-    (assessment : setup.intendedModel.BehavioralAssessment)
-    (source : setup.intendedModel.InformationSite who) (site : (N).InformationSite who)
-    (realization : SourceDecisionRealization setup timeouts leaks bounds horizon scheduler source
-      site) :
-    (honestChoice setup timeouts leaks bounds (initialDistribution setup) horizon scheduler
-        assessment who site.1).map (fun choice => choice.1.bind (spoken setup timeouts leaks)) =
-      (assessment.strategy who source.1).map Subtype.val := by
-  obtain ⟨_, _, _, _, pending, _⟩ := realization.first
-  obtain ⟨h, x, d, acting, info⟩ := own_of_projected (.whole wellFormed) source site
-    realization.projected realization.forced pending
-  obtain ⟨control, point, event, turn, rfl⟩ := atTurn_of_turn acting.1 acting.2
-  rw [realization.projected, ← info, turn.info turn.acting, turn.honestChoice_eq assessment,
-    PMF.map_comp]
-  refine congrArg (PMF.map · _) (funext fun choice => ?_)
-  obtain ⟨member, submission, sent, _, _, content, _⟩ := turn.carries covers
-    (show choice.1 ∈ (setup.offeredModel false).menu who (setup.protocolObserve who x.state) from
-      turn.view_eq ▸ choice.2)
-    (turn.sends_of_ne (bounds := bounds) fun same =>
-      nomatch ((ProgramOutline.whole wellFormed).omission_eq_none rfl who _).symm.trans same)
-    (turn.slot_lt capacity (TurnAct.send.number_within _))
-  have played := AtTurn.play_eq (O := .whole wellFormed) (horizon := horizon)
-    (scheduler := scheduler) .send choice member
-  exact (congrArg (Option.bind · _) played).trans
-    ((congrArg (spoken setup timeouts leaks) sent).trans content)
-
 /-- **An assessment that follows the program is faithful to it.** -/
 theorem delivery_fidelity [Finite setup.intendedProtocol.History]
     [(application setup timeouts leaks).FiniteNature (initialDistribution setup) scheduler]
     (completes : CompletesPlay timeouts leaks (initialDistribution setup) horizon scheduler)
+    (covers : bounds.CoversOutputValues)
+    (capacity : ∀ who, bindingEventCount setup.informationGraph who < bounds.candidateCount)
     (laws : (D).Laws) {intended : setup.intendedModel.BehavioralAssessment}
     {native : (N).BehavioralAssessment} {lottery : (D).Key → PMF (Option (D).Way)}
     {hidden : (D).Key → PMF (D).Record} (follows : (D).Follows laws intended native lottery hidden)
@@ -290,20 +291,13 @@ theorem delivery_fidelity [Finite setup.intendedProtocol.History]
     OnePacketAssessmentFidelity setup timeouts leaks bounds horizon scheduler intended native where
   strategy := by
     intro who source site realization
-    obtain ⟨past, view, event, same, pending, never⟩ := realization.first
+    obtain ⟨_, _, _, _, pending, _⟩ := realization.first
     obtain ⟨h, x, d, acting, info⟩ := own_of_projected O source site
       realization.projected realization.forced pending
-    obtain ⟨control, point, event', turn, rfl⟩ := atTurn_of_turn acting.1 acting.2
+    obtain ⟨control, point, event, turn, rfl⟩ := atTurn_of_turn acting.1 acting.2
     have here : site.1 = some (control.execution.logs who,
         control.execution.observe (application setup timeouts leaks) who) :=
       info.symm.trans (turn.info turn.acting)
-    have first : ¬ (turnKey setup timeouts leaks who (control.execution.logs who)
-        (control.execution.observe (application setup timeouts leaks) who)).Again :=
-      fun again => by
-        obtain ⟨entry, member, activated⟩ := turn.again_iff.mp again
-        obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj (same.symm.trans here))
-        rw [here, turn.pendingEvent_eq] at pending
-        exact never entry member (Option.some.inj pending ▸ activated)
     suffices claim : ∀ info, info = some (control.execution.logs who,
         control.execution.observe (application setup timeouts leaks) who) → (D).Own who info →
         native.strategy who info = honestChoice setup timeouts leaks bounds
@@ -312,8 +306,38 @@ theorem delivery_fidelity [Finite setup.intendedProtocol.History]
     rintro _ rfl own
     rw [follows.plays who _ (laws.asked own), Delivery.carry_of_sure own (omits_eq_zero _ O)
       ((congrArg lottery turn.key_eq).trans
-        (follows.prompt _ .send (turn.prompt_of_first first)))]
+        (follows.prompt _ .send
+        (turn.prompt_of_first (turn.not_again (here ▸ realization.first)))))]
     exact (turn.honestChoice_eq intended).symm
+  speech := by
+    intro who source site projected forced event pending
+    obtain ⟨h, x, d, acting, info⟩ := own_of_projected O source site projected forced pending
+    obtain ⟨control, point, event, turn, rfl⟩ := atTurn_of_turn acting.1 acting.2
+    have here : site.1 = some (control.execution.logs who,
+        control.execution.observe (application setup timeouts leaks) who) :=
+      info.symm.trans (turn.info turn.acting)
+    obtain ⟨info', occurs⟩ := site
+    obtain ⟨view, isView⟩ := source
+    dsimp only at here projected
+    subst here projected
+    have own : (D).Own who _ := ⟨h, x, _, acting, info⟩
+    refine ⟨(lottery ((D).key who (some (control.execution.logs who, control.execution.observe
+      (application setup timeouts leaks) who)))).map Option.isSome, fun first => ?_, ?_⟩
+    · rw [(congrArg lottery turn.key_eq).trans
+        (follows.prompt _ .send (turn.prompt_of_first (turn.not_again first))), PMF.pure_map]
+      rfl
+    · rw [follows.plays who _ (laws.asked own), Delivery.carry_of_own own, Delivery.decide,
+        Delivery.decision_of_never (omission := (D).omission who _) (omits_eq_zero _ O),
+        PMF.map_comp, PMF.map_bind, PMF.bind_map]
+      refine congrArg _ (funext fun way => ?_)
+      cases way with
+      | none =>
+          refine (PMF.pure_map _ _).trans (congrArg PMF.pure ?_)
+          exact congrArg (Option.bind · (spoken setup timeouts leaks)) (AtTurn.silence_eq (O := O))
+      | some way =>
+          change PMF.map _ (PMF.map _ _) = PMF.map _ _
+          refine (PMF.map_comp _ _ _).trans (congrArg (PMF.map · _) (funext fun choice => ?_))
+          exact turn.spoken_play covers capacity way choice
   belief := by
     intro who source site projected forced event pending
     have own := own_of_projected O source site projected forced pending
