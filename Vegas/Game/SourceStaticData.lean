@@ -7,12 +7,10 @@ public import Vegas.Source.AuthenticOpening
 
 @[expose] public section
 
-/-! # Own source debt over native information fibers
+/-! # Decoded points carry the static data of the program
 
-The prefix decoder retains static guard and publication data and the full
-public default history. The native projected view therefore determines the
-owner's source debt wherever the current source point decodes. Response menus
-and their initial laws do not change that observation argument.
+A point of the program that is decoded from the contract's state carries the guards and the
+publication status that the program has at that point (`Vegas.decodedPoint_staticAt`).
 -/
 
 noncomputable section
@@ -63,7 +61,6 @@ theorem decodeSourcePrefix?_staticAt {Field : Type} [DecidableEq Field]
       exact decodeSourcePrefix?_staticAt count next _ _ _ _ store history defaults rest read
 
 variable {setup : Setup (Player := Player) (L := L)}
-  {timeouts : EventTimeouts setup.informationGraph}
 
 /-- A decoded point is the source prefix decoding at the configuration's
 completed prefix. -/
@@ -83,34 +80,5 @@ theorem decodedPoint_staticAt {config : setup.informationGraph.Config}
     ProtocolState.StaticAt setup.program [] (Revelations.initial setup.context) point := by
   obtain ⟨rank, _, read⟩ := decodedPoint_isPrefix decoded
   exact decodeSourcePrefix?_staticAt rank setup.program _ _ _ _ _ _ _ point read
-
-variable {leaks : MessageNetwork.ObservationRule Player (WitnessedPacket setup.informationGraph)}
-
-variable {menu : (application setup timeouts leaks).ResponseMenu}
-  {initial : PMF (application setup timeouts leaks).State} {horizon : Nat}
-  {scheduler : (application setup timeouts leaks).Scheduler}
-
-/-- A concrete native decision input identifies its current control and displayed view. -/
-theorem control_of_infoOf {who : Player}
-    {past : List (application setup timeouts leaks).PlayerEntry}
-    {view : (application setup timeouts leaks).PlayerView}
-    (native : (menu.protocol initial horizon scheduler).History)
-    (seen : (menu.information initial horizon scheduler).infoOf who
-      native.trace =
-      some (past, view)) :
-    ∃ control : (application setup timeouts leaks).Control, native.state = some control ∧
-      control.execution.observe (application setup timeouts leaks) who = view := by
-  obtain ⟨state, trace⟩ := native
-  have observed : (menu.information initial horizon scheduler).infoOf who trace =
-      (application setup timeouts leaks).observe who state :=
-    menu.info initial horizon scheduler who trace
-  rw [observed] at seen
-  cases state with
-  | none => cases seen
-  | some control =>
-      by_cases active : control.actor = some who
-      · simp only [ReactiveApplication.observe, active, ↓reduceIte] at seen
-        exact ⟨control, rfl, (Prod.mk.inj (Option.some.inj seen)).2⟩
-      · simp [ReactiveApplication.observe, active] at seen
 
 end Vegas

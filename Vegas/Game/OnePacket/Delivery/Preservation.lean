@@ -13,8 +13,8 @@ public import Vegas.Game.OnePacket.Delivery.Payoffs
 The one-packet game delivers a program (`Vegas.delivery_laws`) for its stakes
 (`Vegas.delivery_stakes`), and delivery preserves sequential equilibria
 (`GameTheory.Protocol.InformationModel.Delivery.Laws.exists_sequentialEquilibrium`). So every
-sequential equilibrium of a program is played by one of the one-packet game, with the same results
-and payoffs. This holds for both kinds of program.
+sequential equilibrium of a program is played by one of the one-packet game, with the same
+decisions, beliefs, results and payoffs. This holds for both kinds of program.
 
 * If players may omit actions, then a player that omits one leaves with its exit payoff
   (`Vegas.offered_onePacket_sequentialEquilibrium_preserved`). An equilibrium in which players
@@ -22,8 +22,8 @@ and payoffs. This holds for both kinds of program.
   failed irrelevant for the payoffs of the others.
 * If players may not omit actions, then the initial state may be drawn from any distribution, but
   the program has to pay at least the exit payoff
-  (`Vegas.intended_onePacket_sequentialEquilibrium_preserved`). The decisions and beliefs are those
-  of the program.
+  (`Vegas.intended_onePacket_sequentialEquilibrium_preserved`). Then nobody defaults, and the
+  packets and later results are kept too.
 -/
 
 noncomputable section
@@ -94,8 +94,8 @@ theorem delivery_sequentialEquilibrium [Finite (setup.offeredProtocol omits).His
       (funext fun who => delivery_pays parameter utility excludedPayoff completes placed over)
 
 /-- **Sequential equilibria of a program in which players may omit actions are played with one
-packet per event.** A player that omits an action leaves with its exit payoff, in the program and on
-the ledger. -/
+packet per event**, with the decisions and beliefs of the program. A player that omits an action
+leaves with its exit payoff, in the program and on the ledger. -/
 theorem offered_onePacket_sequentialEquilibrium_preserved
     [Finite (setup.offeredProtocol true).History] (independent : setup.IndependentInputs)
     (irrelevant : setup.FailedInputsIrrelevant parameter utility)
@@ -112,6 +112,8 @@ theorem offered_onePacket_sequentialEquilibrium_preserved
       (setup.offered_bounded true).wellFoundedHistories
       (programPayoff parameter utility excludedPayoff)) :
     ∃ native : (N).BehavioralAssessment,
+      AssessmentFidelity (.exits independent finite wellFormed) timeouts leaks bounds horizon
+        scheduler (Menu) assessment native ∧
       native.IsSequentialEquilibriumFor
         ((Menu).decisionInformationAntichain Initial horizon scheduler)
         (fun who site => native.truncatedContinuationContext site
@@ -123,10 +125,13 @@ theorem offered_onePacket_sequentialEquilibrium_preserved
         ((setup.offeredModel true).runBehavioral assessment.strategy
           (instructionCount setup.program + 1)).map
             (programReadoutExclusion setup parameter utility excludedPayoff) := by
-  obtain ⟨native, _, _, _, optimal, same⟩ := delivery_sequentialEquilibrium parameter utility
-    excludedPayoff (delivery_laws (O := .exits independent finite wellFormed) covers capacity
-      opportunity inclusion completes timely) completes (fun _ => irrelevant) nofun equilibrium
-  exact ⟨native, optimal, same⟩
+  have laws := delivery_laws (O := .exits independent finite wellFormed) covers capacity opportunity
+    inclusion completes timely
+  obtain ⟨native, _, _, follows, optimal, same⟩ := delivery_sequentialEquilibrium parameter utility
+    excludedPayoff laws completes (fun _ => irrelevant) nofun equilibrium
+  obtain ⟨_, regular, -⟩ := equilibrium.2
+  exact ⟨native, delivery_fidelity covers capacity laws follows fun who site =>
+    (regular 0).1 who site, optimal, same⟩
 
 /-- **Sequential equilibria of a program are played with one packet per event.** -/
 theorem intended_onePacket_sequentialEquilibrium_preserved [Finite setup.intendedProtocol.History]
@@ -176,7 +181,7 @@ theorem intended_onePacket_sequentialEquilibrium_preserved [Finite setup.intende
           utility (setup.parameterOutcome parameter terminal) who) read)).symm)
     (by rw [pays]; exact equilibrium)
   obtain ⟨_, regular, -⟩ := equilibrium.2
-  refine ⟨native, delivery_fidelity completes covers capacity laws follows
+  refine ⟨native, delivery_whole_fidelity completes covers capacity wellFormed laws follows
       fun who site => (regular 0).1 who site, optimal, fun final member control current => ?_, same⟩
   have : Finite ((Menu).protocol Initial horizon scheduler).History :=
     (Menu).finite_history Initial horizon scheduler

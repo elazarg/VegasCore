@@ -4,5 +4,5 @@ module
 
 public import Vegas.Game.OnePacket.Replay.Debts
 public import Vegas.Game.OnePacket.Replay.Exists
-public import Vegas.Game.OnePacket.Replay.Forced
 public import Vegas.Game.OnePacket.Replay.Points
+public import Vegas.Game.OnePacket.Replay.View

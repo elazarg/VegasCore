@@ -311,6 +311,13 @@ variable {program : (i : ι) → M.BehavioralPolicy i} {lottery : D.Key → PMF 
 
 omit [E.FiniteMovers] [T.FiniteMovers] [Finite E.History] [Finite T.History]
 
+omit prompt in
+/-- At its first chance a player surely decides. -/
+theorem ready_of_first {key : D.Key} (start : D.before key = []) {omitted : ℝ≥0∞} :
+    ready (rest lottery (D.before key)) omitted = 1 := by
+  rw [start, show rest lottery ([] : List D.Key) = 1 from rfl, ready, unsent_one]
+  simp
+
 open Classical in
 include prompt in
 /-- At its first chance a player sends its choice, or omits it. -/
@@ -318,14 +325,26 @@ theorem decide_of_first {key : D.Key} {way : D.Way} (first : D.prompt key = some
     (start : D.before key = []) (i : ι) (info : M.InfoState i) :
     D.decide program lottery key i info = (program i info).map fun choice =>
       if D.omission i info = some choice then none else some (way, choice) := by
-  have sure : ready (rest lottery (D.before key)) (omits (D.omission i info) (program i info)) =
-      1 := by
-    rw [start, show rest lottery ([] : List D.Key) = 1 from rfl, ready, unsent_one]
-    simp
-  simp only [decide, decision, sure, mix_one, prompt key way first, PMF.pure_bind,
+  simp only [decide, decision, ready_of_first start, mix_one, prompt key way first, PMF.pure_bind,
     Option.elim_some]
   refine congrArg (fun read => PMF.map read (program i info)) (funext fun choice => ?_)
   split_ifs <;> rfl
+
+include prompt in
+/-- **At every chance a player draws whether to speak now, and then says what the program says**, if
+an omission reads like silence. At its first chance it surely speaks. -/
+theorem exists_decide_map (key : D.Key) (i : ι) (info : M.InfoState i) {β : Type*} {nothing : β}
+    {read : Option (D.Way × M.Choice i info) → β} {said : M.Choice i info → β}
+    (silent : read none = nothing) (omitted : ∀ choice, D.omission i info = some choice →
+      said choice = nothing)
+    (speaks : ∀ way choice, D.omission i info ≠ some choice →
+      read (some (way, choice)) = said choice) :
+    ∃ now : PMF Bool,
+      (∀ way, D.prompt key = some way → D.before key = [] → now = PMF.pure true) ∧
+      (D.decide program lottery key i info).map read =
+        now.bind fun now => if now then (program i info).map said else PMF.pure nothing := by
+  refine ⟨_, fun way first start => ?_, decision_map silent omitted speaks⟩
+  simp only [ready_of_first start, mix_one, prompt key way first, PMF.pure_map, Option.isSome_some]
 
 /-- A player that does not omit its choice sends it by its lottery. -/
 theorem decide_of_never {key : D.Key} {i : ι} {info : M.InfoState i}

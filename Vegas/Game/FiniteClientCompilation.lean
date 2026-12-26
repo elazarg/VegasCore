@@ -131,7 +131,6 @@ def ClientCompilation.ofFiniteReadout [Fintype (RP).History]
   let refn : ClientAssessmentRefinement setup timeouts leaks bounds horizon scheduler
       source target :=
     ⟨native, fidelity, extension,
-      bounds.exists_raw_site_of_onePacket_site timeouts leaks Initial horizon scheduler,
       MessageBounds.ExtendsOnePacketAssessment.runFrom_history_map bounds timeouts leaks Initial
         horizon scheduler extension⟩
   let law := (raw).run Initial horizon scheduler target.strategy

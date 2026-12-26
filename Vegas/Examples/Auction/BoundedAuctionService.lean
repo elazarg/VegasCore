@@ -123,8 +123,8 @@ def specification : ClientSpec game timeouts leaks bounds horizon scheduler
     (PeriodicService.timely (graph := graph))
 
 /-- **Withholding is kept with private values.** Every sequential equilibrium of the auction in
-which bidders may omit actions is played on the audited ledger, with the same results and payoffs.
--/
+which bidders may omit actions is played on the audited ledger, with the same decisions, beliefs,
+results and payoffs. -/
 theorem withholding_equilibrium_preserved
     {assessment : (game.offeredModel true).BehavioralAssessment}
     (equilibrium : assessment.IsSequentialEquilibrium
@@ -133,6 +133,8 @@ theorem withholding_equilibrium_preserved
       (programPayoff values utility (fun _ => -6))) :
     let raw := bounds.rawMenu timeouts leaks
     ∃ target : (raw.information initialDistribution horizon scheduler).BehavioralAssessment,
+      AssessmentFidelity (.exits independentInputs specification.finiteBindingTypes
+        specification.wellFormed) timeouts leaks bounds horizon scheduler raw assessment target ∧
       target.IsSequentialEquilibrium
         (raw.decisionInformationAntichain initialDistribution horizon scheduler)
         (raw.bounded initialDistribution horizon scheduler).wellFoundedHistories
@@ -142,9 +144,9 @@ theorem withholding_equilibrium_preserved
         ((game.offeredModel true).runBehavioral assessment.strategy
           (instructionCount program + 1)).map
           (programReadoutExclusion game values utility (fun _ => -6)) := by
-  obtain ⟨target, rational, _, law⟩ := Vegas.offered_raw_sequentialEquilibrium_preserved
+  obtain ⟨target, fidelity, rational, _, law⟩ := Vegas.offered_raw_sequentialEquilibrium_preserved
     specification.toLedgerSpec independentInputs (failedInputsIrrelevant uniformPrior) equilibrium
-  exact ⟨target, rational, law⟩
+  exact ⟨target, fidelity, rational, law⟩
 
 /-- Shifting the auction's utility origin by 100 preserves its deposit of 48.
 A funding interval forced to contain both zero and the shifted exit utility

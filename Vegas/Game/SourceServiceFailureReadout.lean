@@ -6,7 +6,7 @@ public import Vegas.Game.OnePacket.ExclusionPayoff
 public import Vegas.Compile.EventGraphReadoutComplete
 public import Vegas.Game.RevealServicePayoffs
 public import Vegas.Game.SourceServiceDecodedDebt
-public import Vegas.Game.OnePacket.Replay.Forced
+public import Vegas.Game.OnePacket.Replay.View
 
 @[expose] public section
 

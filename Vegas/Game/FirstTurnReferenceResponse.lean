@@ -6,7 +6,7 @@ public import Vegas.Game.FixedExitNash
 public import Vegas.Game.OnePacket.AssessmentFidelity
 public import Vegas.Game.OnePacket.History.OwnSubmissions
 public import Vegas.Game.OnePacket.Raw.InputValues
-public import Vegas.Game.OnePacket.Replay.Exists
+public import Vegas.Game.OnePacket.Delivery.Fidelity
 public import Vegas.Pending.TurnClientActionDistribution
 
 @[expose] public section
@@ -242,8 +242,9 @@ theorem firstTurnOnePacketProfile_eq_at_realization
     (bound : setup.informationGraph.EventId → Nat) (turns : Nat)
     {who : Player} (sourceSite : setup.intendedModel.InformationSite who)
     (site : (model).InformationSite who)
-    (realization : SourceDecisionRealization setup timeouts leaks bounds horizon scheduler
-      sourceSite site)
+    (turn : ProgramTurn (.whole fidelity.wellFormed) timeouts leaks bounds horizon scheduler
+      sourceSite site.1)
+    (first : FirstActivation setup timeouts leaks who site.1)
     {remaining : Nat} (current : (application setup timeouts leaks).Execution)
     (trace : ((menu).protocol initial horizon scheduler).Trace
       (some ⟨remaining, some who, current⟩))
@@ -265,10 +266,10 @@ theorem firstTurnOnePacketProfile_eq_at_realization
     firstTurnOnePacketProfile (bounds := bounds) (horizon := horizon) (scheduler := scheduler)
       bound turns intended.strategy who site.1 = native.strategy who site.1 := by
   intro admission source timing consistent
-  rw [fidelity.strategy sourceSite site realization, input]
+  rw [fidelity.strategy sourceSite site turn first, input]
   exact firstTurnOnePacketProfile_eq_honestChoice_at_first intended covered coversInputs capacity
     bound turns current trace event rank ordered point decoded intendedPoint
-    (input ▸ realization.first) (input ▸ pending) fits consistent
+    (input ▸ first) (input ▸ pending) fits consistent
 
 /-- A timely intended callback uses the canonical law whenever its owner followed the client. -/
 theorem firstTurnOnePacket_eq_honestChoice_of_consistent_recall
@@ -329,7 +330,6 @@ theorem firstTurnOnePacket_eq_honestChoice_of_consistent_recall
 
 /-- Fidelity determines the entire active response law at a nonlate intended history. -/
 theorem OnePacketAssessmentFidelity.honestChoice_eq_of_intended
-    (wellFormed : setup.WellFormed)
     {intended : setup.intendedModel.BehavioralAssessment} {native : (model).BehavioralAssessment}
     (fidelity : OnePacketAssessmentFidelity setup timeouts leaks bounds horizon scheduler
       intended native)
@@ -364,35 +364,12 @@ theorem OnePacketAssessmentFidelity.honestChoice_eq_of_intended
   have ⟨event, hasPending⟩ := Option.ne_none_iff_exists'.mp pending
   have noLate : ¬ LateDelivery setup timeouts leaks who info := observed ▸ nonlate
   have first := (firstActivation_or_lateDelivery hasPending).resolve_right noLate
-  have atTurn := (pendingEvent_spec hasPending).1
-  have forced : ForcedState setup timeouts leaks who history.state := by
-    rw [state]
-    exact (forcedState_iff_decodedPoint (timeouts := timeouts) control).mpr
-      ⟨point, decodedHere, forcedPoint_of_intended who intendedPoint⟩
-  have notOwed : ∀ seen, nativeDecodedState setup timeouts leaks history.state = some seen →
-      ¬ ProtocolState.OwesFailure who setup.program seen := by
-    rw [state]
-    intro seen decodedSeen
-    change decodedPoint setup current.application.config = some seen at decodedSeen
-    cases Option.some.inj (decodedHere.symm.trans decodedSeen)
-    exact ProtocolState.Intended.not_owesFailure who setup.program point intendedPoint
-  have active : ((menu).protocol initial horizon scheduler).active history.state who := by
-    rw [state]
-    rfl
-  obtain ⟨site, siteAt⟩ := (model).exists_informationSite_of_active who history running active
-  have projected := projectedDecision_of_debtFree (timeouts := timeouts) (leaks := leaks)
-    (bounds := bounds) wellFormed ⟨history, observed⟩ atTurn forced notOwed
-  let sourceSite : setup.intendedModel.InformationSite who := ⟨_, projected⟩
-  have input := siteAt.trans observed
-  have realized : SourceDecisionRealization setup timeouts leaks bounds horizon scheduler
-      sourceSite site := by
-    refine ⟨?_, ?_, ?_⟩
-    · change projectView setup timeouts leaks who info = _
-      rw [input]
-    · rw [siteAt]
-      exact forcedAgent_of_history history forced
-    · exact input.symm ▸ first
-  rw [← siteAt]
-  exact (fidelity.strategy sourceSite site realized).symm
+  obtain ⟨_, turn⟩ := Ends.exists_atTurn (.whole fidelity.wellFormed) ⟨state⟩ decodedHere
+    intendedPoint (observed ▸ hasPending)
+  obtain ⟨source, _, programTurn⟩ := turn.exists_programTurn
+  obtain ⟨site, siteAt⟩ := (model).exists_informationSite_of_active who history running
+    (by rw [state]; rfl)
+  rw [← siteAt] at programTurn ⊢
+  exact (fidelity.strategy source site programTurn ((siteAt.trans observed).symm ▸ first)).symm
 
 end Vegas

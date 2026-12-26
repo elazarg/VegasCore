@@ -190,6 +190,27 @@ theorem mem_decision {way : Way} {choice : α}
   exact ⟨(PMF.mem_support_iff _ _).mpr (left_ne_zero_of_mul nonzero),
     (PMF.mem_support_iff _ _).mpr (right_ne_zero_of_mul nonzero)⟩
 
+/-- **Whenever a player speaks, it says what the program says.** If an omission reads like silence,
+then what can be read from a decision is a draw whether to speak now, and then the program's
+law. -/
+theorem decision_map {β : Type*} {nothing : β} {read : Option (Way × α) → β} {said : α → β}
+    (silent : read none = nothing) (omitted : ∀ choice, omission = some choice →
+      said choice = nothing)
+    (speaks : ∀ way choice, omission ≠ some choice → read (some (way, choice)) = said choice) :
+    (decision rest lottery omission law).map read =
+      (mix (ready rest (omits omission law)) ready_mem.1 ready_mem.2 (lottery.map Option.isSome)
+        (PMF.pure false)).bind fun now => if now then law.map said else PMF.pure nothing := by
+  classical
+  rw [decision, mix_map, mix_bind, PMF.pure_map, PMF.pure_bind, silent, PMF.map_bind, PMF.bind_map]
+  refine congrArg (fun acts => mix _ _ _ (lottery.bind acts) _) (funext fun way => ?_)
+  cases way with
+  | none => exact (PMF.pure_map _ _).trans (congrArg PMF.pure silent)
+  | some way =>
+      refine (PMF.map_comp _ _ _).trans (congrArg (PMF.map · law) (funext fun choice => ?_))
+      by_cases gone : omission = some choice
+      · exact (congrArg read (ite_eq_left gone)).trans (silent.trans (omitted choice gone).symm)
+      · exact (congrArg read (ite_eq_right gone)).trans (speaks way choice gone)
+
 /-- A player that does not omit its action sends it by its lottery. -/
 theorem decision_of_never (never : omits omission law = 0) :
     decision rest lottery omission law = lottery.bind fun way => way.elim (PMF.pure none)

@@ -15,7 +15,8 @@ The paper has an end-to-end theorem for equilibria in which everyone follows the
 rules (`Vegas.Paper.intended_raw_sequentialEquilibrium_preserved`). Its proof is
 a composition of two steps of the tower. The same two steps cover equilibria in which
 players withhold on purpose, for independent private inputs
-(`Vegas.Paper.withholding_sequentialEquilibrium_preserved`).
+(`Vegas.Paper.withholding_sequentialEquilibrium_preserved`). Both theorems keep decisions, beliefs
+and results.
 
 ### The proof of the paper's theorem
 
@@ -57,7 +58,7 @@ that follows the rules.
 | Step adds | Condition | What it keeps | Programs | One packet |
 | --- | --- | --- | --- | --- |
 | omitting and withholding | nobody prefers to fail | results, and decisions and beliefs as long as nobody has failed | checked, with a forfeit as large as the payoff range or a fixed payoff after a failure | included in the next row |
-| late messages that can be lost, and seeing pending messages | independent private inputs, a fixed payoff after a failure, and inputs of a failed player that no other payoff depends on; none of these if everyone follows the rules | results; decisions and beliefs too if everyone follows the rules | not needed | checked |
+| late messages that can be lost, and seeing pending messages | independent private inputs, a fixed payoff after a failure, and inputs of a failed player that no other payoff depends on; none of these if everyone follows the rules | results, decisions, and beliefs about what still matters | not needed | checked |
 | forbidden packets | a funded audit | play, up to renamed packets | not needed | checked, from any equilibrium of the game above it |
 
 The checked entries for programs are
@@ -89,10 +90,13 @@ with late messages.
 
 These results restrict the design of every later step.
 
-* **Decisions and beliefs cannot be carried through the late-message step.** Only
-  results can (`Vegas.LateDrop.exists_decisions_lost`).
-* **Results can be lost there too** if private information is correlated and
-  someone withholds on purpose (`Vegas.LateDrop.exists_result_lost`).
+* **Late messages can cost decisions and results** in a game that violates the conditions on
+  private information. Decisions can be lost even if nobody fails
+  (`Vegas.LateDrop.exists_decisions_lost`), and results if someone withholds on purpose
+  (`Vegas.LateDrop.exists_result_lost`).
+* **Under these conditions they cost neither.** Decisions and beliefs are kept at every turn, also
+  after a failure (`Vegas.delivery_fidelity`). The belief about what a failed player kept to itself
+  can change, and no payoff that is still open depends on it.
 * **A forfeit is not a fixed payoff.** A forfeit is deducted from what the player
   would have received. The late-message step assumes that a failed player's whole
   payoff is fixed, which is what the paper calls a disqualification utility. The difference matters on the ledger with visible
@@ -178,7 +182,8 @@ messages. The scheduler may read them.
    about the player that failed, for example because they saw the lost message. This
    concerns only private data of a player that is out of the game. Beliefs are compared only in
    *what matters* of a program history, which leaves these data out
-   (`GameTheory.Protocol.InformationModel.Delivery.Outline`).
+   (`GameTheory.Protocol.InformationModel.Delivery.Outline`). Because the inputs are independent,
+   it does not change what they believe about anyone else, so they decide as in the program.
 4. *Late actions are optimal.* An action sent late gives a mixture of its value and of the
    payoff after a failure, with weights that do not depend on the choice: a commitment
    hides its value, and at a disclosure there is only one value to send.
@@ -224,7 +229,7 @@ one proof. What the two programs do differently is in `Vegas.ProgramOutline`.
   assumed about how this compares with the payoffs of the program.
 
 **The theorems.** Every sequential equilibrium of the program in which players may omit actions is
-played with one packet per event, with the same results and payoffs
+played with one packet per event, with the same decisions, beliefs, results and payoffs
 (`Vegas.offered_onePacket_sequentialEquilibrium_preserved`). The audit deters every other packet,
 so it is played on the raw ledger too (`Vegas.offered_raw_sequentialEquilibrium_preserved`). What
 the ledger has to provide is stated apart from any comparison of payoffs (`Vegas.LedgerSpec`),
@@ -278,8 +283,8 @@ which decisions of a client survive unchanged.
 | Step adds | What happens to a client's decisions | Theorem |
 | --- | --- | --- |
 | omitting and withholding | kept, with their beliefs, at every turn at which nobody has failed; only the answers to a failure are new | `Vegas.SourceProgram.Setup.withholding_sequentialEquilibrium_preserved` |
-| late and pending messages | may have to change where nobody expected a failure; kept if everyone follows the rules | `Vegas.LateDrop.exists_decisions_lost`, `Vegas.intended_onePacket_sequentialEquilibrium_preserved` |
-| forbidden packets | kept, up to renamed packets | `Vegas.Paper.funded_onePacket_lift` |
+| late and pending messages | kept, with their beliefs, at every turn; only when to speak after a missed chance is new | `Vegas.delivery_fidelity` |
+| forbidden packets | kept, with their beliefs, up to renamed packets | `Vegas.AssessmentFidelity.raw` |
 
 The first row says what a client of the smaller game lacks. A turn at which nobody has failed is a
 turn of the smaller game (`Vegas.SourceProgram.Setup.exists_intendedSite`), because every failure is
@@ -292,24 +297,29 @@ language covers every audit (`Vegas.Paper.offPath_audit_outside_client_code`), s
 the client side needs either a restricted class of audits or an approximate
 statement.
 
-**Rule-following play, through all three rows.** A client compiled from an equilibrium of a
-program keeps its decisions and beliefs on the raw ledger
-(`Vegas.ClientCompilation.clients_keep_decisions_and_beliefs`):
+**One statement for the last two rows.** `Vegas.AssessmentFidelity` says that a client on the
+ledger keeps the decisions and beliefs of the program:
 
 * Every decision of the program, also off the path, has a first turn on the ledger.
 * At every turn for the decision, the client either keeps silent or says what the program's strategy
   says, with the same probabilities. At a first turn it surely speaks. What a packet says is read
-  from the packet and the value submitted with it (`Vegas.spoken`).
-* At every turn for the decision, the client believes about the program what the player believes.
+  from the packet and the value submitted with it (`Vegas.spoken`). An omission is silence.
+* At every turn for the decision, the client believes about the program what the player believes. If
+  somebody has failed, this leaves out what the failed player kept to itself.
 
-So the ledger adds to a rule-following client only when to speak after a missed chance, how its
-packets look, and what to do after somebody has broken the rules. The statement is about the
-compiled clients. It does not mention the one-packet game or the encoding of packets, except to say
-which turns count (`Vegas.ClientTurn`).
+A turn for a decision is information at which the player is asked to act, has not yet sent a packet
+for the open event, and sees what it sees at the decision (`Vegas.ProgramTurn`).
 
-*Next for clients:* the same statement for play in which players may withhold. In an abstract game
-late messages then change decisions (`Vegas.LateDrop.exists_decisions_lost`). So the statement may
-hold only at some turns, and it is open at which.
+The statement holds for both programs. The clients compiled from an equilibrium of the program in
+which everyone follows the rules satisfy it on the raw ledger
+(`Vegas.ClientCompilation.keeps_decisions_and_beliefs`). So does an equilibrium of the raw ledger
+that plays a given equilibrium of the program in which players may omit actions
+(`Vegas.offered_raw_sequentialEquilibrium_preserved`). So the ledger adds to a client only when to
+speak after a missed chance, how its packets look, and what to do after somebody has broken the
+rules.
+
+*Next for clients:* a program, instead of an abstract game, whose decisions late messages change.
+It has to violate one of the two conditions on private inputs. This is the open question of item 3.
 
 ## Beside the route
 

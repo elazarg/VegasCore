@@ -101,16 +101,6 @@ theorem sourceObserve_base_eq_of_observe_eq (who : Player) :
               exact sourceObserve_tail_eq
                 (sourceObserve_base_eq_of_observe_eq who next first second (Sum.inr.inj same))
 
-/-- Every player's view determines the public exclusion of every player. -/
-theorem excluded_iff_of_observe_eq (who observer : Player) {Γ : SourceCtx Player L}
-    {O : Finset VarId} (program : SourceProgram Player L Γ O)
-    (left right : ProtocolState program)
-    (same : observe observer program left = observe observer program right) :
-    Excluded who program left ↔ Excluded who program right := by
-  have status := congrArg (ProtocolView.defaulted observer program) same
-  rw [defaulted_observe, defaulted_observe] at status
-  simp only [Excluded, status]
-
 /-- No position of intended play has a publicly defaulted player. -/
 theorem not_excluded_of_intended (who : Player) : {Γ : SourceCtx Player L} → {O : Finset VarId} →
     (program : SourceProgram Player L Γ O) → (state : ProtocolState program) →

@@ -111,7 +111,7 @@ theorem OnePacketAssessmentFidelity.firstTurn_run
   obtain ⟨intendedAt, notLate⟩ := honest_run_intended laws intended seen
   obtain ⟨point, decoded, main⟩ := intendedAt _ state
   have timely := notLate who
-  refine ⟨fidelity.honestChoice_eq_of_intended spec.wellFormed h running who state point
+  refine ⟨fidelity.honestChoice_eq_of_intended h running who state point
     decoded main timely, ?_⟩
   intro visited
   obtain ⟨rank, ordered, read⟩ := decodedPoint_isPrefix decoded

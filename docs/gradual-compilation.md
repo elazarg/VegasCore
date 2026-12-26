@@ -67,9 +67,9 @@ The second example does not contradict the preservation theorem of the paper.
 That theorem allows correlated private inputs, but it starts from an equilibrium in
 which every player follows the rules. In the example a player withholds in play.
 
-## When the step does preserve results
+## When the step preserves equilibria
 
-The step preserves every law of results if three conditions hold. The private inputs of the
+The step preserves the decisions, beliefs and results of every equilibrium if three conditions hold. The private inputs of the
 players are independent. A player that omits an action gets a fixed payoff. The payoffs of the
 others do not depend on what that player knew. The equilibrium of the smaller game may include
 omissions on purpose.
@@ -78,7 +78,8 @@ omissions on purpose.
 independent private inputs and finitely many values. At each decision a player follows the rules or
 omits the action. A player that omits one gets a fixed payoff, and its private inputs do not matter
 to the others from then on. Then every sequential equilibrium of the program is played in its
-one-packet game on the ledger, with the same results and payoffs.
+one-packet game on the ledger, with the same decisions, beliefs, results and payoffs. Beliefs are
+compared in everything except what a failed player kept to itself.
 
 On the ledger a player has several chances to send, and a message can be late or lost. Each
 player sees pending messages in its own way, the scheduler may read them, and the guards of the
@@ -106,10 +107,12 @@ The proof makes late play a vanishing copy of timely play. A player first draws 
 the program and then, separately, a time to send. So sending late says nothing about the choice,
 and an omission is a choice for which no time comes. A player that finds itself late waits for
 the best of the remaining chances. Sending late is a lottery between the value of the choice and
-the exit payoff, so it is never better than sending at once. The others give the failure
-probability zero, unless the smaller game expected an omission. In that case a loss does not
-change the belief that the omission carries. Otherwise play after the failure is chosen again.
-This is where decisions can change.
+the exit payoff, so it is never better than sending at once.
+
+After a failure the others may believe something new about the player that failed. This does not
+change their decisions. The inputs are independent, so what they believe about anyone else stays the
+same, and no payoff that is still open depends on what the failed player knew. In `Vegas.LateDrop`
+the listener's payoff after a failure does depend on it, and this is where decisions change.
 
 So seeing pending messages costs nothing here. An opening may be seen early, but the player that
 sent it either gets it included or is out of the game.
@@ -135,17 +138,18 @@ At the top everyone follows the rules. In the next game a player may break them.
 | --- | --- |
 | everyone follows the rules | |
 | breaking the rules is possible | results, and decisions and beliefs before a failure |
-| messages can be late, lost and seen while pending | results |
+| messages can be late, lost and seen while pending | results, decisions, and beliefs about what still matters |
 
 The first step holds if the payoff after a failure is fixed and at most what a player gets if
 everyone follows the rules
 (`Vegas.SourceProgram.Setup.withholding_sequentialEquilibrium_preserved`). It needs no
 condition on private information. The game it ends at is the one that the late-message step starts
 from, so the two compose. In Odds–Evens they carry fair play through both steps to the raw ledger
-(`Vegas.Examples.OddsEvensRaw.fair_withholding_equilibrium_exists`). The contrast with late messages is in what the smaller game
-already decided. Here nobody can fail in the smaller game, so it has no reachable play after a
-failure that the new equilibrium could contradict. In the late-message step the smaller game
-already has such play, and a lost message can contradict the beliefs behind it.
+(`Vegas.Examples.OddsEvensRaw.fair_withholding_equilibrium_exists`). The two steps need different
+conditions because of what the smaller game already decided. Here nobody can fail in the smaller
+game, so it has no play after a failure that the new equilibrium could contradict. In the
+late-message step the smaller game already has such play. Without a condition on private
+information, a lost message can contradict the beliefs behind it.
 
 ### How the two conditions matter
 
@@ -160,15 +164,15 @@ equilibria.
 
 ## What this means for the split
 
-* The relation carried from step to step cannot be "the same decisions and
-  beliefs". At this step it can only be the law of results, together with
-  decisions and beliefs at information sets that no unexplained failure reaches.
+* The relation carried from step to step can be "the same decisions and beliefs", if beliefs are
+  compared in what still matters. In the game above, which violates the conditions, not even the
+  law of results is kept.
 * A step that starts from an arbitrary equilibrium of the game with
   disqualification needs a condition on private information. A step that starts from
   play that follows the rules needs none.
 * Steps do not compose freely. The first step produces equilibria with
   withholding, and those are the ones that the second step can lose when private
-  information is correlated. If the private inputs are independent, their results are kept.
+  information is correlated. If the private inputs are independent, they are kept.
 
 Not checked, and argued only by hand:
 

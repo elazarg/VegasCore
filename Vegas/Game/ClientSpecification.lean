@@ -142,12 +142,6 @@ structure ClientAssessmentRefinement
     intended native
   extension : bounds.ExtendsOnePacketAssessment timeouts leaks Initial horizon scheduler
     native assessment
-  rawSites : ∀ who (site : (onePacketModel setup timeouts leaks bounds Initial horizon
-      scheduler).InformationSite who),
-    ∃ rawSite : (model).InformationSite who,
-      ((reactiveNormalization timeouts) leaks).site (raw)
-        (bounds.rawMenu_recall timeouts leaks) Initial horizon scheduler who rawSite =
-      (bounds.onePacketRestriction timeouts leaks Initial horizon scheduler).site who site
   continuation : ∀
     (sourceHistory : ((bounds.onePacketMenu timeouts leaks).protocol Initial horizon
       scheduler).History)

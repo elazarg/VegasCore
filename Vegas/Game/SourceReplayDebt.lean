@@ -3,7 +3,7 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import Vegas.Game.SourceServiceDecodedDebt
-public import Vegas.Game.SourceDebtObservation
+public import Vegas.Game.SourceStaticData
 public import Vegas.Source.SameCells
 public import Vegas.EventGraph.RecordedReplay
 public import Vegas.EventGraph.BindingPrefixObservation

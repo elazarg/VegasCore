@@ -4,7 +4,7 @@ module
 
 public import GameTheoryExtensions.Protocol.StateHistory
 public import Vegas.Game.IntendedPreservation
-public import Vegas.Game.OnePacket.Replay.Forced
+public import Vegas.Game.OnePacket.Replay.View
 public import Vegas.Pending.ReactiveOnePacketMenu
 public import Vegas.Source.StateHistory
 
@@ -18,10 +18,11 @@ A native state decodes to a program point, read off its completed prefix
 (`Vegas.decodedPoint_step`). The actor of the decoded point is the owner of the ready event
 (`Vegas.decodedPoint_actor`).
 
-The *replay* of a native state is the history of the intended game that ends in the decoded point
-(`Vegas.intendedHistory?`). A state of a program determines its history, so there is at most one.
-There is none outside intended play. A player who is activated knows its view of the decoded point
-(`Vegas.projectView_of_infoOf`).
+The *replay* of a native state is the history of the program that ends in the decoded point
+(`Vegas.programHistory?`). A state of a program determines its history, so there is at most one.
+There is none if the completed events are not those of a play of the program, for instance if a
+player has omitted an action that it may not omit. A player who is activated knows its view of the
+decoded point (`Vegas.projectView_of_infoOf`).
 -/
 
 noncomputable section
@@ -192,18 +193,19 @@ def nativeDecodedState : (application setup timeouts leaks).ProtocolState → se
   | none => none
   | some control => decodedPoint setup control.execution.application.config
 
-/-- **The history of the intended game that the contract has played**: the one that ends in the
-decoded point. There is at most one
-(`Vegas.SourceProgram.Setup.offered_state_injective`), and none outside intended play. -/
-def intendedHistory? (state : (application setup timeouts leaks).ProtocolState) :
-    Option setup.intendedProtocol.History :=
-  setup.intendedProtocol.historyAt? (nativeDecodedState setup timeouts leaks state)
+/-- **The history of the program that the contract has played**: the one that ends in the decoded
+point. There is at most one (`Vegas.SourceProgram.Setup.offered_state_injective`), and none if the
+completed events are not those of a play of the program. -/
+def programHistory? {omits : Bool} (state : (application setup timeouts leaks).ProtocolState) :
+    Option (setup.offeredProtocol omits).History :=
+  (setup.offeredProtocol omits).historyAt? (nativeDecodedState setup timeouts leaks state)
 
 variable {setup timeouts leaks}
 
-theorem intendedHistory?_eq_some {state : (application setup timeouts leaks).ProtocolState}
-    {history : setup.intendedProtocol.History} :
-    intendedHistory? setup timeouts leaks state = some history ↔
+theorem programHistory?_eq_some {omits : Bool}
+    {state : (application setup timeouts leaks).ProtocolState}
+    {history : (setup.offeredProtocol omits).History} :
+    programHistory? setup timeouts leaks state = some history ↔
       history.state = nativeDecodedState setup timeouts leaks state :=
   historyAt?_eq_some setup.offered_state_injective
 
@@ -290,36 +292,5 @@ theorem decodedPoint_initial (initial : State L setup.context) :
   decodedPoint_eq (SourceResidual.initial setup (failureProfile setup.program) initial)
 
 end Start
-
-section ForcedState
-
-variable {setup : Setup (Player := Player) (L := L)}
-  {timeouts : EventTimeouts setup.informationGraph}
-
-/-- A forced state of `who` is an initialized state whose decoded point is
-forced for `who`. -/
-theorem forcedState_iff_decodedPoint
-    {leaks : MessageNetwork.ObservationRule Player (WitnessedPacket setup.informationGraph)}
-    {who : Player} (control : (application setup timeouts leaks).Control) :
-    ForcedState setup timeouts leaks who (some control) ↔
-      ∃ point, decodedPoint setup control.execution.application.config = some point ∧
-        ForcedPoint setup who point := by
-  constructor
-  · rintro ⟨rank, point, ordered, decoded, forced⟩
-    have exists_ : ∃ rank, control.execution.application.config.cut.IsPrefix rank :=
-      ⟨rank, ordered⟩
-    refine ⟨point, ?_, forced⟩
-    unfold decodedPoint
-    rw [dite_eq_left_of_eq_true (eq_true exists_), show exists_.choose = rank from
-      EventOrder.Cut.IsPrefix.unique exists_.choose_spec ordered]
-    exact decoded
-  · rintro ⟨point, decoded, forced⟩
-    unfold decodedPoint at decoded
-    split at decoded
-    · rename_i ordered
-      exact ⟨_, point, ordered.choose_spec, decoded, forced⟩
-    · cases decoded
-
-end ForcedState
 
 end Vegas

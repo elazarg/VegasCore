@@ -13,9 +13,6 @@ If nobody owes a failure at the decoded point of a native history, then every co
 an intended step, so the history has a replay (`Vegas.exists_intendedHistory_of_debtFree`). In
 particular, a service boundary that decodes to an intended point stands for a history of the
 intended game (`Vegas.intendedReached_of_reachedBoundary`).
-
-At a forced decision with its own event ready, a player that owes nothing sees a decision of the
-intended game (`Vegas.projectedDecision_of_debtFree`).
 -/
 
 noncomputable section
@@ -398,68 +395,6 @@ theorem exists_intendedHistory_of_debtFree (wellFormed : setup.WellFormed) : ∀
             (decodedPoint_decode ready decodedCurrent) intendedPoint
             ((eventOwner?_eq_actor setup.program event).trans acts) reachedPoint
             (free target decodedNext actor)
-
-/-- **The projected view of a debt-free forced history is an intended
-decision.** For a well-formed setup, at a decision input of `who` whose view
-shows `who`'s own ready event, a history in a forced state of `who` at whose
-decoded point `who` owes no failure makes the projected view a decision site
-of the intended game. -/
-theorem projectedDecision_of_debtFree (wellFormed : setup.WellFormed) {who : Player}
-    {past : List (application setup timeouts leaks).PlayerEntry}
-    {view : (application setup timeouts leaks).PlayerView}
-    (native : (onePacketInformation setup timeouts leaks bounds horizon
-      scheduler).InformationHistory who
-      (some (past, view)))
-    {event : setup.informationGraph.EventId} (turn : view.application.publicView.ownTurn? who =
-      some event)
-    (forced : ForcedState setup timeouts leaks who native.1.state)
-    (notOwed : ∀ point, nativeDecodedState setup timeouts leaks native.1.state = some point →
-      ¬ ProtocolState.OwesFailure who setup.program point) :
-    setup.intendedModel.IsDecisionInfo who (projectView setup timeouts leaks who (some (past,
-      view))) := by
-  obtain ⟨control, stateEq, viewEq⟩ := control_of_infoOf (timeouts := timeouts) native.1 native.2
-  rw [stateEq] at forced notOwed
-  obtain ⟨point, decoded, forcedPoint⟩ := (forcedState_iff_decodedPoint (timeouts := timeouts)
-    control).mp forced
-  have free : ∀ point, decodedPoint setup control.execution.application.config = some point →
-      ∀ player, ¬ ProtocolState.OwesFailure player setup.program point := by
-    intro found found_decoded player
-    rw [decoded, Option.some.injEq] at found_decoded
-    subst found_decoded
-    by_cases same : player = who
-    · subst same
-      exact notOwed point decoded
-    · exact (forcedPoint.2 player same).2
-  obtain ⟨history, replayed⟩ := exists_intendedHistory_of_debtFree (timeouts := timeouts)
-    wellFormed native.1.trace
-    control stateEq free
-  have historyState : history.state = some point :=
-    replayed.trans (by rw [stateEq]; exact decoded)
-  have seen := (setup.offered_info who history.trace).trans ((congrArg _ replayed).trans
-    (projectView_of_infoOf (timeouts := timeouts) native.1 native.2).symm)
-  subst viewEq
-  obtain ⟨publicReady, owned⟩ := PublicView.ownTurn?_spec _ who event turn
-  have ready : control.execution.application.config.cut.Ready event :=
-    (State.publicView_eventReady _ event).mp publicReady
-  have rawTrace := (bounds.onePacketMenu timeouts leaks).toRawTrace (initialDistribution setup)
-    horizon scheduler native.1.trace
-  have atControl : ((application setup timeouts leaks).protocol (initialDistribution setup) horizon
-      scheduler).Trace (some control) := stateEq ▸ rawTrace
-  have facts := legalFacts setup leaks horizon scheduler control atControl
-  have active := control.execution.application.active_of_ready_owned facts.quiescent ready owned
-  have acting : ProtocolView.actor who setup.program
-      (ProtocolState.observe who setup.program point) = some who := by
-    rw [decodedPoint_actor who ready decoded, owned]
-    simp [active]
-  obtain ⟨action, offered⟩ := ProtocolView.offered_nonempty false who setup.program _ acting
-  refine ⟨⟨history, seen⟩, ?_, action, ?_⟩
-  · change ¬ Option.elim history.state False (ProtocolState.terminal setup.program)
-    rw [historyState]
-    exact decodedPoint_not_terminal ready decoded
-  · rw [← seen]
-    change some action ∈ setup.intendedMenu who (setup.intendedModel.infoOf who history.trace)
-    rw [setup.offered_info, historyState]
-    exact ⟨acting, offered⟩
 
 end DebtFree
 

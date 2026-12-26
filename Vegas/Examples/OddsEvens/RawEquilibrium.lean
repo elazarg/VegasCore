@@ -129,8 +129,8 @@ theorem intended_equilibrium_preserved
   exact rational
 
 /-- **Withholding is kept.** Every sequential equilibrium of Odds–Evens in which players may omit
-actions is played on the audited ledger, with the same results and payoffs. A player that omits an
-action receives nothing. -/
+actions is played on the audited ledger, with the same decisions, beliefs, results and payoffs. A
+player that omits an action receives nothing. -/
 theorem withholding_equilibrium_preserved
     {assessment : (OddsEvens.setup.offeredModel true).BehavioralAssessment}
     (equilibrium : assessment.IsSequentialEquilibrium
@@ -139,6 +139,9 @@ theorem withholding_equilibrium_preserved
       (programPayoff (fun _ => ()) OddsEvens.sourceUtility (fun _ => 0))) :
     let raw := OddsEvens.bounds.rawMenu rt leaks
     ∃ target : (raw.information initial steps serviceScheduler).BehavioralAssessment,
+      AssessmentFidelity (.exits (SourceProgram.Setup.independentInputs_of_eq_pure rfl)
+        specification.finiteBindingTypes specification.wellFormed) rt leaks OddsEvens.bounds steps
+        serviceScheduler raw assessment target ∧
       target.IsSequentialEquilibrium
         (raw.decisionInformationAntichain initial steps serviceScheduler)
         (raw.bounded initial steps serviceScheduler).wellFoundedHistories
@@ -149,10 +152,10 @@ theorem withholding_equilibrium_preserved
           (instructionCount OddsEvens.setup.program + 1)).map
           (programReadoutExclusion OddsEvens.setup (fun _ => ()) OddsEvens.sourceUtility
             (fun _ => 0)) := by
-  obtain ⟨target, rational, _, law⟩ := Vegas.offered_raw_sequentialEquilibrium_preserved
+  obtain ⟨target, fidelity, rational, _, law⟩ := Vegas.offered_raw_sequentialEquilibrium_preserved
     specification.toLedgerSpec (SourceProgram.Setup.independentInputs_of_eq_pure rfl)
       (SourceProgram.Setup.failedInputsIrrelevant_of_eq_pure rfl _ _) equilibrium
-  exact ⟨target, rational, law⟩
+  exact ⟨target, fidelity, rational, law⟩
 
 /-- **Fair play survives if players may omit their actions.** The game of Odds–Evens in which
 players may omit actions has a sequential equilibrium in which everyone plays the fair bits as long
@@ -181,7 +184,7 @@ theorem fair_withholding_equilibrium_exists :
       OddsEvens.sourceUtility (fun _ => 0) OddsEvens.finiteBindingTypes OddsEvens.wellFormed
       (fun _ _ _ who => (OddsEvens.sourceUtility_bounds _ who).1)
       OddsEvens.uniformAssessment_equilibrium
-  obtain ⟨target, optimal, same⟩ := withholding_equilibrium_preserved rational
+  obtain ⟨target, -, optimal, same⟩ := withholding_equilibrium_preserved rational
   exact ⟨assessment, rational, fun who site nobody => (decisions who site nobody).1, target,
     optimal, same.trans (law.trans OddsEvens.uniform_source_joint_distribution)⟩
 

@@ -209,8 +209,8 @@ choice already sent for the open event, and its delivery record. -/
 def stand (state : (application setup timeouts leaks).ProtocolState) :
     Option ((setup.offeredProtocol omits).History × DeliveryRecord setup timeouts leaks) :=
   if Orderly setup timeouts leaks state then
-    (((setup.offeredProtocol omits).historyAt? (nativeDecodedState setup timeouts leaks state)).bind
-      fun x => withSent O x state).map fun y => (y, deliveryRecord setup timeouts leaks state)
+    ((programHistory? setup timeouts leaks state).bind fun x => withSent O x state).map fun y =>
+      (y, deliveryRecord setup timeouts leaks state)
   else none
 
 variable {O}
@@ -221,7 +221,7 @@ theorem stand_of_played {state : (application setup timeouts leaks).ProtocolStat
     (played : x.state = nativeDecodedState setup timeouts leaks state) :
     stand O state = (withSent O x state).map fun y =>
       (y, deliveryRecord setup timeouts leaks state) := by
-  rw [stand, ite_eq_left orderly, (historyAt?_eq_some setup.offered_state_injective).mpr played,
+  rw [stand, ite_eq_left orderly, programHistory?_eq_some.mpr played,
     Option.bind_some]
 
 /-- Before the start, the program is at its start. -/

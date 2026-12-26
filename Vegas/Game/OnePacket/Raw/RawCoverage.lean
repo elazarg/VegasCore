@@ -86,6 +86,14 @@ theorem onePacket_history_info_normal
       · simp only [ReactiveApplication.observe, acting, ↓reduceIte,
           ReactiveApplication.SubmissionNormalization.info, Option.map_none]
 
+/-- The information at a decision of the one-packet game is normal. -/
+theorem onePacket_site_info_normal (who : Player)
+    (site : ((bounds.onePacketMenu timeouts leaks).information initial horizon
+      scheduler).InformationSite who) :
+    ((reactiveNormalization timeouts) leaks).info who site.1 = site.1 := by
+  obtain ⟨_, ⟨history, rfl⟩, _⟩ := site
+  exact onePacket_history_info_normal bounds timeouts leaks initial horizon scheduler who history
+
 /-- Every retained native decision has a raw decision whose normalization returns exactly the
 same embedded information site. No reachability under an equilibrium profile is required. -/
 theorem exists_raw_site_of_onePacket_site
@@ -100,11 +108,7 @@ theorem exists_raw_site_of_onePacket_site
         sourceSite := by
   let rawSite := ((bounds.onePacketMenu_in_raw timeouts leaks).actionRestriction initial horizon
     scheduler).site who sourceSite
-  refine ⟨rawSite, Subtype.ext ?_⟩
-  change ((reactiveNormalization timeouts) leaks).info who sourceSite.1 = sourceSite.1
-  obtain ⟨history, _running, _action, _member⟩ := sourceSite.2
-  have fixed := onePacket_history_info_normal bounds timeouts leaks initial horizon scheduler who
-    history.1
-  simpa only [history.2] using fixed
+  exact ⟨rawSite, Subtype.ext
+    (onePacket_site_info_normal bounds timeouts leaks initial horizon scheduler who sourceSite)⟩
 
 end Vegas.EventGraphRuntime.MessageBounds

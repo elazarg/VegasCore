@@ -107,19 +107,17 @@ bound or sufficiency proof.
 `ClientCompilation.refinement` records one native one-packet assessment and
 its exact extension to the selected raw assessment. Its
 [`OnePacketAssessmentFidelity`](../Vegas/Game/OnePacket/AssessmentFidelity.lean)
-certificate identifies genuine first source decisions: the intended source
-view is displayed, the site is forced, and its pending event has no earlier
-activation. In a well-formed setup, the projected intended view entails no
-public default and no own source debt; callers supply neither as a premise.
-At every such site the native choice law equals the canonical realization
+certificate compares the two assessments at the turns for a source decision
+(`Vegas.ProgramTurn`): the player is asked to act, has not yet submitted for the open
+event, and its projected view is the source view. At every first turn, one whose
+event has no earlier activation, the native choice law equals the canonical realization
 `honestChoice` of the supplied intended strategy. This is pointwise agreement,
 including at sites of zero equilibrium probability. At a later activation the
 player may keep silent again. If it speaks, it follows the same law.
 
-At forced sites with a pending event of the player whose projection is an
-intended decision, the actual partial replay law of the native posterior equals
-the supplied intended posterior on complete source histories. This includes later
-activations, as long as the player has not submitted for the event. Replay failure has
+At every turn for a source decision the actual partial replay law of the native
+posterior equals the supplied intended posterior on complete source histories. This
+includes later activations. Replay failure has
 zero posterior mass. Every intended information site has a native realization.
 At each such corresponding native site, every legal history in its intended
 source information set has a native history that replays to it exactly,
@@ -143,7 +141,7 @@ corresponding sites, and complete continuation histories when the normalized
 raw starting history equals its embedded one-packet history. This full history
 correspondence is stronger than equality of the decoded source view.
 [Physical fidelity](../Vegas/Game/ClientAssessmentFidelity.lean) states this for
-the clients themselves (`Vegas.ClientCompilation.clients_keep_decisions_and_beliefs`).
+the clients themselves (`Vegas.ClientCompilation.keeps_decisions_and_beliefs`).
 Every decision of the program has a first turn on the raw ledger. At every turn for
 the decision the client's belief is the program's belief, and the client draws
 whether to speak now. If so, what it says (`Vegas.spoken`) has the law of the

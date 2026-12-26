@@ -4,7 +4,7 @@ module
 
 public import Vegas.Compile.EventGraphBacktranslation
 public import Vegas.Game.OnePacket.Protocol
-public import Vegas.Game.OnePacket.Replay.Forced
+public import Vegas.Game.OnePacket.Replay.View
 
 @[expose] public section
 

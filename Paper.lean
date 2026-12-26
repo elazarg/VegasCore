@@ -1635,8 +1635,10 @@ theorem Vegas.Paper.funded_onePacket_lift
 
 /-- Equilibria of the game in which players may also omit an instruction are played on the audited
 ledger, for every payoff after a disqualification. The private inputs are independent given the
-public ones, and no other payoff depends on those of a disqualified player. The joint law of
-complete source configurations and settled payoffs is the same, and nobody is charged. -/
+public ones, and no other payoff depends on those of a disqualified player. The decisions are kept
+at every turn, on and off the path, and so are the beliefs, except about what a disqualified player
+kept to itself (`AssessmentFidelity`). The joint law of complete source configurations and settled
+payoffs is the same, and nobody is charged. -/
 theorem Vegas.Paper.withholding_sequentialEquilibrium_preserved
     (spec : LedgerSpec setup timeouts leaks bounds horizon scheduler
       parameter utility excludedPayoff)
@@ -1648,6 +1650,8 @@ theorem Vegas.Paper.withholding_sequentialEquilibrium_preserved
       (setup.offered_bounded true).wellFoundedHistories
       (programPayoff parameter utility excludedPayoff)) :
     ∃ target : (model).BehavioralAssessment,
+      AssessmentFidelity (.exits independent spec.finiteBindingTypes spec.wellFormed) timeouts leaks
+        bounds horizon scheduler (raw) assessment target ∧
       target.IsSequentialEquilibrium ((raw).decisionInformationAntichain Initial horizon scheduler)
         ((raw).bounded Initial horizon scheduler).wellFoundedHistories
         (fun who final => spec.game.payoff who final.state) ∧
@@ -1744,25 +1748,14 @@ theorem Vegas.Paper.firstTurn_history_laws (turns : Nat) :
 #guard_msgs (whitespace := lax) in
 #print axioms Vegas.Paper.firstTurn_history_laws
 
-/-- Every decision of the program has a first turn on the raw ledger, also off the path. At every
-turn for a decision the client's belief decodes to the player's belief, and the client draws whether
-to speak now. If so, what it says has the law of the program's strategy. At a first turn it surely
-speaks. -/
-theorem Vegas.Paper.clients_keep_decisions_and_beliefs {who : Player}
-    (source : setup.intendedModel.InformationSite who) :
-    (∃ site, ClientTurn setup timeouts leaks bounds horizon scheduler source site ∧
-      FirstActivation setup timeouts leaks who site.1) ∧
-    ∀ site, ClientTurn setup timeouts leaks bounds horizon scheduler source site →
-      (compiled.assessment.belief who site).map (fun history =>
-          rawIntendedHistory? setup timeouts leaks bounds horizon scheduler history.1) =
-        (intended.belief who source).map (fun history => some history.1) ∧
-      ∀ past view, site.1 = some (past, view) →
-        ∃ now : PMF Bool,
-          (FirstActivation setup timeouts leaks who site.1 → now = PMF.pure true) ∧
-          (compiled.clients who past view).map (spoken setup timeouts leaks) =
-            now.bind fun speaks =>
-              if speaks then (intended.strategy who source.1).map Subtype.val else PMF.pure none :=
-  compiled.clients_keep_decisions_and_beliefs source
+/-- A client of the raw ledger keeps the decisions and beliefs of the program, on and off the path
+(`AssessmentFidelity`). Every decision of the program has a first turn. At every turn for a decision
+the client's belief decodes to the player's belief, and the client draws whether to speak now. If
+so, what it says has the law of the program's strategy. At a first turn it surely speaks. -/
+theorem Vegas.Paper.clients_keep_decisions_and_beliefs :
+    AssessmentFidelity (.whole spec.wellFormed) timeouts leaks bounds horizon scheduler (raw)
+      intended compiled.assessment :=
+  compiled.keeps_decisions_and_beliefs
 
 /-- info: 'Vegas.Paper.clients_keep_decisions_and_beliefs' depends on axioms:
 [propext, Classical.choice, Quot.sound] -/

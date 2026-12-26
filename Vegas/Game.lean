@@ -89,7 +89,7 @@ public import Vegas.Game.SourceServiceFactorization
 public import Vegas.Game.SourceServiceFailureReadout
 public import Vegas.Game.SourceServiceContinuation
 public import Vegas.Game.SourceDebtContinuation
-public import Vegas.Game.SourceDebtObservation
+public import Vegas.Game.SourceStaticData
 public import Vegas.Game.SourceServiceFacts
 public import Vegas.Game.SourceServiceFirstTurnCompletion
 public import Vegas.Game.SourceClientPrefixDistribution
