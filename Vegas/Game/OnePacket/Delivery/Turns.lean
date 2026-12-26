@@ -97,8 +97,8 @@ theorem encodes {choice : Option (OwnAction Player L)}
   cases choice with
   | none => exact (offered turn.acts).elim
   | some source =>
-      have offered := ProtocolView.intendedAvailable_of_sent (sends source rfl) _ _ offered.2
-      obtain ⟨commits, discloses⟩ := intendedAvailable_success who setup.program _ _ offered
+      have offered := offered.2
+      obtain ⟨commits, discloses⟩ := commitsValue_of_offered (sends source rfl) _ _ offered
       obtain ⟨rank, ⟨residual⟩⟩ := protocol_sourceResidual (failureProfile setup.program)
         (bounds.onePacketMenu timeouts leaks) horizon scheduler turn.trace control rfl
       have here := Option.some.inj ((decodedPoint_eq residual).symm.trans turn.decoded)

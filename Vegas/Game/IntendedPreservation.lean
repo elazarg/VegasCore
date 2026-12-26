@@ -12,20 +12,21 @@ public import GameTheoryExtensions.Protocol.JointDistribution
 
 @[expose] public section
 
-/-! # Intended-game preservation
+/-! # Preserving the intended game with a forfeit
 
 The intended game offers predicted bindings and authentic opening. Every
-sequential equilibrium extends to the source game with its authoritative
-public-default control and fixed exit utility, provided each declared exit
-payoff is below every intended terminal payoff. The extension preserves the
-intended strategy at retained sites and the joint law of typed readout and
-payoff, with no public default or failed reveal on its equilibrium paths.
+sequential equilibrium extends to the source game, in which a player can also
+bind a value that its guard rejects, or withhold. Every failed reveal costs a
+forfeit, which must be as large as the payoff spread over terminal legal source
+histories. The extension preserves the intended strategy at retained sites and
+the joint law of typed readout and payoff, with no failed reveal on its
+equilibrium paths.
 
-One departure argument proves that every terminal continuation of an extra
-action retains an owed failure. Actual trace provenance turns that debt into
-public default, so the deviator receives its declared exit payoff. The optional
-count-penalty utility also admits preservation when its forfeit dominates the
-payoff spread over terminal legal source histories.
+The departure argument proves that every terminal continuation of an extra
+action retains an owed failure, so its player pays the forfeit at least once.
+
+`Vegas.SourceProgram.Setup.withholding_sequentialEquilibrium_preserved` is the
+corresponding theorem for a fixed payoff after a failure.
 -/
 
 noncomputable section
@@ -262,62 +263,26 @@ theorem deviation_owesFailure [Finite Player]
         ((setup.intendedRestriction admission).history history.1)).support,
       setup.OwesFailureState who final.state ∧
         (setup.executionProtocol admission).terminal final.state := by
-  intro final supported
-  let model := setup.informationModel admission
-  let deviating := Profile.update (sig := model.behavioralSignature) profile who
-    ((profile who).commit ((setup.intendedRestriction admission).site who site).1 action)
-  have active : (setup.executionProtocol
-      admission).active history.1.state who :=
+  have active : (setup.executionProtocol admission).active history.1.state who :=
     InformationModel.InformationSite.active (M := setup.intendedModel) site history
-  have running := setup.not_terminal_of_active _ active
-  change final ∈ (model.runBehavioralTerminalFrom certificate deviating
-    ((setup.intendedRestriction admission).history history.1)).support at supported
-  rw [InformationModel.runBehavioralTerminalFrom_of_not_terminal _ _ _ running,
-    PMF.support_bind] at supported
-  obtain ⟨draw, drawn, continued⟩ := Set.mem_iUnion₂.mp supported
-  rw [PMF.mem_support_bindOnSupport_iff] at continued
-  obtain ⟨target, realized, child⟩ := continued
-  have chosen : draw.1 who = action.1 := by
-    let : Fintype Player := Fintype.ofFinite Player
-    have marginal : draw.1 ∈ ((model.behavioralJoint deviating
-        ((setup.intendedRestriction admission).history history.1).trace running).map
-          Subtype.val).support :=
-      (PMF.mem_support_map_iff _ _ _).mpr ⟨draw, drawn, rfl⟩
-    rw [model.behavioralJoint_map_val_eq_product, independentProduct_support_iff] at marginal
-    have own := marginal who
-    have info : model.infoOf who
-        ((setup.intendedRestriction admission).history history.1).trace =
-        ((setup.intendedRestriction admission).site who site).1 :=
-      ((setup.intendedRestriction admission).observed who history.1).trans
-        (congrArg ((setup.intendedRestriction admission).information who) history.2)
-    rw [info] at own
-    simpa [deviating, Profile.update_same, InformationModel.BehavioralPolicy.commit_self,
-      PMF.pure_map] using own
   have siteView : site.1 = setup.protocolObserve who history.1.state :=
     history.2.symm.trans (setup.offered_info who history.1.trace)
-  have notIntended : action.1 ∉ setup.intendedMenu who site.1 := by
-    intro permitted
-    apply extra
-    exact ⟨⟨action.1, permitted⟩, Subtype.ext rfl⟩
-  rw [siteView] at notIntended
-  have permitted := draw.2.2 who
-  rw [chosen] at permitted
+  have unintended : action.1 ∉ setup.intendedMenu who (setup.protocolObserve who history.1.state) :=
+    siteView ▸ fun permitted => extra ⟨⟨action.1, permitted⟩, Subtype.ext rfl⟩
+  refine (setup.informationModel admission).runBehavioralTerminalFrom_commit_closed certificate
+    profile who action _ (((setup.intendedRestriction admission).observed who history.1).trans
+      (congrArg ((setup.intendedRestriction admission).information who) history.2))
+    (setup.not_terminal_of_active _ active) (setup.OwesFailureState who)
+    (setup.owesFailureState_step who admission) fun joint legal chosen target reached => ?_
   cases offered : action.1 with
   | none =>
-      rw [offered] at permitted
+      have permitted := legal.2 who
+      rw [chosen, offered] at permitted
       exact (permitted active).elim
-  | some chosenAction =>
-      rw [offered] at notIntended
-      have indebted := setup.owesFailureState_of_deviation admission who
-        (setup.intendedState_trace wellFormed history.1.trace) draw.1 draw.2
-        (chosen.trans offered) notIntended target realized
-      have finalIndebted := model.runBehavioralTerminalFrom_support_closed certificate deviating
-        (setup.OwesFailureState who) (fun state joint legal target indebted reached =>
-          setup.owesFailureState_step who _ state joint legal target indebted reached)
-        _ indebted final child
-      have stopped := model.runBehavioralTerminalFrom_support_terminal certificate deviating _
-        final child
-      exact ⟨finalIndebted, stopped⟩
+  | some selected =>
+      exact setup.owesFailureState_of_deviation admission who
+        (setup.intendedState_trace wellFormed history.1.trace) joint legal (chosen.trans offered)
+        (offered ▸ unintended) target reached
 
 /-- Every terminal continuation of an extra action records an own failed reveal. -/
 theorem deviation_failedReveals_pos [Finite Player]
@@ -356,47 +321,6 @@ theorem deviation_failedReveals_pos [Finite Player]
         ProtocolState.exists_readout_of_terminal setup.program state stopped
       exact ⟨terminal, read,
         ProtocolState.failedReveals_pos_of_owesFailure who setup.program state owed read⟩
-
-/-- Every terminal continuation of an extra action publicly defaults its owner,
-using actual trace provenance rather than arbitrary failed cells. -/
-theorem deviation_defaulted [Finite Player]
-    (admission : CommitmentInterface setup.program) (wellFormed : setup.WellFormed)
-    (certificate :
-      (setup.executionProtocol admission).WellFoundedHistories)
-    [∀ who, DecidableEq
-      ((setup.informationModel admission).InfoState who)]
-    (profile : ∀ who,
-      (setup.informationModel admission).BehavioralPolicy who)
-    (who : Player) (site : setup.intendedModel.InformationSite who)
-    (action : (setup.informationModel admission).Choice who
-      ((setup.intendedRestriction admission).site who site).1)
-    (extra : action ∉ Set.range ((setup.intendedRestriction admission).choice who site.1))
-    (history : setup.intendedModel.InformationHistory who site.1) :
-    ∀ final ∈ ((setup.informationModel
-        admission).runBehavioralTerminalFrom certificate
-        (Profile.update
-          (sig := (setup.informationModel
-            admission).behavioralSignature) profile who
-          ((profile who).commit
-            ((setup.intendedRestriction admission).site who site).1 action))
-        ((setup.intendedRestriction admission).history history.1)).support,
-      ∃ terminal, setup.protocolReadout final.state = some terminal ∧
-        who ∈ terminal.defaulted := by
-  intro final supported
-  obtain ⟨owed, stopped⟩ := setup.deviation_owesFailure admission wellFormed certificate
-    profile who site action extra history final supported
-  cases finalState : final.state with
-  | none =>
-      rw [finalState] at owed
-      exact owed.elim
-  | some state =>
-      rw [finalState] at owed stopped
-      obtain ⟨terminal, read⟩ :=
-        ProtocolState.exists_readout_of_terminal setup.program state stopped
-      have trace := final.trace
-      rw [finalState] at trace
-      exact ⟨terminal, read,
-        setup.defaulted_of_owesFailure_trace admission trace who owed read⟩
 
 /-- **Intended-game preservation.** For a well-formed setup with finite
 commitment payload types and a finite initial law, every sequential equilibrium
@@ -550,138 +474,6 @@ theorem intended_forfeit_sequentialEquilibrium_preserved [Finite Player]
     obtain ⟨intendedFinal, _, rfl⟩ := reached
     exact setup.failedReveals_eq_zero_of_intendedState
       (setup.intendedState_trace wellFormed intendedFinal.trace) who read
-  · have readouts := congrArg (PMF.map fun pair => (setup.protocolReadout pair.1.state, pair.2))
-      jointDistribution
-    simp only [PMF.map_comp] at readouts
-    exact readouts.symm
-
-/-- Every intended sequential equilibrium extends to the source game with
-fixed exit utility under any sitewise binding admission. The declared exit
-payoff is compared only with actual intended terminal readouts. The target
-retains the intended strategy, the intended belief at every intended information
-set, and the joint typed-readout/payoff law, and its
-equilibrium paths have neither a public default nor a failed reveal. -/
-theorem intended_sequentialEquilibrium_preserved [Finite Player]
-    (admission : CommitmentInterface setup.program)
-    (finite : setup.program.FiniteBindingTypes) [setup.FiniteInitialSupport]
-    (wellFormed : setup.WellFormed) {Parameter : Type}
-    (parameter : State L setup.context → Parameter)
-    (utility : Parameter × PublicOutcome setup.program → Player → ℝ)
-    (excludedPayoff : Player → ℝ)
-    (below : ∀ (final : setup.intendedProtocol.History) terminal,
-      setup.protocolReadout final.state = some terminal →
-        ∀ who, excludedPayoff who ≤ utility (setup.parameterOutcome parameter terminal) who)
-    (intended : setup.intendedModel.BehavioralAssessment)
-    (equilibrium : setup.IntendedSequentialEquilibrium parameter utility intended) :
-    ∃ target : (setup.informationModel admission).BehavioralAssessment,
-      target.IsSequentialEquilibrium (setup.decision_antichain admission)
-        (setup.protocol_bounded admission).wellFoundedHistories
-        (fun who final => (setup.protocolReadout final.state).elim 0
-          (fun terminal => exclusionUtility setup.program excludedPayoff utility
-            (setup.parameterOutcome parameter terminal) who)) ∧
-      (setup.intendedRestriction admission).ExtendsProfile intended.strategy target.strategy ∧
-      (∀ who site, target.belief who ((setup.intendedRestriction admission).site who site) =
-        (intended.belief who site).map
-          ((setup.intendedRestriction admission).informationHistory who site)) ∧
-      (∀ final ∈ ((setup.informationModel admission).runBehavioralTerminalFrom
-          (setup.protocol_bounded admission).wellFoundedHistories target.strategy
-          (setup.executionProtocol admission).initHistory).support,
-        ∀ terminal, setup.protocolReadout final.state = some terminal →
-          terminal.defaulted = ∅ ∧
-            ∀ who, failedReveals setup.program who (publicOutcome setup.program terminal) = 0) ∧
-      ((setup.informationModel admission).runBehavioralTerminalFrom
-          (setup.protocol_bounded admission).wellFoundedHistories target.strategy
-          (setup.executionProtocol admission).initHistory).map
-          (fun final => (setup.protocolReadout final.state,
-            fun who => (setup.protocolReadout final.state).elim 0
-              (fun terminal => exclusionUtility setup.program excludedPayoff utility
-                (setup.parameterOutcome parameter terminal) who))) =
-        (setup.intendedModel.runBehavioralTerminalFrom
-          setup.intended_bounded.wellFoundedHistories intended.strategy
-          setup.intendedProtocol.initHistory).map
-          (fun final => (setup.protocolReadout final.state,
-            fun who => (setup.protocolReadout final.state).elim 0
-              (fun terminal => utility (setup.parameterOutcome parameter terminal) who))) := by
-  classical
-  let restriction := setup.intendedRestriction admission
-  let intendedTerminates := setup.intended_bounded.wellFoundedHistories
-  let sourceTerminates := (setup.protocol_bounded admission).wellFoundedHistories
-  have : Finite (setup.executionProtocol admission).History := setup.finite_history finite _
-  have : Finite setup.intendedProtocol.History :=
-    Finite.of_injective restriction.history restriction.history.injective
-  let intendedPayoff : Player → setup.intendedProtocol.History → ℝ :=
-    fun who final => (setup.protocolReadout final.state).elim 0
-      (fun terminal => utility (setup.parameterOutcome parameter terminal) who)
-  let sourcePayoff : Player → (setup.executionProtocol admission).History → ℝ :=
-    fun who final => (setup.protocolReadout final.state).elim 0
-      (fun terminal => exclusionUtility setup.program excludedPayoff utility
-        (setup.parameterOutcome parameter terminal) who)
-  have matching : ∀ who (history : setup.intendedProtocol.History),
-      sourcePayoff who (restriction.history history) = intendedPayoff who history := by
-    intro who history
-    change (setup.protocolReadout history.state).elim 0 _ =
-      (setup.protocolReadout history.state).elim 0 _
-    cases read : setup.protocolReadout history.state with
-    | none => rfl
-    | some terminal =>
-        exact exclusionUtility_of_not_defaulted setup.program excludedPayoff utility
-          (setup.not_defaulted_of_intendedState
-            (setup.intendedState_trace wellFormed history.trace) who read)
-  let comparator : ∀ who (site : setup.intendedModel.InformationSite who),
-      (setup.informationModel admission).Choice who (restriction.site who site).1 →
-        PMF (setup.intendedModel.Choice who site.1) :=
-    fun _ _ _ => PMF.pure (Classical.arbitrary _)
-  obtain ⟨target, sequential, agrees, beliefs, historyLaw, jointDistribution⟩ :=
-    restriction.sequentialEquilibrium_extends_of_comparator_unclocked
-      setup.intended_decision_antichain intendedTerminates sourceTerminates
-      (setup.uniformReference finite _) (setup.uniformReference_fullyMixed finite _)
-      (setup.protocol_decisionRecall _) intendedPayoff sourcePayoff matching comparator
-      (by
-        intro sourceProfile targetProfile _ who site action extra history
-        let deviationLaw := (setup.informationModel admission).runBehavioralTerminalFrom
-          sourceTerminates
-          (Profile.update (sig := (setup.informationModel admission).behavioralSignature)
-            targetProfile who
-            ((targetProfile who).commit (restriction.site who site).1 action))
-          (restriction.history history.1)
-        let comparatorLaw := setup.intendedModel.runBehavioralTerminalFrom intendedTerminates
-          (Profile.update (sig := setup.intendedModel.behavioralSignature) sourceProfile who
-            ((sourceProfile who).withLaw site.1 (comparator who site action))) history.1
-        have deviation := setup.deviation_defaulted admission wellFormed sourceTerminates
-          targetProfile who site action extra history
-        have exitValue : expect deviationLaw (sourcePayoff who) = excludedPayoff who := by
-          calc _ = expect deviationLaw (fun _ => excludedPayoff who) := by
-                apply expect_congr_on_support
-                intro final supported
-                obtain ⟨terminal, read, defaulted⟩ := deviation final supported
-                change (setup.protocolReadout final.state).elim 0 _ = excludedPayoff who
-                rw [read]
-                exact exclusionUtility_of_defaulted setup.program excludedPayoff utility defaulted
-            _ = excludedPayoff who := expect_constant _ _
-        change expect deviationLaw (sourcePayoff who) ≤
-          expect comparatorLaw (intendedPayoff who)
-        rw [exitValue]
-        calc _ = expect comparatorLaw (fun _ => excludedPayoff who) :=
-              (expect_constant _ _).symm
-          _ ≤ _ := by
-            refine expect_mono (fun final supported => ?_) (payoffIntegrable_constant _ _)
-              (payoffIntegrable_of_finite _ _)
-            obtain ⟨terminal, read⟩ := setup.exists_protocolReadout_of_terminal admission
-              (setup.intendedModel.runBehavioralTerminalFrom_support_terminal intendedTerminates
-                _ _ final supported)
-            change excludedPayoff who ≤ (setup.protocolReadout final.state).elim 0 _
-            rw [read]
-            exact below final terminal read who)
-      intended equilibrium
-  refine ⟨target, sequential, agrees, beliefs, ?_, ?_⟩
-  · intro final reached terminal read
-    rw [← historyLaw, PMF.support_map] at reached
-    obtain ⟨intendedFinal, _, rfl⟩ := reached
-    have known := setup.intendedState_trace wellFormed intendedFinal.trace
-    refine ⟨Finset.eq_empty_iff_forall_notMem.mpr (fun who =>
-      setup.not_defaulted_of_intendedState known who read), ?_⟩
-    intro who
-    exact setup.failedReveals_eq_zero_of_intendedState known who read
   · have readouts := congrArg (PMF.map fun pair => (setup.protocolReadout pair.1.state, pair.2))
       jointDistribution
     simp only [PMF.map_comp] at readouts

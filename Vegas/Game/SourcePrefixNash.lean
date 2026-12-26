@@ -237,7 +237,7 @@ theorem isεNash_compileIntendedExtension (setup : Setup (Player := Player) (L :
   let admission := CommitmentInterface.forfeiture setup.program
   let repaired := setup.submittedSourceProfile target
   let source := setup.decodeBehavioralProfile admission repaired
-  have extension := setup.submittedSourceProfile_extends intended target agrees
+  have extension := setup.submittedSourceProfile_extends wellFormed intended target agrees
   have protocolNash := (setup.intended_isεNash_preserved admission finite wellFormed parameter
     utility excluded (fun _ _ _ who => low _ who) intended repaired extension ε equilibrium).1
   have sourceNash := (setup.parameterProtocol_isεNash_iff admission
@@ -307,8 +307,8 @@ theorem compileIntendedExtension_distribution (setup : Setup (Player := Player) 
     rfl
   rw [viaSome, ← protocolLaw, PMF.map_comp]
   have restrictionLaw := (setup.intendedRestriction admission).initialized_law intended repaired
-    (setup.submittedSourceProfile_extends intended target agrees) (instructionCount setup.program +
-      1)
+    (setup.submittedSourceProfile_extends wellFormed intended target agrees)
+    (instructionCount setup.program + 1)
   rw [← restrictionLaw, PMF.map_comp]
   apply map_congr_on_support _
   intro final _

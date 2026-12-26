@@ -5,6 +5,7 @@ module
 public import Vegas.Examples.OddsEvens.Service
 public import Vegas.Examples.OddsEvens.FairDistribution
 public import Vegas.Examples.OddsEvens.Equilibrium
+public import Vegas.Game.WithholdingPreservation
 public import Vegas.Game.SequentialCompilation
 public import Vegas.Game.ClientFunding
 public import Vegas.Pending.ThinnedCountCollection
@@ -152,6 +153,37 @@ theorem withholding_equilibrium_preserved
     specification.toLedgerSpec (SourceProgram.Setup.independentInputs_of_eq_pure rfl)
       (SourceProgram.Setup.failedInputsIrrelevant_of_eq_pure rfl _ _) equilibrium
   exact ⟨target, rational, law⟩
+
+/-- **Fair play survives if players may omit their actions.** The game of Odds–Evens in which
+players may omit actions has a sequential equilibrium in which everyone plays the fair bits as long
+as nobody has failed. The audited ledger has one with the same results and payoffs. -/
+theorem fair_withholding_equilibrium_exists :
+    ∃ assessment : (OddsEvens.setup.offeredModel true).BehavioralAssessment,
+      assessment.IsSequentialEquilibrium
+        (OddsEvens.setup.offeredModel_decisionRecall true).decisionInformationAntichain
+        (OddsEvens.setup.offered_bounded true).wellFoundedHistories
+        (programPayoff (fun _ => ()) OddsEvens.sourceUtility (fun _ => 0)) ∧
+      (∀ who (site : (OddsEvens.setup.offeredModel true).InformationSite who),
+        OddsEvens.setup.failedView who site.1 = ∅ →
+          (assessment.strategy who site.1).map Subtype.val =
+            (OddsEvens.uniformProfile who site.1).map Subtype.val) ∧
+      let raw := OddsEvens.bounds.rawMenu rt leaks
+      ∃ target : (raw.information initial steps serviceScheduler).BehavioralAssessment,
+        target.IsSequentialEquilibrium
+          (raw.decisionInformationAntichain initial steps serviceScheduler)
+          (raw.bounded initial steps serviceScheduler).wellFoundedHistories
+          (fun who final => specification.game.payoff who final.state) ∧
+        (raw.run initial steps serviceScheduler target.strategy).bind
+          (fun final => specification.game.observation final.state) =
+            OddsEvens.uniformJointDistribution := by
+  obtain ⟨assessment, rational, decisions, law⟩ :=
+    OddsEvens.setup.withholding_sequentialEquilibrium_preserved (fun _ => ())
+      OddsEvens.sourceUtility (fun _ => 0) OddsEvens.finiteBindingTypes OddsEvens.wellFormed
+      (fun _ _ _ who => (OddsEvens.sourceUtility_bounds _ who).1)
+      OddsEvens.uniformAssessment_equilibrium
+  obtain ⟨target, optimal, same⟩ := withholding_equilibrium_preserved rational
+  exact ⟨assessment, rational, fun who site nobody => (decisions who site nobody).1, target,
+    optimal, same.trans (law.trans OddsEvens.uniform_source_joint_distribution)⟩
 
 /-- The actual forced-exit runtime realizes the fair independent-bit source
 assessment, with its complete typed/payoff law and expected payoff one hundred. -/

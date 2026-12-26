@@ -20,11 +20,10 @@ namespace Vegas.Examples.OddsEvens
 open SourceProgram GameTheory GameTheory.Protocol
   GameTheory.Protocol.InformationModel GameTheory.Math.Probability
 
-private theorem bit_mem_intended {Γ : SourceCtx Player simpleExpr}
+private theorem bit_predicted {Γ : SourceCtx Player simpleExpr}
     (bit : Bool) (who owner : Player) (name : VarId)
     (view : SourceObservation simpleExpr who Γ) :
-    bit ∈ intendedValues who (acceptGuard owner name) view := by
-  apply Or.inl
+    bit ∈ predictedValues who (acceptGuard owner name) view := by
   intro same
   cases same
   let clause : SourceClause simpleExpr Γ who name (.bool) :=
@@ -49,31 +48,18 @@ def intendedBitAction (bit : Bool) (who : Player) (view : setup.ProtocolView who
 
 theorem intendedBitAction_mem (bit : Bool) (who : Player) (view : setup.ProtocolView who) :
     intendedBitAction bit who view ∈ setup.intendedMenu who view := by
-  cases bit <;> cases who <;> rcases view with _ | (view | (view | (view | (view | view))))
+  rcases view with _ | (view | (view | (view | (view | view))))
   all_goals
-    simp only [intendedBitAction, even, odd]
-    try split_ifs
+    simp only [intendedBitAction]
+    try split_ifs with turn
   all_goals
     first
-    | solve | simp_all [Setup.intendedMenu, Setup.offeredMenu, setup, program,
-      ProtocolView.offeredMenu, ProtocolView.offered,
-        ProtocolView.actor, ProtocolView.intendedAvailable, even, odd]
-    | simpa [Setup.intendedMenu, Setup.offeredMenu, setup, program, ProtocolView.offeredMenu,
-      ProtocolView.offered,
-        ProtocolView.actor, ProtocolView.intendedAvailable, even, odd, *] using
-        (bit_mem_intended false false false 0 view.observation)
-    | simpa [Setup.intendedMenu, Setup.offeredMenu, setup, program, ProtocolView.offeredMenu,
-      ProtocolView.offered,
-        ProtocolView.actor, ProtocolView.intendedAvailable, even, odd, *] using
-        (bit_mem_intended false true true 1 view.observation)
-    | simpa [Setup.intendedMenu, Setup.offeredMenu, setup, program, ProtocolView.offeredMenu,
-      ProtocolView.offered,
-        ProtocolView.actor, ProtocolView.intendedAvailable, even, odd, *] using
-        (bit_mem_intended true false false 0 view.observation)
-    | simpa [Setup.intendedMenu, Setup.offeredMenu, setup, program, ProtocolView.offeredMenu,
-      ProtocolView.offered,
-        ProtocolView.actor, ProtocolView.intendedAvailable, even, odd, *] using
-        (bit_mem_intended true true true 1 view.observation)
+    | exact ⟨ProtocolView.turn_iff.mpr turn, some bit,
+        fun _ same => Option.some.inj same ▸ bit_predicted _ _ _ _ _, nofun, rfl⟩
+    | exact ⟨ProtocolView.turn_iff.mpr turn, true, nofun, rfl⟩
+    | exact fun acts => turn (ProtocolView.turn_iff.mp acts)
+    | (intro acts; cases acts)
+    | rfl
 
 def intendedBitChoice (bit : Bool) (who : Player) (view : setup.ProtocolView who) :
     setup.intendedModel.Choice who view :=
@@ -87,14 +73,21 @@ theorem intendedBitChoice_surjective (who : Player) (view : setup.ProtocolView w
     exact ⟨bit, Subtype.ext same⟩
   change Option (OwnAction Player simpleExpr) at selected
   change selected ∈ setup.intendedMenu who view at legal
-  cases who <;> rcases view with _ | (view | (view | (view | (view | view)))) <;>
+  rcases view with _ | (view | (view | (view | (view | view)))) <;>
     rcases selected with _ | action
   all_goals
-    aesop (config := { terminal := false, warnOnNonterminal := false })
-      (add simp [Setup.intendedMenu, Setup.offeredMenu, setup, program, ProtocolView.offeredMenu,
-        ProtocolView.offered,
-      ProtocolView.actor, ProtocolView.intendedAvailable, intendedBitAction, even, odd,
-      Set.mem_ofPred_eq, Set.mem_singleton_iff, Set.mem_empty_iff_false])
+    first
+    | exact ⟨false, rfl⟩
+    | exact ⟨false, ite_eq_right fun turn => legal (ProtocolView.turn_iff.mpr turn)⟩
+    | obtain ⟨acts, _ | bit, _, forced, rfl⟩ := legal
+      · exact absurd ((forced rfl).resolve_left nofun)
+          (Set.ne_empty_iff_nonempty.mpr ⟨false, bit_predicted _ _ _ _ _⟩)
+      · exact ⟨bit, ite_eq_left (ProtocolView.turn_iff.mp acts)⟩
+    | obtain ⟨acts, _ | _, must, rfl⟩ := legal
+      · exact nomatch must rfl
+      · exact ⟨false, ite_eq_left (ProtocolView.turn_iff.mp acts)⟩
+    | exact False.elim legal.2
+    | cases legal
 
 def bitProfile (law : Player → PMF Bool) : ∀ who, setup.intendedModel.BehavioralPolicy who :=
   fun who view => (law who).map (fun bit => intendedBitChoice bit who view)

@@ -27,7 +27,7 @@ private theorem intendedFor_of_entry {Γ : SourceCtx Player L} {O : Finset VarId
   cases program <;> exact holds
 
 /-- If a completion keeps its player on the intended play, then its decoded choice is offered to
-the player, whether it may omit actions or not. -/
+the player, even if players may not omit actions. -/
 theorem offered_of_decode_intendedFor {Field : Type} [DecidableEq Field]
     {layout : Field → EventGraph.EventField Player L} {Γ : SourceCtx Player L}
     {openNames : Finset VarId} (program : SourceProgram Player L Γ openNames) :
@@ -47,8 +47,7 @@ theorem offered_of_decode_intendedFor {Field : Type} [DecidableEq Field]
         (fun _ => decodeEventAction program ⟨count, bound⟩ action)).support →
       IntendedFor actor program target →
       ∃ act, decodeEventAction program ⟨count, bound⟩ action = some act ∧
-        act ∈ ProtocolView.intendedAvailable actor program (observe actor program state) ∧
-          act ∈ ProtocolView.withholdingAvailable actor program (observe actor program state) := by
+        act ∈ ProtocolView.offered false actor program (observe actor program state) := by
   induction program with
   | ret _ =>
       intro count _ _ _ _ _ _ _ _ bound
@@ -107,8 +106,8 @@ theorem offered_of_decode_intendedFor {Field : Type} [DecidableEq Field]
                     simpa only [commitSuccessor, before.active, ite_false, Option.getD_some,
                       SourceClause.predicts_weaken] using prediction
                   have predicted := (mem_predictedValues_self guard _ value).mpr accepted
-                  exact ⟨_, rfl, ⟨value, Or.inl predicted, rfl⟩, some value,
-                    fun _ same => Option.some.inj same ▸ predicted, rfl⟩
+                  exact ⟨_, rfl, some value, fun _ same => Option.some.inj same ▸ predicted,
+                    nofun, rfl⟩
       | succ count =>
           simp only [decodeSourcePrefix?] at decoded
           obtain ⟨rest, read, rfl⟩ := Option.map_eq_some_iff.mp decoded
@@ -137,7 +136,7 @@ theorem offered_of_decode_intendedFor {Field : Type} [DecidableEq Field]
               ⟨cells, registry, revelations, history, defaults⟩ action)) at after
             exact intendedFor_of_entry next _ owner after
           cases action with
-          | true => exact ⟨_, rfl, rfl, true, rfl⟩
+          | true => exact ⟨_, rfl, true, nofun, rfl⟩
           | false =>
               have active := afterConfig.active
               simp [revealSuccessor, Config.defaulted, DefaultHistory.defaulted,

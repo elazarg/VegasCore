@@ -153,7 +153,7 @@ theorem native_compileIntendedExtension_isεNash_of_charge
       outcome.1
   let nativeUtility := setup.graphConfigPayoff deps parameter charged
   have repairedAgrees : (setup.intendedRestriction admission).ExtendsProfile intended repaired :=
-    setup.submittedSourceProfile_extends intended forced
+    setup.submittedSourceProfile_extends wellFormed intended forced
       (setup.disclosingSourceProfile_extends intended target agrees)
   have repairedSubmits : ∀ who, SourceProgram.SubmitsBindings setup.program
       (repairedSource who) := setup.submittedSourceProfile_submits forced

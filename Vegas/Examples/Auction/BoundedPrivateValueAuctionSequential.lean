@@ -26,11 +26,10 @@ open CommitRevealAuction (Player)
 
 variable (prior : PMF (Player → Bid))
 
-private theorem bid_mem_intended {Γ : SourceCtx Player simpleExpr}
+private theorem bid_predicted {Γ : SourceCtx Player simpleExpr}
     (value : Bid) (who owner : Player) (name : VarId)
     (view : SourceObservation simpleExpr who Γ) :
-    value ∈ intendedValues who (BoundedPaymentAuction.acceptGuard owner name) view := by
-  apply Or.inl
+    value ∈ predictedValues who (BoundedPaymentAuction.acceptGuard owner name) view := by
   intro same
   cases same
   let clause : SourceClause simpleExpr Γ who name (.range 0 6) :=
@@ -56,22 +55,18 @@ def intendedBidAction (value : Bid) (who : Player) (view : (setup prior).Protoco
 theorem intendedBidAction_mem (value : Bid) (who : Player)
     (view : (setup prior).ProtocolView who) :
     intendedBidAction prior value who view ∈ (setup prior).intendedMenu who view := by
-  cases who <;> rcases view with _ | (view | (view | (view | (view | view))))
+  rcases view with _ | (view | (view | (view | (view | view))))
   all_goals
     simp only [intendedBidAction]
-    try split_ifs
-  all_goals simp_all only [Setup.intendedMenu, Setup.offeredMenu, Set.ofPred_eq_eq_singleton,
-    Set.mem_singleton_iff, setup, program, Finset.insert_empty, Int.reduceNeg,
-    true_and, ProtocolView.offeredMenu, ProtocolView.offered, ProtocolView.actor, Sum.elim_inl,
-    ↓reduceIte, ProtocolView.intendedAvailable, Subtype.exists, Nat.cast_ofNat,
-    Int.reduceAdd, zero_add, Set.mem_Icc, Set.mem_ofPred_eq, ne_eq,
-    not_true_eq_false, OwnAction.commit.injEq, heq_eq_eq, Option.some.injEq,
-    PublicationResult.success.injEq, Subtype.ext_iff, exists_and_right,
-    exists_eq_right', Subtype.coe_eta, exists_prop, Decidable.not_not,
-    reduceCtorEq, false_and, not_false_eq_true, and_true, Sum.elim_inr,
-    Option.ite_none_left_eq_some, and_false, Set.mem_empty_iff_false, and_self]
+    try split_ifs with turn
   all_goals
-    exact ⟨value.property, bid_mem_intended value _ _ _ _⟩
+    first
+    | exact ⟨ProtocolView.turn_iff.mpr turn, some value,
+        fun _ same => Option.some.inj same ▸ bid_predicted _ _ _ _ _, nofun, rfl⟩
+    | exact ⟨ProtocolView.turn_iff.mpr turn, true, nofun, rfl⟩
+    | exact fun acts => turn (ProtocolView.turn_iff.mp acts)
+    | (intro acts; cases acts)
+    | rfl
 
 def intendedBidChoice (value : Bid) (who : Player) (view : (setup prior).ProtocolView who) :
     (setup prior).intendedModel.Choice who view :=
@@ -85,14 +80,35 @@ theorem intendedBidChoice_surjective (who : Player) (view : (setup prior).Protoc
     exact ⟨value, Subtype.ext same⟩
   change Option (OwnAction Player simpleExpr) at selected
   change selected ∈ (setup prior).intendedMenu who view at legal
-  cases who <;> rcases view with _ | (view | (view | (view | (view | view)))) <;>
+  rcases view with _ | (view | (view | (view | (view | view)))) <;>
     rcases selected with _ | action
   all_goals
-    aesop (config := { terminal := false, warnOnNonterminal := false })
-      (add simp [Setup.intendedMenu, Setup.offeredMenu, setup, program, ProtocolView.offeredMenu,
-        ProtocolView.offered,
-      ProtocolView.actor, ProtocolView.intendedAvailable, intendedBidAction,
-      Set.mem_ofPred_eq, Set.mem_singleton_iff, Set.mem_empty_iff_false])
+    first
+    | exact ⟨default, rfl⟩
+    | exact ⟨default, ite_eq_right fun turn => legal (ProtocolView.turn_iff.mpr turn)⟩
+    | obtain ⟨acts, _ | value, _, forced, rfl⟩ := legal
+      · exact absurd ((forced rfl).resolve_left nofun)
+          (Set.ne_empty_iff_nonempty.mpr ⟨default, bid_predicted _ _ _ _ _⟩)
+      · exact ⟨value, ite_eq_left (ProtocolView.turn_iff.mp acts)⟩
+    | obtain ⟨acts, _ | _, must, rfl⟩ := legal
+      · exact nomatch must rfl
+      · exact ⟨default, ite_eq_left (ProtocolView.turn_iff.mp acts)⟩
+    | exact False.elim legal.2
+    | cases legal
+
+/-- A bidder that follows the rules always does something at its turn. -/
+private theorem intendedBid_sent {who : Player} (view : (setup prior).ProtocolView who)
+    (choice : (setup prior).intendedModel.Choice who view) :
+    ∀ action ∈ choice.1, action.sent ≠ none := by
+  obtain ⟨value, rfl⟩ := intendedBidChoice_surjective prior who view choice
+  change ∀ action ∈ intendedBidAction prior value who view, action.sent ≠ none
+  rcases view with _ | (view | (view | (view | (view | view))))
+  all_goals
+    simp only [intendedBidAction]
+    try split_ifs
+  all_goals
+    rintro _ ⟨⟩
+  all_goals exact nofun
 
 def ownValue (who : Player) (view : (setup prior).ProtocolView who) : Bid :=
   match view with
@@ -540,7 +556,8 @@ private theorem history_comparison (who : Player)
     expect ((setup prior).continuationDistribution truthful history.val.state)
       (fun terminal => utility ((setup prior).parameterOutcome values terminal) who) := by
   apply source_optimal_of_active prior who _
-    (fun actor => (setup prior).intendedSourceProfile_honest (.values program) _ actor)
+    (fun actor => (setup prior).intendedSourceProfile_honest (.values program) _ actor
+      fun info choice _ => intendedBid_sent prior info choice)
     ?_ history.val.state
     (InformationModel.InformationSite.active (setup prior).intendedModel site history)
     ((setup prior).intendedState_trace (wellFormed prior) history.val.trace)

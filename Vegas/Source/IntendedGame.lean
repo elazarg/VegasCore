@@ -26,8 +26,8 @@ The menus are restrictions of the source menus under the value interface, so the
 restriction of the source information model and embeds into it
 (`Vegas.SourceProgram.Setup.offeredRestriction`).
 
-The definitions are total: where no value is predicted to be accepted and players may not omit a
-commitment, the commit menu is the full value menu. A well-formed setup
+The definitions are total: where no value is predicted to be accepted, a player can only omit the
+commitment, even if players may not omit actions. A well-formed setup
 (`Vegas.SourceProgram.Setup.WellFormed`) never reaches such a commit: every
 guard is satisfiable at every commit the intended game reaches, given its
 author's observation, and the initial law binds a value in every commitment
@@ -52,22 +52,6 @@ def predictedValues (who : Player) (guard : SourceGuard L Γ owner name payload)
     (observation : SourceObservation L who Γ) : Set (L.Val payload) :=
   {value | ∀ same : owner = who, guard.predicts (same ▸ observation) value = true}
 
-/-- The values the intended game offers at a commit: the predicted values, or
-every value when none is predicted. -/
-def intendedValues (who : Player) (guard : SourceGuard L Γ owner name payload)
-    (observation : SourceObservation L who Γ) : Set (L.Val payload) :=
-  {value | value ∈ predictedValues who guard observation ∨
-    predictedValues who guard observation = ∅}
-
-omit [DecidableEq Player] [IExpr.ResultTypes L] in
-theorem intendedValues_nonempty (who : Player) (guard : SourceGuard L Γ owner name payload)
-    (observation : SourceObservation L who Γ) :
-    ∃ value, value ∈ intendedValues who guard observation := by
-  by_cases empty : predictedValues who guard observation = ∅
-  · exact ⟨L.someValue payload, Or.inr empty⟩
-  · obtain ⟨value, predicted⟩ := Set.ne_empty_iff_nonempty.mp empty
-    exact ⟨value, Or.inl predicted⟩
-
 omit [DecidableEq Player] [IExpr.ResultTypes L] in
 /-- At the owner's own observation, the predicted values are those the guard is
 predicted to accept. -/
@@ -77,17 +61,13 @@ theorem mem_predictedValues_self (guard : SourceGuard L Γ owner name payload)
   ⟨fun predicted => predicted rfl, fun accepted same => by cases same; exact accepted⟩
 
 omit [DecidableEq Player] [IExpr.ResultTypes L] in
-/-- Once some value is predicted to be accepted, the intended values at the
-owner's observation are exactly the predicted ones. -/
-theorem mem_intendedValues_self (guard : SourceGuard L Γ owner name payload)
-    (observation : SourceObservation L owner Γ)
-    (satisfiable : ∃ value, guard.predicts observation value = true) (value : L.Val payload) :
-    value ∈ intendedValues owner guard observation ↔ guard.predicts observation value = true := by
-  obtain ⟨witness, accepted⟩ := satisfiable
-  have nonempty : predictedValues owner guard observation ≠ ∅ :=
-    Set.ne_empty_iff_nonempty.mpr
-      ⟨witness, (mem_predictedValues_self guard observation _).mpr accepted⟩
-  exact (or_iff_left nonempty).trans (mem_predictedValues_self guard observation value)
+/-- If the guard is predicted to accept some value, then there is a predicted value. -/
+theorem predictedValues_ne_empty {guard : SourceGuard L Γ owner name payload}
+    {observation : SourceObservation L owner Γ}
+    (satisfiable : ∃ value, guard.predicts observation value = true) :
+    predictedValues owner guard observation ≠ ∅ :=
+  let ⟨value, accepted⟩ := satisfiable
+  Set.ne_empty_iff_nonempty.mpr ⟨value, (mem_predictedValues_self guard observation _).mpr accepted⟩
 
 end Values
 
@@ -110,45 +90,34 @@ def GuardsSatisfiableFrom : {Γ : SourceCtx Player L} → {O : Finset VarId} →
 
 namespace ProtocolView
 
-/-- The actions the intended game offers at a program point: predicted values
-at a commit, opening at a reveal. -/
-def intendedAvailable (who : Player) : {Γ : SourceCtx Player L} → {O : Finset VarId} →
+/-- **The actions that the rules offer** at a program point: a predicted value at a commit, opening
+at a reveal. A player may do nothing instead if `omits` says so, and at a commit also if no value is
+predicted. -/
+def offered (omits : Bool) (who : Player) : {Γ : SourceCtx Player L} → {O : Finset VarId} →
     (program : SourceProgram Player L Γ O) → ProtocolView who program →
       Set (OwnAction Player L)
   | _, _, .ret _ => fun _ => ∅
-  | _, _, .sample _ _ _ next => Sum.elim (fun _ => ∅) (intendedAvailable who next)
-  | _, _, .commit (payload := payload) name owner _ guard next =>
-      Sum.elim
-        (fun view => {action | ∃ value ∈ intendedValues who guard view.observation,
-          action = .commit owner name payload (some (.success value))})
-        (intendedAvailable who next)
-  | _, _, .reveal _ owner name _ _ _ next =>
-      Sum.elim (fun _ => {.reveal owner name true}) (intendedAvailable who next)
-
-/-- The actions of the game in which players may omit an action: at a commit a predicted value or
-nothing, at a reveal opening or not. -/
-def withholdingAvailable (who : Player) : {Γ : SourceCtx Player L} → {O : Finset VarId} →
-    (program : SourceProgram Player L Γ O) → ProtocolView who program →
-      Set (OwnAction Player L)
-  | _, _, .ret _ => fun _ => ∅
-  | _, _, .sample _ _ _ next => Sum.elim (fun _ => ∅) (withholdingAvailable who next)
+  | _, _, .sample _ _ _ next => Sum.elim (fun _ => ∅) (offered omits who next)
   | _, _, .commit (payload := payload) name owner _ guard next =>
       Sum.elim
         (fun view => {action | ∃ choice : Option (L.Val payload),
           (∀ value ∈ choice, value ∈ predictedValues who guard view.observation) ∧
-            action = .commit owner name payload (choice.map .success)})
-        (withholdingAvailable who next)
+            (choice = none → omits = true ∨ predictedValues who guard view.observation = ∅) ∧
+              action = .commit owner name payload (choice.map .success)})
+        (offered omits who next)
   | _, _, .reveal _ owner name _ _ _ next =>
-      Sum.elim (fun _ => {action | ∃ opens, action = .reveal owner name opens})
-        (withholdingAvailable who next)
+      Sum.elim
+        (fun _ => {action | ∃ opens, (opens = false → omits = true) ∧
+          action = .reveal owner name opens})
+        (offered omits who next)
 
-/-- The actions that the rules offer, if players may omit an action or not. -/
-def offered (omits : Bool) (who : Player) {Γ : SourceCtx Player L} {O : Finset VarId}
-    (program : SourceProgram Player L Γ O) (view : ProtocolView who program) :
-    Set (OwnAction Player L) :=
-  match omits with
-  | false => intendedAvailable who program view
-  | true => withholdingAvailable who program view
+omit [IExpr.ResultTypes L] in
+/-- It is a player's turn if it owns the instruction and has not failed. -/
+theorem turn_iff {owner who : Player} {failed : Finset Player} :
+    (if owner ∈ failed then none else some owner) = some who ↔ who = owner ∧ owner ∉ failed := by
+  split_ifs with gone
+  · exact iff_of_false nofun fun turn => turn.2 gone
+  · exact ⟨fun same => ⟨(Option.some.inj same).symm, gone⟩, fun turn => congrArg some turn.1.symm⟩
 
 /-- The local menu for the offered actions. -/
 def offeredMenu (omits : Bool) (who : Player) {Γ : SourceCtx Player L} {O : Finset VarId}
@@ -158,62 +127,51 @@ def offeredMenu (omits : Bool) (who : Player) {Γ : SourceCtx Player L} {O : Fin
   | some action => actor who program view = some who ∧ action ∈ offered omits who program view
   | none => actor who program view ≠ some who
 
-/-- The intended actions are source actions under every admission. -/
-theorem intendedAvailable_subset (who : Player) : {Γ : SourceCtx Player L} → {O : Finset VarId} →
-    (program : SourceProgram Player L Γ O) → (admission : CommitmentInterface program) →
-    (view : ProtocolView who program) →
-      intendedAvailable who program view ⊆ available who program admission view
-  | _, _, .ret _, _, _ => fun _ impossible => impossible.elim
-  | _, _, .sample _ _ _ next, admission, view => by
-      cases view with
-      | inl _ => exact fun _ impossible => impossible.elim
-      | inr later => exact intendedAvailable_subset who next admission later
-  | _, _, .commit _ _ _ _ next, admission, view => by
-      cases view with
-      | inl _ =>
-          rintro action ⟨value, _, rfl⟩
-          exact ⟨some (.success value), CommitmentAdmission.admits_success _ _, rfl⟩
-      | inr later =>
-          exact intendedAvailable_subset who next (fun site => admission (some site)) later
-  | _, _, .reveal _ _ _ _ _ _ next, admission, view => by
-      cases view with
-      | inl _ =>
-          rintro action rfl
-          exact ⟨true, rfl⟩
-      | inr later => exact intendedAvailable_subset who next admission later
-
-theorem withholdingAvailable_subset (who : Player) : {Γ : SourceCtx Player L} →
+/-- The offered actions are source actions under every admission. -/
+theorem offered_subset {omits : Bool} (who : Player) : {Γ : SourceCtx Player L} →
     {O : Finset VarId} → (program : SourceProgram Player L Γ O) →
     (admission : CommitmentInterface program) → (view : ProtocolView who program) →
-      withholdingAvailable who program view ⊆ available who program admission view
+      offered omits who program view ⊆ available who program admission view
   | _, _, .ret _, _, _ => fun _ impossible => impossible.elim
   | _, _, .sample _ _ _ next, admission, view => by
       cases view with
       | inl _ => exact fun _ impossible => impossible.elim
-      | inr later => exact withholdingAvailable_subset who next admission later
+      | inr later => exact offered_subset who next admission later
   | _, _, .commit _ _ _ _ next, admission, view => by
       cases view with
       | inl _ =>
-          rintro action ⟨choice, _, rfl⟩
+          rintro action ⟨choice, _, _, rfl⟩
           refine ⟨choice.map .success, ?_, rfl⟩
           cases choice with
           | none => trivial
           | some value => exact CommitmentAdmission.admits_success _ _
-      | inr later =>
-          exact withholdingAvailable_subset who next (fun site => admission (some site)) later
+      | inr later => exact offered_subset who next (fun site => admission (some site)) later
   | _, _, .reveal _ _ _ _ _ _ next, admission, view => by
       cases view with
-      | inl _ => exact fun _ => id
-      | inr later => exact withholdingAvailable_subset who next admission later
+      | inl _ => exact fun _ ⟨opens, _, same⟩ => ⟨opens, same⟩
+      | inr later => exact offered_subset who next admission later
 
-/-- The offered actions are source actions under every admission. -/
-theorem offered_subset (omits : Bool) (who : Player) {Γ : SourceCtx Player L} {O : Finset VarId}
-    (program : SourceProgram Player L Γ O) (admission : CommitmentInterface program)
-    (view : ProtocolView who program) :
-    offered omits who program view ⊆ available who program admission view := by
-  cases omits
-  · exact intendedAvailable_subset who program admission view
-  · exact withholdingAvailable_subset who program admission view
+/-- What is offered to players who may not omit actions is offered to players who may. -/
+theorem offered_mono (omits : Bool) (who : Player) : {Γ : SourceCtx Player L} →
+    {O : Finset VarId} → (program : SourceProgram Player L Γ O) →
+    (view : ProtocolView who program) →
+      offered false who program view ⊆ offered omits who program view
+  | _, _, .ret _, _ => fun _ impossible => impossible.elim
+  | _, _, .sample _ _ _ next, view => by
+      cases view with
+      | inl _ => exact fun _ impossible => impossible.elim
+      | inr later => exact offered_mono omits who next later
+  | _, _, .commit _ _ _ _ next, view => by
+      cases view with
+      | inl _ =>
+          exact fun _ ⟨choice, follows, forced, same⟩ =>
+            ⟨choice, follows, fun gone => .inr ((forced gone).resolve_left nofun), same⟩
+      | inr later => exact offered_mono omits who next later
+  | _, _, .reveal _ _ _ _ _ _ next, view => by
+      cases view with
+      | inl _ =>
+          exact fun _ ⟨opens, must, same⟩ => ⟨opens, fun refuses => (nomatch must refuses), same⟩
+      | inr later => exact offered_mono omits who next later
 
 theorem offeredMenu_subset (omits : Bool) (who : Player) {Γ : SourceCtx Player L}
     {O : Finset VarId} (program : SourceProgram Player L Γ O)
@@ -222,7 +180,7 @@ theorem offeredMenu_subset (omits : Bool) (who : Player) {Γ : SourceCtx Player 
     menu who program admission view choice := by
   cases choice with
   | none => exact legal
-  | some action => exact ⟨legal.1, offered_subset omits who program admission view legal.2⟩
+  | some action => exact ⟨legal.1, offered_subset who program admission view legal.2⟩
 
 /-- Whoever acts is offered an action. -/
 theorem offered_nonempty (omits : Bool) (who : Player) : {Γ : SourceCtx Player L} →
@@ -233,31 +191,19 @@ theorem offered_nonempty (omits : Bool) (who : Player) : {Γ : SourceCtx Player 
   | _, _, .sample _ _ _ next, view, acts => by
       cases view with
       | inl _ => cases acts
-      | inr later =>
-          cases omits
-          · exact offered_nonempty false who next later acts
-          · exact offered_nonempty true who next later acts
+      | inr later => exact offered_nonempty omits who next later acts
   | _, _, .commit _ _ _ guard next, view, acts => by
       cases view with
       | inl view =>
-          cases omits
-          · obtain ⟨value, intended⟩ := intendedValues_nonempty who guard view.observation
-            exact ⟨_, value, intended, rfl⟩
-          · exact ⟨_, none, nofun, rfl⟩
-      | inr later =>
-          cases omits
-          · exact offered_nonempty false who next later acts
-          · exact offered_nonempty true who next later acts
+          by_cases empty : predictedValues who guard view.observation = ∅
+          · exact ⟨_, none, nofun, fun _ => .inr empty, rfl⟩
+          · obtain ⟨value, predicted⟩ := Set.ne_empty_iff_nonempty.mp empty
+            exact ⟨_, some value, fun _ same => Option.some.inj same ▸ predicted, nofun, rfl⟩
+      | inr later => exact offered_nonempty omits who next later acts
   | _, _, .reveal _ _ _ _ _ _ next, view, acts => by
       cases view with
-      | inl _ =>
-          cases omits
-          · exact ⟨_, rfl⟩
-          · exact ⟨_, true, rfl⟩
-      | inr later =>
-          cases omits
-          · exact offered_nonempty false who next later acts
-          · exact offered_nonempty true who next later acts
+      | inl _ => exact ⟨_, true, nofun, rfl⟩
+      | inr later => exact offered_nonempty omits who next later acts
 
 theorem offeredMenu_nonempty (omits : Bool) (who : Player) {Γ : SourceCtx Player L}
     {O : Finset VarId} (program : SourceProgram Player L Γ O) (view : ProtocolView who program) :
@@ -296,7 +242,7 @@ theorem offeredAvailable_subset (admission : CommitmentInterface setup.program)
   cases state with
   | none => exact fun _ impossible => impossible.elim
   | some state =>
-      exact ProtocolView.offered_subset omits who setup.program admission
+      exact ProtocolView.offered_subset who setup.program admission
         (ProtocolState.observe who setup.program state)
 
 theorem offeredProgress (admission : CommitmentInterface setup.program)
@@ -325,6 +271,20 @@ def offeredMenu (who : Player) : setup.ProtocolView who → Set (Option (OwnActi
   | none => {choice | choice = none}
   | some view => {choice | ProtocolView.offeredMenu omits who setup.program view choice}
 
+/-- The menu contains exactly the legal choices. -/
+theorem mem_offeredMenu (who : Player) (state : setup.ProtocolState)
+    (choice : Option (OwnAction Player L)) :
+    choice ∈ setup.offeredMenu omits who (setup.protocolObserve who state) ↔
+      LegalOption (setup.offeredProtocol omits) state who choice := by
+  cases state with
+  | none =>
+      cases choice with
+      | none => exact ⟨fun _ impossible => impossible, fun _ => rfl⟩
+      | some action =>
+          exact ⟨fun chosen => (nomatch (show some action = none from chosen)),
+            fun legal => legal.1.elim⟩
+  | some state => cases choice <;> exact Iff.rfl
+
 /-- The menu describes the same legal choices inside every binding admission interface. -/
 theorem offeredMenu_adequate (admission : CommitmentInterface setup.program)
     (who : Player) {state : setup.ProtocolState}
@@ -340,14 +300,7 @@ theorem offeredMenu_adequate (admission : CommitmentInterface setup.program)
         (included := setup.offeredAvailable_subset omits admission)
         (progress := setup.offeredProgress omits admission) trace) =
           setup.protocolObserve who state from setup.protocol_info admission who _]
-  cases state with
-  | none =>
-      cases choice with
-      | none => exact ⟨fun _ impossible => impossible, fun _ => rfl⟩
-      | some action =>
-          exact ⟨fun chosen => (nomatch (show some action = none from chosen)),
-            fun legal => legal.1.elim⟩
-  | some state => cases choice <;> exact Iff.rfl
+  exact setup.mem_offeredMenu omits who state choice
 
 /-- **The information model of a program**: the source information model under the value
 interface, with the offered actions only. -/
@@ -405,6 +358,27 @@ abbrev intendedMenu (who : Player) : setup.ProtocolView who → Set (Option (Own
 /-- The intended game embeds into every source game. -/
 abbrev intendedRestriction (admission : CommitmentInterface setup.program) :=
   setup.offeredRestriction false admission
+
+/-- The intended game embeds into the game in which players may omit actions. -/
+def withholdingRestriction : setup.intendedModel.ActionRestriction (setup.offeredModel true) :=
+  (setup.offeredModel true).menuRestriction
+    (available := setup.offeredAvailable false)
+    (included := fun state who => by
+      cases state with
+      | none => exact fun _ impossible => impossible.elim
+      | some state => exact ProtocolView.offered_mono true who setup.program _)
+    (progress := setup.offeredProgress false (.values setup.program))
+    (setup.offeredMenu false)
+    (fun who _ trace choice => by
+      rw [setup.offered_info who]
+      exact setup.mem_offeredMenu false who _ choice)
+    fun who view => by
+      cases view with
+      | none => exact fun _ chosen => chosen
+      | some view =>
+          rintro (_ | action) legal
+          · exact legal
+          · exact ⟨legal.1, ProtocolView.offered_mono true who setup.program view legal.2⟩
 
 end Setup
 

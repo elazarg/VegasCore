@@ -2,8 +2,8 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import Vegas.Game.SourceContinuation
-public import Vegas.Source.IntendedGame
+public import Vegas.Game.IntendedPreservation
+public import Vegas.Source.Omission
 public import Vegas.Source.Honest
 public import Vegas.Source.ValueBindingAdmission
 public import GameTheory.Protocol.RestrictionProfile
@@ -31,29 +31,29 @@ def NotRefusal (choice : Option (OwnAction Player L)) : Prop :=
   ∀ owner name, choice ≠ some (.reveal owner name false)
 
 /-- An intended action never refuses a disclosure. -/
-theorem ProtocolView.intendedAvailable_notRefusal (who : Player) :
+theorem ProtocolView.offered_notRefusal (who : Player) :
     {Γ : SourceCtx Player L} → {O : Finset VarId} →
     (program : SourceProgram Player L Γ O) → (view : ProtocolView who program) →
-      ∀ action ∈ intendedAvailable who program view, NotRefusal (some action)
+      ∀ action ∈ offered false who program view, NotRefusal (some action)
   | _, _, .ret _, _, _, member => member.elim
   | _, _, .sample _ _ _ next, view, action, member => by
       cases view with
       | inl _ => exact member.elim
-      | inr later => exact intendedAvailable_notRefusal who next later action member
+      | inr later => exact offered_notRefusal who next later action member
   | _, _, .commit _ _ _ _ next, view, action, member => by
       cases view with
       | inl _ =>
-          obtain ⟨_, _, rfl⟩ := member
+          obtain ⟨_, _, _, rfl⟩ := member
           exact fun _ _ => nofun
-      | inr later => exact intendedAvailable_notRefusal who next later action member
+      | inr later => exact offered_notRefusal who next later action member
   | _, _, .reveal _ _ _ _ _ _ next, view, action, member => by
       cases view with
       | inl _ =>
-          change action = _ at member
-          subst member
-          intro other otherName same
-          simp at same
-      | inr later => exact intendedAvailable_notRefusal who next later action member
+          obtain ⟨_ | _, must, rfl⟩ := member
+          · exact nomatch must rfl
+          · intro other otherName same
+            simp at same
+      | inr later => exact offered_notRefusal who next later action member
 
 /-- A protocol policy that never refuses decodes to a disclosing source policy. -/
 theorem BehavioralPolicy.disclosing_fromProtocol {who : Player} :
@@ -89,8 +89,8 @@ theorem BehavioralPolicy.disclosing_fromProtocol {who : Player} :
           subst decision
           exact notRefused owner name rfl
 
-/-- A protocol policy supported by intended choices binds a value and opens,
-including at abstract views that are not reached by the intended profile. -/
+/-- A protocol policy that omits nothing and is supported by intended choices binds a value and
+opens, including at abstract views that are not reached by the intended profile. -/
 theorem BehavioralPolicy.honest_fromProtocol_of_intended {who : Player} :
     {Γ : SourceCtx Player L} → {O : Finset VarId} →
     (program : SourceProgram Player L Γ O) → (admission : CommitmentInterface program) →
@@ -98,7 +98,8 @@ theorem BehavioralPolicy.honest_fromProtocol_of_intended {who : Player} :
       {action : Option (OwnAction Player L) //
         ProtocolView.menu who program admission view action}) →
     (∀ view, ∀ choice ∈ (policy view).support,
-      ProtocolView.offeredMenu false who program view choice.1) →
+      ProtocolView.offeredMenu false who program view choice.1 ∧
+        ∀ action ∈ choice.1, action.sent ≠ none) →
     Honest program (BehavioralPolicy.fromProtocol program admission policy)
   | _, _, .ret _, _, _, _ => trivial
   | _, _, .sample _ _ _ next, admission, policy, intended =>
@@ -108,31 +109,30 @@ theorem BehavioralPolicy.honest_fromProtocol_of_intended {who : Player} :
       constructor
       · intro own view active choice reached
         obtain ⟨selected, supported, rfl⟩ := (PMF.mem_support_map_iff _ _ _).mp reached
-        have legal := intended (Sum.inl view) selected supported
+        obtain ⟨legal, sends⟩ := intended (Sum.inl view) selected supported
         cases action : selected.1 with
         | none =>
             simp [ProtocolView.offeredMenu, ProtocolView.actor, action, own, active] at legal
         | some chosen =>
-            simp only [ProtocolView.offeredMenu, ProtocolView.offered, action,
-              ProtocolView.intendedAvailable,
-              Sum.elim_inl, Set.mem_ofPred_eq] at legal
-            obtain ⟨value, _, equality⟩ := legal.2
-            exact ⟨value, by simp [equality]⟩
+            rw [action] at legal
+            obtain ⟨_, _ | value, _, _, rfl⟩ := legal
+            · exact absurd rfl (sends _ action)
+            · exact ⟨value, by simp⟩
       · exact honest_fromProtocol_of_intended next (fun site => admission (some site))
           (fun view => policy (Sum.inr view)) (fun view => intended (Sum.inr view))
   | _, _, .reveal _ owner name _ _ _ next, admission, policy, intended => by
       constructor
       · intro own view active refused
         obtain ⟨selected, supported, equality⟩ := (PMF.mem_support_map_iff _ _ _).mp refused
-        have legal := intended (Sum.inl view) selected supported
+        obtain ⟨legal, -⟩ := intended (Sum.inl view) selected supported
         cases action : selected.1 with
         | none =>
             simp [ProtocolView.offeredMenu, ProtocolView.actor, action, own, active] at legal
         | some chosen =>
-            simp only [ProtocolView.offeredMenu, ProtocolView.offered, action,
-              ProtocolView.intendedAvailable,
-              Sum.elim_inl, Set.mem_singleton_iff] at legal
-            simp [action, legal.2, OwnAction.disclosure] at equality
+            rw [action] at legal
+            obtain ⟨_, _ | _, must, rfl⟩ := legal
+            · exact nomatch must rfl
+            · simp [action, OwnAction.disclosure] at equality
       · exact honest_fromProtocol_of_intended next admission
           (fun view => policy (Sum.inr view)) (fun view => intended (Sum.inr view))
 
@@ -177,29 +177,29 @@ private theorem BehavioralPolicy.protocolAction_submitBindings {who : Player} :
           · simp [own, PMF.pure_map, submitOwnBinding]
       | inr later => exact protocolAction_submitBindings next policy.2 later
 
-private theorem submitOwnBinding_of_intendedAvailable (who : Player) :
+private theorem submitOwnBinding_of_offered (who : Player) :
     {Γ : SourceCtx Player L} → {O : Finset VarId} →
     (program : SourceProgram Player L Γ O) → (view : ProtocolView who program) →
-      ∀ action ∈ ProtocolView.intendedAvailable who program view,
+      ∀ action ∈ ProtocolView.offered false who program view, action.sent ≠ none →
         submitOwnBinding (some action) = some action
-  | _, _, .ret _, _, _, member => member.elim
-  | _, _, .sample _ _ _ next, view, action, member => by
+  | _, _, .ret _, _, _, member, _ => member.elim
+  | _, _, .sample _ _ _ next, view, action, member, sends => by
       cases view with
       | inl _ => exact member.elim
-      | inr later => exact submitOwnBinding_of_intendedAvailable who next later action member
-  | _, _, .commit _ _ _ _ next, view, action, member => by
+      | inr later => exact submitOwnBinding_of_offered who next later action member sends
+  | _, _, .commit _ _ _ _ next, view, action, member, sends => by
       cases view with
       | inl current =>
-          obtain ⟨value, _, rfl⟩ := member
-          rfl
-      | inr later => exact submitOwnBinding_of_intendedAvailable who next later action member
-  | _, _, .reveal _ _ _ _ _ _ next, view, action, member => by
+          obtain ⟨_ | value, _, _, rfl⟩ := member
+          · exact (sends rfl).elim
+          · rfl
+      | inr later => exact submitOwnBinding_of_offered who next later action member sends
+  | _, _, .reveal _ _ _ _ _ _ next, view, action, member, sends => by
       cases view with
       | inl current =>
-          change action = _ at member
-          subst member
+          obtain ⟨_, _, rfl⟩ := member
           rfl
-      | inr later => exact submitOwnBinding_of_intendedAvailable who next later action member
+      | inr later => exact submitOwnBinding_of_offered who next later action member sends
 
 /-- Force only the reveal flag of a recorded own action. -/
 private def forceOwnReveal : Option (OwnAction Player L) → Option (OwnAction Player L)
@@ -242,29 +242,29 @@ private theorem BehavioralPolicy.protocolAction_forceDisclose {who : Player} :
           · simp [own, PMF.pure_map, forceOwnReveal]
       | inr later => exact protocolAction_forceDisclose next policy.2 later
 
-private theorem forceOwnReveal_of_intendedAvailable (who : Player) :
+private theorem forceOwnReveal_of_offered (who : Player) :
     {Γ : SourceCtx Player L} → {O : Finset VarId} →
     (program : SourceProgram Player L Γ O) → (view : ProtocolView who program) →
-      ∀ action ∈ ProtocolView.intendedAvailable who program view,
+      ∀ action ∈ ProtocolView.offered false who program view,
         forceOwnReveal (some action) = some action
   | _, _, .ret _, _, _, member => member.elim
   | _, _, .sample _ _ _ next, view, action, member => by
       cases view with
       | inl _ => exact member.elim
-      | inr later => exact forceOwnReveal_of_intendedAvailable who next later action member
+      | inr later => exact forceOwnReveal_of_offered who next later action member
   | _, _, .commit _ _ _ _ next, view, action, member => by
       cases view with
       | inl current =>
-          obtain ⟨value, _, rfl⟩ := member
+          obtain ⟨_, _, _, rfl⟩ := member
           rfl
-      | inr later => exact forceOwnReveal_of_intendedAvailable who next later action member
+      | inr later => exact forceOwnReveal_of_offered who next later action member
   | _, _, .reveal _ _ _ _ _ _ next, view, action, member => by
       cases view with
       | inl current =>
-          change action = _ at member
-          subst member
-          rfl
-      | inr later => exact forceOwnReveal_of_intendedAvailable who next later action member
+          obtain ⟨_ | _, must, rfl⟩ := member
+          · exact nomatch must rfl
+          · rfl
+      | inr later => exact forceOwnReveal_of_offered who next later action member
 
 namespace Setup
 
@@ -312,7 +312,7 @@ theorem intendedSourceProfile_notRefusal (admission : CommitmentInterface setup.
       | none => exact fun _ _ => nofun
       | some action =>
           rw [chosen] at legal
-          exact ProtocolView.intendedAvailable_notRefusal who setup.program view action legal.2
+          exact ProtocolView.offered_notRefusal who setup.program view action legal.2
 
 theorem intendedSourceProfile_disclosing (admission : CommitmentInterface setup.program)
     (intended : Profile setup.intendedModel.behavioralSignature) (who : Player) :
@@ -322,12 +322,15 @@ theorem intendedSourceProfile_disclosing (admission : CommitmentInterface setup.
     (fun view => setup.intendedSourceProfile_notRefusal admission intended who (some view))
 
 theorem intendedSourceProfile_honest (admission : CommitmentInterface setup.program)
-    (intended : Profile setup.intendedModel.behavioralSignature) (who : Player) :
+    (intended : Profile setup.intendedModel.behavioralSignature) (who : Player)
+    (sends : ∀ info, ∀ choice ∈ (intended who info).support,
+      ∀ action ∈ choice.1, action.sent ≠ none) :
     Honest setup.program (setup.decodeBehavioralProfile
       admission (setup.intendedSourceProfile admission intended) who) :=
   BehavioralPolicy.honest_fromProtocol_of_intended setup.program _ _
-    (fun view choice member =>
-      setup.intendedSourceProfile_mem_intendedMenu admission intended who (some view) choice member)
+    fun view choice member => by
+      obtain ⟨selected, supported, rfl⟩ := (PMF.mem_support_map_iff _ _ _).mp member
+      exact ⟨selected.2, sends (some view) selected supported⟩
 
 /-- Every intended profile has an extension whose decoded source policies
  disclose at every reveal. -/
@@ -341,8 +344,8 @@ theorem exists_disclosing_extension (admission : CommitmentInterface setup.progr
     setup.intendedSourceProfile_disclosing admission intended⟩
 
 private theorem submitOwnBinding_of_intendedMenu (who : Player) (info : setup.ProtocolView who)
-    (action : Option (OwnAction Player L)) (legal : action ∈ setup.intendedMenu who info) :
-    submitOwnBinding action = action := by
+    (action : Option (OwnAction Player L)) (legal : action ∈ setup.intendedMenu who info)
+    (sends : ∀ selected ∈ action, selected.sent ≠ none) : submitOwnBinding action = action := by
   cases info with
   | none =>
       change action = none at legal
@@ -354,7 +357,8 @@ private theorem submitOwnBinding_of_intendedMenu (who : Player) (info : setup.Pr
       | none => rfl
       | some chosenAction =>
           rw [chosen] at legal
-          exact submitOwnBinding_of_intendedAvailable who setup.program view chosenAction legal.2
+          exact submitOwnBinding_of_offered who setup.program view chosenAction legal.2
+            (sends _ chosen)
 
 /-- Repair binding omissions in a forfeiture profile without changing its information views. -/
 def submittedSourceProfile
@@ -406,8 +410,24 @@ private theorem submittedSourceProfile_map_val
       rfl
   | some view => exact BehavioralPolicy.protocolAction_submitBindings setup.program raw view
 
+/-- At a turn of the intended game a player does something. -/
+theorem sent_of_intendedSite (wellFormed : setup.WellFormed) {who : Player}
+    (site : setup.intendedModel.InformationSite who)
+    (choice : setup.intendedModel.Choice who site.1) :
+    ∀ action ∈ choice.1, action.sent ≠ none := by
+  obtain ⟨_, ⟨⟨state, trace⟩, rfl⟩, _, other, permitted⟩ := site
+  obtain ⟨selected, legal⟩ := choice
+  have active := (((setup.intendedModel).menu_adequate who trace (some other)).mp permitted).1
+  rintro action rfl
+  have offered := (((setup.intendedModel).menu_adequate who trace (some action)).mp legal).2
+  cases state with
+  | none => exact active.elim
+  | some point =>
+      exact ProtocolState.sent_of_intended _ point (setup.intendedState_trace wellFormed trace)
+        active offered
+
 /-- Binding repair preserves every intended information site of an extending profile. -/
-theorem submittedSourceProfile_extends
+theorem submittedSourceProfile_extends (wellFormed : setup.WellFormed)
     (intended : Profile setup.intendedModel.behavioralSignature)
     (profile : Profile (setup.informationModel
       (CommitmentInterface.forfeiture setup.program)).behavioralSignature)
@@ -426,6 +446,7 @@ theorem submittedSourceProfile_extends
   intro choice _supported
   change submitOwnBinding choice.1 = choice.1
   exact setup.submitOwnBinding_of_intendedMenu who site.1 choice.1 choice.2
+    (setup.sent_of_intendedSite wellFormed site choice)
 
 /-- The repaired extension submits at every abstract active binding view. -/
 theorem submittedSourceProfile_submits
@@ -463,7 +484,7 @@ private theorem forceOwnReveal_of_intendedMenu (who : Player) (info : setup.Prot
       | none => rfl
       | some chosenAction =>
           rw [chosen] at legal
-          exact forceOwnReveal_of_intendedAvailable who setup.program view chosenAction legal.2
+          exact forceOwnReveal_of_offered who setup.program view chosenAction legal.2
 
 /-- Force disclosure throughout a forfeiture-admitted protocol profile. -/
 def disclosingSourceProfile

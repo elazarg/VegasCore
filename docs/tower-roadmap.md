@@ -56,12 +56,12 @@ that follows the rules.
 
 | Step adds | Condition | What it keeps | Programs | One packet |
 | --- | --- | --- | --- | --- |
-| omitting and withholding | nobody prefers to fail | results, and play before a failure | checked, with a forfeit as large as the payoff range or a fixed payoff after a failure | included in the next row |
+| omitting and withholding | nobody prefers to fail | results, and decisions and beliefs as long as nobody has failed | checked, with a forfeit as large as the payoff range or a fixed payoff after a failure | included in the next row |
 | late messages that can be lost, and seeing pending messages | independent private inputs, a fixed payoff after a failure, and inputs of a failed player that no other payoff depends on; none of these if everyone follows the rules | results; decisions and beliefs too if everyone follows the rules | not needed | checked |
 | forbidden packets | a funded audit | play, up to renamed packets | not needed | checked, from any equilibrium of the game above it |
 
 The checked entries for programs are
-`Vegas.SourceProgram.Setup.intended_sequentialEquilibrium_preserved` and
+`Vegas.SourceProgram.Setup.withholding_sequentialEquilibrium_preserved` and
 `Vegas.Paper.intended_forfeit_sequentialEquilibrium_preserved`. Those for the one-packet game are
 `Vegas.offered_onePacket_sequentialEquilibrium_preserved`,
 `Vegas.Paper.intended_onePacket_preservation` and `Vegas.Paper.funded_onePacket_lift`.
@@ -69,11 +69,17 @@ The checked entries for programs are
 The game above the last step is the paper's one-packet game, so the last two rows compose
 (`Vegas.offered_raw_sequentialEquilibrium_preserved`).
 
-The first row does not meet the second one exactly. It ends at the source game, in which a player
-may also commit to a value that its guard rejects. The second row starts from the game without
-such moves. If the guards accept everything, these are the same game. For equilibria in which
-everyone follows the rules this gap does not matter, because the second row starts from them
-directly.
+With a fixed payoff after a failure, the first row ends at the game with which the second one
+starts, so all three rows compose. Odds–Evens is an instance
+(`Vegas.Examples.OddsEvensRaw.fair_withholding_equilibrium_exists`). In this game a player commits
+to a value that its guard accepts, or omits the commitment. If a guard accepts nothing, the player
+can only omit, also in the game in which everyone follows the rules. This does not happen in a
+well-formed program. So the smaller game's choices are always among the larger one's, and every
+failure is public at once.
+
+The version with a forfeit ends at a larger game, in which a player may also commit to a value that
+its guard rejects. Such a failure stays hidden until the value is opened. The second row does not
+start from that game.
 
 Seeing pending messages adds information and no new actions. On its own it changes
 nothing, because it matters only for a message that is lost later. So it is one step
@@ -269,11 +275,16 @@ and what late messages can cost (`Vegas.Paper.lateDrop_result_lost`,
 A client language should descend the same steps. The question at each step is
 which decisions of a client survive unchanged.
 
-| Step adds | What happens to a client's decisions |
-| --- | --- |
-| omitting and withholding | kept before any failure; only play after a failure is new |
-| late and pending messages | may have to change where nobody expected a failure |
-| forbidden packets | kept, up to renamed packets |
+| Step adds | What happens to a client's decisions | Theorem |
+| --- | --- | --- |
+| omitting and withholding | kept, with their beliefs, at every turn at which nobody has failed; only the answers to a failure are new | `Vegas.SourceProgram.Setup.withholding_sequentialEquilibrium_preserved` |
+| late and pending messages | may have to change where nobody expected a failure; kept if everyone follows the rules | `Vegas.LateDrop.exists_decisions_lost`, `Vegas.intended_onePacket_sequentialEquilibrium_preserved` |
+| forbidden packets | kept, up to renamed packets | `Vegas.Paper.funded_onePacket_lift` |
+
+The first row says what a client of the smaller game lacks. A turn at which nobody has failed is a
+turn of the smaller game (`Vegas.SourceProgram.Setup.exists_intendedSite`), because every failure is
+public at once. So a client can be compiled by adding answers to failures and changing nothing
+else. The theorem does not construct these answers: it shows that some exist.
 
 For Nash equilibrium the clients compiled from a profile work all the way down if
 nobody prefers to fail (`Vegas.Paper.audited_ledger_nash_iff`). For sequential equilibrium no countable client
@@ -281,9 +292,9 @@ language covers every audit (`Vegas.Paper.offPath_audit_outside_client_code`), s
 the client side needs either a restricted class of audits or an approximate
 statement.
 
-*Next:* state the first row as a theorem about clients of programs. It should follow from
-`Vegas.SourceProgram.Setup.intended_sequentialEquilibrium_preserved`, which extends the
-strategies without changing them. Not started.
+*Next:* one statement about clients for rule-following play through all three rows. The parts are
+there: the last two rows keep the decisions at every realized turn of the program
+(`Vegas.ClientCompilation.clients_strategy_at_sourceDecision`). Not started.
 
 ## Beside the route
 

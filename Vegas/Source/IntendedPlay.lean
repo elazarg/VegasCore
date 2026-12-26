@@ -744,8 +744,10 @@ theorem intended_step : {Γ : SourceCtx Player L} → {O : Finset VarId} →
           | none => exact fun inactive => (inactive (by simp [ProtocolView.actor, observe,
               intended.1.not_defaulted owner])).elim
           | some action =>
-              rintro ⟨_, value, offered, rfl⟩
-              have accepted := (mem_intendedValues_self guard _ intended.2.1 value).mp offered
+              rintro ⟨_, _ | value, follows, forced, rfl⟩
+              · exact absurd ((forced rfl).resolve_left nofun)
+                  (predictedValues_ne_empty intended.2.1)
+              have accepted := (mem_predictedValues_self guard _ value).mp (follows value rfl)
               rw [OwnAction.binding_commit]
               exact intended_entry next _ (intended.1.commit fresh guard value accepted)
                 (intended.2.2 value accepted)
@@ -765,7 +767,8 @@ theorem intended_step : {Γ : SourceCtx Player L} → {O : Finset VarId} →
           | none => exact fun inactive => (inactive (by simp [ProtocolView.actor, observe,
               intended.1.not_defaulted owner])).elim
           | some action =>
-              rintro ⟨_, rfl⟩
+              rintro ⟨_, _ | _, must, rfl⟩
+              · exact nomatch must rfl
               obtain ⟨kept, opened⟩ := intended.1.reveal fresh source
               refine ⟨?_, intended_entry next _ kept intended.2⟩
               rw [base_entry]

@@ -6,6 +6,7 @@ public import GameTheory.Analysis.Protocol.Sequential
 public import GameTheory.Analysis.Protocol.CounterfactualDecomposition
 public import GameTheory.Protocol.BehavioralTerminal
 public import GameTheory.Protocol.RestrictionExecution
+public import GameTheoryExtensions.Protocol.JointDistribution
 
 @[expose] public section
 
@@ -50,6 +51,43 @@ theorem runBehavioralTerminalFrom_support_closed (certificate : E.WellFoundedHis
         obtain ⟨target, realized, child⟩ := continued
         exact ih (current.extend drawn.2 realized) ⟨drawn.1, drawn.2, realized⟩
           (step _ _ drawn.2 _ holds realized) final child
+
+/-- **What follows a committed action.** Take a set of states closed under legal steps that contains
+every state the action can lead to. Terminal play after committing to the action ends in it. -/
+theorem runBehavioralTerminalFrom_commit_closed [Finite Player]
+    [∀ i, DecidableEq (M.InfoState i)] (certificate : E.WellFoundedHistories)
+    (profile : ∀ who, M.BehavioralPolicy who) (who : Player) {info : M.InfoState who}
+    (action : M.Choice who info) (history : E.History) (seen : M.infoOf who history.trace = info)
+    (running : ¬ E.terminal history.state) (closed : E.State → Prop)
+    (step : ∀ state joint (legal : E.Legal state joint) target, closed state →
+      target ∈ (E.step state ⟨joint, legal⟩).support → closed target)
+    (enters : ∀ joint (legal : E.Legal history.state joint), joint who = action.1 →
+      ∀ target ∈ (E.step history.state ⟨joint, legal⟩).support, closed target) :
+    ∀ final ∈ (M.runBehavioralTerminalFrom certificate
+      (Profile.update (sig := M.behavioralSignature) profile who
+        ((profile who).commit info action)) history).support,
+      closed final.state ∧ E.terminal final.state := by
+  intro final supported
+  let deviating := Profile.update (sig := M.behavioralSignature) profile who
+    ((profile who).commit info action)
+  refine ⟨?_, M.runBehavioralTerminalFrom_support_terminal certificate deviating _ final
+    supported⟩
+  change final ∈ (M.runBehavioralTerminalFrom certificate deviating history).support at supported
+  rw [M.runBehavioralTerminalFrom_of_not_terminal _ _ running, PMF.support_bind] at supported
+  obtain ⟨draw, drawn, continued⟩ := Set.mem_iUnion₂.mp supported
+  rw [PMF.mem_support_bindOnSupport_iff] at continued
+  obtain ⟨target, realized, child⟩ := continued
+  have chosen : draw.1 who = action.1 := by
+    let : Fintype Player := Fintype.ofFinite Player
+    have marginal : draw.1 ∈ ((M.behavioralJoint deviating history.trace running).map
+        Subtype.val).support := (PMF.mem_support_map_iff _ _ _).mpr ⟨draw, drawn, rfl⟩
+    rw [M.behavioralJoint_map_val_eq_product, independentProduct_support_iff] at marginal
+    have own := marginal who
+    rw [seen] at own
+    simpa [deviating, Profile.update_same, InformationModel.BehavioralPolicy.commit_self,
+      PMF.pure_map] using own
+  exact M.runBehavioralTerminalFrom_support_closed certificate deviating closed step _
+    (enters draw.1 draw.2 chosen target realized) final child
 
 omit [DecidableEq Player] in
 theorem runBehavioralFrom_remaining

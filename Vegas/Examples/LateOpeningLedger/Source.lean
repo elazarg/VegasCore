@@ -7,9 +7,9 @@ public import Vegas.Source.InitialState
 public import Vegas.Expr.Simple
 public import GameTheoryExtensions.Math.Probability.Uniform
 public import Vegas.Game.RevealService
+public import Vegas.Game.IntendedEquilibriumExistence
 public import Vegas.Game.IntendedHistory
 public import Vegas.Game.IntendedAuthenticOpening
-public import GameTheory.Analysis.Protocol.SequentialExistence
 public import GameTheoryExtensions.Analysis.Protocol.ConsistencyCompletion
 public import GameTheory.Math.Probability.FiniteUniform
 
@@ -378,16 +378,18 @@ def intendedFallbackAction (who : Player) (view : setup.ProtocolView who) :
 
 theorem intendedFallbackAction_mem (who : Player) (view : setup.ProtocolView who) :
     intendedFallbackAction who view ∈ setup.intendedMenu who view := by
-  classical
-  cases who
   rcases view with _ | (view | (view | (view | view)))
   all_goals
-    aesop (config := { terminal := false, warnOnNonterminal := false })
-      (add simp [intendedFallbackAction, Setup.intendedMenu, Setup.offeredMenu, setup, program,
-        ProtocolView.offeredMenu, ProtocolView.offered, ProtocolView.actor,
-          ProtocolView.intendedAvailable,
-        alice, bob, intendedValues, answerGuard, SourceGuard.predicts])
-  exact ⟨safe.val, safe.property, Or.inl (fun _ => rfl), rfl⟩
+    simp only [intendedFallbackAction]
+    try split_ifs with turn
+  all_goals
+    first
+    | exact ⟨ProtocolView.turn_iff.mpr ⟨turn.1.symm, turn.2⟩, some safe,
+        fun _ same _ => Option.some.inj same ▸ rfl, nofun, rfl⟩
+    | exact ⟨ProtocolView.turn_iff.mpr ⟨turn.1.symm, turn.2⟩, true, nofun, rfl⟩
+    | exact fun acts => turn ((ProtocolView.turn_iff.mp acts).imp_left Eq.symm)
+    | (intro acts; cases acts)
+    | rfl
 
 def intendedFallback (who : Player) : setup.intendedModel.Policy who :=
   fun view => ⟨intendedFallbackAction who view, intendedFallbackAction_mem who view⟩
@@ -409,10 +411,7 @@ theorem exists_intended_sequential_equilibrium (reward : ℝ) :
       assessment.IsSequentialEquilibrium intended_decisionRecall.decisionInformationAntichain
         setup.intended_bounded.wellFoundedHistories (intendedPayoff reward) := by
   have : Finite setup.intendedProtocol.History := setup.intended_finite_history finiteBindingTypes
-  obtain ⟨assessment, rational, consistent⟩ :=
-    setup.intendedModel.exists_sequentialEquilibrium intended_decisionRecall intendedFallback
-      (intendedPayoff reward) setup.intended_bounded.wellFoundedHistories
-  exact ⟨assessment, rational, consistent⟩
+  exact setup.exists_sequentialEquilibrium_of_payoff (intendedPayoff reward)
 
 def intendedUniformProfile : ∀ who, setup.intendedModel.BehavioralPolicy who := by
   classical
@@ -530,10 +529,7 @@ theorem aliceJointLegal (bit : Bool) (label : Fin 3) :
     exact not_false
   · intro who
     fin_cases who
-    · change some alice = some alice ∧
-        OwnAction.reveal alice 0 true ∈ ({OwnAction.reveal alice 0 true} :
-          Set (OwnAction Player simpleExpr))
-      exact ⟨rfl, rfl⟩
+    · exact ⟨rfl, true, nofun, rfl⟩
     · change some alice ≠ some bob
       decide
 
@@ -612,9 +608,9 @@ private theorem alice_choice_drawn (bit : Bool) (label : Fin 3)
       exact (allowed rfl).elim
   | some action =>
       rw [value] at allowed
-      change some alice = some alice ∧
-        action ∈ ({OwnAction.reveal alice 0 true} : Set (OwnAction Player simpleExpr)) at allowed
-      exact congrArg some allowed.2
+      obtain ⟨_, _ | _, must, addressed⟩ := allowed
+      · exact nomatch must rfl
+      · exact congrArg some addressed
 
 private theorem alice_joint_drawn
     (profile : ∀ who, setup.intendedModel.BehavioralPolicy who) (bit : Bool) (label : Fin 3) :
@@ -718,10 +714,6 @@ def bobBindingSite (bit : Bool) : setup.intendedModel.InformationSite bob :=
       OwnAction.commit bob 3 (.range 0 5) (some (.success safe)), ?_⟩
     · change ¬ False
       exact not_false
-    · change some bob = some bob ∧ ∃ value ∈ intendedValues bob answerGuard _,
-        (OwnAction.commit bob 3 (BaseTy.range 0 5) (some (.success safe)) :
-          OwnAction Player simpleExpr) =
-          OwnAction.commit bob 3 (BaseTy.range 0 5) (some (.success value))
-      exact ⟨rfl, safe, Or.inl (fun _ => rfl), rfl⟩⟩
+    · exact ⟨rfl, some safe, fun _ _ _ => rfl, nofun, rfl⟩⟩
 
 end Vegas.Examples.LateOpeningRuntimeSource

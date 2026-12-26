@@ -49,7 +49,7 @@ theorem owesFailure_of_deviation (who : Player) :
     joint who = some action →
     ProtocolView.actor who program (observe who program state) = some who →
     action ∈ ProtocolView.available who program admission (observe who program state) →
-    action ∉ ProtocolView.intendedAvailable who program (observe who program state) →
+    action ∉ ProtocolView.offered false who program (observe who program state) →
     ∀ target ∈ (step program state joint).support, OwesFailure who program target
   | _, _, .ret _, _, _, _, _, _, _, acts, _, _, _, _ => by
       simp [ProtocolView.actor] at acts
@@ -82,11 +82,12 @@ theorem owesFailure_of_deviation (who : Player) :
               | success value =>
                   have rejected : guard.predicts (sourceObserve owner config.state) value =
                       false := by
-                    have notIntended :
-                        value ∉ intendedValues owner guard (sourceObserve owner config.state) :=
-                      fun offered => new ⟨value, offered, rfl⟩
-                    rw [mem_intendedValues_self guard _ intended.2.1] at notIntended
-                    simpa using notIntended
+                    have unexpected :
+                        value ∉ predictedValues owner guard (sourceObserve owner config.state) :=
+                      fun predicted => new ⟨some value,
+                        fun _ same => Option.some.inj same ▸ predicted, nofun, rfl⟩
+                    rw [mem_predictedValues_self] at unexpected
+                    simpa using unexpected
                   exact Or.inl (indebted_entry next _
                     (intended.1.indebted_commit fresh guard value rejected))
       | inr rest =>
@@ -102,7 +103,7 @@ theorem owesFailure_of_deviation (who : Player) :
           subst who
           obtain ⟨disclose, rfl⟩ := available
           cases disclose with
-          | true => exact (new rfl).elim
+          | true => exact (new ⟨true, nofun, rfl⟩).elim
           | false =>
               have same := (PMF.mem_support_pure_iff _ _).mp reached
               subst target

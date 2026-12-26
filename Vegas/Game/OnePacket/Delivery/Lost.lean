@@ -224,10 +224,7 @@ theorem owes_of_completes {event : setup.informationGraph.EventId}
       setup.program event.val _ _ _ _ _ _ _ point event.isLt who action _
       (decodedPoint_decode ready refused.decoded) refused.kept
       ((eventOwner?_eq_actor setup.program event).trans acts) reached after
-    refine never act decode ?_
-    cases omits
-    · exact offered.1
-    · exact offered.2
+    exact never act decode (ProtocolView.offered_mono omits who setup.program _ offered)
   have path := successor.decodedHolds_path (owesFailure_stepClosed who) owes
     native.drain_graph_steps
   rw [← drained] at path

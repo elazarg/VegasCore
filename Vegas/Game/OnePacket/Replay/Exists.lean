@@ -112,7 +112,7 @@ theorem intendedLegal_of_completion {history : setup.intendedProtocol.History}
     (decoded : decodedPoint setup config = some point) (current : history.state = some point)
     {choice : Option (OwnAction Player L)}
     (intended : ∀ actor, setup.informationGraph.actor? event = some actor → ∃ action,
-      choice = some action ∧ action ∈ ProtocolView.intendedAvailable actor setup.program
+      choice = some action ∧ action ∈ ProtocolView.offered false actor setup.program
         (ProtocolState.observe actor setup.program point)) :
     setup.intendedProtocol.Legal history.state (actingJoint setup history.state choice) := by
   rw [current]
@@ -192,7 +192,7 @@ theorem exists_history_of_legalCompletion
             (fun _ => decodeEventAction setup.program event action)).support →
           ∀ actor, setup.informationGraph.actor? event = some actor →
             ∃ own, decodeEventAction setup.program event action = some own ∧
-              own ∈ ProtocolView.intendedAvailable actor setup.program
+              own ∈ ProtocolView.offered false actor setup.program
                 (ProtocolState.observe actor setup.program point)) :
     ∃ next : setup.intendedProtocol.History,
       next.state = decodedPoint setup after.execution.application.config := by
@@ -276,7 +276,7 @@ variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
 decoded after `count` events, stepping with the decoded action of the event of
 index `count`, owned by `actor`, to a point at which `actor` owes no failure
 means the decoded action is an intended action of `actor`. -/
-theorem intendedAvailable_of_decode_not_owes {Field : Type} [DecidableEq Field]
+theorem offered_of_decode_not_owes {Field : Type} [DecidableEq Field]
     {layout : Field → EventGraph.EventField Player L} {Γ : SourceCtx Player L}
     {openNames : Finset VarId} (program : SourceProgram Player L Γ openNames) :
     ∀ (count : Nat) (refs : ContextRefs layout Γ)
@@ -295,14 +295,13 @@ theorem intendedAvailable_of_decode_not_owes {Field : Type} [DecidableEq Field]
         (fun _ => decodeEventAction program ⟨count, bound⟩ action)).support →
       ¬ OwesFailure actor program target →
       ∃ act, decodeEventAction program ⟨count, bound⟩ action = some act ∧
-        act ∈ ProtocolView.intendedAvailable actor program (observe actor program state) := by
+        act ∈ ProtocolView.offered false actor program (observe actor program state) := by
   intro count refs registry revelations outputs store history defaults state bound actor action
     target decoded intended owned reached notOwes
   have before := intendedFor_of_intended actor program state intended
   have after := (intendedFor_step actor program state _ target before reached).resolve_right notOwes
-  exact (offered_of_decode_intendedFor program count refs registry revelations outputs store history
-    defaults state bound actor action target decoded before owned reached after).imp
-      fun _ found => ⟨found.1, found.2.1⟩
+  exact offered_of_decode_intendedFor program count refs registry revelations outputs store history
+    defaults state bound actor action target decoded before owned reached after
 
 end Vegas.SourceProgram.ProtocolState
 
@@ -394,7 +393,7 @@ theorem exists_intendedHistory_of_debtFree (wellFormed : setup.WellFormed) : ∀
             rcases holds _ residual.decode with intended | ⟨player, owes⟩
             · exact intended
             · exact (freeCurrent _ (decodedPoint_eq residual) player owes).elim
-          exact ProtocolState.intendedAvailable_of_decode_not_owes setup.program
+          exact ProtocolState.offered_of_decode_not_owes setup.program
             event.val _ _ _ _ _ _ _ point event.isLt actor action target
             (decodedPoint_decode ready decodedCurrent) intendedPoint
             ((eventOwner?_eq_actor setup.program event).trans acts) reachedPoint

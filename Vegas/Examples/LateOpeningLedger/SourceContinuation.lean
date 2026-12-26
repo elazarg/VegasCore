@@ -18,12 +18,8 @@ open SourceProgram GameTheory.Protocol GameTheory.Protocol.ExecutionProtocol
 
 def bobBindingChoice (bit : Bool) (answer : Answer) :
     setup.intendedModel.Choice bob (bobBindingSite bit).1 :=
-  ⟨some (.commit bob 3 (.range 0 5) (some (.success answer))), by
-    change some bob = some bob ∧ ∃ value ∈ intendedValues bob answerGuard _,
-      (OwnAction.commit bob 3 (BaseTy.range 0 5) (some (.success answer)) :
-        OwnAction Player simpleExpr) =
-        OwnAction.commit bob 3 (BaseTy.range 0 5) (some (.success value))
-    exact ⟨rfl, answer, Or.inl (fun _ => rfl), rfl⟩⟩
+  ⟨some (.commit bob 3 (.range 0 5) (some (.success answer))),
+    rfl, some answer, fun _ _ _ => rfl, nofun, rfl⟩
 
 theorem bobBindingChoice_injective (bit : Bool) : Function.Injective (bobBindingChoice bit) := by
   intro first second same
@@ -44,11 +40,10 @@ theorem bobBindingChoice_surjective (bit : Bool) : Function.Surjective (bobBindi
       exact (allowed rfl).elim
   | some action =>
       rw [value] at allowed
-      change some bob = some bob ∧ ∃ answer ∈ intendedValues bob answerGuard _,
-        action = OwnAction.commit bob 3 (BaseTy.range 0 5) (some (.success answer)) at allowed
-      obtain ⟨answer, _, addressed⟩ := allowed.2
-      refine ⟨answer, Subtype.ext ?_⟩
-      exact value.trans (congrArg some addressed) |>.symm
+      obtain ⟨_, _ | answer, _, forced, addressed⟩ := allowed
+      · exact absurd ((forced rfl).resolve_left nofun)
+          (Set.ne_empty_iff_nonempty.mpr ⟨safe, fun _ => rfl⟩)
+      · exact ⟨answer, Subtype.ext (value.trans (congrArg some addressed)).symm⟩
 
 def bobChoiceEquiv (bit : Bool) : Answer ≃ setup.intendedModel.Choice bob (bobBindingSite bit).1 :=
   Equiv.ofBijective (bobBindingChoice bit)
@@ -78,11 +73,7 @@ theorem bindingJointLegal (bit : Bool) (label : Fin 3) (answer : Answer) :
   fin_cases who
   · change some bob ≠ some alice
     decide
-  · change some bob = some bob ∧ ∃ value ∈ intendedValues bob answerGuard _,
-      (OwnAction.commit bob 3 (BaseTy.range 0 5) (some (.success answer)) :
-        OwnAction Player simpleExpr) =
-        OwnAction.commit bob 3 (BaseTy.range 0 5) (some (.success value))
-    exact ⟨rfl, answer, Or.inl (fun _ => rfl), rfl⟩
+  · exact ⟨rfl, some answer, fun _ _ _ => rfl, nofun, rfl⟩
 
 theorem binding_step (bit : Bool) (label : Fin 3) (answer : Answer) :
     setup.intendedProtocol.step (openedState bit label)
@@ -115,10 +106,7 @@ theorem publicationJointLegal (bit : Bool) (label : Fin 3) (answer : Answer) :
   fin_cases who
   · change some bob ≠ some alice
     decide
-  · change some bob = some bob ∧
-      OwnAction.reveal bob 3 true ∈ ({OwnAction.reveal bob 3 true} :
-        Set (OwnAction Player simpleExpr))
-    exact ⟨rfl, rfl⟩
+  · exact ⟨rfl, true, nofun, rfl⟩
 
 theorem publication_step (bit : Bool) (label : Fin 3) (answer : Answer) :
     setup.intendedProtocol.step (boundState bit label answer)
@@ -156,9 +144,9 @@ private theorem bob_choice_bound (bit : Bool) (label : Fin 3) (answer : Answer)
       exact (allowed rfl).elim
   | some action =>
       rw [value] at allowed
-      change some bob = some bob ∧
-        action ∈ ({OwnAction.reveal bob 3 true} : Set (OwnAction Player simpleExpr)) at allowed
-      exact congrArg some allowed.2
+      obtain ⟨_, _ | _, must, addressed⟩ := allowed
+      · exact nomatch must rfl
+      · exact congrArg some addressed
 
 private theorem publication_joint_bound
     (profile : ∀ who, setup.intendedModel.BehavioralPolicy who)

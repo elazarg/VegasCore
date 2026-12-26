@@ -24,51 +24,62 @@ open GameTheory GameTheory.Protocol GameTheory.Math.Probability
 
 variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
 
-/-- If players may not omit actions, then no offered action omits anything. -/
-theorem ProtocolView.sent_of_intendedAvailable {who : Player} {action : OwnAction Player L} :
-    {Γ : SourceCtx Player L} → {O : Finset VarId} → (program : SourceProgram Player L Γ O) →
-    (view : ProtocolView who program) → action ∈ intendedAvailable who program view →
-      action.sent ≠ none
+/-- An offered action that omits nothing is offered without omissions too. -/
+theorem ProtocolView.offered_false_of_sent {omits : Bool} {who : Player}
+    {action : OwnAction Player L} (sends : action.sent ≠ none) : {Γ : SourceCtx Player L} →
+    {O : Finset VarId} → (program : SourceProgram Player L Γ O) →
+    (view : ProtocolView who program) →
+      action ∈ offered omits who program view → action ∈ offered false who program view
   | _, _, .ret _, _, member => member.elim
   | _, _, .sample _ _ _ next, view, member => by
       cases view with
       | inl _ => exact member.elim
-      | inr later => exact sent_of_intendedAvailable next later member
+      | inr later => exact offered_false_of_sent sends next later member
   | _, _, .commit _ _ _ _ next, view, member => by
       cases view with
-      | inl _ => obtain ⟨_, _, rfl⟩ := member; exact nofun
-      | inr later => exact sent_of_intendedAvailable next later member
+      | inl _ =>
+          obtain ⟨_ | value, follows, _, rfl⟩ := member
+          · exact (sends rfl).elim
+          · exact ⟨some value, follows, nofun, rfl⟩
+      | inr later => exact offered_false_of_sent sends next later member
   | _, _, .reveal _ _ _ _ _ _ next, view, member => by
       cases view with
-      | inl _ => obtain rfl := member; exact nofun
-      | inr later => exact sent_of_intendedAvailable next later member
+      | inl _ =>
+          obtain ⟨_ | _, _, rfl⟩ := member
+          · exact (sends rfl).elim
+          · exact ⟨true, nofun, rfl⟩
+      | inr later => exact offered_false_of_sent sends next later member
 
-/-- An offered action that omits nothing is offered without omissions too. -/
-theorem ProtocolView.intendedAvailable_of_sent {who : Player} {action : OwnAction Player L}
-    (sends : action.sent ≠ none) : {omits : Bool} → {Γ : SourceCtx Player L} →
-    {O : Finset VarId} → (program : SourceProgram Player L Γ O) →
-    (view : ProtocolView who program) →
-      action ∈ offered omits who program view → action ∈ intendedAvailable who program view
-  | false, _, _, _, _, member => member
-  | true, _, _, .ret _, _, member => member.elim
-  | true, _, _, .sample _ _ _ next, view, member => by
-      cases view with
+/-- **The rules never force a player to fail.** If players may not omit actions, then a player whose
+turn the game reaches does something. -/
+theorem ProtocolState.sent_of_intended {who : Player} {action : OwnAction Player L} :
+    {Γ : SourceCtx Player L} → {O : Finset VarId} → (program : SourceProgram Player L Γ O) →
+    (state : ProtocolState program) → Intended program state →
+    ProtocolView.actor who program (observe who program state) = some who →
+    action ∈ ProtocolView.offered false who program (observe who program state) →
+      action.sent ≠ none
+  | _, _, .ret _, _, _, _, member => member.elim
+  | _, _, .sample _ _ _ next, state, intended, acts, member => by
+      cases state with
       | inl _ => exact member.elim
-      | inr later => exact intendedAvailable_of_sent (omits := true) sends next later member
-  | true, _, _, .commit _ _ _ _ next, view, member => by
-      cases view with
+      | inr rest => exact sent_of_intended next rest intended acts member
+  | _, _, .commit _ owner _ _ next, state, intended, acts, member => by
+      cases state with
+      | inl config =>
+          have own : owner = who := by
+            simpa [ProtocolView.actor, observe, intended.1.not_defaulted owner] using acts
+          subst own
+          obtain ⟨_ | value, _, forced, rfl⟩ := member
+          · exact absurd ((forced rfl).resolve_left nofun) (predictedValues_ne_empty intended.2.1)
+          · exact nofun
+      | inr rest => exact sent_of_intended next rest intended acts member
+  | _, _, .reveal _ _ _ _ _ _ next, state, intended, acts, member => by
+      cases state with
       | inl _ =>
-          obtain ⟨_ | value, follows, rfl⟩ := member
-          · exact (sends rfl).elim
-          · exact ⟨value, .inl (follows value rfl), rfl⟩
-      | inr later => exact intendedAvailable_of_sent (omits := true) sends next later member
-  | true, _, _, .reveal _ _ _ _ _ _ next, view, member => by
-      cases view with
-      | inl _ =>
-          obtain ⟨_ | _, rfl⟩ := member
-          · exact (sends rfl).elim
-          · rfl
-      | inr later => exact intendedAvailable_of_sent (omits := true) sends next later member
+          obtain ⟨_ | _, must, rfl⟩ := member
+          · exact nomatch must rfl
+          · exact nofun
+      | inr rest => exact sent_of_intended next rest intended.2 acts member
 
 namespace Config
 
@@ -213,7 +224,7 @@ theorem sound_step {Γ : SourceCtx Player L} {O : Finset VarId}
               · exact fun who other => Finset.mem_insert.trans (or_iff_right other)
           | some action =>
               rw [chosen] at own
-              obtain ⟨acts, choice, follows, rfl⟩ := own
+              obtain ⟨acts, choice, follows, _, rfl⟩ := own
               have active : owner ∉ config.defaulted := fun gone =>
                 nomatch (ite_eq_left gone).symm.trans acts
               rw [OwnAction.binding_commit]
@@ -262,7 +273,7 @@ theorem sound_step {Γ : SourceCtx Player L} {O : Finset VarId}
               · exact fun who other => Finset.mem_insert.trans (or_iff_right other)
           | some action =>
               rw [chosen] at own
-              obtain ⟨acts, disclose, rfl⟩ := own
+              obtain ⟨acts, disclose, _, rfl⟩ := own
               have active : owner ∉ config.defaulted := fun gone =>
                 nomatch (ite_eq_left gone).symm.trans acts
               rw [show OwnAction.disclosure (some (.reveal owner name disclose)) = disclose
@@ -388,7 +399,7 @@ theorem ProtocolView.exists_omission (who : Player) {Γ : SourceCtx Player L} {O
     ∃ choice, offeredMenu true who program view choice ∧
       ∀ action ∈ choice, action.sent = none := by
   by_cases acts : actor who program view = some who
-  · suffices found : ∃ action ∈ withholdingAvailable who program view, action.sent = none by
+  · suffices found : ∃ action ∈ offered true who program view, action.sent = none by
       obtain ⟨action, offered, fails⟩ := found
       exact ⟨some action, ⟨acts, offered⟩, fun _ same => Option.some.inj same ▸ fails⟩
     induction program with
@@ -400,11 +411,11 @@ theorem ProtocolView.exists_omission (who : Player) {Γ : SourceCtx Player L} {O
     | commit _ _ _ _ _ ih =>
         cases view with
         | inr later => exact ih later acts
-        | inl => exact ⟨_, ⟨none, nofun, rfl⟩, rfl⟩
+        | inl => exact ⟨_, ⟨none, nofun, fun _ => .inl rfl, rfl⟩, rfl⟩
     | reveal _ _ _ _ _ _ _ ih =>
         cases view with
         | inr later => exact ih later acts
-        | inl => exact ⟨_, ⟨false, rfl⟩, rfl⟩
+        | inl => exact ⟨_, ⟨false, fun _ => rfl, rfl⟩, rfl⟩
   · exact ⟨none, acts, nofun⟩
 
 end Vegas.SourceProgram

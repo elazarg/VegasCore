@@ -5,16 +5,16 @@ module
 public import Vegas.Compile.EventGraphBacktranslation
 public import Vegas.Compile.EventGraphPrefixReadout
 public import Vegas.Game.RevealService
-public import Vegas.Source.IntendedGame
+public import Vegas.Source.Omission
 
 @[expose] public section
 
-/-! # Encoding the choices of the intended game
+/-! # Encoding the offered choices
 
-At a decoded view, every action that the intended game offers encodes at the event whose turn it
-is, and the player owns that event (`Vegas.decodeViewPrefix?_intended`). The intended game offers
-only commitments to a value and openings (`Vegas.intendedAvailable_success`). Such a commitment
-encodes to a successful binding (`Vegas.encodeEventAction?_commitsValue`).
+At a decoded view, every offered action encodes at the event whose turn it is, and the player owns
+that event (`Vegas.decodeViewPrefix?_offered`). An offered action that omits nothing commits a value
+or opens (`Vegas.commitsValue_of_offered`). Such a commitment encodes to a successful binding
+(`Vegas.encodeEventAction?_commitsValue`).
 -/
 
 noncomputable section
@@ -77,16 +77,16 @@ section View
 
 variable {Field : Type} [DecidableEq Field] {layout : Field → EventGraph.EventField Player L}
 
-/-- Intended actions encode at the decoded rank. The source actor is the
+/-- Offered actions encode at the decoded rank. The source actor is the
 syntactic event owner filtered by the same public default status. -/
-theorem decodeViewPrefix?_intended (who : Player) :
+theorem decodeViewPrefix?_offered {omits : Bool} (who : Player) :
     ∀ (count : Nat) {Γ : SourceCtx Player L} {O : Finset VarId}
       (program : SourceProgram Player L Γ O) (refs : ContextRefs layout Γ)
       (outputs : ∀ event, EventGraph.FieldRef layout (outputLayout program event))
       (store : EventGraph.Store layout) (own : List (OwnAction Player L))
       (defaults : DefaultHistory Player) (view : ProtocolView who program),
       decodeViewPrefix? who program refs outputs count store own defaults = some view →
-      (∀ action ∈ ProtocolView.intendedAvailable who program view,
+      (∀ action ∈ ProtocolView.offered omits who program view,
         ∃ event : Fin (eventCount program), event.val = count ∧
           (encodeEventAction? program event action).isSome) ∧
       (ProtocolView.actor who program view = some who →
@@ -108,7 +108,7 @@ theorem decodeViewPrefix?_intended (who : Player) :
       obtain ⟨_, _, rfl⟩ := Option.map_eq_some_iff.mp decoded
       refine ⟨fun action member => ?_, fun turn => ⟨⟨0, Nat.succ_pos _⟩, rfl, ?_⟩,
         fun event named => ?_⟩
-      · obtain ⟨value, _, rfl⟩ := member
+      · obtain ⟨_, _, _, rfl⟩ := member
         exact ⟨⟨0, Nat.succ_pos _⟩, rfl, by simp [encodeEventAction?]⟩
       · change (if owner ∈ defaults.defaulted then none else some owner) = some who at turn
         split at turn
@@ -120,7 +120,7 @@ theorem decodeViewPrefix?_intended (who : Player) :
       obtain ⟨_, _, rfl⟩ := Option.map_eq_some_iff.mp decoded
       refine ⟨fun action member => ?_, fun turn => ⟨⟨0, Nat.succ_pos _⟩, rfl, ?_⟩,
         fun event named => ?_⟩
-      · obtain rfl := Set.mem_singleton_iff.mp member
+      · obtain ⟨_, _, rfl⟩ := member
         exact ⟨⟨0, Nat.succ_pos _⟩, rfl, by simp [encodeEventAction?]⟩
       · change (if owner ∈ defaults.defaulted then none else some owner) = some who at turn
         split at turn
@@ -132,7 +132,7 @@ theorem decodeViewPrefix?_intended (who : Player) :
   | count + 1, _, _, .sample _ _ _ next, _, _, _, _, defaults, view, decoded => by
       obtain ⟨later, laterDecoded, rfl⟩ := Option.map_eq_some_iff.mp decoded
       obtain ⟨available, owned, actorEq⟩ :=
-        decodeViewPrefix?_intended who count next _ _ _ _ defaults later laterDecoded
+        decodeViewPrefix?_offered who count next _ _ _ _ defaults later laterDecoded
       refine ⟨fun action member => ?_, fun turn => ?_, fun event named => ?_⟩
       · obtain ⟨event, named, encoded⟩ := available action member
         exact ⟨event.succ, by simp [named], by simpa [encodeEventAction?] using encoded⟩
@@ -146,7 +146,7 @@ theorem decodeViewPrefix?_intended (who : Player) :
   | count + 1, _, _, .commit _ _ _ _ next, _, _, _, _, defaults, view, decoded => by
       obtain ⟨later, laterDecoded, rfl⟩ := Option.map_eq_some_iff.mp decoded
       obtain ⟨available, owned, actorEq⟩ :=
-        decodeViewPrefix?_intended who count next _ _ _ _ defaults later laterDecoded
+        decodeViewPrefix?_offered who count next _ _ _ _ defaults later laterDecoded
       refine ⟨fun action member => ?_, fun turn => ?_, fun event named => ?_⟩
       · obtain ⟨event, named, encoded⟩ := available action member
         exact ⟨event.succ, by simp [named], by simpa [encodeEventAction?] using encoded⟩
@@ -160,7 +160,7 @@ theorem decodeViewPrefix?_intended (who : Player) :
   | count + 1, _, _, .reveal _ _ _ _ _ _ next, _, _, _, _, defaults, view, decoded => by
       obtain ⟨later, laterDecoded, rfl⟩ := Option.map_eq_some_iff.mp decoded
       obtain ⟨available, owned, actorEq⟩ :=
-        decodeViewPrefix?_intended who count next _ _ _ _ defaults later laterDecoded
+        decodeViewPrefix?_offered who count next _ _ _ _ defaults later laterDecoded
       refine ⟨fun action member => ?_, fun turn => ?_, fun event named => ?_⟩
       · obtain ⟨event, named, encoded⟩ := available action member
         exact ⟨event.succ, by simp [named], by simpa [encodeEventAction?] using encoded⟩
@@ -172,29 +172,31 @@ theorem decodeViewPrefix?_intended (who : Player) :
             simp only [eventOwner?, Fin.cases_succ]
             exact actorEq tail (by simpa using named)
 
-/-- **The intended game offers no failure.** Every action it offers commits a
-successful value or discloses. -/
-theorem intendedAvailable_success (who : Player) : ∀ {Γ : SourceCtx Player L}
-    {O : Finset VarId} (program : SourceProgram Player L Γ O) (view : ProtocolView who program)
-    (action : OwnAction Player L), action ∈ ProtocolView.intendedAvailable who program view →
+/-- An offered action that omits nothing commits a successful value or discloses. -/
+theorem commitsValue_of_offered {omits : Bool} {who : Player} {action : OwnAction Player L}
+    (sends : action.sent ≠ none) : ∀ {Γ : SourceCtx Player L}
+    {O : Finset VarId} (program : SourceProgram Player L Γ O) (view : ProtocolView who program),
+    action ∈ ProtocolView.offered omits who program view →
       action.CommitsValue ∧ ∀ owner name, action ≠ .reveal owner name false
-  | _, _, .ret _, _, _, member => member.elim
-  | _, _, .sample _ _ _ next, view, action, member => by
+  | _, _, .ret _, _, member => member.elim
+  | _, _, .sample _ _ _ next, view, member => by
       cases view with
       | inl _ => exact member.elim
-      | inr later => exact intendedAvailable_success who next later action member
-  | _, _, .commit _ _ _ _ next, view, action, member => by
+      | inr later => exact commitsValue_of_offered sends next later member
+  | _, _, .commit _ _ _ _ next, view, member => by
       cases view with
       | inl _ =>
-          obtain ⟨value, _, rfl⟩ := member
-          exact ⟨⟨value, rfl⟩, fun _ _ same => (by cases same)⟩
-      | inr later => exact intendedAvailable_success who next later action member
-  | _, _, .reveal _ _ _ _ _ _ next, view, action, member => by
+          obtain ⟨_ | value, _, _, rfl⟩ := member
+          · exact (sends rfl).elim
+          · exact ⟨⟨value, rfl⟩, fun _ _ same => (by cases same)⟩
+      | inr later => exact commitsValue_of_offered sends next later member
+  | _, _, .reveal _ _ _ _ _ _ next, view, member => by
       cases view with
       | inl _ =>
-          obtain rfl := Set.mem_singleton_iff.mp member
-          exact ⟨trivial, fun _ _ same => (by cases same)⟩
-      | inr later => exact intendedAvailable_success who next later action member
+          obtain ⟨_ | _, _, rfl⟩ := member
+          · exact (sends rfl).elim
+          · exact ⟨trivial, fun _ _ same => (by cases same)⟩
+      | inr later => exact commitsValue_of_offered sends next later member
 
 end View
 
@@ -221,9 +223,8 @@ private theorem decodeViewPrefix?_rank (who : Player)
     _ _).trans ?_
   exact decodeViewPrefix?_eq_observe who rank setup.program _ [] _ _ _ _ _ point decoded
 
-/-- At a player's turn, every action that the intended game offers encodes at the open
-event. -/
-theorem encodeEventAction?_isSome_of_offered (who : Player)
+/-- At a player's turn, every offered action encodes at the open event. -/
+theorem encodeEventAction?_isSome_of_offered {omits : Bool} (who : Player)
     (execution : (application setup timeouts leaks).Execution) (rank : Nat)
     (ordered : execution.application.config.cut.IsPrefix rank)
     (point : ProtocolState setup.program)
@@ -231,7 +232,7 @@ theorem encodeEventAction?_isSome_of_offered (who : Player)
     (event : setup.informationGraph.EventId)
     (turn : execution.application.publicView.ownTurn? who = some event)
     (action : OwnAction Player L)
-    (offered : action ∈ ProtocolView.intendedAvailable who setup.program
+    (offered : action ∈ ProtocolView.offered omits who setup.program
       (ProtocolState.observe who setup.program point)) :
     (encodeEventAction? setup.program event action).isSome := by
   have ready : execution.application.config.cut.Ready event :=
@@ -241,7 +242,7 @@ theorem encodeEventAction?_isSome_of_offered (who : Player)
     (show execution.application.config.cut.IsPrefix event.val from
       ⟨event.isLt.le, fun other =>
         execution.application.config.cut.mem_completed_iff_lt_of_ready ready⟩).unique ordered
-  obtain ⟨available, _, _⟩ := decodeViewPrefix?_intended who rank setup.program _ _ _ _
+  obtain ⟨available, _, _⟩ := decodeViewPrefix?_offered who rank setup.program _ _ _ _
     execution.application.config.defaults _
     (decodeViewPrefix?_rank (timeouts := timeouts) who execution rank point decoded)
   obtain ⟨site, named, encoded⟩ := available action offered

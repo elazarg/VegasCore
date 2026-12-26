@@ -139,8 +139,10 @@ At the top everyone follows the rules. In the next game a player may break them.
 
 The first step holds if the payoff after a failure is fixed and at most what a player gets if
 everyone follows the rules
-(`Vegas.SourceProgram.Setup.intended_sequentialEquilibrium_preserved`). It needs no
-condition on private information. The contrast with late messages is in what the smaller game
+(`Vegas.SourceProgram.Setup.withholding_sequentialEquilibrium_preserved`). It needs no
+condition on private information. The game it ends at is the one that the late-message step starts
+from, so the two compose. In Odds–Evens they carry fair play through both steps to the raw ledger
+(`Vegas.Examples.OddsEvensRaw.fair_withholding_equilibrium_exists`). The contrast with late messages is in what the smaller game
 already decided. Here nobody can fail in the smaller game, so it has no reachable play after a
 failure that the new equilibrium could contradict. In the late-message step the smaller game
 already has such play, and a lost message can contradict the beliefs behind it.

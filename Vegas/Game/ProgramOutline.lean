@@ -230,7 +230,9 @@ theorem omission_iff {x : (setup.offeredProtocol omits).History} {who : Player}
       obtain ⟨state, trace⟩ := x
       cases state with
       | none => exact acts
-      | some point => exact ProtocolView.sent_of_intendedAvailable _ _ offered.2 fails
+      | some point =>
+          exact ProtocolState.sent_of_intended _ point (setup.intendedState_trace wellFormed trace)
+            acts offered.2 fails
   | exits independent finite wellFormed =>
       constructor
       · intro same

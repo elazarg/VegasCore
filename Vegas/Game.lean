@@ -39,6 +39,7 @@ public import Vegas.Game.SourcePrefixNash
 public import Vegas.Game.SourcePrefixCorrespondence
 public import Vegas.Game.IntendedSourceProfile
 public import Vegas.Game.IntendedPreservation
+public import Vegas.Game.WithholdingPreservation
 public import Vegas.Game.IntendedEquilibriumExistence
 public import Vegas.Game.StrictCountDeterrence
 public import Vegas.Game.ClientAssessmentFidelity
@@ -144,6 +145,7 @@ public import Vegas.Game.NativeChargedContinuation
 public import Vegas.Game.NashImplementation
 public import Vegas.Game.ProgramExits
 public import Vegas.Game.ProgramOutline
+public import Vegas.Game.ExitPayoff
 public import Vegas.Game.ProgramOutlineWeights
 public import Vegas.Game.PublicCells
 public import Vegas.Game.PrefixClientDeviation

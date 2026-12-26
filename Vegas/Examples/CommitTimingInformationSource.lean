@@ -2,13 +2,13 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
+public import Vegas.Game.IntendedEquilibriumExistence
 public import Vegas.Game.IntendedHistory
 public import Vegas.Game.RevealService
 public import Vegas.Game.IntendedAuthenticOpening
 public import Vegas.Source.InitialState
 public import Vegas.Source.SetupProtocolBehavioral
 public import Vegas.Expr.Simple
-public import GameTheory.Analysis.Protocol.SequentialExistence
 public import GameTheory.Protocol.BehavioralTerminal
 public import GameTheoryExtensions.Math.Probability.Expectation
 
@@ -246,34 +246,6 @@ theorem honest_decisionRecall : setup.intendedModel.DecisionRecall :=
   setup.intendedModel.decisionRecall_of_perfectRecall
     ((setup.informationModel _).restrictMenu_perfectRecall _ _ (setup.protocol_perfectRecall _))
 
-theorem honestMenu_nonempty (who : Player) (info : setup.ProtocolView who) :
-    ∃ choice, choice ∈ setup.intendedMenu who info := by
-  classical
-  cases info with
-  | none => exact ⟨none, rfl⟩
-  | some view =>
-      rcases view with observed | observed | observed | observed | terminal
-      · by_cases acts : ProtocolView.actor who program (.inl observed) = some who
-        · exact ⟨some (.commit alice 1 .bool (some (.success false))), acts,
-            false, Or.inl (fun _ => rfl), rfl⟩
-        · exact ⟨none, acts⟩
-      · by_cases acts : ProtocolView.actor who program (.inr (.inl observed)) = some who
-        · exact ⟨some (.commit bob 2 .bool (some (.success true))), acts,
-            true, Or.inl (fun _ => rfl), rfl⟩
-        · exact ⟨none, acts⟩
-      · by_cases acts :
-            ProtocolView.actor who program (.inr (.inr (.inl observed))) = some who
-        · exact ⟨some (.reveal alice 1 true), acts, rfl⟩
-        · exact ⟨none, acts⟩
-      · by_cases acts :
-            ProtocolView.actor who program (.inr (.inr (.inr (.inl observed)))) = some who
-        · exact ⟨some (.reveal bob 2 true), acts, rfl⟩
-        · exact ⟨none, acts⟩
-      · exact ⟨none, fun impossible => by cases impossible⟩
-
-def honestFallback (who : Player) : setup.intendedModel.Policy who := fun info =>
-  ⟨(honestMenu_nonempty who info).choose, (honestMenu_nonempty who info).choose_spec⟩
-
 def honestPayoff (who : Player) (history : setup.intendedProtocol.History) : ℝ :=
   (setup.protocolReadout history.state).elim 0 (fun terminal => utility terminal who)
 
@@ -297,10 +269,7 @@ theorem exists_honest_sequentialEquilibrium :
       assessment.IsSequentialEquilibrium honest_decisionRecall.decisionInformationAntichain
         setup.intended_bounded.wellFoundedHistories honestPayoff := by
   have : Finite setup.intendedProtocol.History := setup.intended_finite_history finiteBindingTypes
-  obtain ⟨assessment, rational, consistent⟩ :=
-    setup.intendedModel.exists_sequentialEquilibrium honest_decisionRecall honestFallback
-      honestPayoff setup.intended_bounded.wellFoundedHistories
-  exact ⟨assessment, rational, consistent⟩
+  exact setup.exists_sequentialEquilibrium_of_payoff honestPayoff
 
 def guessReward (bit : Bool) : PublicationResult Bool → ℝ
   | .failure => 0
@@ -432,8 +401,10 @@ private theorem honestSourceProfile_alice_value
           exact (allowed (by rfl)).elim
       | some material =>
           rw [action] at allowed
-          obtain ⟨_, value, _, rfl⟩ := allowed
-          rw [action, OwnAction.binding_commit] at same
+          obtain ⟨_, _ | value, _, forced, rfl⟩ := allowed
+          · exact absurd ((forced rfl).resolve_left nofun)
+              (Set.ne_empty_iff_nonempty.mpr ⟨false, fun _ => rfl⟩)
+          rw [action, Option.map_some, OwnAction.binding_commit] at same
           rw [← same]
           simp only [Option.getD_some, guessReward, bitDistribution, expect_mix_of_finite,
             expect_pure]
