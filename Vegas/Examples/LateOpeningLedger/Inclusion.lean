@@ -17,15 +17,11 @@ theorem lottery_command_law (q : Chance)
     (bit : Bool) (label : Fin 3) (slot : Fin 2) (seen : Bool) :
     command q 8 ((beforeLottery bit label slot seen).observeEnvironment app) =
       mix q.1 q.2.1 q.2.2 (PMF.pure (.include (alice, 0))) (PMF.pure .wait) := by
-  have selected : includeLatest alice ((beforeLottery bit label slot seen).observeEnvironment app) =
-      .include (alice, 0) := by
-    unfold includeLatest
-    change (match (beforeLottery bit label slot seen).network.pending.reverse.find?
-      (fun message => message.sender == alice) with
-      | none => (.wait : app.Command) | some message => .include message.id) = _
-    rw [beforeLottery_pending]
-    rfl
-  change mix q.1 q.2.1 q.2.2 (PMF.pure (includeLatest alice _)) _ = _
+  have selected : app.includeLatest alice
+        ((beforeLottery bit label slot seen).observeEnvironment app) =
+      .include (alice, 0) :=
+    app.includeLatest_of_last [] (beforeLottery_pending bit label slot seen) rfl
+  change mix q.1 q.2.1 q.2.2 (PMF.pure (app.includeLatest alice _)) _ = _
   rw [selected]
 
 theorem initial_opening_ready (bit : Bool) (label : Fin 3) :

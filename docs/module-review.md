@@ -78,6 +78,10 @@ equilibrium of the concurrent ledger excludes a player, although no play of the 
   [Subgame](../Vegas/Examples/WaitingGame/Subgame.lean) and
   [Equilibrium](../Vegas/Examples/WaitingGame/Equilibrium.lean) apply these deviations at the
   start and in the subgame that begins when Alice stays silent.
+* [Service](../Vegas/Examples/WaitingGame/Service.lean) proves that the builder is timely, and
+  [Nash](../Vegas/Examples/WaitingGame/Nash.lean) applies the Nash theorem to the same ledger. There
+  the compiled clients are a Nash equilibrium that excludes nobody
+  (`Vegas.Examples.WaitingGame.nash_but_not_sequential`).
 * [Subgame perfection](../GameTheoryExtensions/Analysis/Protocol/SequentialSubgamePerfection.lean)
   of sequential equilibria, its [form for ledger policies](../Interaction/ReactiveSubgames.lean) and
   [invariants of alternating turns](../Interaction/ReactiveTurnInvariant.lean) are general, and only

@@ -74,12 +74,8 @@ private theorem first_rounds (q : Chance) (players : Player → app.Policy)
     change ((players alice) [] (start.observe app alice)).map _ = _
     rw [honest, protected_action, PMF.pure_map]
     rfl
-  have pick : includeLatest alice (sent.observeEnvironment app) = .include (alice, 0) := by
-    unfold includeLatest
-    change (match sent.network.pending.reverse.find? (fun m => m.sender == alice) with
-      | none => (.wait : app.Command) | some msg => .include msg.id) = _
-    rw [show sent.network = _ from first_network ..]
-    rfl
+  have pick : app.includeLatest alice (sent.observeEnvironment app) = .include (alice, 0) :=
+    app.includeLatest_of_last [] (congrArg MessageNetwork.pending (first_network bit label)) rfl
   have second : app.round (scheduler q) players sent = PMF.pure (firstReceipt bit label) := by
     rw [fixed_round q players sent (firstReceipt bit label) 1 (.include (alice, 0)) rfl
       (congrArg PMF.pure pick) (by

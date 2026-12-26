@@ -25,9 +25,9 @@ def stageTicks : Nat → Nat
 def clockAt (position : Nat) : Nat := ((List.range position).map stageTicks).sum
 
 theorem includeLatest_passive (who : Player) (view : app.EnvironmentView) :
-    (includeLatest who view).actor? app = none ∧
-      (reactiveTicks deadlines) leaks (includeLatest who view) = 0 := by
-  unfold includeLatest
+    (app.includeLatest who view).actor? app = none ∧
+      (reactiveTicks deadlines) leaks (app.includeLatest who view) = 0 := by
+  unfold ReactiveApplication.includeLatest
   split <;> exact ⟨rfl, rfl⟩
 
 theorem lottery_passive (q : Chance) (view : app.EnvironmentView)

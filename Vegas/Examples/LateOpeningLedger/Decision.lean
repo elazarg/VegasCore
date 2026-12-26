@@ -158,7 +158,7 @@ theorem protected_response_scheduler (q : Chance)
     (tracked : who = bob ∨ control.execution.application.clock = 0) :
     scheduler q (control.execution.respond app who action).environmentRecall
       ((control.execution.respond app who action).observeEnvironment app) =
-        PMF.pure (includeLatest who
+        PMF.pure (app.includeLatest who
           ((control.execution.respond app who action).observeEnvironment app)) := by
   have located := active_cursor q control trace who active
   have clock := clock_history q control trace

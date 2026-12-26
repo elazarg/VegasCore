@@ -43,6 +43,7 @@ public import Interaction.ReactiveImplementationContinuation
 public import Interaction.ReactiveImplementationDistance
 public import Interaction.ReactiveInputOrder
 public import Interaction.ReactiveInvariant
+public import Interaction.ReactiveLatestInclusion
 public import Interaction.ReactiveLedgerAssessment
 public import Interaction.ReactiveLedgerPolicy
 public import Interaction.ReactiveLedgerRealization

@@ -272,7 +272,7 @@ theorem seen_root {bit : Bool} {rep : Fin 3} (ends : Ends h ⟨18, none, e⟩)
   cases (PMF.mem_support_pure_iff _ _).mp chosen5
   cases (PMF.mem_support_pure_iff _ _).mp chosen6
   cases (PMF.mem_support_pure_iff _ _).mp chosen7
-  have quiet : includeLatest bob ((bobObserved bit label 0 true).observeEnvironment app) =
+  have quiet : app.includeLatest bob ((bobObserved bit label 0 true).observeEnvironment app) =
       .wait := rfl
   rw [quiet, recorded_wait] at step5
   obtain rfl := (PMF.mem_support_pure_iff _ _).mp step5

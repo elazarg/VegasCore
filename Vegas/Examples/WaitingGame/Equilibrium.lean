@@ -2,6 +2,7 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
+public import Interaction.ReactiveRoundReachability
 public import Interaction.ReactiveSubgames
 public import GameTheoryExtensions.Analysis.Protocol.SequentialSubgamePerfection
 public import Vegas.Examples.WaitingGame.Deviations
@@ -294,12 +295,19 @@ end
 
 /-! ## Equilibria -/
 
+theorem initial_eq : initial leaks = PMF.pure opened := PMF.pure_map _ _
+
+theorem roundsFrom_begin (players : Player → (app leaks).Policy) :
+    (app leaks).roundsFrom (initial leaks) (scheduler leaks) players horizon =
+      run players horizon (begin_ leaks) := by
+  unfold ReactiveApplication.roundsFrom
+  rw [initial_eq, PMF.pure_bind]
+
 theorem finish_begin (players : Player → (app leaks).Policy) :
     (app leaks).finish (initial leaks) horizon (scheduler leaks) players none =
       (run players horizon (begin_ leaks)).map (app leaks).finished := by
-  have start_ : initial leaks = PMF.pure opened := PMF.pure_map _ _
   change (initial leaks).bind _ = _
-  rw [start_, PMF.pure_bind]
+  rw [initial_eq, PMF.pure_bind]
 
 theorem finish_silence (players : Player → (app leaks).Policy) :
     (app leaks).finish (initial leaks) horizon (scheduler leaks) players
@@ -311,8 +319,8 @@ theorem finish_silence (players : Player → (app leaks).Policy) :
 /-- The execution that a profile of the ledger produces. -/
 def execution (profile : ∀ who, ((menu leaks).information (initial leaks) horizon
     (scheduler leaks)).BehavioralPolicy who) : PMF (app leaks).Execution :=
-  run ((menu leaks).decodeProfile (initial leaks) horizon (scheduler leaks) profile) horizon
-    (begin_ leaks)
+  (app leaks).roundsFrom (initial leaks) (scheduler leaks)
+    ((menu leaks).decodeProfile (initial leaks) horizon (scheduler leaks) profile) horizon
 
 /-- **In every subgame-perfect equilibrium the contract excludes a player, with probability
 one.** -/
@@ -344,6 +352,7 @@ theorem perfect_excludes [leaks.FiniteSupport] (positive : 0 < loss) (ordered : 
     rw [finish_silence, finish_silence, expect_map, expect_map] at here
     exact here
   intro e reached
+  rw [execution, roundsFrom_begin] at reached
   obtain ⟨who, failed⟩ := somebody_fails admitted positive ordered fair best later e reached
   have schedule : OnSchedule ⟨0, none, e⟩ := support_position onSchedule_start reached
   exact ⟨who, (schedule.kept.excluded who).mpr failed⟩

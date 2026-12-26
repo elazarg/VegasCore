@@ -190,17 +190,16 @@ theorem ordinary_moves {e next : (app leaks).Execution} (kept : Kept e.applicati
         fun _ => .inl rfl, rfl, rfl, List.Subset.refl _⟩
 
 theorem includeLatest_passive (who : Player) (view : (app leaks).EnvironmentView) :
-    Ordinary (includeLatest who view) ∧ (includeLatest who view).actor? (app leaks) = none ∧
-      reactiveTicks deadlines leaks (includeLatest who view) = 0 ∧
-      ∀ other serial, includeLatest who view = .include (other, serial) → other = who := by
-  unfold includeLatest
-  split
-  · exact ⟨fun _ impossible => (nomatch impossible), rfl, rfl, fun _ _ impossible =>
-      (nomatch impossible)⟩
-  · next message found =>
-      refine ⟨fun _ impossible => (nomatch impossible), rfl, rfl, fun other serial same => ?_⟩
-      have owner : message.sender = who := by simpa using List.find?_some found
-      rw [← owner, Message.sender, ReactiveApplication.Command.include.inj same]
+    let cmd := (app leaks).includeLatest who view
+    Ordinary cmd ∧ cmd.actor? (app leaks) = none ∧ reactiveTicks deadlines leaks cmd = 0 ∧
+      ∀ other serial, cmd = .include (other, serial) → other = who := by
+  intro cmd
+  rcases (app leaks).includeLatest_cases who view with idle | ⟨message, _, owner, taken⟩
+  · rw [show cmd = _ from idle]
+    exact ⟨nofun, rfl, rfl, nofun⟩
+  · rw [show cmd = _ from taken]
+    refine ⟨nofun, rfl, rfl, fun other serial same => ?_⟩
+    rw [← owner, Message.sender, ReactiveApplication.Command.include.inj same]
 
 /-- What the calendar does at each position. -/
 theorem command_calendar (slot : ℕ) (view : (app leaks).EnvironmentView)

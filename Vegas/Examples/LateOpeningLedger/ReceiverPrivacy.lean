@@ -50,9 +50,9 @@ private theorem project_include (e : app.Execution) (id : MessageId Player) (own
   rcases e.network.includePending id with ⟨_ | msg, net⟩ <;> rfl
 
 private theorem includeLatest_project (e : app.Execution) :
-    includeLatest bob ((project e).observeEnvironment app) =
-      includeLatest bob (e.observeEnvironment app) := by
-  unfold includeLatest
+    app.includeLatest bob ((project e).observeEnvironment app) =
+      app.includeLatest bob (e.observeEnvironment app) := by
+  unfold ReactiveApplication.includeLatest
   congr 1
   change ((e.network.pending.filter _).reverse.find? _) = _
   rw [← List.filter_reverse, List.find?_filter]
@@ -67,14 +67,12 @@ private def remainingCommand (cmd : app.Command) : Prop :=
   | _ => True
 
 private theorem latest_remaining (view : app.EnvironmentView) :
-    remainingCommand (includeLatest bob view) := by
-  unfold includeLatest
-  split
-  · trivial
-  · rename_i m found
-    have own : (m.sender == bob) = true :=
-      List.find?_some (p := fun msg : Message Player app.Payload => msg.sender == bob) found
-    exact beq_iff_eq.mp own
+    remainingCommand (app.includeLatest bob view) := by
+  rcases app.includeLatest_cases bob view with idle | ⟨message, _, own, taken⟩
+  · rw [idle]
+    trivial
+  · rw [taken]
+    exact own
 
 private theorem calendar (q : Chance) (e : app.Execution) (late : 10 < e.environmentRecall.length) :
     scheduler q (project e).environmentRecall ((project e).observeEnvironment app) =

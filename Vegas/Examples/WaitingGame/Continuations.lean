@@ -121,7 +121,8 @@ theorem Published.run {players : Player → (app leaks).Policy} {remaining count
 /-- The continuation in which the last block takes a packet of the given player. -/
 def lastFor (players : Player → (app leaks).Policy) (e : (app leaks).Execution) (who : Player) :
     PMF (app leaks).Execution :=
-  ((app leaks).dispatch players (includeLatest who (e.observeEnvironment (app leaks))) e).bind
+  ((app leaks).dispatch players
+      ((app leaks).includeLatest who (e.observeEnvironment (app leaks))) e).bind
     (run players 3)
 
 /-- Nobody has published before the last block. -/
@@ -145,7 +146,7 @@ theorem Undecided.run_eq {e : (app leaks).Execution} (undecided : Undecided e)
   rfl
 
 theorem Undecided.chosen {e : (app leaks).Execution} (undecided : Undecided e) (who : Player) :
-    includeLatest who (e.observeEnvironment (app leaks)) ∈
+    (app leaks).includeLatest who (e.observeEnvironment (app leaks)) ∈
       (scheduler leaks e.environmentRecall (e.observeEnvironment (app leaks))).support := by
   rw [scheduler_last undecided.position, lastPlace_fair undecided.results]
   refine (PMF.mem_support_map_iff ..).mpr ⟨who, ?_, rfl⟩
@@ -156,7 +157,7 @@ theorem Undecided.chosen {e : (app leaks).Execution} (undecided : Undecided e) (
 theorem lastFor_step {e f : (app leaks).Execution} (undecided : Undecided e) (who : Player)
     (reached : f ∈ (lastFor players e who).support) :
     ∃ middle, middle ∈ (e.environmentStep (app leaks)
-        (includeLatest who (e.observeEnvironment (app leaks)))).support ∧
+        ((app leaks).includeLatest who (e.observeEnvironment (app leaks)))).support ∧
       OnSchedule ⟨3, none, middle⟩ ∧ f ∈ (run players 3 middle).support := by
   obtain ⟨middle, moved, continued⟩ := (PMF.mem_support_bind_iff ..).mp reached
   refine ⟨middle, ?_, onSchedule.dispatch players (fun _ _ _ _ => trivial) 3 _ e middle

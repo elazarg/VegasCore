@@ -236,12 +236,12 @@ theorem beforeLottery_run (q : Chance)
   let e7 := recorded e6 (.application .advanceClock)
     { e6.application with clock := e6.application.clock + 1 }
   let p7 := recorded e7 (.activate alice) e7.application
-  have noBob : includeLatest bob (e5.observeEnvironment app) = .wait := by
+  have noBob : app.includeLatest bob (e5.observeEnvironment app) = .wait := by
     fin_cases slot <;> cases seen <;> rfl
   have s5 : app.round (scheduler q)
       (latePlayers bit slot) e5 = PMF.pure e6 := by
     rw [fixed_round q (latePlayers bit slot) e5 e6 5 .wait rfl
-      (by change PMF.pure (includeLatest bob _) = PMF.pure .wait; rw [noBob])
+      (by change PMF.pure (app.includeLatest bob _) = PMF.pure .wait; rw [noBob])
       (recorded_wait e5)]
     rfl
   have s6 : app.round (scheduler q)

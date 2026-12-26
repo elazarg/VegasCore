@@ -178,26 +178,16 @@ theorem includeLatest_opening {who : Player} {e : (app leaks).Execution}
     (sent : e.network.pending ⊆ e.network.inputs)
     (only : ∀ message ∈ e.network.inputs, message.sender = who → message = openingMessage who)
     (waiting : openingMessage who ∈ e.network.pending) :
-    includeLatest who (e.observeEnvironment (app leaks)) = .include (who, 0) := by
-  unfold includeLatest
-  change (match e.network.pending.reverse.find? (fun message => message.sender == who) with
-    | none => (.wait : (app leaks).Command) | some message => .include message.id) = _
-  cases found : e.network.pending.reverse.find? (fun message => message.sender == who) with
-  | none =>
-      have absent := List.find?_eq_none.mp found _ (List.mem_reverse.mpr waiting)
-      exact absurd (beq_self_eq_true who) absent
-  | some message =>
-      have owned : message.sender = who := by simpa using List.find?_some found
-      have member := sent (List.mem_reverse.mp (List.mem_of_find?_eq_some found))
-      rw [only message member owned]
-      rfl
+    (app leaks).includeLatest who (e.observeEnvironment (app leaks)) = .include (who, 0) :=
+  (app leaks).includeLatest_of_unique waiting rfl fun other member owner =>
+    congrArg Message.id (only other (sent member) owner)
 
 /-- **An opening that is taken in time is accepted.** -/
 theorem place_opening {who : Player} {t : ℕ} {remaining : ℕ} {e next : (app leaks).Execution}
     (valid : Clean who t ⟨remaining + 1, none, e⟩) (tried : ¬ Untried e who)
     (early : e.environmentRecall.length ≤ 7)
     (moved : next ∈ (e.environmentStep (app leaks)
-      (includeLatest who (e.observeEnvironment (app leaks)))).support) :
+      ((app leaks).includeLatest who (e.observeEnvironment (app leaks)))).support) :
     Published next who := by
   have schedule := valid.schedule
   have moves := ordinary_moves schedule.kept schedule.sent (includeLatest_passive who _).1 moved
@@ -252,7 +242,7 @@ theorem seen (e : (app leaks).Execution) (who observer : Player) :
 theorem scheduler_last {e : (app leaks).Execution} (position : e.environmentRecall.length = 7) :
     scheduler leaks e.environmentRecall (e.observeEnvironment (app leaks)) =
       (lastPlace (e.observeEnvironment (app leaks))).map
-        fun who => includeLatest who (e.observeEnvironment (app leaks)) := by
+        fun who => (app leaks).includeLatest who (e.observeEnvironment (app leaks)) := by
   unfold scheduler
   rw [position]
   rfl

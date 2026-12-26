@@ -355,9 +355,9 @@ design, and nothing of it is formalized.
   equilibrium (`Vegas.Paper.concurrent_ledger_nash_iff`). Sequential equilibrium
   is lost for some timely builders ([why](concurrent-sequential-equilibrium.md)). Of three
   small games that show it, the first is checked on the ledger
-  (`Vegas.Examples.WaitingGame.equilibrium_excludes`), except that its builder is timely, and the
-  other two are argued by hand. Which builders keep sequential equilibrium is open. The
-  tower stays in program order until it reaches the ledger.
+  (`Vegas.Examples.WaitingGame.nash_but_not_sequential`), and the other two are argued by hand.
+  Which builders keep sequential equilibrium is open. The tower stays in program order until it
+  reaches the ledger.
 * **New equilibria.** No step says whether the added operation creates results
   that the smaller game did not have.
 * **Necessity.** It is open whether the first step needs that nobody prefers to

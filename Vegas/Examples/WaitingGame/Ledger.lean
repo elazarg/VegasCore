@@ -2,6 +2,7 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
+public import Interaction.ReactiveLatestInclusion
 public import Vegas.Examples.WaitingGame.Program
 public import Vegas.Game.GraphCharge
 public import Vegas.Pending.ReactiveAsyncContract
@@ -41,13 +42,6 @@ abbrev app := reactiveApplication deadlines leaks
 abbrev initial : PMF (app leaks).State := serviceInitialDistribution setup dependencies
 
 variable {leaks} in
-/-- The latest waiting packet of a player, if there is one. -/
-def includeLatest (who : Player) (view : (app leaks).EnvironmentView) : (app leaks).Command :=
-  match view.network.pending.reverse.find? (fun message => message.sender == who) with
-  | none => .wait
-  | some message => .include message.id
-
-variable {leaks} in
 /-- The player that gets the place in the last block. -/
 def lastPlace (view : (app leaks).EnvironmentView) : PMF Player :=
   if reveal alice ∈ view.application.observation.completionOrder then PMF.pure bob
@@ -57,11 +51,11 @@ def lastPlace (view : (app leaks).EnvironmentView) : PMF Player :=
 def command (slot : ℕ) (view : (app leaks).EnvironmentView) : PMF (app leaks).Command :=
   match slot with
   | 0 | 5 => PMF.pure (.activate alice)
-  | 1 => PMF.pure (includeLatest alice view)
+  | 1 => PMF.pure ((app leaks).includeLatest alice view)
   | 2 | 6 => PMF.pure (.activate bob)
-  | 3 => PMF.pure (includeLatest bob view)
+  | 3 => PMF.pure ((app leaks).includeLatest bob view)
   | 4 | 8 => PMF.pure (.application .advanceClock)
-  | 7 => (lastPlace view).map fun who => includeLatest who view
+  | 7 => (lastPlace view).map fun who => (app leaks).includeLatest who view
   | 9 => PMF.pure (.application (.expire (reveal alice)))
   | 10 => PMF.pure (.application (.expire (reveal bob)))
   | _ => PMF.pure .wait

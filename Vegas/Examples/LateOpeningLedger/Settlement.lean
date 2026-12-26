@@ -176,12 +176,8 @@ private theorem binding_activation :
 
 private theorem binding_receipt :
     app.round (scheduler q) (replyPlayers answer) bindingSent = PMF.pure bound := by
-  have pick : includeLatest bob ((bindingSent).observeEnvironment app) = .include (bob, 0) := by
-    unfold includeLatest
-    change (match (bindingSent).network.pending.reverse.find? (fun m => m.sender == bob) with
-      | none => (.wait : app.Command) | some m => .include m.id) = _
-    rw [show (bindingSent).network.pending = _ from sentBinding_pending ..]
-    rfl
+  have pick : app.includeLatest bob ((bindingSent).observeEnvironment app) = .include (bob, 0) :=
+    app.includeLatest_of_last [openingMessage bit] (sentBinding_pending bit label slot answer) rfl
   rw [fixed_round q _ bindingSent bound 12 (.include (bob, 0)) rfl
     (congrArg PMF.pure pick) (receipt_law bindingSent 0)]
   rfl
@@ -213,17 +209,13 @@ private theorem opening_activation :
 
 private theorem opening_receipt :
     app.round (scheduler q) (replyPlayers answer) sent = PMF.pure endState := by
-  have pick : includeLatest bob ((sent).observeEnvironment app) = .include (bob, 1) := by
-    unfold includeLatest
-    change (match (sent).network.pending.reverse.find? (fun m => m.sender == bob) with
-      | none => (.wait : app.Command) | some m => .include m.id) = _
-    rw [show (sent).network.pending = _ from sentOpening_pending ..]
-    rfl
+  have pick : app.includeLatest bob ((sent).observeEnvironment app) = .include (bob, 1) :=
+    app.includeLatest_of_last [openingMessage bit] (sentOpening_pending bit label slot answer) rfl
   have seen : bobBindEvent ∈
       ((sent).observeEnvironment app).application.observation.completionOrder :=
     stored bit label slot answer
   have selected : command q 14 ((sent).observeEnvironment app) = PMF.pure (.include (bob, 1)) := by
-    change PMF.pure (if bobBindEvent ∈ _ then includeLatest bob _ else _) = _
+    change PMF.pure (if bobBindEvent ∈ _ then app.includeLatest bob _ else _) = _
     rw [ite_eq_left seen, pick]
   rw [fixed_round q _ sent endState 14 (.include (bob, 1)) rfl selected (receipt_law sent 1)]
   rfl

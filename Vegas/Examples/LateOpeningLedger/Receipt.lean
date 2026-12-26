@@ -31,43 +31,6 @@ open LateOpeningRuntimeSource
 
 def inclusionBound (event : nativeGraph.EventId) : Nat := if event = aliceEvent then 2 else 0
 
-/-- The protected author selector includes a newly submitted envelope,
-regardless of its addressed event, payload, or validity. -/
-theorem includeLatest_after_submit (execution : app.Execution) (who : Player)
-    (submission : app.Submission) :
-    includeLatest who ((execution.respond app who ⟨some submission⟩).observeEnvironment app) =
-      .include (who, execution.network.nextSerial who) := by
-  unfold includeLatest
-  change (match (execution.network.pending ++
-    [(⟨(who, execution.network.nextSerial who), _⟩ : Message Player app.Payload)]).reverse.find?
-      (fun message : Message Player app.Payload => message.sender == who) with
-    | none => (.wait : app.Command) | some message => .include message.id) = _
-  simp [Message.sender]
-
-/-- An immediate protected author turn issues a receipt for every raw
-submission, including one rejected by the application. -/
-theorem includeLatest_submit_receipt (execution next : app.Execution) (who : Player)
-    (submission : app.Submission) (serials : execution.network.SerialsBeforeNext)
-    (reached : next ∈ ((execution.respond app who ⟨some submission⟩).environmentStep app
-      (includeLatest who
-        ((execution.respond app who ⟨some submission⟩).observeEnvironment app))).support) :
-    ∃ accepted, ((who, execution.network.nextSerial who), accepted) ∈ next.receipts := by
-  rw [includeLatest_after_submit execution who submission] at reached
-  simp only [ReactiveApplication.Execution.environmentStep, PMF.pure_map] at reached
-  cases (PMF.mem_support_pure_iff _ _).mp reached
-  change ∃ accepted, ((who, execution.network.nextSerial who), accepted) ∈
-    ((execution.respond app who ⟨some submission⟩).includePending app
-      (who, execution.network.nextSerial who)).receipts
-  have lookup := serials.lookup_submit who
-    (app.packet (app.submit execution.application who submission) who
-      (execution.network.known who) submission)
-  change (execution.respond app who ⟨some submission⟩).network.lookup
-    (who, execution.network.nextSerial who) = some _ at lookup
-  unfold ReactiveApplication.Execution.includePending
-  simp only [MessageNetwork.includePending, lookup]
-  simp only [List.mem_append, List.mem_singleton]
-  exact ⟨_, Or.inr rfl⟩
-
 private def ReceiptAccounted (q : Chance) :
     app.ProtocolState → Prop
   | none => True
@@ -81,7 +44,7 @@ private def ReceiptAccounted (q : Chance) :
           entry.beforeView.application.publicView.clock = control.execution.application.clock ∧
           scheduler q control.execution.environmentRecall
             (control.execution.observeEnvironment app) =
-              PMF.pure (includeLatest who (control.execution.observeEnvironment app)))
+              PMF.pure (app.includeLatest who (control.execution.observeEnvironment app)))
 
 private theorem accounted_environment (q : Chance)
     (remaining : Nat) (execution next : app.Execution) (command : app.Command)
@@ -101,7 +64,7 @@ private theorem accounted_environment (q : Chance)
     rw [served, PMF.mem_support_pure_iff] at selected
     subst command
     subst execution
-    obtain ⟨accepted, caught⟩ := includeLatest_submit_receipt before next who submission serials
+    obtain ⟨accepted, caught⟩ := app.includeLatest_submit_receipt before next who submission serials
       reached
     exact Or.inl ⟨accepted, by simpa only [identified] using caught⟩
 
@@ -112,7 +75,7 @@ private theorem accounted_response (q : Chance)
     (served : actor = bob ∨ execution.application.clock = 0 →
       scheduler q (execution.respond app actor action).environmentRecall
         ((execution.respond app actor action).observeEnvironment app) =
-          PMF.pure (includeLatest actor
+          PMF.pure (app.includeLatest actor
             ((execution.respond app actor action).observeEnvironment app))) :
     ReceiptAccounted q
       (some ⟨remaining, none, execution.respond app actor action⟩) := by

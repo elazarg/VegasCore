@@ -2,6 +2,7 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
+public import Interaction.ReactiveLatestInclusion
 public import Vegas.Examples.LateOpeningLedger.SourceContinuation
 public import Vegas.Game.OnePacket.Raw.Extension
 public import Vegas.Game.RevealServicePayoffs
@@ -30,25 +31,20 @@ def leaks : MessageNetwork.ObservationRule Player (WitnessedPacket nativeGraph) 
 abbrev app := (reactiveApplication deadlines) leaks
 abbrev initial := Vegas.initialDistribution setup
 
-def includeLatest (who : Player) (view : app.EnvironmentView) : app.Command :=
-  match view.network.pending.reverse.find? (fun message => message.sender == who) with
-  | none => .wait
-  | some message => .include message.id
-
 /-- The only random command decides whether to include Alice's late packet.
 All decisions read the public calendar or the public pool. -/
 def command (q : Chance) (slot : Nat) (view : app.EnvironmentView) : PMF app.Command :=
   match slot with
   | 0 | 3 | 7 => PMF.pure (.activate alice)
-  | 1 => PMF.pure (includeLatest alice view)
+  | 1 => PMF.pure (app.includeLatest alice view)
   | 4 | 11 | 19 => PMF.pure (.activate bob)
-  | 5 | 12 | 20 => PMF.pure (includeLatest bob view)
-  | 8 => mix q.1 q.2.1 q.2.2 (PMF.pure (includeLatest alice view)) (PMF.pure .wait)
+  | 5 | 12 | 20 => PMF.pure (app.includeLatest bob view)
+  | 8 => mix q.1 q.2.1 q.2.2 (PMF.pure (app.includeLatest alice view)) (PMF.pure .wait)
   | 10 => PMF.pure (.application (.expire aliceEvent))
   | 13 => PMF.pure (if bobBindEvent ∈ view.application.observation.completionOrder
       then .activate bob else .wait)
   | 14 => PMF.pure (if bobBindEvent ∈ view.application.observation.completionOrder
-      then includeLatest bob view else .wait)
+      then app.includeLatest bob view else .wait)
   | 18 => PMF.pure (.application (.expire bobBindEvent))
   | 25 => PMF.pure (.application (.expire bobRevealEvent))
   | 2 | 6 | 9 | 15 | 16 | 17 | 21 | 22 | 23 | 24 => PMF.pure (.application .advanceClock)

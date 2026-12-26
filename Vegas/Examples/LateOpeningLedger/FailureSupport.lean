@@ -117,13 +117,13 @@ theorem pending_lottery_decomposition (q : Chance) (control : app.Control)
     decide
   obtain ⟨expired, steps, stored⟩ := failure_after_wait q players e cursor clk ready entered
   let view := e.observeEnvironment app
-  let offered := (app.dispatch players (includeLatest alice view) e).bind
+  let offered := (app.dispatch players (app.includeLatest alice view) e).bind
     (app.runRounds (scheduler q) players 17)
   refine ⟨offered, app.runRounds (scheduler q) players 15 expired, ?_, ?_⟩
   · rw [count, ReactiveApplication.runRounds, ReactiveApplication.round]
     change (((command q e.environmentRecall.length view).bind _).bind _) = _
     rw [cursor]
-    change (((mix q.1 q.2.1 q.2.2 (PMF.pure (includeLatest alice view)) (PMF.pure .wait)).bind
+    change (((mix q.1 q.2.1 q.2.2 (PMF.pure (app.includeLatest alice view)) (PMF.pure .wait)).bind
       _).bind _) = _
     rw [mix_bind, PMF.pure_bind, PMF.pure_bind, mix_bind]
     apply congrArg (mix q.1 q.2.1 q.2.2 offered)
@@ -219,7 +219,7 @@ private theorem interim_round_config (q : Chance) (players : Player → app.Poli
       exact (reactive_respond_application deadlines leaks mid who action).1
   apply keep.trans
   have casesCmd : cmd = .application .advanceClock ∨ (∃ who, cmd = .activate who) ∨
-      cmd = includeLatest bob (before.observeEnvironment app) := by
+      cmd = app.includeLatest bob (before.observeEnvironment app) := by
     change cmd ∈ (LateOpeningLedger.command q before.environmentRecall.length _).support at chosen
     generalize before.environmentRecall.length = position at start stop chosen
     interval_cases position <;> obtain rfl := (PMF.mem_support_pure_iff _ _).mp chosen
@@ -236,7 +236,7 @@ private theorem interim_round_config (q : Chance) (players : Player → app.Poli
   · rw [ReactiveApplication.Execution.activation_samples, PMF.support_map] at moved
     obtain ⟨_, _, rfl⟩ := moved
     rfl
-  · unfold includeLatest at moved
+  · unfold ReactiveApplication.includeLatest at moved
     split at moved
     · rw [recorded_wait] at moved
       cases (PMF.mem_support_pure_iff _ _).mp moved

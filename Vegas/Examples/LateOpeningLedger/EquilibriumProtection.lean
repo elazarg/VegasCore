@@ -38,11 +38,11 @@ private theorem receipt_deterministic (q : Chance) (bit : Bool)
   let e := (firstCallback bit label).respond app alice x
   have cursor : e.environmentRecall.length = 1 := by
     rcases x with ⟨_ | x⟩ <;> rfl
-  let cmd := includeLatest alice (e.observeEnvironment app)
+  let cmd := app.includeLatest alice (e.observeEnvironment app)
   have selected : command q 1 (e.observeEnvironment app) = PMF.pure cmd := rfl
   have passive : cmd.actor? app = none := (includeLatest_passive ..).1
   obtain ⟨next, moved⟩ : ∃ next, e.environmentStep app cmd = PMF.pure next := by
-    unfold cmd includeLatest
+    unfold cmd ReactiveApplication.includeLatest
     split
     · exact ⟨_, recorded_wait _⟩
     · rename_i message found

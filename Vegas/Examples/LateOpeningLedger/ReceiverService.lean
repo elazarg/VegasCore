@@ -23,16 +23,6 @@ private def sendAndInclude (e : app.Execution) (submission : app.Submission) :=
 private def emitted (e : app.Execution) (submission : app.Submission) : app.Payload :=
   app.packet (app.submit e.application bob submission) bob (e.network.known bob) submission
 
-private theorem select_newest (e : app.Execution) (submission : app.Submission) :
-    includeLatest bob ((bobCall e submission).observeEnvironment app) =
-      .include (bob, e.network.nextSerial bob) := by
-  unfold includeLatest
-  let packet : Message Player app.Payload := ⟨(bob, e.network.nextSerial bob), emitted e submission⟩
-  change (match (e.network.pending ++ [packet]).reverse.find? (fun m => m.sender == bob) with
-    | none => (.wait : app.Command) | some m => .include m.id) = _
-  rw [List.reverse_append]
-  rfl
-
 private theorem received_physical (e : app.Execution) (submission : app.Submission)
     (serials : e.network.SerialsBeforeNext) :
     (sendAndInclude e submission).application =
@@ -112,7 +102,7 @@ private theorem exchange_rounds (q : Chance) (players : Player → app.Policy)
     (send : players bob (e.logs bob) (e.observe app bob) = PMF.pure ⟨some submission⟩)
     (includeCall : command q (e.environmentRecall.length + 1)
       ((bobCall e submission).observeEnvironment app) =
-        PMF.pure (includeLatest bob ((bobCall e submission).observeEnvironment app))) :
+        PMF.pure (app.includeLatest bob ((bobCall e submission).observeEnvironment app))) :
     app.runRounds (scheduler q) players 2 e = PMF.pure (sendAndInclude e submission) := by
   let sent := bobCall e submission
   have first : app.round (scheduler q) players e = PMF.pure sent := by
@@ -125,7 +115,7 @@ private theorem exchange_rounds (q : Chance) (players : Player → app.Policy)
     rw [fixed_round q players sent (sendAndInclude e submission) (e.environmentRecall.length + 1)
       (.include (bob, e.network.nextSerial bob)) (by
         change (e.environmentRecall ++ [_]).length = _; simp) (includeCall.trans
-        (congrArg PMF.pure (select_newest e submission))) (by
+        (congrArg PMF.pure (app.includeLatest_after_submit e bob submission))) (by
           simp only [ReactiveApplication.Execution.environmentStep, PMF.pure_map]; rfl)]
     rfl
   rw [ReactiveApplication.runRounds, first, PMF.pure_bind, ReactiveApplication.runRounds, second,

@@ -176,23 +176,18 @@ theorem told : (app leaks).TurnInvariant (scheduler leaks) (fun _ _ _ => True)
           (by rw [logs]; exact some_) ?_
         rw [silent]
         rcases alice_ with ⟨quiet, pending⟩ | ⟨loud, message, pending, owner⟩
-        · have idle : includeLatest alice (e.observeEnvironment (app leaks)) = .wait := by
-            unfold includeLatest
-            change (match e.network.pending.reverse.find? _ with
-              | none => (.wait : (app leaks).Command) | some message => .include message.id) = _
-            rw [pending]
-            rfl
+        · have idle : (app leaks).includeLatest alice (e.observeEnvironment (app leaks)) =
+              .wait := (app leaks).includeLatest_of_none fun message member => by
+            change message ∈ e.network.pending at member
+            rw [pending] at member
+            cases member
           rw [idle] at moved
           obtain ⟨_, reached, rfl⟩ := (PMF.mem_support_map_iff ..).mp moved
           cases (PMF.mem_support_pure_iff _ _).mp reached
           exact iff_of_true ledger quiet
-        · have pick : includeLatest alice (e.observeEnvironment (app leaks)) =
-              .include message.id := by
-            unfold includeLatest
-            change (match e.network.pending.reverse.find? (fun m => m.sender == alice) with
-              | none => (.wait : (app leaks).Command) | some message => .include message.id) = _
-            rw [pending]
-            simp [owner]
+        · have pick : (app leaks).includeLatest alice (e.observeEnvironment (app leaks)) =
+              .include message.id :=
+            (app leaks).includeLatest_of_last [] pending owner
           rw [pick] at moved
           obtain ⟨_, reached, rfl⟩ := (PMF.mem_support_map_iff ..).mp moved
           cases (PMF.mem_support_pure_iff _ _).mp reached
