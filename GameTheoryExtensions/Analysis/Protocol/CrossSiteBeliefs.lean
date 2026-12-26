@@ -6,7 +6,15 @@ public import GameTheoryExtensions.Analysis.Protocol.BehavioralContinuity
 
 @[expose] public section
 
-/-! # Relative likelihoods at two information sites with common ancestral histories -/
+/-! # Relative likelihoods at information sites with common ancestral histories
+
+The probabilities of the histories of a site that descend from one history are in proportion to
+the continuations from there, also off the equilibrium path
+(`GameTheory.Protocol.InformationModel.belief_mul_reach_from_common_ancestor`). Two sites are
+compared in the same way. If only a lottery decides which of the two is reached, then the beliefs
+about the past are the same at both
+(`GameTheory.Protocol.InformationModel.belief_map_eq_of_proportional_continuation`).
+-/
 
 noncomputable section
 namespace GameTheory.Protocol.InformationModel
@@ -33,6 +41,120 @@ theorem reachWeight_via_ancestor (p : ∀ i, M.BehavioralPolicy i) (root leaf : 
   obtain ⟨before, after⟩ := mul_ne_zero_iff.mp nonzero
   exact different (M.eq_of_runBehavioral_support_and_cone p root other leaf
     ((PMF.mem_support_iff ..).2 before) ((PMF.mem_support_iff ..).2 after) ⟨fuel, path⟩)
+
+open Classical in
+/-- The mark of a history if the player is at the information site, and nothing elsewhere. -/
+def InformationSite.sighting {β : Type*} {who : ι} (site : M.InformationSite who)
+    (mark : E.History → β) (h : E.History) : Option β :=
+  if M.infoOf who h.trace = site.1 then some (mark h) else none
+
+omit [E.FiniteMovers] in
+theorem InformationSite.sighting_eq_some {β : Type*} {who : ι} {site : M.InformationSite who}
+    {mark : E.History → β} {h : E.History} {b : β} :
+    site.sighting M mark h = some b ↔ M.infoOf who h.trace = site.1 ∧ mark h = b := by
+  unfold sighting
+  split <;> simp_all
+
+open Classical in
+/-- At a site whose histories all have one depth, the weight of a mark is the probability to be
+at the site with this mark at this depth. -/
+theorem InformationSite.sighting_weight {β : Type*} {who : ι} (site : M.InformationSite who)
+    (mark : E.History → β) (depth : ℕ)
+    (deep : ∀ h : M.InformationHistory who site.1, h.1.trace.length = depth)
+    (p : ∀ i, M.BehavioralPolicy i) (b : β) :
+    (∑' h : M.InformationHistory who site.1,
+        if b = mark h.1 then M.historyReachWeight p h.1 else 0) =
+      ((M.runBehavioral p depth).map (site.sighting M mark)) (some b) := by
+  rw [PMF.map_apply, ← tsum_subtype_eq_of_support_subset
+    (s := {h : E.History | M.infoOf who h.trace = site.1})]
+  · refine tsum_congr fun h => ?_
+    have here : M.infoOf who h.1.trace = site.1 := h.2
+    simp only [sighting, here, ↓reduceIte, Option.some.injEq, historyReachWeight, deep h]
+  · intro h present
+    by_contra elsewhere
+    have away : M.infoOf who h.trace ≠ site.1 := elsewhere
+    simp [sighting, away] at present
+
+/-- **Two sites after the same past have the same beliefs about it.** All histories of the two
+sites have one depth. If from every history at an earlier depth, the probabilities to be at the
+first site and at the second one, with any given mark, have a fixed ratio under every profile, then
+consistent beliefs at the two sites give the marks the same probabilities. Neither site needs to
+be on the equilibrium path. -/
+theorem belief_map_eq_of_proportional_continuation
+    (a : M.BehavioralAssessment) (antichain : M.DecisionInformationAntichain)
+    (consistent : a.IsSequentiallyConsistent antichain) {who : ι}
+    (first second : M.InformationSite who) {β : Type*} (mark : E.History → β) (early late : ℕ)
+    (firstDepth : ∀ h : M.InformationHistory who first.1, h.1.trace.length = early + late)
+    (secondDepth : ∀ h : M.InformationHistory who second.1, h.1.trace.length = early + late)
+    {left right : ℝ≥0∞} (leftPos : left ≠ 0) (leftFinite : left ≠ ⊤) (rightPos : right ≠ 0)
+    (rightFinite : right ≠ ⊤)
+    (proportional : ∀ (p : ∀ i, M.BehavioralPolicy i) (root : E.History),
+      root.trace.length = early → ∀ b,
+        left * ((M.runBehavioralFrom p late root).map (first.sighting M mark)) (some b) =
+          right * ((M.runBehavioralFrom p late root).map (second.sighting M mark)) (some b)) :
+    (a.belief who first).map (fun h => mark h.1) =
+      (a.belief who second).map fun h => mark h.1 := by
+  classical
+  let weight (site : M.InformationSite who) (p : ∀ i, M.BehavioralPolicy i) (b : β) :=
+    ∑' h : M.InformationHistory who site.1,
+      if b = mark h.1 then M.historyReachWeight p h.1 else 0
+  have ratio (p) (b : β) : left * weight first p b = right * weight second p b := by
+    unfold weight
+    rw [first.sighting_weight M mark _ firstDepth, second.sighting_weight M mark _ secondDepth]
+    unfold runBehavioral
+    rw [M.runBehavioralFrom_add, PMF.map_bind, PMF.map_bind, PMF.bind_apply, PMF.bind_apply,
+      ← ENNReal.tsum_mul_left, ← ENNReal.tsum_mul_left]
+    refine tsum_congr fun root => ?_
+    by_cases reached : root ∈ (M.runBehavioralFrom p early E.initHistory).support
+    · rw [mul_left_comm, mul_left_comm right]
+      congr 1
+      by_cases depth : root.trace.length = early
+      · exact proportional p root depth b
+      · have bound : root.trace.length ≤ early := by
+          simpa [ExecutionProtocol.initHistory, ExecutionProtocol.Trace.length] using
+            (M.runBehavioralFrom_reachesWithin p early E.initHistory root
+              reached).trace_length_le_add
+        have ended : E.terminal root.state :=
+          (E.runRandomizedFor_terminal_or_length (M.randomizedChooser p) early E.initHistory root
+            reached).resolve_right fun long => depth (bound.antisymm (by
+              simpa [ExecutionProtocol.initHistory, ExecutionProtocol.Trace.length] using long))
+        have never (site : M.InformationSite who)
+            (deep : ∀ h : M.InformationHistory who site.1, h.1.trace.length = early + late) :
+            ((M.runBehavioralFrom p late root).map (site.sighting M mark)) (some b) = 0 := by
+          rw [M.runBehavioralFrom_of_terminal p late ended, PMF.pure_map, PMF.pure_apply_of_ne]
+          intro here
+          have at_ := deep ⟨root, ((InformationSite.sighting_eq_some M).mp here.symm).1⟩
+          change root.trace.length = early + late at at_
+          omega
+        rw [never first firstDepth, never second secondDepth, mul_zero, mul_zero]
+    · rw [(PMF.apply_eq_zero_iff ..).mpr reached, zero_mul, zero_mul, mul_zero, mul_zero]
+  have total (site : M.InformationSite who) (p) :
+      ∑' b, weight site p b = M.informationMass p who site := by
+    unfold weight informationMass
+    rw [tsum_comm]
+    exact tsum_congr fun h => tsum_ite_eq (mark h.1) _
+  have masses (p) : left * M.informationMass p who first =
+      right * M.informationMass p who second := by
+    rw [← total, ← total, ← ENNReal.tsum_mul_left, ← ENNReal.tsum_mul_left]
+    exact tsum_congr (ratio p)
+  obtain ⟨seq, approx, conv⟩ := consistent
+  have same (n : ℕ) : ((seq n).belief who first).map (fun h => mark h.1) =
+      ((seq n).belief who second).map fun h => mark h.1 := by
+    obtain ⟨mixed, bayes⟩ := approx n
+    have law (site : M.InformationSite who) (b : β) :
+        (((seq n).belief who site).map fun h => mark h.1) b =
+          weight site (seq n).strategy b / M.informationMass (seq n).strategy who site := by
+      unfold weight
+      rw [PMF.map_apply, div_eq_mul_inv, ← ENNReal.tsum_mul_right]
+      refine tsum_congr fun h => ?_
+      rw [bayes who site (M.informationMass_pos_of_fullSupport (seq n).strategy mixed who site) h,
+        div_eq_mul_inv, ite_mul, zero_mul]
+    ext b
+    rw [law, law, ← ENNReal.mul_div_mul_left _ _ leftPos leftFinite, ratio, masses,
+      ENNReal.mul_div_mul_left _ _ rightPos rightFinite]
+  have limit := (conv.belief who first).map fun h => mark h.1
+  simp only [same] at limit
+  exact limit.unique ((conv.belief who second).map fun h => mark h.1)
 
 variable [Finite ι]
   [∀ who (site : M.InformationSite who), Finite (M.Choice who site.1)]

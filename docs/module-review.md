@@ -54,7 +54,8 @@ and the [architecture guide](module-architecture.md) for the main proof paths.
 | [Protected publication](../Vegas/Examples/LateOpeningLedger/EquilibriumProtection.lean) | Under the strict forfeit inequality, every supported early execution of an equilibrium completes the sender's event at the protected opportunity. |
 | [Off-path audit](../Vegas/Examples/OffPathAudit/Implementation.lean) | The same game and law admit faithful implementation and exclude faithful implementation with entirely rational strategy rows. |
 | [Payment runtime](../Vegas/Examples/ProgramPayments/Runtime.lean) and [native representation](../Vegas/Examples/ProgramPayments/NativeRepresentation.lean) | Compare source and runtime Nash choices as the bonus changes. Two actual executions with equal graph configurations require different handles, so the configuration cannot determine the callback observation or opening. |
-| [Late, droppable message](../Vegas/Examples/LateDrop.lean) | An entry point for the two versions of one game that differ only in a late opening. The paper states what is lost (`Vegas.Paper.lateDrop_result_lost`, `Vegas.Paper.lateDrop_decisions_lost`). |
+| [Late, droppable message](../Vegas/Examples/LateDrop.lean) | An entry point for the two versions of one game that differ only in a late opening. The paper states what is lost (`Vegas.Paper.lateDrop_result_lost`). |
+| [Seen and dropped opening](../Vegas/Examples/DroppedOpening.lean) | An entry point for a compiled program whose decisions no sequential equilibrium of its one-packet game keeps (`Vegas.Paper.droppedOpening_decisions_lost`). |
 
 ### Odds–Evens
 

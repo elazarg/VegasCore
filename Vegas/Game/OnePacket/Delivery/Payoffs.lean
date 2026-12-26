@@ -230,6 +230,19 @@ theorem delivery_speaks
         exact current ▸ owing_of_defaulted O.wellFormed current (sees ▸ failed)
       · cases (ends.info_of_idle acting').symm.trans same
 
+/-- **A player whose packet is dropped has left the program.** -/
+theorem lost_of_dropped
+    {back : (setup.offeredProtocol omits).History → (setup.offeredProtocol omits).History}
+    {next : (setup.offeredProtocol omits).History → DeliveryRecord setup timeouts leaks}
+    (possible : (D).Possible x d (.drops back next)) (late : d.late = some who) :
+    Delivery.Lost (programPayoff parameter utility excludedPayoff who) (excludedPayoff who)
+      (back x) := by
+  obtain ⟨may, other, before, _, shows, _, acts, same, _⟩ := delivery_leaves possible
+  obtain ⟨⟨_, placed, _⟩, _⟩ := possible
+  obtain rfl := setup.protocol_singleMover (.values setup.program) _
+    (delivery_late_acts placed late shows) acts
+  exact same ▸ lost_of_left (O := O) parameter utility excludedPayoff (O.mem_out_left may acts)
+
 /-- **The one-packet game delivers the program for its stakes.** If players may not omit actions,
 then the program has to pay at least the exit payoff. If they may, then the inputs of players that
 have failed have to be irrelevant. -/
@@ -255,13 +268,7 @@ theorem delivery_stakes
         ((setup.offeredProtocol omits).singletonJoint who choice.1)).support := member
     rw [law, PMF.mem_support_pure_iff] at member
     exact member ▸ lost_of_left (O := O) parameter utility excludedPayoff (O.mem_out_left may acts)
-  drops := by
-    intro who x d back next possible late
-    obtain ⟨may, other, before, _, shows, _, acts, same, _⟩ := delivery_leaves possible
-    obtain ⟨⟨_, placed, _⟩, _⟩ := possible
-    obtain rfl := setup.protocol_singleMover (.values setup.program) _
-      (delivery_late_acts placed late shows) acts
-    exact same ▸ lost_of_left (O := O) parameter utility excludedPayoff (O.mem_out_left may acts)
+  drops := lost_of_dropped parameter utility excludedPayoff
   below := by
     rintro ⟨i, info, never⟩ who x over
     refine below ?_ x over who

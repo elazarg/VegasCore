@@ -67,29 +67,24 @@ def afterExpiry (bit : Bool) (label : Fin 3) (slot : Fin 2) (included : Bool) : 
   recorded ticked (.application (.expire aliceEvent))
     (if included then ticked.application else failedPhysical bit label)
 
-theorem clock_expiry_rounds (q : Chance) (bit : Bool) (label : Fin 3) (slot : Fin 2)
-    (included : Bool) :
-    app.runRounds (scheduler q) (latePlayers bit slot) 2
-        (if included then acceptedLottery bit label slot (slot == 0)
-          else omittedLottery bit label slot (slot == 0)) =
-      PMF.pure (afterExpiry bit label slot included) := by
-  let found := slot == 0
-  let start := if included then acceptedLottery bit label slot found
-    else omittedLottery bit label slot found
-  let tick := atDeadline start
+/-- The two rounds after the lottery: the clock reaches the deadline, and Alice's event expires. If
+the opening was included, then nothing is left to expire. -/
+theorem deadline_steps (bit : Bool) (label : Fin 3) (slot : Fin 2) (included : Bool) :
+    let start := if included then acceptedLottery bit label slot (slot == 0)
+      else omittedLottery bit label slot (slot == 0)
+    start.environmentStep app (.application .advanceClock) = PMF.pure (atDeadline start) ∧
+      (atDeadline start).environmentStep app (.application (.expire aliceEvent)) =
+        PMF.pure (afterExpiry bit label slot included) := by
+  intro start
   have source : start.application = if included then openedPhysical bit label
       else { initialPhysical bit label with clock := 2 } := by
     cases included
     · exact beforeLottery_physical ..
     · exact acceptedLottery_physical ..
   have clear : start.application.config.defaulted = ∅ := by rw [source]; cases included <;> rfl
-  have a : app.round (scheduler q) (latePlayers bit slot) start = PMF.pure tick := by
-    rw [fixed_round q _ start tick 9 (.application .advanceClock)
-      (by cases included <;> rfl) rfl (recorded_clock start clear)]
-    rfl
-  have e : app.environment tick.application (.expire aliceEvent) =
-      PMF.pure (if included then tick.application else failedPhysical bit label) := by
-    change app.environment { start.application with clock := start.application.clock + 1 } _ = _
+  refine ⟨recorded_clock start clear, ?_⟩
+  have e : app.environment (atDeadline start).application (.expire aliceEvent) =
+      PMF.pure (if included then (atDeadline start).application else failedPhysical bit label) := by
     change app.environment { start.application with clock := start.application.clock + 1 } _ =
       PMF.pure (if included then { start.application with clock := start.application.clock + 1 }
         else failedPhysical bit label)
@@ -107,16 +102,22 @@ theorem clock_expiry_rounds (q : Chance) (bit : Bool) (label : Fin 3) (slot : Fi
       rw [environmentStep_expire_of_not_ready deadlines s aliceEvent
         (fun ready => ready.1 (openedPhysical_done bit label)), PMF.pure_map,
         State.drain_eq_of_empty _ rfl]
-  have b : app.round (scheduler q) (latePlayers bit slot) tick =
+  simp only [ReactiveApplication.Execution.environmentStep, e, PMF.pure_map]
+  rfl
+
+theorem clock_expiry_rounds (q : Chance) (bit : Bool) (label : Fin 3) (slot : Fin 2)
+    (included : Bool) :
+    app.runRounds (scheduler q) (latePlayers bit slot) 2
+        (if included then acceptedLottery bit label slot (slot == 0)
+          else omittedLottery bit label slot (slot == 0)) =
       PMF.pure (afterExpiry bit label slot included) := by
-    rw [fixed_round q _ tick (afterExpiry bit label slot included) 10
-      (.application (.expire aliceEvent)) (by cases included <;> rfl) rfl (by
-        simp only [ReactiveApplication.Execution.environmentStep, e, PMF.pure_map]
-        rfl)]
-    rfl
-  change app.runRounds _ _ 2 start = _
-  rw [ReactiveApplication.runRounds, a, PMF.pure_bind,
-    ReactiveApplication.runRounds, b, PMF.pure_bind, ReactiveApplication.runRounds]
+  obtain ⟨tick, expire⟩ := deadline_steps bit label slot included
+  rw [ReactiveApplication.runRounds, fixed_round q _ _ _ 9 (.application .advanceClock)
+    (by cases included <;> rfl) rfl tick]
+  refine (PMF.pure_bind _ _).trans ?_
+  rw [ReactiveApplication.runRounds, fixed_round q _ _ _ 10 (.application (.expire aliceEvent))
+    (by cases included <;> rfl) rfl expire]
+  exact (PMF.pure_bind _ _).trans rfl
 
 /-- The opening may expire even though Bob retains Alice's certified bit in his callback log. -/
 theorem initialized_expiry (q : Chance) (bit : Bool) (label : Fin 3) (slot : Fin 2) :

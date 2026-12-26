@@ -51,21 +51,22 @@ success pays it 3. The following is checked in Lean for $1/3<q<1$.
 * The smaller game has a sequential equilibrium in which it always would
   (`Vegas.LateDrop.exists_punishing`).
 
-There are two consequences.
+So **the law of results can be lost when someone fails on purpose.** Suppose one type prefers to
+withhold, and the insider's private information reveals this type. Then no sequential equilibrium
+of the larger game has the punishing equilibrium's law of results
+(`Vegas.LateDrop.exists_result_lost`).
 
-* **The decisions can be lost even when nobody fails.** Suppose every type wants
-  to open. No sequential equilibrium of the larger game keeps the punishing
-  equilibrium's decisions at the information sets of the smaller game. Another
-  equilibrium of the larger game has the same law of results
-  (`Vegas.LateDrop.exists_decisions_lost`).
-* **The law of results can be lost when someone fails on purpose.** Suppose one
-  type prefers to withhold, and the insider's private information reveals this
-  type. Then no sequential equilibrium of the larger game has the punishing
-  equilibrium's law of results (`Vegas.LateDrop.exists_result_lost`).
+This does not contradict the preservation theorem of the paper for play that follows the rules.
+That theorem allows correlated private inputs, but it starts from an equilibrium in which nobody
+withholds.
 
-The second example does not contradict the preservation theorem of the paper.
-That theorem allows correlated private inputs, but it starts from an equilibrium in
-which every player follows the rules. In the example a player withholds in play.
+**Decisions can be lost in a program.** The same lottery makes a program lose decisions. In
+[DroppedOpening](../Vegas/Examples/DroppedOpening.lean) Alice opens a bit exactly if her private
+label is good, and then Bob bets on the label. In the program he bets on a good label if she has
+opened and on a bad one if she has left. On the ledger he may see a late opening that is then
+included or dropped. He believes the same about the label in both cases
+(`Vegas.Examples.DroppedOpening.label_belief_eq`), so he cannot make both bets
+(`Vegas.Examples.DroppedOpening.not_preserved`).
 
 ## When the step preserves equilibria
 
@@ -111,8 +112,9 @@ the exit payoff, so it is never better than sending at once.
 
 After a failure the others may believe something new about the player that failed. This does not
 change their decisions. The inputs are independent, so what they believe about anyone else stays the
-same, and no payoff that is still open depends on what the failed player knew. In `Vegas.LateDrop`
-the listener's payoff after a failure does depend on it, and this is where decisions change.
+same, and no payoff that is still open depends on what the failed player knew. In
+[DroppedOpening](../Vegas/Examples/DroppedOpening.lean) Bob's payoff after Alice has failed does
+depend on it, and this is where decisions change.
 
 So seeing pending messages costs nothing here. An opening may be seen early, but the player that
 sent it either gets it included or is out of the game.
@@ -153,11 +155,18 @@ information, a lost message can contradict the beliefs behind it.
 
 ### How the two conditions matter
 
-In `Vegas.LateDrop.exists_result_lost` a failure pays the sender a fixed amount,
-but the insider knows something about the sender's private information. The insider then
-expects a failure that others do not expect. So the first condition cannot
-simply be dropped. It may be possible to weaken it to independent private inputs. No example
-here shows that the second one is needed.
+The second condition cannot be dropped. In [DroppedOpening](../Vegas/Examples/DroppedOpening.lean)
+the private inputs are independent (`Vegas.Examples.DroppedOpening.independentInputs`), and Bob is
+still paid according to Alice's label after she has left
+(`Vegas.Examples.DroppedOpening.not_failedInputsIrrelevant`). This is enough to lose decisions.
+
+By a hand argument the first condition cannot be dropped either. Give the label also to a third
+player who does nothing, and let Bob's payoff read this copy. Then only the first condition fails,
+and Bob faces the same choice.
+
+For results less is known. In `Vegas.LateDrop.exists_result_lost` both conditions fail: the insider
+knows something about the sender's private information, and the listener's payoff after a failure
+depends on the sender's type. We know no program that loses results.
 
 The theorems do not say that withholding and late messages create no new
 equilibria.
@@ -165,8 +174,8 @@ equilibria.
 ## What this means for the split
 
 * The relation carried from step to step can be "the same decisions and beliefs", if beliefs are
-  compared in what still matters. In the game above, which violates the conditions, not even the
-  law of results is kept.
+  compared in what still matters. Without the conditions a program can lose decisions, and in the
+  abstract game above not even the law of results is kept.
 * A step that starts from an arbitrary equilibrium of the game with
   disqualification needs a condition on private information. A step that starts from
   play that follows the rules needs none.

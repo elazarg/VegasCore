@@ -90,6 +90,47 @@ theorem runBehavioralTerminalFrom_commit_closed [Finite Player]
     (enters draw.1 draw.2 chosen target realized) final child
 
 omit [DecidableEq Player] in
+/-- **What follows a possible action.** If a player may choose the action, then terminal play can
+end in every set of states that is closed under legal steps and contains every state the action can
+lead to. -/
+theorem runBehavioralTerminalFrom_exists_closed [Finite Player]
+    (certificate : E.WellFoundedHistories) (profile : ∀ who, M.BehavioralPolicy who)
+    (who : Player) {info : M.InfoState who} (action : M.Choice who info) (history : E.History)
+    (seen : M.infoOf who history.trace = info) (running : ¬ E.terminal history.state)
+    (chosen : action ∈ (profile who info).support) (closed : E.State → Prop)
+    (step : ∀ state joint (legal : E.Legal state joint) target, closed state →
+      target ∈ (E.step state ⟨joint, legal⟩).support → closed target)
+    (enters : ∀ joint (legal : E.Legal history.state joint), joint who = action.1 →
+      ∀ target ∈ (E.step history.state ⟨joint, legal⟩).support, closed target) :
+    ∃ final ∈ (M.runBehavioralTerminalFrom certificate profile history).support,
+      closed final.state := by
+  classical
+  subst seen
+  let : Fintype Player := Fintype.ofFinite Player
+  choose other possible using fun player =>
+    (profile player (M.infoOf player history.trace)).support_nonempty
+  let joint : ∀ player, Option (E.Action player) :=
+    Function.update (fun player => (other player).1) who action.1
+  have drawn : joint ∈ ((M.behavioralJoint profile history.trace running).map
+      Subtype.val).support := by
+    rw [M.behavioralJoint_map_val_eq_product, independentProduct_support_iff]
+    intro player
+    rw [PMF.mem_support_map_iff]
+    by_cases same : player = who
+    · subst player
+      exact ⟨action, chosen, by simp only [joint, Function.update_self]⟩
+    · exact ⟨other player, possible player, by simp only [joint, Function.update_of_ne same]⟩
+  obtain ⟨draw, drawn, same⟩ := (PMF.mem_support_map_iff _ _ _).mp drawn
+  obtain ⟨target, realized⟩ := (E.step history.state draw).support_nonempty
+  obtain ⟨final, child⟩ := (M.runBehavioralTerminalFrom certificate profile
+    (history.extend draw.2 realized)).support_nonempty
+  refine ⟨final, ?_, M.runBehavioralTerminalFrom_support_closed certificate profile closed step _
+    (enters draw.1 draw.2 ((congrFun same who).trans (by simp only [joint, Function.update_self]))
+      target realized) final child⟩
+  rw [M.runBehavioralTerminalFrom_of_not_terminal _ _ running, PMF.mem_support_bind_iff]
+  exact ⟨draw, drawn, (PMF.mem_support_bindOnSupport_iff _ _).mpr ⟨target, realized, child⟩⟩
+
+omit [DecidableEq Player] in
 theorem runBehavioralFrom_remaining
     (profile : ∀ who, M.BehavioralPolicy who) (horizon : Nat)
     (bounded : E.BoundedHorizon horizon) (history : E.History) :

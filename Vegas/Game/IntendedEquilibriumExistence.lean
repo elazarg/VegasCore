@@ -15,19 +15,23 @@ namespace Vegas.SourceProgram
 
 variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
 
-/-- An intended game with finitely many histories has a sequential equilibrium for every payoff. -/
+/-- The game of a program, with or without omissions, has a sequential equilibrium for every
+payoff if it has finitely many histories. -/
 theorem Setup.exists_sequentialEquilibrium_of_payoff [Finite Player]
-    (setup : Setup (Player := Player) (L := L)) [Finite setup.intendedProtocol.History]
-    (payoff : Player → setup.intendedProtocol.History → ℝ) :
-    ∃ assessment : setup.intendedModel.BehavioralAssessment,
-      assessment.IsSequentialEquilibrium setup.intended_decision_antichain
-        setup.intended_bounded.wellFoundedHistories payoff := by
+    (setup : Setup (Player := Player) (L := L)) (omits : Bool)
+    [Finite (setup.offeredProtocol omits).History]
+    (payoff : Player → (setup.offeredProtocol omits).History → ℝ) :
+    ∃ assessment : (setup.offeredModel omits).BehavioralAssessment,
+      assessment.IsSequentialEquilibrium
+        (setup.offeredModel_decisionRecall omits).decisionInformationAntichain
+        (setup.offered_bounded omits).wellFoundedHistories payoff := by
   have := Fintype.ofFinite Player
-  let fallback (who : Player) : setup.intendedModel.Policy who
+  let fallback (who : Player) : (setup.offeredModel omits).Policy who
     | none => ⟨none, rfl⟩
-    | some view => ⟨_, (ProtocolView.offeredMenu_nonempty false who setup.program view).choose_spec⟩
-  exact setup.intendedModel.exists_sequentialEquilibrium (setup.offeredModel_decisionRecall false)
-    fallback payoff setup.intended_bounded.wellFoundedHistories
+    | some view => ⟨_, (ProtocolView.offeredMenu_nonempty omits who setup.program view).choose_spec⟩
+  exact (setup.offeredModel omits).exists_sequentialEquilibrium
+    (setup.offeredModel_decisionRecall omits) fallback payoff
+    (setup.offered_bounded omits).wellFoundedHistories
 
 /-- The intended game of a setup with finitely many histories has a sequential equilibrium. -/
 theorem Setup.exists_intendedSequentialEquilibrium [Finite Player]
@@ -35,6 +39,6 @@ theorem Setup.exists_intendedSequentialEquilibrium [Finite Player]
     {Parameter : Type} (parameter : State L setup.context → Parameter)
     (utility : Parameter × PublicOutcome setup.program → Player → ℝ) :
     ∃ assessment, setup.IntendedSequentialEquilibrium parameter utility assessment :=
-  setup.exists_sequentialEquilibrium_of_payoff _
+  setup.exists_sequentialEquilibrium_of_payoff false _
 
 end Vegas.SourceProgram

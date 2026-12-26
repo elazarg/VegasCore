@@ -90,10 +90,10 @@ with late messages.
 
 These results restrict the design of every later step.
 
-* **Late messages can cost decisions and results** in a game that violates the conditions on
-  private information. Decisions can be lost even if nobody fails
-  (`Vegas.LateDrop.exists_decisions_lost`), and results if someone withholds on purpose
-  (`Vegas.LateDrop.exists_result_lost`).
+* **Late messages can cost decisions and results** if the conditions on private information do not
+  hold. A program whose private inputs are independent loses decisions if a payoff depends on what
+  a failed player knew (`Vegas.Examples.DroppedOpening.not_preserved`). An abstract game that
+  violates both conditions loses results (`Vegas.LateDrop.exists_result_lost`).
 * **Under these conditions they cost neither.** Decisions and beliefs are kept at every turn, also
   after a failure (`Vegas.delivery_fidelity`). The belief about what a failed player kept to itself
   can change, and no payoff that is still open depends on it.
@@ -259,25 +259,28 @@ conditions. A known initial state satisfies both.
 An auction with independent private values is an instance on the raw ledger
 (`Vegas.Examples.BoundedAuctionService.withholding_equilibrium_preserved`).
 
-*Are both conditions needed?* For decisions, yes, by a hand argument that is not checked in Lean.
-Take the program of `Vegas.Examples.LateOpeningRuntimeSource`: Alice publishes a committed bit, then
-Bob commits to an answer and publishes it. Alice also has a private label, which is 0, 1 or 2 with
-equal probability.
+*Are both conditions needed?* For decisions, the second one is. In a program that violates only this
+condition, no sequential equilibrium of the one-packet game keeps the decisions
+(`Vegas.Examples.DroppedOpening.not_preserved`). Alice publishes a committed bit, then Bob commits to
+a bet and publishes it. Alice also has a private label, which is 0, 1 or 2 with equal probability.
 
-* Alice gets 0 if she is out. If she publishes, she loses 1 with label 0 and gains 1 otherwise. So in
-  the program she withholds exactly with label 0.
-* After a publication, Bob's answer 2 pays 1 unless the label is 0, and then -2. After a failure, his
-  answer 1 pays 1 if the label is 0, and otherwise -2. Other answers pay 0, and being out pays -1.
-  So in the program he answers 2 after a publication and 1 after a failure.
+* Alice gets 0 if she leaves. If she publishes, she loses 1 with label 0 and gains 1 otherwise. So in
+  the program she leaves exactly with label 0 (`Vegas.Examples.DroppedOpening.alice_opens`).
+* Bob can bet that the label is 0, or that it is not, or make no bet. A right bet pays 1, a wrong one
+  -2, and no bet 0. If he fails, he gets -2. So in the program he bets on a good label after a
+  publication, and on label 0 after a failure (`Vegas.Examples.DroppedOpening.bob_bets`).
 * On the ledger, let Bob see a late opening while it is pending, and let it be included with a
   probability strictly between 0 and 1. Whether it is included says nothing about the label. So Bob
-  believes the same about the label if it is included and if it is dropped. Answer 2 in the first
-  case needs a probability of label 0 of at most 1/3, and answer 1 in the second case one of at
-  least 2/3. So no sequential equilibrium of the one-packet game keeps both decisions.
+  believes the same about the label if it is included and if it is dropped
+  (`Vegas.Examples.DroppedOpening.label_belief_eq`). The two bets together lose 1 with every label.
+  So one of them loses in expectation, and Bob prefers not to bet.
 
-Only Alice has private inputs, so they are independent, and only the second condition fails. If the
-label is also given to a third player without instructions, and Bob's payoff reads that copy, then
-only the first condition fails, and the argument is the same.
+Only Alice has private inputs, so they are independent. The ledger provides everything that the
+theorem asks for.
+
+If the label is also given to a third player without instructions, and Bob's payoff reads that copy,
+then only the first condition fails. The argument is the same, but this variant is not checked in
+Lean.
 
 *Open:* whether results can be lost in a program, and whether they can be lost if only one condition
 fails. The step loses results in an abstract game that violates both
@@ -292,8 +295,8 @@ their example. The latter got around a condition on private information that the
 longer has. The tag `paper-2026-12-24` has all of it.
 
 The paper also states what item 2 adds (`Vegas.Paper.withholding_sequentialEquilibrium_preserved`)
-and what late messages can cost (`Vegas.Paper.lateDrop_result_lost`,
-`Vegas.Paper.lateDrop_decisions_lost`).
+and what late messages can cost (`Vegas.Paper.droppedOpening_decisions_lost`,
+`Vegas.Paper.lateDrop_result_lost`).
 
 ## Clients
 
@@ -338,7 +341,12 @@ that plays a given equilibrium of the program in which players may omit actions
 speak after a missed chance, how its packets look, and what to do after somebody has broken the
 rules.
 
-*Next for clients:* check in Lean the program of item 3 whose decisions late messages change.
+If a payoff depends on what a failed player knew, then a program can have decisions that no
+equilibrium of the one-packet game keeps (`Vegas.Examples.DroppedOpening.not_preserved`). So a client
+that is compiled decision by decision needs the second condition of item 3.
+
+*Next for clients:* a language of clients that can be executed, for a restricted class of audits or
+with an approximate statement.
 
 ## Beside the route
 

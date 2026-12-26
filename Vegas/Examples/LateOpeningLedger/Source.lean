@@ -411,7 +411,7 @@ theorem exists_intended_sequential_equilibrium (reward : ℝ) :
       assessment.IsSequentialEquilibrium intended_decisionRecall.decisionInformationAntichain
         setup.intended_bounded.wellFoundedHistories (intendedPayoff reward) := by
   have : Finite setup.intendedProtocol.History := setup.intended_finite_history finiteBindingTypes
-  exact setup.exists_sequentialEquilibrium_of_payoff (intendedPayoff reward)
+  exact setup.exists_sequentialEquilibrium_of_payoff false (intendedPayoff reward)
 
 def intendedUniformProfile : ∀ who, setup.intendedModel.BehavioralPolicy who := by
   classical

@@ -40,6 +40,7 @@ public import Vegas.Examples.Auction.BoundedAuctionService
 public import Vegas.Examples.OddsEvens.FullSource
 public import Vegas.Examples.Auction.CommitRevealAuction
 public import Vegas.Examples.ConcurrentRevealOrderDistribution
+public import Vegas.Examples.DroppedOpening.LostDecisions
 public import Vegas.Examples.LateDrop.Equilibria
 public import Vegas.Examples.LateLeak
 public import Vegas.Examples.LateOpeningLedger.Receipt
@@ -2529,25 +2530,52 @@ theorem Vegas.Paper.lateDrop_result_lost :
 #guard_msgs (whitespace := lax) in
 #print axioms Vegas.Paper.lateDrop_result_lost
 
-/-- If every type wants to open, the law of results survives, but the decisions at the information
-sets of the smaller game can be lost. -/
-theorem Vegas.Paper.lateDrop_decisions_lost :
-    ∃ (G : LateDrop) (assessment : (G.model false).BehavioralAssessment),
-      IsEquilibrium assessment ∧ G.mass .loath = 0 ∧
-      (∀ other : (G.model true).BehavioralAssessment, IsEquilibrium other →
-        ∃ (who : Role) (site : (G.model false).InformationSite who),
-          (∀ kind, site.1 ≠ .late kind) ∧
-            heads (other.strategy who) site.1 ≠ heads (assessment.strategy who) site.1) ∧
-      ∃ other : (G.model true).BehavioralAssessment,
-        IsEquilibrium other ∧ result other = result assessment :=
-  exists_decisions_lost
+end LateDrop
 
-/-- info: 'Vegas.Paper.lateDrop_decisions_lost' depends on axioms:
+section DroppedOpening
+
+open Vegas.Examples.DroppedOpening Vegas.Examples.LateOpeningLedger
+  Vegas.Examples.LateOpeningRuntimeSource
+
+/-- In a program whose private inputs are independent, a payoff depends on what a disqualified
+player knew. The ledger meets every condition on it, whatever the chance that a late packet is
+included. If this chance is neither zero nor one, no sequential equilibrium of the one-packet game
+keeps the decisions and beliefs of any sequential equilibrium of the program. -/
+theorem Vegas.Paper.droppedOpening_decisions_lost (q : Chance) (included : 0 < q.1)
+    (dropped : q.1 < 1) :
+    (setup.WellFormed ∧ setup.IndependentInputs ∧
+      ¬ setup.FailedInputsIrrelevant parameter Vegas.Examples.DroppedOpening.utility) ∧
+    (AsyncContract deadlines leaks initial horizon (scheduler q) delay inclusionBound ∧
+      AsyncTimely deadlines delay inclusionBound ∧ bounds.CoversOutputValues ∧
+      ∀ who, bindingEventCount setup.informationGraph who < bounds.candidateCount) ∧
+    (∃ assessment, Equilibrium assessment) ∧
+    ∀ assessment : (setup.offeredModel true).BehavioralAssessment,
+      assessment.IsSequentialEquilibrium
+          (setup.offeredModel_decisionRecall true).decisionInformationAntichain
+          (setup.offered_bounded true).wellFoundedHistories
+          (programPayoff parameter Vegas.Examples.DroppedOpening.utility exitPayoff) →
+        ¬ ∃ client : ((bounds.onePacketMenu deadlines leaks).information initial horizon
+            (scheduler q)).BehavioralAssessment,
+          AssessmentFidelity (.exits independentInputs finiteBindingTypes wellFormed) deadlines
+              leaks bounds horizon (scheduler q) (bounds.onePacketMenu deadlines leaks) assessment
+              client ∧
+            client.IsSequentialEquilibrium
+              ((bounds.onePacketMenu deadlines leaks).decisionInformationAntichain initial horizon
+                (scheduler q))
+              ((bounds.onePacketMenu deadlines leaks).bounded initial horizon
+                (scheduler q)).wellFoundedHistories
+              (fun who final => exclusionBase setup deadlines parameter
+                Vegas.Examples.DroppedOpening.utility exitPayoff leaks final.state who) :=
+  ⟨⟨wellFormed, independentInputs, not_failedInputsIrrelevant⟩,
+    ⟨service_contract q, service_timely, bounds_cover, capacity⟩, exists_equilibrium,
+    fun _ equilibrium => not_preserved included dropped equilibrium⟩
+
+/-- info: 'Vegas.Paper.droppedOpening_decisions_lost' depends on axioms:
 [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
-#print axioms Vegas.Paper.lateDrop_decisions_lost
+#print axioms Vegas.Paper.droppedOpening_decisions_lost
 
-end LateDrop
+end DroppedOpening
 
 section AuctionObstruction
 open Vegas.Examples.CommitRevealAuction

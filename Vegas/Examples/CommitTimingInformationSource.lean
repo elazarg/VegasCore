@@ -269,7 +269,7 @@ theorem exists_honest_sequentialEquilibrium :
       assessment.IsSequentialEquilibrium honest_decisionRecall.decisionInformationAntichain
         setup.intended_bounded.wellFoundedHistories honestPayoff := by
   have : Finite setup.intendedProtocol.History := setup.intended_finite_history finiteBindingTypes
-  exact setup.exists_sequentialEquilibrium_of_payoff honestPayoff
+  exact setup.exists_sequentialEquilibrium_of_payoff false honestPayoff
 
 def guessReward (bit : Bool) : PublicationResult Bool → ℝ
   | .failure => 0

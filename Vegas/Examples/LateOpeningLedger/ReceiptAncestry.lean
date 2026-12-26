@@ -17,7 +17,8 @@ open SourceProgram EventGraph EventGraphRuntime Interaction GameTheory.Protocol
 local notation "model" q => menu.information initial horizon (scheduler q)
 local notation "protocol" q => menu.protocol initial horizon (scheduler q)
 
-private theorem idle_origin (q : Chance) (e : app.Execution)
+/-- If the ledger has no receipt when Alice may first send late, then she was silent before. -/
+theorem idle_origin (q : Chance) (e : app.Execution)
     (trace : (app.protocol initial horizon (scheduler q)).Trace (some ⟨23, none, e⟩))
     (empty : e.receipts = []) :
     ∃ bit label, e = firstLateIdle bit label := by
