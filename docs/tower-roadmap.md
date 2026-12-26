@@ -355,8 +355,8 @@ design, and nothing of it is formalized.
   equilibrium (`Vegas.Paper.concurrent_ledger_nash_iff`). Sequential equilibrium
   is lost for some timely builders ([why](concurrent-sequential-equilibrium.md)). Of three
   small games that show it, two are checked on the ledger
-  (`Vegas.Examples.WaitingGame.nash_but_not_sequential`,
-  `Vegas.Examples.GuessingGame.small_risk`), and the third is argued by hand. In the second game a
+  (`Vegas.Paper.waitingGame_results_lost`,
+  `Vegas.Paper.guessingGame_results_apart`), and the third is argued by hand. In the second game a
   builder that leaves out one late packet with a small probability moves every sequential
   equilibrium at least one half away from the program.
   Which builders keep sequential equilibrium is open. The tower stays in program order until it

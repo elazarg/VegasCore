@@ -3,7 +3,8 @@
 Everything here is argued by hand, except where a checked theorem is named. The three
 games below were also solved in exact arithmetic as small game trees. The first two are also
 programs on the formal ledger, and their conclusions are checked there
-([first](#the-same-game-on-the-ledger), [second](#the-guessing-game-on-the-ledger)). The third is
+([first](#the-same-game-on-the-ledger), [second](#the-guessing-game-on-the-ledger)) and stated in the paper
+(`Vegas.Paper.waitingGame_results_lost`, `Vegas.Paper.guessingGame_results_apart`). The third is
 not yet; a [later section](#from-the-small-games-to-the-ledger) says what is missing. The other
 checked results are for Nash equilibrium
 ([concurrent commitments](concurrent-commitment-preservation.md)) and for sequential
