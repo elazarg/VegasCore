@@ -52,6 +52,8 @@ open restrictAvailable in
   fresh {h} _ permitted := R.fresh (h := history h) (legal permitted)
   back {h h'} _ _ permitted permitted' :=
     R.back (h := history h) (h' := history h') (legal permitted) (legal permitted')
+  start_idle := R.start_idle
+  draw permitted := R.draw (legal permitted)
   other {h} _ permitted := R.other (h := history h) (legal permitted)
   own {h h'} _ _ permitted permitted' :=
     R.own (h := history h) (h' := history h') (legal permitted) (legal permitted')

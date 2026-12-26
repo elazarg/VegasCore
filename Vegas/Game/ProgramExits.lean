@@ -14,7 +14,7 @@ In the program in which players may omit an action, a player who does so leaves
 (`Vegas.SourceProgram.Setup.exits`). Everyone sees who has left, and the later turns of the player
 are skipped.
 
-This holds for programs whose initial state is known. The guards are arbitrary.
+This holds if the private inputs of the players are independent. The guards are arbitrary.
 -/
 
 noncomputable section
@@ -54,59 +54,22 @@ theorem sound_of_trace (wellFormed : setup.WellFormed) :
           obtain ⟨_, moved, rfl⟩ := (PMF.mem_support_map_iff _ _ _).mp reached
           exact (ProtocolState.sound_step (offered_menu legal) earlier moved).1
 
-/-- If the initial state is known, then every play starts from it. -/
-theorem base_of_trace {omits : Bool} {initial : State L setup.context}
-    (certain : setup.initialDistribution = PMF.pure initial) :
-    ∀ {state} (_ : (setup.offeredProtocol omits).Trace state),
-      state.elim True fun point => ProtocolState.base setup.program point = initial
+/-- Every play starts from an initial state that can be drawn. -/
+theorem base_of_trace {omits : Bool} :
+    ∀ {state} (_ : (setup.offeredProtocol omits).Trace state), state.elim True fun point =>
+      ProtocolState.base setup.program point ∈ setup.initialDistribution.support
   | _, .start => trivial
   | _, .extend (source := source) prior joint _ reached => by
-      have earlier := base_of_trace certain prior
+      have earlier := base_of_trace prior
       cases source with
       | none =>
           obtain ⟨_, drawn, rfl⟩ := (PMF.mem_support_map_iff _ _ _).mp reached
-          rw [certain, PMF.mem_support_pure_iff] at drawn
-          exact (ProtocolState.base_entry _ _).trans drawn
+          change ProtocolState.base _ _ ∈ _
+          exact (ProtocolState.base_entry setup.program _).symm ▸ drawn
       | some source =>
           obtain ⟨_, moved, rfl⟩ := (PMF.mem_support_map_iff _ _ _).mp reached
-          exact (ProtocolState.base_step _ source joint _ moved).trans earlier
-
-/-- **The public part of a play has its result**, if the initial state is known. -/
-theorem parameterOutcome_congr {omits : Bool} {initial : State L setup.context}
-    (certain : setup.initialDistribution = PMF.pure initial) {Parameter : Type}
-    (parameter : State L setup.context → Parameter) {x y : (setup.offeredProtocol omits).History}
-    (same : setup.shown x.state = setup.shown y.state) :
-    (setup.protocolReadout x.state).map (setup.parameterOutcome parameter) =
-      (setup.protocolReadout y.state).map (setup.parameterOutcome parameter) := by
-  have based := base_of_trace certain x.trace
-  have based' := base_of_trace certain y.trace
-  cases here : x.state with
-  | none =>
-      cases there : y.state with
-      | none => rfl
-      | some => rw [here, there] at same; cases same
-  | some p =>
-      cases there : y.state with
-      | none => rw [here, there] at same; cases same
-      | some q =>
-          rw [here, there] at same
-          rw [here] at based
-          rw [there] at based'
-          have shows := ProtocolState.readout_shown (Option.some.inj same)
-          change (ProtocolState.readout setup.program p).map _ =
-            (ProtocolState.readout setup.program q).map _
-          cases read : ProtocolState.readout setup.program p with
-          | none =>
-              rw [read] at shows
-              rw [Option.map_eq_none_iff.mp shows.symm]
-          | some first =>
-              rw [read] at shows
-              obtain ⟨second, read', shows⟩ := Option.map_eq_some_iff.mp shows.symm
-              rw [read']
-              refine congrArg some (Prod.ext (congrArg parameter ?_)
-                (congrArg (fun view => PublicOutcome.mk view.1 view.2) shows.symm))
-              exact (ProtocolState.initialState_of_readout _ p read).trans (based.trans
-                (based'.symm.trans (ProtocolState.initialState_of_readout _ q read').symm))
+          change ProtocolState.base _ _ ∈ _
+          exact (ProtocolState.base_step _ source joint _ moved).symm ▸ earlier
 
 /-- The next instruction is one of a player who has failed. -/
 def Skips (state : Option (PublicState setup.program)) : Prop :=
@@ -127,10 +90,9 @@ theorem omission_sent {who : Player} {view : (setup.offeredModel true).InfoState
   | some view => exact (ProtocolView.exists_omission who setup.program view).choose_spec.2 _ chosen
 
 /-- The program in which players may omit an action, in record form. -/
-abbrev offeredForm {initial : State L setup.context}
-    (certain : setup.initialDistribution = PMF.pure initial)
+abbrev offeredForm (independent : setup.IndependentInputs)
     (finite : setup.program.FiniteBindingTypes) : RecordForm (setup.offeredModel true) :=
-  (setup.recordForm certain finite (.values setup.program)).restrict _ _
+  (setup.recordForm independent finite (.values setup.program)).restrict _ _
 
 /-- A player fails exactly if it omits an action. -/
 theorem failed_step (wellFormed : setup.WellFormed) {h : (setup.offeredProtocol true).History}
@@ -205,12 +167,12 @@ theorem choice_of_active {h : (setup.offeredProtocol true).History} {who : Playe
       exact ⟨action, legal.2, rfl⟩
 
 /-- **A player who omits an action leaves the program.** -/
-@[reducible] def exits {initial : State L setup.context}
-    (certain : setup.initialDistribution = PMF.pure initial)
+@[reducible] def exits (independent : setup.IndependentInputs)
     (finite : setup.program.FiniteBindingTypes) (wellFormed : setup.WellFormed) :
-    (setup.offeredForm certain finite).Exits where
+    (setup.offeredForm independent finite).Exits where
   out := out
   skips := Skips
+  start := id
   omission := omission
   inside := not_mem_out
   remains legal _ reached who gone := (failed_step wellFormed legal reached who).mpr (.inl gone)
@@ -247,7 +209,7 @@ theorem choice_of_active {h : (setup.offeredProtocol true).History} {who : Playe
     constructor
     · rintro ⟨_, same, fails⟩
       cases same
-      exact congrArg some ((setup.recordForm certain finite (.values setup.program)).name_injOn
+      exact congrArg some ((setup.recordForm independent finite (.values setup.program)).name_injOn
         (h := restrictAvailable.history h) acts
         (setup.offeredAvailable_subset true _ _ _ offered)
         (setup.offeredAvailable_subset true _ _ _ offered')

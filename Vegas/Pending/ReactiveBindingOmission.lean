@@ -54,19 +54,6 @@ theorem PublicView.missedBinding_of_accepted (view : PublicView graph)
   unfold missedBinding
   cases graph.outputLayout event <;> simp only [accepted, Option.isNone_some, Bool.and_false]
 
-variable [DecidableEq Player]
-
-theorem State.missedBinding_complete (state : State graph) (event : graph.EventId)
-    (ready : state.config.cut.Ready event) (action : graph.Action event)
-    (value : (graph.outputLayout event).Value) (owner : Player) (payload : L.Ty)
-    (binding : graph.outputLayout event = .binding owner payload)
-    (absent : state.accepted (.inr event) = none) :
-    (state.complete event ready action value).publicView.missedBinding event = true := by
-  classical
-  apply (State.publicView_missedBinding _ event owner payload binding).mpr
-  exact ⟨by simp [State.complete, EventOrder.Cut.complete], absent⟩
-
-omit [DecidableEq Player] in
 /-- Only bindings can be omitted. -/
 theorem PublicView.missedBinding_of_not_binding (view : PublicView graph)
     (event : graph.EventId)

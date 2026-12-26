@@ -13,7 +13,7 @@ is a strategy of a larger one.
 | Added to the menu | What it can cost | Status |
 | --- | --- | --- |
 | omit, bind an unopenable value, withhold | disqualification | checked for programs |
-| wait and send late, where a message can be dropped | a failure nobody can attribute | checked for programs if everyone follows the rules, and for programs with a known initial state in which players may withhold on purpose, see below |
+| wait and send late, where a message can be dropped | a failure nobody can attribute | checked for programs if everyone follows the rules, and for programs with independent private inputs in which players may withhold on purpose, see below |
 | send forbidden packets | the funded audit | checked for programs |
 | repeat a packet under another name | nothing | checked for programs |
 
@@ -69,27 +69,38 @@ which every player follows the rules. In the example a player withholds in play.
 
 ## When the step does preserve results
 
-The step preserves every law of results if two conditions hold. The initial state of the program
-is known, and a player that omits an action gets a fixed payoff. The equilibrium of the smaller
-game may include omissions on purpose.
+The step preserves every law of results if three conditions hold. The private inputs of the
+players are independent. A player that omits an action gets a fixed payoff. The payoffs of the
+others do not depend on what that player knew. The equilibrium of the smaller game may include
+omissions on purpose.
 
-**Theorem** (`Vegas.offered_onePacket_sequentialEquilibrium_preserved`). Take a program with a
-known initial state and finitely many values. At each decision a player follows the rules or
-omits the action. A player that omits one gets a fixed payoff. Then every sequential equilibrium
-of the program is played in its one-packet game on the ledger, with the same results and payoffs.
+**Theorem** (`Vegas.offered_onePacket_sequentialEquilibrium_preserved`). Take a program with
+independent private inputs and finitely many values. At each decision a player follows the rules or
+omits the action. A player that omits one gets a fixed payoff, and its private inputs do not matter
+to the others from then on. Then every sequential equilibrium of the program is played in its
+one-packet game on the ledger, with the same results and payoffs.
 
 On the ledger a player has several chances to send, and a message can be late or lost. Each
 player sees pending messages in its own way, the scheduler may read them, and the guards of the
 program are arbitrary. The theorem assumes that a message sent at the first chance is included in
 time.
 
-The two conditions are used as follows.
+The conditions are used as follows.
 
-* If the initial state is known, then what a player knows and the others do not follows from what
-  it did itself. So the private data of different players are independent, given what everyone
-  sees (`Vegas.SourceProgram.Setup.recordForm`).
+* What a player knows and the others do not is what it was given at the start and what it did
+  itself. If the inputs are independent (`Vegas.SourceProgram.Setup.IndependentInputs`), then the
+  private data of different players stay independent, given what everyone sees: two plays that show
+  the same can exchange what a player keeps, and together they are as likely as before
+  (`Vegas.RecordForm.historyReachWeight_exchange`).
 * A lost message has the effect of an omission. The ledger then completes the player's other
-  events at once. The player's payoff is fixed, so what it still knows does not matter any more.
+  events at once. The player's payoff is fixed, and nobody else's payoff depends on its inputs
+  (`Vegas.SourceProgram.Setup.FailedInputsIrrelevant`). So what it still knows does not matter any
+  more.
+
+An auction with independent private values satisfies the last condition, because the payoff of a
+bidder depends only on the bids and on its own value. If bidders have a common value and each knows
+a part of it, then the condition can fail. It holds again if nobody's payoff depends on the value
+once a bidder has failed. A known initial state satisfies both conditions on the inputs.
 
 The proof makes late play a vanishing copy of timely play. A player first draws its choice as in
 the program and then, separately, a time to send. So sending late says nothing about the choice,
@@ -111,8 +122,10 @@ independent, and the initial law is arbitrary
 game delivers both programs (`Vegas.delivery_laws`).
 
 With the audit, the same holds on the raw ledger, where players can send any packet
-(`Vegas.offered_raw_sequentialEquilibrium_preserved`). Odds–Evens is an instance
-(`Vegas.Examples.OddsEvensRaw.withholding_equilibrium_preserved`).
+(`Vegas.offered_raw_sequentialEquilibrium_preserved`). Odds–Evens
+(`Vegas.Examples.OddsEvensRaw.withholding_equilibrium_preserved`) and an auction with independent
+private values (`Vegas.Examples.BoundedAuctionService.withholding_equilibrium_preserved`) are
+instances.
 
 ### Withholding as the step before
 
@@ -153,7 +166,7 @@ equilibria.
   play that follows the rules needs none.
 * Steps do not compose freely. The first step produces equilibria with
   withholding, and those are the ones that the second step can lose when private
-  information is correlated. If the initial state is known, their results are kept.
+  information is correlated. If the private inputs are independent, their results are kept.
 
 Not checked, and argued only by hand:
 

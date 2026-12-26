@@ -10,7 +10,7 @@ public import Vegas.Game.ProgramExits
 /-! # What matters of a play of a program
 
 If nobody may omit an action, then everything matters. If players may, then what a player kept
-does not matter after it has left. The second case needs an initial state that is known, because
+does not matter after it has left. The second case needs independent private inputs, because
 otherwise a player that leaves may take information with it that others have a part of. The type
 `Vegas.ProgramOutline` has both cases, so that what follows can be proved for both at once.
 
@@ -31,15 +31,14 @@ variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
 /-- A program with what matters of its plays, if players may omit actions or may not. -/
 inductive ProgramOutline (setup : Setup (Player := Player) (L := L)) : Bool → Type
   | whole (wellFormed : setup.WellFormed) : ProgramOutline setup false
-  | exits {initial : State L setup.context} (certain : setup.initialDistribution = PMF.pure initial)
-      (finite : setup.program.FiniteBindingTypes) (wellFormed : setup.WellFormed) :
-      ProgramOutline setup true
+  | exits (independent : setup.IndependentInputs) (finite : setup.program.FiniteBindingTypes)
+      (wellFormed : setup.WellFormed) : ProgramOutline setup true
 
 namespace ProgramOutline
 
 def outline : ProgramOutline setup omits → Outline (setup.offeredModel omits)
   | .whole _ => .complete _
-  | .exits certain finite wellFormed => (setup.exits certain finite wellFormed).outline
+  | .exits independent finite wellFormed => (setup.exits independent finite wellFormed).outline
 
 /-- The choice with which a player leaves, if the program offers one. -/
 def omission : ProgramOutline setup omits → ∀ who (info : (setup.offeredModel omits).InfoState who),
@@ -52,9 +51,9 @@ open Classical in
 def left : ProgramOutline setup omits → (setup.offeredProtocol omits).History →
     (setup.offeredProtocol omits).History
   | .whole _, x => x
-  | .exits certain finite wellFormed, x =>
+  | .exits independent finite wellFormed, x =>
       if acting : ∃ who, (setup.offeredProtocol true).active x.state who then
-        (setup.exits certain finite wellFormed).left acting.choose x
+        (setup.exits independent finite wellFormed).left acting.choose x
       else x
 
 variable (O : ProgramOutline setup omits)
@@ -127,18 +126,6 @@ theorem eq_of_spot (O : ProgramOutline setup false) {x y : setup.intendedProtoco
   cases O
   exact same
 
-/-- **What matters of a play has its result.** -/
-theorem parameterOutcome_congr {Parameter : Type} (parameter : State L setup.context → Parameter)
-    {x y : (setup.offeredProtocol omits).History} (same : O.outline.spot x = O.outline.spot y) :
-    (setup.protocolReadout x.state).map (setup.parameterOutcome parameter) =
-      (setup.protocolReadout y.state).map (setup.parameterOutcome parameter) := by
-  cases O with
-  | whole => exact congrArg (fun x : setup.intendedProtocol.History =>
-      (setup.protocolReadout x.state).map (setup.parameterOutcome parameter)) same
-  | exits certain =>
-      exact Setup.parameterOutcome_congr certain parameter
-        ((RecordForm.Exits.spot_eq_iff _).mp same).1
-
 /-- Whoever is still there cannot tell histories apart that differ only in what does not matter. -/
 theorem observe_congr {x y : (setup.offeredProtocol omits).History}
     (same : O.outline.spot x = O.outline.spot y) {who : Player}
@@ -146,10 +133,10 @@ theorem observe_congr {x y : (setup.offeredProtocol omits).History}
     setup.protocolObserve who x.state = setup.protocolObserve who y.state := by
   cases O with
   | whole => exact congrArg (fun x : History _ => setup.protocolObserve who x.state) same
-  | exits certain finite wellFormed =>
+  | exits independent finite wellFormed =>
       obtain ⟨shown, keeps⟩ := (RecordForm.Exits.spot_eq_iff _).mp same
       rw [← setup.offered_info who x.trace, ← setup.offered_info who y.trace]
-      exact (setup.offeredForm certain finite).info_iff.mpr ⟨shown, keeps who inside⟩
+      exact (setup.offeredForm independent finite).info_iff.mpr ⟨shown, keeps who inside⟩
 
 include O in
 /-- Only a player who omits its action fails. -/
@@ -176,8 +163,8 @@ theorem out_settle (x : (setup.offeredProtocol omits).History) :
   | whole =>
       exact congrArg (fun x : setup.intendedProtocol.History => Setup.out (setup.shown x.state))
         (Outline.complete_settle _ x)
-  | exits certain finite wellFormed =>
-      exact RecordForm.Exits.out_settle (setup.exits certain finite wellFormed) x
+  | exits independent finite wellFormed =>
+      exact RecordForm.Exits.out_settle (setup.exits independent finite wellFormed) x
 
 theorem rests_settle (x : (setup.offeredProtocol omits).History) :
     ¬ O.outline.skips (O.outline.settle x) :=
@@ -244,7 +231,7 @@ theorem omission_iff {x : (setup.offeredProtocol omits).History} {who : Player}
       cases state with
       | none => exact acts
       | some point => exact ProtocolView.sent_of_intendedAvailable _ _ offered.2 fails
-  | exits certain finite wellFormed =>
+  | exits independent finite wellFormed =>
       constructor
       · intro same
         obtain ⟨action, _, chosen⟩ := Setup.choice_of_active acts (Setup.omission who _)
@@ -252,18 +239,17 @@ theorem omission_iff {x : (setup.offeredProtocol omits).History} {who : Player}
         exact ⟨action, chosen, Setup.omission_sent chosen⟩
       · rintro ⟨action, chosen, fails⟩
         obtain ⟨y, law, legal, reached⟩ := Setup.follow_turn acts choice
-        refine congrArg some (((setup.exits certain finite wellFormed).leaves_iff acts
+        refine congrArg some (((setup.exits independent finite wellFormed).leaves_iff acts
           (law ▸ (PMF.mem_support_pure_iff y y).mpr rfl)).mp ?_).symm
         exact (Setup.failed_step wellFormed legal reached who).mpr (.inr ⟨action,
           ((setup.offeredProtocol true).singletonJoint_self who _).trans chosen, fails⟩)
 
-theorem left_eq {initial : State L setup.context}
-    {certain : setup.initialDistribution = PMF.pure initial}
+theorem left_eq {independent : setup.IndependentInputs}
     {finite : setup.program.FiniteBindingTypes} {wellFormed : setup.WellFormed}
     {x : (setup.offeredProtocol true).History} {who : Player}
     (acts : (setup.offeredProtocol true).active x.state who) :
-    (ProgramOutline.exits certain finite wellFormed).left x =
-      (setup.exits certain finite wellFormed).left who x := by
+    (ProgramOutline.exits independent finite wellFormed).left x =
+      (setup.exits independent finite wellFormed).left who x := by
   have acting : ∃ who, (setup.offeredProtocol true).active x.state who := ⟨who, acts⟩
   exact (dite_eq_left acting).trans (congrArg (RecordForm.Exits.left _ · x)
     (setup.protocol_singleMover (.values setup.program) _ acting.choose_spec acts))
@@ -277,20 +263,20 @@ theorem left_spec (may : omits = true) {x : (setup.offeredProtocol omits).Histor
           PMF.pure (O.left x) := by
   cases O with
   | whole => cases may
-  | exits certain finite wellFormed =>
+  | exits independent finite wellFormed =>
       obtain ⟨action, _, chosen⟩ := Setup.choice_of_active acts (Setup.omission who _)
       refine ⟨_, rfl, ⟨action, chosen, Setup.omission_sent chosen⟩, ?_⟩
       rw [left_eq acts]
-      exact RecordForm.Exits.advance_omission (X := setup.exits certain finite wellFormed) acts
+      exact RecordForm.Exits.advance_omission (X := setup.exits independent finite wellFormed) acts
 
 theorem mem_out_left (may : omits = true) {x : (setup.offeredProtocol omits).History}
     {who : Player} (acts : (setup.offeredProtocol omits).active x.state who) :
     who ∈ Setup.out (setup.shown (O.left x).state) := by
   cases O with
   | whole => cases may
-  | exits certain finite wellFormed =>
+  | exits independent finite wellFormed =>
       rw [left_eq acts]
-      exact RecordForm.Exits.mem_out_left (X := setup.exits certain finite wellFormed) acts
+      exact RecordForm.Exits.mem_out_left (X := setup.exits independent finite wellFormed) acts
 
 include O in
 /-- Nobody comes back. -/
@@ -302,8 +288,8 @@ theorem out_of_reachesWithin {n : Nat} {x y : (setup.offeredProtocol omits).Hist
   | @step _ start _ _ legal _ reached _ ih =>
       refine Set.Subset.trans ?_ ih
       cases O with
-      | exits certain finite wellFormed =>
-          exact (setup.exits certain finite wellFormed).out_prior (start.extend legal reached)
+      | exits independent finite wellFormed =>
+          exact (setup.exits independent finite wellFormed).out_prior (start.extend legal reached)
       | whole wellFormed =>
           intro who gone
           cases here : start.state with
@@ -318,9 +304,9 @@ theorem onward_left (may : omits = true) {x : (setup.offeredProtocol omits).Hist
     (acts : (setup.offeredProtocol omits).active x.state who) : O.outline.Onward x (O.left x) := by
   cases O with
   | whole => cases may
-  | exits certain finite wellFormed =>
+  | exits independent finite wellFormed =>
       rw [left_eq acts]
-      exact RecordForm.Exits.onward_left (X := setup.exits certain finite wellFormed) acts
+      exact RecordForm.Exits.onward_left (X := setup.exits independent finite wellFormed) acts
 
 /-- What matters after the player who acts left depends on what mattered before. This is so even if
 it is known only for histories after another step, in which nobody left. -/
@@ -331,8 +317,8 @@ theorem spot_left (may : omits = true) {x y x' y' : (setup.offeredProtocol omits
     O.outline.spot (O.left x) = O.outline.spot (O.left y) := by
   cases O with
   | whole => cases may
-  | exits certain finite wellFormed =>
-      let X := setup.exits certain finite wellFormed
+  | exits independent finite wellFormed =>
+      let X := setup.exits independent finite wellFormed
       have acts' := Setup.active_shown (admission := .values setup.program) shows acts
       rw [left_eq acts, left_eq acts']
       refine (RecordForm.Exits.spot_left_iff (X := X) shows acts).mpr fun i inside => ?_
@@ -343,17 +329,20 @@ theorem spot_left (may : omits = true) {x y x' y' : (setup.offeredProtocol omits
         rw [← settles, X.out_settle]
         exact X.out_prior first (prior.symm ▸ gone)
       have keeps {a b : (setup.offeredProtocol true).History}
+          (acts : (setup.offeredProtocol true).active a.state who)
           (idle : ¬ (setup.offeredProtocol true).active a.state i)
-          (moved : b = a ∨ (ProgramOutline.exits certain finite wellFormed).Moves a b) :
-          setup.ownHistory i b.state = setup.ownHistory i a.state := by
+          (moved : b = a ∨ (ProgramOutline.exits independent finite wellFormed).Moves a b) :
+          Setup.kept i b.state = Setup.kept i a.state := by
         rcases moved with rfl | ⟨⟨first, _, rfl, rfl⟩, _⟩
         · rfl
         · exact (X.kept_settle i first).trans
-            ((setup.offeredForm certain finite).kept_prior idle)
+            ((setup.offeredForm independent finite).kept_prior
+              (RecordForm.ne_init_of_active (setup.offeredForm independent finite) acts) idle)
       have alone {state} (acts : (setup.offeredProtocol true).active state who) :
           ¬ (setup.offeredProtocol true).active state i := fun moves =>
         other (setup.protocol_singleMover (.values setup.program) _ moves acts)
-      refine (keeps (alone acts) first).symm.trans (Eq.trans ?_ (keeps (alone acts') second))
+      refine (keeps acts (alone acts) first).symm.trans
+        (Eq.trans ?_ (keeps acts' (alone acts') second))
       refine (X.spot_eq_iff.mp same).2 i fun gone => before ?_
       rcases first with rfl | ⟨_, stays⟩
       · exact gone
@@ -366,7 +355,7 @@ theorem exists_moves (may : omits = true) {x y z : (setup.offeredProtocol omits)
     (moves : O.Moves x y) : ∃ y', O.Moves z y' := by
   cases O with
   | whole => cases may
-  | exits certain finite wellFormed =>
+  | exits independent finite wellFormed =>
       have acts' : (setup.offeredProtocol true).active z.state who := by
         cases here : x.state with
         | none => rw [here] at acts; exact acts.elim
@@ -411,15 +400,15 @@ theorem exists_left (may : omits = true) {x y : (setup.offeredProtocol omits).Hi
         O.outline.spot (O.left z) = O.outline.spot y := by
   cases O with
   | whole => cases may
-  | exits certain finite wellFormed =>
-      let X := setup.exits certain finite wellFormed
+  | exits independent finite wellFormed =>
+      let X := setup.exits independent finite wellFormed
       rw [left_eq acts] at same
       obtain ⟨_, shows, rfl⟩ := RecordForm.Exits.exists_left (X := X)
         (setup.offered_bounded true).wellFoundedHistories acts same
       obtain ⟨z, shows', keeps, spot⟩ := RecordForm.Exits.exists_exchange (X := X) acts shows
       refine ⟨z, shows', ?_, ?_⟩
       · rw [← setup.offered_info who z.trace, ← setup.offered_info who x.trace]
-        exact (setup.offeredForm certain finite).info_iff.mpr ⟨shows', keeps⟩
+        exact (setup.offeredForm independent finite).info_iff.mpr ⟨shows', keeps⟩
       · rw [left_eq (Setup.active_shown (admission := .values setup.program) shows'.symm acts)]
         exact spot
 

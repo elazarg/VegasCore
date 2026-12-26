@@ -51,7 +51,7 @@ theorem moves_iff (acts : (T).active x.state who) {choice : (M).Choice who ((M).
     obtain ⟨action, chosen, fails⟩ := (O.omission_iff acts rfl choice).mp same
     cases O with
     | whole => cases same
-    | exits certain finite wellFormed =>
+    | exits independent finite wellFormed =>
         exact Setup.not_mem_out acts (stays ((Setup.failed_step wellFormed legal reached who).mpr
           (.inr ⟨action, ((setup.offeredProtocol true).singletonJoint_self who _).trans chosen,
             fails⟩)))
@@ -179,9 +179,9 @@ theorem exists_share (may : omits = true)
           ((M).historyReachWeight program) z) * share := by
   cases O with
   | whole => cases may
-  | exits certain finite wellFormed =>
+  | exits independent finite wellFormed =>
       obtain ⟨share, shares⟩ := RecordForm.Exits.exists_share
-        (X := setup.exits certain finite wellFormed) program
+        (X := setup.exits independent finite wellFormed) program
           (setup.offered_bounded true).wellFoundedHistories mixed acts f
       refine ⟨share, fun y same => ?_⟩
       rw [left_eq acts] at same

@@ -4,6 +4,7 @@ module
 
 public import Vegas.Examples.Auction.BoundedPaymentAuction
 public import Vegas.Game.IntendedAuthenticOpening
+public import Vegas.Source.IndependentInputs
 public import GameTheory.Math.Probability.FiniteUniform
 
 @[expose] public section
@@ -53,6 +54,15 @@ def values (state : State simpleExpr context) : Player → Bid
 @[simp] theorem values_initial (types : Player → Bid) : values (initial types) = types := by
   funext who
   cases who <;> rfl
+
+theorem initial_values (state : State simpleExpr context) : initial (values state) = state := by
+  funext _ _ member
+  cases member with
+  | here => rfl
+  | there member =>
+      cases member with
+      | here => rfl
+      | there member => cases member
 
 def setup (prior : PMF (Player → Bid)) : Setup (Player := Player) (L := simpleExpr) where
   context := context
@@ -110,6 +120,28 @@ theorem utility_eq_economic (outcome : (Player → Bid) × PublicOutcome program
       BoundedPaymentAuction.integerPublication, CommitRevealAuction.utility,
       CommitRevealAuction.result, transferAmount, Env.get, Env.cons, aliceEq, bobEq]
   all_goals split_ifs <;> ring
+
+/-- Uniform values are independent. -/
+theorem independentInputs : (setup uniformPrior).IndependentInputs := by
+  have law (state : State simpleExpr context) : (setup uniformPrior).initialDistribution state =
+      (Fintype.card (Player → Bid) : ENNReal)⁻¹ := by
+    conv_lhs => rw [← initial_values state]
+    exact (pmf_map_apply_of_injective _ (Function.LeftInverse.injective values_initial) _).trans
+      (uniformLaw_apply _)
+  intro who first second _
+  rw [law, law, law, law]
+
+/-- A bidder's payoff does not depend on the value of the other. -/
+theorem failedInputsIrrelevant (prior : PMF (Player → Bid)) :
+    (setup prior).FailedInputsIrrelevant values utility := by
+  refine Setup.failedInputsIrrelevant_of_own fun who first _ second _ same outcome => ?_
+  have own : values first who = values second who := by
+    have seen := congrArg SourceObservation.cells same
+    cases who with
+    | alice => exact Option.some.inj (congrArg (fun cells => cells.get .here) seen)
+    | bob => exact Option.some.inj (congrArg (fun cells => cells.get (.there .here)) seen)
+  rw [utility_eq_economic, utility_eq_economic]
+  cases who <;> simp only [CommitRevealAuction.utility, own]
 
 def alicePolicy : BehavioralPolicy Player.alice program :=
   (fun _ view _ => PMF.pure (some (.success

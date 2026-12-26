@@ -149,7 +149,8 @@ theorem withholding_equilibrium_preserved
           (programReadoutExclusion OddsEvens.setup (fun _ => ()) OddsEvens.sourceUtility
             (fun _ => 0)) := by
   obtain ⟨target, rational, _, law⟩ := Vegas.offered_raw_sequentialEquilibrium_preserved
-    specification.toLedgerSpec rfl equilibrium
+    specification.toLedgerSpec (SourceProgram.Setup.independentInputs_of_eq_pure rfl)
+      (SourceProgram.Setup.failedInputsIrrelevant_of_eq_pure rfl _ _) equilibrium
   exact ⟨target, rational, law⟩
 
 /-- The actual forced-exit runtime realizes the fair independent-bit source

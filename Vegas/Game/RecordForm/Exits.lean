@@ -15,7 +15,7 @@ In some protocols a player can leave the game (`Vegas.RecordForm.Exits`). Everyo
 left, and nobody comes back. Then what such a player keeps does not matter any more
 (`Vegas.RecordForm.Exits.outline`).
 
-When a player leaves, the others learn only that it left. If the private parts are independent,
+When a player leaves, the others learn only that it left. The private parts are independent, so
 the plays that differ in what the others keep are then as likely, relative to each other, as they
 were before (`Vegas.RecordForm.Exits.exists_share`).
 -/
@@ -36,6 +36,8 @@ structure Exits (R : RecordForm M) where
   out : R.Public → Set ι
   /-- The next step is the turn of a player who has left. -/
   skips : R.Public → Prop
+  /-- The first step is not a turn. -/
+  start : ¬ skips (R.shown E.init)
   /-- The choice with which a player leaves. -/
   omission : ∀ i (info : M.InfoState i), M.Choice i info
   inside : ∀ {h : E.History} {i}, E.active h.state i → i ∉ out (R.shown h.state)
@@ -66,7 +68,7 @@ variable {R : RecordForm M} (X : R.Exits)
 
 open Classical in
 /-- What matters of a play: what everyone sees, and what the players keep who are still there. -/
-def spot (h : E.History) : R.Public × (ι → Option R.Private) :=
+def spot (h : E.History) : R.Public × (∀ i, Option (R.Private i)) :=
   (R.shown h.state, fun i =>
     if i ∈ X.out (R.shown h.state) then none else some (R.kept i h.state))
 
@@ -101,9 +103,10 @@ theorem out_prior (y : E.History) :
     rw [congrArg (fun y : E.History => R.shown y.state) same]
     exact X.remains legal reached
 
-/-- What matters after a step follows from what mattered before, what everyone sees now, and what
-the mover keeps now. -/
-theorem spot_step {y y' : E.History} (before : X.spot y.prior = X.spot y'.prior)
+/-- What matters after a later step follows from what mattered before, what everyone sees now, and
+what the mover keeps now. -/
+theorem spot_step {y y' : E.History} (later : y.prior ≠ E.initHistory)
+    (before : X.spot y.prior = X.spot y'.prior)
     (shown : R.shown y.state = R.shown y'.state)
     (keeps : ∀ i, E.active y.prior.state i → R.kept i y.state = R.kept i y'.state) :
     X.spot y = X.spot y' := by
@@ -111,7 +114,8 @@ theorem spot_step {y y' : E.History} (before : X.spot y.prior = X.spot y'.prior)
   refine X.spot_eq_iff.mpr ⟨shown, fun i inside => ?_⟩
   by_cases acts : E.active y.prior.state i
   · exact keeps i acts
-  · rw [R.kept_prior acts, R.kept_prior (mt (R.active_iff shown' i).mpr acts)]
+  · rw [R.kept_prior later acts, R.kept_prior (R.ne_init_of_shown shown' later)
+      (mt (R.active_iff shown' i).mpr acts)]
     exact keeps' i fun outside => inside (X.out_prior y outside)
 
 omit [DecidableEq ι] in
@@ -125,7 +129,7 @@ private theorem map_congr {law law' : PMF E.History} {α β : Type} (read : E.Hi
 
 /-- **What a player keeps does not matter after it has left.** -/
 def outline : Outline M where
-  Spot := R.Public × (ι → Option R.Private)
+  Spot := R.Public × (∀ i, Option (R.Private i))
   spot := X.spot
   length {x y} same := R.length_eq x.trace y.trace (X.spot_eq_iff.mp same).1
   terminal same := R.terminal_shown (X.spot_eq_iff.mp same).1
@@ -148,7 +152,7 @@ def outline : Outline M where
       intro z member z' member' parts
       obtain ⟨_, rfl⟩ := History.prior_of_mem_follow legal member
       obtain ⟨_, rfl⟩ := History.prior_of_mem_follow legal' member'
-      refine X.spot_step same (congrArg Prod.fst parts) fun j moves => ?_
+      refine X.spot_step (R.ne_init_of_active acts) same (congrArg Prod.fst parts) fun j moves => ?_
       obtain rfl := R.alone _ acts moves
       exact congrArg Prod.snd parts
     · have illegal : ¬ E.Legal y.state (E.singletonJoint i action) := fun legal' =>
@@ -160,13 +164,16 @@ def outline : Outline M where
   chance := by
     intro x y same still
     have shown := (X.spot_eq_iff.mp same).1
+    by_cases later : x = E.initHistory
+    · subst later
+      rw [R.eq_init_of_shown shown.symm]
     have still' : E.IsChance y.state := ⟨mt (R.terminal_iff shown).mpr still.1,
       fun i => mt (R.active_iff shown i).mpr (still.2 i)⟩
     refine map_congr _ _ (R.follow_noop_congr still shown) ?_
     intro z member z' member' parts
     obtain ⟨_, rfl⟩ := History.prior_of_mem_follow (E.noop_isLegal still.1 still.2) member
     obtain ⟨_, rfl⟩ := History.prior_of_mem_follow (E.noop_isLegal still'.1 still'.2) member'
-    exact X.spot_step same parts fun j moves => (still.2 j moves).elim
+    exact X.spot_step later same parts fun j moves => (still.2 j moves).elim
   skips h := X.skips (R.shown h.state)
   forced := X.forced
   skips_congr same := (X.spot_eq_iff.mp same).1 ▸ id
@@ -181,7 +188,8 @@ theorem kept_settle (i : ι) (x : E.History) :
   | refl => rfl
   | tail _ step ih =>
       obtain ⟨_, rfl⟩ := step.prior
-      exact (R.kept_prior ((X.forced step.1).1.2 i)).trans ih
+      refine (R.kept_prior (fun first => X.start ?_) ((X.forced step.1).1.2 i)).trans ih
+      exact congrArg (fun h : E.History => X.skips (R.shown h.state)) first ▸ step.1
 
 theorem shown_settle {x y : E.History} (same : R.shown x.state = R.shown y.state) :
     R.shown (X.outline.settle x).state = R.shown (X.outline.settle y).state :=
@@ -307,7 +315,7 @@ theorem kept_left (acts : E.active x.state who) {i : ι} (other : i ≠ who) :
   obtain ⟨y, _, _, prior, _, settles⟩ := leaving (X := X) acts
   subst prior
   rw [settles, X.kept_settle]
-  exact R.kept_prior fun moves => other (R.alone _ moves acts)
+  exact R.kept_prior (R.ne_init_of_active acts) fun moves => other (R.alone _ moves acts)
 
 theorem spot_left_iff (same : R.shown x.state = R.shown x'.state) (acts : E.active x.state who) :
     X.spot (X.left who x) = X.spot (X.left who x') ↔

@@ -28,6 +28,7 @@ public import Vegas.Source.FiniteSupport
 public import Vegas.Source.Forfeit
 public import Vegas.Source.GuardPrediction
 public import Vegas.Source.Honest
+public import Vegas.Source.IndependentInputs
 public import Vegas.Source.InitialState
 public import Vegas.Source.IntendedDeparture
 public import Vegas.Source.IntendedForPlayer

@@ -20,7 +20,8 @@ complete source configurations and settled payoffs, and nobody is charged. Seque
 covers whole continuation policies in the supplied bounded raw menu.
 
 * If players may omit actions, this holds for every equilibrium, also one in which players
-  withhold (`Vegas.offered_raw_sequentialEquilibrium_preserved`). The initial state is known.
+  withhold (`Vegas.offered_raw_sequentialEquilibrium_preserved`). The private inputs are
+  independent, and those of a player that has failed are irrelevant for the payoffs of the others.
 * If everyone has to follow the rules, the initial law is arbitrary. The decisions and beliefs are
   kept as well, and nobody defaults (`Vegas.intended_raw_sequentialEquilibrium_preserved`).
 -/
@@ -79,7 +80,8 @@ configurations and settled payoffs is the same, and nobody is charged. -/
 theorem offered_raw_sequentialEquilibrium_preserved
     (spec : LedgerSpec setup timeouts leaks bounds horizon scheduler
       parameter utility excludedPayoff)
-    {initial : State L setup.context} (certain : setup.initialDistribution = PMF.pure initial)
+    (independent : setup.IndependentInputs)
+    (irrelevant : setup.FailedInputsIrrelevant parameter utility)
     {assessment : (setup.offeredModel true).BehavioralAssessment}
     (equilibrium : assessment.IsSequentialEquilibrium
       (setup.offeredModel_decisionRecall true).decisionInformationAntichain
@@ -103,8 +105,9 @@ theorem offered_raw_sequentialEquilibrium_preserved
   have := spec.finiteNature
   have := spec.finiteSource true
   obtain ⟨native, rational, law⟩ := offered_onePacket_sequentialEquilibrium_preserved parameter
-    utility excludedPayoff certain spec.finiteBindingTypes spec.wellFormed spec.opportunity
-    spec.inclusion spec.completes spec.timely spec.outputValues spec.capacity equilibrium
+    utility excludedPayoff independent irrelevant spec.finiteBindingTypes spec.wellFormed
+    spec.opportunity spec.inclusion spec.completes spec.timely spec.outputValues spec.capacity
+    equilibrium
   obtain ⟨target, -, sequential, clean, -, joint⟩ :=
     raw_sequentialEquilibrium_of_onePacket parameter utility excludedPayoff native rational
       spec.game.evidenceService spec.observationRate spec.deliveryRate spec.delivery_nonnegative

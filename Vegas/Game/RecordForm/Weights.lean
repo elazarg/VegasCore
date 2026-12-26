@@ -11,14 +11,10 @@ public import Vegas.Game.RecordForm.Basic
 
 /-! # Private parts are independent
 
-In a protocol in record form, the probability of a play is a product of two factors. One comes
-from the moves of a given player, and depends on the public part and on what this player keeps.
-The other comes from all other moves, and does not depend on what the player keeps
-(`Vegas.RecordForm.historyReachWeight_eq`, `Vegas.RecordForm.part_congr`).
-
-Plays that show the same can exchange what the player keeps. So among the plays in which the
-others keep something given, the player's own part always has the same law
-(`Vegas.RecordForm.exists_share`).
+In a protocol in record form, plays that show the same can exchange what a player keeps. The two
+plays that result are together as likely as the two before
+(`Vegas.RecordForm.historyReachWeight_exchange`). So among the plays in which the others keep
+something given, what the player keeps always has the same law (`Vegas.RecordForm.exists_share`).
 -/
 
 noncomputable section
@@ -45,17 +41,10 @@ theorem _root_.GameTheory.Protocol.ExecutionProtocol.History.exists_extend {x y 
   | start => exact (moved rfl).elim
   | extend prior joint legal reached => exact ⟨joint, legal, _, reached, rfl⟩
 
-include R in
-theorem shown_ne_init {y : E.History} (moved : y ≠ E.initHistory) :
-    R.shown y.state ≠ R.shown E.init := by
-  obtain ⟨_, legal, _, reached, same⟩ := History.exists_extend moved rfl
-  rw [same]
-  exact R.fresh legal reached
-
 theorem ne_init_of_shown {y y' : E.History} (same : R.shown y.state = R.shown y'.state)
     (moved : y ≠ E.initHistory) : y' ≠ E.initHistory := by
   rintro rfl
-  exact R.shown_ne_init moved same
+  exact moved (R.eq_init_of_shown same)
 
 theorem shown_prior {y y' : E.History} (moved : y ≠ E.initHistory)
     (same : R.shown y.state = R.shown y'.state) :
@@ -66,33 +55,37 @@ theorem shown_prior {y y' : E.History} (moved : y ≠ E.initHistory)
   rw [first, second] at same
   exact R.back legal legal' reached reached' same
 
-/-- Whoever does not move keeps the same. -/
-theorem kept_prior {y : E.History} {i : ι} (idle : ¬ E.active y.prior.state i) :
-    R.kept i y.state = R.kept i y.prior.state := by
-  by_cases moved : y = E.initHistory
-  · subst moved
-    rfl
-  · obtain ⟨_, legal, _, reached, same⟩ := History.exists_extend moved rfl
-    rw [congrArg (fun y : E.History => R.kept i y.state) same]
-    exact R.other legal reached idle
+/-- After the start, whoever does not move keeps the same. -/
+theorem kept_prior {y : E.History} {i : ι} (later : y.prior ≠ E.initHistory)
+    (idle : ¬ E.active y.prior.state i) : R.kept i y.state = R.kept i y.prior.state := by
+  have moved : y ≠ E.initHistory := by
+    rintro rfl
+    exact later rfl
+  obtain ⟨_, legal, _, reached, same⟩ := History.exists_extend moved rfl
+  rw [congrArg (fun y : E.History => R.kept i y.state) same]
+  exact R.other legal (R.state_ne_init later) reached idle
 
 /-- Whoever keeps the same now kept the same before. -/
 theorem kept_back {y y' : E.History} (moved : y ≠ E.initHistory)
     (same : R.shown y.state = R.shown y'.state) {i : ι}
     (keeps : R.kept i y.state = R.kept i y'.state) :
     R.kept i y.prior.state = R.kept i y'.prior.state := by
-  have before := R.shown_prior moved same
-  by_cases acts : E.active y.prior.state i
-  · obtain ⟨_, legal, _, reached, first⟩ := History.exists_extend moved rfl
-    obtain ⟨_, legal', _, reached', second⟩ :=
-      History.exists_extend (R.ne_init_of_shown same moved) rfl
-    rw [first, second] at same keeps
-    exact (R.own legal legal' reached reached' acts same keeps).1
-  · rw [← R.kept_prior acts, ← R.kept_prior (mt (R.active_iff before i).mpr acts), keeps]
+  obtain ⟨_, legal, _, reached, first⟩ := History.exists_extend moved rfl
+  obtain ⟨_, legal', _, reached', second⟩ :=
+    History.exists_extend (R.ne_init_of_shown same moved) rfl
+  rw [first, second] at same keeps
+  exact (R.own legal legal' reached reached' same keeps).1
 
 theorem history_eq {y y' : E.History} (same : R.shown y.state = R.shown y'.state)
     (keeps : ∀ i, R.kept i y.state = R.kept i y'.state) : y = y' :=
   R.unique y.trace y'.trace same keeps
+
+/-- If a play joins two others, then so did the plays before the last step. -/
+theorem Join.prior {who : ι} {x y z : E.History} (moved : z ≠ E.initHistory)
+    (joins : R.Join who x.state y.state z.state) (same : R.shown x.state = R.shown y.state) :
+    R.Join who x.prior.state y.prior.state z.prior.state :=
+  ⟨R.shown_prior moved joins.1, R.kept_back moved (joins.1.trans same.symm) joins.2.1,
+    fun i different => R.kept_back moved joins.1 (joins.2.2 i different)⟩
 
 /-! ## The probability of a step -/
 
@@ -131,9 +124,21 @@ theorem follow_noop_congr {x x' : E.History} (still : E.IsChance x.state)
 
 variable [E.FiniteMovers] (profile : (i : ι) → M.BehavioralPolicy i)
 
-/-- The probability of a step depends on what everyone sees and on what the mover keeps. -/
+omit [E.FiniteMovers] in
+/-- The probability of one result, if something read from it tells it apart from the others. -/
+private theorem apply_eq_map {law : PMF E.History} {α : Type} (read : E.History → α) {y : E.History}
+    (only : ∀ z ∈ law.support, read z = read y → z = y) : law y = law.map read (read y) := by
+  classical
+  refine Eq.symm ((PMF.map_apply _ _ _).trans
+    ((tsum_eq_single y fun z different => ?_).trans (ite_eq_left rfl)))
+  exact ite_eq_right_iff.mpr fun same => by_contra fun possible =>
+    different (only z ((PMF.mem_support_iff _ _).mpr possible) same.symm)
+
+/-- After the start, the probability of a step depends on what everyone sees and on what the mover
+keeps. -/
 theorem step_congr {x y x' y' : E.History} (moved : y ≠ E.initHistory) (prior : y.prior = x)
-    (prior' : y'.prior = x') (shown : R.shown x.state = R.shown x'.state)
+    (prior' : y'.prior = x') (later : x ≠ E.initHistory)
+    (shown : R.shown x.state = R.shown x'.state)
     (shown' : R.shown y.state = R.shown y'.state) (keeps : ∀ i, E.active x.state i →
       R.kept i x.state = R.kept i x'.state ∧ R.kept i y.state = R.kept i y'.state) :
     M.runBehavioralFrom profile 1 x y = M.runBehavioralFrom profile 1 x' y' := by
@@ -141,33 +146,28 @@ theorem step_congr {x y x' y' : E.History} (moved : y ≠ E.initHistory) (prior 
   have running : ¬ E.terminal x.state :=
     (History.exists_extend moved prior).choose_spec.choose.1
   have running' : ¬ E.terminal x'.state := mt (R.terminal_iff shown).mpr running
-  have atom {α : Type} (read : E.History → α) {x y : E.History} (running : ¬ E.terminal x.state)
-      (only : ∀ z, z ≠ E.initHistory → z.prior = x → read y = read z → z = y) :
-      M.runBehavioralFrom profile 1 x y =
-        (M.runBehavioralFrom profile 1 x).map read (read y) := by
-    refine Eq.symm ((PMF.map_apply _ _ _).trans
-      ((tsum_eq_single y fun z different => ?_).trans (ite_eq_left rfl)))
-    refine ite_eq_right_iff.mpr fun same => by_contra fun possible => different ?_
-    obtain ⟨moved, prior⟩ := M.prior_of_mem_runBehavioralFrom_one profile running
-      ((PMF.mem_support_iff _ _).mpr possible)
-    exact only z moved prior same
-  have others {x y z : E.History} (prior : y.prior = x) (prior' : z.prior = x) {i : ι}
-      (idle : ¬ E.active x.state i) : R.kept i z.state = R.kept i y.state := by
+  have later' := R.ne_init_of_shown shown later
+  have others {x y z : E.History} (later : x ≠ E.initHistory) (prior : y.prior = x)
+      (prior' : z.prior = x) {i : ι} (idle : ¬ E.active x.state i) :
+      R.kept i z.state = R.kept i y.state := by
     subst prior
-    rw [R.kept_prior idle, R.kept_prior (prior'.symm ▸ idle), prior']
+    rw [R.kept_prior later idle, R.kept_prior (prior' ▸ later) (prior'.symm ▸ idle), prior']
   by_cases moves : ∃ i, E.active x.state i
   · obtain ⟨i, acts⟩ := moves
     have acts' := R.active_shown shown acts
     let read (y : E.History) := (R.shown y.state, R.kept i y.state)
-    have only {x y z : E.History} (acts : E.active x.state i) (prior : y.prior = x)
-        (prior' : z.prior = x) (same : read y = read z) : z = y := by
-      refine R.history_eq (congrArg Prod.fst same).symm fun j => ?_
+    have only {x y : E.History} (running : ¬ E.terminal x.state) (later : x ≠ E.initHistory)
+        (acts : E.active x.state i) (prior : y.prior = x) :
+        ∀ z ∈ (M.runBehavioralFrom profile 1 x).support, read z = read y → z = y := by
+      intro z member same
+      have prior' := (M.prior_of_mem_runBehavioralFrom_one profile running member).2
+      refine R.history_eq (congrArg Prod.fst same) fun j => ?_
       by_cases mover : E.active x.state j
       · obtain rfl := R.alone x acts mover
-        exact (congrArg Prod.snd same).symm
-      · exact others prior prior' mover
-    rw [atom read running fun z _ prior' => only acts prior prior',
-      atom read running' fun z _ prior'' => only acts' prior' prior'',
+        exact congrArg Prod.snd same
+      · exact others later prior prior' mover
+    rw [apply_eq_map read (only running later acts prior),
+      apply_eq_map read (only running' later' acts' prior'),
       M.runBehavioralFrom_one_of_active profile running fun _ other => R.alone x other acts,
       M.runBehavioralFrom_one_of_active profile running' fun _ other => R.alone x' other acts',
       PMF.map_bind, PMF.map_bind]
@@ -176,103 +176,126 @@ theorem step_congr {x y x' y' : E.History} (moved : y ≠ E.initHistory) (prior 
   · have idle (i : ι) : ¬ E.active x.state i := fun acts => moves ⟨i, acts⟩
     have idle' (i : ι) : ¬ E.active x'.state i := mt (R.active_iff shown i).mpr (idle i)
     let read (y : E.History) := R.shown y.state
-    rw [atom read running fun z _ prior' same =>
-        R.history_eq same.symm fun j => others prior prior' (idle j),
-      atom read running' fun z _ prior'' same =>
-        R.history_eq same.symm fun j => others prior' prior'' (idle' j),
+    have only {x y : E.History} (running : ¬ E.terminal x.state) (later : x ≠ E.initHistory)
+        (idle : ∀ i, ¬ E.active x.state i) (prior : y.prior = x) :
+        ∀ z ∈ (M.runBehavioralFrom profile 1 x).support, read z = read y → z = y :=
+      fun z member same => R.history_eq same fun j => others later prior
+        (M.prior_of_mem_runBehavioralFrom_one profile running member).2 (idle j)
+    rw [apply_eq_map read (only running later idle prior),
+      apply_eq_map read (only running' later' idle' prior'),
       M.runBehavioralFrom_one_of_idle profile running idle,
       M.runBehavioralFrom_one_of_idle profile running' idle']
     simp only [read, R.follow_noop_congr ⟨running, idle⟩ shown, shown']
 
-/-! ## The two factors of a play -/
-
-open Classical in
-variable (M) in
-/-- The part of the probability of a play that comes from some of its steps. -/
-def part (mine : E.State → Prop) : ∀ {state}, E.Trace state → ℝ≥0∞
-  | _, .start => 1
-  | _, .extend (source := source) prior joint legal reached => part mine prior *
-      if mine source then M.runBehavioralFrom profile 1 ⟨source, prior⟩
-        ⟨_, .extend prior joint legal reached⟩ else 1
-
-theorem historyReachWeight_eq (mine : E.State → Prop) (y : E.History) :
-    M.historyReachWeight profile y =
-      part M profile mine y.trace * part M profile (fun state => ¬ mine state) y.trace := by
-  obtain ⟨state, trace⟩ := y
-  induction trace with
-  | start => exact (M.historyReachWeight_initHistory profile).trans (one_mul 1).symm
-  | extend prior joint legal reached ih =>
-      refine (M.reach_mul_step profile
-        (History.extend_ne_initHistory ⟨_, prior⟩ legal reached) rfl).symm.trans ?_
-      rw [show (History.extend ⟨_, prior⟩ legal reached).prior = ⟨_, prior⟩ from rfl, ih]
-      simp only [part, History.extend]
-      split_ifs <;> ring
-
-/-- The part of some players depends on what everyone sees and on what these players keep. -/
-theorem part_congr {mine : E.State → Prop} {movers : Set ι}
-    (alike : ∀ {x x' : E.History}, R.shown x.state = R.shown x'.state →
-      (mine x.state ↔ mine x'.state))
-    (moves : ∀ {x : E.History} {i}, mine x.state → E.active x.state i → i ∈ movers) :
-    ∀ {first second : E.State} (trace : E.Trace first) (trace' : E.Trace second),
-      R.shown first = R.shown second → (∀ i ∈ movers, R.kept i first = R.kept i second) →
-        part M profile mine trace = part M profile mine trace'
-  | _, _, .start, .start, _, _ => rfl
-  | _, _, .start, .extend prior _ legal reached, same, _ =>
-      absurd same.symm (R.fresh (h := ⟨_, prior⟩) legal reached)
-  | _, _, .extend prior _ legal reached, .start, same, _ =>
-      absurd same (R.fresh (h := ⟨_, prior⟩) legal reached)
-  | first, second, .extend (source := source) prior joint legal reached,
-      .extend (source := source') prior' joint' legal' reached', same, keeps => by
-      let y := History.extend ⟨source, prior⟩ legal reached
-      let y' := History.extend ⟨source', prior'⟩ legal' reached'
-      have moved : y ≠ E.initHistory := History.extend_ne_initHistory _ legal reached
-      have before : R.shown source = R.shown source' :=
-        R.shown_prior (y := y) (y' := y') moved same
-      have kept (i : ι) (member : i ∈ movers) : R.kept i source = R.kept i source' :=
-        R.kept_back (y := y) (y' := y') moved same (keeps i member)
-      simp only [part]
-      rw [part_congr alike moves prior prior' before kept]
-      by_cases counts : mine source
-      · rw [ite_eq_left counts, ite_eq_left
-          ((alike (x := ⟨source, prior⟩) (x' := ⟨source', prior'⟩) before).mp counts)]
-        refine congrArg _ (R.step_congr profile (y := y) (y' := y') moved rfl rfl before same
-          fun i acts => ?_)
-        have member := moves (x := ⟨source, prior⟩) counts acts
-        exact ⟨kept i member, keeps i member⟩
-      · rw [ite_eq_right counts, ite_eq_right (mt
-          (alike (x := ⟨source, prior⟩) (x' := ⟨source', prior'⟩) before).mpr counts)]
-
 /-! ## Exchanging what a player keeps -/
 
-/-- The part of a player's own moves. -/
-abbrev ownPart (who : ι) (y : E.History) : ℝ≥0∞ :=
-  part M profile (fun state => E.active state who) y.trace
+include R in
+/-- The first step is the draw. -/
+private theorem first_step {y : E.History} (legal : E.Legal E.init E.noop)
+    (prior : y.prior = E.initHistory) (moved : y ≠ E.initHistory) :
+    y.state ∈ (E.step E.init ⟨E.noop, legal⟩).support ∧
+      M.runBehavioralFrom profile 1 E.initHistory y = E.step E.init ⟨E.noop, legal⟩ y.state := by
+  obtain ⟨joint, legal', target, reached, same⟩ := History.exists_extend moved prior
+  obtain rfl : joint = E.noop := funext fun i =>
+    (E.legalOption_of_legal legal' i).eq_none_of_inactive _ (R.start_idle i)
+  subst same
+  refine ⟨reached, ?_⟩
+  rw [M.runBehavioralFrom_one_of_idle profile (h := E.initHistory) legal.1 R.start_idle,
+    apply_eq_map History.state fun z _ same => R.tree same,
+    E.initHistory.follow_map_state legal]
+  rfl
 
-/-- The part of all other moves. -/
-abbrev restPart (who : ι) (y : E.History) : ℝ≥0∞ :=
-  part M profile (fun state => ¬ E.active state who) y.trace
-
-theorem ownPart_congr {who : ι} {x y : E.History} (same : R.shown x.state = R.shown y.state)
-    (keeps : R.kept who x.state = R.kept who y.state) :
-    ownPart profile who x = ownPart profile who y :=
-  R.part_congr profile (mine := fun state => E.active state who) (movers := {who})
-    (fun same => R.active_iff same who) (fun {x _} acts acts' => R.alone x acts' acts)
-    x.trace y.trace same fun _ member => member ▸ keeps
-
-theorem restPart_congr {who : ι} {x y : E.History} (same : R.shown x.state = R.shown y.state)
-    (keeps : ∀ i ≠ who, R.kept i x.state = R.kept i y.state) :
-    restPart profile who x = restPart profile who y :=
-  R.part_congr profile (mine := fun state => ¬ E.active state who) (movers := {who}ᶜ)
-    (fun same => not_congr (R.active_iff same who))
-    (fun idle acts => fun member => idle (member ▸ acts)) x.trace y.trace same
-    fun i member => keeps i member
+/-- **Two plays can exchange what a player keeps**: together, they are as likely as the two that
+result. -/
+theorem historyReachWeight_exchange {who : ι} {x y z w : E.History}
+    (same : R.shown x.state = R.shown y.state) (first : R.Join who x.state y.state z.state)
+    (second : R.Join who y.state x.state w.state) :
+    M.historyReachWeight profile x * M.historyReachWeight profile y =
+      M.historyReachWeight profile z * M.historyReachWeight profile w := by
+  obtain ⟨state, trace⟩ := x
+  induction trace generalizing y z w with
+  | start =>
+      cases R.eq_init_of_shown same.symm
+      cases R.eq_init_of_shown first.1
+      cases R.eq_init_of_shown second.1
+      rfl
+  | @extend source target prior joint legal reached ih =>
+      let x := History.extend ⟨source, prior⟩ legal reached
+      have moved : x ≠ E.initHistory := History.extend_ne_initHistory _ legal reached
+      have moved_y : y ≠ E.initHistory := R.ne_init_of_shown (y := x) same moved
+      have moved_z : z ≠ E.initHistory := R.ne_init_of_shown first.1.symm moved_y
+      have moved_w : w ≠ E.initHistory := R.ne_init_of_shown (y := x) second.1.symm moved
+      have before : R.shown x.prior.state = R.shown y.prior.state := R.shown_prior moved same
+      have first' := Join.prior R (x := x) moved_z first same
+      have second' := Join.prior R (y := x) moved_w second same.symm
+      have steps : M.runBehavioralFrom profile 1 x.prior x *
+          M.runBehavioralFrom profile 1 y.prior y =
+            M.runBehavioralFrom profile 1 z.prior z * M.runBehavioralFrom profile 1 w.prior w := by
+        by_cases start : x.prior = E.initHistory
+        · have start_y : y.prior = E.initHistory := R.eq_init_of_shown (before.symm.trans
+            (congrArg (fun h : E.History => R.shown h.state) start))
+          have start_z : z.prior = E.initHistory := R.eq_init_of_shown (first'.1.trans
+            (congrArg (fun h : E.History => R.shown h.state) start_y))
+          have start_w : w.prior = E.initHistory := R.eq_init_of_shown (second'.1.trans
+            (congrArg (fun h : E.History => R.shown h.state) start))
+          have running : ¬ E.terminal E.init :=
+            (History.exists_extend moved start).choose_spec.choose.1
+          have still : E.Legal E.init E.noop := E.noop_isLegal running R.start_idle
+          obtain ⟨in_x, law_x⟩ := R.first_step profile still start moved
+          obtain ⟨in_y, law_y⟩ := R.first_step profile still start_y moved_y
+          obtain ⟨in_z, law_z⟩ := R.first_step profile still start_z moved_z
+          obtain ⟨in_w, law_w⟩ := R.first_step profile still start_w moved_w
+          rw [start, start_y, start_z, start_w, law_x, law_y, law_z, law_w]
+          obtain ⟨third, fourth, joins, joins', equal⟩ := R.draw still who in_x in_y same
+          have nonzero := equal ▸ mul_ne_zero ((PMF.mem_support_iff _ _).mp in_x)
+            ((PMF.mem_support_iff _ _).mp in_y)
+          have unique {own rest a b : E.State} (one : R.Join who own rest a)
+              (other : R.Join who own rest b)
+              (possible : a ∈ (E.step E.init ⟨E.noop, still⟩).support)
+              (possible' : b ∈ (E.step E.init ⟨E.noop, still⟩).support) : a = b := by
+            refine R.faithful (h := E.initHistory) still possible possible'
+              (one.1.trans other.1.symm) fun i => ?_
+            by_cases mine : i = who
+            · subst mine
+              exact one.2.1.trans other.2.1.symm
+            · exact (one.2.2 i mine).trans (other.2.2 i mine).symm
+          rw [equal, unique joins first
+              ((PMF.mem_support_iff _ _).mpr (left_ne_zero_of_mul nonzero)) in_z,
+            unique joins' second
+              ((PMF.mem_support_iff _ _).mpr (right_ne_zero_of_mul nonzero)) in_w]
+        · by_cases acts : E.active x.prior.state who
+          · have only {i : ι} (moves : E.active x.prior.state i) : i = who :=
+              R.alone x.prior moves acts
+            rw [R.step_congr profile moved rfl rfl start (before.trans first'.1.symm)
+                (same.trans first.1.symm) fun i moves =>
+                  only moves ▸ ⟨first'.2.1.symm, first.2.1.symm⟩,
+              R.step_congr profile moved_y rfl rfl (R.ne_init_of_shown before start)
+                (before.symm.trans second'.1.symm) (same.symm.trans second.1.symm) fun i moves =>
+                  only (R.active_shown before.symm moves) ▸ ⟨second'.2.1.symm, second.2.1.symm⟩]
+          · have other {i : ι} (moves : E.active x.prior.state i) : i ≠ who := fun equal =>
+              acts (equal ▸ moves)
+            rw [R.step_congr profile moved rfl rfl start second'.1.symm second.1.symm
+                fun i moves => ⟨(second'.2.2 i (other moves)).symm,
+                  (second.2.2 i (other moves)).symm⟩,
+              R.step_congr profile moved_y rfl rfl (R.ne_init_of_shown before start) first'.1.symm
+                first.1.symm fun i moves =>
+                  have apart := other (R.active_shown before.symm moves)
+                  ⟨(first'.2.2 i apart).symm, (first.2.2 i apart).symm⟩, mul_comm]
+      have weight {y : E.History} (moved : y ≠ E.initHistory) :=
+        (M.reach_mul_step profile moved rfl).symm
+      have earlier : M.historyReachWeight profile x.prior * M.historyReachWeight profile y.prior =
+          M.historyReachWeight profile z.prior * M.historyReachWeight profile w.prior :=
+        ih before first' second'
+      change M.historyReachWeight profile x * _ = _
+      rw [weight moved, weight moved_y, weight moved_z, weight moved_w, mul_mul_mul_comm,
+        earlier, steps, mul_mul_mul_comm]
 
 /-- The plays that show what `x` shows and in which the players of `known` keep what they keep in
 `x`. -/
 def Fiber (known : Set ι) (x : E.History) : Set E.History :=
   {y | R.shown y.state = R.shown x.state ∧ ∀ i ∈ known, R.kept i y.state = R.kept i x.state}
 
-/-- **The own part of a player is independent of the rest.** Among the plays in which some of the
+/-- **What a player keeps is independent of the rest.** Among the plays in which some of the
 others keep something given, the weights of what the player knows are always the same, up to a
 factor. -/
 theorem exists_share (mixed : ∀ x, M.historyReachWeight profile x ≠ 0) {who : ι} (x : E.History)
@@ -285,21 +308,21 @@ theorem exists_share (mixed : ∀ x, M.historyReachWeight profile x ≠ 0) {who 
           (∑' z, (R.Fiber known y).indicator (fun z =>
             M.historyReachWeight profile z * g (M.infoOf who z.trace)) z) * share := by
   classical
-  -- `join y z` keeps what `who` keeps in `y`, and what the others keep in `z`
   choose join shows keeps others using fun y z : {y : E.History // R.shown y.state =
     R.shown x.state} => R.splice who y.1.trace z.1.trace (y.2.trans z.2.symm)
   let base (f : M.InfoState who → ℝ≥0∞) : ℝ≥0∞ :=
-    ∑' z : R.Fiber {who}ᶜ x, ownPart profile who z.1 * f (M.infoOf who z.1.trace)
+    ∑' z : R.Fiber {who}ᶜ x, M.historyReachWeight profile z.1 * f (M.infoOf who z.1.trace)
   have factors {known : Set ι} (free : who ∉ known) {y : E.History}
       (same : R.shown y.state = R.shown x.state) : ∃ total, ∀ f : M.InfoState who → ℝ≥0∞,
-        ∑' z, (R.Fiber known y).indicator (fun z =>
+        M.historyReachWeight profile x * ∑' z, (R.Fiber known y).indicator (fun z =>
           M.historyReachWeight profile z * f (M.infoOf who z.trace)) z = base f * total := by
     let y' := join ⟨x, rfl⟩ ⟨y, same⟩
     have shows' : R.shown y'.state = R.shown x.state := (shows _ _).trans same
     have apart {i : ι} (member : i ∈ known) : i ≠ who := fun equal => free (equal ▸ member)
     have others' {i : ι} (member : i ∈ known) : R.kept i y'.state = R.kept i y.state :=
       others ⟨x, rfl⟩ ⟨y, same⟩ i (apart member)
-    refine ⟨∑' z : R.Fiber (insert who known) y', restPart profile who z.1, fun f => ?_⟩
+    refine ⟨∑' z : R.Fiber (insert who known) y', M.historyReachWeight profile z.1, fun f => ?_⟩
+    -- a play exchanges what `who` keeps with `x`
     let pairs : R.Fiber {who}ᶜ x × R.Fiber (insert who known) y' ≃ R.Fiber known y :=
       { toFun := fun pair =>
           ⟨join ⟨pair.1.1, pair.1.2.1⟩ ⟨pair.2.1, pair.2.2.1.trans shows'⟩,
@@ -337,49 +360,35 @@ theorem exists_share (mixed : ∀ x, M.historyReachWeight profile x ≠ 0) {who 
             · subst own
               exact (keeps _ _).trans (keeps _ _)
             · exact (others _ _ i own).trans (others _ _ i own) }
-    rw [← tsum_subtype, ← pairs.tsum_eq, tsum_prod', ← ENNReal.tsum_mul_right]
+    rw [← tsum_subtype, ← pairs.tsum_eq, tsum_prod', ← ENNReal.tsum_mul_left,
+      ← ENNReal.tsum_mul_right]
     refine tsum_congr fun z => ?_
-    rw [← ENNReal.tsum_mul_left]
+    rw [← ENNReal.tsum_mul_left, ← ENNReal.tsum_mul_left]
     refine tsum_congr fun w => ?_
-    have shown : R.shown (pairs (z, w)).1.state = R.shown z.1.state :=
-      (shows _ _).trans (w.2.1.trans (shows'.trans z.2.1.symm))
+    have shown : R.shown (pairs (z, w)).1.state = R.shown x.state :=
+      (shows _ _).trans (w.2.1.trans shows')
     have kept : R.kept who (pairs (z, w)).1.state = R.kept who z.1.state := keeps _ _
-    have shown' : R.shown (pairs (z, w)).1.state = R.shown w.1.state := shows _ _
-    have kept' : ∀ i ≠ who, R.kept i (pairs (z, w)).1.state = R.kept i w.1.state := others _ _
-    rw [historyReachWeight_eq profile (fun state => E.active state who),
-      R.info_iff.mpr ⟨shown, kept⟩]
-    change ownPart profile who _ * restPart profile who _ * _ = _
-    rw [R.ownPart_congr profile shown kept, R.restPart_congr profile shown' kept']
-    ring
-  have here : x ∈ R.Fiber {who}ᶜ x := ⟨rfl, fun _ _ => rfl⟩
-  have factors_x := historyReachWeight_eq profile (fun state => E.active state who) x
-  have own_ne : ownPart profile who x ≠ 0 := left_ne_zero_of_mul (factors_x ▸ mixed x)
-  have rest_ne : restPart profile who x ≠ 0 := right_ne_zero_of_mul (factors_x ▸ mixed x)
+    have exchange := R.historyReachWeight_exchange profile shown
+      (z := z.1) (w := w.1) ⟨z.2.1, kept.symm, z.2.2⟩
+        ⟨w.2.1.trans (shows'.trans shown.symm), (w.2.2 who (.inl rfl)).trans (keeps _ _),
+          fun i different => (others ⟨z.1, z.2.1⟩ ⟨w.1, w.2.1.trans shows'⟩ i different).symm⟩
+    rw [R.info_iff.mpr ⟨shown.trans z.2.1.symm, kept⟩, ← mul_assoc, mul_comm (_ : ℝ≥0∞)
+      (M.historyReachWeight profile (pairs (z, w)).1), exchange, mul_right_comm]
+  have small (z : E.History) : M.historyReachWeight profile z ≤ 1 := PMF.coe_le_one _ _
   have nonzero : base g ≠ 0 := fun zero =>
-    mul_ne_zero own_ne positive (tsum_eq_zero_iff.mp zero ⟨x, here⟩)
+    mul_ne_zero (mixed x) positive (tsum_eq_zero_iff.mp zero ⟨x, rfl, fun _ _ => rfl⟩)
   have finite : base g ≠ ⊤ := by
-    have small : base g * restPart profile who x ≤ 1 := by
-      calc base g * restPart profile who x
-          = ∑' z : R.Fiber {who}ᶜ x,
-              M.historyReachWeight profile z.1 * g (M.infoOf who z.1.trace) := by
-            rw [← ENNReal.tsum_mul_right]
-            refine tsum_congr fun z => ?_
-            rw [historyReachWeight_eq profile (fun state => E.active state who)]
-            change _ = ownPart profile who _ * restPart profile who _ * _
-            rw [R.restPart_congr profile z.2.1 z.2.2]
-            ring
-        _ ≤ ∑' z : R.Fiber {who}ᶜ x, M.runBehavioral profile x.trace.length z.1 :=
-            tsum_le_tsum fun z => by
-              rw [← R.length_eq z.1.trace x.trace z.2.1]
-              exact mul_le_of_le_one_right' (bounded _)
-        _ ≤ ∑' z, M.runBehavioral profile x.trace.length z :=
-            tsum_comp_le_tsum_of_injective Subtype.val_injective _
-        _ = 1 := PMF.tsum_coe _
-    rintro top
-    rw [top, ENNReal.top_mul rest_ne] at small
-    exact absurd small (by simp)
+    refine ne_top_of_le_ne_top ENNReal.one_ne_top ?_
+    calc base g ≤ ∑' z : R.Fiber {who}ᶜ x, M.runBehavioral profile x.trace.length z.1 :=
+          tsum_le_tsum fun z => by
+            rw [← R.length_eq z.1.trace x.trace z.2.1]
+            exact mul_le_of_le_one_right' (bounded _)
+      _ ≤ ∑' z, M.runBehavioral profile x.trace.length z :=
+          tsum_comp_le_tsum_of_injective Subtype.val_injective _
+      _ = 1 := PMF.tsum_coe _
   refine ⟨base f / base g, fun {known} free {y} same => ?_⟩
   obtain ⟨total, all⟩ := factors free same
-  rw [all, all, mul_assoc, mul_comm total, ← mul_assoc, ENNReal.mul_div_cancel nonzero finite]
+  refine (ENNReal.mul_right_inj (mixed x) (ne_top_of_le_ne_top ENNReal.one_ne_top (small x))).mp ?_
+  rw [← mul_assoc, all, all, mul_right_comm, ENNReal.mul_div_cancel nonzero finite]
 
 end Vegas.RecordForm

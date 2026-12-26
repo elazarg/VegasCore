@@ -2,17 +2,19 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
+public import Vegas.Source.IntendedPlay
 public import Vegas.Source.PublicState
 
 @[expose] public section
 
 /-! # What a play of a program shows
 
-Everyone sees the public part of the states (`Vegas.SourceProgram.Setup.shown`), and a player
-also knows what it has done (`Vegas.SourceProgram.Setup.ownHistory`). The public part of a state
+Everyone sees the public part of the states (`Vegas.SourceProgram.Setup.shown`). A player also
+knows what it was given at the start (`Vegas.SourceProgram.Setup.ownInputs`) and what it has done
+(`Vegas.SourceProgram.Setup.ownHistory`). The public part of a state
 determines the public part of the state before (`Vegas.SourceProgram.Setup.shown_back`), and the
-history of a player shows its last action (`Vegas.SourceProgram.Setup.ownHistory_back`). If the
-initial state is known, the two parts determine everything that the player sees
+history of a player shows its last action (`Vegas.SourceProgram.Setup.ownHistory_back`). The
+three parts determine everything that the player sees
 (`Vegas.SourceProgram.Setup.alike_of_parts`).
 -/
 
@@ -29,6 +31,11 @@ variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
 /-- The public part of a state. Before the start there is nothing to see. -/
 def shown (state : setup.ProtocolState) : Option (PublicState setup.program) :=
   state.map (ProtocolState.shown setup.program)
+
+/-- What a player was given at the start. -/
+def ownInputs (who : Player) (state : setup.ProtocolState) :
+    Option (SourceObservation L who setup.context) :=
+  state.map fun point => sourceObserve who (ProtocolState.base setup.program point)
 
 /-- What a player has done. -/
 def ownHistory (who : Player) (state : setup.ProtocolState) : List (OwnAction Player L) :=
@@ -119,6 +126,33 @@ theorem ownHistory_back (who : Player) {before before' after after' : setup.Prot
   · obtain ⟨earlier, last⟩ := List.append_inj' histories rfl
     exact ⟨earlier, congrArg some (List.singleton_inj.mp last)⟩
 
+theorem ownInputs_entry (who : Player) (initial : State L setup.context) :
+    setup.ownInputs who (some (ProtocolState.entry setup.program (Config.initial initial))) =
+      some (sourceObserve who initial) :=
+  congrArg (fun state => some (sourceObserve who state)) (ProtocolState.base_entry _ _)
+
+/-- The inputs do not change. -/
+theorem ownInputs_step (who : Player) {before : SourceProgram.ProtocolState setup.program}
+    {after : setup.ProtocolState} {joint : Player → Option (OwnAction Player L)}
+    (reached : after ∈ (setup.protocolStep (some before) joint).support) :
+    setup.ownInputs who after = setup.ownInputs who (some before) := by
+  obtain ⟨target, moved, rfl⟩ := (PMF.mem_support_map_iff _ _ _).mp reached
+  exact congrArg (fun state => some (sourceObserve who state))
+    (ProtocolState.base_step _ before joint target moved)
+
+theorem ownInputs_back (who : Player) {before before' after after' : setup.ProtocolState}
+    {joint joint' : Player → Option (OwnAction Player L)}
+    (reached : after ∈ (setup.protocolStep before joint).support)
+    (reached' : after' ∈ (setup.protocolStep before' joint').support)
+    (same : setup.shown before = setup.shown before')
+    (inputs : setup.ownInputs who after = setup.ownInputs who after') :
+    setup.ownInputs who before = setup.ownInputs who before' := by
+  cases before <;> cases before'
+  · rfl
+  · cases same
+  · cases same
+  · exact (ownInputs_step who reached).symm.trans (inputs.trans (ownInputs_step who reached'))
+
 /-- The law of the public part after a step depends on the public part and on what the actor
 knows. -/
 theorem shown_step {before before' : setup.ProtocolState}
@@ -139,35 +173,36 @@ theorem shown_step {before before' : setup.ProtocolState}
     simp only [protocolStep, PMF.map_comp]
     exact laws
 
-/-- What everyone sees and what a player has done determine what it knows. -/
-theorem alike_of_parts {initial : State L setup.context}
-    (certain : setup.initialDistribution = PMF.pure initial) (who : Player) :
+/-- What everyone sees, what a player was given and what it has done determine what it knows. -/
+theorem alike_of_parts (who : Player) :
     ∀ {first second : setup.ProtocolState}
       (_ : (setup.executionProtocol admission).Trace first)
       (_ : (setup.executionProtocol admission).Trace second),
       setup.shown first = setup.shown second →
-        setup.ownHistory who first = setup.ownHistory who second →
-          Option.Rel (ProtocolState.Alike who setup.program) first second
-  | _, _, .start, .start, _, _ => .none
-  | _, _, .start, .extend (source := source) _ _ legal reached, same, _ => by
+        setup.ownInputs who first = setup.ownInputs who second →
+          setup.ownHistory who first = setup.ownHistory who second →
+            Option.Rel (ProtocolState.Alike who setup.program) first second
+  | _, _, .start, .start, _, _, _ => .none
+  | _, _, .start, .extend (source := source) _ _ legal reached, same, _, _ => by
       cases source <;> obtain ⟨_, _, rfl⟩ := (PMF.mem_support_map_iff _ _ _).mp reached <;>
         cases same
-  | _, _, .extend (source := source) _ _ legal reached, .start, same, _ => by
+  | _, _, .extend (source := source) _ _ legal reached, .start, same, _, _ => by
       cases source <;> obtain ⟨_, _, rfl⟩ := (PMF.mem_support_map_iff _ _ _).mp reached <;>
         cases same
   | _, _, .extend (source := source) prior joint legal reached,
-      .extend (source := source') prior' joint' legal' reached', same, histories => by
+      .extend (source := source') prior' joint' legal' reached', same, inputs, histories => by
       have before := shown_back legal.1 legal'.1 reached reached' same
       obtain ⟨earlier, action⟩ :=
         ownHistory_back who legal legal' reached reached' before histories
-      have alike := alike_of_parts certain who prior prior' before earlier
+      have alike := alike_of_parts who prior prior' before
+        (ownInputs_back who reached reached' before inputs) earlier
       cases alike with
       | none =>
           obtain ⟨_, drawn, rfl⟩ := (PMF.mem_support_map_iff _ _ _).mp reached
           obtain ⟨_, drawn', rfl⟩ := (PMF.mem_support_map_iff _ _ _).mp reached'
-          rw [certain, PMF.mem_support_pure_iff] at drawn drawn'
-          rw [drawn, drawn']
-          exact .some (ProtocolState.alike_entry _ ⟨rfl, rfl⟩)
+          rw [ownInputs_entry, ownInputs_entry] at inputs
+          exact .some (ProtocolState.alike_entry _
+            ⟨congrArg (DecisionView.mk · _ _) (Option.some.inj inputs), rfl⟩)
       | some alike =>
           obtain ⟨_, moved, rfl⟩ := (PMF.mem_support_map_iff _ _ _).mp reached
           obtain ⟨_, moved', rfl⟩ := (PMF.mem_support_map_iff _ _ _).mp reached'

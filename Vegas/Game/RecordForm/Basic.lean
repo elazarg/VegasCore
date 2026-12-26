@@ -11,7 +11,8 @@ public import GameTheory.Protocol.Information
 
 A protocol is in record form (`Vegas.RecordForm`) if its states split into a public part and
 a private part for each player. A step may change the public part and the private part of
-the player who moves, by a law that depends on these two parts only. Here is what the parts say
+the player who moves, by a law that depends on these two parts only. The first step is a draw that
+may give each player something in private, independently of the others. Here is what the parts say
 about the plays of the protocol.
 -/
 
@@ -22,15 +23,20 @@ namespace Vegas
 open GameTheory GameTheory.Protocol GameTheory.Protocol.ExecutionProtocol
   GameTheory.Math.Probability
 
+/-- A state that joins what `who` keeps in one state with everything else in another. -/
+def Joins {ι State Public : Type} {Private : ι → Type} (shown : State → Public)
+    (kept : ∀ i, State → Private i) (who : ι) (own rest join : State) : Prop :=
+  shown join = shown rest ∧ kept who join = kept who own ∧ ∀ i ≠ who, kept i join = kept i rest
+
 /-- How the states of a protocol split. Conditions on steps are about histories, because they
 only have to hold at states that can be reached. -/
 structure RecordForm {ι : Type} {E : ExecutionProtocol ι} (M : InformationModel E) where
   Public : Type
-  Private : Type
+  Private : ι → Type
   /-- Names of actions. -/
   Action : Type
   shown : E.State → Public
-  kept : ι → E.State → Private
+  kept : ∀ i, E.State → Private i
   /-- The name of an action. At each turn, one action may go without a name. -/
   name : ∀ i, E.Action i → Option Action
   alone : ∀ (h : E.History) {i j}, E.active h.state i → E.active h.state j → i = j
@@ -56,15 +62,26 @@ structure RecordForm {ι : Type} {E : ExecutionProtocol ι} (M : InformationMode
     target ∈ (E.step h.state ⟨joint, legal⟩).support →
     target' ∈ (E.step h'.state ⟨joint', legal'⟩).support →
       shown target = shown target' → shown h.state = shown h'.state
-  /-- A step does not change what the other players keep. -/
+  /-- Nobody moves at the start. -/
+  start_idle : ∀ i, ¬ E.active E.init i
+  /-- **What the players get at the start is independent**, given what everyone sees: two results
+  are as likely as the two in which a player has exchanged its private part. -/
+  draw : ∀ {joint} (legal : E.Legal E.init joint) (who : ι) {first second},
+    first ∈ (E.step E.init ⟨joint, legal⟩).support →
+    second ∈ (E.step E.init ⟨joint, legal⟩).support → shown first = shown second →
+      ∃ third fourth, Joins shown kept who first second third ∧
+        Joins shown kept who second first fourth ∧
+          E.step E.init ⟨joint, legal⟩ first * E.step E.init ⟨joint, legal⟩ second =
+            E.step E.init ⟨joint, legal⟩ third * E.step E.init ⟨joint, legal⟩ fourth
+  /-- A later step does not change what the other players keep. -/
   other : ∀ {h : E.History} {joint} (legal : E.Legal h.state joint) {target i},
-    target ∈ (E.step h.state ⟨joint, legal⟩).support → ¬ E.active h.state i →
-      kept i target = kept i h.state
-  /-- The mover remembers what it kept and what it did. -/
+    h.state ≠ E.init → target ∈ (E.step h.state ⟨joint, legal⟩).support →
+      ¬ E.active h.state i → kept i target = kept i h.state
+  /-- The players remember what they kept and what they did. -/
   own : ∀ {h h' : E.History} {joint joint'} (legal : E.Legal h.state joint)
     (legal' : E.Legal h'.state joint') {target target' i},
     target ∈ (E.step h.state ⟨joint, legal⟩).support →
-    target' ∈ (E.step h'.state ⟨joint', legal'⟩).support → E.active h.state i →
+    target' ∈ (E.step h'.state ⟨joint', legal'⟩).support →
       shown target = shown target' → kept i target = kept i target' →
         kept i h.state = kept i h'.state ∧ joint i = joint' i
   /-- The law of a move depends on the public part and on what the mover keeps. -/
@@ -88,7 +105,28 @@ namespace RecordForm
 
 variable {ι : Type} {E : ExecutionProtocol ι} {M : InformationModel E} (R : RecordForm M)
 
+/-- One state joins what `who` keeps in another with everything else in a third. -/
+abbrev Join (who : ι) (own rest join : E.State) : Prop := Joins R.shown R.kept who own rest join
+
 /-! ## Plays with the same parts -/
+
+/-- Only the first history shows what the start shows. -/
+theorem eq_init_of_shown {h : E.History} (same : R.shown h.state = R.shown E.init) :
+    h = E.initHistory := by
+  obtain ⟨_, trace⟩ := h
+  cases trace with
+  | start => rfl
+  | extend prior _ legal reached => exact absurd same (R.fresh (h := ⟨_, prior⟩) legal reached)
+
+include R in
+theorem state_ne_init {h : E.History} (later : h ≠ E.initHistory) : h.state ≠ E.init :=
+  fun same => later (R.eq_init_of_shown (congrArg R.shown same))
+
+include R in
+theorem ne_init_of_active {h : E.History} {i : ι} (acts : E.active h.state i) :
+    h ≠ E.initHistory := by
+  rintro rfl
+  exact R.start_idle i acts
 
 theorem active_iff {h h' : E.History} (same : R.shown h.state = R.shown h'.state) (i : ι) :
     E.active h.state i ↔ E.active h'.state i :=
@@ -123,16 +161,9 @@ theorem unique : ∀ {first second : E.State} (trace : E.Trace first) (trace' : 
       .extend (source := source') prior' joint' legal' reached', same, keeps => by
       have before := R.back (h := ⟨source, prior⟩) (h' := ⟨source', prior'⟩) legal legal'
         reached reached' same
-      have steps (i : ι) : R.kept i source = R.kept i source' ∧ joint i = joint' i := by
-        by_cases acts : E.active source i
-        · exact R.own (h := ⟨source, prior⟩) (h' := ⟨source', prior'⟩) legal legal' reached
-            reached' acts same (keeps i)
-        · have idle : ¬ E.active source' i :=
-            mt (R.active_iff (h := ⟨source, prior⟩) (h' := ⟨source', prior'⟩) before i).mpr acts
-          exact ⟨(R.other (h := ⟨source, prior⟩) legal reached acts).symm.trans
-              ((keeps i).trans (R.other (h := ⟨source', prior'⟩) legal' reached' idle)),
-            ((E.legalOption_of_legal legal i).eq_none_of_inactive _ acts).trans
-              ((E.legalOption_of_legal legal' i).eq_none_of_inactive _ idle).symm⟩
+      have steps (i : ι) : R.kept i source = R.kept i source' ∧ joint i = joint' i :=
+        R.own (h := ⟨source, prior⟩) (h' := ⟨source', prior'⟩) legal legal' reached reached' same
+          (keeps i)
       cases unique prior prior' before fun i => (steps i).1
       obtain rfl : joint = joint' := funext fun i => (steps i).2
       obtain rfl := R.faithful (h := ⟨source, prior⟩) legal reached reached' same keeps
@@ -200,18 +231,35 @@ theorem exists_same {h h' : E.History} {joint : ∀ i, Option (E.Action i)}
 
 /-- What a player keeps combines with every play of the others that shows the same. -/
 theorem splice (who : ι) : ∀ {first second : E.State} (_ : E.Trace first) (_ : E.Trace second),
-    R.shown first = R.shown second → ∃ h : E.History, R.shown h.state = R.shown second ∧
-      R.kept who h.state = R.kept who first ∧ ∀ i ≠ who, R.kept i h.state = R.kept i second
+    R.shown first = R.shown second → ∃ h : E.History, R.Join who first second h.state
   | _, _, .start, .start, _ => ⟨E.initHistory, rfl, rfl, fun _ _ => rfl⟩
   | _, _, .start, .extend prior _ legal reached, same =>
       absurd same.symm (R.fresh (h := ⟨_, prior⟩) legal reached)
   | _, _, .extend prior _ legal reached, .start, same =>
       absurd same (R.fresh (h := ⟨_, prior⟩) legal reached)
-  | _, _, .extend (source := source) (target := target) prior _ legal reached,
-      .extend (source := source') (target := target') prior' _ legal' reached', same => by
+  | _, _, .extend (source := source) (target := target) prior joint legal reached,
+      .extend (source := source') (target := target') prior' joint' legal' reached', same => by
       have before := R.back (h := ⟨source, prior⟩) (h' := ⟨source', prior'⟩) legal legal'
         reached reached' same
+      by_cases start : (⟨source, prior⟩ : E.History) = E.initHistory
+      · cases start
+        cases R.eq_init_of_shown (h := ⟨source', prior'⟩) before.symm
+        obtain rfl : joint = joint' := funext fun i =>
+          ((E.legalOption_of_legal legal i).eq_none_of_inactive _ (R.start_idle i)).trans
+            ((E.legalOption_of_legal legal' i).eq_none_of_inactive _ (R.start_idle i)).symm
+        obtain ⟨third, _, joins, _, equal⟩ := R.draw legal who reached reached' same
+        have possible : third ∈ (E.step E.init ⟨joint, legal⟩).support :=
+          (PMF.mem_support_iff _ _).mpr (left_ne_zero_of_mul (equal ▸ mul_ne_zero
+            ((PMF.mem_support_iff _ _).mp reached) ((PMF.mem_support_iff _ _).mp reached')))
+        exact ⟨E.initHistory.extend legal possible, joins⟩
       obtain ⟨h, shown, own, others⟩ := splice who prior prior' before
+      have later : (⟨source', prior'⟩ : E.History) ≠ E.initHistory := by
+        intro first
+        cases first
+        exact start (R.eq_init_of_shown before)
+      have later' : h ≠ E.initHistory := by
+        rintro rfl
+        exact later (R.eq_init_of_shown shown.symm)
       by_cases acts : E.active source who
       · have only (i : ι) (moves : E.active source i) : i = who :=
           R.alone ⟨source, prior⟩ moves acts
@@ -220,9 +268,10 @@ theorem splice (who : ι) : ∀ {first second : E.State} (_ : E.Trace first) (_ 
             (fun i moves => only i moves ▸ own.symm) reached
         refine ⟨h.extend legal'' possible, shown'.trans same, kept' who acts, fun i different => ?_⟩
         have idle : ¬ E.active source i := fun moves => different (only i moves)
-        refine (R.other legal'' possible (mt (R.active_iff (h := h) (h' := ⟨source, prior⟩)
-          (shown.trans before.symm) i).mp idle)).trans ((others i different).trans ?_)
-        exact (R.other (h := ⟨source', prior'⟩) legal' reached'
+        refine (R.other legal'' (R.state_ne_init later') possible (mt (R.active_iff (h := h)
+          (h' := ⟨source, prior⟩) (shown.trans before.symm) i).mp idle)).trans
+            ((others i different).trans ?_)
+        exact (R.other (h := ⟨source', prior'⟩) legal' (R.state_ne_init later) reached'
           (mt (R.active_iff (h := ⟨source', prior'⟩) (h' := ⟨source, prior⟩) before.symm i).mp
             idle)).symm
       · have idle : ¬ E.active source' who :=
@@ -233,14 +282,15 @@ theorem splice (who : ι) : ∀ {first second : E.State} (_ : E.Trace first) (_ 
           R.exists_same (h := ⟨source', prior'⟩) (h' := h) legal' shown.symm
             (fun i moves => (others i (different i moves)).symm) reached'
         have still {i : ι} (rests : ¬ E.active source' i) : R.kept i result = R.kept i h.state :=
-          R.other legal'' possible
+          R.other legal'' (R.state_ne_init later') possible
             (mt (R.active_iff (h := h) (h' := ⟨source', prior'⟩) shown i).mp rests)
         refine ⟨h.extend legal'' possible, shown', (still idle).trans (own.trans
-          (R.other (h := ⟨source, prior⟩) legal reached acts).symm), fun i apart => ?_⟩
+          (R.other (h := ⟨source, prior⟩) legal (R.state_ne_init start) reached acts).symm),
+            fun i apart => ?_⟩
         by_cases moves : E.active source' i
         · exact kept' i moves
         · exact (still moves).trans ((others i apart).trans
-            (R.other (h := ⟨source', prior'⟩) legal' reached' moves).symm)
+            (R.other (h := ⟨source', prior'⟩) legal' (R.state_ne_init later) reached' moves).symm)
 
 end RecordForm
 

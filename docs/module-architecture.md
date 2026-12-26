@@ -424,14 +424,16 @@ finite-prefix fuel remains local to the corresponding proof adapters.
 
 A protocol is in [record form](../Vegas/Game/RecordForm/Basic.lean) if its states split into a
 part that everyone sees and private parts, and a move of a player depends only on the first part
-and its own. The [game of a program](../Vegas/Game/ProgramRecordForm.lean) is in record form if
-its initial state is known. The split is that of its [states](../Vegas/Source/PublicState.lean).
+and its own. The first step may give each player something in private, independently of the others.
+The [game of a program](../Vegas/Game/ProgramRecordForm.lean) is in record form if its private
+inputs are [independent](../Vegas/Source/IndependentInputs.lean). The split is that of its
+[states](../Vegas/Source/PublicState.lean).
 
 If players can [leave](../Vegas/Game/RecordForm/Exits.lean) such a game, what a player that left
 has kept does not matter any more. So the game has an outline for the
 [delivery theorem](../GameTheoryExtensions/Analysis/Protocol/Delivery/Outline.lean). Leaving keeps
-the proportions of what the others may know, by a count of the
-[weights](../Vegas/Game/RecordForm/Weights.lean) of plays. In the
+the proportions of what the others may know, because plays that show the same can
+[exchange](../Vegas/Game/RecordForm/Weights.lean) what a player keeps. In the
 [program](../Vegas/Game/ProgramExits.lean) a player leaves by omitting an action. The game may
 also offer [fewer actions](../Vegas/Game/RecordForm/Restriction.lean).
 

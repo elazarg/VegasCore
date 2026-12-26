@@ -15,7 +15,7 @@ The paper has an end-to-end theorem for equilibria in which everyone follows the
 rules (`Vegas.Paper.intended_raw_sequentialEquilibrium_preserved`). Its proof is now
 a composition of two steps of the tower. The paper leaves open equilibria in which
 players withhold on purpose. The same two steps now cover these too
-(`Vegas.offered_raw_sequentialEquilibrium_preserved`), for a known initial state.
+(`Vegas.offered_raw_sequentialEquilibrium_preserved`), for independent private inputs.
 
 ### The proof of the paper's theorem
 
@@ -46,8 +46,9 @@ The statements differ from the tagged ones in three places:
 ### What could limit it
 
 For equilibria that include withholding, the late-message step needs independent private
-information and a fixed payoff after a failure. Where a program or its ledger does not provide these, the tower covers only
-play that follows the rules.
+inputs, a fixed payoff after a failure, and payoffs that do not depend on the inputs of a player
+that has failed. Where a program or its ledger does not provide these, the tower covers only play
+that follows the rules.
 
 ## The steps
 
@@ -56,7 +57,7 @@ play that follows the rules.
 | Step adds | Condition | What it keeps | Programs | One packet |
 | --- | --- | --- | --- | --- |
 | omitting and withholding | nobody prefers to fail | results, and play before a failure | checked, with a forfeit as large as the payoff range or a fixed payoff after a failure | included in the next row |
-| late messages that can be lost, and seeing pending messages | a known initial state, a fixed payoff after a failure; none of the two if everyone follows the rules | results; decisions and beliefs too if everyone follows the rules | not needed | checked |
+| late messages that can be lost, and seeing pending messages | independent private inputs, a fixed payoff after a failure, and inputs of a failed player that no other payoff depends on; none of these if everyone follows the rules | results; decisions and beliefs too if everyone follows the rules | not needed | checked |
 | forbidden packets | a funded audit | play, up to renamed packets | not needed | checked, from any equilibrium of the game above it |
 
 The checked entries for programs are
@@ -154,8 +155,8 @@ The theorem also covers programs in which players may omit their choices, which 
 
 This step adds equilibria in which players omit actions on purpose. It uses the theorem of item 1.
 
-**The class.** The initial state is known, there are finitely many values, and a player that
-failed gets a fixed payoff. The guards are arbitrary, and so is the rule for who sees pending
+**The class.** The private inputs satisfy the conditions of item 3, there are finitely many values,
+and a player that failed gets a fixed payoff. The guards are arbitrary, and so is the rule for who sees pending
 messages. The scheduler may read them.
 
 **The argument.**
@@ -228,25 +229,30 @@ because only the theorem about rule-following play needs that nobody prefers to 
 *Limit:* the payoff after a failure has to be fixed, and the ledger pays a forfeit. The
 theorem is about the disqualification payoff `Vegas.exclusionBase`.
 
-### 3. Independent private inputs (next)
+### 3. Independent private inputs (done)
 
-The theorem of item 2 asks for a known initial state. Independent private inputs should do. The
-place where this enters is `Vegas.RecordForm`: a protocol in record form starts from one state.
-Its start has to become a draw that is independent for each player, and the count of
-[weights](../Vegas/Game/RecordForm/Weights.lean) has to allow for it.
+Item 2 first asked for a known initial state. Now the inputs of the players may be drawn, under two
+conditions. A known initial state satisfies both.
 
-The payoffs need a condition as well (by hand). After a player has left, its private data are
-dropped from what matters. So the payoff of the others must not depend on them. With a known
-initial state this holds, but in general the utility may read every private input
-(`Vegas.programPayoff`). It is enough that a player's utility depends on the public result, the
-public inputs and its own inputs, as in an auction with private values. Common values are not
-covered then.
+* *The inputs are independent, given the public ones*
+  (`Vegas.SourceProgram.Setup.IndependentInputs`). Take two initial states with the same public
+  part and exchange the private cells of one player. The two states that result are together as
+  likely as the two before. Plays then have the same property
+  (`Vegas.RecordForm.historyReachWeight_exchange`), and the rest of the argument uses only this.
+* *The inputs of a player that has failed are irrelevant*
+  (`Vegas.SourceProgram.Setup.FailedInputsIrrelevant`): no other payoff depends on them. This is
+  exactly what the argument needs, because these inputs are left out of what matters. Private
+  values are enough (`Vegas.SourceProgram.Setup.failedInputsIrrelevant_of_own`). A common value of
+  which every player knows a part can violate it.
 
-*Done when* `Vegas.offered_raw_sequentialEquilibrium_preserved` asks for independent inputs in
-place of a known initial state. With correlated inputs the step fails in an abstract game
-(`Vegas.LateDrop.exists_result_lost`). There is no example yet that is a program.
+An auction with independent private values is an instance on the raw ledger
+(`Vegas.Examples.BoundedAuctionService.withholding_equilibrium_preserved`).
 
-### 4. Removal
+*Open:* whether the conditions are necessary for programs. With correlated inputs the step fails in
+an abstract game (`Vegas.LateDrop.exists_result_lost`), but there is no example yet that is a
+program. There is no example at all against the second condition.
+
+### 4. Removal (next)
 
 The direct first stage and the code that only it used are gone. *Done when* the
 paper describes the new proof, and what served only the old one is deleted.

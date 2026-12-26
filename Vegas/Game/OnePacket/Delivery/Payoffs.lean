@@ -59,17 +59,53 @@ theorem delivery_pays
   rw [read]
 
 omit [Fintype Player] in
-/-- The payoff depends only on what matters. -/
-theorem programPayoff_congr {x y : (setup.offeredProtocol omits).History}
-    (same : O.outline.spot x = O.outline.spot y) :
+/-- **The payoff depends only on what matters**, if the inputs of players that have failed are
+irrelevant. -/
+theorem programPayoff_congr
+    (irrelevant : omits = true → setup.FailedInputsIrrelevant parameter utility)
+    {x y : (setup.offeredProtocol omits).History} (same : O.outline.spot x = O.outline.spot y) :
     programPayoff parameter utility excludedPayoff who x =
       programPayoff parameter utility excludedPayoff who y := by
-  have pays (readout : Option (Config Player L setup.program.terminalCtx)) :
-      exclusionReadoutUtility setup parameter utility excludedPayoff readout who =
-        (readout.map (setup.parameterOutcome parameter)).elim 0 fun outcome =>
-          exclusionUtility setup.program excludedPayoff utility outcome who := by
-    cases readout <;> rfl
-  rw [programPayoff, programPayoff, pays, pays, O.parameterOutcome_congr parameter same]
+  cases omits with
+  | false => rw [O.eq_of_spot same]
+  | true =>
+      have shows := O.shown_congr same
+      have knows {other} := O.observe_congr same (who := other)
+      have here := Setup.base_of_trace x.trace
+      have there := Setup.base_of_trace y.trace
+      unfold programPayoff
+      generalize x.state = first at *
+      generalize y.state = second at *
+      cases first <;> cases second
+      · rfl
+      · cases shows
+      · cases shows
+      rename_i first second
+      have ends := ProtocolState.readout_shown (Option.some.inj shows)
+      change (ProtocolState.readout setup.program first).elim 0 _ =
+        (ProtocolState.readout setup.program second).elim 0 _
+      cases read : ProtocolState.readout setup.program first with
+      | none =>
+          rw [read] at ends
+          rw [Option.map_eq_none_iff.mp ends.symm]
+      | some final =>
+          rw [read] at ends
+          obtain ⟨final', read', ends⟩ := Option.map_eq_some_iff.mp ends.symm
+          rw [read']
+          have outcome : publicOutcome setup.program final' = publicOutcome setup.program final :=
+            congrArg (fun view => PublicOutcome.mk view.1 view.2) ends
+          change exclusionUtility _ _ _ (_, _) who = exclusionUtility _ _ _ (_, _) who
+          rw [ProtocolState.initialState_of_readout _ _ read,
+            ProtocolState.initialState_of_readout _ _ read', outcome]
+          unfold exclusionUtility
+          split_ifs with failed
+          · rfl
+          refine irrelevant rfl _ here _ there _ who failed fun other inside => ?_
+          refine ProtocolState.sourceObserve_base_eq_of_observe_eq other _ _ _
+            (Option.some.inj (knows fun gone => inside ?_))
+          change other ∈ final.defaulted
+          rw [← ProtocolState.defaulted_eq_of_readout setup.program first read]
+          exact Setup.mem_out.mp gone
 
 omit [Fintype Player] in
 include O in
@@ -195,16 +231,18 @@ theorem delivery_speaks
       · cases (ends.info_of_idle acting').symm.trans same
 
 /-- **The one-packet game delivers the program for its stakes.** If players may not omit actions,
-then the program has to pay at least the exit payoff. -/
+then the program has to pay at least the exit payoff. If they may, then the inputs of players that
+have failed have to be irrelevant. -/
 theorem delivery_stakes
     (completes : CompletesPlay timeouts leaks (initialDistribution setup) horizon scheduler)
+    (irrelevant : omits = true → setup.FailedInputsIrrelevant parameter utility)
     (below : omits = false → ∀ (final : (setup.offeredProtocol omits).History),
       (setup.offeredProtocol omits).terminal final.state → ∀ who,
         excludedPayoff who ≤ programPayoff parameter utility excludedPayoff who final) :
     (D).Stakes (programPayoff parameter utility excludedPayoff)
       (deliveredPayoff parameter utility excludedPayoff) excludedPayoff where
   pays := delivery_pays parameter utility excludedPayoff completes
-  spot same _ := programPayoff_congr (O := O) parameter utility excludedPayoff same
+  spot same _ := programPayoff_congr (O := O) parameter utility excludedPayoff irrelevant same
   omits := by
     intro who x choice acts omitted y member
     have may : omits = true := by
