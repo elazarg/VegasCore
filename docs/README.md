@@ -12,7 +12,7 @@ The maintained development centers on checked non-concurrent SE preservation.
 * [Repository cleanup plan](repository-cleanup.md).
 * [Event dependencies, information order and actor service](event-graph-dependencies.md).
 * [Concurrent commitments: graph and native Nash preservation](concurrent-commitment-preservation.md).
-* [Why concurrency breaks sequential equilibrium](concurrent-sequential-equilibrium.md): two small games, by hand.
+* [Why concurrency breaks sequential equilibrium](concurrent-sequential-equilibrium.md): three small games, by hand.
 * [Source semantics](source-semantics.md).
 * [Absorbing defaults and the compiler tower](source-absorbing-failure.md).
 * [Adding ledger operations one at a time](gradual-compilation.md): which equilibria a late, droppable message can remove.

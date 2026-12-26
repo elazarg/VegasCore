@@ -1,9 +1,11 @@
 # Why concurrency breaks sequential equilibrium
 
-Everything here is argued by hand. The two games below were also solved in exact
-arithmetic as small game trees, not as programs on the formal ledger. The checked results are
-for Nash equilibrium ([concurrent commitments](concurrent-commitment-preservation.md))
-and for sequential equilibrium in program order
+Everything here is argued by hand, except where a checked theorem is named. The three
+games below were also solved in exact arithmetic as small game trees. They are not yet
+programs on the formal ledger; the [last section](#from-the-small-games-to-the-ledger)
+says what is missing. The checked results are for Nash equilibrium
+([concurrent commitments](concurrent-commitment-preservation.md)) and for sequential
+equilibrium in program order
 (`Vegas.Paper.intended_raw_sequentialEquilibrium_preserved`).
 
 ## What program order gives
@@ -15,10 +17,11 @@ sending is worth
 $$a+\gamma\,(V-a),$$
 
 where $a$ is its disqualification utility and $V$ is what the action is worth in the
-game. The time of sending changes $\gamma$ and nothing else. So the best time is the
-same whatever the player privately knows, all its types can wait or send alike, and
-the time says nothing about them. This is why the theorem holds for every timely
-builder, whatever that builder does with late packets.
+game. A time of sending with the largest $\gamma$ is then best whatever the player
+privately knows. The proof uses this to construct an equilibrium in which all types of
+a player use the same lottery over times, so that the time reveals nothing. It does not
+say that timing cannot signal in other equilibria. It also needs that $a$ is constant and at
+most every payoff of the game, and that beliefs about the game and about the traffic separate.
 
 With concurrent events several players can be late together. The time at which one of
 them sends can then also change
@@ -51,8 +54,12 @@ In every sequential equilibrium both wait, and exactly one player is disqualifie
 the game nobody ever is. The strategies that open at once form a Nash equilibrium. They
 rest on Bob opening at once even after Alice has waited, which he would not do.
 
-A fine for sending late would be a fine for being slow. The count audit does not charge
-these packets, and their owners broke no rule.
+A larger loss repairs this game: waiting pays only while the reward for the other's
+disqualification exceeds the loss from one's own. More generally, suppose that a player that is not
+disqualified gets at most $R_i$ for each other player that is, that a disqualified player loses
+more than $(n-1)R_i$, and that every player can secure 0. Then no equilibrium
+disqualifies anyone. The payoff comparison is checked in the
+[research tree](https://github.com/elazarg/VegasCore/blob/research-tree/GameTheoryExtensions/Analysis/FailureRewardDeterrence.lean).
 
 ## Learning from the time of sending (concurrent commitments)
 
@@ -67,60 +74,104 @@ the last block Alice is included for certain if Bob has already committed. If bo
 are late, she is left out with probability $e$, for instance because Bob pays a higher fee
 and the block is occasionally too small for both.
 
-Suppose Alice waits. Bob sees this.
+Suppose Alice waits. Bob sees this. Whatever Alice believes, she then sends at her second turn, because
+staying silent disqualifies her. So Bob can compute her chance of being left out.
 
 * If $b=1$ he does not want her disqualified, so he commits at once.
 * If $b=0$ he does, so he waits.
 
 Both preferences are strict for every $e>0$. Alice therefore reads $b$ from whether Bob has
-committed, guesses right, and earns $1-e$. In the game she can earn only $\tfrac12$. For
-$e<\tfrac12$ no sequential equilibrium of the ledger has the outcomes of the game.
+committed, and guesses right. She wins with probability $1-e/2$, is disqualified with
+probability $e/2$, and earns $1-e$. Committing at once would earn her $\tfrac12$, so for
+$0<e<\tfrac12$ she waits in every sequential equilibrium.
 
-Neither game uses an omission that is seen before a decision, so hiding omissions until
-all concurrent commitments are complete does not help. Neither uses a forbidden packet, so
-no deposit helps.
+**The outcomes jump.** Compare the joint distributions of final configurations and payoffs. In the game
+Alice ends with a wrong guess with probability $\tfrac12$, in every profile. In every sequential
+equilibrium of the ledger with $0<e<\tfrac12$ she never does. The distance is therefore at least $\tfrac12$,
+and a uniform guess in the game attains it:
+
+$$\delta(e)=\begin{cases}0 & e=0,\\ \tfrac12 & 0<e<\tfrac12.\end{cases}$$
+
+For a fixed profile, on the other hand, replacing the ideal builder ($e=0$) by this one changes the
+distribution of outcomes by at most $e$. A change of the network that is negligible for every
+fixed behavior moves the nearest equilibrium outcome by $\tfrac12$.
+
+At $e=0$ the equilibrium of the game survives only because Bob is indifferent about when to
+commit. The equilibria in which his timing reveals $b$ exist there too, and they are the only ones that
+remain when $e>0$.
+
+No fixed loss repairs this. If Alice loses $C$ when she is disqualified, waiting still pays
+whenever $e(1+C)<1$, and the builder can be chosen after $C$.
+
+## Learning about the network
+
+The influence of one player on another's inclusion is not the only channel. Change the last game as follows.
+Alice has two late turns, and a hidden draw of the network decides which of them works: the first with
+probability $1-r$, the second with probability $r<\tfrac12$. If Bob commits at once, Alice sees whether his packet is
+still pending, and this tells her the draw. If he waits, she learns nothing before her late turns, and he can still commit
+safely after them.
+
+At either late turn, Alice's chance of inclusion is the same whatever Bob does. But if he
+commits at once she sends at the turn that works, and otherwise she is left out with probability $r$.
+So Bob's types separate as before. With $r=\tfrac14$ Alice earns $\tfrac34$ by waiting. If Bob did not let his
+timing depend on $b$, he would lose $r$ in one of the two cases, although his packet never affects hers.
 
 ## Is the failure brittle?
 
-The question can be made precise. Let $e$ measure how much one player's packet can affect
-the inclusion of another's, and let $\delta(e)$ be the distance between the outcomes of the
-game and the nearest outcome of a sequential equilibrium on the ledger.
+Exact preservation is. In program order it holds for every timely builder. With concurrent commitments it
+can fail for builders arbitrarily close to an ideal one, and the failure is then not small. An exact theorem
+for all programs therefore needs either assumptions about late packets that hold perfectly, where a timely builder
+promises nothing, or other restrictions, for instance on the payoffs.
 
-| Setting | $\delta(0)$ | $\delta(e)$ for small $e>0$ |
-| --- | --- | --- |
-| Program order | 0 | 0 |
-| Waiting together, with competition for the last block only with probability $e$ | 0 | $e$ |
-| Learning from the time of sending | 0 | at least $\tfrac12-e$ |
+Approximate preservation may be more robust. In the second game, Bob gives up at most $e$ if he
+commits at once whatever $b$ is. The third game shows that the error cannot be bounded by the
+effect of one packet on another's inclusion, which is zero there. It has to count two things:
 
-In the last row the distance jumps. A builder that is ideal except with probability
-$e$ gives sequential equilibria far from those of the game, however small $e$ is. The reason is that
-sequential equilibrium lets a player act on any strict preference, however weak, and
-others can learn from it. An assumption that excludes this must therefore hold exactly, and it
-concerns how the network treats late packets, where a timely builder promises nothing.
+* how much a player's packet changes the chance that another is included; and
+* how much it changes what another player learns about its own chance.
 
-Under approximate sequential equilibrium the jump disappears in this example. If Bob
-commits at once whatever $b$ is, he gives up at most $e$. Whether the prompt clients always
-form an approximate sequential equilibrium, with an error proportional to $e$ and the range
-of the payoffs, is open. The error has to be small at every information set, not only on
+Whether the prompt clients form an approximate sequential equilibrium with an error proportional to
+the two together and to the range of the payoffs is open. The error has to be small at every information set, not only on
 average.
 
-## What a positive theorem has to assume
+## What the known positive arguments assume
 
 The [archived developments](archives.md) contain two positive arguments, for a contract that
 removes a failed player and repeats the round.
 
 | Assumption | What it prevents |
 | --- | --- |
-| A packet's inclusion does not depend on the packets of others. | Both games above, where it fails. |
-| Other traffic says nothing about the fate of one's own packet. | A player can time its packet to influence what another learns about the network, and reveals its type. An archived hand argument builds such a program and builder, and no penalty repairs it. |
-| Pending packets are seen by everyone, or their visibility is unrelated to anything a player knows. | A player can choose who sees a packet by choosing when to send it. |
-| Enough room is reserved for all packets that players may send. | Players compete for room, as in the first game. |
+| A packet's inclusion does not depend on the packets of others. | The first two games. |
+| Other traffic says nothing about the fate of one's own packet. | The third game. |
+| Pending packets are seen by everyone, or their visibility is unrelated to anything a player knows. | A player choosing who sees a packet by choosing when to send it. |
+| Enough room is reserved for all packets that players may send. | Competition for room, as in the first game. |
 
 One argument is checked, for concurrent commitments with reveals in program order. It
 assumes that every player sees every pending packet, which makes the pool a second ledger. The
-other, by hand, assumes a separate independent delay for each packet. We do not
-know that each assumption is necessary. The games show that the first cannot be dropped, or
-weakened to "almost", for exact preservation.
+other, by hand, assumes a separate independent delay for each packet.
+
+These assumptions are sufficient, not necessary. The games show that timeliness alone is not enough, and that a
+theorem for all programs and payoffs cannot replace the first assumption by an approximate version without
+adding something else. The bound on losses in the first game is an example of a different restriction that
+helps.
+
+## Omissions seen before a decision
+
+There is a separate obstacle to translating strategies. If a later player's commitment is omitted first, an earlier
+player learns of it before its own decision, which program order never shows it. The translation used
+for Nash equilibrium is therefore faithful only for profiles that never omit. The three games do not use this. They fail even if
+omissions stay hidden until all concurrent commitments are complete.
+
+## From the small games to the ledger
+
+* The builder must be timely after every raw history, including histories with malformed and competing packets, so
+  each game needs an explicit builder that handles them.
+* The raw menu has more actions than the small trees. `Vegas.Paper.funded_onePacket_lift` extends an equilibrium of the
+  one-packet game to the raw ledger; it does not say that every equilibrium of the raw ledger comes from one, which is what an
+  impossibility needs. With deposits strictly above the payoff spread, a player with a clean record never sends
+  a forbidden packet in equilibrium ([strict count deterrence](../Vegas/Game/StrictCountDeterrence.lean)), as used for the
+  [late-opening ledger](sequential-se-open-problems.md#checked-starting-points).
+* None of the three games uses a forbidden packet, so we expect that no size of the deposits changes the conclusion. This needs its own proof.
 
 ## Open questions
 
@@ -128,7 +179,7 @@ weakened to "almost", for exact preservation.
   inclusion of a packet depends on its own time of sending only, together with a pool that tells a
   late player nothing about its own chances. A late player could still learn that another has been
   disqualified before it decides, and no argument covers that.
-* Does approximate preservation hold with an error proportional to $e$?
+* Does approximate preservation hold with the two-part error above?
 * For two players whose payoffs always add up to at most the same total, each can secure its value with
   its client, if the two-player guarantee extends to concurrent execution. The *payoffs* of such games
   would then survive concurrency even where the outcomes do not.
