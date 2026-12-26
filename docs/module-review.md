@@ -56,63 +56,8 @@ and the [architecture guide](module-architecture.md) for the main proof paths.
 | [Payment runtime](../Vegas/Examples/ProgramPayments/Runtime.lean) and [native representation](../Vegas/Examples/ProgramPayments/NativeRepresentation.lean) | Compare source and runtime Nash choices as the bonus changes. Two actual executions with equal graph configurations require different handles, so the configuration cannot determine the callback observation or opening. |
 | [Late, droppable message](../Vegas/Examples/LateDrop.lean) | An entry point for the two versions of one game that differ only in a late opening. The paper states what is lost (`Vegas.Paper.lateDrop_result_lost`). |
 | [Seen and dropped opening](../Vegas/Examples/DroppedOpening.lean) | An entry point for a compiled program whose decisions no sequential equilibrium of its one-packet game keeps (`Vegas.Paper.droppedOpening_decisions_lost`). |
-
-### Waiting together
-
-[The waiting game](../Vegas/Examples/WaitingGame.lean) is the program in which every sequential
-equilibrium of the concurrent ledger excludes a player, although no play of the program does
-(`Vegas.Examples.WaitingGame.equilibrium_excludes`). See
-[why concurrency breaks sequential equilibrium](concurrent-sequential-equilibrium.md).
-
-* [Program](../Vegas/Examples/WaitingGame/Program.lean) and
-  [Ledger](../Vegas/Examples/WaitingGame/Ledger.lean) define the two games.
-  [Results](../Vegas/Examples/WaitingGame/Results.lean),
-  [Calendar](../Vegas/Examples/WaitingGame/Calendar.lean) and
-  [Values](../Vegas/Examples/WaitingGame/Values.lean) say what can happen at each step whatever
-  the players send, and what it is worth.
-* [Clients](../Vegas/Examples/WaitingGame/Clients.lean),
-  [Phases](../Vegas/Examples/WaitingGame/Phases.lean) and
-  [Continuations](../Vegas/Examples/WaitingGame/Continuations.lean) compute what a player earns
-  with a client that opens at a chosen turn, against any policy of the other player.
-* [Deviations](../Vegas/Examples/WaitingGame/Deviations.lean),
-  [Subgame](../Vegas/Examples/WaitingGame/Subgame.lean) and
-  [Equilibrium](../Vegas/Examples/WaitingGame/Equilibrium.lean) apply these deviations at the
-  start and in the subgame that begins when Alice stays silent.
-* [Service](../Vegas/Examples/WaitingGame/Service.lean) proves that the builder is timely, and
-  [Nash](../Vegas/Examples/WaitingGame/Nash.lean) applies the Nash theorem to the same ledger. There
-  the compiled clients are a Nash equilibrium that excludes nobody
-  (`Vegas.Examples.WaitingGame.nash_but_not_sequential`).
-* [Subgame perfection](../GameTheoryExtensions/Analysis/Protocol/SequentialSubgamePerfection.lean)
-  of sequential equilibria, its [form for ledger policies](../Interaction/ReactiveSubgames.lean) and
-  [invariants of alternating turns](../Interaction/ReactiveTurnInvariant.lean) are general, and only
-  this example and the next one use them.
-
-### Guessing with a small risk
-
-[The guessing game](../Vegas/Examples/GuessingGame.lean) is the program in which a builder that
-leaves out one late packet with a small probability moves every sequential equilibrium at least one
-half away from the program (`Vegas.Examples.GuessingGame.small_risk`). See
-[why concurrency breaks sequential equilibrium](concurrent-sequential-equilibrium.md#the-guessing-game-on-the-ledger).
-
-* [Program](../Vegas/Examples/GuessingGame/Program.lean) and
-  [Ledger](../Vegas/Examples/GuessingGame/Ledger.lean) define the two games.
-  [Blind](../Vegas/Examples/GuessingGame/Blind.lean) computes the law of the guess in the program.
-* [Results](../Vegas/Examples/GuessingGame/Results.lean),
-  [Calendar](../Vegas/Examples/GuessingGame/Calendar.lean) and
-  [Values](../Vegas/Examples/GuessingGame/Values.lean) say what can happen at each step whatever
-  the players send, and what it is worth.
-* [Turns](../Vegas/Examples/GuessingGame/Turns.lean),
-  [Runs](../Vegas/Examples/GuessingGame/Runs.lean) and
-  [Plans](../Vegas/Examples/GuessingGame/Plans.lean) compute what the clients used as deviations
-  achieve, against any policy of the other player.
-* [Choices](../Vegas/Examples/GuessingGame/Choices.lean) shows that in equilibrium Alice opens,
-  Alice commits once Bob has, and Bob's timing tells its bit.
-  [FirstBlock](../Vegas/Examples/GuessingGame/FirstBlock.lean) and
-  [Equilibrium](../Vegas/Examples/GuessingGame/Equilibrium.lean) conclude that no wrong guess is
-  published (`Vegas.Examples.GuessingGame.equilibrium_right`).
-* [Service](../Vegas/Examples/GuessingGame/Service.lean) proves that the builder is timely,
-  [Nash](../Vegas/Examples/GuessingGame/Nash.lean) applies the Nash theorem to the same ledger, and
-  [Separation](../Vegas/Examples/GuessingGame/Separation.lean) compares the two equilibrium notions.
+| [Waiting for the other to be excluded](../Vegas/Examples/WaitingGame.lean) | An entry point for the program in which every sequential equilibrium of the concurrent ledger excludes a player (`Vegas.Paper.waitingGame_results_lost`). |
+| [Guessing with a small risk](../Vegas/Examples/GuessingGame.lean) | An entry point for the program in which a small risk for one late packet moves every sequential equilibrium at least one half away from the program (`Vegas.Paper.guessingGame_results_apart`). |
 
 ### Odds–Evens
 

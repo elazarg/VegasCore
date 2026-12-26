@@ -41,6 +41,7 @@ public import Vegas.Examples.OddsEvens.FullSource
 public import Vegas.Examples.Auction.CommitRevealAuction
 public import Vegas.Examples.ConcurrentRevealOrderDistribution
 public import Vegas.Examples.DroppedOpening.LostDecisions
+public import Vegas.Examples.GuessingGame.Separation
 public import Vegas.Examples.LateDrop.Equilibria
 public import Vegas.Examples.LateLeak
 public import Vegas.Examples.LateOpeningLedger.Receipt
@@ -57,6 +58,7 @@ public import Vegas.Foundation.AlgebraicRow
 public import GameTheoryExtensions.Analysis.ObservableEnforcement
 public import GameTheoryExtensions.Analysis.Protocol.ObservableSanctionBound
 public import GameTheoryExtensions.Analysis.Protocol.DisclosureObstruction
+public import Vegas.Examples.WaitingGame.Nash
 public import Vegas.Examples.TwoGuests
 public import Vegas.Examples.Auction.BoundedAuctionRoster
 
@@ -2576,6 +2578,84 @@ theorem Vegas.Paper.droppedOpening_decisions_lost (q : Chance) (included : 0 < q
 #print axioms Vegas.Paper.droppedOpening_decisions_lost
 
 end DroppedOpening
+
+section WaitingGame
+
+open Vegas.Examples.WaitingGame
+
+/-- Two players open their commitments concurrently. A player that fails to do so loses `loss`, and
+the other one then receives `reward`. The builder is timely, and the compiled clients are a Nash
+equilibrium in which nobody is disqualified. With any deposits, a sequential equilibrium exists, and
+every sequential equilibrium disqualifies a player with probability one. -/
+theorem Vegas.Paper.waitingGame_results_lost (leaks : Leaks) [leaks.FiniteSupport]
+    {loss reward : ℝ} (positive : 0 < loss) (ordered : loss < reward) {deposit : Player → ℝ}
+    (fair : ∀ who, 0 ≤ deposit who) :
+    (AsyncContract deadlines leaks (initial leaks) horizon (scheduler leaks) (fun _ => 0)
+        (fun _ => 1) ∧ AsyncTimely deadlines (fun _ => 0) (fun _ => 1)) ∧
+    (∀ profile : Profile setup.intendedModel.behavioralSignature,
+      IsεNash (game leaks) (setup.graphConfigPayoff dependencies (fun _ => ())
+          (Vegas.Examples.WaitingGame.utility loss reward)) 0 (clients leaks profile) ∧
+        ∀ final ∈ ((app leaks).roundsFrom (initial leaks) (scheduler leaks) (clients leaks profile)
+          horizon).support, final.application.config.defaulted = ∅) ∧
+    (∃ assessment, IsEquilibrium leaks loss reward deposit assessment) ∧
+    ∀ assessment, IsEquilibrium leaks loss reward deposit assessment →
+      ∀ final ∈ (execution assessment.strategy).support,
+        final.application.config.defaulted.Nonempty :=
+  ⟨⟨contract, timely⟩, fun profile => ⟨clients_nash positive.le profile,
+    clients_exclude_nobody profile⟩, equilibrium_exists leaks loss reward deposit,
+    fun _ equilibrium => equilibrium_excludes positive ordered fair equilibrium⟩
+
+/-- info: 'Vegas.Paper.waitingGame_results_lost' depends on axioms:
+[propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms Vegas.Paper.waitingGame_results_lost
+
+end WaitingGame
+
+section GuessingGame
+
+open Vegas.Examples.GuessingGame
+
+/-- Alice commits to a guess of a fair bit that Bob knows, and Bob commits concurrently. The builder
+is timely, but it leaves out a late packet of Alice with probability `risk` while Bob has not
+committed. For fixed clients this moves the law of the executions by at most `risk`. The compiled
+clients are a Nash equilibrium and keep the joint law of the bit and the published guess, in which
+the guess is wrong with probability one half. If `risk` is positive and less than one half, then a
+sequential equilibrium exists, every sequential equilibrium publishes only right guesses, and its
+joint law is at least one half away from that of every play of the program. -/
+theorem Vegas.Paper.guessingGame_results_apart (leaks : Leaks) [leaks.FiniteSupport]
+    (risk : Set.Icc (0 : ℝ) 1) :
+    (AsyncContract deadlines leaks (initial leaks) horizon (scheduler risk leaks) delay allowance ∧
+      AsyncTimely deadlines delay allowance) ∧
+    (∀ players : Player → (app leaks).Policy, PMF.WithinTV risk.1
+      ((app leaks).roundsFrom (initial leaks) (scheduler risk leaks) players horizon)
+      ((app leaks).roundsFrom (initial leaks) (scheduler safe leaks) players horizon)) ∧
+    (∀ profile : Profile setup.intendedModel.behavioralSignature,
+      IsεNash (game risk leaks) (setup.graphConfigPayoff dependencies secret
+          Vegas.Examples.GuessingGame.utility) 0 (clients leaks profile) ∧
+        ((app leaks).roundsFrom (initial leaks) (scheduler risk leaks) (clients leaks profile)
+          horizon).map ledgerReport = (programRun profile).map programReport ∧
+        expect ((programRun profile).map programReport) missed = 1 / 2) ∧
+    (0 < risk.1 → risk.1 < 1 / 2 → (∃ assessment, IsEquilibrium risk leaks assessment) ∧
+      ∀ assessment, IsEquilibrium risk leaks assessment →
+        (∀ final ∈ (execution assessment.strategy).support, ∀ value,
+          Vegas.Examples.GuessingGame.shown final alice = some (.success value) →
+            value = bitOf final.application.config) ∧
+        ∀ (profile : Profile setup.intendedModel.behavioralSignature) (error : ℝ),
+          PMF.WithinTV error ((execution assessment.strategy).map ledgerReport)
+            ((programRun profile).map programReport) → 1 / 2 ≤ error) :=
+  ⟨⟨contract, timely⟩, lottery_close, fun profile => ⟨clients_nash profile,
+    clients_report profile, program_missed profile⟩, fun positive half =>
+      ⟨equilibrium_exists risk leaks, fun _ equilibrium =>
+        ⟨equilibrium_right positive half equilibrium, fun profile _ close =>
+          equilibrium_apart positive half equilibrium profile close⟩⟩⟩
+
+/-- info: 'Vegas.Paper.guessingGame_results_apart' depends on axioms:
+[propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms Vegas.Paper.guessingGame_results_apart
+
+end GuessingGame
 
 section AuctionObstruction
 open Vegas.Examples.CommitRevealAuction
