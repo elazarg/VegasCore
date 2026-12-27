@@ -24,9 +24,8 @@ theorem wellFormed : (setup 3).WellFormed :=
 
 /-- With three doors, two different picks and the car can cover all of them. -/
 theorem three_doors_not_wellFormed : ¬ (setup 2).WellFormed := by
-  have all := (valueList_eq_nil_or_complete (door 2)).resolve_left (by decide)
-  rw [← (setup 2).checkWellFormed_iff (values := valueList) (initials := [Env.empty _])
-    ⟨all, all, all, all, all, all, trivial⟩ (by simp [setup])]
+  rw [← (setup 2).checkWellFormed_iff (initials := [Env.empty _])
+    ((finiteBindingTypes 2).listsBindings valueList_complete) (by simp [setup])]
   decide +kernel
 
 end Vegas.Examples.TwoGuests

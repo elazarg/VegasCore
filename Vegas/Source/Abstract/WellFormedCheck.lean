@@ -15,10 +15,15 @@ the abstract game, if there are finitely many.
 
 `Vegas.SourceProgram.checkWellFormed` does this. It takes a list of the values of each type and a
 list of the initial states. `Vegas.SourceProgram.Setup.checkWellFormed_iff` says that it returns
-`true` exactly for the well-formed setups, if the lists are complete. With an incomplete list of
-values the check could miss the choice that leaves no value for a later guard, and succeed wrongly.
-This cannot happen if every list is either empty or complete, as for `Vegas.valueList`: then every
-setup that passes the check is well formed (`Vegas.SourceProgram.Setup.wellFormed_of_check`).
+`true` exactly for the well-formed setups, if the lists are complete. So it decides well-formedness
+for every program that commits only to finite types, which is what the equilibrium theorems assume
+too (`Vegas.SourceProgram.FiniteBindingTypes`). The list of values may be too long for the check to
+be run, as for machine words; the theorem does not depend on that.
+
+With an incomplete list of values the check could miss the choice that leaves no value for a later
+guard, and succeed wrongly. This cannot happen if every list is either empty or complete, as for
+`Vegas.valueList`: then every setup that passes the check is well formed, whatever its types
+(`Vegas.SourceProgram.Setup.wellFormed_of_check`).
 
 It is not enough to check that each guard can be satisfied by itself. An earlier choice may leave no
 value for a later one, as in `Vegas.Examples.TwoGuests.three_doors_not_wellFormed`.
@@ -100,6 +105,18 @@ def ListsBindings (values : (τ : L.Ty) → List (L.Val τ)) : {Γ : SourceCtx P
   | _, _, .commit (payload := payload) _ _ _ _ next =>
       (∀ value, value ∈ values payload) ∧ ListsBindings values next
   | _, _, .reveal _ _ _ _ _ _ next => ListsBindings values next
+
+/-- If the program commits only to finite types, then it is enough to list the values of the finite
+types, as `Vegas.valueList` does. -/
+theorem FiniteBindingTypes.listsBindings {values : (τ : L.Ty) → List (L.Val τ)}
+    (complete : ∀ τ, Finite (L.Val τ) → ∀ value, value ∈ values τ) : {Γ : SourceCtx Player L} →
+    {O : Finset VarId} → {program : SourceProgram Player L Γ O} → program.FiniteBindingTypes →
+    ListsBindings values program
+  | _, _, .ret _, _ => trivial
+  | _, _, .sample _ _ _ next, finite => listsBindings complete (program := next) finite
+  | _, _, .commit (payload := payload) _ _ _ _ next, finite =>
+      ⟨complete payload finite.1, listsBindings complete (program := next) finite.2⟩
+  | _, _, .reveal _ _ _ _ _ _ next, finite => listsBindings complete (program := next) finite
 
 /-- Goes through the plays of the abstract game from a state, and looks for a value that passes at
 each commitment. A reveal copies the committed value, since no reveal fails in the abstract game. -/

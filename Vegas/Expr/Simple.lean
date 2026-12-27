@@ -43,6 +43,10 @@ abbrev Val : BaseTy → Type
   | .option b => Option (Val b)
   | .result b => PublicationResult (Val b)
 
+/-- There are finitely many machine words, so a program can commit to one. -/
+instance {width : Nat} : Finite (BitVec width) :=
+  Finite.of_injective BitVec.toFin fun _ _ => BitVec.eq_of_toFin_eq
+
 def instDecidableEqVal : (b : BaseTy) → DecidableEq (Val b)
   | .int => inferInstance
   | .bool => inferInstance
