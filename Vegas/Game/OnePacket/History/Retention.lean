@@ -142,7 +142,7 @@ theorem offered_packet_allowed (who : Player)
     (sends : response.transmission = some material) :
     bounds.AllowsPacket material.call.packet := by
   obtain ⟨original, rawMember, normalized⟩ :=
-    (((reactiveNormalization timeouts) leaks).menu_mem
+    ((reactiveNormalization timeouts leaks).menu_mem
       (bounds.rawMenu timeouts leaks) who past view response).mp member
   rcases original with ⟨_ | originalMaterial⟩
   · subst normalized
@@ -212,7 +212,7 @@ theorem canonicalFreshSlot_le_bindingEvents
     (bounds.onePacketMenu timeouts leaks).toRawTrace (initialDistribution setup) horizon scheduler
       trace
   have clean := (bounds.onePacketMenu_countClean timeouts leaks scheduler).history
-    (initialDistribution setup) horizon (fun state _ => (countClean_initial timeouts) leaks state)
+    (initialDistribution setup) horizon (fun state _ => countClean_initial timeouts leaks state)
       trace
   have facts := legalFacts _ leaks _ horizon scheduler control rawTrace
   rw [canonicalFreshSlot_eq_publicFreshSlot (preparedFresh_history (timeouts := timeouts) horizon
@@ -275,7 +275,7 @@ theorem onePacket_disclosure_offered (covers : bounds.CoversOutputValues)
       scheduler).Trace (some control))
     (who : Player) (event : setup.informationGraph.EventId)
     (turn : control.execution.application.publicView.ownTurn? who = some event)
-    (unsent : (eventRecorded timeouts) leaks (control.execution.logs who) event = false)
+    (unsent : eventRecorded timeouts leaks (control.execution.logs who) event = false)
     {owner : Player} {payload : L.Ty} {binding : EventGraph.FieldRef setup.informationGraph.layout
       (.binding owner payload)}
     {checks : List (EventGraph.GuardCheck setup.informationGraph.layout payload)}
@@ -285,11 +285,11 @@ theorem onePacket_disclosure_offered (covers : bounds.CoversOutputValues)
     (node : nodeView setup.informationGraph event = .resolve owner payload binding checks outputEq
       codeEq)
     (material : (application setup timeouts leaks).Submission)
-    (sends : ((canonicalServiceDecision timeouts) leaks who (control.execution.logs who)
+    (sends : (canonicalServiceDecision timeouts leaks who (control.execution.logs who)
       (control.execution.observe (application setup timeouts leaks) who) event
       (cast (congrArg EventGraph.EventField.Action outputEq.symm) true)).transmission =
         some material) :
-    (canonicalServiceDecision timeouts) leaks who (control.execution.logs who)
+    canonicalServiceDecision timeouts leaks who (control.execution.logs who)
         (control.execution.observe (application setup timeouts leaks) who) event
         (cast (congrArg EventGraph.EventField.Action outputEq.symm) true) ∈
       bounds.onePacketActions timeouts leaks who (control.execution.logs who)
@@ -300,7 +300,7 @@ theorem onePacket_disclosure_offered (covers : bounds.CoversOutputValues)
       (some control) :=
     (bounds.onePacketMenu timeouts leaks).toRawTrace (initialDistribution setup) horizon scheduler
       trace
-  have activeView := (canonicalServiceDecision_active timeouts) leaks who
+  have activeView := canonicalServiceDecision_active timeouts leaks who
     (control.execution.logs who) (control.execution.observe (application setup timeouts leaks) who)
     event (cast (congrArg EventGraph.EventField.Action outputEq.symm) true) material sends
   have values := covers event
@@ -313,7 +313,7 @@ theorem onePacket_disclosure_offered (covers : bounds.CoversOutputValues)
       (fun field candidate accepted =>
         onePacket_accepted_allowed (timeouts := timeouts) bounds trace field candidate accepted)
       packet sent
-  have inMenu : (canonicalServiceDecision timeouts) leaks who (control.execution.logs who)
+  have inMenu : canonicalServiceDecision timeouts leaks who (control.execution.logs who)
       (control.execution.observe (application setup timeouts leaks) who) event
       (cast (congrArg EventGraph.EventField.Action outputEq.symm) true) ∈
         (bounds.menu timeouts leaks).actions who (control.execution.logs who)
@@ -326,14 +326,14 @@ theorem onePacket_disclosure_offered (covers : bounds.CoversOutputValues)
         simp only [EventGraphRuntime.canonicalReactiveDecision, ite_eq_right activeView, node,
           sent, Option.map_none]
         exact (ReactiveApplication.ResponseMenu.fromSubmissions_mem
-          (app := (reactiveApplication timeouts) leaks)
+          (app := reactiveApplication timeouts leaks)
           (fun _ past view => bounds.submissions
             (ReactiveApplication.ResponseMenu.knownPackets past view)) who _ _ _).mpr trivial
     | some packet =>
         simp only [EventGraphRuntime.canonicalReactiveDecision, ite_eq_right activeView, node,
           sent, Option.map_some]
         apply (ReactiveApplication.ResponseMenu.fromSubmissions_mem
-          (app := (reactiveApplication timeouts) leaks)
+          (app := reactiveApplication timeouts leaks)
           (fun _ past view => bounds.submissions
             (ReactiveApplication.ResponseMenu.knownPackets past view)) who _ _ _).mpr
         have rawAllowed := bounds.disclosureSubmission_allowed _ [] (allowed packet sent)

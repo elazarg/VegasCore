@@ -4,7 +4,7 @@ module
 
 public import Vegas.Examples.LateOpeningLedger.Opportunity
 public import Vegas.Examples.LateOpeningLedger.Decision
-public import Vegas.Pending.ReactiveStateInvariant
+public import Vegas.Ledger.Execution.StateInvariant
 public import Interaction.ReactiveAllocation
 public import Interaction.ReactiveReceipts
 public import Interaction.ReactiveProvenance

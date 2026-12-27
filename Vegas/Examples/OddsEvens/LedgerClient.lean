@@ -4,7 +4,7 @@ module
 
 public import Interaction.ReactiveLedgerPolicy
 public import Vegas.Examples.OddsEvens.Service
-public import Vegas.Pending.ReactiveCanonicalDecision
+public import Vegas.Ledger.Response.CanonicalDecision
 public import GameTheory.Math.Probability.FiniteUniform
 
 @[expose] public section

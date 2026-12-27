@@ -22,17 +22,17 @@ VEGAS_LAYERS = {
     "Vegas.Expr": ("Vegas.Foundation", "Vegas.Expr"),
     "Vegas.Source": ("Vegas.Foundation", "Vegas.Source"),
     "Vegas.EventGraph": ("Vegas.Foundation", "Vegas.EventGraph"),
-    "Vegas.Pending": ("Vegas.Foundation", "Vegas.EventGraph", "Vegas.Pending"),
+    "Vegas.Ledger": ("Vegas.Foundation", "Vegas.EventGraph", "Vegas.Ledger"),
     "Vegas.Compile": ("Vegas.Foundation", "Vegas.Source", "Vegas.EventGraph",
                       "Vegas.Compile"),
-    "Vegas.Game": ("Vegas.Foundation", "Vegas.Source", "Vegas.EventGraph", "Vegas.Pending",
+    "Vegas.Game": ("Vegas.Foundation", "Vegas.Source", "Vegas.EventGraph", "Vegas.Ledger",
                    "Vegas.Compile", "Vegas.Game"),
     "Vegas.Examples": ("Vegas.Foundation", "Vegas.Expr", "Vegas.Source", "Vegas.EventGraph",
-                       "Vegas.Pending", "Vegas.Compile", "Vegas.Game", "Vegas.Examples"),
+                       "Vegas.Ledger", "Vegas.Compile", "Vegas.Game", "Vegas.Examples"),
 }
 
 # Libraries outside Vegas that a layer may not import. The chain model enters at
-# Pending and equilibrium analysis at Game, so expressions, the source language,
+# Ledger and equilibrium analysis at Game, so expressions, the source language,
 # the event graph and the compiler stay independent of both.
 CHAIN_MODEL = ("Interaction",)
 ANALYSIS = ("GameTheory.Analysis", "GameTheoryExtensions.Analysis")

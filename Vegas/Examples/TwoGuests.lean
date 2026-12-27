@@ -5,5 +5,3 @@ module
 public import Vegas.Examples.TwoGuests.Graph
 public import Vegas.Examples.TwoGuests.Preservation
 public import Vegas.Examples.TwoGuests.Violation
-
-@[expose] public section

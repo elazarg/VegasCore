@@ -4,31 +4,31 @@ module
 
 public import Vegas.Compile.PublicationPolicy
 public import Vegas.Source.Safety
-public import Vegas.Game.IntendedNash
-public import Vegas.Game.IntendedEquilibriumExistence
-public import Vegas.Game.IntendedLedgerNash
-public import Vegas.Game.PrefixClientNash
-public import Vegas.Game.SourcePrefixCorrespondence
-public import Vegas.Game.IntendedSourceProfile
-public import Vegas.Game.SourceProtocolNash
+public import Vegas.Game.Program.IntendedNash
+public import Vegas.Game.Program.EquilibriumExistence
+public import Vegas.Game.Nash.Intended
+public import Vegas.Game.Concurrent.Nash
+public import Vegas.Game.Graph.PrefixCorrespondence
+public import Vegas.Game.Program.IntendedProfile
+public import Vegas.Game.Program.ProtocolNash
 public import Vegas.Compile.EventGraphScheduling
 public import Vegas.EventGraph.ExecutionOrder
-public import Vegas.Game.EventCompilation
+public import Vegas.Game.Graph.Compilation
 public import Interaction.DelayedEvidence
-public import Vegas.Pending.CountReportObservation
-public import Vegas.Pending.CountReportSelection
-public import Vegas.Pending.GraphRefinement
-public import Vegas.Game.SourceServiceFirstTurnCompletion
-public import Vegas.Game.AsyncDeviationDistribution
-public import Vegas.Game.UnrestrictedClientNash
-public import Vegas.Game.FirstTurnOnPath
-public import Vegas.Game.AsyncServiceRawNash
-public import Vegas.Game.AsyncClientObservables
-public import Vegas.Game.ProgramPaymentAsyncNash
-public import Vegas.Game.InitialDrawExit
-public import Vegas.Game.ClientCompiler
-public import Vegas.Game.ClientAssessmentFidelity
-public import Vegas.Game.PaymentPreservation
+public import Vegas.Ledger.Audit.ReportObservation
+public import Vegas.Ledger.Audit.ReportSelection
+public import Vegas.Ledger.Execution.Refinement
+public import Vegas.Game.Ledger.FirstTurnCompletion
+public import Vegas.Game.Nash.DeviationDistribution
+public import Vegas.Game.Nash.Unrestricted
+public import Vegas.Game.Nash.OnPath
+public import Vegas.Game.Nash.Raw
+public import Vegas.Game.Nash.Observables
+public import Vegas.Game.Nash.Payments
+public import Vegas.Game.Nash.InitialDrawExit
+public import Vegas.Game.Client.Compiler
+public import Vegas.Game.Client.AssessmentFidelity
+public import Vegas.Game.Client.Payments
 public import Vegas.Examples.WithholdingForfeit
 public import Vegas.Examples.Coordination.Service
 public import Vegas.Examples.Coordination.CompilerBudget
@@ -47,9 +47,9 @@ public import Vegas.Examples.LateLeak
 public import Vegas.Examples.LateOpeningLedger.Receipt
 public import Vegas.Examples.LateOpeningLedger.Separation
 public import Vegas.Examples.ArrivalIncentives
-public import Vegas.Game.TwoPlayerSecurity
-public import Vegas.Game.AdmittedDeviationReadout
-public import Vegas.Game.PrefixClientDeferral
+public import Vegas.Game.Nash.TwoPlayerSecurity
+public import Vegas.Game.Nash.AdmittedReadout
+public import Vegas.Game.Concurrent.Deferral
 public import Vegas.Examples.Coordination.CoverageBudget
 public import Vegas.Examples.CoalitionPrediction.Ledger
 public import Vegas.Examples.OffPathAudit.AdaptiveClients
@@ -739,8 +739,8 @@ variable (timeouts : EventTimeouts graph)
 
 theorem Vegas.Paper.reactive_protocol_graph_refinement
     (inputs : PMF graph.Inputs) (horizon : ℕ)
-    (scheduler : ((reactiveApplication timeouts) leaks).Scheduler) :
-    let ledger := (reactiveApplication timeouts) leaks
+    (scheduler : (reactiveApplication timeouts leaks).Scheduler) :
+    let ledger := reactiveApplication timeouts leaks
     let initial := inputs.map EventGraphRuntime.State.initial
     let protocol := ledger.protocol initial horizon scheduler
     let configAt := fun control : ledger.Control => control.execution.application.config
@@ -768,7 +768,7 @@ theorem Vegas.Paper.firstCountReports_audit
     (∀ seen who,
       (firstCountReports (graph := graph) seen).filter (fun item => item.2.sender == who) =
         (seen.find? (fun item => item.2.sender == who && !countPermits item.1 item.2)).toList) ∧
-    ∀ traffic : List ((reactiveApplication timeouts) leaks).TrafficRecord,
+    ∀ traffic : List (reactiveApplication timeouts leaks).TrafficRecord,
       countAudit timeouts leaks service.sample traffic = countAudit timeouts leaks
         (EvidenceReportService.thinned capture delivery).sample traffic :=
   ⟨thinnedFirstCountReports_coverage capture delivery, filter_firstCountReports_sender,
@@ -798,9 +798,9 @@ theorem Vegas.Paper.observed_count_reports
 /-- A complete sender stream suffices on every legal prefix. -/
 theorem Vegas.Paper.sender_archive_report
     (initial : PMF (EventGraphRuntime.State graph)) (horizon : ℕ)
-    (scheduler : ((reactiveApplication timeouts) leaks).Scheduler)
-    (control : ((reactiveApplication timeouts) leaks).Control)
-    (trace : (((reactiveApplication timeouts) leaks).protocol initial horizon scheduler).Trace
+    (scheduler : (reactiveApplication timeouts leaks).Scheduler)
+    (control : (reactiveApplication timeouts leaks).Control)
+    (trace : ((reactiveApplication timeouts leaks).protocol initial horizon scheduler).Trace
       (some control))
     (sender : Player) (seen : List (Message Player (WitnessedPacket graph)))
     (authentic : seen ⊆ control.execution.network.inputs)
@@ -1496,7 +1496,7 @@ theorem Vegas.Paper.intended_raw_sequentialEquilibrium_initialExit
     (intended : setup.intendedModel.BehavioralAssessment)
     (equilibrium : setup.IntendedSequentialEquilibrium parameter utility intended) :
     let base := initialExitBase (timeouts := timeouts) (leaks := leaks) parameter utility exit
-    let audit := (countAudit timeouts) leaks spec.game.evidenceService.sample
+    let audit := countAudit timeouts leaks spec.game.evidenceService.sample
     ∃ compiled : ClientCompilation spec intended,
       compiled.assessment.IsSequentialEquilibrium
         ((raw).decisionInformationAntichain Initial horizon scheduler)
@@ -1608,8 +1608,8 @@ theorem Vegas.Paper.funded_onePacket_lift
       ((permittedMenu).decisionInformationAntichain Initial horizon scheduler)
       ((permittedMenu).bounded Initial horizon scheduler).wellFoundedHistories
       (fun who final => exitBase final.state who)) :
-    let audit := (countAudit timeouts) leaks service.sample
-    let normalize := ((reactiveNormalization timeouts) leaks).state
+    let audit := countAudit timeouts leaks service.sample
+    let normalize := (reactiveNormalization timeouts leaks).state
     ∃ target : (model).BehavioralAssessment,
       bounds.ExtendsOnePacketAssessment timeouts leaks Initial horizon scheduler native target ∧
       target.IsSequentialEquilibrium ((raw).decisionInformationAntichain Initial horizon scheduler)
@@ -1660,7 +1660,7 @@ theorem Vegas.Paper.withholding_sequentialEquilibrium_preserved
         (fun who final => spec.game.payoff who final.state) ∧
       (∀ final ∈ ((raw).run Initial horizon scheduler target.strategy).support, ∀ who,
         TerminalAudit.charge (app).stateTraffic
-          ((countAudit timeouts) leaks spec.game.evidenceService.sample) final.state who = 0) ∧
+          (countAudit timeouts leaks spec.game.evidenceService.sample) final.state who = 0) ∧
       ((raw).run Initial horizon scheduler target.strategy).bind
           (fun final => spec.game.observation final.state) =
         ((setup.offeredModel true).runBehavioral assessment.strategy sourceFuel).map
@@ -1739,7 +1739,7 @@ theorem Vegas.Paper.firstTurn_history_laws (turns : Nat) :
     (∀ fuel, oneModel.runBehavioral first fuel =
       oneModel.runBehavioral compiled.refinement.native.strategy fuel) ∧
     ((raw).run Initial horizon scheduler compiled.assessment.strategy).map
-        (((reactiveNormalization timeouts) leaks).history (raw)
+        ((reactiveNormalization timeouts leaks).history (raw)
           (bounds.rawMenu_recall timeouts leaks) Initial horizon scheduler) =
       (one.run Initial horizon scheduler first).map
         (bounds.onePacketRestriction timeouts leaks Initial horizon scheduler).history :=
@@ -1773,7 +1773,7 @@ theorem Vegas.Paper.clients_continuation
     (nativeStart : ((bounds.onePacketMenu timeouts leaks).protocol Initial horizon
       scheduler).History)
     (rawStart : ((raw).protocol Initial horizon scheduler).History)
-    (same : ((reactiveNormalization timeouts) leaks).history (raw)
+    (same : (reactiveNormalization timeouts leaks).history (raw)
       (bounds.rawMenu_recall timeouts leaks) Initial horizon scheduler rawStart =
       (bounds.onePacketRestriction timeouts leaks Initial horizon scheduler).history nativeStart)
     (anchor : (app).Execution)
@@ -1794,7 +1794,7 @@ theorem Vegas.Paper.clients_continuation
         control.execution.application.config.defaulted = ∅ ∧
         (∀ who, failedReveals setup.program who (publicOutcome setup.program terminal) = 0) ∧
         ∀ who, TerminalAudit.charge (app).stateTraffic
-          ((countAudit timeouts) leaks spec.game.evidenceService.sample) outcome who = 0 :=
+          (countAudit timeouts leaks spec.game.evidenceService.sample) outcome who = 0 :=
   compiled.clients_continuation_at_sourceBoundary rank nativeStart rawStart same anchor state
     boundary point decoded valid
 

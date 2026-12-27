@@ -36,5 +36,3 @@ public import Vegas.Compile.RevealFailureReadout
 public import Vegas.Compile.BindingReveal
 
 public import Vegas.Compile.BindingFailure
-
-@[expose] public section

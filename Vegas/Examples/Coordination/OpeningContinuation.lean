@@ -3,7 +3,7 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import Vegas.Examples.Coordination.FinalDecision
-public import Vegas.Pending.PeriodicExpiryRecall
+public import Vegas.Ledger.Periodic.ExpiryRecall
 
 @[expose] public section
 

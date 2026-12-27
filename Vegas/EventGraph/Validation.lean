@@ -60,6 +60,19 @@ theorem GuardCheck.eval?_publicStore {payload : L.Ty}
     exact graph.publicStore_of_public store field
       ((check.reads ref read).field?_isPublic field found)
 
+omit [DecidableEq Player] in
+/-- Anyone can evaluate the deferred guards of an opening from the claimed value and the public
+store. The check needs neither the hidden binding nor the strategy of the sender. -/
+theorem GuardCheck.allAccepted?_publicStore {payload : L.Ty}
+    (checks : List (GuardCheck graph.layout payload)) (store : Store graph.layout)
+    (proposal : PublicationResult (L.Val payload)) :
+    GuardCheck.allAccepted? checks (graph.publicStore store) proposal =
+      GuardCheck.allAccepted? checks store proposal := by
+  induction checks with
+  | nil => rfl
+  | cons check rest ih =>
+      simp only [GuardCheck.allAccepted?, check.eval?_publicStore store proposal, ih]
+
 theorem GuardCheck.eval?_playerStore {payload : L.Ty}
     (check : GuardCheck graph.layout payload) (who : Player)
     (store : Store graph.layout) (proposal : PublicationResult (L.Val payload)) :
@@ -100,5 +113,25 @@ theorem EventCode.resolveOutput?_playerStore {owner : Player} {payload : L.Ty}
   congr 1
   funext bound
   rw [GuardCheck.allAccepted?_playerStore]
+
+omit [DecidableEq Player] in
+theorem PublicRead.field_isPublic {payload : L.Ty}
+    (read : PublicRead graph.layout payload) : graph.fieldPublic read.field := by
+  cases read with
+  | publicData ref | publication ref =>
+      change (graph.layout ref.field).IsPublic
+      rw [ref.layout_eq]
+      trivial
+
+omit [DecidableEq Player] in
+/-- Conservative dependency footprints do not expose otherwise unused hidden
+fields to a public distribution. -/
+theorem PublicDist.eval?_publicStore {payload : L.Ty}
+    (law : PublicDist graph.layout payload) (store : Store graph.layout) :
+    law.eval? (graph.publicStore store) = law.eval? store := by
+  apply law.eval?_congr_reads
+  intro name input ref _
+  exact PublicRead.get?_congr (law.reads ref) _ _
+    (graph.publicStore_of_public store _ (law.reads ref).field_isPublic)
 
 end Vegas.EventGraph

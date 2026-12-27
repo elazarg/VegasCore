@@ -3,7 +3,7 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import Vegas.Game.OnePacket.Delivery.Waiting
-public import Vegas.Game.ProgramOutlineWeights
+public import Vegas.Game.RecordForm.ProgramOutlineWeights
 
 @[expose] public section
 

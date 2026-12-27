@@ -71,9 +71,9 @@ bindings and independent reveals, uniformly over dependency choices satisfying
 `RevealRelaxedOrdered`. Source-prefix clients always submit bindings and open
 active reveals; the same Nash error, full source-configuration/payoff law and
 absence of defaults and failed reveals are preserved. The
-[native honest-execution law](../Vegas/Game/PrefixClientOutcomeDistribution.lean) covers
+[native honest-execution law](../Vegas/Game/Concurrent/OutcomeDistribution.lean) covers
 both relaxations for every intended extension, without a source disclosure or
-equilibrium premise. The [native Nash theorem](../Vegas/Game/PrefixClientCorrespondence.lean)
+equilibrium premise. The [native Nash theorem](../Vegas/Game/Concurrent/Correspondence.lean)
 preserves the same ε against arbitrary raw native policies for every dependency
 choice satisfying `RevealRelaxedOrdered`, including the combined binding/reveal
 relaxation. Its first-turn clients use effective openings of prescribed

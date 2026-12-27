@@ -2,111 +2,28 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import Vegas.Game.AsyncClientObservables
-public import Vegas.Game.RevealService
-public import Vegas.Game.AsyncDeviationDistribution
-public import Vegas.Game.AsyncDeviationReadout
-public import Vegas.Game.AdmittedDeviationReadout
-public import Vegas.Game.AsyncServiceDeviationBound
-public import Vegas.Game.AsyncServiceNash
-public import Vegas.Game.TwoPlayerSecurity
-public import Vegas.Game.UnrestrictedClientNash
-public import Vegas.Game.UnauditedIntendedNash
-public import Vegas.Game.UnilateralSettlement
-public import Vegas.Game.FiniteClientCompilation
-public import Vegas.Game.FirstTurnOnPath
-public import Vegas.Game.AsyncServiceRawNash
-public import Vegas.Game.AsyncServiceSpec
-public import Vegas.Game.ClientImplementation
-public import Vegas.Game.InitialDrawExit
-public import Vegas.Game.CompiledProfileRealizability
-public import Vegas.Game.CompilerCorrectness
-public import Vegas.Game.DecodedCells
-public import Vegas.Game.DecodedChoice
-public import Vegas.Game.EventCompilation
-public import Vegas.Game.EventScheduling
-public import Vegas.Game.IntendedAsyncNash
-public import Vegas.Game.IntendedHistory
-public import Vegas.Game.IntendedAuthenticOpening
-public import Vegas.Game.IntendedLedgerNash
-public import Vegas.Game.IntendedNash
-public import Vegas.Game.GraphPayoff
-public import Vegas.Game.GraphCharge
-public import Vegas.Game.GraphForfeit
-public import Vegas.Game.UnprofitableFailures
-public import Vegas.Game.SourcePrefixNash
-public import Vegas.Game.SourcePrefixCorrespondence
-public import Vegas.Game.IntendedSourceProfile
-public import Vegas.Game.IntendedPreservation
-public import Vegas.Game.WithholdingPreservation
-public import Vegas.Game.IntendedEquilibriumExistence
-public import Vegas.Game.StrictCountDeterrence
-public import Vegas.Game.ClientAssessmentFidelity
-public import Vegas.Game.ClientContinuation
-public import Vegas.Game.ProgramPaymentAsyncNash
-public import Vegas.Game.ProgramPaymentNash
-public import Vegas.Game.ProgramPayoffs
-public import Vegas.Game.MonetaryExit
-public import Vegas.Game.ClientSpecification
-public import Vegas.Game.ClientCompiler
-public import Vegas.Game.RationalClient
-public import Vegas.Game.SpreadCoverageBudget
-public import Vegas.Game.CompilerDeposit
-public import Vegas.Game.CompilerDeviationFunding
-public import Vegas.Game.ClientFunding
-public import Vegas.Game.ClientObservables
-public import Vegas.Game.FixedExitNash
-public import Vegas.Game.FirstTurnReferenceResponse
-public import Vegas.Game.PaymentPreservation
-public import Vegas.Game.NativePaymentReadout
-public import Vegas.Game.RevealServicePayoffs
-public import Vegas.Game.ServiceHonestDistribution
-public import Vegas.Game.ServiceObservation
-public import Vegas.Game.ServiceTimingCoupling
-public import Vegas.Game.SourceContinuation
-public import Vegas.Game.SourceInformation
-public import Vegas.Game.SourceProtocolNash
-public import Vegas.Game.SourceServiceAudit
-public import Vegas.Game.SourceServiceCanonicalSlots
-public import Vegas.Game.SourceServiceChoiceSupport
-public import Vegas.Game.SourceServiceClientPolicy
-public import Vegas.Game.SourceServiceCompletion
-public import Vegas.Game.SourceServiceDecodedDebt
-public import Vegas.Game.SourceServiceFactorization
-public import Vegas.Game.SourceServiceFailureReadout
-public import Vegas.Game.SourceServiceContinuation
-public import Vegas.Game.SourceDebtContinuation
-public import Vegas.Game.SourceStaticData
-public import Vegas.Game.SourceServiceFirstTurnCompletion
-public import Vegas.Game.SourceClientPrefixDistribution
-public import Vegas.Game.SourceServiceOwnerSettled
-public import Vegas.Game.SourceServiceSiteBridge
-public import Vegas.Game.SourceServiceSpec
-public import Vegas.Game.SourceServiceTurnPolicy
-public import Vegas.Game.SourceServiceTurnSettlement
-public import Vegas.Game.SourceServiceTurnSubmissions
-public import Vegas.Game.SourceStateKernel
-public import Vegas.Game.VisibleCells
-public import Vegas.Game.SourceFieldCells
-public import Vegas.Game.TerminalObservation
+public import Vegas.Game.Program
+public import Vegas.Game.RecordForm
+public import Vegas.Game.Graph
+public import Vegas.Game.Ledger
+public import Vegas.Game.Replay
 public import Vegas.Game.OnePacket
-public import Vegas.Game.SequentialCompilation
-public import Vegas.Game.RevealServiceRankedReadout
-public import Vegas.Game.SourceReplayDebt
-public import Vegas.Game.BindingSourceObservation
-public import Vegas.Game.PrefixClientOutcomeDistribution
-public import Vegas.Game.IntendedPrefixContinuation
-public import Vegas.Game.NativeChargedContinuation
-public import Vegas.Game.NashImplementation
-public import Vegas.Game.ProgramExits
-public import Vegas.Game.ProgramOutline
-public import Vegas.Game.ExitPayoff
-public import Vegas.Game.ProgramOutlineWeights
-public import Vegas.Game.PublicCells
-public import Vegas.Game.PrefixClientDeviation
-public import Vegas.Game.PrefixClientDeferral
-public import Vegas.Game.PrefixClientCorrespondence
-public import Vegas.Game.PrefixClientNash
-public import Vegas.Game.NativeBindingRecord
+public import Vegas.Game.Client
+public import Vegas.Game.Nash
+public import Vegas.Game.Concurrent
 
-@[expose] public section
+/-! # Games
+
+The games of a program, of its event graph and of the ledger, and which equilibria each step
+keeps. A folder imports only folders above it in this list.
+
+* `Vegas.Game.Program`: the game of a program.
+* `Vegas.Game.RecordForm`: games in record form.
+* `Vegas.Game.Graph`: the game of an event graph.
+* `Vegas.Game.Ledger`: a compiled program on the ledger.
+* `Vegas.Game.Replay`: the program point behind a history of the ledger.
+* `Vegas.Game.OnePacket`: the one-packet game.
+* `Vegas.Game.Client`: clients as compiled strategies.
+* `Vegas.Game.Nash`: Nash equilibria on the ledger.
+* `Vegas.Game.Concurrent`: Nash equilibria with concurrent events.
+-/

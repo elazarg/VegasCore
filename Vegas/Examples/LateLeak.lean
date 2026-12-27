@@ -26,5 +26,3 @@ public import Vegas.Examples.LateLeak.SettleLatePreservation
 public import Vegas.Examples.LateLeak.SettleLateRecall
 public import Vegas.Examples.LateLeak.SettleLateTurns
 public import Vegas.Examples.LateLeak.SettleLateValues
-
-@[expose] public section

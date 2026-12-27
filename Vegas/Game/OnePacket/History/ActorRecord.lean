@@ -2,11 +2,11 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import Vegas.Game.RevealService
-public import Vegas.Pending.ExclusionEvidence
-public import Vegas.Pending.ExclusionInvariant
-public import Vegas.Pending.ReactiveCompletion
-public import Vegas.Pending.ReactiveGraphSteps
+public import Vegas.Game.Ledger.Basic
+public import Vegas.Ledger.Execution.DisqualificationEvidence
+public import Vegas.Ledger.Contract.AutomaticInvariant
+public import Vegas.Ledger.Execution.CompletionRecords
+public import Vegas.Ledger.Execution.GraphSteps
 
 @[expose] public section
 
@@ -81,7 +81,7 @@ def ActorRecord (execution : (application setup timeouts leaks).Execution) : Pro
 theorem actorRecord_serviceInvariant (scheduler : (application setup timeouts leaks).Scheduler) :
     (application setup timeouts leaks).ServiceInvariant scheduler ActorRecord where
   respond execution who action valid := by
-    have configEq := ((reactive_respond_application timeouts) leaks execution who action).1
+    have configEq := (reactive_respond_application timeouts leaks execution who action).1
     have ledgerEq := (application setup timeouts leaks).respond_ledger execution who action
     unfold ActorRecord at valid ⊢
     rw [configEq, ledgerEq]

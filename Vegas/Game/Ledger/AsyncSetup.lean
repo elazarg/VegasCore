@@ -1,0 +1,192 @@
+module
+
+/- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
+
+public import Interaction.ReactiveResponseEvaluation
+public import Vegas.Game.Program.Continuation
+public import Vegas.Game.Ledger.TurnPolicy
+public import Vegas.Ledger.Menu.BoundedValues
+public import Vegas.Ledger.Menu.Compiled
+public import Vegas.Source.DisclosureBehavioral
+public import Vegas.Ledger.Builder.Async
+
+@[expose] public section
+
+/-! # Full-source services under an asynchronous scheduler
+
+`Vegas.AsyncServiceSpec` is the full-source native service with an arbitrary
+public scheduler in place of the roster calendar: the program setup, its
+source information graph and a configured deadline duration per event, passive
+observation rule and message bounds with the compiler's side conditions on them,
+a horizon, and a scheduler satisfying the asynchronous
+contract with per-event reaction bounds `delay` and inclusion bounds `bound`
+that leave room before every configured deadline. It has no rosters and no
+activation opportunities: the contract's opportunity clause replaces them.
+
+Concrete scheduler realizations and their all-history contract proofs belong
+to their instance modules. The generic specification does not supply a
+realization of its opportunity, inclusion or completion fields.
+-/
+
+noncomputable section
+
+namespace Vegas
+
+open SourceProgram
+
+open GameTheory GameTheory.Protocol Interaction EventGraphRuntime
+
+/-- The full-source native service under an asynchronous scheduler: the
+program setup, the configured deadlines of its source information graph,
+passive observation rule and message bounds, with the compiler's side
+conditions on them, and a scheduler satisfying the asynchronous contract up to
+a fixed horizon, with bounds that fit every configured deadline. -/
+structure AsyncServiceSpec (Player : Type) [DecidableEq Player] (L : IExpr)
+    [IExpr.ResultTypes L] where
+  setup : Setup (Player := Player) (L := L)
+  /-- The configured deadline duration of each event, counted by the runtime
+  from the clock at which the event became ready. -/
+  duration : setup.informationGraph.EventId → Nat
+  leaks : MessageNetwork.ObservationRule Player (WitnessedPacket setup.informationGraph)
+  bounds : MessageBounds setup.informationGraph
+  /-- Every binding value the source can choose has a native message form. -/
+  values : bounds.CoversBindingValues
+  /-- Every supported initial binding table fits the candidate catalogue. -/
+  initialValues : ∀ state ∈ (initialDistribution setup).support,
+    bounds.CandidateValues state
+  /-- The candidate catalogue has a slot for every event. -/
+  capacity : setup.informationGraph.order.eventCount ≤ bounds.candidateCount
+  /-- The number of scheduler rounds. -/
+  horizon : Nat
+  /-- The public scheduler: activations, inclusions, clock, sampling and expiry. -/
+  scheduler : (application setup ⟨duration⟩ leaks).Scheduler
+  /-- Per-event reaction bound: slots before the owner's first activation. -/
+  delay : setup.informationGraph.EventId → Nat
+  /-- Per-event inclusion bound for an owner's sole packet. -/
+  bound : setup.informationGraph.EventId → Nat
+  contract : AsyncContract ⟨duration⟩ leaks
+    (initialDistribution setup)
+    horizon scheduler delay bound
+  /-- Every owned event's reaction and inclusion fit before its configured
+  deadline. -/
+  timely : AsyncTimely ⟨duration⟩ delay bound
+  /-- The prior over initial states is finitely supported. -/
+  initialFinite : setup.FiniteInitialSupport
+  /-- The leak rule branches finitely. -/
+  leaksFinite : leaks.FiniteSupport
+  /-- The scheduler branches finitely. -/
+  schedulerFinite : ∀ past view, (scheduler past view).support.Finite
+
+attribute [instance] AsyncServiceSpec.initialFinite AsyncServiceSpec.leaksFinite
+
+variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
+
+namespace AsyncServiceSpec
+
+variable (service : AsyncServiceSpec Player L)
+
+/-- All of the service's nature branches finitely: the prior, the leak rule and
+the scheduler. -/
+instance finiteNature :
+    (application service.setup ⟨service.duration⟩ service.leaks).FiniteNature
+      (initialDistribution service.setup) service.scheduler where
+  initial_finite := serviceInitialDistribution_support_finite service.setup
+    service.setup.informationDependencies
+  scheduler_finite := service.schedulerFinite
+
+/-- The bounded raw response menu: every native response within the service's
+message bounds. -/
+abbrev rawMenu [Fintype Player] :
+    (application service.setup ⟨service.duration⟩ service.leaks).ResponseMenu :=
+  service.bounds.rawMenu ⟨service.duration⟩ service.leaks
+
+/-- The complete behavioral game in a supplied response menu. -/
+abbrev gameForm [Finite Player]
+    (menu : (application service.setup ⟨service.duration⟩ service.leaks).ResponseMenu) :=
+  menu.gameForm (initialDistribution service.setup) service.horizon service.scheduler
+
+/-- Complete native history law under the service's scheduler and round horizon. -/
+def run [Finite Player]
+    (menu : (application service.setup ⟨service.duration⟩ service.leaks).ResponseMenu)
+    (profile : Profile (service.gameForm menu).sig) :=
+  menu.run (initialDistribution service.setup) service.horizon service.scheduler profile
+
+variable (admission : CommitmentInterface service.setup.program)
+
+/-- The source information model of the service's program, at its supplied commitment
+admission interface. -/
+abbrev sourceModel := service.setup.informationModel admission
+
+/-- **The turn-counted clients** of a source profile in a response menu: each
+player follows the turn-counted policy of its disclosure-normalized source
+policy, completed by silence after its own off-policy responses
+(`Vegas.serviceClientPolicy`). -/
+def clientProfile
+    (menu : (application service.setup ⟨service.duration⟩ service.leaks).ResponseMenu)
+    {turns : Nat} (timing : TurnTiming service.setup.informationGraph turns)
+    (source : Profile (service.sourceModel admission).behavioralSignature) :
+    Profile (menu.information (initialDistribution service.setup) service.horizon
+      service.scheduler).behavioralSignature := fun who =>
+  menu.restrictPolicy (initialDistribution service.setup) service.horizon
+    service.scheduler who
+    (serviceClientPolicy service.setup service.setup.informationDependencies service.duration
+      service.leaks service.bound turns timing
+      (normalizeDisclosureProfile service.setup.program
+        (service.setup.decodeBehavioralProfile admission
+          source)) who)
+
+/-- A physical service client depends only on its owner’s source strategy. -/
+theorem clientPolicy_congr {turns : Nat} (timing : TurnTiming service.setup.informationGraph turns)
+    (profile other : BehavioralProfile service.setup.program) (who : Player)
+    (same : profile who = other who) :
+    serviceClientPolicy service.setup service.setup.informationDependencies service.duration
+      service.leaks service.bound turns timing profile who =
+      serviceClientPolicy service.setup service.setup.informationDependencies service.duration
+        service.leaks service.bound turns timing other
+        who := by
+  unfold serviceClientPolicy EventGraphRuntime.clientPolicy EventGraphRuntime.turnPolicy
+    EventGraphRuntime.turnFamily EventGraphRuntime.referenceOpportunity
+    EventGraphRuntime.referencePolicy
+      compileEventProfile
+  rw [same]
+
+/-- Each player's client depends only on its own source policy. -/
+theorem clientProfile_congr
+    (menu : (application service.setup ⟨service.duration⟩ service.leaks).ResponseMenu)
+    {turns : Nat} (timing : TurnTiming service.setup.informationGraph turns)
+    (source other : Profile (service.sourceModel admission).behavioralSignature) (who : Player)
+    (same : source who = other who) :
+    service.clientProfile admission menu timing source who = service.clientProfile admission menu
+      timing other who := by
+  have decoded : normalizeDisclosureProfile service.setup.program
+      (service.setup.decodeBehavioralProfile admission
+        source) who =
+    normalizeDisclosureProfile service.setup.program
+      (service.setup.decodeBehavioralProfile admission
+        other) who := by
+    simp only [normalizeDisclosureProfile, normalizeDisclosureProfileFrom,
+      Setup.decodeBehavioralProfile, same]
+  exact congrArg (menu.restrictPolicy (initialDistribution service.setup) service.horizon
+    service.scheduler who) (clientPolicy_congr service timing _ _ who decoded)
+
+/-- The clients of a unilateral source deviation are a unilateral deviation of
+the clients. -/
+theorem clientProfile_update
+    (menu : (application service.setup ⟨service.duration⟩ service.leaks).ResponseMenu)
+    {turns : Nat} (timing : TurnTiming service.setup.informationGraph turns)
+    (source : Profile (service.sourceModel admission).behavioralSignature) (who : Player)
+    (alternative : (service.sourceModel admission).BehavioralPolicy who) :
+    Profile.update (service.clientProfile admission menu timing source) who
+        (service.clientProfile admission menu timing (Profile.update source who alternative) who) =
+      service.clientProfile admission menu timing (Profile.update source who alternative) := by
+  funext other
+  by_cases same : other = who
+  · subst other
+    simp only [Profile.update, Function.update_self]
+  · simp only [Profile.update, Function.update_of_ne same]
+    exact service.clientProfile_congr admission menu timing _ _ other (by
+      simp only [Function.update_of_ne same])
+
+end AsyncServiceSpec
+
+end Vegas

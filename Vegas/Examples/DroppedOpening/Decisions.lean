@@ -3,7 +3,7 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import Vegas.Examples.DroppedOpening.Program
-public import Vegas.Game.IntendedPreservation
+public import Vegas.Game.Program.IntendedPreservation
 public import GameTheory.Analysis.Protocol.BeliefTransport
 public import GameTheoryExtensions.Analysis.Protocol.ReachBounds
 public import GameTheoryExtensions.Protocol.SingleStep

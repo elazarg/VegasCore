@@ -3,8 +3,8 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import Vegas.Examples.OddsEvens.Setup
-public import Vegas.Game.IntendedEquilibriumExistence
-public import Vegas.Game.IntendedSourceProfile
+public import Vegas.Game.Program.EquilibriumExistence
+public import Vegas.Game.Program.IntendedProfile
 
 @[expose] public section
 

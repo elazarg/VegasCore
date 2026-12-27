@@ -4,7 +4,7 @@ module
 
 public import Interaction.ReactiveDecisionPredecessor
 public import Vegas.Game.OnePacket.Choice.HonestResponse
-public import Vegas.Pending.ReactiveFirstOpportunity
+public import Vegas.Ledger.Response.OwnerOpportunity
 
 @[expose] public section
 
@@ -72,9 +72,9 @@ theorem firstActivation_inclusionFits
   have previousTrace := (nativeMenu).toRawTrace (initialDistribution setup) horizon service
     countedTrace
   have inputTrace := previousTrace
-  change (((reactiveApplication timeouts) leaks).protocol
+  change ((reactiveApplication timeouts leaks).protocol
     (initialDistribution setup) horizon service).Trace _ at inputTrace
-  have valid := (reactive_history_invariant timeouts) leaks
+  have valid := reactive_history_invariant timeouts leaks
     (setup.initialDistribution.map setup.eventInputs) horizon service inputTrace
   change ∃ draw ∈ (setup.initialDistribution.map setup.eventInputs).support,
     State.Invariant (graph := setup.informationGraph) draw previous.application at valid
@@ -156,7 +156,7 @@ theorem pendingEvent_spec {who : Player} {past : List (application setup timeout
     view.application.publicView.ownTurn? who = some event ∧
       view.application.publicView.EventReady event ∧ setup.informationGraph.actor? event = some who
         ∧
-      (eventRecorded timeouts) leaks past event = false := by
+      eventRecorded timeouts leaks past event = false := by
   simp only [pendingEvent, Option.filter_eq_some_iff, Bool.not_eq_eq_eq_not, Bool.not_true]
     at pending
   have spec := view.application.publicView.ownTurn?_spec who event pending.1
@@ -166,7 +166,7 @@ theorem pendingEvent_of_spec {who : Player} {past : List (application setup time
   leaks).PlayerEntry}
     {view : (application setup timeouts leaks).PlayerView} {event : setup.informationGraph.EventId}
     (turn : view.application.publicView.ownTurn? who = some event)
-    (unsent : (eventRecorded timeouts) leaks past event = false) :
+    (unsent : eventRecorded timeouts leaks past event = false) :
     pendingEvent setup timeouts leaks who (some (past, view)) = some event := by
   simp only [pendingEvent, Option.filter_eq_some_iff, turn, unsent, Bool.not_false, and_self]
 

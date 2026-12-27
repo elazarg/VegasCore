@@ -15,7 +15,5 @@ public import Vegas.Foundation.PartialEnvironment
 public import Vegas.Foundation.Probability
 public import Vegas.Foundation.Result
 public import Vegas.Game
-public import Vegas.Pending
+public import Vegas.Ledger
 public import Vegas.Source
-
-@[expose] public section

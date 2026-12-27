@@ -3,7 +3,7 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import Vegas.Examples.OddsEvens.Setup
-public import Vegas.Pending.TimedDelivery
+public import Vegas.Ledger.Audit.TimedDelivery
 
 @[expose] public section
 

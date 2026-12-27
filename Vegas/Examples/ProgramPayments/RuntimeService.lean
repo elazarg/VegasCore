@@ -3,8 +3,8 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import Vegas.Examples.ProgramPayments.Model
-public import Vegas.Game.SourceServiceSpec
-public import Vegas.Pending.ReactiveMonitoring
+public import Vegas.Game.Ledger.RosterSetup
+public import Vegas.Ledger.Builder.Reserved
 
 @[expose] public section
 

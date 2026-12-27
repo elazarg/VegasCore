@@ -3,9 +3,9 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import Vegas.Examples.OffPathAudit.Game
-public import Vegas.Game.ClientFunding
-public import Vegas.Pending.ServiceRosterAsync
-public import Vegas.Pending.ThinnedCountCollection
+public import Vegas.Game.Client.Funding
+public import Vegas.Ledger.Roster.Async
+public import Vegas.Ledger.Audit.ThinnedCollection
 public import Vegas.Expr.Simple
 
 @[expose] public section

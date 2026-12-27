@@ -4,10 +4,10 @@ module
 
 public import Vegas.Examples.Coordination.Service
 public import Vegas.Foundation.BinarySampling
-public import Vegas.Game.ClientObservables
-public import Vegas.Game.RationalClient
+public import Vegas.Game.Client.Observables
+public import Vegas.Game.Client.Rational
 public import Interaction.ReactiveRationalExecution
-public import Vegas.Pending.EventCommandFrame
+public import Vegas.Ledger.Contract.CommandFrame
 public import Mathlib.NumberTheory.Real.Irrational
 
 @[expose] public section

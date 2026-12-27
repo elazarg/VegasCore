@@ -3,7 +3,7 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import Vegas.Examples.LateOpeningLedger.SourceContinuation
-public import Vegas.Game.FixedExitNash
+public import Vegas.Game.Nash.FixedExit
 public import GameTheory.Math.Probability.ExpectationCommutation
 
 @[expose] public section

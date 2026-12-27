@@ -4,10 +4,10 @@ module
 
 public import Interaction.ReactiveLatestInclusion
 public import Vegas.Examples.WaitingGame.Program
-public import Vegas.Game.GraphCharge
-public import Vegas.Pending.ReactiveAsyncContract
-public import Vegas.Pending.ReactiveCountAudit
-public import Vegas.Pending.ReactiveFiniteResponses
+public import Vegas.Game.Graph.Charge
+public import Vegas.Ledger.Builder.Async
+public import Vegas.Ledger.Audit.Count
+public import Vegas.Ledger.Menu.FiniteResponses
 public import GameTheory.Analysis.Protocol.SequentialExistence
 public import GameTheoryExtensions.Analysis.Protocol.TerminalAudit
 public import Interaction.ReactiveFiniteAssessment

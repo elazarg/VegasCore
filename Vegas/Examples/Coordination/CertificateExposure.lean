@@ -3,8 +3,8 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import Vegas.Examples.Coordination.BindingReceipt
-public import Vegas.Pending.PeriodicLedgerRecall
-public import Vegas.Pending.RecordedResponseOrigin
+public import Vegas.Ledger.Periodic.LedgerRecall
+public import Vegas.Ledger.Response.ResponseOrigin
 public import Interaction.ReactiveCommittedRecall
 public import Interaction.ReactiveAnchoredTrace
 public import Interaction.ReactiveOwnPlay

@@ -3,7 +3,7 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import Vegas.Examples.LateOpeningLedger.Model
-public import Vegas.Pending.ReactiveOpeningWindow
+public import Vegas.Ledger.Response.OpeningWindow
 public import Interaction.ReactiveMessageReadout
 
 @[expose] public section

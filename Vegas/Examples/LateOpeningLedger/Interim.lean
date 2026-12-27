@@ -3,8 +3,8 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import Vegas.Examples.LateOpeningLedger.Receiver
-public import Vegas.Game.StrictCountDeterrence
-public import Vegas.Pending.ThinnedCountCollection
+public import Vegas.Game.OnePacket.Raw.CountDeterrence
+public import Vegas.Ledger.Audit.ThinnedCollection
 
 @[expose] public section
 

@@ -47,10 +47,10 @@ def slotResponse (who : Player) (past : List (application setup timeouts leaks).
           match cast (congrArg EventGraph.EventField.Action outputEq) action with
           | none => ⟨none⟩
           | some value =>
-              ((reactiveNormalization timeouts) leaks).action who past view
-                ((reactiveBinding timeouts) leaks who event payload value slot)
+              (reactiveNormalization timeouts leaks).action who past view
+                (reactiveBinding timeouts leaks who event payload value slot)
       | .resolve .. | .sample .. =>
-          (canonicalServiceDecision timeouts) leaks who past view event action
+          canonicalServiceDecision timeouts leaks who past view event action
 
 end Response
 
@@ -85,8 +85,8 @@ theorem slotResponse_of_bind (who : Player) (past : List (application setup time
     slotResponse setup timeouts leaks who past view event slot choice =
       match cast (congrArg EventGraph.EventField.Action outputEq) action with
       | none => ⟨none⟩
-      | some result => ((reactiveNormalization timeouts) leaks).action who past view
-          ((reactiveBinding timeouts) leaks who event payload result slot) := by
+      | some result => (reactiveNormalization timeouts leaks).action who past view
+          (reactiveBinding timeouts leaks who event payload result slot) := by
   unfold slotResponse
   rw [encoded]
   simp only [node]
@@ -108,7 +108,7 @@ theorem slotResponse_transmission (who : Player)
     (present : (cast (congrArg EventGraph.EventField.Action outputEq) action).isSome = true) :
     ∃ material, (slotResponse setup timeouts leaks who past view event slot choice).transmission =
         some material ∧
-      (localEnvelope timeouts) leaks who past view material =
+      localEnvelope timeouts leaks who past view material =
         slotEnvelope setup timeouts leaks who past view event slot := by
   rw [slotResponse_of_bind setup timeouts leaks who past view event node slot choice action encoded]
   cases result : cast (congrArg EventGraph.EventField.Action outputEq) action with
@@ -215,13 +215,13 @@ theorem honestResponse_eq_slotResponse (assessment : setup.intendedModel.Behavio
       simp only [cast_cast, cast_eq]
       cases result with
       | none =>
-          exact (canonicalServiceDecision_binding_none timeouts) leaks who past view event
+          exact canonicalServiceDecision_binding_none timeouts leaks who past view event
             who payload outputEq codeEq node
       | some value =>
           dsimp only
-          rw [(reactiveBinding_normal_of_fresh timeouts) leaks who past view event payload _
+          rw [reactiveBinding_normal_of_fresh timeouts leaks who past view event payload _
             serial fresh]
-          exact (canonicalServiceDecision_binding timeouts) leaks who past view event payload
+          exact canonicalServiceDecision_binding timeouts leaks who past view event payload
             outputEq codeEq node active serial selected value
 
 variable (initial : PMF (application setup timeouts leaks).State) (horizon : Nat)
@@ -242,7 +242,7 @@ theorem offered_commitment_capacity (who : Player)
     (packet : material.call.packet = .commitment event (owner, .prepared slot)) :
     slot < bounds.candidateCount := by
   obtain ⟨original, rawMember, normalized⟩ :=
-    (((reactiveNormalization timeouts) leaks).menu_mem
+    ((reactiveNormalization timeouts leaks).menu_mem
       (bounds.rawMenu timeouts leaks) who past view response).mp member
   rcases original with ⟨_ | originalMaterial⟩
   · subst normalized

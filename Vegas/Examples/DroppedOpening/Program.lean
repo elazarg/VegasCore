@@ -4,7 +4,7 @@ module
 
 public import Vegas.Examples.LateOpeningLedger.Source
 public import Vegas.Source.IndependentInputs
-public import Vegas.Game.ExitPayoff
+public import Vegas.Game.Program.ExitPayoff
 public import GameTheoryExtensions.Analysis.Protocol.SequentialSupportInvariant
 public import GameTheoryExtensions.Analysis.Protocol.CrossSiteBeliefs
 public import GameTheory.Analysis.Protocol.BeliefTransport

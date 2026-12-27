@@ -44,13 +44,13 @@ obstructions directly negate `Implements`.
 
 | Target | Equilibrium and fidelity | Checked result |
 | --- | --- | --- |
-| [Native forfeit game](../Vegas/Game/NashImplementation.lean) | ε-Nash against arbitrary raw policies, prescribed first-turn clients, clean completion | [`native_compileIntendedExtension_implements`](../Vegas/Game/PrefixClientCorrespondence.lean) preserves the joint configuration and forfeited-payoff law. |
-| [Concurrent ledger](../Vegas/Game/PrefixClientCorrespondence.lean) | ε-Nash in both directions against arbitrary raw policies, for any bounded payoffs under which failed reveals are unprofitable | `Vegas.native_compileIntendedExtension_isεNash_iff`, and up to 2δW for deferring clients in `Vegas.native_compileIntendedExtension_isεNash_approximate`. |
-| Same native game with deferral | Prescribed clients, payoff width W and deferral error δ | [`native_compileIntendedExtension_approximates`](../Vegas/Game/PrefixClientDeferral.lean) gives observation error δ and Nash tolerance ε + 2δW. |
-| [Program-order ledger](../Vegas/Game/IntendedLedgerNash.lean) | ε-Nash in both directions, for any payoffs under which defaults are unprofitable | `Vegas.AsyncServiceSpec.intended_firstTurnClientProfile_isεNash_iff`, against every physical policy with or without an audit, and up to 2δW for deferring clients. |
-| [Audited ledger](../Vegas/Game/ClientImplementation.lean) | Bounded raw-menu SE, native assessment refinement, native SE, settled continuation correctness and clean supported play | `ClientSpec.preserves` implements every intended SE with `AssessmentFaithful`. |
+| [Native forfeit game](../Vegas/Game/Concurrent/Nash.lean) | ε-Nash against arbitrary raw policies, prescribed first-turn clients, clean completion | [`native_compileIntendedExtension_implements`](../Vegas/Game/Concurrent/Correspondence.lean) preserves the joint configuration and forfeited-payoff law. |
+| [Concurrent ledger](../Vegas/Game/Concurrent/Correspondence.lean) | ε-Nash in both directions against arbitrary raw policies, for any bounded payoffs under which failed reveals are unprofitable | `Vegas.native_compileIntendedExtension_isεNash_iff`, and up to 2δW for deferring clients in `Vegas.native_compileIntendedExtension_isεNash_approximate`. |
+| Same native game with deferral | Prescribed clients, payoff width W and deferral error δ | [`native_compileIntendedExtension_approximates`](../Vegas/Game/Concurrent/Deferral.lean) gives observation error δ and Nash tolerance ε + 2δW. |
+| [Program-order ledger](../Vegas/Game/Nash/Intended.lean) | ε-Nash in both directions, for any payoffs under which defaults are unprofitable | `Vegas.AsyncServiceSpec.intended_firstTurnClientProfile_isεNash_iff`, against every physical policy with or without an audit, and up to 2δW for deferring clients. |
+| [Audited ledger](../Vegas/Game/Client/Implementation.lean) | Bounded raw-menu SE, native assessment refinement, native SE, settled continuation correctness and clean supported play | `ClientSpec.preserves` implements every intended SE with `AssessmentFaithful`. |
 
-A [ClientGame](../Vegas/Game/ClientSpecification.lean) fixes evidence and
+A [ClientGame](../Vegas/Game/Client/Specification.lean) fixes evidence and
 deposits for the given runtime. Its observation samples settlement jointly
 with the source configuration. Its incentive calculation uses expected
 audited utility. One can therefore state an obstruction for a particular

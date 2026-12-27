@@ -3,8 +3,8 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import Vegas.Examples.GuessingGame.Program
-public import Vegas.Game.IntendedAuthenticOpening
-public import Vegas.Game.UnprofitableFailures
+public import Vegas.Game.Program.AuthenticOpening
+public import Vegas.Game.Graph.UnprofitableFailures
 
 @[expose] public section
 

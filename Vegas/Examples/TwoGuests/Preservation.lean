@@ -3,11 +3,11 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import Vegas.Examples.TwoGuests.WellFormed
-public import Vegas.Game.FixedExitNash
-public import Vegas.Game.IntendedEquilibriumExistence
-public import Vegas.Game.IntendedSourceProfile
-public import Vegas.Game.PrefixClientCorrespondence
-public import Vegas.Pending.ReadyRosterService
+public import Vegas.Game.Nash.FixedExit
+public import Vegas.Game.Program.EquilibriumExistence
+public import Vegas.Game.Program.IntendedProfile
+public import Vegas.Game.Concurrent.Correspondence
+public import Vegas.Ledger.Roster.Ready
 
 @[expose] public section
 

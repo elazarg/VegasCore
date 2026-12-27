@@ -2,7 +2,7 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import Vegas.Pending.ReactiveRuntime
+public import Vegas.Ledger.Execution.Application
 public import Interaction.ReactiveMessageReadout
 public import Interaction.ReactiveLedgerPolicy
 public import Vegas.Examples.Auction.PrivateValueAuction
@@ -37,7 +37,7 @@ def leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph) :=
   fun _ view => (uniformLaw Bool).map fun seen =>
     if seen then (view.pending.map Message.id).toFinset else ∅
 
-abbrev app := (reactiveApplication timeouts) leaks
+abbrev app := reactiveApplication timeouts leaks
 
 def initialExecution : app.Execution :=
   ReactiveApplication.Execution.initial app

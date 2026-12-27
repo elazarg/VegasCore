@@ -6,7 +6,7 @@ public import Vegas.Game.OnePacket.Choice.CanonicalPermits
 public import Vegas.Game.OnePacket.Choice.PendingEvent
 public import Vegas.Game.OnePacket.History.ActorRecord
 public import Vegas.Game.OnePacket.History.OperationalReads
-public import Vegas.Game.OnePacket.Replay.Points
+public import Vegas.Game.Replay.Points
 
 @[expose] public section
 
@@ -75,9 +75,9 @@ theorem submission_atTurn_or_unsent {horizon remaining : Nat} {who : Player}
     unfold EventGraphRuntime.submittedEvent? at submitted
     rw [transmits] at submitted
     exact submitted
-  obtain ⟨inputRecall, serialRecall, _⟩ := (countRecall_history timeouts) leaks trace
+  obtain ⟨inputRecall, serialRecall, _⟩ := countRecall_history timeouts leaks trace
   have facts := legalFacts _ leaks _ horizon scheduler ⟨remaining, some who, execution⟩ trace
-  set envelope := (localEnvelope timeouts) leaks who (execution.logs who)
+  set envelope := localEnvelope timeouts leaks who (execution.logs who)
     (execution.observe app who) material with envelopeEq
   obtain ⟨tokenValid, correct, first⟩ := (countPermits_eq_true_iff _ _).mp permitted
   obtain ⟨named, namedEvent, tokenEq⟩ := (WitnessedPacket.tokenValid_iff _).mp tokenValid
@@ -193,12 +193,12 @@ theorem ownTurnRecord_history (horizon : Nat)
                     exact realized
                   cases Option.some.inj responded
                   have configEq :=
-                    ((reactive_respond_application timeouts) leaks execution who action).1
+                    (reactive_respond_application timeouts leaks execution who action).1
                   intro observer entry entryMember event submitted
                   change entry ∈ (execution.respond app who action).logs observer at entryMember
                   change _ ∨ _ ∈ (execution.respond app who action).application.config.defaulted
                   rw [configEq]
-                  rw [(respond_recall timeouts) leaks execution who observer action]
+                  rw [respond_recall timeouts leaks execution who observer action]
                     at entryMember
                   split at entryMember
                   · rename_i same
@@ -254,7 +254,7 @@ theorem onePacket_recorded_not_offered {control : (application setup timeouts le
     (trace : ((bounds.onePacketMenu timeouts leaks).protocol (initialDistribution setup) horizon
       scheduler).Trace (some control))
     (who : Player) (event : setup.informationGraph.EventId)
-    (recorded : (eventRecorded timeouts) leaks (control.execution.logs who) event = true)
+    (recorded : eventRecorded timeouts leaks (control.execution.logs who) event = true)
     (response : (application setup timeouts leaks).Action)
     (named : (submittedEvent? timeouts) leaks response = some event) :
     response ∉ bounds.onePacketActions timeouts leaks who (control.execution.logs who)
@@ -295,7 +295,7 @@ theorem onePacket_recorded_not_offered {control : (application setup timeouts le
             response).mp member
           have verdict : CountPermits ((application setup timeouts leaks).outputs
               (control.execution.logs who))
-              ((localEnvelope timeouts) leaks who (control.execution.logs who)
+              (localEnvelope timeouts leaks who (control.execution.logs who)
                 (control.execution.observe (application setup timeouts leaks) who) material) := by
             rcases permitted with silent | ⟨other, otherSends, counted⟩
             · rw [sends] at silent
@@ -303,17 +303,17 @@ theorem onePacket_recorded_not_offered {control : (application setup timeouts le
             · rw [sends] at otherSends
               cases Option.some.inj otherSends
               exact (countPermits_eq_true_iff _ _).mp counted
-          have recalled := (countRecall_history timeouts) leaks rawTrace
-          have callEq : ((localEnvelope timeouts) leaks who (control.execution.logs who)
+          have recalled := countRecall_history timeouts leaks rawTrace
+          have callEq : (localEnvelope timeouts leaks who (control.execution.logs who)
               (control.execution.observe (application setup timeouts leaks) who)
                 material).payload.call =
               material.call.packet := rfl
           have first := verdict.2.2 message
-          rw [(localEnvelope_eq_of_recall timeouts) leaks control.execution recalled.1
+          rw [localEnvelope_eq_of_recall timeouts leaks control.execution recalled.1
             recalled.2.1 who material] at first
           apply first (earlierOwnPacket_of_output rawTrace who _ message output)
           rw [call, submittedEq]
-          rw [(localEnvelope_eq_of_recall timeouts) leaks control.execution recalled.1
+          rw [localEnvelope_eq_of_recall timeouts leaks control.execution recalled.1
             recalled.2.1 who material] at callEq
           rw [callEq, named]
 
@@ -348,9 +348,9 @@ theorem onePacket_response_eq_silence_of_no_pending
   have rawTrace := (bounds.onePacketMenu timeouts leaks).toRawTrace (initialDistribution setup)
     horizon scheduler trace
   have records : ∀ event, execution.application.publicView.ownTurn? owner = some event →
-      (eventRecorded timeouts) leaks (execution.logs owner) event = true := by
+      eventRecorded timeouts leaks (execution.logs owner) event = true := by
     intro event turn
-    cases actual : (eventRecorded timeouts) leaks (execution.logs owner) event with
+    cases actual : eventRecorded timeouts leaks (execution.logs owner) event with
     | true => rfl
     | false =>
         have pending : pendingEvent setup timeouts leaks owner (some (execution.logs owner,

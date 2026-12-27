@@ -2,7 +2,7 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import Vegas.Game.ProgramPayoffs
+public import Vegas.Game.Program.Payments
 public import Vegas.Source.Forfeit
 public import Vegas.Source.Disclosure
 public import Vegas.Expr.Simple

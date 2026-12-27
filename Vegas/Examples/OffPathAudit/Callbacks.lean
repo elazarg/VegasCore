@@ -3,7 +3,7 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import Vegas.Examples.OffPathAudit.Audit
-public import Vegas.Game.RationalClient
+public import Vegas.Game.Client.Rational
 
 @[expose] public section
 

@@ -4,7 +4,7 @@ module
 
 public import Vegas.Examples.GuessingGame.Blind
 public import Vegas.Examples.GuessingGame.Service
-public import Vegas.Game.PrefixClientCorrespondence
+public import Vegas.Game.Concurrent.Correspondence
 
 @[expose] public section
 

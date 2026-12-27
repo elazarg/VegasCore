@@ -3,7 +3,7 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import Vegas.Examples.LateOpeningLedger.Reply
-public import Vegas.Game.SourceServiceCompletion
+public import Vegas.Game.Ledger.Completion
 public import Interaction.ReactiveRoundCongruence
 
 @[expose] public section

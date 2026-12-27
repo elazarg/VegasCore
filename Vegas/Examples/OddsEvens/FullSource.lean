@@ -3,8 +3,8 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import Vegas.Examples.OddsEvens.FairDistribution
-public import Vegas.Game.IntendedPreservation
-public import Vegas.Game.OnePacket.ExclusionPayoff
+public import Vegas.Game.Program.IntendedPreservation
+public import Vegas.Game.Ledger.DisqualificationPayoff
 
 @[expose] public section
 

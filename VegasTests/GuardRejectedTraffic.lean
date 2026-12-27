@@ -2,10 +2,10 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import Vegas.Pending.ReactiveCanonicalDecision
-public import Vegas.Pending.EffectiveOpening
+public import Vegas.Ledger.Response.CanonicalDecision
+public import Vegas.Ledger.Outcome.EffectiveOpening
 public import Vegas.EventGraph.RunKey
-public import Vegas.Pending.EffectiveAction
+public import Vegas.Ledger.Response.SilentAction
 public import Vegas.Expr.Simple
 
 @[expose] public section

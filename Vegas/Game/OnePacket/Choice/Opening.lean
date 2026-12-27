@@ -46,7 +46,7 @@ theorem disclosure_transmits_form {control : (application setup timeouts leaks).
     (node : nodeView setup.informationGraph event = .resolve who payload binding checks outputEq
       codeEq)
     (material : (application setup timeouts leaks).Submission)
-    (sends : ((canonicalServiceDecision timeouts) leaks who (control.execution.logs who)
+    (sends : (canonicalServiceDecision timeouts leaks who (control.execution.logs who)
       (control.execution.observe (application setup timeouts leaks) who) event
       (cast (congrArg EventGraph.EventField.Action outputEq.symm) true)).transmission =
         some material) :
@@ -58,7 +58,7 @@ theorem disclosure_transmits_form {control : (application setup timeouts leaks).
         (control.execution.observe (application setup timeouts leaks) who).application =
           some (.opening event handle ⟨payload, value⟩) := by
   have facts := legalFacts _ leaks _ horizon scheduler control trace
-  have active := (canonicalServiceDecision_active timeouts) leaks who
+  have active := canonicalServiceDecision_active timeouts leaks who
     (control.execution.logs who) (control.execution.observe (application setup timeouts leaks) who)
     event _ material sends
   rcases reactiveResolutionPacket_shape who event payload binding checks outputEq
@@ -151,14 +151,14 @@ theorem disclosure_normal_form {control : (application setup timeouts leaks).Con
     (node : nodeView setup.informationGraph event = .resolve who payload binding checks outputEq
       codeEq)
     (material : (application setup timeouts leaks).Submission)
-    (sends : ((canonicalServiceDecision timeouts) leaks who (control.execution.logs who)
+    (sends : (canonicalServiceDecision timeouts leaks who (control.execution.logs who)
       (control.execution.observe (application setup timeouts leaks) who) event
       (cast (congrArg EventGraph.EventField.Action outputEq.symm) true)).transmission =
         some material) :
     ∃ (handle : Handle setup.informationGraph) (value : L.Val payload),
       control.execution.application.accepted binding.field = some handle ∧ handle.1 = who ∧
       control.execution.application.candidates.lookup handle = .openable ⟨payload, value⟩ ∧
-      (canonicalServiceDecision timeouts) leaks who (control.execution.logs who)
+      canonicalServiceDecision timeouts leaks who (control.execution.logs who)
           (control.execution.observe (application setup timeouts leaks) who) event
           (cast (congrArg EventGraph.EventField.Action outputEq.symm) true) =
         ⟨some ⟨⟨.opening event handle ⟨payload, value⟩, none⟩,
@@ -167,7 +167,7 @@ theorem disclosure_normal_form {control : (application setup timeouts leaks).Con
             (control.execution.observe (application setup timeouts leaks) who))
             (some ⟨handle, ⟨payload, value⟩⟩)⟩⟩ := by
   classical
-  have active := (canonicalServiceDecision_active timeouts) leaks who
+  have active := canonicalServiceDecision_active timeouts leaks who
     (control.execution.logs who) (control.execution.observe (application setup timeouts leaks) who)
     event _ material sends
   obtain ⟨handle, value, accepted, owner, openable, packetEq⟩ :=
@@ -211,7 +211,7 @@ theorem onePacket_opening_eq_disclosure {control : (application setup timeouts l
     (node : nodeView setup.informationGraph event = .resolve who payload binding checks outputEq
       codeEq)
     (disclosed : (application setup timeouts leaks).Submission)
-    (sendsDisclosure : ((canonicalServiceDecision timeouts) leaks who
+    (sendsDisclosure : (canonicalServiceDecision timeouts leaks who
       (control.execution.logs who) (control.execution.observe (application setup timeouts leaks)
         who)
       event (cast (congrArg EventGraph.EventField.Action outputEq.symm) true)).transmission =
@@ -223,7 +223,7 @@ theorem onePacket_opening_eq_disclosure {control : (application setup timeouts l
     (material : (application setup timeouts leaks).Submission)
     (sends : response.transmission = some material)
     (named : material.call.packet.event? setup.informationGraph = some event) :
-    response = (canonicalServiceDecision timeouts) leaks who (control.execution.logs who)
+    response = canonicalServiceDecision timeouts leaks who (control.execution.logs who)
       (control.execution.observe (application setup timeouts leaks) who) event
       (cast (congrArg EventGraph.EventField.Action outputEq.symm) true) := by
   classical
@@ -233,9 +233,9 @@ theorem onePacket_opening_eq_disclosure {control : (application setup timeouts l
     (bounds.onePacketMenu timeouts leaks).toRawTrace (initialDistribution setup) horizon scheduler
       trace
   have facts := legalFacts _ leaks _ horizon scheduler control rawTrace
-  have recalled := (countRecall_history timeouts) leaks rawTrace
+  have recalled := countRecall_history timeouts leaks rawTrace
   have clean := (bounds.onePacketMenu_countClean timeouts leaks scheduler).history
-    (initialDistribution setup) horizon (fun state _ => (countClean_initial timeouts) leaks state)
+    (initialDistribution setup) horizon (fun state _ => countClean_initial timeouts leaks state)
       trace
   have signed := signedCommitments_history timeouts leaks (initialDistribution setup)
     (serviceInitialDistribution_initialized setup) horizon scheduler rawTrace
@@ -244,11 +244,11 @@ theorem onePacket_opening_eq_disclosure {control : (application setup timeouts l
   rw [disclosureEq]
   obtain ⟨effective, permitted⟩ := (bounds.mem_onePacketActions timeouts leaks who _ _
     response).mp member
-  have normal := ((reactiveNormalization timeouts) leaks).menu_normal
+  have normal := (reactiveNormalization timeouts leaks).menu_normal
     (bounds.rawMenu timeouts leaks) who _ _ response effective
   have verdict : CountPermits ((application setup timeouts leaks).outputs (control.execution.logs
     who))
-      ((localEnvelope timeouts) leaks who (control.execution.logs who)
+      (localEnvelope timeouts leaks who (control.execution.logs who)
         (control.execution.observe (application setup timeouts leaks) who) material) := by
     rcases permitted with silent | ⟨other, otherSends, counted⟩
     · rw [sends] at silent
@@ -258,7 +258,7 @@ theorem onePacket_opening_eq_disclosure {control : (application setup timeouts l
       exact (countPermits_eq_true_iff _ _).mp counted
   have correct := verdict.2.1
   unfold CountCallCorrect at correct
-  have callEq : ((localEnvelope timeouts) leaks who (control.execution.logs who)
+  have callEq : (localEnvelope timeouts leaks who (control.execution.logs who)
       (control.execution.observe (application setup timeouts leaks) who) material).payload.call =
       material.call.packet := rfl
   rw [callEq] at correct

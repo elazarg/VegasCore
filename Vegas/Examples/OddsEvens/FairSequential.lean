@@ -4,7 +4,7 @@ module
 
 public import GameTheory.Analysis.Protocol.InformationLocalization
 public import Vegas.Examples.OddsEvens.FairProfile
-public import Vegas.Game.IntendedPreservation
+public import Vegas.Game.Program.IntendedPreservation
 
 @[expose] public section
 

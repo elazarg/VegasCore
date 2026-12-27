@@ -3,7 +3,7 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import Vegas.Examples.Auction.BoundedPaymentAuction
-public import Vegas.Game.IntendedAuthenticOpening
+public import Vegas.Game.Program.AuthenticOpening
 public import Vegas.Source.IndependentInputs
 public import GameTheory.Math.Probability.FiniteUniform
 

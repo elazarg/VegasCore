@@ -17,5 +17,3 @@ public import Vegas.Examples.GuessingGame.Separation
 public import Vegas.Examples.GuessingGame.Service
 public import Vegas.Examples.GuessingGame.Turns
 public import Vegas.Examples.GuessingGame.Values
-
-@[expose] public section

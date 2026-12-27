@@ -10,5 +10,3 @@ public import InteractionTests.ReactiveMenuRestriction
 public import InteractionTests.ReactivePublication
 public import InteractionTests.TerminalAudit
 public import InteractionTests.ReactiveProtocol
-
-@[expose] public section

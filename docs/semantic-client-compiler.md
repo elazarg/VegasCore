@@ -1,13 +1,13 @@
 # Uniform semantic compilation of equilibrium clients
 
-The [semantic compiler](../Vegas/Game/ClientCompiler.lean) accepts a
+The [semantic compiler](../Vegas/Game/Client/Compiler.lean) accepts a
 source setup, a certified runtime specification, and a supplied intended
 equilibrium. It returns an assessment of the **bounded raw response-menu game**
 and physical clients realizing that assessment. The SE certificate quantifies
 over behavioral deviations within that finite menu. Arbitrary physical
 `app.Policy` deviations that leave the menu are outside this result.
 
-The [implementation theorem](../Vegas/Game/ClientImplementation.lean)
+The [implementation theorem](../Vegas/Game/Client/Implementation.lean)
 `ClientSpec.preserves` supplies a faithful witness in `LedgerSpec.game` for every
 intended SE. To ask whether one can also implement it with a particular
 representation of client rows, use `ClientSpec.implements_with_iff`. The
@@ -82,7 +82,7 @@ finite guard on an integer bid does not make its value carrier finite either.
 The runtime operates on the source's compiled sequential graph. Its
 specification is fixed before selecting the source equilibrium.
 `Setup.IntendedSequentialEquilibrium` names the intended-game hypothesis in
-[the source preservation layer](../Vegas/Game/IntendedPreservation.lean).
+[the source preservation layer](../Vegas/Game/Program/IntendedPreservation.lean).
 
 `Vegas.ClientSpec.compile` returns a `ClientCompilation` with:
 
@@ -126,7 +126,7 @@ Every retained native site also has a corresponding raw site.
 
 From any legal clean scheduler boundary decoding to an intended source state,
 the native continuation has the intended full configuration law. The
-[settled continuation contract](../Vegas/Game/ClientContinuation.lean)
+[settled continuation contract](../Vegas/Game/Client/Continuation.lean)
 retains the complete normalized terminal history jointly with the actual
 settled payoff vector, with zero audit charges, from every matching legal
 one-packet/raw history pair. At clean intended source boundaries it retains the
@@ -140,7 +140,7 @@ retains local strategies and complete normalized-history posteriors at
 corresponding sites, and complete continuation histories when the normalized
 raw starting history equals its embedded one-packet history. This full history
 correspondence is stronger than equality of the decoded source view.
-[Physical fidelity](../Vegas/Game/ClientAssessmentFidelity.lean) states this for
+[Physical fidelity](../Vegas/Game/Client/AssessmentFidelity.lean) states this for
 the clients themselves (`Vegas.ClientCompilation.keeps_decisions_and_beliefs`).
 Every decision of the program has a first turn on the raw ledger. At every turn for
 the decision the client's belief is the program's belief, and the client draws
@@ -196,7 +196,7 @@ premise: arbitrary finitely branching pending-observation kernels satisfying the
 remain allowed.
 
 For valuation plus the setup's executable receipts, the
-[monetary capstone](../Vegas/Game/PaymentPreservation.lean) applies to **every
+[monetary capstone](../Vegas/Game/Client/Payments.lean) applies to **every
 supplied `ClientCompilation`**. Its cash law uses the same assessment and the
 same audit, not a separately selected completion. The companion
 `ClientCompilation.clients_programPayments_preserved` identifies actual physical
@@ -230,7 +230,7 @@ no game-specific client policy is an input.
 
 ## Observable laws and coverage
 
-[Observable closure](../Vegas/Game/ClientObservables.lean) exports
+[Observable closure](../Vegas/Game/Client/Observables.lean) exports
 `ClientCompilation.clients_postprocessDistribution` and its ledger counterpart.
 Any common stochastic observation of the certified full-configuration/payoff pair
 has exactly the intended law. Deterministic readers are the pure-kernel case;
@@ -241,7 +241,7 @@ conclusion as set inclusion: every intended SE joint law belongs to the clean
 bounded-runtime SE laws. Additional runtime equilibria and their outcome laws
 are not characterized by this inclusion.
 
-[Funding monotonicity](../Vegas/Game/ClientFunding.lean) is packaged as
+[Funding monotonicity](../Vegas/Game/Client/Funding.lean) is packaged as
 `Vegas.ClientSpec.withDeposit`: every pointwise larger deposit produces
 another certified specification for the same source, runtime and evidence
 service. It normalizes the declared observation-rate lower bound to be
@@ -263,7 +263,7 @@ Let a compiler choose any nonnegative deposits and any native sequential
 assessment for each input and selected source equilibrium. Require only the
 exact distribution of the source's complete typed outcome. An obstruction
 under this requirement also applies when the compiler promises the stronger
-joint outcome and settlement guarantee. [Compiler contract and projection](../Vegas/Game/CompilerDeposit.lean).
+joint outcome and settlement guarantee. [Compiler contract and projection](../Vegas/Game/Client/Deposit.lean).
 
 For an individual input, let a player replace its entire physical policy by
 any admissible alternative. Write $G$ for the deviating gross expected payoff
@@ -276,7 +276,7 @@ allows source utility to depend on the initial draw and uses both audit
 probabilities even when equilibrium traffic is charged. For the compiled
 clients the incumbent probability is zero, so the deviator’s own expected
 audit payment covers its entire gross gain.
-[Native deviation comparison](../Vegas/Game/CompilerDeviationFunding.lean).
+[Native deviation comparison](../Vegas/Game/Client/DeviationFunding.lean).
 
 For a uniform guarantee, let $B(D)$ cap a player's actual deposit whenever its
 input specification certifies a sufficient deposit $D$. Clients, assessments,
@@ -303,7 +303,7 @@ arbitrarily small forces $B(D)\ge D$ at that particular price, without a
 continuity assumption on $B$. The positive gap used to prove opening holds
 for each member of the family.
 [Native lower bound](../Vegas/Examples/Coordination/RareOperaDeposit.lean) ·
-[Scaling of compiler inputs](../Vegas/Game/CompilerDeposit.lean).
+[Scaling of compiler inputs](../Vegas/Game/Client/Deposit.lean).
 
 ## Ledger observation scope
 
@@ -338,7 +338,7 @@ The semantic compiler selects an assessment by classical choice. Its strategies
 can assign arbitrary real probabilities, even to two actions. For a fixed
 randomness interface, any countable language of clients misses some fully
 supported binary law. Lean proves this in
-[the rational client module](../Vegas/Game/RationalClient.lean).
+[the rational client module](../Vegas/Game/Client/Rational.lean).
 
 A supplied bounded-menu strategy can instead give an executable function from
 the current view and own recall to a finite row of exact rational weights and

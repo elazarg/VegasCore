@@ -2,14 +2,14 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import Vegas.Game.DecodedCells
-public import Vegas.Game.ProgramOutline
-public import Vegas.Game.PublicCells
-public import Vegas.Game.SourceFieldCells
-public import Vegas.Game.VisibleCells
+public import Vegas.Game.Replay.Cells
+public import Vegas.Game.RecordForm.ProgramOutline
+public import Vegas.Game.Graph.PublicCells
+public import Vegas.Game.Graph.FieldCells
+public import Vegas.Game.Graph.VisibleCells
 public import Vegas.EventGraph.SequentialNormalization
-public import Vegas.Game.OnePacket.Replay.Exists
-public import Vegas.Game.RevealService
+public import Vegas.Game.OnePacket.Replay
+public import Vegas.Game.Ledger.Basic
 public import Vegas.Source.ProtocolTermination
 
 @[expose] public section

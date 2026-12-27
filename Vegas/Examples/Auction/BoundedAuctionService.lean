@@ -4,13 +4,13 @@ module
 
 public import Vegas.Examples.Auction.BoundedPrivateAuctionConditions
 public import Vegas.Examples.Auction.BoundedPrivateValueAuctionSequential
-public import Vegas.Pending.PeriodicServiceDelivery
-public import Vegas.Pending.CountReportSelection
+public import Vegas.Ledger.Periodic.Delivery
+public import Vegas.Ledger.Audit.ReportSelection
 public import Interaction.MessageNetworkObservation
-public import Vegas.Game.InitialDrawExit
-public import Vegas.Game.ClientFunding
-public import Vegas.Game.ClientCompiler
-public import Vegas.Game.PaymentPreservation
+public import Vegas.Game.Nash.InitialDrawExit
+public import Vegas.Game.Client.Funding
+public import Vegas.Game.Client.Compiler
+public import Vegas.Game.Client.Payments
 
 @[expose] public section
 
@@ -32,7 +32,7 @@ def leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph) :=
 
 def timeouts : EventTimeouts graph := PeriodicService.timeouts graph
 
-abbrev app := (reactiveApplication timeouts) leaks
+abbrev app := reactiveApplication timeouts leaks
 
 def initialDistribution : PMF app.State := Vegas.initialDistribution game
 
@@ -224,7 +224,7 @@ Its actual audited settlement has the truthful joint law in the auction's origin
 theorem truthful_valuationExit_equilibrium :
     let base := initialExitBase (setup := game) (timeouts := timeouts) (leaks := leaks)
       values utility valuationExit
-    let audit := (countAudit timeouts) leaks valuationExitSpecification.game.evidenceService.sample
+    let audit := countAudit timeouts leaks valuationExitSpecification.game.evidenceService.sample
     ∃ compiled : ClientCompilation valuationExitSpecification (truthfulAssessment uniformPrior),
       compiled.assessment.IsSequentialEquilibrium
         (raw.decisionInformationAntichain initialDistribution horizon scheduler)
@@ -320,7 +320,7 @@ private theorem raw_clean
       control.execution.application.config.defaulted = ∅ ∧
       (∀ who, failedReveals program who (publicOutcome program terminal) = 0) ∧
       ∀ who, TerminalAudit.charge app.stateTraffic
-        ((countAudit timeouts) leaks evidenceService.sample) final.state who = 0 := by
+        (countAudit timeouts leaks evidenceService.sample) final.state who = 0 := by
   have observed : sourceReadout game timeouts leaks final.state ∈
       ((game.intendedModel.runBehavioral (truthfulAssessment uniformPrior).strategy
         (instructionCount program + 1)).map
@@ -362,7 +362,7 @@ private theorem physical_clean (state : app.ProtocolState)
       control.execution.application.config.defaulted = ∅ ∧
       (∀ who, failedReveals program who (publicOutcome program terminal) = 0) ∧
       ∀ who, TerminalAudit.charge app.stateTraffic
-        ((countAudit timeouts) leaks evidenceService.sample) state who = 0 := by
+        (countAudit timeouts leaks evidenceService.sample) state who = 0 := by
   have same : (raw.run initialDistribution horizon scheduler compilation.assessment.strategy).map
       (fun final => final.state) =
       app.finish initialDistribution horizon scheduler compilation.clients none :=
@@ -397,7 +397,7 @@ theorem native_equilibrium :
         control.execution.application.config.defaulted = ∅ ∧
         (∀ who, failedReveals program who (publicOutcome program terminal) = 0) ∧
         ∀ who, TerminalAudit.charge app.stateTraffic
-          ((countAudit timeouts) leaks evidenceService.sample) final.state who = 0) ∧
+          (countAudit timeouts leaks evidenceService.sample) final.state who = 0) ∧
     (∀ state ∈ (app.finish initialDistribution horizon scheduler compilation.clients none).support,
       ∃ (control : app.Control) (terminal : Config Player simpleExpr program.terminalCtx),
         state = some control ∧ control.execution.application.config.cut.Terminal ∧
@@ -405,7 +405,7 @@ theorem native_equilibrium :
         control.execution.application.config.defaulted = ∅ ∧
         (∀ who, failedReveals program who (publicOutcome program terminal) = 0) ∧
         ∀ who, TerminalAudit.charge app.stateTraffic
-          ((countAudit timeouts) leaks evidenceService.sample) state who = 0) ∧
+          (countAudit timeouts leaks evidenceService.sample) state who = 0) ∧
     rawJointDistribution = jointDistribution ∧
     ((app.finish initialDistribution horizon scheduler compilation.clients none).bind
       specification.game.observation) = jointDistribution ∧

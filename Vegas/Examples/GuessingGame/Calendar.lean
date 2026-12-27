@@ -8,8 +8,8 @@ public import Interaction.ReactiveResponseAccounting
 public import Interaction.ReactiveSubmissionSerial
 public import Interaction.ReactiveTurnInvariant
 public import Vegas.Examples.GuessingGame.Results
-public import Vegas.Pending.ReactiveCandidateBudget
-public import Vegas.Pending.ReactiveServiceProgress
+public import Vegas.Ledger.Response.CandidateBudget
+public import Vegas.Ledger.Builder.Progress
 
 @[expose] public section
 

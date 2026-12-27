@@ -107,10 +107,10 @@ theorem follow_response (acting : control.actor = some who)
 /-- The packet that a submission emits is the one that the player computes. -/
 theorem emitted_eq (submission : (application setup timeouts leaks).Submission) :
     emitted control.execution who ⟨some submission⟩ =
-      some ((localEnvelope timeouts) leaks who (control.execution.logs who)
+      some (localEnvelope timeouts leaks who (control.execution.logs who)
         (control.execution.observe (application setup timeouts leaks) who) submission).payload := by
-  have recalled := (countRecall_history timeouts) leaks stands.rawTrace
-  rw [(localEnvelope_eq_of_recall timeouts) leaks control.execution recalled.1 recalled.2.1]
+  have recalled := countRecall_history timeouts leaks stands.rawTrace
+  rw [localEnvelope_eq_of_recall timeouts leaks control.execution recalled.1 recalled.2.1]
   rfl
 
 /-- Whoever submits something at a turn has not failed. -/
@@ -167,10 +167,10 @@ theorem Ends.own_of_submits (ends : Ends h control)
       openPacket control.execution.network.inputs control.execution.application.publicView = none ∧
       submission.call.packet.event? setup.informationGraph = some event ∧
       CountPermits ((application setup timeouts leaks).outputs (control.execution.logs who))
-        ((localEnvelope timeouts) leaks who (control.execution.logs who)
+        (localEnvelope timeouts leaks who (control.execution.logs who)
           (control.execution.observe (application setup timeouts leaks) who) submission) := by
   have verdict : CountPermits ((application setup timeouts leaks).outputs
-      (control.execution.logs who)) ((localEnvelope timeouts) leaks who (control.execution.logs who)
+      (control.execution.logs who)) (localEnvelope timeouts leaks who (control.execution.logs who)
         (control.execution.observe (application setup timeouts leaks) who) submission) := by
     rcases ((bounds.mem_onePacketActions timeouts leaks who _ _ action).mp member).2 with
       silent | ⟨other, otherSends, permitted⟩
@@ -191,7 +191,7 @@ theorem Ends.own_of_submits (ends : Ends h control)
     exact named
   refine ⟨event, turn, openPacket_eq_none.mpr fun message input other name ready => ?_, named,
     verdict⟩
-  have recalled := (countRecall_history timeouts) leaks rawTrace
+  have recalled := countRecall_history timeouts leaks rawTrace
   have ready' := (execution.application.publicView_eventReady other).mp ready
   obtain rfl := setup.informationGraph.sequentialize_ready_unique _ ready'
     ((execution.application.publicView_eventReady event).mp
@@ -202,11 +202,11 @@ theorem Ends.own_of_submits (ends : Ends h control)
   have output : message ∈ (application setup timeouts leaks).outputs (execution.logs who) := by
     rw [← recalled.1 who]
     exact List.mem_filter.mpr ⟨input, by simp [sender]⟩
-  have earlier := earlierOwnPacket_of_output rawTrace who ((localEnvelope timeouts) leaks who
+  have earlier := earlierOwnPacket_of_output rawTrace who (localEnvelope timeouts leaks who
     (execution.logs who) (execution.observe (application setup timeouts leaks) who)
     submission).payload message output
   refine verdict.2.2 message ?_ (name.trans named.symm)
-  rw [(localEnvelope_eq_of_recall timeouts) leaks execution recalled.1 recalled.2.1] at earlier ⊢
+  rw [localEnvelope_eq_of_recall timeouts leaks execution recalled.1 recalled.2.1] at earlier ⊢
   exact earlier
 
 /-- **Until a player fails, it submits only at its turn.** -/
@@ -220,7 +220,7 @@ theorem Stands.atTurn_of_submits (stands : Stands O h control x point y)
     ∃ event, AtTurn O h control y point who event ∧
       submission.call.packet.event? setup.informationGraph = some event ∧
       CountPermits ((application setup timeouts leaks).outputs (control.execution.logs who))
-        ((localEnvelope timeouts) leaks who (control.execution.logs who)
+        (localEnvelope timeouts leaks who (control.execution.logs who)
           (control.execution.observe (application setup timeouts leaks) who) submission) := by
   obtain ⟨event, own, unsent, submits⟩ := stands.own_of_submits active acting member sends
   obtain rfl := eq_of_unsent stands.sent unsent
@@ -250,7 +250,7 @@ theorem openPacket_submitted {submission : (application setup timeouts leaks).Su
         (application setup timeouts leaks).packet
           ((application setup timeouts leaks).submit control.execution.application who submission)
           who (control.execution.network.known who) submission⟩ := by
-  rw [((reactive_respond_application timeouts) leaks control.execution who ⟨some submission⟩).2]
+  rw [(reactive_respond_application timeouts leaks control.execution who ⟨some submission⟩).2]
   exact openPacket_append turn.unsent named
     ((control.execution.application.publicView_eventReady event).mpr turn.ready)
 
@@ -271,7 +271,7 @@ theorem submitted {submission : (application setup timeouts leaks).Submission}
             (emitted control.execution who ⟨some submission⟩)), toOpen setup point⟩) := by
   have decoded : nativeDecodedState setup timeouts leaks (some (answered setup timeouts leaks
       control who ⟨some submission⟩)) = some point :=
-    (congrArg (decodedPoint setup) ((reactive_respond_application timeouts) leaks
+    (congrArg (decodedPoint setup) (reactive_respond_application timeouts leaks
       control.execution who ⟨some submission⟩).1).trans turn.decoded
   have record : deliveryRecord setup timeouts leaks (some (answered setup timeouts leaks control
       who ⟨some submission⟩)) = ⟨some ((serviceRecord setup timeouts leaks control).respond who

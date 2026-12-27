@@ -5,8 +5,8 @@ module
 public import GameTheoryExtensions.Math.Probability.Uniform
 public import Vegas.Expr.Simple
 public import Vegas.Source.InitialState
-public import Vegas.Game.IntendedNash
-public import Vegas.Game.RevealService
+public import Vegas.Game.Program.IntendedNash
+public import Vegas.Game.Ledger.Basic
 
 @[expose] public section
 

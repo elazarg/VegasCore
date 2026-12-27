@@ -3,8 +3,8 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import Vegas.Examples.OddsEvens.ClientOutput
-public import Vegas.Pending.ReactiveCanonicalMenu
-public import Vegas.Pending.ReactiveBoundedHandles
+public import Vegas.Ledger.Menu.Canonical
+public import Vegas.Ledger.Menu.BoundedHandles
 public import Vegas.Examples.OddsEvens.ClientRecall
 
 @[expose] public section

@@ -3,8 +3,8 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import Vegas.Examples.OddsEvens.Unaudited
-public import Vegas.Game.FirstTurnOnPath
-public import Vegas.Game.UnauditedIntendedNash
+public import Vegas.Game.Nash.OnPath
+public import Vegas.Game.Nash.Unaudited
 
 @[expose] public section
 

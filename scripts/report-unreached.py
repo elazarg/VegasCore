@@ -172,17 +172,28 @@ def mentioned_names() -> list[str]:
     return sorted(names)
 
 
+def is_entry(name: str, code: str, modules: dict) -> bool:
+    """A file with nothing but imports that opens a folder. The boundary check covers it."""
+    rest = [line for line in code.splitlines() if " import " not in f" {line} "
+            and line.strip() not in ("", "module", "public section", "@[expose] public section")]
+    return not rest and any(other.startswith(name + ".") for other in modules)
+
+
 def outside_imports(root: pathlib.Path) -> set[str]:
-    """Use the same tracked source set and import parser as the proof inventory."""
+    """Modules that no test or paper build imports, except the entry files of folders.
+
+    Uses the same tracked source set and import parser as the proof inventory."""
     paths = subprocess.check_output(
         ["git", "ls-files", "-z", "--", "*.lean"], cwd=root, text=True
     ).split("\0")
-    modules = {}
+    modules, code = {}, {}
     for path in filter(None, paths):
         source = (root / path).read_text(encoding="utf-8-sig")
         name = path.removesuffix(".lean").replace("/", ".")
-        modules[name] = BOUNDARIES.imports(OPTIONS.strip_lean_comments_and_strings(source))
-    return modules.keys() - BOUNDARIES.reachable(modules, IMPORT_ROOTS)
+        code[name] = OPTIONS.strip_lean_comments_and_strings(source)
+        modules[name] = BOUNDARIES.imports(code[name])
+    outside = modules.keys() - BOUNDARIES.reachable(modules, IMPORT_ROOTS)
+    return {name for name in outside if not is_entry(name, code[name], modules)}
 
 
 def review_errors(candidates: set[str], guide: str) -> list[str]:

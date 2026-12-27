@@ -3,7 +3,7 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import Vegas.Examples.OddsEvens.LedgerClient
-public import Vegas.Pending.ReactiveGraphSteps
+public import Vegas.Ledger.Execution.GraphSteps
 public import Interaction.MessageNetworkInvariant
 
 @[expose] public section

@@ -2,7 +2,7 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import Vegas.Game.EventCompilation
+public import Vegas.Game.Graph.Compilation
 public import VegasTests.SourceSetup
 public import VegasTests.SourceSemantics
 public import GameTheoryExtensions.Math.Probability.Uniform

@@ -6,7 +6,7 @@ public import Vegas.Game.OnePacket.Choice.CanonicalPermits
 public import Vegas.Game.OnePacket.History.OwnerView
 public import Vegas.Game.OnePacket.History.SentPackets
 public import Vegas.Game.OnePacket.Protocol
-public import Vegas.Game.DecodedCells
+public import Vegas.Game.Replay.Cells
 
 @[expose] public section
 
@@ -79,9 +79,9 @@ theorem invariant_of_trace
       (some control)) :
     ∃ inputs, control.execution.application.Invariant inputs := by
   have native := trace
-  change (((reactiveApplication timeouts) leaks).protocol (initialDistribution setup)
+  change ((reactiveApplication timeouts leaks).protocol (initialDistribution setup)
     horizon scheduler).Trace (some control) at native
-  obtain ⟨inputs, _supported, valid⟩ := (reactive_history_invariant timeouts) leaks
+  obtain ⟨inputs, _supported, valid⟩ := reactive_history_invariant timeouts leaks
     (setup.initialDistribution.map setup.eventInputs) horizon scheduler native
   exact ⟨inputs, valid⟩
 
@@ -186,7 +186,7 @@ theorem ownOutput_eq_of_event {control : (application setup timeouts leaks).Cont
   have rawTrace := (bounds.onePacketMenu timeouts leaks).toRawTrace (initialDistribution setup)
     horizon scheduler trace
   have clean := (bounds.onePacketMenu_countClean timeouts leaks scheduler).history
-    (initialDistribution setup) horizon (fun state _ => (countClean_initial timeouts) leaks state)
+    (initialDistribution setup) horizon (fun state _ => countClean_initial timeouts leaks state)
     trace
   have signed := signedCommitments_history timeouts leaks (initialDistribution setup)
     (serviceInitialDistribution_initialized setup) horizon scheduler rawTrace
@@ -240,7 +240,7 @@ theorem stored_of_named {control : (application setup timeouts leaks).Control}
   have rawTrace := (bounds.onePacketMenu timeouts leaks).toRawTrace (initialDistribution setup)
     horizon scheduler trace
   have clean := (bounds.onePacketMenu_countClean timeouts leaks scheduler).history
-    (initialDistribution setup) horizon (fun state _ => (countClean_initial timeouts) leaks state)
+    (initialDistribution setup) horizon (fun state _ => countClean_initial timeouts leaks state)
     trace
   have signed := signedCommitments_history timeouts leaks (initialDistribution setup)
     (serviceInitialDistribution_initialized setup) horizon scheduler rawTrace
@@ -299,7 +299,7 @@ theorem stored_of_named {control : (application setup timeouts leaks).Control}
     some (cast (congrArg EventGraph.EventField.Value layoutEq) value) at read
   rw [success] at read
   have valid : control.execution.application.BindingInvariant :=
-    ((reactiveBindingInvariant timeouts) leaks).history (initialDistribution setup) horizon
+    (reactiveBindingInvariant timeouts leaks).history (initialDistribution setup) horizon
       scheduler (fun state member => by
         obtain ⟨initial, _, rfl⟩ := PMF.support_map .. ▸ member
         exact State.initial_bindingInvariant _) rawTrace

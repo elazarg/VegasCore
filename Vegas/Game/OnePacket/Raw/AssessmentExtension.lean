@@ -27,7 +27,7 @@ variable {Player : Type} [DecidableEq Player] [Fintype Player]
   (bounds : MessageBounds graph) (timeouts : EventTimeouts graph)
   (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
   (initial : PMF (State graph)) (horizon : Nat)
-  (scheduler : ((reactiveApplication timeouts) leaks).Scheduler)
+  (scheduler : (reactiveApplication timeouts leaks).Scheduler)
 
 /-- **The raw client sends what the one-packet strategy says**, at every information set of the
 one-packet game, reached or not. What the client recalls of its own submissions is normalized. -/
@@ -41,16 +41,16 @@ theorem ExtendsOnePacketAssessment.decodeProfile_eq
     (who : Player)
     (site : ((bounds.onePacketMenu timeouts leaks).information initial horizon
       scheduler).InformationSite who)
-    {past : List ((reactiveApplication timeouts) leaks).PlayerEntry}
-    {view : ((reactiveApplication timeouts) leaks).PlayerView}
-    (same : site.1 = some (((reactiveNormalization timeouts) leaks).logs who past, view)) :
+    {past : List (reactiveApplication timeouts leaks).PlayerEntry}
+    {view : (reactiveApplication timeouts leaks).PlayerView}
+    (same : site.1 = some ((reactiveNormalization timeouts leaks).logs who past, view)) :
     (bounds.rawMenu timeouts leaks).decodeProfile initial horizon scheduler target.strategy who
         past view =
       (source.strategy who site.1).map fun choice => choice.1.getD ⟨none⟩ := by
   obtain ⟨effective, strategy, _, canonical, _⟩ := extension
   have retained := strategy who site
   rw [canonical]
-  refine (((reactiveNormalization timeouts) leaks).decode_canonicalPolicy
+  refine ((reactiveNormalization timeouts leaks).decode_canonicalPolicy
     (bounds.rawMenu timeouts leaks) (bounds.rawMenu_recall timeouts leaks)
     (bounds.rawMenu_closed timeouts leaks) initial horizon scheduler who (effective.strategy who)
     past view).trans ?_
@@ -74,11 +74,11 @@ theorem ExtendsOnePacketAssessment.belief_history_map
       scheduler).InformationSite who)
     (rawSite : ((bounds.rawMenu timeouts leaks).information initial horizon
       scheduler).InformationSite who)
-    (same : ((reactiveNormalization timeouts) leaks).site (bounds.rawMenu timeouts leaks)
+    (same : (reactiveNormalization timeouts leaks).site (bounds.rawMenu timeouts leaks)
       (bounds.rawMenu_recall timeouts leaks) initial horizon scheduler who rawSite =
       (bounds.onePacketRestriction timeouts leaks initial horizon scheduler).site who sourceSite) :
     (target.belief who rawSite).map (fun history =>
-      ((reactiveNormalization timeouts) leaks).history (bounds.rawMenu timeouts leaks)
+      (reactiveNormalization timeouts leaks).history (bounds.rawMenu timeouts leaks)
         (bounds.rawMenu_recall timeouts leaks) initial horizon scheduler history.1) =
     (source.belief who sourceSite).map (fun history =>
       (bounds.onePacketRestriction timeouts leaks initial horizon scheduler).history
@@ -107,29 +107,29 @@ theorem ExtendsOnePacketAssessment.runFrom_history_map
     (sourceHistory : ((bounds.onePacketMenu timeouts leaks).protocol initial horizon
       scheduler).History)
     (rawHistory : ((bounds.rawMenu timeouts leaks).protocol initial horizon scheduler).History)
-    (same : ((reactiveNormalization timeouts) leaks).history (bounds.rawMenu timeouts leaks)
+    (same : (reactiveNormalization timeouts leaks).history (bounds.rawMenu timeouts leaks)
       (bounds.rawMenu_recall timeouts leaks) initial horizon scheduler rawHistory =
       (bounds.onePacketRestriction timeouts leaks initial horizon scheduler).history
         sourceHistory) :
     ((bounds.rawMenu timeouts leaks).runFrom initial horizon scheduler target.strategy
       rawHistory).map
-        (((reactiveNormalization timeouts) leaks).history (bounds.rawMenu timeouts leaks)
+        ((reactiveNormalization timeouts leaks).history (bounds.rawMenu timeouts leaks)
           (bounds.rawMenu_recall timeouts leaks) initial horizon scheduler) =
     ((bounds.onePacketMenu timeouts leaks).runFrom initial horizon scheduler source.strategy
       sourceHistory).map
         (bounds.onePacketRestriction timeouts leaks initial horizon scheduler).history := by
   obtain ⟨effective, strategy, _beliefs, canonical, _normalized⟩ := extension
-  have projects (who : Player) (observed : ((reactiveApplication timeouts) leaks).Info) :
+  have projects (who : Player) (observed : (reactiveApplication timeouts leaks).Info) :
       (target.strategy who observed).map
-          (((reactiveNormalization timeouts) leaks).choice (bounds.rawMenu timeouts leaks)
+          ((reactiveNormalization timeouts leaks).choice (bounds.rawMenu timeouts leaks)
             (bounds.rawMenu_recall timeouts leaks) initial horizon scheduler who observed) =
-        effective.strategy who (((reactiveNormalization timeouts) leaks).info who observed) := by
+        effective.strategy who ((reactiveNormalization timeouts leaks).info who observed) := by
     rw [canonical]
-    exact ((reactiveNormalization timeouts) leaks).canonicalPolicy_project
+    exact (reactiveNormalization timeouts leaks).canonicalPolicy_project
       (bounds.rawMenu timeouts leaks) (bounds.rawMenu_recall timeouts leaks)
       (bounds.rawMenu_closed timeouts leaks) initial horizon scheduler who (effective.strategy who)
       observed
-  have projected := ((reactiveNormalization timeouts) leaks).runBehavioral_projection
+  have projected := (reactiveNormalization timeouts leaks).runBehavioral_projection
     (bounds.rawMenu timeouts leaks) (bounds.rawMenu_recall timeouts leaks) initial horizon scheduler
     target.strategy effective.strategy projects (2 * horizon + 1) rawHistory
   have retained :=

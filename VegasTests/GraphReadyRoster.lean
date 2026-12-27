@@ -3,7 +3,7 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import Vegas.Expr.Simple
-public import Vegas.Pending.ReadyRosterService
+public import Vegas.Ledger.Roster.Ready
 public import Interaction.MessageNetworkObservation
 
 @[expose] public section

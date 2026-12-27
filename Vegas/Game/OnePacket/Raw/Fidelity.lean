@@ -3,7 +3,7 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import Vegas.Game.OnePacket.AssessmentFidelity
-public import Vegas.Game.OnePacket.Raw.RawCoverage
+public import Vegas.Game.OnePacket.Raw.Coverage
 
 @[expose] public section
 
@@ -46,15 +46,15 @@ variable {who : Player}
 
 omit [Fintype Player] in
 private theorem projectView_normal (info : (app).Info) :
-    projectView setup timeouts leaks who (((reactiveNormalization timeouts) leaks).info who info) =
+    projectView setup timeouts leaks who ((reactiveNormalization timeouts leaks).info who info) =
       projectView setup timeouts leaks who info := by
   cases info <;> rfl
 
 omit [Fintype Player] in
 private theorem eventRecorded_normal (past : List (app).PlayerEntry)
     (event : setup.informationGraph.EventId) :
-    (eventRecorded timeouts) leaks (((reactiveNormalization timeouts) leaks).logs who past) event =
-      (eventRecorded timeouts) leaks past event := by
+    eventRecorded timeouts leaks ((reactiveNormalization timeouts leaks).logs who past) event =
+      eventRecorded timeouts leaks past event := by
   induction past using List.reverseRecOn with
   | nil => rfl
   | append_singleton past entry ih =>
@@ -65,7 +65,7 @@ private theorem eventRecorded_normal (past : List (app).PlayerEntry)
 
 omit [Fintype Player] in
 private theorem pendingEvent_normal (info : (app).Info) :
-    pendingEvent setup timeouts leaks who (((reactiveNormalization timeouts) leaks).info who info) =
+    pendingEvent setup timeouts leaks who ((reactiveNormalization timeouts leaks).info who info) =
       pendingEvent setup timeouts leaks who info := by
   obtain _ | ⟨past, view⟩ := info
   · rfl
@@ -75,7 +75,7 @@ private theorem pendingEvent_normal (info : (app).Info) :
 omit [Fintype Player] in
 private theorem activated_normal (past : List (app).PlayerEntry)
     (event : setup.informationGraph.EventId) :
-    (∀ entry ∈ ((reactiveNormalization timeouts) leaks).logs who past,
+    (∀ entry ∈ (reactiveNormalization timeouts leaks).logs who past,
         ¬ ActivatedAt setup timeouts leaks who event entry) ↔
       ∀ entry ∈ past, ¬ ActivatedAt setup timeouts leaks who event entry := by
   induction past using List.reverseRecOn with
@@ -87,7 +87,7 @@ private theorem activated_normal (past : List (app).PlayerEntry)
 
 omit [Fintype Player] in
 private theorem firstActivation_normal (info : (app).Info) :
-    FirstActivation setup timeouts leaks who (((reactiveNormalization timeouts) leaks).info who
+    FirstActivation setup timeouts leaks who ((reactiveNormalization timeouts leaks).info who
         info) ↔ FirstActivation setup timeouts leaks who info := by
   unfold FirstActivation
   rw [pendingEvent_normal]
@@ -106,7 +106,7 @@ omit [Fintype Player] in
 /-- Aliases do not change the history of the program that the contract has played. -/
 theorem programHistory?_normal (state : (app).ProtocolState) :
     programHistory? (omits := omits) setup timeouts leaks
-        (((reactiveNormalization timeouts) leaks).state state) =
+        ((reactiveNormalization timeouts leaks).state state) =
       programHistory? setup timeouts leaks state := by
   cases state <;> rfl
 
@@ -115,7 +115,7 @@ private theorem ProgramTurn.exists_site {who : Player}
     {source : (setup.offeredModel omits).InformationSite who} {info : (app).Info}
     (turn : ProgramTurn O timeouts leaks bounds horizon scheduler source info) :
     ∃ site : (N).InformationSite who,
-      ((reactiveNormalization timeouts) leaks).info who info = site.1 ∧
+      (reactiveNormalization timeouts leaks).info who info = site.1 ∧
         ProgramTurn O timeouts leaks bounds horizon scheduler source site.1 := by
   obtain ⟨h, x, d, acting, same⟩ := turn.own
   obtain ⟨control, _, _, there, _⟩ := atTurn_of_turn acting.1 acting.2
@@ -142,7 +142,7 @@ theorem AssessmentFidelity.raw {assessment : (setup.offeredModel omits).Behavior
     obtain ⟨site, turn, first⟩ := fidelity.coverage source
     obtain ⟨rawSite, same⟩ := bounds.exists_raw_site_of_onePacket_site timeouts leaks Initial
       horizon scheduler who site
-    have shown : ((reactiveNormalization timeouts) leaks).info who rawSite.1 = site.1 :=
+    have shown : (reactiveNormalization timeouts leaks).info who rawSite.1 = site.1 :=
       congrArg Subtype.val same
     refine ⟨rawSite, ⟨?_, ?_⟩, (firstActivation_normal rawSite.1).mp (shown ▸ first)⟩
     · exact turn.projected.trans ((congrArg (projectView setup timeouts leaks who) shown.symm).trans

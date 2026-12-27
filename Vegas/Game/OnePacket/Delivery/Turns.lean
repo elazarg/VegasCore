@@ -4,11 +4,11 @@ module
 
 public import Vegas.Game.OnePacket.Choice.Opening
 public import Vegas.Game.OnePacket.Choice.SlotResponse
-public import Vegas.Game.OnePacket.Choice.SourceTurn
+public import Vegas.Game.OnePacket.Choice.ProgramTurn
 public import Vegas.Game.OnePacket.Delivery.Responses
 public import Vegas.Game.OnePacket.History.OperationalReads
 public import Vegas.Game.OnePacket.History.Retention
-public import Vegas.Pending.ReactiveUnusableBinding
+public import Vegas.Ledger.Response.RecordedBinding
 
 @[expose] public section
 
@@ -117,7 +117,7 @@ theorem unnamed {message : Message Player (WitnessedPacket setup.informationGrap
   exact openPacket_eq_none.mp turn.unsent message (List.mem_filter.mp output).1 event named
     ((control.execution.application.publicView_eventReady event).mpr turn.ready)
 
-theorem unrecorded : (eventRecorded timeouts) leaks (control.execution.logs who) event = false :=
+theorem unrecorded : eventRecorded timeouts leaks (control.execution.logs who) event = false :=
   Bool.eq_false_iff.mpr fun recorded =>
     let ⟨_, output, named⟩ := (history_eventRecorded_iff turn.rawTrace who event).mp recorded
     turn.unnamed output named
@@ -206,7 +206,7 @@ theorem carrying_binding {payload : L.Ty}
   dsimp only
   rw [slotResponse_of_bind setup timeouts leaks who _ _ event node _ choice action encoded, commits]
   simp only [cast_cast, cast_eq]
-  rw [(reactiveBinding_normal_of_fresh timeouts) leaks who _ _ event payload _ _ free]
+  rw [reactiveBinding_normal_of_fresh timeouts leaks who _ _ event payload _ _ free]
   rfl
 
 /-- **An opening choice is sent as an opening** of the value that was bound, with its
@@ -230,7 +230,7 @@ theorem carrying_opening {payload : L.Ty}
       carrying setup timeouts leaks who (control.execution.logs who)
           (control.execution.observe (application setup timeouts leaks) who) number choice =
         ⟨some submission⟩ ∧
-      (canonicalServiceDecision timeouts) leaks who (control.execution.logs who)
+      canonicalServiceDecision timeouts leaks who (control.execution.logs who)
           (control.execution.observe (application setup timeouts leaks) who) event
           (cast (congrArg EventGraph.EventField.Action outputEq.symm) true) =
             ⟨some submission⟩ := by
@@ -257,7 +257,7 @@ theorem carrying_opening {payload : L.Ty}
     rw [show (control.execution.observe (application setup timeouts leaks)
       who).application.publicView.accepted binding.field = some handle from accepted]
     exact ite_eq_left own
-  obtain ⟨submission, sends⟩ : ∃ submission, ((canonicalServiceDecision timeouts) leaks who
+  obtain ⟨submission, sends⟩ : ∃ submission, (canonicalServiceDecision timeouts leaks who
       (control.execution.logs who) (control.execution.observe (application setup timeouts leaks)
         who) event (cast (congrArg EventGraph.EventField.Action outputEq.symm)
           true)).transmission = some submission := by
@@ -410,7 +410,7 @@ theorem carries (covers : bounds.CoversOutputValues) {choice : Option (OwnAction
         rw [← decoded, opens]
       · have certified := permitted.2.1
         unfold CountCallCorrect at certified
-        rw [show ((localEnvelope timeouts) leaks owner (control.execution.logs owner)
+        rw [show (localEnvelope timeouts leaks owner (control.execution.logs owner)
           (control.execution.observe (application setup timeouts leaks) owner)
             submission).payload.call = .opening event handle ⟨payload, value⟩ from packet]
           at certified
@@ -451,7 +451,7 @@ theorem carried (positive : 0 < bounds.candidateCount)
     (turn.active turn.ready turn.owned) turn.acting member rfl
   have correct := permitted.2.1
   unfold CountCallCorrect at correct
-  rw [show ((localEnvelope timeouts) leaks who (control.execution.logs who)
+  rw [show (localEnvelope timeouts leaks who (control.execution.logs who)
     (control.execution.observe (application setup timeouts leaks) who)
       submission).payload.call = submission.call.packet from rfl] at correct
   cases node : nodeView setup.informationGraph event with

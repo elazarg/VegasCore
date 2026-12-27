@@ -5,10 +5,10 @@ module
 public import Vegas.Examples.OddsEvens.Service
 public import Vegas.Examples.OddsEvens.FairDistribution
 public import Vegas.Examples.OddsEvens.Equilibrium
-public import Vegas.Game.WithholdingPreservation
-public import Vegas.Game.SequentialCompilation
-public import Vegas.Game.ClientFunding
-public import Vegas.Pending.ThinnedCountCollection
+public import Vegas.Game.RecordForm.Withholding
+public import Vegas.Game.Client.SequentialEquilibrium
+public import Vegas.Game.Client.Funding
+public import Vegas.Ledger.Audit.ThinnedCollection
 
 @[expose] public section
 

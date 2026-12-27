@@ -4,7 +4,7 @@ module
 
 public import Vegas.Examples.LateOpeningLedger.Receipt
 public import Vegas.Examples.LateOpeningLedger.Paths
-public import Vegas.Pending.ReactiveGraphSteps
+public import Vegas.Ledger.Execution.GraphSteps
 public import Vegas.EventGraph.PrefixRestriction
 public import Interaction.ReactiveRoundTrace
 public import Vegas.Examples.LateOpeningLedger.SafeEquilibrium

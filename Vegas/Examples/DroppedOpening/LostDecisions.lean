@@ -3,7 +3,7 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import Vegas.Examples.DroppedOpening.Ledger
-public import Vegas.Game.IntendedEquilibriumExistence
+public import Vegas.Game.Program.EquilibriumExistence
 
 @[expose] public section
 

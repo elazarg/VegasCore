@@ -3,7 +3,7 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import Vegas.Game.OnePacket.Delivery.Game
-public import Vegas.Pending.ReactiveSafety
+public import Vegas.Ledger.Execution.Safety
 
 @[expose] public section
 
@@ -131,7 +131,7 @@ theorem Ends.sentChoice?_answered (ends : Ends h control) {choice : Option (OwnA
         some message := by
     obtain ⟨_ | submission⟩ := action
     · exact first
-    · rw [((reactive_respond_application timeouts) leaks control.execution who
+    · rw [(reactive_respond_application timeouts leaks control.execution who
         ⟨some submission⟩).2]
       change List.find? _ (_ ++ [_]) = _
       rw [List.find?_append]
@@ -183,7 +183,7 @@ theorem AtTurn.refused {event : setup.informationGraph.EventId}
     (lost : stand O (some (answered setup timeouts leaks control who ⟨some submission⟩)) = none) :
     Refused omits later (answered setup timeouts leaks control who ⟨some submission⟩) point
       who := by
-  have config := ((reactive_respond_application timeouts) leaks control.execution who
+  have config := (reactive_respond_application timeouts leaks control.execution who
     ⟨some submission⟩).1
   rw [turn.submitted named, Option.map_eq_none_iff] at lost
   refine ⟨⟨state⟩, (congrArg (decodedPoint setup) config).trans turn.decoded,
@@ -256,7 +256,7 @@ theorem Refused.persists (refused : Refused omits h control point who)
   obtain ⟨event, ready, acts⟩ := refused.owned
   rcases refused.later_cases moved prior with ⟨other, action, _, _, state⟩ |
     ⟨remaining, execution, command, next, rfl, reached, state⟩
-  · have config := ((reactive_respond_application timeouts) leaks control.execution other action).1
+  · have config := (reactive_respond_application timeouts leaks control.execution other action).1
     exact Or.inl ⟨_, ⟨state⟩, (congrArg (decodedPoint setup) config).trans refused.decoded,
       refused.kept, ⟨event, config ▸ ready, acts⟩, _,
       refused.sentChoice?_answered chosen other action, never⟩

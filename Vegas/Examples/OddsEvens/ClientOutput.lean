@@ -4,7 +4,7 @@ module
 
 public import Vegas.Examples.OddsEvens.ClientInput
 public import Vegas.Examples.OddsEvens.ClientOpening
-public import Vegas.Pending.BoundedCanonicalSlot
+public import Vegas.Ledger.Response.BoundedCanonicalSlot
 
 @[expose] public section
 

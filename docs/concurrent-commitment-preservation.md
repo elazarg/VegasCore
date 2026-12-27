@@ -1,9 +1,9 @@
 # Concurrent commitment preservation
 
 The graph correspondence is checked in
-[SourcePrefixCorrespondence](../Vegas/Game/SourcePrefixCorrespondence.lean). The native
+[SourcePrefixCorrespondence](../Vegas/Game/Graph/PrefixCorrespondence.lean). The native
 correspondence `Vegas.native_compileIntendedExtension_isεNash_iff` is in
-[PrefixClientCorrespondence](../Vegas/Game/PrefixClientCorrespondence.lean), with the
+[PrefixClientCorrespondence](../Vegas/Game/Concurrent/Correspondence.lean), with the
 forfeit instance `Vegas.native_compileIntendedExtension_implements`. The
 correspondences are pinned in [Paper.lean](../Paper.lean), which also states that the
 concrete combined binding/reveal relaxation is a dependency choice. The native theorem uses the existing dependency-parametric
@@ -41,7 +41,7 @@ the existing asynchronous service and timeliness contracts. There is no source
 disclosure, independent-prior, audit, deposit or finite raw-menu premise.
 The graph result uses every disclosing extension and every public scheduler.
 
-The [honest native law](../Vegas/Game/PrefixClientOutcomeDistribution.lean) separately
+The [honest native law](../Vegas/Game/Concurrent/OutcomeDistribution.lean) separately
 preserves the full configuration/payoff law and clean terminal play of every
 intended extension without equilibrium, finite binding catalogue, finite initial
 support, source disclosure or utility-bound premises.
@@ -63,7 +63,7 @@ available native responses.
 
 ## Proof ownership and remaining scope
 
-[PrefixClientDeviation](../Vegas/Game/PrefixClientDeviation.lean) composes actual
+[PrefixClientDeviation](../Vegas/Game/Concurrent/Deviation.lean) composes actual
 stopped binding, publication and chance phases into one policy of the existing
 source information-graph game that bounds the expected native deviation payoff.
 Its conditional sampling retains the full source state and remaining honest suffix
@@ -71,7 +71,7 @@ jointly with native traffic; no product prior is assumed. Intermediate native
 cuts need not be source prefixes. Actual defaults and source debt are connected
 to failed native publications before bounding the payoff of a failure.
 
-[PrefixClientNash](../Vegas/Game/PrefixClientNash.lean) derives binding repair
+[PrefixClientNash](../Vegas/Game/Concurrent/Nash.lean) derives binding repair
 and forced source disclosure internally, retaining the original effective-opening
 clients, and combines the deviation bound with the honest full law. A value fixed by
 the initial state separates the payoffs of failures from those of completed play.

@@ -7,7 +7,7 @@ public import GameTheoryExtensions.Analysis.Protocol.Delivery.Results
 public import Interaction.ReactiveFiniteAssessment
 public import Vegas.Game.OnePacket.AssessmentFidelity
 public import Vegas.Game.OnePacket.Delivery.Laws
-public import Vegas.Game.OnePacket.Raw.RawCoverage
+public import Vegas.Game.OnePacket.Raw.Coverage
 
 @[expose] public section
 

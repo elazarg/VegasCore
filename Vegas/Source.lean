@@ -58,5 +58,3 @@ public import Vegas.Source.SetupProtocolEvaluation
 public import Vegas.Source.SetupProtocolRecall
 public import Vegas.Source.ValueBinding
 public import Vegas.Source.ValueBindingAdmission
-
-@[expose] public section

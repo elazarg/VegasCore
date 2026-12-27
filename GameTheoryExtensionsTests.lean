@@ -23,5 +23,3 @@ public import GameTheoryExtensionsTests.SequentialIncentiveTransfer
 public import GameTheoryExtensionsTests.SignedKernelPullback
 public import GameTheoryExtensionsTests.TotalVariation
 public import GameTheoryExtensionsTests.ZeroSumOutcomeDistributions
-
-@[expose] public section

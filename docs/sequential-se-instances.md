@@ -34,11 +34,11 @@ There are 32 cycles. Players receive no pending packets in this concrete
 instance. This is a bounded periodic service instance, not a necessity claim
 about blockchain scheduling or capacity.
 
-The shared [clock](../Vegas/Pending/PeriodicServiceClock.lean),
-[opportunity](../Vegas/Pending/PeriodicServiceOpportunity.lean),
-[receipt](../Vegas/Pending/PeriodicServiceReceipts.lean),
-[capacity](../Vegas/Pending/PeriodicServiceCapacity.lean) and
-[completion](../Vegas/Pending/PeriodicServiceCompletion.lean) proofs concern
+The shared [clock](../Vegas/Ledger/Periodic/Clock.lean),
+[opportunity](../Vegas/Ledger/Periodic/Opportunity.lean),
+[receipt](../Vegas/Ledger/Periodic/Receipts.lean),
+[capacity](../Vegas/Ledger/Periodic/Capacity.lean) and
+[completion](../Vegas/Ledger/Periodic/Completion.lean) proofs concern
 actual raw histories, including deviations and histories after exclusion.
 Rejected application calls still receive ledger receipts. The pending bound
 comes from counting every possible callback transmission within the finite
@@ -55,7 +55,7 @@ window. Items within a stage have correlated fates; coverage does not assume
 independent sampling of individual messages.
 
 For each actual evidence item, final catch probability is the product of the
-capture and delivery rates. [The count adapter](../Vegas/Pending/ThinnedCountCollection.lean)
+capture and delivery rates. [The count adapter](../Vegas/Ledger/Audit/ThinnedCollection.lean)
 derives the existing evidence-coverage premise from these kernels. Rates of
 one half give catch probability one quarter. The utility spread is at most
 200, so deposit 800 meets the funding inequality. This deposit is separate
@@ -84,7 +84,7 @@ and evidence service are fixed before the source equilibrium is chosen.
 Specializing to the explicit fair assessment gives its exact joint law and
 expected payout 100 per player.
 
-[Monetary preservation](../Vegas/Game/PaymentPreservation.lean) uses the
+[Monetary preservation](../Vegas/Game/Client/Payments.lean) uses the
 same forced-exit runtime and distinguishes executable cash from valuation.
 Concurrent SE preservation is separate research; its service and information
 hypotheses require their own argument.
@@ -111,7 +111,7 @@ The [periodic ledger instance](../Vegas/Examples/Auction/BoundedAuctionService.l
 specializes to independent uniform values and exposes every fresh foreign
 pending message. It uses the shared periodic service, exit utility minus six,
 and deposits of 48. After half-rate batch capture the
-[reporter](../Vegas/Pending/CountReportSelection.lean) selects the first
+[reporter](../Vegas/Ledger/Audit/ReportSelection.lean) selects the first
 forbidden witness per bidder and delivers that batch with probability one half.
 Each selected witness is collected with probability one quarter given the
 actual traffic. The raw
@@ -183,7 +183,7 @@ Bob's assessed continuation matches opera on every supported play.
 sequential equilibrium realizing the exact fair joint law. The [first-turn physical
 clients](../Vegas/Examples/OddsEvens/UnauditedNash.lean) realize that same law at
 zero deposit and are Nash against every physical packet policy. The proof uses
-[unaudited Nash preservation under zero exit](../Vegas/Game/UnauditedIntendedNash.lean).
+[unaudited Nash preservation under zero exit](../Vegas/Game/Nash/Unaudited.lean).
 A private fair binding followed by disclosure secures 100 against every source
 opponent, including one who withholds after seeing the other opening. The same
 physical client secures 100 against arbitrary packet policies and fits the

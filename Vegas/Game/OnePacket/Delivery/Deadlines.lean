@@ -5,7 +5,7 @@ module
 public import Vegas.Game.OnePacket.Delivery.Lost
 public import Vegas.Game.OnePacket.Delivery.Passing
 public import Vegas.Game.OnePacket.Choice.PendingEvent
-public import Vegas.Pending.CallSettlement
+public import Vegas.Ledger.Event.CallSettlement
 
 @[expose] public section
 

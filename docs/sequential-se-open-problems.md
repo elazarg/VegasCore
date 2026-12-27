@@ -25,7 +25,7 @@ explains why, and where correlation does matter.
 
 The permanent-exclusion capstone is
 `Vegas.intended_raw_sequentialEquilibrium_preserved` in
-[SequentialCompilation](../Vegas/Game/SequentialCompilation.lean).
+[SequentialCompilation](../Vegas/Game/Client/SequentialEquilibrium.lean).
 It compiles the sequential graph, uses the supplied runtime's relative deadline
 durations, and quantifies over a supplied scheduler and pending-observation rule.
 It constructs an actual raw-runtime assessment with whole-continuation
@@ -36,7 +36,7 @@ initial cells. Applying the fixed source initial-state and public-outcome
 readers therefore retains their joint law too; the utility's parameter reader
 does not restrict this typed-store conclusion.
 
-The [initial-draw exit theorem](../Vegas/Game/InitialDrawExit.lean) allows the
+The [initial-draw exit theorem](../Vegas/Game/Nash/InitialDrawExit.lean) allows the
 outside option to be any function of the initial parameter and the player.
 At a given legal decision history every continuation retains its initial draw.
 The expectation of the outside option under the assessment's belief is therefore
@@ -145,7 +145,7 @@ $1+D$, he stays silent at the interim callback before any event has completed.
 Alice can then induce either canonical late lottery by a unilateral deviation.
 On an expiry, for some bit and every label, seeing the pending opening raises
 the probability of Bob publishing the correct bit guess by at least one half.
-[Strict count deterrence](../Vegas/Game/StrictCountDeterrence.lean),
+[Strict count deterrence](../Vegas/Game/OnePacket/Raw/CountDeterrence.lean),
 [unilateral lotteries](../Vegas/Examples/LateOpeningLedger/TimingDeviation.lean), and
 [expiry timing](../Vegas/Examples/LateOpeningLedger/ReceiptTiming.lean).
 
@@ -219,7 +219,7 @@ rules out the crossed path from a waiting sender to a receipt with a visible pen
 packet. The two required positive posteriors contradict consistency of the assessment.
 
 The returned artifact also retains the supplied intended assessment through
-[`ClientAssessmentRefinement`](../Vegas/Game/ClientSpecification.lean).
+[`ClientAssessmentRefinement`](../Vegas/Game/Client/Specification.lean).
 At genuine first source decisions its strategy is the canonical intended law;
 its actual replay posterior is the intended posterior, including off-path
 sites. Every intended information site has a native realization and raw
@@ -233,7 +233,7 @@ equilibrium and initialized settled-payoff law.
 
 The monetary specialization
 `Vegas.intended_raw_programPayments_preserved` in
-[PaymentPreservation](../Vegas/Game/PaymentPreservation.lean)
+[PaymentPreservation](../Vegas/Game/Client/Payments.lean)
 additionally retains executable cash with the initial reader and full typed
 store for every supplied `ClientCompilation`. It uses that artifact's assessment
 and the exact physical clients decoded from it, including the output of
@@ -391,7 +391,7 @@ utility. To certify a backend translation, establish the incentive and
 semantic obligations across the scope of source programs and assessments
 that the translation accepts.
 
-The [exact first-turn Nash proof](../Vegas/Game/AsyncServiceRawNash.lean)
+The [exact first-turn Nash proof](../Vegas/Game/Nash/Raw.lean)
 uses gain coverage in both directions. The joint settlement law gives prescribed
 expected-payoff equality. Compiling a unilateral source replacement yields
 the corresponding target replacement with equal payoff. In the reverse
@@ -425,7 +425,7 @@ for the same strategy and payoff.
 This is a deployment/refinement obligation, rather than a defect in the
 conditional theorem. Inspect the exact definitions
 `Vegas.EventGraphRuntime.CountEvidenceCoverage` in
-[ReactiveCountAudit](../Vegas/Pending/ReactiveCountAudit.lean).
+[ReactiveCountAudit](../Vegas/Ledger/Audit/Count.lean).
 Count evidence includes a signed envelope and the signed traffic list against
 which its serial is judged. That traffic is the model's actual emission record;
 it is not automatically a publicly available ledger.
@@ -447,7 +447,7 @@ supported observed list containing one, it lower-bounds the probability of
 delivering a witness for the player by the deadline. Per-item bounds also
 suffice. Delivery may depend on the entire observation.
 
-The [one-report service](../Vegas/Pending/CountReportSelection.lean) submits
+The [one-report service](../Vegas/Ledger/Audit/ReportSelection.lean) submits
 the first forbidden item per sender from the observed list. Its coverage
 proof accepts arbitrary partial observations with the capture bound and
 conditional timely delivery of each selected witness. With whole-batch
@@ -455,7 +455,7 @@ capture and delivery coins, the joint charge-vector law agrees with reporting
 the full list. The bounded auction uses that service. The capture law still
 takes authenticated count evidence as input.
 
-The [sender archive checker](../Vegas/Pending/CountReportObservation.lean)
+The [sender archive checker](../Vegas/Ledger/Audit/ReportObservation.lean)
 constructs count reports from bare observed envelopes. It retains a forbidden
 packet of serial `k` when the archive contains each serial below `k` from that
 sender. Authentication and unique IDs identify every predecessor the verdict
@@ -469,20 +469,20 @@ matching commitment. Treating an incomplete archive as complete can therefore
 both miss violations and accuse a lawful sender. A forbidden submission can
 also leave the passive view of blocks and leaked traffic empty.
 
-The [timed archive result](../Vegas/Pending/TimedDelivery.lean) derives the
+The [timed archive result](../Vegas/Ledger/Audit/TimedDelivery.lean) derives the
 sender completeness premise from arrival by the inspection clock. It tells
 the watcher when it can produce a report using only its delivered archive.
 Settlement coverage still needs a bound on archive arrival and report
 inclusion within the challenge window.
 
 Early player moves and early audit reports can use the same bounded-inclusion
-service. The [player contract](../Vegas/Pending/ReactiveAsyncContract.lean)
+service. The [player contract](../Vegas/Ledger/Builder/Async.lean)
 protects the owner's sole identifier for its ready event. Its scope stops at
 game traffic. If the ledger also protects the watcher's selected reports, the
 watcher can submit by a cutoff that leaves one inclusion bound before
 settlement. Each selected witness then arrives with conditional probability
 one on every supported observation. The capture bound carries through to
-collection. [Protected report delivery](../Vegas/Pending/CountReportSelection.lean)
+collection. [Protected report delivery](../Vegas/Ledger/Audit/ReportSelection.lean)
 
 The [zero lower bound](../Interaction/DelayedEvidence.lean) applies when
 report delay is unrestricted. In its witness every report is submitted

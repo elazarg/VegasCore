@@ -25,3 +25,9 @@ public import Vegas.Game.OnePacket.Delivery.Rounds
 public import Vegas.Game.OnePacket.Delivery.Shown
 public import Vegas.Game.OnePacket.Delivery.Turns
 public import Vegas.Game.OnePacket.Delivery.Waiting
+
+/-! # The one-packet game delivers the program
+
+The one-packet game satisfies the laws of a delivered game, so sequential equilibria of the
+program are played on it.
+-/

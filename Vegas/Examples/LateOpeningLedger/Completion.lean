@@ -3,7 +3,7 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import Vegas.Examples.LateOpeningLedger.Clock
-public import Vegas.Pending.ReactiveStateInvariant
+public import Vegas.Ledger.Execution.StateInvariant
 
 @[expose] public section
 

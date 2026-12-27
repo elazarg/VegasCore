@@ -2,9 +2,9 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import Vegas.Game.RevealService
-public import Vegas.Pending.EvidenceNormalization
-public import Vegas.Pending.ReactiveAcceptedOutput
+public import Vegas.Game.Ledger.Basic
+public import Vegas.Ledger.Response.EvidenceNormalization
+public import Vegas.Ledger.Execution.AcceptedOutput
 
 @[expose] public section
 

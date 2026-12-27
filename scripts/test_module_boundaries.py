@@ -162,10 +162,10 @@ class ModuleBoundaryTests(unittest.TestCase):
         forbidden = {
             "Vegas.Foundation": ("Vegas.Expr", "Vegas.Source"),
             "Vegas.Expr": ("Vegas.Source",),
-            "Vegas.Source": ("Vegas.EventGraph", "Vegas.Pending"),
-            "Vegas.EventGraph": ("Vegas.Source", "Vegas.Pending", "Vegas.Compile"),
-            "Vegas.Pending": ("Vegas.Source", "Vegas.Compile", "Vegas.Game"),
-            "Vegas.Compile": ("Vegas.Pending", "Vegas.Game"),
+            "Vegas.Source": ("Vegas.EventGraph", "Vegas.Ledger"),
+            "Vegas.EventGraph": ("Vegas.Source", "Vegas.Ledger", "Vegas.Compile"),
+            "Vegas.Ledger": ("Vegas.Source", "Vegas.Compile", "Vegas.Game"),
+            "Vegas.Compile": ("Vegas.Ledger", "Vegas.Game"),
             "Vegas.Game": ("Vegas.Examples",),
         }
         for layer, dependencies in forbidden.items():
@@ -196,8 +196,8 @@ class ModuleBoundaryTests(unittest.TestCase):
     def test_upper_layers_may_use_analysis(self):
         with tempfile.TemporaryDirectory() as directory:
             root = self.fixture(directory, {
-                "Vegas": "import Vegas.Pending.Example Vegas.Game.Example",
-                "Vegas.Pending.Example": "import Interaction.Network",
+                "Vegas": "import Vegas.Ledger.Example Vegas.Game.Example",
+                "Vegas.Ledger.Example": "import Interaction.Network",
                 "Vegas.Game.Example": "import Interaction.Network GameTheory.Analysis.Limit",
             })
             self.assertEqual(CHECKER.check(root), [])
@@ -246,7 +246,7 @@ class ModuleBoundaryTests(unittest.TestCase):
                                 for error in CHECKER.check(root)))
 
     def test_test_reachability_does_not_mask_incomplete_aggregator(self):
-        for layer in ("Vegas.EventGraph", "Vegas.Pending", "Vegas.Game", "Vegas.Expr", "Vegas.Language"):
+        for layer in ("Vegas.EventGraph", "Vegas.Ledger", "Vegas.Game", "Vegas.Expr", "Vegas.Language"):
             with self.subTest(layer=layer), tempfile.TemporaryDirectory() as directory:
                 root = self.fixture(directory, {
                     "Vegas": f"import {layer}", layer: "",

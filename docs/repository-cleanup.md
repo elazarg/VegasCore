@@ -25,10 +25,10 @@ commitments and reveals are concurrent.
 
 * In program order a deviation on the ledger has *the same* law of results as some
   deviation in the program
-  ([readout](../Vegas/Game/AsyncDeviationReadout.lean)).
+  ([readout](../Vegas/Game/Nash/DeviationReadout.lean)).
 * With concurrency the deviating player only does *no better* than some deviation
   in the program
-  ([correspondence](../Vegas/Game/PrefixClientCorrespondence.lean)). An equality of
+  ([correspondence](../Vegas/Game/Concurrent/Correspondence.lean)). An equality of
   laws is not available, by a hand argument: a player may see later reveals of the
   others and then withhold its own.
 
@@ -38,14 +38,14 @@ draw) they show the same facts: which program point has been reached, what the
 deviating player has seen, and what the event does to both.
 
 The concurrent proof has one statement of this step,
-[`BoundedAt`](../Vegas/Game/PrefixDeviation/Boundary.lean), with its hypotheses in
+[`BoundedAt`](../Vegas/Game/Concurrent/Deviation/Boundary.lean), with its hypotheses in
 one structure, `Vegas.ClientDeviation`. A random draw, a run of reveals and a run of
 commitments are its three cases. What the ledger does to one event or one run of
-events is stated for any event graph, in `Vegas/Pending`, and both chains use it from
+events is stated for any event graph, in `Vegas/Ledger`, and both chains use it from
 there. What a player sees of a run of events is
-[one theorem](../Vegas/Pending/RunTraffic.lean). Its cases are the runs of commitments
+[one theorem](../Vegas/Ledger/View/Run.lean). Its cases are the runs of commitments
 and of reveals in the concurrent proof, and
-[a single event](../Vegas/Pending/EventTraffic.lean) in the proof for program order.
+[a single event](../Vegas/Ledger/View/Event.lean) in the proof for program order.
 
 **Done when** the three cases are instances of one statement, both chains use the
 shared part, and no fact about one event is proved apart from the fact about a run.
@@ -54,8 +54,11 @@ shared part, and no fact about one event is proved apart from the fact about a r
 
 Use the words of the paper: a player is *disqualified*, the *ledger* and its
 *clients*, the *program* and its *game*. The code still says default, exclusion,
-service, native, physical, source and intended. Put the files of `Vegas/Pending`
-and `Vegas/Game` into subfolders by subject. Folders do not appear in the names of
+service, native, physical, source and intended.
+
+The files of the [ledger](../Vegas/Ledger.lean) and of the [games](../Vegas/Game.lean)
+are in folders by subject. Each of the two entry files lists its folders, and a folder
+imports only folders above it in the list. Folders do not appear in the names of
 declarations.
 
 This step comes last because it touches almost every file.

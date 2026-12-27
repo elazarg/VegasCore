@@ -2,7 +2,7 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import Vegas.Game.PaymentPreservation
+public import Vegas.Game.Client.Payments
 public import Vegas.Examples.OddsEvens.RawEquilibrium
 
 @[expose] public section
@@ -62,7 +62,7 @@ example (intended : Vegas.Examples.OddsEvens.setup.intendedModel.BehavioralAsses
     (supported : state ∈ (app.finish initial horizon scheduler
       (compiled intended equilibrium).clients none).support) (who : Bool) :
     GameTheory.Enforcement.TerminalAudit.charge app.stateTraffic
-      ((countAudit timeouts) leaks specification.game.evidenceService.sample) state who = 0 := by
+      (countAudit timeouts leaks specification.game.evidenceService.sample) state who = 0 := by
   unfold initial at supported
   with_reducible exact (compiled intended equilibrium).clients_noCharges state supported who
 

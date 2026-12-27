@@ -122,9 +122,9 @@ def rawTrace : ((application setup timeouts leaks).protocol (initialDistribution
 theorem facts : LegalFacts timeouts leaks control.execution :=
   legalFacts _ leaks _ horizon scheduler control ends.rawTrace
 
-theorem clean : (CountClean timeouts) leaks control.execution :=
+theorem clean : CountClean timeouts leaks control.execution :=
   (bounds.onePacketMenu_countClean timeouts leaks scheduler).history (initialDistribution setup)
-    horizon (fun state _ => (countClean_initial timeouts) leaks state) ends.trace
+    horizon (fun state _ => countClean_initial timeouts leaks state) ends.trace
 
 theorem signed : SignedCommitments timeouts leaks control.execution :=
   signedCommitments_history timeouts leaks (initialDistribution setup)

@@ -3,8 +3,8 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import Vegas.Expr.Simple
-public import Vegas.Game.ProgramPayoffs
-public import Vegas.Game.IntendedHistory
+public import Vegas.Game.Program.Payments
+public import Vegas.Game.Program.IntendedHistory
 
 @[expose] public section
 

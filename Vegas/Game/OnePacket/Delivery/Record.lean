@@ -5,7 +5,7 @@ module
 public import Vegas.Game.OnePacket.Choice.HonestResponse
 public import Vegas.Game.OnePacket.Delivery.Shown
 public import Vegas.Game.OnePacket.History.FreshSlots
-public import Vegas.Pending.PublicCompletion
+public import Vegas.Ledger.View.PublicCompletion
 
 @[expose] public section
 
@@ -215,7 +215,7 @@ theorem serviceRecord_respond (control : (application setup timeouts leaks).Cont
   · refine ServiceRecord.ext rfl rfl rfl ?_ rfl (funext (turns (some _) ?_))
     · change ReactiveApplication.EnvironmentView.mk _ _ _ = _
       congr 1
-      exact ((reactive_respond_application timeouts) leaks control.execution who
+      exact (reactive_respond_application timeouts leaks control.execution who
         ⟨some submission⟩).2
     · simp only [ReactiveApplication.Execution.respond, ↓reduceIte]
       rfl

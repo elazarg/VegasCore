@@ -4,7 +4,7 @@ module
 
 public import Vegas.Examples.Coordination.RareOpera
 public import Vegas.Examples.Coordination.DepositBound
-public import Vegas.Game.CompilerDeposit
+public import Vegas.Game.Client.Deposit
 
 @[expose] public section
 

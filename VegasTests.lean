@@ -35,5 +35,3 @@ public import VegasTests.VenueDeposit
 public import VegasTests.PrivateInputs
 public import VegasTests.PendingObservationPrivacy
 public import VegasTests.PaymentDefaults
-
-@[expose] public section

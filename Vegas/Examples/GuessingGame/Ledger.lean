@@ -7,8 +7,8 @@ public import Interaction.ReactiveLatestInclusion
 public import Interaction.ReactiveOwnPlay
 public import GameTheory.Analysis.Protocol.SequentialExistence
 public import Vegas.Examples.GuessingGame.Program
-public import Vegas.Game.GraphCharge
-public import Vegas.Pending.ReactiveFiniteResponses
+public import Vegas.Game.Graph.Charge
+public import Vegas.Ledger.Menu.FiniteResponses
 
 @[expose] public section
 

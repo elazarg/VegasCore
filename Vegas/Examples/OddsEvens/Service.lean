@@ -3,7 +3,7 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import Vegas.Examples.OddsEvens.Setup
-public import Vegas.Pending.PeriodicServiceCompletion
+public import Vegas.Ledger.Periodic.Completion
 
 @[expose] public section
 
@@ -25,7 +25,7 @@ def leaks : MessageNetwork.ObservationRule OddsEvens.Player
 def timeouts : EventTimeouts OddsEvens.compiled :=
   PeriodicService.timeouts OddsEvens.compiled
 
-abbrev app := (reactiveApplication timeouts) leaks
+abbrev app := reactiveApplication timeouts leaks
 
 def initial : PMF app.State := Vegas.initialDistribution OddsEvens.setup
 

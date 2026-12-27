@@ -2,11 +2,11 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import Vegas.Pending.SettledFacts
+public import Vegas.Ledger.Audit.SettledFacts
 public import Vegas.Game.OnePacket.Choice.CanonicalPermits
-public import Vegas.Pending.ReactiveRuntime
-public import Vegas.Pending.ReactiveCanonicalDecision
-public import Vegas.Pending.ReactiveSignedCommitments
+public import Vegas.Ledger.Execution.Application
+public import Vegas.Ledger.Response.CanonicalDecision
+public import Vegas.Ledger.Execution.SignedCommitments
 
 @[expose] public section
 
@@ -297,12 +297,12 @@ theorem onePacket_commitment_fresh {control : (application setup timeouts leaks)
       (some control) :=
     (bounds.onePacketMenu timeouts leaks).toRawTrace (initialDistribution setup) horizon scheduler
       trace
-  have recalled := (countRecall_history timeouts) leaks rawTrace
+  have recalled := countRecall_history timeouts leaks rawTrace
   obtain ⟨effective, permitted⟩ := (bounds.mem_onePacketActions timeouts leaks who _ _
     response).mp member
   have verdict : CountPermits ((application setup timeouts leaks).outputs (control.execution.logs
     who))
-      ((localEnvelope timeouts) leaks who (control.execution.logs who)
+      (localEnvelope timeouts leaks who (control.execution.logs who)
         (control.execution.observe (application setup timeouts leaks) who) material) := by
     rcases permitted with silent | ⟨other, otherSends, counted⟩
     · rw [sends] at silent
@@ -310,7 +310,7 @@ theorem onePacket_commitment_fresh {control : (application setup timeouts leaks)
     · rw [sends] at otherSends
       cases Option.some.inj otherSends
       exact (countPermits_eq_true_iff _ _).mp counted
-  have callEq : ((localEnvelope timeouts) leaks who (control.execution.logs who)
+  have callEq : (localEnvelope timeouts leaks who (control.execution.logs who)
       (control.execution.observe (application setup timeouts leaks) who) material).payload.call =
       material.call.packet := rfl
   have correct := verdict.2.1
@@ -329,10 +329,10 @@ theorem onePacket_commitment_fresh {control : (application setup timeouts leaks)
       ((application setup timeouts leaks).packet ((application setup timeouts leaks).submit
         control.execution.application who material) who (control.execution.network.known who)
           material) message output
-    rw [← (localEnvelope_eq_of_recall timeouts) leaks control.execution recalled.1
+    rw [← localEnvelope_eq_of_recall timeouts leaks control.execution recalled.1
       recalled.2.1 who material] at earlier
     exact unused message earlier committed call
-  · have normal := ((reactiveNormalization timeouts) leaks).menu_normal
+  · have normal := (reactiveNormalization timeouts leaks).menu_normal
       (bounds.rawMenu timeouts leaks) who _ _ response effective
     have materialNormal : material.normalizeReactive who
         (control.execution.observe (application setup timeouts leaks) who).application

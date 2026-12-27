@@ -21,9 +21,9 @@ equilibrium under stated penalty hypotheses.
 | Raw unilateral deviation to source | `Vegas.asyncClientDeviation_prefix_and_readout_distributions_eq` | One source deviation against the original opponents matches the typed cells and public default record at every event boundary and at completion. The terminal-only form `Vegas.asyncClientDeviation_readout_distribution` also covers infinite player types. |
 
 The owners are [graph compilation](../Vegas/Compile/EventGraphScheduling.lean),
-[operational refinement](../Vegas/Pending/GraphRefinement.lean) and
-[physical compiler correctness](../Vegas/Game/SourceServiceFirstTurnCompletion.lean).
-[CompilerCorrectness](../Vegas/Game/CompilerCorrectness.lean) realizes the laws in
+[operational refinement](../Vegas/Ledger/Execution/Refinement.lean) and
+[physical compiler correctness](../Vegas/Game/Ledger/FirstTurnCompletion.lean).
+[CompilerCorrectness](../Vegas/Game/Client/Correctness.lean) realizes the laws in
 bounded menus under their value-coverage and capacity interfaces.
 [Paper.lean](../Paper.lean) pins exactly the results stated in the manuscript;
 helpers stay in their owning modules.
@@ -59,32 +59,32 @@ prefix under the setup's joint prior.
 [EventGraphDeviation](../Vegas/Compile/EventGraphDeviation.lean) backtranslates
 every graph deviation to one source policy chosen before initialization,
 retaining the full terminal configuration law under arbitrary correlated priors.
-[EventCompilation](../Vegas/Game/EventCompilation.lean) derives approximate
+[EventCompilation](../Vegas/Game/Graph/Compilation.lean) derives approximate
 Nash equivalence from the same correspondence.
 
 ## Graph to ledger
 
-[EventApplication](../Vegas/Pending/EventApplication.lean) defines one native
+[EventApplication](../Vegas/Ledger/Contract/Basic.lean) defines one native
 `State`: graph configuration, accepted handles, immutable candidate meanings and
 relative-clock metadata. Default membership is read from the graph configuration.
 An accepted unopenable binding stays opaque. Silence stutters until the relevant
 deadline. Traffic authored after public default is rejected.
 
-[ExclusionCompletion](../Vegas/Pending/ExclusionCompletion.lean) implements
+[ExclusionCompletion](../Vegas/Ledger/Contract/AutomaticCompletion.lean) implements
 bounded automatic completion directly on that state
 (`Vegas.EventGraphRuntime.State.completeAutomatic_step`). Each completion is a
 supported step of the graph executor. It preserves existing cells, handles,
 candidates, clocks and default membership, and appends a silent completion
 record. The drain terminates with no ready event owned by a defaulted player.
 
-[ReactiveRuntime](../Vegas/Pending/ReactiveRuntime.lean) defines the compiled
+[ReactiveRuntime](../Vegas/Ledger/Execution/Application.lean) defines the compiled
 Interaction application. Players send authenticated envelopes to a pending
 network. A scheduler chooses activations, inclusion, clock advances and expiry;
 the application records included envelopes and executes its permitted
 transitions. Policies observe their actual recall and the specified reception
 rule. Inclusion and environment service atomically drain automatic completions,
 so one physical command can complete several graph events.
-[GraphRefinement](../Vegas/Pending/GraphRefinement.lean) therefore relates raw
+[GraphRefinement](../Vegas/Ledger/Execution/Refinement.lean) therefore relates raw
 transitions to finite supported graph paths, including stuttering. This is
 execution safety, not a probability comparison for arbitrary raw policies.
 
@@ -97,7 +97,7 @@ profile, then uses the source-to-graph theorem. The graph history comparison use
 the normalized profile because normalization can change a player's recorded action.
 
 Against fixed compiled opponents, the
-[unilateral readout theorem](../Vegas/Game/AsyncDeviationReadout.lean)
+[unilateral readout theorem](../Vegas/Game/Nash/DeviationReadout.lean)
 `Vegas.asyncClientDeviation_readout_range_eq` gives equality of the sets of
 terminal typed-cell and public-default laws attainable by one full-interface
 source replacement or one unrestricted ledger policy. A readout that includes
@@ -105,7 +105,7 @@ traffic fees or the audit verdict requires its own payoff comparison.
 
 ## Equilibria
 
-[SequentialCompilation](../Vegas/Game/SequentialCompilation.lean) preserves
+[SequentialCompilation](../Vegas/Game/Client/SequentialEquilibrium.lean) preserves
 each intended sequential equilibrium in the bounded raw-menu game. It uses one
 consistent limit assessment and the stated service, utility, coverage and deposit
 hypotheses. The law of the initial draw is arbitrary. The implementing path has no
@@ -115,7 +115,7 @@ equilibrium law; it does not characterize all target equilibria or assert
 uniqueness. The [semantic compiler](semantic-client-compiler.md) packages the
 assessment and its physical clients uniformly.
 
-[PaymentPreservation](../Vegas/Game/PaymentPreservation.lean) applies to every
+[PaymentPreservation](../Vegas/Game/Client/Payments.lean) applies to every
 supplied compilation. Its assessment and physical clients preserve the joint
 initial cells, typed terminal state, public defaults, public result and executable
 cash law, with the declared exit transfer and the separately supplied exit
@@ -123,7 +123,7 @@ valuation. The count audit charges protocol violations. Permitted source omissio
 and authentic guard rejection retain their declared game payoffs without an extra
 audit charge.
 
-The [source-prefix theorem](../Vegas/Game/PrefixClientCorrespondence.lean)
+The [source-prefix theorem](../Vegas/Game/Concurrent/Correspondence.lean)
 preserves intended Nash equilibrium under the independent binding and reveal
 relaxations.
 

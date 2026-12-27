@@ -4,7 +4,7 @@ module
 
 public import Interaction.ReactiveReceipts
 public import Vegas.Examples.GuessingGame.Runs
-public import Vegas.Pending.ReactiveAsyncContract
+public import Vegas.Ledger.Builder.Async
 
 @[expose] public section
 

@@ -2,10 +2,10 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import Vegas.Game.RevealService
-public import Vegas.Pending.ReactiveGraphSteps
-public import Vegas.Pending.ReactiveOnePacketMenu
-public import Vegas.Pending.ReactiveSignedCommitments
+public import Vegas.Game.Ledger.Basic
+public import Vegas.Ledger.Execution.GraphSteps
+public import Vegas.Ledger.Audit.OnePacketMenu
+public import Vegas.Ledger.Execution.SignedCommitments
 
 @[expose] public section
 
@@ -84,7 +84,7 @@ theorem ownedRequestsEmitted_environment
     (reached : next ∈ (execution.environmentStep (application setup timeouts leaks)
       command).support) :
     OwnedRequestsEmitted setup timeouts leaks next := by
-  have path := ((reactiveApplication_graphSteps timeouts) leaks).environmentStep
+  have path := (reactiveApplication_graphSteps timeouts leaks).environmentStep
     execution next command reached
   have historyPrefix := (EventGraph.Config.Step.path_history_prefix path).map
     EventCompletion.event
@@ -108,7 +108,7 @@ theorem ownedRequestsEmitted_respond (execution : (application setup timeouts le
     OwnedRequestsEmitted setup timeouts leaks (execution.respond (application setup timeouts leaks)
       who action) := by
   let app := application setup timeouts leaks
-  have configEq := ((reactive_respond_application timeouts) leaks execution who action).1
+  have configEq := (reactive_respond_application timeouts leaks execution who action).1
   intro observer recalled entryMember submission sent
   rw [respond_recall timeouts leaks] at entryMember
   split at entryMember
@@ -181,7 +181,7 @@ theorem output_mem_inputs_of_trace {horizon : Nat}
     (output : packet ∈ (application setup timeouts leaks).outputs (control.execution.logs who)) :
     packet ∈ control.execution.network.inputs := by
   have clean := (bounds.onePacketMenu_countClean timeouts leaks scheduler).history
-    (initialDistribution setup) horizon (fun state _ => (countClean_initial timeouts) leaks state)
+    (initialDistribution setup) horizon (fun state _ => countClean_initial timeouts leaks state)
     trace
   rw [← clean.1.1 who] at output
   exact (List.mem_filter.mp output).1
@@ -202,7 +202,7 @@ theorem commitment_facts_of_trace {horizon : Nat}
       ∀ other, EarlierOwnPacket control.execution.network.inputs packet other →
         ∀ named', other.payload.call ≠ .commitment named' candidate := by
   have clean := (bounds.onePacketMenu_countClean timeouts leaks scheduler).history
-    (initialDistribution setup) horizon (fun state _ => (countClean_initial timeouts) leaks state)
+    (initialDistribution setup) horizon (fun state _ => countClean_initial timeouts leaks state)
     trace
   have correct := ((countPermits_eq_true_iff _ _).mp (clean.2 packet input)).2.1
   unfold CountCallCorrect at correct
@@ -226,7 +226,7 @@ theorem commitment_unique_of_trace {horizon : Nat}
     (secondCall : second.payload.call = .commitment secondEvent candidate) :
     firstEvent = secondEvent := by
   have clean := (bounds.onePacketMenu_countClean timeouts leaks scheduler).history
-    (initialDistribution setup) horizon (fun state _ => (countClean_initial timeouts) leaks state)
+    (initialDistribution setup) horizon (fun state _ => countClean_initial timeouts leaks state)
     trace
   obtain ⟨firstOwner, _, firstFresh⟩ :=
     commitment_facts_of_trace (timeouts := timeouts) bounds trace first firstInput firstEvent

@@ -3,7 +3,7 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import Vegas.Compile.EventGraphAssembly
-public import Vegas.Pending.EventApplication
+public import Vegas.Ledger.Contract.Basic
 public import VegasTests.SourceSemantics
 
 @[expose] public section

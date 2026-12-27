@@ -5,7 +5,7 @@ module
 public import GameTheory.Analysis.Protocol.BehavioralBayes
 public import GameTheory.Math.Probability.FiniteUniform
 public import Vegas.Examples.OddsEvens.Equilibrium
-public import Vegas.Game.IntendedPreservation
+public import Vegas.Game.Program.IntendedPreservation
 
 @[expose] public section
 

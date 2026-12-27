@@ -235,7 +235,7 @@ fair coin and encoding its decision gives exactly the candidate’s packet law
 at every callback and recall. An [executable raw decoder](../Vegas/Examples/OddsEvens/ClientInput.lean)
 reads these inputs from the actual typed callback and own recall, with
 pointwise equality to the model decoder on every input. For the allocator, a
-[bounded search](../Vegas/Pending/BoundedCanonicalSlot.lean) using a player's
+[bounded search](../Vegas/Ledger/Response/BoundedCanonicalSlot.lean) using a player's
 recall length agrees with the canonical slot at every initialized service
 history. The [executable callback](../Vegas/Examples/OddsEvens/ClientOutput.lean)
 returns the complete raw packet action from the typed view, own recall and a

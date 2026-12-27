@@ -2,8 +2,8 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import Vegas.Game.CompilerCorrectness
-public import Vegas.Game.SourceProtocolNash
+public import Vegas.Game.Client.Correctness
+public import Vegas.Game.Program.ProtocolNash
 public import Vegas.Examples.ProgramPayments.RuntimeService
 
 @[expose] public section

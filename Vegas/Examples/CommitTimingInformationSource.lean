@@ -2,10 +2,10 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import Vegas.Game.IntendedEquilibriumExistence
-public import Vegas.Game.IntendedHistory
-public import Vegas.Game.RevealService
-public import Vegas.Game.IntendedAuthenticOpening
+public import Vegas.Game.Program.EquilibriumExistence
+public import Vegas.Game.Program.IntendedHistory
+public import Vegas.Game.Ledger.Basic
+public import Vegas.Game.Program.AuthenticOpening
 public import Vegas.Source.InitialState
 public import Vegas.Source.SetupProtocolBehavioral
 public import Vegas.Expr.Simple

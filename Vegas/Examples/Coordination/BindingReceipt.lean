@@ -5,8 +5,8 @@ module
 public import Vegas.Examples.Coordination.DisclosureIncentive
 public import Vegas.Examples.OddsEvens.ClientPosterior
 public import Interaction.ReactivePendingResult
-public import Vegas.Pending.PersistentCountCharge
-public import Vegas.Pending.ReactiveSafety
+public import Vegas.Ledger.Audit.PersistentCharge
+public import Vegas.Ledger.Execution.Safety
 
 @[expose] public section
 

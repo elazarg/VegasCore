@@ -28,9 +28,9 @@ and the [architecture guide](module-architecture.md) for the main proof paths.
 | [Bounded Bayes completion](../GameTheoryExtensions/Analysis/Protocol/BoundedBayesCompletion.lean) | Construct consistent beliefs with a common tremble for countable menus under a bounded horizon. At an unreached site the construction controls which histories can retain mass. |
 | [Unilateral payoff bounds](../GameTheoryExtensions/Analysis/Protocol/UnilateralPayoffBound.lean) | Prove a terminal payoff bound against adaptive policies from support closure and a one-step inequality for each pure request. This works without constructing a coupling to a source response. |
 | [Pooled decisions](../GameTheoryExtensions/Analysis/Protocol/PooledDecision.lean) | Test a single lottery across several information sites with different interpretations of each option. The criterion uses the assessment's conditional beliefs and allows zero-reach sites. |
-| [Monetary exit](../Vegas/Game/MonetaryExit.lean) | Determine when a fixed integer transfer realizes a specified exit utility. Two post-default valuations for the same initial draw can rule out every draw-dependent exit. |
-| [Asynchronous intended equilibria](../Vegas/Game/IntendedAsyncNash.lean) | Transfer an approximate Nash equilibrium of the intended game to turn-counted clients, given a bound on every native deviation against the first-turn clients. |
-| [Audited clients as an implementation](../Vegas/Game/ClientImplementation.lean) and [distance from the attained laws](../GameTheoryExtensions/Analysis/Protocol/ImplementationDistance.lean) | State preservation as implementation of a target law, with a separate choice of what else a candidate has to satisfy. An implementation that is faithful to the assessment is the same as a compilation certificate, and a law that no equilibrium attains has a positive distance from those that are attained. |
+| [Monetary exit](../Vegas/Game/Program/MonetaryExit.lean) | Determine when a fixed integer transfer realizes a specified exit utility. Two post-default valuations for the same initial draw can rule out every draw-dependent exit. |
+| [Asynchronous intended equilibria](../Vegas/Game/Nash/IntendedAsync.lean) | Transfer an approximate Nash equilibrium of the intended game to turn-counted clients, given a bound on every native deviation against the first-turn clients. |
+| [Audited clients as an implementation](../Vegas/Game/Client/Implementation.lean) and [distance from the attained laws](../GameTheoryExtensions/Analysis/Protocol/ImplementationDistance.lean) | State preservation as implementation of a target law, with a separate choice of what else a candidate has to satisfy. An implementation that is faithful to the assessment is the same as a compilation certificate, and a law that no equilibrium attains has a positive distance from those that are attained. |
 | [Compiled binding failure](../Vegas/Compile/BindingFailure.lean) | Trace a failed binding through its resolving publication to the owner's default and positive failure count. This connects graph provenance to settlement. |
 
 ## Physical execution and observation
@@ -38,10 +38,10 @@ and the [architecture guide](module-architecture.md) for the main proof paths.
 | Modules | Why the distinction matters |
 | --- | --- |
 | [Stopped recovery](../Interaction/ReactiveStoppedRecovery.lean) | `clientPolicy_runUntilHorizon` uses policy recovery from a supported execution to prove `firstTurn_client_event_config_distribution`. The separate terminal law starts at initialization and does not give this intermediate guarantee. |
-| [Stopped prefixes](../Vegas/Pending/StoppedPrefixDistribution.lean) and [source projection](../Vegas/Game/SourceClientPrefixDistribution.lean) | Stop the actual clients at the first completion of a chosen event. Recover the canonical rank prefix, the normalized source state and the original typed state and public defaults. Automatic completion may advance beyond the chosen event. |
-| [Initial decision](../Vegas/Pending/InitialDecisionSimulation.lean) | When a player's only decision is first, a graph policy reproduces the full configuration law of an arbitrary native deviation against a realizable reference. Later events can belong to other players. |
+| [Stopped prefixes](../Vegas/Ledger/ProgramOrder/StoppedPrefix.lean) and [source projection](../Vegas/Game/Ledger/PrefixDistribution.lean) | Stop the actual clients at the first completion of a chosen event. Recover the canonical rank prefix, the normalized source state and the original typed state and public defaults. Automatic completion may advance beyond the chosen event. |
+| [Initial decision](../Vegas/Ledger/ProgramOrder/InitialDecision.lean) | When a player's only decision is first, a graph policy reproduces the full configuration law of an arbitrary native deviation against a realizable reference. Later events can belong to other players. |
 | [Physical distance](../Interaction/ReactiveImplementationDistance.lean) and [late-opening readout](../Vegas/Examples/LateOpeningLedger/ReadoutDistance.lean) | Transfer compactness to decoded client execution. In the late-opening game an unattainable typed readout has a nearest equilibrium law at positive distance for each strictly funded deposit. |
-| [Finite fidelity](../Vegas/Game/FiniteClientFidelity.lean) and [finite compilation](../Vegas/Game/FiniteClientCompilation.lean) | Express one-packet fidelity atom by atom and build a client compilation from verified finite readouts. Applying this to exported tables still requires matching their indices and probabilities to a specific service. |
+| [Finite fidelity](../Vegas/Game/Client/FiniteFidelity.lean) and [finite compilation](../Vegas/Game/Client/FiniteCompilation.lean) | Express one-packet fidelity atom by atom and build a client compilation from verified finite readouts. Applying this to exported tables still requires matching their indices and probabilities to a specific service. |
 
 ## Standalone games and clients
 
@@ -54,10 +54,6 @@ and the [architecture guide](module-architecture.md) for the main proof paths.
 | [Protected publication](../Vegas/Examples/LateOpeningLedger/EquilibriumProtection.lean) | Under the strict forfeit inequality, every supported early execution of an equilibrium completes the sender's event at the protected opportunity. |
 | [Off-path audit](../Vegas/Examples/OffPathAudit/Implementation.lean) | The same game and law admit faithful implementation and exclude faithful implementation with entirely rational strategy rows. |
 | [Payment runtime](../Vegas/Examples/ProgramPayments/Runtime.lean) and [native representation](../Vegas/Examples/ProgramPayments/NativeRepresentation.lean) | Compare source and runtime Nash choices as the bonus changes. Two actual executions with equal graph configurations require different handles, so the configuration cannot determine the callback observation or opening. |
-| [Late, droppable message](../Vegas/Examples/LateDrop.lean) | An entry point for the two versions of one game that differ only in a late opening. The paper states what is lost (`Vegas.Paper.lateDrop_result_lost`). |
-| [Seen and dropped opening](../Vegas/Examples/DroppedOpening.lean) | An entry point for a compiled program whose decisions no sequential equilibrium of its one-packet game keeps (`Vegas.Paper.droppedOpening_decisions_lost`). |
-| [Waiting for the other to be excluded](../Vegas/Examples/WaitingGame.lean) | An entry point for the program in which every sequential equilibrium of the concurrent ledger excludes a player (`Vegas.Paper.waitingGame_results_lost`). |
-| [Guessing with a small risk](../Vegas/Examples/GuessingGame.lean) | An entry point for the program in which a small risk for one late packet moves every sequential equilibrium at least one half away from the program (`Vegas.Paper.guessingGame_results_apart`). |
 
 ### Odds–Evens
 
@@ -74,7 +70,7 @@ and the [architecture guide](module-architecture.md) for the main proof paths.
   [input](../Vegas/Examples/OddsEvens/ClientInput.lean),
   [opening](../Vegas/Examples/OddsEvens/ClientOpening.lean) and
   [output](../Vegas/Examples/OddsEvens/ClientOutput.lean) implement a callback
-  driven by one coin. [Canonical slots](../Vegas/Pending/BoundedCanonicalSlot.lean)
+  driven by one coin. [Canonical slots](../Vegas/Ledger/Response/BoundedCanonicalSlot.lean)
   support its bounded binding encoder.
 * [Recall](../Vegas/Examples/OddsEvens/ClientRecall.lean) identifies the candidate
   slots a publication can use. [Admissibility](../Vegas/Examples/OddsEvens/ClientAdmissibility.lean)
@@ -104,27 +100,7 @@ validators.
   [finite client guide](finite-client-compilation.md) states the additional
   hypotheses for native equilibrium.
 
-## Public imports
+## Entry files
 
-These files expose complete directory interfaces for downstream imports.
-The boundary check requires each aggregator to cover its subtree. A proof
-can import only the specific module it needs.
-
-* [Game theory extensions](../GameTheoryExtensions.lean),
-  [interaction](../Interaction.lean) and [Vegas](../Vegas.lean) are the
-  public library roots. The first contains the theorem about
-  [delivered games](../GameTheoryExtensions/Analysis/Protocol/Delivery.lean).
-* Vegas exposes [expressions](../Vegas/Expr.lean), [source](../Vegas/Source.lean),
-  [event graphs](../Vegas/EventGraph.lean), [compilation](../Vegas/Compile.lean),
-  [pending messages](../Vegas/Pending.lean) and [games](../Vegas/Game.lean).
-* [One-packet compilation](../Vegas/Game/OnePacket.lean) groups
-  [replay](../Vegas/Game/OnePacket/Replay.lean),
-  [choice](../Vegas/Game/OnePacket/Choice.lean), [history](../Vegas/Game/OnePacket/History.lean),
-  [delivery](../Vegas/Game/OnePacket/Delivery.lean) and
-  [raw assessment lifting](../Vegas/Game/OnePacket/Raw.lean).
-* [Examples](../Vegas/Examples.lean) groups standalone games and the
-  [auction](../Vegas/Examples/Auction.lean),
-  [coordination](../Vegas/Examples/Coordination.lean),
-  [late-opening](../Vegas/Examples/LateOpeningLedger.lean),
-  [Odds–Evens](../Vegas/Examples/OddsEvens.lean) and
-  [program payment](../Vegas/Examples/ProgramPayments.lean) families.
+A file such as `Vegas/Ledger.lean` that only imports its folder needs no entry here.
+The boundary check requires it to import the whole folder.

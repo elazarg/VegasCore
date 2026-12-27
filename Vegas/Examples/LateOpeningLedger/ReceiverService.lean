@@ -3,9 +3,9 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import Vegas.Examples.LateOpeningLedger.ReceiverInformation
-public import Vegas.Pending.ReactiveContinuationObservation
-public import Vegas.Pending.EventHandleObservation
-public import Vegas.Pending.EventCompletionObservation
+public import Vegas.Ledger.View.Maintenance
+public import Vegas.Ledger.Contract.HandleObservation
+public import Vegas.Ledger.Contract.CompletionObservation
 public import Interaction.ReactiveAllocation
 
 @[expose] public section

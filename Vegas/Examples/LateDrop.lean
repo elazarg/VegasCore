@@ -7,5 +7,3 @@ public import Vegas.Examples.LateDrop.Equilibria
 public import Vegas.Examples.LateDrop.Game
 public import Vegas.Examples.LateDrop.Limits
 public import Vegas.Examples.LateDrop.Rationality
-
-@[expose] public section

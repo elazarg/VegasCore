@@ -5,7 +5,7 @@ module
 public import Interaction.ReactiveLatestInclusion
 public import Vegas.Examples.LateOpeningLedger.SourceContinuation
 public import Vegas.Game.OnePacket.Raw.Extension
-public import Vegas.Game.RevealServicePayoffs
+public import Vegas.Game.Ledger.Payoffs
 public import GameTheory.Analysis.Protocol.SequentialExistence
 
 @[expose] public section

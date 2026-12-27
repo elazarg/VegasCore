@@ -2,7 +2,7 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import Vegas.Pending.ReactiveRuntime
+public import Vegas.Ledger.Execution.Application
 public import Vegas.EventGraph.CanonicalStep
 public import Vegas.Expr.Simple
 

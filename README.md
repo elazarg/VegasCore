@@ -39,7 +39,7 @@ They do not themselves implement signatures, cryptography or an EVM backend.
 
 The [open-problems guide](docs/sequential-se-open-problems.md) states the exact
 boundaries and the next questions. The [two-player instance](Vegas/Examples/OddsEvens/Service.lean)
-uses the [shared periodic service](Vegas/Pending/PeriodicServiceCompletion.lean), whose
+uses the [shared periodic service](Vegas/Ledger/Periodic/Completion.lean), whose
 clock, opportunity, receipt and completion proofs exercise actual runtime
 service premises.
 
@@ -57,7 +57,7 @@ has a truthful intended sequential equilibrium for every prior. Its
 [concrete ledger compilation](Vegas/Examples/Auction/BoundedAuctionService.lean) uses
 independent uniform values, full pending observation for players and a funded
 finite raw interface, preserving the full law and expected utility 8/7 per bidder.
-Its [periodic builder](Vegas/Pending/PeriodicServiceDelivery.lean) processes the
+Its [periodic builder](Vegas/Ledger/Periodic/Delivery.lean) processes the
 packets delivered at each block cutoff. The calendar schedules client wake-ups
 separately from inclusion. A
 [fixed public builder](Vegas/Examples/Auction/BoundedAuctionRoster.lean) gives each ready
@@ -79,7 +79,7 @@ scheduler then produces the same event plan
 correspondence results use that information graph. Composable binding and reveal
 relaxations permit real scheduling choices. Prescribed source-prefix clients
 preserve intended Nash equilibrium under both relaxations on the graph and native
-ledger. The [native capstone](Vegas/Game/PrefixClientCorrespondence.lean) retains the same
+ledger. The [native capstone](Vegas/Game/Concurrent/Correspondence.lean) retains the same
 Nash error, the joint law of the actual full runtime readout and forfeited payoff,
 and clean terminal play for every intended extension.
 See the [dependency design](docs/event-graph-dependencies.md).
@@ -88,18 +88,18 @@ share absorbing public defaults; the runtime mechanically
 completes instructions of owners who have defaulted.
 There is no API compatibility requirement.
 
-The [direct physical compiler laws](Vegas/Game/SourceServiceFirstTurnCompletion.lean)
+The [direct physical compiler laws](Vegas/Game/Ledger/FirstTurnCompletion.lean)
 preserve every total observation of the joint typed terminal state and public
 default history under actual sequential clients, for every source profile.
 They compare those clients with canonical execution of the compiled graph,
 under the asynchronous service and timing premises. No finite wire catalogue,
 equilibrium or audit premise is required. The
-[bounded-menu compiler laws](Vegas/Game/CompilerCorrectness.lean) realize this
+[bounded-menu compiler laws](Vegas/Game/Client/Correctness.lean) realize this
 observation on the source information graph. Dependency choices and actor-service
 conditions have separate APIs; the full-source physical compiler uses the
 information graph directly. Generic graph results and their regressions also
 cover less restrictive dependencies.
-[Operational refinement](Vegas/Pending/GraphRefinement.lean) separately covers
+[Operational refinement](Vegas/Ledger/Execution/Refinement.lean) separately covers
 arbitrary raw responses. The [compiler guide](docs/compiler-correctness.md)
 records their hypotheses.
 
@@ -112,7 +112,7 @@ finite strategy support over an unbounded bid type is insufficient. Ordinary
 clients support arbitrary specified finitely branching pending observations; ledger clients have
 the same run when no pending data is delivered. Equilibrium completion uses
 classical choice. Supplied executable rational decision rows compile to
-[exact native response samplers](Vegas/Game/RationalClient.lean) for both clients.
+[exact native response samplers](Vegas/Game/Client/Rational.lean) for both clients.
 
 Checked late-leak examples delimit preservation and show sufficient payoff
 conditions in their stated finite games. Their impossibility conclusions do

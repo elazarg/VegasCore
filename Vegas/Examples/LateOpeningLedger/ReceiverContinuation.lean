@@ -3,7 +3,7 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import Vegas.Examples.LateOpeningLedger.ReceiverRationality
-public import Vegas.Pending.RoundTraffic
+public import Vegas.Ledger.View.Round
 
 @[expose] public section
 

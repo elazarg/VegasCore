@@ -3,10 +3,10 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import Vegas.Examples.OddsEvens.FullSource
-public import Vegas.Game.IntendedSourceProfile
-public import Vegas.Game.OnePacket.ExclusionPayoff
-public import Vegas.Game.RevealService
-public import Vegas.Game.SourcePrefixCorrespondence
+public import Vegas.Game.Program.IntendedProfile
+public import Vegas.Game.Ledger.DisqualificationPayoff
+public import Vegas.Game.Ledger.Basic
+public import Vegas.Game.Graph.PrefixCorrespondence
 
 @[expose] public section
 

@@ -3,8 +3,8 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import Vegas.Examples.OddsEvens.ConcurrentGraph
-public import Vegas.Game.PrefixClientCorrespondence
-public import Vegas.Pending.PeriodicServiceCompletion
+public import Vegas.Game.Concurrent.Correspondence
+public import Vegas.Ledger.Periodic.Completion
 public import Interaction.MessageNetworkObservation
 
 @[expose] public section

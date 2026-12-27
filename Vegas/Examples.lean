@@ -23,5 +23,3 @@ public import Vegas.Examples.LateDrop
 public import Vegas.Examples.LateLeak
 public import Vegas.Examples.WithholdingForfeit
 public import Vegas.Examples.WaitingGame
-
-@[expose] public section

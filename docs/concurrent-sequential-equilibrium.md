@@ -228,7 +228,7 @@ The first two games have made this step. For the third:
 * The raw menu has more actions than the small trees. `Vegas.Paper.funded_onePacket_lift` extends an equilibrium of the
   one-packet game to the raw ledger; it does not say that every equilibrium of the raw ledger comes from one, which is what an
   impossibility needs. With deposits strictly above the payoff spread, a player with a clean record never sends
-  a forbidden packet in equilibrium ([strict count deterrence](../Vegas/Game/StrictCountDeterrence.lean)), as used for the
+  a forbidden packet in equilibrium ([strict count deterrence](../Vegas/Game/OnePacket/Raw/CountDeterrence.lean)), as used for the
   [late-opening ledger](sequential-se-open-problems.md#checked-starting-points).
 * None of the three games uses a forbidden packet, so we expect that no size of the deposits changes the conclusion.
   In the first game this is checked. The second is checked without deposits. Neither needed the lifting: the

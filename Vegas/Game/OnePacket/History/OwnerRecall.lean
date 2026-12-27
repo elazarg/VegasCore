@@ -101,7 +101,7 @@ theorem onePacket_commitment_handle {who : Player}
   rw [sends] at otherSends
   cases Option.some.inj otherSends
   have correct := ((countPermits_eq_true_iff _ _).mp counted).2.1
-  have callEq : ((localEnvelope timeouts) leaks who past view material).payload.call =
+  have callEq : (localEnvelope timeouts leaks who past view material).payload.call =
       material.call.packet := rfl
   unfold CountCallCorrect at correct
   rw [callEq, packet] at correct
@@ -163,7 +163,7 @@ theorem environment_lookup_initial (execution next : (application setup timeouts
     (reached : next ∈ (execution.environmentStep (application setup timeouts leaks)
       command).support)
     (facts : SettledFacts execution)
-    (clean : (CountClean timeouts) leaks execution)
+    (clean : CountClean timeouts leaks execution)
     (player : Player) (input : setup.informationGraph.InputId) :
     next.application.candidates.lookup (player, .initial input) =
       execution.application.candidates.lookup (player, .initial input) := by
@@ -207,7 +207,7 @@ theorem initialCandidates_of_trace {state}
           have previous := ih current rfl
           have rawTrace := (bounds.onePacketMenu timeouts leaks).toRawTrace
             (initialDistribution setup) horizon scheduler prior
-          have path := (reactive_protocol_graph_steps timeouts) leaks (initialDistribution setup)
+          have path := reactive_protocol_graph_steps timeouts leaks (initialDistribution setup)
             horizon scheduler current control joint realized
           have sameInputs := EventGraph.Config.Step.path_inputs_eq path
           intro player input
@@ -224,7 +224,7 @@ theorem initialCandidates_of_trace {state}
                   scheduler rawTrace)
               ((bounds.onePacketMenu_countClean timeouts leaks scheduler).history
                 (initialDistribution setup) horizon
-                (fun state _ => (countClean_initial timeouts) leaks state) prior)
+                (fun state _ => countClean_initial timeouts leaks state) prior)
               player input
           · rw [same]
 
@@ -245,7 +245,7 @@ theorem stateGrows_transition {current next : (application setup timeouts leaks)
     (keepsFixedCandidates_step timeouts leaks).transition (initialDistribution setup) horizon
       scheduler current next joint reached, ?_⟩
   exact EventGraph.Config.Step.path_history_prefix
-    ((reactive_protocol_graph_steps timeouts) leaks (initialDistribution setup) horizon scheduler
+    (reactive_protocol_graph_steps timeouts leaks (initialDistribution setup) horizon scheduler
       current next joint reached)
 
 omit [Fintype Player] in
@@ -287,7 +287,7 @@ theorem freshExact_of_trace {control : (application setup timeouts leaks).Contro
         serial := by
   have rawTrace := (bounds.onePacketMenu timeouts leaks).toRawTrace (initialDistribution setup)
     horizon scheduler trace
-  have recalled := (countRecall_history timeouts) leaks rawTrace
+  have recalled := countRecall_history timeouts leaks rawTrace
   rw [preparedFresh_history (timeouts := timeouts) horizon scheduler rawTrace player serial]
   apply not_congr
   rw [← recalled.1 player]
@@ -320,10 +320,10 @@ theorem recordedResponse_respond {control : (application setup timeouts leaks).C
               (control.execution.network.known who) material⟩⟩ := by
   have rawTrace := (bounds.onePacketMenu timeouts leaks).toRawTrace (initialDistribution setup)
     horizon scheduler trace
-  have recalled := (countRecall_history timeouts) leaks rawTrace
+  have recalled := countRecall_history timeouts leaks rawTrace
   obtain ⟨effective, _⟩ := (bounds.mem_onePacketActions timeouts leaks who _ _
     action).mp member
-  have normal := ((reactiveNormalization timeouts) leaks).menu_normal
+  have normal := (reactiveNormalization timeouts leaks).menu_normal
     (bounds.rawMenu timeouts leaks) who _ _ action effective
   rcases action with ⟨transmission⟩
   cases transmission with
@@ -472,7 +472,7 @@ theorem recallRecord_of_trace {state}
           rcases onePacket_transition_cases (timeouts := timeouts) legal realized with
             ⟨who, action, member, nextEq⟩ | ⟨command, moved⟩ | same
           · intro player
-            have recallEq := (respond_recall timeouts) leaks current.execution who player
+            have recallEq := respond_recall timeouts leaks current.execution who player
               action
             rw [← nextEq] at recallEq
             rw [recallEq]

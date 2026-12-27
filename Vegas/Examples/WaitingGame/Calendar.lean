@@ -9,7 +9,7 @@ public import Interaction.ReactiveTrafficState
 public import Interaction.ReactiveTurnInvariant
 public import Interaction.MessageInvariant
 public import Vegas.Examples.WaitingGame.Results
-public import Vegas.Pending.ReactiveServiceProgress
+public import Vegas.Ledger.Builder.Progress
 
 @[expose] public section
 

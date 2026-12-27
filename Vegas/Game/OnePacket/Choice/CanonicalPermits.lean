@@ -2,11 +2,11 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import Vegas.Pending.ExecutionFacts
-public import Vegas.Game.RevealService
-public import Vegas.Pending.ReactiveGuardedResponse
-public import Vegas.Pending.ReactiveOnePacketMenu
-public import Vegas.Pending.ReactiveOpeningWindow
+public import Vegas.Ledger.Response.ExecutionFacts
+public import Vegas.Game.Ledger.Basic
+public import Vegas.Ledger.Menu.GuardedResponse
+public import Vegas.Ledger.Audit.OnePacketMenu
+public import Vegas.Ledger.Response.OpeningWindow
 
 @[expose] public section
 
@@ -361,7 +361,7 @@ theorem onePacket_not_emitsOtherFor {horizon : Nat}
     (bounds.onePacketMenu timeouts leaks).toRawTrace (initialDistribution setup) horizon scheduler
       trace
   have clean := (bounds.onePacketMenu_countClean timeouts leaks scheduler).history
-    (initialDistribution setup) horizon (fun state _ => (countClean_initial timeouts) leaks state)
+    (initialDistribution setup) horizon (fun state _ => countClean_initial timeouts leaks state)
     trace
   have recalled := clean.1
   have signed := signedCommitments_history timeouts leaks (initialDistribution setup)
@@ -423,10 +423,10 @@ theorem onePacket_canonicalFreshSlot_exists {control : (application setup timeou
   have rawTrace := (bounds.onePacketMenu timeouts leaks).toRawTrace
     (initialDistribution setup) horizon
     scheduler trace
-  have recalled := (candidateRecall_history timeouts) leaks
+  have recalled := candidateRecall_history timeouts leaks
     (setup.initialDistribution.map setup.eventInputs)
     horizon scheduler rawTrace
-  obtain ⟨serial, _bound, fresh⟩ := (reactiveFreshSlot_le_recall timeouts) leaks
+  obtain ⟨serial, _bound, fresh⟩ := reactiveFreshSlot_le_recall timeouts leaks
     control.execution who recalled
   exact canonicalFreshSlot_isSome who _ serial fresh
 

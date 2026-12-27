@@ -3,8 +3,8 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import Vegas.Examples.LateOpeningLedger.Completion
-public import Vegas.Pending.ReactiveServiceOpportunity
-public import Vegas.Pending.ReactiveAsyncContract
+public import Vegas.Ledger.Builder.Opportunity
+public import Vegas.Ledger.Builder.Async
 
 @[expose] public section
 

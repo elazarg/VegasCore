@@ -4,7 +4,7 @@ module
 
 public import Vegas.Examples.WaitingGame.Equilibrium
 public import Vegas.Examples.WaitingGame.Service
-public import Vegas.Game.PrefixClientCorrespondence
+public import Vegas.Game.Concurrent.Correspondence
 
 @[expose] public section
 

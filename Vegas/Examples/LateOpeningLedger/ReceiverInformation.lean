@@ -4,8 +4,8 @@ module
 
 public import Vegas.Examples.LateOpeningLedger.Receiver
 public import Vegas.Examples.LateOpeningLedger.FailureSupport
-public import Vegas.Pending.ReactivePacketEvidence
-public import Vegas.Pending.ReactiveAssociationEvidence
+public import Vegas.Ledger.Execution.PacketEvidence
+public import Vegas.Ledger.Execution.AssociationEvidence
 
 @[expose] public section
 

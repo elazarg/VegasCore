@@ -3,8 +3,8 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import Vegas.Examples.OddsEvens.Service
-public import Vegas.Pending.PeriodicLastCallback
-public import Vegas.Pending.PairedPublication
+public import Vegas.Ledger.Periodic.LastActivation
+public import Vegas.Ledger.Concurrent.PairedPublication
 
 @[expose] public section
 

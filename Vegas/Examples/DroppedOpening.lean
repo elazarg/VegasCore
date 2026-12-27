@@ -9,5 +9,3 @@ public import Vegas.Examples.DroppedOpening.Ledger
 public import Vegas.Examples.DroppedOpening.LostDecisions
 public import Vegas.Examples.DroppedOpening.Program
 public import Vegas.Examples.DroppedOpening.Steps
-
-@[expose] public section

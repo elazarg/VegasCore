@@ -44,7 +44,7 @@ theorem transmissionsEmitted_serviceInvariant (scheduler : (application setup ti
     where
   respond execution responder action valid := by
     intro who entry member material transmits
-    rw [(respond_recall timeouts) leaks execution responder who action] at member
+    rw [respond_recall timeouts leaks execution responder who action] at member
     split at member
     · rename_i same
       subst same
@@ -82,7 +82,7 @@ theorem history_eventRecorded_iff
       scheduler).Trace
       (some control))
     (who : Player) (event : setup.informationGraph.EventId) :
-    (eventRecorded timeouts) leaks (control.execution.logs who) event = true ↔
+    eventRecorded timeouts leaks (control.execution.logs who) event = true ↔
       ∃ message ∈ (application setup timeouts leaks).outputs (control.execution.logs who),
         message.payload.call.event? setup.informationGraph = some event := by
   have emitted := (transmissionsEmitted_serviceInvariant (timeouts := timeouts) scheduler).history
@@ -126,7 +126,7 @@ theorem history_slotCommitted_iff
     SlotCommitted control.execution.network.inputs who serial ↔
       SlotCommitted ((application setup timeouts leaks).outputs (control.execution.logs who)) who
         serial := by
-  have recalled := (countRecall_history timeouts) leaks trace
+  have recalled := countRecall_history timeouts leaks trace
   rw [← recalled.1 who]
   constructor
   · rintro ⟨message, input, sender, committed⟩

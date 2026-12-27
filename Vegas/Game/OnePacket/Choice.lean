@@ -7,5 +7,11 @@ public import Vegas.Game.OnePacket.Choice.Content
 public import Vegas.Game.OnePacket.Choice.HonestResponse
 public import Vegas.Game.OnePacket.Choice.Opening
 public import Vegas.Game.OnePacket.Choice.PendingEvent
+public import Vegas.Game.OnePacket.Choice.ProgramTurn
 public import Vegas.Game.OnePacket.Choice.SlotResponse
-public import Vegas.Game.OnePacket.Choice.SourceTurn
+
+/-! # Choices of the one-packet game
+
+What a player may send at a turn of the one-packet game, and which choice of the program it stands
+for.
+-/

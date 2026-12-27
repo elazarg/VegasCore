@@ -239,19 +239,19 @@ class DocReferenceTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             (root / "lakefile.toml").write_text("", encoding="utf-8")
-            (root / "Vegas/Pending").mkdir(parents=True)
-            (root / "Vegas/Pending/EventApplication.lean").write_text(
+            (root / "Vegas/Ledger").mkdir(parents=True)
+            (root / "Vegas/Ledger/EventApplication.lean").write_text(
                 "namespace Vegas.EventGraphRuntime\nend Vegas.EventGraphRuntime\n", encoding="utf-8"
             )
             (root / "README.md").write_text(
-                "See `Vegas/Pending/EventGraphRuntime.lean`.", encoding="utf-8"
+                "See `Vegas/Ledger/EventGraphRuntime.lean`.", encoding="utf-8"
             )
             subprocess.run(["git", "init", "-q", str(root)], check=True)
             subprocess.run(["git", "-C", str(root), "add", "README.md"], check=True)
             result = subprocess.run([sys.executable, str(SCRIPT)], cwd=root,
                                     capture_output=True, text=True)
         self.assertNotEqual(result.returncode, 0)
-        self.assertIn("missing local file `Vegas/Pending/EventGraphRuntime.lean`", result.stdout)
+        self.assertIn("missing local file `Vegas/Ledger/EventGraphRuntime.lean`", result.stdout)
 
     def test_markdown_checks_lean_names_and_unqualified_camel_case(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -361,7 +361,7 @@ class DocReferenceTests(unittest.TestCase):
             (root / "lakefile.toml").write_text("", encoding="utf-8")
             (root / "README.md").write_text("No local paths.", encoding="utf-8")
             (root / "notes.md").write_text(
-                "See `Vegas/Pending/DoesNotExist.lean`.", encoding="utf-8"
+                "See `Vegas/Ledger/DoesNotExist.lean`.", encoding="utf-8"
             )
             subprocess.run(["git", "init", "-q", str(root)], check=True)
             subprocess.run(["git", "-C", str(root), "add", "README.md"], check=True)

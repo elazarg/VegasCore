@@ -4,7 +4,7 @@ module
 
 public import Vegas.Examples.LateOpeningLedger.Model
 public import Interaction.ReactiveServiceInvariant
-public import Vegas.Pending.ReactiveServiceProgress
+public import Vegas.Ledger.Builder.Progress
 
 @[expose] public section
 

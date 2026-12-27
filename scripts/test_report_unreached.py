@@ -63,16 +63,20 @@ class MentionTests(unittest.TestCase):
 
 
 class ReviewTests(unittest.TestCase):
-    def test_import_walk_includes_transitive_imports_and_skips_external_packages(self):
+    def test_import_walk_follows_imports_and_skips_packages_and_entry_files(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
             sources = {"Paper": "public import Middle", "Middle": "import Leaf Mathlib",
-                       "Leaf": "", "StandAlone": "-- import Paper", "VegasTests": ""}
+                       "Leaf": "", "StandAlone": "-- import Paper", "VegasTests": "",
+                       "Folder": "module\n/-! doc -/\npublic import Folder.Part",
+                       "Folder.Part": "import Leaf\ndef part := 1"}
             for module, text in sources.items():
-                (root / f"{module}.lean").write_text(text)
-            tracked = "".join(f"{m}.lean\0" for m in sources)
+                path = root / f"{module.replace('.', '/')}.lean"
+                path.parent.mkdir(exist_ok=True)
+                path.write_text(text)
+            tracked = "".join(f"{m.replace('.', '/')}.lean\0" for m in sources)
             with patch.object(REPORT.subprocess, "check_output", return_value=tracked):
-                self.assertEqual(REPORT.outside_imports(root), {"StandAlone"})
+                self.assertEqual(REPORT.outside_imports(root), {"StandAlone", "Folder.Part"})
 
     def test_missing_and_stale_reviews_are_both_reported(self):
         guide = "[First](../Vegas/First.lean) and [Old](../Vegas/Old.lean)"

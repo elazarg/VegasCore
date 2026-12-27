@@ -3,9 +3,9 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import Interaction.ReactiveResponseEvaluation
-public import Vegas.Game.IntendedAuthenticOpening
+public import Vegas.Game.Program.AuthenticOpening
 public import Vegas.Game.OnePacket.Delivery.Game
-public import Vegas.Pending.ReactiveNormalization
+public import Vegas.Ledger.Response.Normalization
 
 @[expose] public section
 
@@ -57,7 +57,7 @@ structure ProgramTurn {who : Player} (source : (setup.offeredModel omits).Inform
     (info : (application setup timeouts leaks).Info) : Prop where
   projected : source.1 = projectView setup timeouts leaks who info
   own : (delivery O timeouts leaks bounds horizon scheduler).Own who
-    (((reactiveNormalization timeouts) leaks).info who info)
+    ((reactiveNormalization timeouts leaks).info who info)
 
 /-- **An assessment of a ledger game keeps the decisions and beliefs of an assessment of the
 program.** -/

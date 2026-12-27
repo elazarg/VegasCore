@@ -6,9 +6,9 @@ public import Vegas.Compile.EventGraphAssembly
 public import Vegas.Compile.EventGraphDeviation
 public import Vegas.Compile.EventGraphHistory
 public import Vegas.Compile.EventGraphObservation
-public import Vegas.Game.EventCompilation
-public import Vegas.Pending.EventApplication
-public import Vegas.Pending.ExclusionPolicyDistribution
+public import Vegas.Game.Graph.Compilation
+public import Vegas.Ledger.Contract.Basic
+public import Vegas.Ledger.Outcome.DrainContinuation
 public import VegasTests.SourceSemantics
 
 @[expose] public section

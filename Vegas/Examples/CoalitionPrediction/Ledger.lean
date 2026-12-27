@@ -3,8 +3,8 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import Vegas.Examples.CoalitionPrediction.Source
-public import Vegas.Game.AsyncDeviationReadout
-public import Vegas.Pending.ServiceRosterAsync
+public import Vegas.Game.Nash.DeviationReadout
+public import Vegas.Ledger.Roster.Async
 public import Interaction.MessageNetworkObservation
 public import Interaction.ReactiveRoundCongruence
 

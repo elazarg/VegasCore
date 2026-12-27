@@ -3,7 +3,7 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import Vegas.Examples.OffPathAudit.Equilibrium
-public import Vegas.Game.ClientImplementation
+public import Vegas.Game.Client.Implementation
 
 @[expose] public section
 

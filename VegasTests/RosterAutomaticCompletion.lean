@@ -4,8 +4,8 @@ module
 
 public import Vegas.Expr.Simple
 public import Vegas.Compile.EventGraphInputs
-public import Vegas.Pending.ReactiveRuntime
-public import Vegas.Pending.ServiceRoster
+public import Vegas.Ledger.Execution.Application
+public import Vegas.Ledger.Roster.Basic
 
 @[expose] public section
 

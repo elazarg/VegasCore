@@ -4,7 +4,7 @@ module
 
 public import Vegas.Compile.EventGraphBacktranslation
 public import Vegas.Game.OnePacket.Protocol
-public import Vegas.Game.OnePacket.Replay.View
+public import Vegas.Game.Replay.View
 
 @[expose] public section
 
@@ -61,7 +61,7 @@ def honestResponse (assessment : setup.intendedModel.BehavioralAssessment) (who 
         match choice.bind (encodeEventAction? setup.program event) with
         | none => ⟨none⟩
         | some action =>
-            (canonicalServiceDecision timeouts) leaks who past view event action
+            canonicalServiceDecision timeouts leaks who past view event action
 
 end AsIfHonest
 

@@ -12,3 +12,8 @@ public import Vegas.Game.OnePacket.History.OwnerSettled
 public import Vegas.Game.OnePacket.History.OwnerView
 public import Vegas.Game.OnePacket.History.Retention
 public import Vegas.Game.OnePacket.History.SentPackets
+
+/-! # Histories of the one-packet game
+
+What a history of the one-packet game determines, and what a player remembers of it.
+-/

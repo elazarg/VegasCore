@@ -15,5 +15,3 @@ public import Vegas.Examples.WaitingGame.Results
 public import Vegas.Examples.WaitingGame.Service
 public import Vegas.Examples.WaitingGame.Subgame
 public import Vegas.Examples.WaitingGame.Values
-
-@[expose] public section

@@ -5,7 +5,7 @@ module
 public import Vegas.Examples.OddsEvens.Setup
 public import Vegas.Examples.OddsEvens.FairDecode
 public import Vegas.Examples.OddsEvens.FairSequential
-public import Vegas.Game.IntendedAuthenticOpening
+public import Vegas.Game.Program.AuthenticOpening
 public import GameTheory.Math.Probability.FiniteUniform
 
 @[expose] public section

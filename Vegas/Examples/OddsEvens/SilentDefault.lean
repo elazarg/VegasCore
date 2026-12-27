@@ -3,8 +3,8 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import Vegas.Examples.OddsEvens.UnauditedNash
-public import Vegas.Pending.ReactiveSignedCommitments
-public import Vegas.Pending.ExclusionFailureOwners
+public import Vegas.Ledger.Execution.SignedCommitments
+public import Vegas.Ledger.Execution.DisqualificationEvidence
 public import Interaction.ReactivePolicyInvariant
 public import Interaction.ReactiveRoundTrace
 

@@ -3,9 +3,9 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import Vegas.Examples.Coordination.OpeningContinuation
-public import Vegas.Pending.PeriodicBinding
-public import Vegas.Pending.PairedCountVerdict
-public import Vegas.Pending.ThinnedCountCollection
+public import Vegas.Ledger.Periodic.Binding
+public import Vegas.Ledger.Audit.PairedCountVerdict
+public import Vegas.Ledger.Audit.ThinnedCollection
 public import Interaction.ReactiveLegalContinuation
 
 @[expose] public section

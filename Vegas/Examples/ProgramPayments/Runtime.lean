@@ -3,10 +3,10 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import Vegas.Examples.ProgramPayments.RuntimeService
-public import Vegas.Game.ProgramPaymentAsyncNash
-public import Vegas.Game.SourceProtocolNash
-public import Vegas.Pending.PairedPublication
-public import Vegas.Pending.ReactiveAssociationEvidence
+public import Vegas.Game.Nash.Payments
+public import Vegas.Game.Program.ProtocolNash
+public import Vegas.Ledger.Concurrent.PairedPublication
+public import Vegas.Ledger.Execution.AssociationEvidence
 public import Vegas.Compile.EventGraphParameterReadout
 
 @[expose] public section

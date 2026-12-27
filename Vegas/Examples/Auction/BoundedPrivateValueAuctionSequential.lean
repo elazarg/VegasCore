@@ -3,7 +3,7 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import Vegas.Examples.Auction.BoundedPrivateValueAuctionEconomic
-public import Vegas.Game.IntendedHistory
+public import Vegas.Game.Program.IntendedHistory
 public import Vegas.Source.FiniteSupport
 public import GameTheoryExtensions.Analysis.Protocol.ConsistencyCompletion
 

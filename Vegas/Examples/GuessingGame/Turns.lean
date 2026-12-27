@@ -4,10 +4,10 @@ module
 
 public import Interaction.ReactiveRoundTrace
 public import Vegas.Examples.GuessingGame.Values
-public import Vegas.Pending.ReactiveBoundedHandles
-public import Vegas.Pending.ReactiveOpeningWindow
-public import Vegas.Pending.ReactivePolicy
-public import Vegas.Pending.ReactiveSelectionObservation
+public import Vegas.Ledger.Menu.BoundedHandles
+public import Vegas.Ledger.Response.OpeningWindow
+public import Vegas.Ledger.Response.Decision
+public import Vegas.Ledger.View.Maintenance
 
 @[expose] public section
 

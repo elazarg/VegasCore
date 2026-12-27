@@ -109,5 +109,3 @@ public import Interaction.ReactiveTurnInvariant
 public import Interaction.ScheduledOpening
 public import Interaction.ThinnedEvidenceService
 public import Interaction.TimedDelivery
-
-@[expose] public section

@@ -4,7 +4,7 @@ module
 
 public import Vegas.Examples.Coordination.CertifiedBinding
 public import Vegas.Examples.OddsEvens.UnauditedNash
-public import Vegas.Game.CompilerDeviationFunding
+public import Vegas.Game.Client.DeviationFunding
 
 @[expose] public section
 
