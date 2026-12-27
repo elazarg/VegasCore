@@ -6,17 +6,17 @@ public import Vegas.Examples.OffPathAudit.Announcement
 
 @[expose] public section
 
-/-! # Control laws at the four callbacks after the public announcement -/
+/-! # Control laws at the four activations after the public announcement -/
 
 noncomputable section
 namespace Vegas.Examples.OffPathAudit
 
-open Interaction EventGraphRuntime GameTheory.Math.Probability Player
+open Interaction Ledger GameTheory.Math.Probability Player
 
 def rowStep (p : Player → app.Policy) (i : Player) (ex : app.Execution) : PMF app.Execution :=
-  (p i (callbackInput ex i).1 (callbackInput ex i).2).map (respondAt ex i)
+  (p i (activationInput ex i).1 (activationInput ex i).2).map (respondAt ex i)
 
-def beforeCallback (p : Player → app.Policy) (i : Player) : PMF app.Execution :=
+def beforeActivation (p : Player → app.Policy) (i : Player) : PMF app.Execution :=
   let x := PMF.pure markedRoot
   let y := x.bind (rowStep p first)
   let c := y.bind (rowStep p second)
@@ -35,10 +35,10 @@ inductive Before : Player → app.Execution → Prop
       (respondAt (respondAt (respondAt markedRoot first x) second y) productCheck c)
 
 private theorem before_next {i j : Player} (p : Player → app.Policy)
-    (prior : ∀ ex ∈ (beforeCallback p i).support, Before i ex)
+    (prior : ∀ ex ∈ (beforeActivation p i).support, Before i ex)
     (step : ∀ ex, Before i ex → ∀ a, Before j (respondAt ex i a))
-    (law : beforeCallback p j = (beforeCallback p i).bind (rowStep p i)) :
-    ∀ ex ∈ (beforeCallback p j).support, Before j ex := by
+    (law : beforeActivation p j = (beforeActivation p i).bind (rowStep p i)) :
+    ∀ ex ∈ (beforeActivation p j).support, Before j ex := by
   intro ex mem
   rw [law] at mem
   obtain ⟨old, hit, act⟩ := (PMF.mem_support_bind_iff ..).mp mem
@@ -46,8 +46,8 @@ private theorem before_next {i j : Player} (p : Player → app.Policy)
   exact step old (prior old hit) a
 
 theorem before_supported (p : Player → app.Policy) (i) :
-    ∀ ex ∈ (beforeCallback p i).support, Before i ex := by
-  have hx : ∀ ex ∈ (beforeCallback p first).support, Before first ex := by
+    ∀ ex ∈ (beforeActivation p i).support, Before i ex := by
+  have hx : ∀ ex ∈ (beforeActivation p first).support, Before first ex := by
     intro ex mem; cases (PMF.mem_support_pure_iff ..).mp mem; exact .start
   have hy := before_next (j := second) p hx (by rintro _ h x; cases h; exact .nextX x) rfl
   have hc := before_next (j := productCheck) p hy (by
@@ -59,12 +59,12 @@ theorem before_supported (p : Player → app.Policy) (i) :
 private theorem Before.called {i ex} (h : Before i ex) : Called ex i := by cases h <;> rfl
 
 theorem Before.input {i ex} (h : Before i ex) :
-    callbackInput ex i = callbackInput markedRoot i := by
+    activationInput ex i = activationInput markedRoot i := by
   cases h with
   | start => rfl
-  | nextX x => exact (hidden_callback_inputs x ⟨none⟩ ⟨none⟩).1
-  | nextY x y => exact (hidden_callback_inputs x y ⟨none⟩).2.1
-  | nextC x y c => exact (hidden_callback_inputs x y c).2.2
+  | nextX x => exact (hidden_activation_inputs x ⟨none⟩ ⟨none⟩).1
+  | nextY x y => exact (hidden_activation_inputs x y ⟨none⟩).2.1
+  | nextC x y c => exact (hidden_activation_inputs x y c).2.2
 
 def fuel : Player → Nat
   | .first => 1 | .second => 3 | .productCheck => 5 | .equalityCheck => 7
@@ -73,7 +73,7 @@ def remaining : Player → Nat
   | .first => 6 | .second => 5 | .productCheck => 4 | .equalityCheck => 3
 
 def cutLaw (p : Player → app.Policy) (i : Player) : PMF app.ProtocolState :=
-  (beforeCallback p i).map fun ex => active (remaining i) i (activate i ex)
+  (beforeActivation p i).map fun ex => active (remaining i) i (activate i ex)
 
 def steps (p : Player → app.Policy) (n : Nat) :=
   (fun law => law.bind (app.controlStep (initialDistribution setup) horizon builder p))^[n]
@@ -92,10 +92,10 @@ private theorem respond_step (p : Player → app.Policy) (n : Nat) (i : Player) 
   exact PMF.bind_pure_comp _ _
 
 private theorem advance (p : Player → app.Policy) (i j : Player)
-    (law : beforeCallback p j = (beforeCallback p i).bind (rowStep p i))
+    (law : beforeActivation p j = (beforeActivation p i).bind (rowStep p i))
     (time : fuel j = fuel i + 2) (left : remaining i = remaining j + 1)
     (prior : steps p (fuel i) = cutLaw p i) : steps p (fuel j) = cutLaw p j := by
-  have response : steps p (fuel i + 1) = (beforeCallback p j).map (idle (remaining i)) := by
+  have response : steps p (fuel i + 1) = (beforeActivation p j).map (idle (remaining i)) := by
     rw [steps_succ, prior, cutLaw, PMF.bind_map,
       law, PMF.map_bind]
     apply congrArg (PMF.bind _); funext ex

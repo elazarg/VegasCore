@@ -11,7 +11,7 @@ public import Interaction.ReactivePublication
 
 Authenticated unpublished envelopes of an owner are pending exactly when they
 appear in that owner's output recall. When there is at most one eligible
-envelope, the owner's recall determines which envelope the service selects.
+envelope, the owner's recall determines which envelope the ledger selects.
 -/
 
 namespace Interaction.ReactiveApplication

@@ -10,7 +10,7 @@ public import Vegas.Ledger.Execution.GraphSteps
 
 /-! # Timing and authenticity of received ledger packets -/
 
-namespace Vegas.EventGraphRuntime
+namespace Vegas.Ledger
 
 open Interaction GameTheory.Protocol ReactiveApplication
 
@@ -22,9 +22,9 @@ variable {Player Recipient : Type} [DecidableEq Player]
 local notation "app" => reactiveApplication timeouts leaks
 
 private theorem trafficStep_token (initial : PMF (State graph)) (horizon : Nat)
-    (scheduler : (app).Scheduler) (before after : (app).ProtocolState)
+    (builder : (app).Builder) (before after : (app).ProtocolState)
     (joint : Player → Option (app).Action)
-    (reached : after ∈ ((app).transition initial horizon scheduler before joint).support)
+    (reached : after ∈ ((app).transition initial horizon builder before joint).support)
     (record : (app).TrafficRecord) (sent : record ∈ (app).trafficStep before after) :
     record.envelope.payload.token = record.observation.tokenFor record.envelope.payload.call := by
   cases before with
@@ -58,10 +58,10 @@ private theorem trafficStep_token (initial : PMF (State graph)) (horizon : Nat)
 /-- If a valid envelope has been emitted, its event's predecessors are still
 complete at the current execution. This applies on legal raw histories. -/
 theorem completed_of_valid_traffic (initial : PMF (State graph)) (horizon : Nat)
-    (scheduler : (app).Scheduler) :
-    ∀ {state} (trace : ((app).protocol initial horizon scheduler).Trace state)
+    (builder : (app).Builder) :
+    ∀ {state} (trace : ((app).protocol initial horizon builder).Trace state)
       (control : (app).Control), state = some control →
-      ∀ record ∈ (app).trafficAudit initial horizon scheduler trace,
+      ∀ record ∈ (app).trafficAudit initial horizon builder trace,
       ∀ event, record.envelope.payload.call.event? graph = some event →
       record.envelope.payload.tokenValid = true →
       ∀ prior ∈ graph.order.predecessors event,
@@ -75,16 +75,16 @@ theorem completed_of_valid_traffic (initial : PMF (State graph)) (horizon : Nat)
     rw [ReactiveApplication.trafficAudit, List.mem_append] at sent
     cases before with
     | none =>
-      have empty : (app).trafficAudit initial horizon scheduler trace = [] :=
-        (app).trafficAudit_eq_stateTraffic initial horizon scheduler trace
+      have empty : (app).trafficAudit initial horizon builder trace = [] :=
+        (app).trafficAudit_eq_stateTraffic initial horizon builder trace
       simp [empty, ReactiveApplication.trafficStep] at sent
     | some previous =>
-      have path := reactive_protocol_graph_steps timeouts leaks initial horizon scheduler
+      have path := reactive_protocol_graph_steps timeouts leaks initial horizon builder
         previous control joint reached
       apply EventGraph.Config.Step.path_completed_mono path
       rcases sent with earlier | new
       · exact ih previous rfl record earlier event named valid prior predecessor
-      · have token := trafficStep_token timeouts leaks initial horizon scheduler
+      · have token := trafficStep_token timeouts leaks initial horizon builder
           (some previous) (some control) joint reached record new
         obtain ⟨candidate, call, issued⟩ := (WitnessedPacket.tokenValid_iff _).mp valid
         cases Option.some.inj (call.symm.trans named)
@@ -102,8 +102,8 @@ theorem completed_of_valid_traffic (initial : PMF (State graph)) (horizon : Nat)
 /-- Clock-dependent delivery cannot expose a token-valid packet before any
 of its event's prerequisites is complete. -/
 theorem completed_of_valid_delivered (initial : PMF (State graph)) (horizon : Nat)
-    (scheduler : (app).Scheduler) (control : (app).Control)
-    (trace : ((app).protocol initial horizon scheduler).Trace (some control))
+    (builder : (app).Builder) (control : (app).Control)
+    (trace : ((app).protocol initial horizon builder).Trace (some control))
     (delay : Recipient → Message Player (WitnessedPacket graph) → Nat) (recipient : Recipient)
     (message : Message Player (WitnessedPacket graph))
     (seen : message ∈ control.execution.deliveredArchive (app) PublicView.clock delay recipient)
@@ -113,8 +113,8 @@ theorem completed_of_valid_delivered (initial : PMF (State graph)) (horizon : Na
     prior ∈ control.execution.application.config.cut.completed := by
   obtain ⟨record, sent, rfl, _⟩ :=
     ((app).mem_deliveredPackets PublicView.clock delay recipient _ _ _).mp seen
-  apply completed_of_valid_traffic timeouts leaks initial horizon scheduler trace control rfl
+  apply completed_of_valid_traffic timeouts leaks initial horizon builder trace control rfl
     record _ event named valid prior predecessor
-  rwa [(app).trafficAudit_eq_stateTraffic initial horizon scheduler trace]
+  rwa [(app).trafficAudit_eq_stateTraffic initial horizon builder trace]
 
-end Vegas.EventGraphRuntime
+end Vegas.Ledger

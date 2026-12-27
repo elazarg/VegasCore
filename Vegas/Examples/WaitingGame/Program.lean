@@ -80,7 +80,7 @@ def utility (loss reward : ℝ) (result : Unit × PublicOutcome program) (who : 
 
 /-- The reveals do not wait for each other. -/
 abbrev dependencies := setup.dataflowGraph.bindingDependencies setup.revealDependencies
-abbrev graph := serviceGraph setup dependencies
+abbrev graph := compiledGraph setup dependencies
 
 theorem relaxed : graph.RevealRelaxedOrdered :=
   setup.informationGraph.relaxReveals.relaxBindings_revealRelaxedOrdered

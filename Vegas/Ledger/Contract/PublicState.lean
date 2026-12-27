@@ -11,7 +11,7 @@ public import Vegas.EventGraph.RevealRelaxation
 
 noncomputable section
 
-namespace Vegas.EventGraphRuntime
+namespace Vegas.Ledger
 
 open Interaction Vegas.EventGraph
 
@@ -38,7 +38,7 @@ def BindingIncludable (timeouts : EventTimeouts graph) (view : PublicView graph)
   message.sender ∉ view.observation.disqualified ∧ match message.payload with
   | .commitment event candidate =>
       view.EventReady event ∧
-      (match view.activatedAt event with
+      (match view.readySince event with
         | none => False
         | some entered => view.clock - entered < timeouts.duration event) ∧
       (match nodeView graph event with
@@ -147,12 +147,12 @@ theorem State.publicView_bindingIncludable (timeouts : EventTimeouts graph)
   · simp [inactive, handle, Message.sender]
   simp only [inactive, not_false_eq_true, true_and]
   by_cases ready : state.config.cut.Ready event
-  · by_cases timely : state.WithinDeadline timeouts event
+  · by_cases meets : state.WithinDeadline timeouts event
     · cases view : nodeView graph event <;>
-        simp [handle, Message.sender, inactive, ready, timely, view,
+        simp [handle, Message.sender, inactive, ready, meets, view,
           State.publicView, State.HandleUnused]
       split_ifs <;> simp_all
-    · simp [handle, Message.sender, inactive, ready, timely]
+    · simp [handle, Message.sender, inactive, ready, meets]
   · simp [handle, Message.sender, inactive, ready]
 
 /-- The number of completed binding instructions owned by this player. -/
@@ -162,4 +162,4 @@ def PublicView.bindingCount (view : PublicView graph) (who : Player) : Nat :=
     | .binding owner _ => decide (owner = who)
     | .publicData _ | .privateInput _ _ | .publication _ => false
 
-end Vegas.EventGraphRuntime
+end Vegas.Ledger

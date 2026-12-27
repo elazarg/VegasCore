@@ -11,7 +11,7 @@ public import GameTheoryExtensions.Math.Probability.Expectation
 
 @[expose] public section
 
-/-! # Commitment traffic in a native pending-message experiment
+/-! # Commitment traffic in a ledger pending-message experiment
 
 The sender privately registers one bit with an explicit ideal functionality,
 then submits an ordinary observable handle. Cleartext and value-bearing
@@ -19,7 +19,7 @@ opening messages use the same pool. The opponent can inspect pending traffic;
 the entire wire pool, not merely its delivered view, is independent of the
 registered bit before opening. The bounded experiment exposes only the wire
 pool to continuation policies. Its opening handler checks the owner on
-messages submitted through the native sender capability.
+messages submitted through the ledger sender capability.
 
 These are bounded protocol tests, not a source-compiler theorem or a
 cryptographic realization. There is no release barrier, forced opening,
@@ -40,13 +40,13 @@ inductive Wire where
 abbrev Pool := MessagePool Bool Wire
 
 structure Setup where
-  service : IdealCommitments Bool Unit Bool
+  commitments : IdealCommitments Bool Unit Bool
   pool : Pool
 
 /-- Private ideal registration and public handle transmission are separate
 operations. The wire message contains no private registration argument. -/
 def honestSetup (value : Bool) : Setup where
-  service := (IdealCommitments.empty.sealValue false () value).state
+  commitments := (IdealCommitments.empty.sealValue false () value).state
   pool := ((MessagePool.empty Bool Wire).submit false (.commit (false, ()))).2
 
 def expose (setup : Setup) : Setup :=
@@ -70,7 +70,7 @@ theorem cleartext_views_distinct :
   have hpayload := (List.cons.inj hvalues).1
   cases hpayload
 
-/-- Even a scheduler inspecting the complete wire pool sees the same state.
+/-- Even a builder inspecting the complete wire pool sees the same state.
 The private ideal table is deliberately not part of this observation. -/
 theorem sealed_pool_eq (first second : Bool) :
     (honestSetup first).pool = (honestSetup second).pool := rfl
@@ -81,7 +81,7 @@ theorem delivered_commitment_view_eq (first second : Bool) :
 
 /-- Any subsequent computation that receives only the wire pool has the same
 law. This excludes access to the private table or an authorized opening; it
-does not establish security for an unrestricted ideal-service context. -/
+does not establish security for an unrestricted context with an ideal contract. -/
 theorem wire_continuation_distribution {Outcome : Type}
     (continueWith : Pool → PMF Outcome) (first second : Bool) :
     continueWith (expose (honestSetup first)).pool =
@@ -90,16 +90,16 @@ theorem wire_continuation_distribution {Outcome : Type}
 /-- Giving a context unrestricted access to the ideal verifier would disclose
 the bit with one query. The wire-only context boundary is essential. -/
 theorem unrestricted_verifier_reveals (value : Bool) :
-    (honestSetup value).service.verify ⟨(false, ()), true⟩ = value := by
+    (honestSetup value).commitments.verify ⟨(false, ()), true⟩ = value := by
   cases value <;> rfl
 
 /-- Check that an opening handle belongs to the message's declared sender.
-Provenance requires a message produced through the native submission
+Provenance requires a message produced through the ledger submission
 capability; the public `Message` constructor alone does not authenticate it. -/
 def openingAccepted (setup : Setup) (message : Message Bool Wire) : Bool :=
   match message.payload with
   | .opening handle claimed =>
-      (message.sender == handle.1) && setup.service.verify ⟨handle, claimed⟩
+      (message.sender == handle.1) && setup.commitments.verify ⟨handle, claimed⟩
   | _ => false
 
 /-- In this one-slot experiment the opponent cannot probe the sender's bit,
@@ -136,7 +136,7 @@ theorem opening_still_pending (value : Bool) :
     (deliverOpening value).pool.ledger = [] := rfl
 
 /-- Hiding cannot extend past observation of the value-bearing opening,
-even if the scheduler has not included any message yet. -/
+even if the builder has not included any message yet. -/
 theorem opening_views_distinct :
     (deliverOpening false).pool.observe true ≠
       (deliverOpening true).pool.observe true := by
@@ -148,7 +148,7 @@ theorem opening_views_distinct :
   have hpayload := (List.cons.inj (List.cons.inj hvalues).2).1
   cases hpayload
 
-/-- Inclusion uses the native pool operation; application validation uses its
+/-- Inclusion uses the ledger pool operation; application validation uses its
 returned preexisting message, with no fresh sender consultation. -/
 def includeOpening (value : Bool) : Bool × Pool :=
   let setup := deliverOpening value

@@ -10,7 +10,7 @@ public import Vegas.Game.Program.EquilibriumExistence
 /-! # The ledger does not keep Bob's decisions
 
 In the program Bob bets on a good label if Alice has opened, and on a bad one if she has left. Now
-let Bob see Alice's late opening while it is pending, and let the scheduler draw whether it is
+let Bob see Alice's late opening while it is pending, and let the builder draw whether it is
 included. Then Bob believes the same about the label in both cases. If he makes the two bets of the
 program, then one of them loses in expectation, and he prefers not to bet. So no sequential
 equilibrium of the ledger game keeps the decisions of the program
@@ -25,18 +25,18 @@ noncomputable section
 
 namespace Vegas.Examples.DroppedOpening
 
-open SourceProgram EventGraph EventGraphRuntime Interaction GameTheory GameTheory.Protocol
+open SourceProgram EventGraph Ledger Interaction GameTheory GameTheory.Protocol
   GameTheory.Protocol.ExecutionProtocol GameTheory.Protocol.InformationModel
-  GameTheory.Math.Probability LateOpeningRuntimeSource LateOpeningLedger
+  GameTheory.Math.Probability LateOpeningSource LateOpeningLedger
 
 variable {q : Chance} {h : (ledger q).History} {bit : Bool} {label : Fin 3} {published : Bool}
 
-local notation "D" => delivery leaving deadlines leaks bounds horizon (scheduler q)
+local notation "D" => delivery leaving deadlines leaks bounds horizon (builder q)
 
 /-- The ledger game ends. -/
 theorem ledger_ends (q : Chance) : (ledger q).WellFoundedHistories :=
   ((bounds.onePacketMenu deadlines leaks).bounded initial horizon
-    (scheduler q)).wellFoundedHistories
+    (builder q)).wellFoundedHistories
 
 instance finiteLedger : Finite (ledger q).History :=
   (bounds.onePacketMenu deadlines leaks).finite_history _ _ _
@@ -45,12 +45,12 @@ instance finiteLedger : Finite (ledger q).History :=
 abbrev LedgerEquilibrium (client : (ledgerInformation q).BehavioralAssessment) : Prop :=
   client.IsSequentialEquilibrium
     ((bounds.onePacketMenu deadlines leaks).decisionInformationAntichain initial horizon
-      (scheduler q)) (ledger_ends q) (ledgerPays q)
+      (builder q)) (ledger_ends q) (ledgerPays q)
 
 /-- The client keeps the decisions and beliefs of the assessment of the program. -/
 abbrev Keeps (assessment : (setup.offeredModel true).BehavioralAssessment)
     (client : (ledgerInformation q).BehavioralAssessment) : Prop :=
-  AssessmentFidelity leaving deadlines leaks bounds horizon (scheduler q)
+  AssessmentFidelity leaving deadlines leaks bounds horizon (builder q)
     (bounds.onePacketMenu deadlines leaks) assessment client
 
 /-- **A client that keeps the decisions of the program bets as in the program.** Bob ends with what
@@ -154,7 +154,7 @@ theorem refusal_pays (current : h.state = some (betControl bit label published))
 /-- **The bet of the program must not lose in expectation**, with Bob's belief on the ledger. -/
 theorem bet_worth {assessment : (setup.offeredModel true).BehavioralAssessment}
     (equilibrium : Equilibrium assessment) {client : (ledgerInformation q).BehavioralAssessment}
-    (keeps : Keeps assessment client) (native : LedgerEquilibrium client)
+    (keeps : Keeps assessment client) (onLedger : LedgerEquilibrium client)
     {site : (ledgerInformation q).InformationSite bob}
     (here : site.1 = betInfo bit label published) :
     0 ≤ expect ((client.belief bob site).map fun h => stateLabel h.1.state)
@@ -164,7 +164,7 @@ theorem bet_worth {assessment : (setup.offeredModel true).BehavioralAssessment}
     obtain ⟨mark, current, _, _, placed⟩ := bet_root (h.2.trans here)
     exact ⟨mark, current, placed⟩
   have least := client.le_value_of_attains (ledger_ends q) (ledgerPays q bob) site
-    (native.1 bob site) 0 (punctual q bob) fun h _ final reached => by
+    (onLedger.1 bob site) 0 (punctual q bob) fun h _ final reached => by
       obtain ⟨mark, current, placed⟩ := stands h
       exact (refusal_pays current placed _ reached).ge
   refine least.trans ?_
@@ -188,18 +188,18 @@ theorem exists_equilibrium : ∃ assessment : (setup.offeredModel true).Behavior
   setup.exists_sequentialEquilibrium_of_payoff true pays
 
 /-- **No sequential equilibrium of the ledger game keeps the decisions of the program.** The
-scheduler includes a late packet with a chance that is neither zero nor one. -/
+builder includes a late packet with a chance that is neither zero nor one. -/
 theorem not_preserved (included : 0 < q.1) (dropped : q.1 < 1)
     {assessment : (setup.offeredModel true).BehavioralAssessment}
     (equilibrium : Equilibrium assessment) :
     ¬ ∃ client : (ledgerInformation q).BehavioralAssessment,
       Keeps assessment client ∧ LedgerEquilibrium client := by
-  rintro ⟨client, keeps, native⟩
+  rintro ⟨client, keeps, onLedger⟩
   obtain ⟨opened, first⟩ := exists_site included dropped true 0 true
   obtain ⟨left, second⟩ := exists_site included dropped true 0 false
-  have good := bet_worth equilibrium keeps native first
-  have bad := bet_worth equilibrium keeps native second
-  rw [label_belief_eq included dropped native.2 first second] at good
+  have good := bet_worth equilibrium keeps onLedger first
+  have bad := bet_worth equilibrium keeps onLedger second
+  rw [label_belief_eq included dropped onLedger.2 first second] at good
   have both := add_nonneg good bad
   rw [← expect_add (payoffIntegrable_of_finite _ _) (payoffIntegrable_of_finite _ _),
     show (fun label => bet label (rightBet true) + bet label (rightBet false)) = fun _ => -1 from

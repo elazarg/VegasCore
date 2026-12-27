@@ -71,33 +71,33 @@ abbrev graph := Vegas.toInformationGraph program
 abbrev aliceInput : graph.InputId := ⟨0, by decide⟩
 abbrev bobInput : graph.InputId := ⟨1, by decide⟩
 
-def native (types : Player → Int) : EventGraphRuntime.State graph :=
-  EventGraphRuntime.State.initial (Vegas.encodeInputs (initial types))
+def onLedger (types : Player → Int) : Ledger.State graph :=
+  Ledger.State.initial (Vegas.encodeInputs (initial types))
 
 /-- Initial private inputs allocate no accepted commitment handles. -/
 example (types : Player → Int) (input : graph.InputId) :
-    (native types).accepted (.inl input) = none := by
+    (onLedger types).accepted (.inl input) = none := by
   fin_cases input <;> rfl
 
 example (types : Player → Int) (who : Player) :
-    (native types).candidates.lookup (who, .initial aliceInput) = .fresh := rfl
+    (onLedger types).candidates.lookup (who, .initial aliceInput) = .fresh := rfl
 
 example (types : Player → Int) (who : Player) :
-    (native types).candidates.lookup (who, .initial bobInput) = .fresh := rfl
+    (onLedger types).candidates.lookup (who, .initial bobInput) = .fresh := rfl
 
-/-- Native public observations hide valuations; owner observations retain them. -/
+/-- Ledger public observations hide valuations; owner observations retain them. -/
 example (types : Player → Int) :
-    (native types).publicView.observation.store (.inl aliceInput) = none := rfl
+    (onLedger types).publicView.observation.store (.inl aliceInput) = none := rfl
 
 example (types : Player → Int) :
-    ((native types).playerView .alice).observation.store (.inl aliceInput) =
+    ((onLedger types).playerView .alice).observation.store (.inl aliceInput) =
       some (types .alice) := rfl
 
 example (types : Player → Int) :
-    ((native types).playerView .bob).observation.store (.inl aliceInput) = none := rfl
+    ((onLedger types).playerView .bob).observation.store (.inl aliceInput) = none := rfl
 
 example (types : Player → Int) :
-    ((native types).playerView .bob).observation.store (.inl bobInput) =
+    ((onLedger types).playerView .bob).observation.store (.inl bobInput) =
       some (types .bob) := rfl
 
 /-- Valuations create neither bind events nor dummy resolution events. -/
@@ -117,39 +117,39 @@ abbrev unopenableInput : bindingGraph.InputId := ⟨1, by decide⟩
 def initialBindings : State simpleExpr bindingContext :=
   Env.cons (.success true) (Env.cons .failure (Env.empty (CellVal simpleExpr)))
 
-def nativeBindings : EventGraphRuntime.State bindingGraph :=
-  EventGraphRuntime.State.initial (Vegas.encodeInputs initialBindings)
+def ledgerBindings : Ledger.State bindingGraph :=
+  Ledger.State.initial (Vegas.encodeInputs initialBindings)
 
 /-- Both successful and unopenable initial bindings retain canonical handles. -/
 example (input : bindingGraph.InputId) :
-    nativeBindings.accepted (.inl input) = some (.alice, .initial input) := by
+    ledgerBindings.accepted (.inl input) = some (.alice, .initial input) := by
   fin_cases input <;> rfl
 
-example : nativeBindings.candidates.lookup (.alice, .initial openableInput) =
+example : ledgerBindings.candidates.lookup (.alice, .initial openableInput) =
     .openable ⟨.bool, true⟩ := rfl
 
-example : nativeBindings.candidates.lookup (.alice, .initial unopenableInput) = .unopenable := rfl
+example : ledgerBindings.candidates.lookup (.alice, .initial unopenableInput) = .unopenable := rfl
 
 /-- Another player's slots have no candidate meaning for these bindings. -/
 example (input : bindingGraph.InputId) :
-    nativeBindings.candidates.lookup (.bob, .initial input) = .fresh := by
+    ledgerBindings.candidates.lookup (.bob, .initial input) = .fresh := by
   fin_cases input <;> rfl
 
 example (who : Player) (serial : Nat) :
-    nativeBindings.candidates.lookup (who, .prepared serial) = .fresh := rfl
+    ledgerBindings.candidates.lookup (who, .prepared serial) = .fresh := rfl
 
-example : nativeBindings.bindingResult (.alice, .initial openableInput) .bool = .success true := rfl
-example : nativeBindings.bindingResult (.alice, .initial unopenableInput) .bool = .failure := rfl
+example : ledgerBindings.bindingResult (.alice, .initial openableInput) .bool = .success true := rfl
+example : ledgerBindings.bindingResult (.alice, .initial unopenableInput) .bool = .failure := rfl
 
 example (input : bindingGraph.InputId) :
-    nativeBindings.publicView.observation.store (.inl input) = none := by
+    ledgerBindings.publicView.observation.store (.inl input) = none := by
   fin_cases input <;> rfl
 
-example : (nativeBindings.playerView .alice).observation.store (.inl unopenableInput) =
+example : (ledgerBindings.playerView .alice).observation.store (.inl unopenableInput) =
     some PublicationResult.failure := rfl
 
 example (input : bindingGraph.InputId) :
-    (nativeBindings.playerView .bob).observation.store (.inl input) = none := by
+    (ledgerBindings.playerView .bob).observation.store (.inl input) = none := by
   fin_cases input <;> rfl
 
 end VegasTests.PrivateInputs

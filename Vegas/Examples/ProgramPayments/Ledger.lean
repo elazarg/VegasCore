@@ -8,20 +8,20 @@ public import Vegas.Ledger.Builder.Reserved
 
 @[expose] public section
 
-/-! # A checked native service for the conditional payment program
+/-! # A checked ledger for the conditional payment program
 
 The roster builder activates Alice once at each of the two source
 instructions, includes her latest response, advances the clock and expires the
 instruction. The full bounded raw response menu still admits silence, failed
-binding, withholding and malformed packets. The service certificate comes from
+binding, withholding and malformed packets. The ledger certificate comes from
 the proved roster constructor rather than additional scheduling assumptions.
 -/
 
 noncomputable section
 
-namespace Vegas.Examples.ProgramPaymentsRuntime
+namespace Vegas.Examples.ProgramPaymentsLedger
 
-open SourceProgram EventGraph EventGraphRuntime Interaction
+open SourceProgram EventGraph Ledger Interaction
 open GameTheory GameTheory.Protocol GameTheory.Math.Probability
 open ProgramPayments
 
@@ -56,10 +56,10 @@ theorem initial_values_covered (bonus : Int) :
     ∀ state ∈ (initialDistribution (setup bonus)).support,
       (bounds bonus).CandidateValues state := by
   intro state supported
-  obtain ⟨initial, _, rfl⟩ := mem_serviceInitialDistribution.mp supported
+  obtain ⟨initial, _, rfl⟩ := mem_ledgerInitialDistribution.mp supported
   intro candidate raw opened
   rcases candidate with ⟨owner, slot⟩
-  rw [EventGraphRuntime.State.initial_candidate] at opened
+  rw [Ledger.State.initial_candidate] at opened
   cases slot with
   | initial input => exact Fin.elim0 input
   | prepared serial => cases opened
@@ -73,9 +73,9 @@ theorem opportunities (bonus : Int) :
   cases owner
   exact List.mem_singleton_self Player.alice
 
-/-- Every field of this actual roster service is proved, including coverage of
+/-- Every field of this ledger with a roster is proved, including coverage of
 the binding alphabet and the absence of initial opening candidates. -/
-def rosterService (bonus : Int) : SourceServiceSpec Player simpleExpr where
+def rosterSetup (bonus : Int) : RosterSetup Player simpleExpr where
   setup := setup bonus
   leaks := leaks bonus
   bounds := bounds bonus
@@ -88,10 +88,10 @@ def rosterService (bonus : Int) : SourceServiceSpec Player simpleExpr where
   initialFinite := inferInstance
   leaksFinite := inferInstance
 
-/-- The checked roster is an instance of the existing asynchronous contract. -/
-def service (bonus : Int) : AsyncServiceSpec Player simpleExpr :=
-  (rosterService bonus).toAsync
+/-- The checked roster gives a timely builder. -/
+def ledger (bonus : Int) : LedgerSetup Player simpleExpr :=
+  (rosterSetup bonus).toAsync
 
-theorem service_horizon (bonus : Int) : (service bonus).horizon = 9 := rfl
+theorem ledger_horizon (bonus : Int) : (ledger bonus).horizon = 9 := rfl
 
-end Vegas.Examples.ProgramPaymentsRuntime
+end Vegas.Examples.ProgramPaymentsLedger

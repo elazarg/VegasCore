@@ -83,7 +83,7 @@ one-packet game on the ledger, with the same decisions, beliefs, results and pay
 compared in everything except what a failed player kept to itself.
 
 On the ledger a player has several chances to send, and a message can be late or lost. Each
-player sees pending messages in its own way, the scheduler may read them, and the guards of the
+player sees pending messages in its own way, the builder may read them, and the guards of the
 program are arbitrary. The theorem assumes that a message sent at the first chance is included in
 time.
 
@@ -129,7 +129,7 @@ game delivers both programs (`Vegas.delivery_laws`).
 With the audit, the same holds on the raw ledger, where players can send any packet
 (`Vegas.offered_raw_sequentialEquilibrium_preserved`). Odds–Evens
 (`Vegas.Examples.OddsEvensRaw.withholding_equilibrium_preserved`) and an auction with independent
-private values (`Vegas.Examples.BoundedAuctionService.withholding_equilibrium_preserved`) are
+private values (`Vegas.Examples.BoundedAuctionLedger.withholding_equilibrium_preserved`) are
 instances.
 
 ### Withholding as the step before

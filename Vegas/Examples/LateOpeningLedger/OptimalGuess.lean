@@ -12,10 +12,10 @@ public import GameTheoryExtensions.Math.Probability.PosteriorReward
 
 noncomputable section
 namespace Vegas.Examples.LateOpeningLedger
-open SourceProgram EventGraph EventGraphRuntime Interaction GameTheory GameTheory.Enforcement
-  GameTheory.Math.Probability GameTheory.Protocol LateOpeningRuntimeSource
+open SourceProgram EventGraph Ledger Interaction GameTheory GameTheory.Enforcement
+  GameTheory.Math.Probability GameTheory.Protocol LateOpeningSource
 
-local notation "model" q => menu.information initial horizon (scheduler q)
+local notation "model" q => menu.information initial horizon (builder q)
 
 private def score (label : Fin 3) : PublicationResult Answer → ℝ
   | .failure => 0
@@ -34,7 +34,7 @@ private theorem score_upper (q : Chance) (bit : Bool) (representative : Fin 3) (
       (afterExpiry bit representative slot true).observe app bob))
     (h : (model q).InformationHistory bob site.1) (players : Player → app.Policy)
     (s : app.ProtocolState)
-    (reached : s ∈ (app.finish initial horizon (scheduler q) players h.1.state).support)
+    (reached : s ∈ (app.finish initial horizon (builder q) players h.1.state).support)
     (reward forfeit : ℝ) (deposit : Player → ℝ) (penalty : 0 ≤ forfeit)
     (funded : 0 ≤ deposit bob) :
     payoff reward forfeit deposit s bob ≤ score (stateLabel h.1.state) (publicAnswer s) := by
@@ -80,23 +80,23 @@ theorem optimal_answer_after_success (q : Chance) (bit : Bool) (representative :
     (slot : Fin 2) (reward forfeit : ℝ) (deposit : Player → ℝ)
     (penalty : 0 ≤ forfeit) (funded : 0 ≤ deposit bob) (a : (model q).BehavioralAssessment)
     (equilibrium : a.IsSequentialEquilibrium (menu.decisionInformationAntichain initial horizon
-      (scheduler q)) (menu.bounded initial horizon (scheduler q)).wellFoundedHistories
+      (builder q)) (menu.bounded initial horizon (builder q)).wellFoundedHistories
       (fun who final => payoff reward forfeit deposit final.state who))
     (site : (model q).InformationSite bob)
     (info : site.1 = some ([bobObservationRecord bit representative (slot == 0)],
       (afterExpiry bit representative slot true).observe app bob))
     (likely : ∃ i, 2 / 5 < (((a.belief bob site).map fun h => stateLabel h.1.state) i).toReal)
     (h : (model q).InformationHistory bob site.1) (s : app.ProtocolState)
-    (reached : s ∈ (app.finish initial horizon (scheduler q)
-      (menu.decodeProfile initial horizon (scheduler q) a.strategy) h.1.state).support) :
+    (reached : s ∈ (app.finish initial horizon (builder q)
+      (menu.decodeProfile initial horizon (builder q) a.strategy) h.1.state).support) :
     let labels := (a.belief bob site).map fun k => stateLabel k.1.state
     ∃ ans i, publicAnswer s = .success ans ∧ ans.val = ((i : Fin 3).val : Int) + 1 ∧
       ∀ j, (labels j).toReal ≤ (labels i).toReal := by
   classical
   intro labels
-  let plays := menu.decodeProfile initial horizon (scheduler q) a.strategy
+  let plays := menu.decodeProfile initial horizon (builder q) a.strategy
   let runs := fun k : (model q).InformationHistory bob site.1 =>
-    app.finish initial horizon (scheduler q) plays k.1.state
+    app.finish initial horizon (builder q) plays k.1.state
   let replies := (runs h).map publicAnswer
   let belief := a.belief bob site
   let tag := fun k : (model q).InformationHistory bob site.1 => stateLabel k.1.state
@@ -154,18 +154,18 @@ theorem answer_after_observed_expiry (q : Chance) (bit : Bool) (label : Fin 3)
     (reward forfeit : ℝ) (deposit : Player → ℝ) (penalty : 0 ≤ forfeit) (funded : 0 ≤ deposit bob)
     (a : (model q).BehavioralAssessment)
     (equilibrium : a.IsSequentialEquilibrium (menu.decisionInformationAntichain initial horizon
-      (scheduler q)) (menu.bounded initial horizon (scheduler q)).wellFoundedHistories
+      (builder q)) (menu.bounded initial horizon (builder q)).wellFoundedHistories
       (fun who final => payoff reward forfeit deposit final.state who))
     (site : (model q).InformationSite bob)
     (info : site.1 = some ([bobObservationRecord bit label true],
       (afterExpiry bit label 0 false).observe app bob))
     (h : (model q).InformationHistory bob site.1) (s : app.ProtocolState)
-    (reached : s ∈ (app.finish initial horizon (scheduler q)
-      (menu.decodeProfile initial horizon (scheduler q) a.strategy) h.1.state).support) :
+    (reached : s ∈ (app.finish initial horizon (builder q)
+      (menu.decodeProfile initial horizon (builder q) a.strategy) h.1.state).support) :
     publicAnswer s = .success (answerValue (if bit then 5 else 4)) := by
-  let plays := menu.decodeProfile initial horizon (scheduler q) a.strategy
+  let plays := menu.decodeProfile initial horizon (builder q) a.strategy
   let runs := fun k : (model q).InformationHistory bob site.1 =>
-    app.finish initial horizon (scheduler q) plays k.1.state
+    app.finish initial horizon (builder q) plays k.1.state
   obtain ⟨anchor, positive⟩ := (a.belief bob site).support_nonempty
   have transfer : publicAnswer s ∈ ((runs anchor).map publicAnswer).support := by
     rw [show (runs anchor).map publicAnswer = (runs h).map publicAnswer from
@@ -178,7 +178,7 @@ theorem answer_after_observed_expiry (q : Chance) (bit : Bool) (label : Fin 3)
     forfeit deposit penalty funded a equilibrium site info z joint
   obtain ⟨before, _, _, _, _, finish⟩ :=
     receiver_history_origin q bit label 0 false site info anchor
-  change z ∈ (app.finish initial horizon (scheduler q) plays anchor.1.state).support at supported
+  change z ∈ (app.finish initial horizon (builder q) plays anchor.1.state).support at supported
   rw [finish] at supported
   obtain ⟨final, _, rfl⟩ := (PMF.mem_support_map_iff ..).1 supported
   exact eq.symm.trans ((publicAnswer_of_decode final source read).trans guess)

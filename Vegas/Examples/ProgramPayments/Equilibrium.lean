@@ -2,7 +2,7 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import Vegas.Examples.ProgramPayments.RuntimeService
+public import Vegas.Examples.ProgramPayments.Ledger
 public import Vegas.Game.Nash.Payments
 public import Vegas.Game.Program.ProtocolNash
 public import Vegas.Ledger.Concurrent.PairedPublication
@@ -11,9 +11,9 @@ public import Vegas.Compile.EventGraphParameterReadout
 
 @[expose] public section
 
-/-! # Executable payments change equilibrium in an actual native runtime
+/-! # Executable payments change equilibrium in an actual ledger
 
-Alice's clients use the checked roster service and the full bounded raw response
+Alice's clients use the checked ledger with a roster and the full bounded raw response
 menu. Binding failure and publication withholding remain legal source choices.
 Valuation and realized monetary settlement are separate: a positive deposit is
 collected by the existing authentic evidence audit only when it is charged.
@@ -21,9 +21,9 @@ collected by the existing authentic evidence audit only when it is charged.
 
 noncomputable section
 
-namespace Vegas.Examples.ProgramPaymentsRuntime
+namespace Vegas.Examples.ProgramPaymentsLedger
 
-open SourceProgram EventGraph EventGraphRuntime Interaction
+open SourceProgram EventGraph Ledger Interaction
 open GameTheory GameTheory.Protocol GameTheory.Math.Probability
 open ProgramPayments
 
@@ -60,7 +60,7 @@ theorem decode_sourceProfile (bonus : Int) (choice : Bool) :
 
 def parameter (bonus : Int) : State simpleExpr (setup bonus).context → Unit := fun _ => ()
 
-def runtimeValuation (bonus : Int) : Unit × PublicOutcome (program bonus) → Player → ℝ :=
+def paidValuation (bonus : Int) : Unit × PublicOutcome (program bonus) → Player → ℝ :=
   fun outcome => valuation bonus outcome.2
 
 /-- The authentic audit samples all available settled evidence. -/
@@ -79,26 +79,26 @@ theorem audit_authentic (bonus : Int) :
 def deposit : Player → ℝ := fun _ => 1
 
 abbrev model (bonus : Int) :=
-  (service bonus).rawMenu.information (serviceInitialDistribution (setup bonus) (setup
+  (ledger bonus).rawMenu.information (ledgerInitialDistribution (setup bonus) (setup
     bonus).informationDependencies)
-    (service bonus).horizon (service bonus).scheduler
+    (ledger bonus).horizon (ledger bonus).builder
 
-abbrev fuel (bonus : Int) := 2 * (service bonus).horizon + 1
+abbrev fuel (bonus : Int) := 2 * (ledger bonus).horizon + 1
 
 def clients (bonus : Int) (choice : Bool) : Profile (model bonus).behavioralSignature :=
-  (service bonus).clientProfile (admission bonus) (service bonus).rawMenu
+  (ledger bonus).clientProfile (admission bonus) (ledger bonus).rawMenu
     (firstTurnTiming (turns := 1)) (sourceProfile bonus choice)
 
-def runtimeGame (bonus : Int) : UtilityGame Player where
+def paidGame (bonus : Int) : UtilityGame Player where
   form := (model bonus).toBehavioralGameForm (fuel bonus)
-  utility history who := (service bonus).paymentExpectedUtility (parameter bonus)
-    (runtimeValuation bonus) (auditSample bonus) deposit history.state who
+  utility history who := (ledger bonus).paymentExpectedUtility (parameter bonus)
+    (paidValuation bonus) (auditSample bonus) deposit history.state who
 
 def sourceGame (bonus : Int) : UtilityGame Player where
   form := ((setup bonus).informationModel (admission bonus)).toBehavioralGameForm
     (instructionCount (program bonus) + 1)
   utility history who := ((setup bonus).protocolReadout history.state).elim 0
-    (fun terminal => (setup bonus).parameterPaymentUtility (runtimeValuation bonus)
+    (fun terminal => (setup bonus).parameterPaymentUtility (paidValuation bonus)
       ((setup bonus).parameterOutcome (parameter bonus) terminal) who)
 
 abbrev bindingEvent (bonus : Int) : ((setup bonus).informationGraph).EventId :=
@@ -109,30 +109,30 @@ abbrev publicationEvent (bonus : Int) : ((setup bonus).informationGraph).EventId
 /-- A successful publication in an initialized raw readout rules out both
 possible public failure witnesses of this two-event program. -/
 private theorem not_disqualified_of_readout_success (bonus : Int)
-    (control : (serviceApplication (setup bonus) (setup bonus).informationDependencies (service
+    (control : (ledgerApplication (setup bonus) (setup bonus).informationDependencies (ledger
       bonus).duration
       (leaks bonus)).Control)
-    (trace : ((serviceApplication (setup bonus) (setup bonus).informationDependencies (service
+    (trace : ((ledgerApplication (setup bonus) (setup bonus).informationDependencies (ledger
       bonus).duration
-      (leaks bonus)).protocol (serviceInitialDistribution (setup bonus) (setup
+      (leaks bonus)).protocol (ledgerInitialDistribution (setup bonus) (setup
         bonus).informationDependencies)
-        (service bonus).horizon (service bonus).scheduler).Trace (some control))
+        (ledger bonus).horizon (ledger bonus).builder).Trace (some control))
     (terminal : Config Player simpleExpr (program bonus).terminalCtx)
-    (read : serviceSourceReadout (setup bonus) (setup bonus).informationDependencies (service
+    (read : ledgerReadout (setup bonus) (setup bonus).informationDependencies (ledger
       bonus).duration
       (leaks bonus) (some control) = some terminal)
     (published : terminal.state.get .here = .success true) : .alice ∉ terminal.disqualified := by
-  let nativeTimeouts := serviceTimeouts (setup bonus) (setup bonus).informationDependencies
-    (service bonus).duration
+  let deadlines := ledgerTimeouts (setup bonus) (setup bonus).informationDependencies
+    (ledger bonus).duration
   let inputs : PMF ((setup bonus).informationGraph).Inputs :=
     (setup bonus).initialDistribution.map (setup bonus).eventInputs
-  have initialized : inputs.map EventGraphRuntime.State.initial =
-      serviceInitialDistribution (setup bonus) (setup bonus).informationDependencies := rfl
+  have initialized : inputs.map Ledger.State.initial =
+      ledgerInitialDistribution (setup bonus) (setup bonus).informationDependencies := rfl
   rw [← initialized] at trace
-  have disqualifications := serviceSourceReadout_disqualifications (setup bonus)
+  have disqualifications := ledgerReadout_disqualifications (setup bonus)
       (setup bonus).informationDependencies
-    (service bonus).duration (leaks bonus) control terminal read
-  rw [serviceSourceReadout_eq_decode, decodeConfig?] at read
+    (ledger bonus).duration (leaks bonus) control terminal read
+  rw [ledgerReadout_eq_decode, decodeConfig?] at read
   obtain ⟨state, decoded, same⟩ := Option.map_eq_some_iff.mp read
   have states : state = terminal.state := congrArg Config.state same
   have agree : (terminalRefs (program bonus)).Agrees state
@@ -153,22 +153,22 @@ private theorem not_disqualified_of_readout_success (bonus : Int)
     rfl
   change Player.alice ∉ terminal.disqualifications.disqualified
   rw [disqualifications]
-  exact active_of_paired_publication (timeouts := nativeTimeouts) (leaks := leaks bonus)
+  exact active_of_paired_publication (timeouts := deadlines) (leaks := leaks bonus)
     control trace .alice (bindingEvent bonus) (publicationEvent bonus)
     (by intro event _; fin_cases event <;> first | exact Or.inl rfl | exact Or.inr rfl)
     .bool binding rfl checks rfl code true publication
 
 private theorem transfers_eq_publicTransfers_of_readout (bonus : Int)
-    (control : (serviceApplication (setup bonus) (setup bonus).informationDependencies (service
+    (control : (ledgerApplication (setup bonus) (setup bonus).informationDependencies (ledger
       bonus).duration
       (leaks bonus)).Control)
-    (trace : ((serviceApplication (setup bonus) (setup bonus).informationDependencies (service
+    (trace : ((ledgerApplication (setup bonus) (setup bonus).informationDependencies (ledger
       bonus).duration
-      (leaks bonus)).protocol (serviceInitialDistribution (setup bonus) (setup
+      (leaks bonus)).protocol (ledgerInitialDistribution (setup bonus) (setup
         bonus).informationDependencies)
-        (service bonus).horizon (service bonus).scheduler).Trace (some control))
+        (ledger bonus).horizon (ledger bonus).builder).Trace (some control))
     (terminal : Config Player simpleExpr (program bonus).terminalCtx)
-    (read : serviceSourceReadout (setup bonus) (setup bonus).informationDependencies (service
+    (read : ledgerReadout (setup bonus) (setup bonus).informationDependencies (ledger
       bonus).duration
       (leaks bonus) (some control) = some terminal) :
     (setup bonus).transfers ((program bonus).publicOutcome terminal) =
@@ -200,29 +200,29 @@ private theorem transfers_eq_publicTransfers_of_readout (bonus : Int)
 /-- Every supported monetary settlement at an initialized raw history satisfies
 the same numerical interval, including unfinished readouts and actual charges. -/
 theorem realized_payoff_bounds (bonus : Int) :
-    (service bonus).SettlementRange (parameter bonus)
-      ((setup bonus).parameterPaymentUtility (runtimeValuation bonus)) (auditSample bonus)
+    (ledger bonus).SettlementRange (parameter bonus)
+      ((setup bonus).parameterPaymentUtility (paidValuation bonus)) (auditSample bonus)
       deposit (fun _ => -|(bonus : ℝ) - 1| - 1) (fun _ => 2 * |(bonus : ℝ) - 1| + 1) := by
   intro control trace payoffs supported who
   rw [Enforcement.TerminalAudit.settlement, PMF.support_map] at supported
   obtain ⟨verdict, _, rfl⟩ := supported
-  let output := serviceSourceReadout (setup bonus) (setup bonus).informationDependencies (service
+  let output := ledgerReadout (setup bonus) (setup bonus).informationDependencies (ledger
     bonus).duration
     (leaks bonus) (some control)
   change -|(bonus : ℝ) - 1| - 1 ≤ output.elim 0 (fun terminal =>
-      (setup bonus).parameterPaymentUtility (runtimeValuation bonus)
+      (setup bonus).parameterPaymentUtility (paidValuation bonus)
         ((setup bonus).parameterOutcome (parameter bonus) terminal) who) -
           (if verdict who then deposit who else 0) ∧
     output.elim 0 (fun terminal => (setup bonus).parameterPaymentUtility
-      (runtimeValuation bonus) ((setup bonus).parameterOutcome (parameter bonus) terminal) who) -
+      (paidValuation bonus) ((setup bonus).parameterOutcome (parameter bonus) terminal) who) -
       (if verdict who then deposit who else 0) ≤
         (-|(bonus : ℝ) - 1| - 1) + (2 * |(bonus : ℝ) - 1| + 1)
   have nonnegative := abs_nonneg ((bonus : ℝ) - 1)
   have baseBounds : -|(bonus : ℝ) - 1| ≤ output.elim 0 (fun terminal =>
-      (setup bonus).parameterPaymentUtility (runtimeValuation bonus)
+      (setup bonus).parameterPaymentUtility (paidValuation bonus)
         ((setup bonus).parameterOutcome (parameter bonus) terminal) who) ∧
       output.elim 0 (fun terminal => (setup bonus).parameterPaymentUtility
-        (runtimeValuation bonus) ((setup bonus).parameterOutcome (parameter bonus) terminal)
+        (paidValuation bonus) ((setup bonus).parameterOutcome (parameter bonus) terminal)
           who) ≤ |(bonus : ℝ) - 1| := by
     cases read : output with
     | none => simp only [Option.elim_none]; constructor <;> linarith
@@ -241,16 +241,16 @@ theorem realized_payoff_bounds (bonus : Int) :
   cases verdict who <;> simp only [Bool.false_eq_true, ↓reduceIte, deposit] <;>
     constructor <;> linarith
 
-/-- Exact Nash correspondence for this checked runtime and its actual audit,
+/-- Exact Nash correspondence for this checked ledger and its actual audit,
 against every response in the bounded raw menu. -/
-theorem runtime_source_isNash_iff (bonus : Int) (choice : Bool) :
-    IsNash (runtimeGame bonus).form (euPreference (runtimeGame bonus).utility)
+theorem paidGame_source_isNash_iff (bonus : Int) (choice : Bool) :
+    IsNash (paidGame bonus).form (euPreference (paidGame bonus).utility)
         (clients bonus choice) ↔
       IsNash (sourceGame bonus).form (euPreference (sourceGame bonus).utility)
         (sourceProfile bonus choice) := by
-  have correspondence := (service bonus).payment_firstTurnClientProfile_isεNash_iff
+  have correspondence := (ledger bonus).payment_firstTurnClientProfile_isεNash_iff
     (admission bonus)
-    (parameter bonus) (runtimeValuation bonus) (auditSample bonus) (audit_authentic bonus)
+    (parameter bonus) (paidValuation bonus) (auditSample bonus) (audit_authentic bonus)
     deposit (fun _ => by norm_num [deposit]) 1 0 (sourceProfile bonus choice)
   rw [← isNash_iff_isεNash_zero, ← isNash_iff_isεNash_zero] at correspondence
   exact correspondence
@@ -260,7 +260,7 @@ theorem source_isNash_iff (bonus : Int) (choice : Bool) :
         (sourceProfile bonus choice) ↔
       IsNash (game bonus).form (euPreference (game bonus).utility) (profile bonus choice) := by
   let actual := fun (terminal : Config Player simpleExpr (program bonus).terminalCtx) who =>
-    (setup bonus).parameterPaymentUtility (runtimeValuation bonus)
+    (setup bonus).parameterPaymentUtility (paidValuation bonus)
       ((setup bonus).parameterOutcome (parameter bonus) terminal) who
   have correspondence := (setup bonus).protocol_isεNash_iff (admission bonus)
     id (all_permitted bonus) actual 0 (sourceProfile bonus choice)
@@ -301,31 +301,31 @@ theorem source_isNash_iff (bonus : Int) (choice : Bool) :
   intro replacement
   exact and_congr (has _ who) (and_congr (has _ who) (by rw [value, value]; rfl))
 
-/-- Changing the executable bonus changes the actual raw-runtime equilibrium.
-Both source and runtime quantifiers retain all their legal deviations. -/
-theorem runtime_isNash_iff (bonus : Int) (choice : Bool) :
-    IsNash (runtimeGame bonus).form (euPreference (runtimeGame bonus).utility)
+/-- Changing the executable bonus changes the actual raw-ledger equilibrium.
+Both the quantifier over programs and the one over ledgers retain all their legal deviations. -/
+theorem paidGame_isNash_iff (bonus : Int) (choice : Bool) :
+    IsNash (paidGame bonus).form (euPreference (paidGame bonus).utility)
         (clients bonus choice) ↔
       IsNash (game bonus).form (euPreference (game bonus).utility) (profile bonus choice) :=
-  (runtime_source_isNash_iff bonus choice).trans (source_isNash_iff bonus choice)
+  (paidGame_source_isNash_iff bonus choice).trans (source_isNash_iff bonus choice)
 
 theorem bonus_true_isNash :
-    IsNash (runtimeGame 2).form (euPreference (runtimeGame 2).utility) (clients 2 true) :=
-  (runtime_isNash_iff 2 true).mpr ProgramPayments.bonus_true_isNash
+    IsNash (paidGame 2).form (euPreference (paidGame 2).utility) (clients 2 true) :=
+  (paidGame_isNash_iff 2 true).mpr ProgramPayments.bonus_true_isNash
 
 theorem zero_false_isNash :
-    IsNash (runtimeGame 0).form (euPreference (runtimeGame 0).utility) (clients 0 false) :=
-  (runtime_isNash_iff 0 false).mpr ProgramPayments.zero_false_isNash
+    IsNash (paidGame 0).form (euPreference (paidGame 0).utility) (clients 0 false) :=
+  (paidGame_isNash_iff 0 false).mpr ProgramPayments.zero_false_isNash
 
 theorem bonus_false_not_isNash :
-    ¬ IsNash (runtimeGame 2).form (euPreference (runtimeGame 2).utility) (clients 2 false) :=
+    ¬ IsNash (paidGame 2).form (euPreference (paidGame 2).utility) (clients 2 false) :=
   fun equilibrium => ProgramPayments.bonus_false_not_isNash
-    ((runtime_isNash_iff 2 false).mp equilibrium)
+    ((paidGame_isNash_iff 2 false).mp equilibrium)
 
 theorem zero_true_not_isNash :
-    ¬ IsNash (runtimeGame 0).form (euPreference (runtimeGame 0).utility) (clients 0 true) :=
+    ¬ IsNash (paidGame 0).form (euPreference (paidGame 0).utility) (clients 0 true) :=
   fun equilibrium => ProgramPayments.zero_true_not_isNash
-    ((runtime_isNash_iff 0 true).mp equilibrium)
+    ((paidGame_isNash_iff 0 true).mp equilibrium)
 
 theorem run_sourceProfile (bonus : Int) (choice : Bool) :
     (setup bonus).run (profile bonus choice) = PMF.pure (final bonus choice) := by
@@ -333,20 +333,20 @@ theorem run_sourceProfile (bonus : Int) (choice : Bool) :
     (fun initial => (program bonus).run (profile bonus choice) initial) = _
   rw [PMF.pure_bind, run_profile]
 
-/-- Prescribed native clients preserve typed cells, record of disqualifications
+/-- Prescribed ledger clients preserve typed cells, record of disqualifications
 and actual cash jointly. The law is proved for both choices and every integer bonus. -/
 theorem settlement_distribution (bonus : Int) (choice : Bool) :
     (((model bonus).runBehavioral (clients bonus choice) (fuel bonus)).bind fun history =>
-      ((service bonus).paymentSettlement (auditSample bonus) deposit history.state).map
+      ((ledger bonus).paymentSettlement (auditSample bonus) deposit history.state).map
         fun receipts =>
-          ((serviceSourceReadout (setup bonus) (setup bonus).informationDependencies (service
+          ((ledgerReadout (setup bonus) (setup bonus).informationDependencies (ledger
             bonus).duration
             (leaks bonus) history.state).map (fun config =>
               (config.state, config.disqualifications)),
             receipts)) =
       PMF.pure (some ((final bonus choice).state, (final bonus choice).disqualifications),
         fun _ : Player => ((if choice then bonus else 0 : Int) : ℝ)) := by
-  have law := (service bonus).payment_firstTurnClientProfile_settlement_distribution_eq
+  have law := (ledger bonus).payment_firstTurnClientProfile_settlement_distribution_eq
     (admission bonus)
     (auditSample bonus) (audit_authentic bonus) deposit 1 (sourceProfile bonus choice)
   change _ = ((setup bonus).run ((setup bonus).decodeBehavioralProfile (admission bonus)
@@ -370,4 +370,4 @@ theorem settlement_distribution (bonus : Int) (choice : Bool) :
   rw [receipts] at law
   exact law
 
-end Vegas.Examples.ProgramPaymentsRuntime
+end Vegas.Examples.ProgramPaymentsLedger

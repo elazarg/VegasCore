@@ -8,7 +8,7 @@ public import Interaction.MessageRetention
 
 /-! # Known envelopes remain pending or published
 
-This is a property of the existing carrier operations, without a scheduler
+This is a property of the existing carrier operations, without a builder
 restriction. Publication does not mean that the application accepted the
 envelope.
 -/

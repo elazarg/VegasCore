@@ -24,7 +24,7 @@ noncomputable section
 
 namespace Vegas.Examples.WaitingGame
 
-open SourceProgram EventGraph EventGraphRuntime Interaction GameTheory GameTheory.Protocol
+open SourceProgram EventGraph Ledger Interaction GameTheory GameTheory.Protocol
   GameTheory.Math.Probability GameTheory.Enforcement
 
 variable {leaks : Leaks} {loss reward : ℝ} {deposit : Player → ℝ}
@@ -36,7 +36,7 @@ abbrev begin_ : (app leaks).Execution :=
 
 /-- A policy keeps to the menu of a player. -/
 abbrev Admitted (who : Player) (policy : (app leaks).Policy) : Prop :=
-  (menu leaks).Admissible (initial leaks) horizon (scheduler leaks) who policy
+  (menu leaks).Admissible (initial leaks) horizon (builder leaks) who policy
 
 /-- No player can gain by a deviation after the given execution. -/
 def Best (loss reward : ℝ) (deposit : Player → ℝ) (players : Player → (app leaks).Policy)
@@ -80,7 +80,7 @@ theorem legal_of_run {players : Player → (app leaks).Policy}
     (admitted : ∀ who, Admitted who (players who)) {count : ℕ} {e : (app leaks).Execution}
     (trace : (tree leaks).Trace (some ⟨count, none, e⟩)) (f : (app leaks).Execution)
     (reached : f ∈ (run players count e).support) : Legal f :=
-  ((menu leaks).trace_runRounds_of_admissible (initial leaks) horizon (scheduler leaks) players
+  ((menu leaks).trace_runRounds_of_admissible (initial leaks) horizon (builder leaks) players
     admitted 0 count e f (by rwa [Nat.zero_add]) reached).map fun trace =>
       (menu leaks).toRawTrace _ _ _ trace
 
@@ -102,7 +102,7 @@ theorem silence_schedule : OnSchedule ⟨10, none, silence leaks⟩ :=
   (history_facts (silentHistory leaks) rfl).1
 
 theorem silence_recorded : (silence leaks).InputRecall (app leaks) :=
-  (app leaks).history_inputRecall (initial leaks) horizon (scheduler leaks)
+  (app leaks).history_inputRecall (initial leaks) horizon (builder leaks)
     ((menu leaks).toRawTrace _ _ _ (silentHistory leaks).trace)
 
 theorem silence_quiet : Quiet alice ⟨10, none, silence leaks⟩ :=
@@ -250,14 +250,14 @@ theorem nobody_early (best : Best loss reward deposit players 11 (begin_ leaks))
     fun middle reached somebody f continued => ?_
   have schedule : OnSchedule ⟨7, none, middle⟩ := support_position onSchedule_start reached
   obtain ⟨_ | _, published⟩ := somebody
-  · change middle ∈ ((app leaks).runRounds (scheduler leaks) players (2 + 2) _).support at reached
+  · change middle ∈ ((app leaks).runRounds (builder leaks) players (2 + 2) _).support at reached
     rw [ReactiveApplication.runRounds_add] at reached
     obtain ⟨first_, moved, rest⟩ := (PMF.mem_support_bind_iff ..).mp reached
     have before : OnSchedule ⟨9, none, first_⟩ := support_position onSchedule_start moved
     have budget : 9 + first_.environmentRecall.length = 11 := before.budget
     by_cases early : Published first_ alice
     · refine bob_answers admitted positive fair best first_ moved early f ?_
-      change f ∈ ((app leaks).runRounds (scheduler leaks) players (2 + 7) _).support
+      change f ∈ ((app leaks).runRounds (builder leaks) players (2 + 7) _).support
       rw [ReactiveApplication.runRounds_add]
       exact (PMF.mem_support_bind_iff ..).mpr ⟨middle, rest, continued⟩
     · have still := (quiet alice).runRounds players (fun _ _ _ _ => trivial) 7 2 _ middle
@@ -275,7 +275,7 @@ theorem somebody_fails (best : Best loss reward deposit players 11 (begin_ leaks
     ∀ f ∈ (run players 11 (begin_ leaks)).support,
       ∃ who, result f.application.config who = some .failure := by
   intro f reached
-  change f ∈ ((app leaks).runRounds (scheduler leaks) players (4 + (3 + 4)) _).support at reached
+  change f ∈ ((app leaks).runRounds (builder leaks) players (4 + (3 + 4)) _).support at reached
   rw [ReactiveApplication.runRounds_add] at reached
   obtain ⟨early, moved, rest⟩ := (PMF.mem_support_bind_iff ..).mp reached
   rw [ReactiveApplication.runRounds_add] at rest
@@ -299,19 +299,19 @@ theorem initial_eq : initial leaks = PMF.pure opened :=
   (congrArg _ (PMF.pure_map _ _)).trans (PMF.pure_map _ _)
 
 theorem roundsFrom_begin (players : Player → (app leaks).Policy) :
-    (app leaks).roundsFrom (initial leaks) (scheduler leaks) players horizon =
+    (app leaks).roundsFrom (initial leaks) (builder leaks) players horizon =
       run players horizon (begin_ leaks) := by
   unfold ReactiveApplication.roundsFrom
   rw [initial_eq, PMF.pure_bind]
 
 theorem finish_begin (players : Player → (app leaks).Policy) :
-    (app leaks).finish (initial leaks) horizon (scheduler leaks) players none =
+    (app leaks).finish (initial leaks) horizon (builder leaks) players none =
       (run players horizon (begin_ leaks)).map (app leaks).finished := by
   change (initial leaks).bind _ = _
   rw [initial_eq, PMF.pure_bind]
 
 theorem finish_silence (players : Player → (app leaks).Policy) :
-    (app leaks).finish (initial leaks) horizon (scheduler leaks) players
+    (app leaks).finish (initial leaks) horizon (builder leaks) players
         (some ⟨10, none, silence leaks⟩) =
       (run players 10 (silence leaks)).map (app leaks).finished := by
   change ((PMF.pure (silence leaks)).bind _).map _ = _
@@ -319,34 +319,34 @@ theorem finish_silence (players : Player → (app leaks).Policy) :
 
 /-- The execution that a profile of the ledger produces. -/
 def execution (profile : ∀ who, ((menu leaks).information (initial leaks) horizon
-    (scheduler leaks)).BehavioralPolicy who) : PMF (app leaks).Execution :=
-  (app leaks).roundsFrom (initial leaks) (scheduler leaks)
-    ((menu leaks).decodeProfile (initial leaks) horizon (scheduler leaks) profile) horizon
+    (builder leaks)).BehavioralPolicy who) : PMF (app leaks).Execution :=
+  (app leaks).roundsFrom (initial leaks) (builder leaks)
+    ((menu leaks).decodeProfile (initial leaks) horizon (builder leaks) profile) horizon
 
 /-- **In every subgame-perfect equilibrium the contract disqualifies a player, with probability
 one.** -/
 theorem perfect_disqualifies [leaks.FiniteSupport] (positive : 0 < loss) (ordered : loss < reward)
     (fair : ∀ who, 0 ≤ deposit who)
     (profile : ∀ who, ((menu leaks).information (initial leaks) horizon
-      (scheduler leaks)).BehavioralPolicy who)
+      (builder leaks)).BehavioralPolicy who)
     (perfect : ((menu leaks).information (initial leaks) horizon
-      (scheduler leaks)).IsBehavioralSubgamePerfect
-        ((menu leaks).bounded (initial leaks) horizon (scheduler leaks)) profile
+      (builder leaks)).IsBehavioralSubgamePerfect
+        ((menu leaks).bounded (initial leaks) horizon (builder leaks)) profile
         fun h who => payoff leaks loss reward deposit h.state who) :
     ∀ e ∈ (execution profile).support, e.application.config.disqualified.Nonempty := by
   have optimal := (menu leaks).finish_le_of_subgamePerfect (initial leaks) horizon
-    (scheduler leaks) profile (payoff leaks loss reward deposit) perfect
+    (builder leaks) profile (payoff leaks loss reward deposit) perfect
   have admitted := (menu leaks).decodeProfile_admissible (initial leaks) horizon
-    (scheduler leaks) profile
+    (builder leaks) profile
   have best : Best loss reward deposit ((menu leaks).decodeProfile (initial leaks) horizon
-      (scheduler leaks) profile) 11 (begin_ leaks) := fun who policy new => by
+      (builder leaks) profile) 11 (begin_ leaks) := fun who policy new => by
     have here := optimal _ (InformationModel.initHistory_isSubgameRoot _) who policy new
     change expect ((app leaks).finish _ _ _ _ none) _ ≤
       expect ((app leaks).finish _ _ _ _ none) _ at here
     rw [finish_begin, finish_begin, expect_map, expect_map] at here
     exact here
   have later : Best loss reward deposit ((menu leaks).decodeProfile (initial leaks) horizon
-      (scheduler leaks) profile) 10 (silence leaks) := fun who policy new => by
+      (builder leaks) profile) 10 (silence leaks) := fun who policy new => by
     have here := optimal _ silence_subgame who policy new
     change expect ((app leaks).finish _ _ _ _ (some ⟨10, none, silence leaks⟩)) _ ≤
       expect ((app leaks).finish _ _ _ _ (some ⟨10, none, silence leaks⟩)) _ at here
@@ -362,13 +362,13 @@ theorem perfect_disqualifies [leaks.FiniteSupport] (positive : 0 < loss) (ordere
 theorem equilibrium_disqualifies [leaks.FiniteSupport] (positive : 0 < loss)
     (ordered : loss < reward) (fair : ∀ who, 0 ≤ deposit who)
     {assessment : ((menu leaks).information (initial leaks) horizon
-      (scheduler leaks)).BehavioralAssessment}
+      (builder leaks)).BehavioralAssessment}
     (equilibrium : IsEquilibrium leaks loss reward deposit assessment) :
     ∀ e ∈ (execution assessment.strategy).support, e.application.config.disqualified.Nonempty :=
   perfect_disqualifies positive ordered fair _
     (assessment.isBehavioralSubgamePerfect
-      ((menu leaks).decisionRecall (initial leaks) horizon (scheduler leaks))
-      ((menu leaks).bounded (initial leaks) horizon (scheduler leaks)) _ equilibrium
-      ((menu leaks).informationSite_allNonterminal (initial leaks) horizon (scheduler leaks)))
+      ((menu leaks).decisionRecall (initial leaks) horizon (builder leaks))
+      ((menu leaks).bounded (initial leaks) horizon (builder leaks)) _ equilibrium
+      ((menu leaks).informationSite_allNonterminal (initial leaks) horizon (builder leaks)))
 
 end Vegas.Examples.WaitingGame

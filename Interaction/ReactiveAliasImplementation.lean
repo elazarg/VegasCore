@@ -122,7 +122,7 @@ private theorem respond_action_names (execution : app.Execution) (who : Principa
       simp only [Execution.respond, ↓reduceIte, List.map_append]
       rfl
 
-/-- Opponents use their normalized recall; the focal player can use any raw
+/-- Opponents use their normalized recall; the deviating player can use any raw
 policy, including one that remembers its private response names. -/
 theorem aliasImplementation_resume (who : Principal) (reference : List app.PlayerEntry)
     (policy : app.Policy) (players : Principal → app.Policy)
@@ -170,15 +170,15 @@ theorem aliasImplementation_round (who : Principal) (reference : List app.Player
     (policy : app.Policy) (players : Principal → app.Policy)
     (fixed : ∀ other past view response, response ∈ (players other past view).support →
       normal.action other past view response = response)
-    (scheduler : app.Scheduler) (execution : app.Execution) (valid : execution.InputRecall app) :
-    (normal.aliasImplementation who reference policy).round who players scheduler
+    (builder : app.Builder) (execution : app.Execution) (valid : execution.InputRecall app) :
+    (normal.aliasImplementation who reference policy).round who players builder
         (normal.execution execution) ((execution.logs who).map PlayerEntry.action) =
-      (app.round scheduler (Function.update
+      (app.round builder (Function.update
         (fun other past view => players other (normal.logs other past) view) who policy)
           execution).map (fun next =>
             (normal.execution next, (next.logs who).map PlayerEntry.action)) := by
   simp only [Implementation.round, ReactiveApplication.round, dispatch, PMF.map_bind]
-  change (scheduler execution.environmentRecall (execution.observeEnvironment app)).bind _ = _
+  change (builder execution.environmentRecall (execution.observeEnvironment app)).bind _ = _
   apply bind_congr_on_support _
   intro command _
   rw [← normal.execution_environmentStep, PMF.bind_map]
@@ -188,9 +188,9 @@ theorem aliasImplementation_round (who : Principal) (reference : List app.Player
   exact normal.aliasImplementation_resume who reference policy players fixed _ next
     (app.environment_inputRecall execution next command valid reached)
 
-private theorem round_inputRecall (players : Principal → app.Policy) (scheduler : app.Scheduler)
+private theorem round_inputRecall (players : Principal → app.Policy) (builder : app.Builder)
     (execution next : app.Execution) (valid : execution.InputRecall app)
-    (reached : next ∈ (app.round scheduler players execution).support) :
+    (reached : next ∈ (app.round builder players execution).support) :
     next.InputRecall app := by
   obtain ⟨command, _, moved⟩ := Set.mem_iUnion₂.mp (PMF.support_bind .. ▸ reached)
   obtain ⟨middle, stepped, resumed⟩ := Set.mem_iUnion₂.mp (PMF.support_bind .. ▸ moved)
@@ -211,21 +211,21 @@ theorem aliasImplementation_run (who : Principal) (reference : List app.PlayerEn
     (policy : app.Policy) (players : Principal → app.Policy)
     (fixed : ∀ other past view response, response ∈ (players other past view).support →
       normal.action other past view response = response)
-    (scheduler : app.Scheduler) (count : Nat)
+    (builder : app.Builder) (count : Nat)
     (execution : app.Execution) (valid : execution.InputRecall app) :
-    (normal.aliasImplementation who reference policy).run who players scheduler count
+    (normal.aliasImplementation who reference policy).run who players builder count
         (normal.execution execution) ((execution.logs who).map PlayerEntry.action) =
-      (app.runRounds scheduler (Function.update
+      (app.runRounds builder (Function.update
         (fun other past view => players other (normal.logs other past) view) who policy)
           count execution).map normal.execution := by
   induction count generalizing execution with
   | zero => simp only [Implementation.run_zero, runRounds, PMF.pure_map]
   | succ count ih =>
       rw [Implementation.run_succ, normal.aliasImplementation_round who reference policy players
-        fixed scheduler execution valid, PMF.bind_map, runRounds, PMF.map_bind]
+        fixed builder execution valid, PMF.bind_map, runRounds, PMF.map_bind]
       apply bind_congr_on_support _
       intro next reached
-      exact ih next (round_inputRecall _ scheduler execution next valid reached)
+      exact ih next (round_inputRecall _ builder execution next valid reached)
 
 /-- The same deviation simulation starts at a decision information set, after
 activation and before its response, and preserves the final external state. -/
@@ -233,16 +233,16 @@ theorem aliasImplementation_behavioral_continuation (who : Principal) (policy : 
     (players : Principal → app.Policy)
     (fixed : ∀ other past view response, response ∈ (players other past view).support →
       normal.action other past view response = response)
-    (scheduler : app.Scheduler) (count : Nat) (actor : Option Principal)
+    (builder : app.Builder) (count : Nat) (actor : Option Principal)
     (execution : app.Execution) (valid : execution.InputRecall app) :
     (app.resume (Function.update players who
         (normal.aliasImplementation who (execution.logs who) policy).policy)
         actor (normal.execution execution)).bind
-      (app.runRounds scheduler (Function.update players who
+      (app.runRounds builder (Function.update players who
         (normal.aliasImplementation who (execution.logs who) policy).policy) count) =
       ((app.resume (Function.update
         (fun other past view => players other (normal.logs other past) view) who policy)
-          actor execution).bind (app.runRounds scheduler (Function.update
+          actor execution).bind (app.runRounds builder (Function.update
             (fun other past view => players other (normal.logs other past) view) who policy)
               count)).map normal.execution := by
   rw [← Implementation.realize_continuation]
@@ -253,7 +253,7 @@ theorem aliasImplementation_behavioral_continuation (who : Principal) (policy : 
     PMF.bind_map, PMF.map_bind]
   apply bind_congr_on_support _
   intro next reached
-  apply normal.aliasImplementation_run who _ policy players fixed scheduler count next
+  apply normal.aliasImplementation_run who _ policy players fixed builder count next
   cases actor with
   | none =>
       cases (PMF.mem_support_pure_iff _ _).mp reached

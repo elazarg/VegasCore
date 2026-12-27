@@ -9,13 +9,13 @@ public import Vegas.Ledger.Periodic.Receipts
 
 @[expose] public section
 
-/-! # Completion and service certificates for small two-player graphs -/
+/-! # The periodic builder completes small two-player graphs -/
 
 noncomputable section
 
-namespace Vegas.EventGraphRuntime.PeriodicService
+namespace Vegas.Ledger.Periodic
 
-open EventGraphRuntime Interaction GameTheory GameTheory.Protocol
+open Ledger Interaction GameTheory GameTheory.Protocol
   GameTheory.Math.Probability
 
 variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
@@ -27,7 +27,7 @@ variable {graph : EventGraph Player L} {roster : Bool ≃ Player}
 local notation "app" => (reactiveApplication (timeouts graph)) leaks
 local notation "deadlines" => timeouts graph
 local notation "startLaw" => initial graph leaks inputLaw
-local notation "schedule" => scheduler graph roster leaks
+local notation "schedule" => builder graph roster leaks
 local notation "selectedCommand" => command graph roster leaks
 
 variable [Fact (graph.order.eventCount ≤ 4)]
@@ -44,12 +44,12 @@ theorem window_completes_ready (inputs : graph.Inputs) (players : Player → (ap
     (event : graph.EventId) (ready : before.application.config.cut.Ready event)
     (reached : after ∈ ((app).runRounds schedule players (8 * width) before).support) :
     event ∈ after.application.config.cut.completed := by
-  have active := (aligned.valid.activated_iff event).mpr ⟨ready, every_event_owned event⟩
+  have active := (aligned.valid.readySince_iff event).mpr ⟨ready, every_event_owned event⟩
   obtain ⟨entered, activated⟩ := Option.isSome_iff_exists.mp active
   have beforeClock : before.application.clock = cycle := by
     rw [aligned.clock, cursor, Nat.zero_add]
     simpa only [Nat.add_zero] using (cursor_arithmetic cycle 0 (by decide)).1
-  have enteredBound := aligned.valid.activated_le event entered activated
+  have enteredBound := aligned.valid.readySince_le event entered activated
   rw [beforeClock] at enteredBound
   have eventBound : event.val < 4 := event.isLt.trans_le (Fact.out : graph.order.eventCount ≤ 4)
   let prefixRounds := 6 * width + (packetBudget + 2 + event.val)
@@ -79,7 +79,7 @@ theorem window_completes_ready (inputs : graph.Inputs) (players : Player → (ap
       omega)).1
   have roundEq : (app).round schedule players middle =
       (app).dispatch players (.application (.expire event)) middle := by
-    simp only [ReactiveApplication.round, scheduler, PMF.pure_bind]
+    simp only [ReactiveApplication.round, builder, PMF.pure_bind]
     rw [middleCursor, expire_command _ _ eventBound]
   change after ∈ (((app).round schedule players middle).bind
     ((app).runRounds schedule players tail)).support at suffixReached
@@ -101,18 +101,18 @@ theorem window_completes_ready (inputs : graph.Inputs) (players : Player → (ap
       (.application (.expire event)) middleAligned.valid expiredReached
     exact suffixProgress.completed (step.completed done)
   · have stillReady := (prefixProgress.ready_or_completed event ready).resolve_left done
-    have stillActivated := prefixProgress.activated event entered activated done
+    have stillSince := prefixProgress.activated event entered activated done
     have due : (deadlines).duration event ≤ middle.application.clock - entered := by
       change 6 ≤ middle.application.clock - entered
       rw [middleClock]
       omega
     obtain ⟨updated, observed, rfl⟩ := PMF.support_map .. ▸ expiredReached
-    obtain ⟨native, nativeMoved, rfl⟩ := PMF.support_map .. ▸ observed
-    change native ∈ ((environmentStep deadlines middle.application (.expire event)).map
-      State.drain).support at nativeMoved
-    obtain ⟨raw, rawMoved, rfl⟩ := PMF.support_map .. ▸ nativeMoved
+    obtain ⟨onLedger, ledgerMoved, rfl⟩ := PMF.support_map .. ▸ observed
+    change onLedger ∈ ((environmentStep deadlines middle.application (.expire event)).map
+      State.drain).support at ledgerMoved
+    obtain ⟨raw, rawMoved, rfl⟩ := PMF.support_map .. ▸ ledgerMoved
     have completed := environmentStep_expire_complete deadlines middle.application raw
-      event stillReady (every_event_owned event) entered stillActivated due rawMoved
+      event stillReady (every_event_owned event) entered stillSince due rawMoved
     exact suffixProgress.completed
       (raw.drainFuel_completed_subset raw.config.remaining completed)
 
@@ -217,12 +217,12 @@ theorem completesPlay : CompletesPlay deadlines leaks startLaw horizon schedule 
 omit [Fact (graph.order.eventCount ≤ 4)]
   [Fact (∀ event : graph.EventId, (graph.actor? event).isSome = true)] in
 /-- Every raw history receives an owner opportunity, protected inclusion and
-completion within the fixed service horizon. -/
-theorem contract (small : graph.order.eventCount ≤ 4)
+completion within the fixed ledger horizon. -/
+theorem timely (small : graph.order.eventCount ≤ 4)
     (owned : ∀ event : graph.EventId, (graph.actor? event).isSome = true) :
-    AsyncContract deadlines leaks startLaw horizon schedule (fun _ => 3) (fun _ => 2) := by
+    TimelyBuilder deadlines leaks startLaw horizon schedule (fun _ => 3) (fun _ => 2) := by
   let : Fact (graph.order.eventCount ≤ 4) := ⟨small⟩
   let : Fact (∀ event : graph.EventId, (graph.actor? event).isSome = true) := ⟨owned⟩
   exact ⟨opportunity, protectedInclusion, completesPlay⟩
 
-end Vegas.EventGraphRuntime.PeriodicService
+end Vegas.Ledger.Periodic

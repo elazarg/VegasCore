@@ -13,7 +13,7 @@ noncomputable section
 
 namespace Vegas.Examples.OddsEvensConcurrent
 
-open SourceProgram EventGraph EventGraphRuntime Interaction GameTheory GameTheory.Protocol
+open SourceProgram EventGraph Ledger Interaction GameTheory GameTheory.Protocol
   GameTheory.Math.Probability
 open OddsEvens
 
@@ -22,70 +22,70 @@ abbrev leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph) :=
   MessageNetwork.ObservationRule.allPending
 
 /-- Uniform six-tick relative deadlines for the concurrent application. -/
-def serviceDuration : graph.EventId → Nat := fun _ => 6
+def duration : graph.EventId → Nat := fun _ => 6
 
-abbrev serviceHorizon := PeriodicService.horizon
+abbrev ledgerHorizon := Periodic.horizon
 
 /-- The periodic builder drains traffic, activates both players, expires events and ticks. -/
-def serviceScheduler : (serviceApplication setup dependencies serviceDuration leaks).Scheduler :=
-  PeriodicService.scheduler graph (Equiv.refl Bool) leaks
+def ledgerBuilder : (ledgerApplication setup dependencies duration leaks).Builder :=
+  Periodic.builder graph (Equiv.refl Bool) leaks
 
-/-- The periodic builder meets the asynchronous service contract. -/
-theorem serviceContract :
-    AsyncContract (serviceTimeouts setup dependencies serviceDuration) leaks
-      (serviceInitialDistribution setup dependencies) serviceHorizon serviceScheduler
+/-- The periodic builder meets the timeliness contract. -/
+theorem builder_timely :
+    TimelyBuilder (ledgerTimeouts setup dependencies duration) leaks
+      (ledgerInitialDistribution setup dependencies) ledgerHorizon ledgerBuilder
       (fun _ => 3) (fun _ => 2) := by
-  change AsyncContract (PeriodicService.timeouts graph) leaks
-    (serviceInitialDistribution setup dependencies) PeriodicService.horizon
-    (PeriodicService.scheduler graph (Equiv.refl Bool) leaks) (fun _ => 3) (fun _ => 2)
-  have supplied := PeriodicService.contract (graph := graph) (roster := Equiv.refl Bool)
+  change TimelyBuilder (Periodic.timeouts graph) leaks
+    (ledgerInitialDistribution setup dependencies) Periodic.horizon
+    (Periodic.builder graph (Equiv.refl Bool) leaks) (fun _ => 3) (fun _ => 2)
+  have supplied := Periodic.timely (graph := graph) (roster := Equiv.refl Bool)
     (leaks := leaks) (inputLaw := setup.initialDistribution.map setup.eventInputs)
     (by rw [event_count]) (by
       intro event
       obtain ⟨who, owned⟩ := all_owned event
       rw [owned]
       rfl)
-  simpa only [serviceDuration, serviceScheduler, serviceTimeouts, serviceHorizon,
-    PeriodicService.timeouts, PeriodicService.initial, serviceInitialDistribution,
+  simpa only [duration, ledgerBuilder, ledgerTimeouts, ledgerHorizon,
+    Periodic.timeouts, Periodic.initial, ledgerInitialDistribution,
     PMF.map_comp, Function.comp_def] using supplied
 
 /-- Every owned move fits before its deadline. -/
-theorem serviceTimely :
-    AsyncTimely (serviceTimeouts setup dependencies serviceDuration)
-      (fun _ => 3) (fun _ => 2) := PeriodicService.timely (graph := graph)
+theorem meets_deadlines :
+    MeetsDeadlines (ledgerTimeouts setup dependencies duration)
+      (fun _ => 3) (fun _ => 2) := Periodic.meets (graph := graph)
 
 /-- The compiled fair clients act at their first event opportunity. -/
-def clients : Player → (serviceApplication setup dependencies serviceDuration leaks).Policy :=
-  turnPolicy (serviceTimeouts setup dependencies serviceDuration) leaks (fun _ => 2) 0
+def clients : Player → (ledgerApplication setup dependencies duration leaks).Policy :=
+  turnPolicy (ledgerTimeouts setup dependencies duration) leaks (fun _ => 2) 0
     firstTurnTiming (effectiveOpening graphClients)
 
 /-- The compiled periodic application preserves the fair Nash equilibrium for the declared
 payouts alone, with its full law. -/
-theorem native_equilibrium :
-    let app := serviceApplication setup dependencies serviceDuration leaks
-    let native := app.roundsFrom (serviceInitialDistribution setup dependencies) serviceScheduler
-      clients serviceHorizon
-    IsεNash (serviceGame setup dependencies serviceDuration leaks serviceScheduler serviceHorizon)
+theorem ledger_equilibrium :
+    let app := ledgerApplication setup dependencies duration leaks
+    let onLedger := app.roundsFrom (ledgerInitialDistribution setup dependencies) ledgerBuilder
+      clients ledgerHorizon
+    IsεNash (ledgerGame setup dependencies duration leaks ledgerBuilder ledgerHorizon)
       (setup.graphConfigPayoff dependencies (fun _ => ()) sourceUtility) 0 clients ∧
-    (∀ final ∈ native.support,
+    (∀ final ∈ onLedger.support,
       final.application.config.cut.Terminal ∧ final.application.config.disqualified = ∅ ∧
         ∃ terminal,
-          serviceRankedReadout setup dependencies serviceDuration leaks (app.finished final) =
+          rankedReadout setup dependencies duration leaks (app.finished final) =
             some terminal ∧ ∀ who,
               failedReveals program who (publicOutcome program terminal) = 0) ∧
-    native.map (fun final =>
-      (serviceRankedReadout setup dependencies serviceDuration leaks (app.finished final),
+    onLedger.map (fun final =>
+      (rankedReadout setup dependencies duration leaks (app.finished final),
         setup.graphConfigPayoff dependencies (fun _ => ()) sourceUtility
           final.application.config)) = uniformJointDistribution ∧
-    ∀ who, expect native (fun final => setup.graphConfigPayoff dependencies (fun _ => ())
+    ∀ who, expect onLedger (fun final => setup.graphConfigPayoff dependencies (fun _ => ())
       sourceUtility final.application.config who) = 100 := by
-  intro app native
-  obtain ⟨clean, law⟩ := native_compileIntendedExtension_payoff_distribution
-    setup dependencies serviceDuration leaks serviceScheduler (fun _ => 2) serviceContract relaxed
-    wellFormed serviceTimely (fun _ => ()) sourceUtility uniformAssessment.strategy target
+  intro app onLedger
+  obtain ⟨clean, law⟩ := ledger_compileIntendedExtension_payoff_distribution
+    setup dependencies duration leaks ledgerBuilder (fun _ => 2) builder_timely relaxed
+    wellFormed meets_deadlines (fun _ => ()) sourceUtility uniformAssessment.strategy target
     target_extends 0
-  have nash := (native_compileIntendedExtension_isεNash_iff setup dependencies serviceDuration
-    leaks serviceScheduler (fun _ => 2) serviceContract relaxed wellFormed serviceTimely
+  have nash := (ledger_compileIntendedExtension_isεNash_iff setup dependencies duration
+    leaks ledgerBuilder (fun _ => 2) builder_timely relaxed wellFormed meets_deadlines
     (fun _ => ()) sourceUtility uniformAssessment.strategy target target_extends finiteBindingTypes
     utility_bounded failures_unprofitable 0 0).mp uniform_isNash
   have exactLaw := law.trans uniform_joint_distribution

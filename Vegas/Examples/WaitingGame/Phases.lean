@@ -19,7 +19,7 @@ noncomputable section
 
 namespace Vegas.Examples.WaitingGame
 
-open SourceProgram EventGraph EventGraphRuntime Interaction GameTheory GameTheory.Protocol
+open SourceProgram EventGraph Ledger Interaction GameTheory GameTheory.Protocol
   GameTheory.Math.Probability
 
 variable {leaks : Leaks}
@@ -43,7 +43,7 @@ structure Quiet (who : Player) (c : (app leaks).Control) : Prop where
     result c.execution.application.config who = none
 
 theorem quiet (who : Player) :
-    (app leaks).TurnInvariant (scheduler leaks) (fun _ _ _ => True) (Quiet who) where
+    (app leaks).TurnInvariant (builder leaks) (fun _ _ _ => True) (Quiet who) where
   respond remaining p e action valid _ := by
     have past := (app leaks).respond_environmentRecall e p action
     refine ⟨onSchedule.respond remaining p e action valid.schedule trivial, ?_, ?_, ?_⟩
@@ -104,7 +104,7 @@ def Disqualified (who : Player) (c : (app leaks).Control) : Prop :=
       result c.execution.application.config who = some .failure)
 
 theorem disqualified (who : Player) :
-    (app leaks).TurnInvariant (scheduler leaks) (fun _ _ _ => True) (Disqualified who) where
+    (app leaks).TurnInvariant (builder leaks) (fun _ _ _ => True) (Disqualified who) where
   respond remaining p e action valid _ := by
     refine ⟨onSchedule.respond remaining p e action valid.1 trivial, ?_, ?_⟩
     · change 8 ≤ (e.respond (app leaks) p action).environmentRecall.length
@@ -143,7 +143,7 @@ structure Late (who : Player) (c : (app leaks).Control) : Prop where
     result c.execution.application.config who = none
 
 theorem late (who : Player) :
-    (app leaks).TurnInvariant (scheduler leaks) (PlaysOpenFrom who 1) (Late who) where
+    (app leaks).TurnInvariant (builder leaks) (PlaysOpenFrom who 1) (Late who) where
   respond remaining p e action valid plays := by
     refine ⟨(clean who 1).respond remaining p e action valid.clean plays, ?_⟩
     change (e.respond (app leaks) p action).environmentRecall.length ≤ 7 →
@@ -203,7 +203,7 @@ theorem place_opening {who : Player} {t : ℕ} {remaining : ℕ} {e next : (app 
       rw [includeLatest_opening schedule.sent valid.only waiting] at moved
       obtain ⟨middle, reached, rfl⟩ := (PMF.mem_support_map_iff ..).mp moved
       cases (PMF.mem_support_pure_iff _ _).mp reached
-      have timely : e.application.clock < 2 := by
+      have meets : e.application.clock < 2 := by
         rw [show e.application.clock = _ from schedule.clock]
         change hour e.environmentRecall.length < 2
         unfold hour
@@ -217,7 +217,7 @@ theorem place_opening {who : Player} {t : ℕ} {remaining : ℕ} {e next : (app 
       obtain rfl := valid.only message (schedule.sent (List.mem_of_find?_eq_some found))
         (congrArg Prod.fst named)
       obtain ⟨state, accepted⟩ := Option.isSome_iff_exists.mp
-        (handle_openingMessage schedule.kept who known timely)
+        (handle_openingMessage schedule.kept who known meets)
       obtain ⟨_, _, update⟩ := handle_result schedule.kept accepted
       refine ⟨true, ?_⟩
       change result (e.includePending (app leaks) (who, 0)).application.config who = _
@@ -239,11 +239,11 @@ theorem seen (e : (app leaks).Execution) (who observer : Player) :
   rw [ne_eq, result_eq_none, not_not]
   exact ⟨e.application.config.history_exact _, e.application.config.history_exact _⟩
 
-theorem scheduler_last {e : (app leaks).Execution} (position : e.environmentRecall.length = 7) :
-    scheduler leaks e.environmentRecall (e.observeEnvironment (app leaks)) =
+theorem builder_last {e : (app leaks).Execution} (position : e.environmentRecall.length = 7) :
+    builder leaks e.environmentRecall (e.observeEnvironment (app leaks)) =
       (lastPlace (e.observeEnvironment (app leaks))).map
         fun who => (app leaks).includeLatest who (e.observeEnvironment (app leaks)) := by
-  unfold scheduler
+  unfold builder
   rw [position]
   rfl
 
@@ -275,7 +275,7 @@ structure Served (who : Player) (t : ℕ) (c : (app leaks).Control) : Prop where
   own : 8 ≤ c.execution.environmentRecall.length → Published c.execution who
 
 theorem served (who : Player) {t : ℕ} (small : t ≤ 1) :
-    (app leaks).TurnInvariant (scheduler leaks) (PlaysOpenFrom who t) (Served who t) where
+    (app leaks).TurnInvariant (builder leaks) (PlaysOpenFrom who t) (Served who t) where
   respond remaining p e action valid plays := by
     have config := (respond_kept valid.clean.schedule.kept p action).2
     refine ⟨(clean who t).respond remaining p e action valid.clean plays, ?_, ?_⟩
@@ -309,7 +309,7 @@ theorem served (who : Player) {t : ℕ} (small : t ≤ 1) :
               known).elim
           | success bit => exact last ⟨bit, known⟩
       | none =>
-          rw [scheduler_last position, lastPlace_other known valid.other, PMF.pure_map] at chosen
+          rw [builder_last position, lastPlace_other known valid.other, PMF.pure_map] at chosen
           obtain rfl := (PMF.mem_support_pure_iff _ _).mp chosen
           refine place_opening valid.clean (valid.clean.sent ?_) position.le moved
           have turn : (e.logs who).length + 0 = turns who e.environmentRecall.length :=

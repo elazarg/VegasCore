@@ -25,7 +25,7 @@ noncomputable section
 
 namespace Vegas.Examples.GuessingGame
 
-open SourceProgram EventGraph EventGraphRuntime Interaction GameTheory GameTheory.Protocol
+open SourceProgram EventGraph Ledger Interaction GameTheory GameTheory.Protocol
   GameTheory.Math.Probability
 
 variable {risk : Set.Icc (0 : ℝ) 1} {leaks : Leaks}
@@ -320,7 +320,7 @@ theorem latest_stepped {duty : Duty} {e next : (app leaks).Execution} (kept : Ke
 
 theorem stepped {remaining : ℕ} {e next : (app leaks).Execution} {cmd : (app leaks).Command}
     (valid : OnSchedule ⟨remaining + 1, none, e⟩)
-    (chosen : cmd ∈ (scheduler risk leaks e.environmentRecall
+    (chosen : cmd ∈ (builder risk leaks e.environmentRecall
       (e.observeEnvironment (app leaks))).support)
     (moved : next ∈ (e.environmentStep (app leaks) cmd).support) :
     Stepped (calendar e.environmentRecall.length) cmd e next := by
@@ -329,7 +329,7 @@ theorem stepped {remaining : ℕ} {e next : (app leaks).Execution} {cmd : (app l
   have kept := valid.kept
   have quiet := valid.quiet
   have clock : e.application.clock = hour e.environmentRecall.length := valid.clock
-  unfold scheduler perform at chosen
+  unfold builder perform at chosen
   have idle {duty : Duty} (still : duty = .lottery ∨ duty = .rest) (wait : cmd = .wait) :
       Stepped duty cmd e next := by
     subst wait
@@ -388,7 +388,7 @@ theorem stepped {remaining : ℕ} {e next : (app leaks).Execution} {cmd : (app l
         exact ⟨kept, quiet, .idle rfl fun _ same => by cases same; exact over,
           fun _ => ⟨nofun, nofun⟩, rfl, nofun⟩
       have due : e.application.config.cut.Ready event ∧
-          ∀ time, e.application.activatedAt event = some time →
+          ∀ time, e.application.readySince event = some time →
             deadlines.duration event ≤ e.application.clock - time := by
         rcases closing_event _ inside event duty with
           ⟨who, rfl, _, two⟩ | ⟨who, rfl, _, five, late⟩
@@ -501,7 +501,7 @@ theorem Changes.closed {duty : Duty} {e next : (app leaks).Execution}
 
 /-- **Whatever the players send, the calendar tells the clock, the turns, and which events are
 over.** -/
-theorem onSchedule : (app leaks).TurnInvariant (scheduler risk leaks) (fun _ _ _ => True)
+theorem onSchedule : (app leaks).TurnInvariant (builder risk leaks) (fun _ _ _ => True)
     OnSchedule where
   respond remaining who e action valid _ := by
     obtain ⟨kept, quiet, config, view⟩ := respond_kept valid.kept valid.quiet who action

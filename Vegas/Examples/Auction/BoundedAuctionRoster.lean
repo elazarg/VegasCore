@@ -2,7 +2,7 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import Vegas.Examples.Auction.BoundedAuctionService
+public import Vegas.Examples.Auction.BoundedAuctionLedger
 public import Vegas.Ledger.Response.ExecutionFacts
 public import Vegas.Game.Ledger.Basic
 public import Vegas.Ledger.Builder.Reserved
@@ -16,10 +16,10 @@ noncomputable section
 
 namespace Vegas.Examples.BoundedAuctionRoster
 
-open SourceProgram EventGraphRuntime Interaction GameTheory GameTheory.Protocol
+open SourceProgram Ledger Interaction GameTheory GameTheory.Protocol
   GameTheory.Math.Probability
 open BoundedPrivateValueAuction
-open BoundedAuctionService (leaks fundedSpecification truthful_every_prior)
+open BoundedAuctionLedger (leaks fundedSpecification truthful_every_prior)
 open CommitRevealAuction (Player)
 
 /-- Offer a single activation to the tagged event's owner. -/
@@ -31,14 +31,14 @@ abbrev network := (idleNetwork rt) leaks
 abbrev steps := (rosterPlan (setup uniformPrior).dataflowGraph rosters).length
 
 /-- The calendar and its guard use the public event and completion data. -/
-def builder : ((reactiveApplication rt) leaks).Scheduler :=
-  readyRosterScheduler (setup uniformPrior).dataflowGraph leaks rosters network
+def builder : ((reactiveApplication rt) leaks).Builder :=
+  readyRosterBuilder (setup uniformPrior).dataflowGraph leaks rosters network
 
-theorem contract (prior : PMF (Player → Bid)) :
-    AsyncContract rt leaks (Vegas.initialDistribution (setup prior)) steps builder
+theorem timely (prior : PMF (Player → Bid)) :
+    TimelyBuilder rt leaks (Vegas.initialDistribution (setup prior)) steps builder
       (fun event => event.val) (fun _ => 0) := by
   let inputs := (setup prior).initialDistribution.map (setup prior).eventInputs
-  exact readyRoster_owner_contract (setup prior).dataflowGraph leaks inputs network
+  exact readyRoster_owner_timely (setup prior).dataflowGraph leaks inputs network
 
 instance finiteNature (prior : PMF (Player → Bid)) :
     ((reactiveApplication rt) leaks).FiniteNature (Vegas.initialDistribution
@@ -55,19 +55,19 @@ instance finiteNature (prior : PMF (Player → Bid)) :
     inputs ‹Fact inputs.support.Finite› finiteLeaks network
 
 def specification (prior : PMF (Player → Bid)) :=
-  fundedSpecification prior rt steps builder (finiteNature prior) _ _ (contract prior)
-    (rosterScheduler_asyncTimely (setup prior).dataflowGraph)
+  fundedSpecification prior rt steps builder (finiteNature prior) _ _ (timely prior)
+    (rosterBuilder_meetsDeadlines (setup prior).dataflowGraph)
 
 /-- The same public builder realizes a truthful sequential equilibrium and the exact
 joint law of truthful terminal configurations and bidder surplus for every joint prior. -/
-theorem native_equilibrium (prior : PMF (Player → Bid)) :
+theorem ledger_equilibrium (prior : PMF (Player → Bid)) :
     ∃ compiled : ClientCompilation (specification prior) (truthfulAssessment prior),
       ((bounds.rawMenu rt leaks).run (Vegas.initialDistribution (setup prior)) steps builder
         compiled.assessment.strategy).bind (fun final =>
           (specification prior).game.observation final.state) =
           prior.map (fun types => (some (finalConfig types (types .alice) (types .bob)),
             surplus types (types .alice) (types .bob))) :=
-  truthful_every_prior prior rt steps builder (finiteNature prior) _ _ (contract prior)
-    (rosterScheduler_asyncTimely (setup prior).dataflowGraph)
+  truthful_every_prior prior rt steps builder (finiteNature prior) _ _ (timely prior)
+    (rosterBuilder_meetsDeadlines (setup prior).dataflowGraph)
 
 end Vegas.Examples.BoundedAuctionRoster

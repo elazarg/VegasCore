@@ -12,7 +12,7 @@ public import Vegas.Ledger.Concurrent.BindingPrefixSampling
 /-! # Jointly predrawing private bindings for compiled clients
 
 A chosen set of compiled owners can draw their binding decisions before the
-complete stopped native execution. The joint draw uses the existing canonical
+complete stopped ledger execution. The joint draw uses the existing canonical
 graph run, while other clients and the stopping predicate stay unchanged.
 -/
 
@@ -20,7 +20,7 @@ noncomputable section
 
 namespace Vegas
 
-open Interaction EventGraphRuntime EventGraph GameTheory.Math.Probability
+open Interaction Ledger EventGraph GameTheory.Math.Probability
 
 variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
   {graph : Vegas.EventGraph Player L} {timeouts : EventTimeouts graph}
@@ -29,10 +29,10 @@ variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
 
 local notation "app" => reactiveApplication timeouts leaks
 
-/-- Joint predrawing preserves the full stopped native execution law. -/
-theorem native_binding_subfamily_mixture
-    {horizon nativeCount remaining turns : Nat}
-    (scheduler : (app).Scheduler)
+/-- Joint predrawing preserves the full stopped ledger execution law. -/
+theorem ledger_binding_subfamily_mixture
+    {horizon ledgerCount remaining turns : Nat}
+    (builder : (app).Builder)
     (bound : graph.EventId → Nat)
     (relaxed : graph.RevealRelaxedOrdered)
     (profile : graph.BehavioralProfile)
@@ -55,31 +55,31 @@ theorem native_binding_subfamily_mixture
       start ≤ event.val → event.val < start + bindingCount →
       graph.actor? event = some owner → Untouched event execution)
     (trace : ((app).protocol
-      (inputs.map State.initial) horizon scheduler).Trace
-        (some ⟨remaining + nativeCount, none, execution⟩)) :
+      (inputs.map State.initial) horizon builder).Trace
+        (some ⟨remaining + ledgerCount, none, execution⟩)) :
     let reference := graph.prefixProfile profile
     let clients := fun reference => turnPolicy timeouts leaks
       bound turns
       firstTurnTiming reference
     let prescribed := fun reference actor =>
       if compiled actor then clients reference actor else background actor
-    (app).runUntil scheduler (prescribed reference) stop nativeCount execution =
+    (app).runUntil builder (prescribed reference) stop ledgerCount execution =
       (graph.runPlan (graph.policyPlan reference graph.canonicalScheduler) bindingCount
         execution.application.config).bind fun ghost =>
-          (app).runUntil scheduler
+          (app).runUntil builder
             (prescribed (graph.prefixProfile (graph.freezeBindingsBefore profile start
-              (start + bindingCount) ghost))) stop nativeCount execution := by
+              (start + bindingCount) ghost))) stop ledgerCount execution := by
   classical
   intro reference clients prescribed
   let sourceRun := graph.runPlan (graph.policyPlan reference graph.canonicalScheduler)
   let frozen := fun rank ghost =>
     graph.prefixProfile (graph.freezeBindingsBefore profile start rank ghost)
-  let native := fun reference => (app).runUntil scheduler (prescribed reference) stop nativeCount
+  let onLedger := fun reference => (app).runUntil builder (prescribed reference) stop ledgerCount
     execution
   have advance : ∀ rest past (ghost : graph.Config), past + rest ≤ bindingCount →
       ghost ∈ (sourceRun past execution.application.config).support →
-      native (frozen (start + past) ghost) = (sourceRun rest ghost).bind
-        fun final => native (frozen (start + past + rest) final) := by
+      onLedger (frozen (start + past) ghost) = (sourceRun rest ghost).bind
+        fun final => onLedger (frozen (start + past + rest) final) := by
     intro rest
     induction rest with
     | zero =>
@@ -125,18 +125,18 @@ theorem native_binding_subfamily_mixture
             · rw [Function.update_of_ne same]
               simp only [prescribed, clients, unchanged]
             · simp only [prescribed, clients, unchanged]
-        have drawn : native (frozen (start + past) ghost) =
+        have drawn : onLedger (frozen (start + past) ghost) =
             (actionDistribution reference ghost event).bind fun action =>
-              native (fixAction (frozen (start + past) ghost) event action) := by
+              onLedger (fixAction (frozen (start + past) ghost) event action) := by
           by_cases selected : compiled owner
-          · simp only [native, fixes, ite_eq_left selected]
+          · simp only [onLedger, fixes, ite_eq_left selected]
             have sameLaw : actionDistribution (frozen (start + past) ghost) ghost event =
                 actionDistribution reference ghost event := by
               rw [actionDistribution_of_actor _ _ owned, actionDistribution_of_actor _ _ owned,
                 dite_eq_right active, dite_eq_right active]
               exact freezeBindingsBefore_at_rank profile start _ ghost owner event owned _ _ rfl
             rw [← sameLaw]
-            refine turnPolicy_binding_prefix_mixture scheduler bound relaxed _ owner event owned
+            refine turnPolicy_binding_prefix_mixture builder bound relaxed _ owner event owned
               (by rw [binding]; exact id) _ (by
                 simp only [prescribed, ite_eq_left selected, clients, frozen]) stop execution
               initialReach start ordered ghost ghostPath ready active
@@ -153,15 +153,15 @@ theorem native_binding_subfamily_mixture
             exact ⟨ty, kind, value, fun observation active =>
               freezeBindingsBefore_binding profile start _ ghost actual prior actor _ _
                 ⟨lower, earlier⟩ kind value output, recorded⟩
-          · simp only [native, fixes, ite_eq_right selected, PMF.bind_const]
+          · simp only [onLedger, fixes, ite_eq_right selected, PMF.bind_const]
         rw [firstLaw rest, drawn]
         simp only [PMF.bind_bind]
         apply bind_congr_on_support _
         intro action selected
         have onward (next : graph.Config) (moved : next ∈ (ghost.step event ready action).support) :
-            native (fixAction (frozen (start + past) ghost) event action) =
+            onLedger (fixAction (frozen (start + past) ghost) event action) =
               (sourceRun rest next).bind
-              fun final => native (frozen (start + past + (rest + 1)) final) := by
+              fun final => onLedger (frozen (start + past + (rest + 1)) final) := by
           obtain ⟨value, chosen, _, _, _, output⟩ := step_submitted_binding_frame ghost ghostClear
             event ready owner payload binding action (by
               rw [actionDistribution_of_actor reference ghost owned, dite_eq_right active]
@@ -186,15 +186,15 @@ theorem native_binding_subfamily_mixture
     simp only [sourceRun, runPlan, PMF.mem_support_pure_iff])
   simpa only [Nat.add_zero, frozen, freezeBindingsBefore_at_start] using result
 
-/-- Sample the honest table from the source origin while preserving the full native law. -/
-theorem native_binding_unilateral_source_mixture
-    {horizon nativeCount remaining turns : Nat}
-    (scheduler : (app).Scheduler)
+/-- Sample the honest table from the source origin while preserving the full ledger law. -/
+theorem ledger_binding_unilateral_source_mixture
+    {horizon ledgerCount remaining turns : Nat}
+    (builder : (app).Builder)
     (bound : graph.EventId → Nat)
     (relaxed : graph.RevealRelaxedOrdered)
     (profile : graph.BehavioralProfile)
     (submits : graph.SubmitsBindings profile)
-    (focal : Player) (deviation : (app).Policy)
+    (deviator : Player) (deviation : (app).Policy)
     (stop : (app).Execution → Prop) [DecidablePred stop]
     (execution : (app).Execution)
     {seed : graph.Inputs}
@@ -207,27 +207,27 @@ theorem native_binding_unilateral_source_mixture
     (bindings : ∀ event : graph.EventId,
       start ≤ event.val → event.val < start + bindingCount →
       ∃ owner payload, graph.outputLayout event = .binding owner payload)
-    (truthful : ∀ owner, owner ≠ focal → OwnSubmissionsAtTurn timeouts leaks execution owner)
-    (untouched : ∀ owner, owner ≠ focal →
+    (truthful : ∀ owner, owner ≠ deviator → OwnSubmissionsAtTurn timeouts leaks execution owner)
+    (untouched : ∀ owner, owner ≠ deviator →
       ∀ event : graph.EventId,
       start ≤ event.val → event.val < start + bindingCount →
       graph.actor? event = some owner → Untouched event execution)
     (trace : ((app).protocol
-      (inputs.map State.initial) horizon scheduler).Trace
-        (some ⟨remaining + nativeCount, none, execution⟩)) :
+      (inputs.map State.initial) horizon builder).Trace
+        (some ⟨remaining + ledgerCount, none, execution⟩)) :
     let clients := fun reference => turnPolicy timeouts leaks
       bound turns
       firstTurnTiming reference
-    let players := fun reference => Function.update (clients reference) focal deviation
-    let placeholder := Function.update profile focal
-      (submittedFailurePolicy (graph := graph.sequentialize) focal)
-    (app).runUntil scheduler (players (graph.prefixProfile profile)) stop nativeCount execution =
+    let players := fun reference => Function.update (clients reference) deviator deviation
+    let placeholder := Function.update profile deviator
+      (submittedFailurePolicy (graph := graph.sequentialize) deviator)
+    (app).runUntil builder (players (graph.prefixProfile profile)) stop ledgerCount execution =
       (graph.sequentialize.runPlan (graph.sequentialize.policyPlan
         (graph.sequentialize.prefixProfile placeholder)
           graph.sequentialize.canonicalScheduler) bindingCount sourceOrigin).bind fun ghost =>
-            (app).runUntil scheduler (players (graph.sequentialize.prefixProfile
+            (app).runUntil builder (players (graph.sequentialize.prefixProfile
               (graph.sequentialize.freezeBindingsBefore profile start
-                (start + bindingCount) ghost))) stop nativeCount execution := by
+                (start + bindingCount) ghost))) stop ledgerCount execution := by
   classical
   intro clients players placeholder
   have actualOrdered : execution.application.config.cut.IsPrefix start := by
@@ -239,37 +239,38 @@ theorem native_binding_unilateral_source_mixture
     have records := congrArg (fun key => key.2.2) same
     rw [disqualified_eq_of_completionOf_eq records, graph.fromSequentialConfig_disqualified, clear]
   let prescribed := fun reference actor =>
-    if actor ≠ focal then clients reference actor else deviation
+    if actor ≠ deviator then clients reference actor else deviation
   have prescribedEq (reference : graph.BehavioralProfile) :
       prescribed reference = players reference := by
     funext owner
-    by_cases own : owner = focal
+    by_cases own : owner = deviator
     · subst owner
       simp only [prescribed, players, Function.update_self, ne_eq, not_true_eq_false, ite_false]
     · simp only [prescribed, players, ite_eq_left own, Function.update_of_ne own]
-  have drawn := native_binding_subfamily_mixture (timeouts := timeouts) (leaks := leaks)
-      (turns := turns) scheduler bound relaxed profile submits
-    (fun owner => owner ≠ focal) (fun _ => deviation) stop execution initialReach start bindingCount
+  have drawn := ledger_binding_subfamily_mixture (timeouts := timeouts) (leaks := leaks)
+      (turns := turns) builder bound relaxed profile submits
+    (fun owner => owner ≠ deviator) (fun _ => deviation) stop execution initialReach start
+      bindingCount
     actualOrdered actualClear bounded bindings truthful untouched trace
-  change (app).runUntil scheduler (prescribed (graph.prefixProfile profile)) stop nativeCount
+  change (app).runUntil builder (prescribed (graph.prefixProfile profile)) stop ledgerCount
     execution =
     (graph.runPlan (graph.policyPlan (graph.prefixProfile profile) graph.canonicalScheduler)
       bindingCount
-      execution.application.config).bind (fun ghost => (app).runUntil scheduler
+      execution.application.config).bind (fun ghost => (app).runUntil builder
         (prescribed (graph.prefixProfile (graph.freezeBindingsBefore profile start
-          (start + bindingCount) ghost))) stop nativeCount execution) at drawn
+          (start + bindingCount) ghost))) stop ledgerCount execution) at drawn
   simp_rw [prescribedEq] at drawn
   have normalized := drawn.trans (runPlan_canonical_prefixProfile_bind_frozen_fromSequential
     (graph := graph) profile bindingCount start (start + bindingCount) execution.application.config
       sourceOrigin same
-      (fun reference => (app).runUntil scheduler (players reference) stop nativeCount execution))
-  change (app).runUntil scheduler (players (graph.prefixProfile profile)) stop nativeCount execution
+      (fun reference => (app).runUntil builder (players reference) stop ledgerCount execution))
+  change (app).runUntil builder (players (graph.prefixProfile profile)) stop ledgerCount execution
     =
     (graph.sequentialize.runPlan (graph.sequentialize.policyPlan
       (graph.sequentialize.prefixProfile profile) graph.sequentialize.canonicalScheduler)
-      bindingCount sourceOrigin).bind (fun ghost => (app).runUntil scheduler
+      bindingCount sourceOrigin).bind (fun ghost => (app).runUntil builder
         (players (graph.sequentialize.prefixProfile (graph.sequentialize.freezeBindingsBefore
-          profile start (start + bindingCount) ghost))) stop nativeCount execution) at normalized
+          profile start (start + bindingCount) ghost))) stop ledgerCount execution) at normalized
   have prefixSubmits (base : graph.sequentialize.BehavioralProfile)
       (baseSubmits : graph.sequentialize.SubmitsBindings base) :
       graph.sequentialize.SubmitsBindings (graph.sequentialize.prefixProfile base) := by
@@ -278,19 +279,19 @@ theorem native_binding_unilateral_source_mixture
   have placeholderSubmits : graph.sequentialize.SubmitsBindings placeholder := by
     intro owner event actor observation active action supported
     dsimp only [placeholder] at supported
-    by_cases own : owner = focal
+    by_cases own : owner = deviator
     · subst owner
       rw [Function.update_self] at supported
-      exact graph.sequentialize.policySubmitsBindings_submitPolicy focal _ event actor
+      exact graph.sequentialize.policySubmitsBindings_submitPolicy deviator _ event actor
         observation active action supported
     · rw [Function.update_of_ne own] at supported
       exact submits owner event actor observation active action supported
   have playersEq (left right : graph.BehavioralProfile)
-      (policies : ∀ owner, owner ≠ focal → left owner = right owner) :
+      (policies : ∀ owner, owner ≠ deviator → left owner = right owner) :
       players left = players right :=
     by
     funext owner
-    by_cases own : owner = focal
+    by_cases own : owner = deviator
     · subst owner
       simp only [players, Function.update_self]
     · simp only [players, Function.update_of_ne own]
@@ -298,26 +299,26 @@ theorem native_binding_unilateral_source_mixture
         firstTurnTiming
         left right owner (policies owner own)
   apply normalized.trans
-  refine runPlan_bind_frozen_of_bindingObservers (graph := graph.sequentialize) focal profile
+  refine runPlan_bind_frozen_of_bindingObservers (graph := graph.sequentialize) deviator profile
     (graph.sequentialize.prefixProfile profile)
     (graph.sequentialize.prefixProfile placeholder) (prefixSubmits profile submits)
     (prefixSubmits placeholder placeholderSubmits) ?_ bindingCount start (start + bindingCount)
     sourceOrigin sourceOrigin ordered ordered bounded bindings rfl
-    (fun reference => (app).runUntil scheduler (players reference) stop nativeCount execution) ?_
+    (fun reference => (app).runUntil builder (players reference) stop ledgerCount execution) ?_
   · intro owner foreign
     change graph.sequentialize.prefixPolicy owner (profile owner) =
-      graph.sequentialize.prefixPolicy owner (Function.update profile focal
-        (submittedFailurePolicy (graph := graph.sequentialize) focal) owner)
+      graph.sequentialize.prefixPolicy owner (Function.update profile deviator
+        (submittedFailurePolicy (graph := graph.sequentialize) deviator) owner)
     rw [Function.update_of_ne foreign]
   · intro left right policies
-    exact congrArg (fun reference => (app).runUntil scheduler reference stop nativeCount execution)
+    exact congrArg (fun reference => (app).runUntil builder reference stop ledgerCount execution)
       (playersEq left right policies)
 
 end Vegas
 
 namespace Vegas
 
-open EventGraph EventGraphRuntime Interaction GameTheory.Math.Probability
+open EventGraph Ledger Interaction GameTheory.Math.Probability
 
 variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
   {graph : Vegas.EventGraph Player L} {timeouts : EventTimeouts graph}
@@ -327,14 +328,14 @@ variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
 local notation "app" => reactiveApplication timeouts leaks
 
 /-- Effective-opening clients predraw the same ordinary source binding table. -/
-theorem native_binding_unilateral_effective_source_mixture
-    {horizon nativeCount remaining turns : Nat}
-    (scheduler : (app).Scheduler)
+theorem ledger_binding_unilateral_effective_source_mixture
+    {horizon ledgerCount remaining turns : Nat}
+    (builder : (app).Builder)
     (bound : graph.EventId → Nat)
     (relaxed : graph.RevealRelaxedOrdered)
     (profile : graph.BehavioralProfile)
     (submits : graph.SubmitsBindings profile)
-    (focal : Player) (deviation : (app).Policy)
+    (deviator : Player) (deviation : (app).Policy)
     (stop : (app).Execution → Prop) [DecidablePred stop]
     (execution : (app).Execution)
     {seed : graph.Inputs}
@@ -347,45 +348,45 @@ theorem native_binding_unilateral_effective_source_mixture
     (bindings : ∀ event : graph.EventId,
       start ≤ event.val → event.val < start + bindingCount →
       ∃ owner payload, graph.outputLayout event = .binding owner payload)
-    (truthful : ∀ owner, owner ≠ focal → OwnSubmissionsAtTurn timeouts leaks execution owner)
-    (untouched : ∀ owner, owner ≠ focal →
+    (truthful : ∀ owner, owner ≠ deviator → OwnSubmissionsAtTurn timeouts leaks execution owner)
+    (untouched : ∀ owner, owner ≠ deviator →
       ∀ event : graph.EventId,
       start ≤ event.val → event.val < start + bindingCount →
       graph.actor? event = some owner → Untouched event execution)
     (trace : ((app).protocol
-      (inputs.map State.initial) horizon scheduler).Trace
-        (some ⟨remaining + nativeCount, none, execution⟩)) :
+      (inputs.map State.initial) horizon builder).Trace
+        (some ⟨remaining + ledgerCount, none, execution⟩)) :
     let clients := fun raw => turnPolicy timeouts leaks bound turns
       firstTurnTiming (effectiveOpening (graph.prefixProfile raw))
-    let players := fun raw => Function.update (clients raw) focal deviation
-    let placeholder := Function.update profile focal
-      (submittedFailurePolicy (graph := graph.sequentialize) focal)
-    (app).runUntil scheduler (players profile) stop nativeCount execution =
+    let players := fun raw => Function.update (clients raw) deviator deviation
+    let placeholder := Function.update profile deviator
+      (submittedFailurePolicy (graph := graph.sequentialize) deviator)
+    (app).runUntil builder (players profile) stop ledgerCount execution =
       (graph.sequentialize.runPlan (graph.sequentialize.policyPlan
         (graph.sequentialize.prefixProfile placeholder)
           graph.sequentialize.canonicalScheduler) bindingCount sourceOrigin).bind fun ghost =>
-            (app).runUntil scheduler (players (graph.sequentialize.freezeBindingsBefore profile
-              start (start + bindingCount) ghost)) stop nativeCount execution := by
-  have law := native_binding_unilateral_source_mixture (turns := turns) scheduler bound relaxed
-    (effectiveOpening (graph := graph) profile) submits.effectiveOpening focal deviation stop
+            (app).runUntil builder (players (graph.sequentialize.freezeBindingsBefore profile
+              start (start + bindingCount) ghost)) stop ledgerCount execution := by
+  have law := ledger_binding_unilateral_source_mixture (turns := turns) builder bound relaxed
+    (effectiveOpening (graph := graph) profile) submits.effectiveOpening deviator deviation stop
       execution
       initialReach sourceOrigin same start bindingCount ordered clear bounded bindings truthful
         untouched trace
   dsimp only at law
   have sourceDistribution : graph.sequentialize.runPlan (graph.sequentialize.policyPlan
       (graph.sequentialize.prefixProfile
-        (Function.update (effectiveOpening (graph := graph) profile) focal
-          (submittedFailurePolicy (graph := graph.sequentialize) focal)))
+        (Function.update (effectiveOpening (graph := graph) profile) deviator
+          (submittedFailurePolicy (graph := graph.sequentialize) deviator)))
       graph.sequentialize.canonicalScheduler) bindingCount sourceOrigin =
       graph.sequentialize.runPlan (graph.sequentialize.policyPlan
-        (graph.sequentialize.prefixProfile (Function.update profile focal
-          (submittedFailurePolicy (graph := graph.sequentialize) focal)))
+        (graph.sequentialize.prefixProfile (Function.update profile deviator
+          (submittedFailurePolicy (graph := graph.sequentialize) deviator)))
         graph.sequentialize.canonicalScheduler) bindingCount sourceOrigin := by
     apply runPlan_canonical_prefix_congr (graph := graph.sequentialize) _ _ bindingCount
       start sourceOrigin ordered bounded
     intro event lower upper who actor observation active
     simp only [prefixProfile, prefixPolicy]
-    by_cases own : who = focal
+    by_cases own : who = deviator
     · subst who
       simp only [Function.update_self]
     · simp only [Function.update_of_ne own]

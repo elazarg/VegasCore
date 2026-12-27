@@ -7,28 +7,25 @@ public import Vegas.Ledger.Contract.PublicState
 
 @[expose] public section
 
-/-! # The asynchronous service contract
+/-! # Timely builders
 
-An environment scheduler of the reactive runtime already chooses every command
-from the public environment history: whom to activate, which packet to
-include, when to advance the clock, when to expire or sample. The asynchronous
-chain model is therefore a contract on schedulers, not a new runtime. A *slot*
-is the time between two clock advances, so the public clock counts slots.
+The builder chooses every command from the public history: whom to activate, which packet to
+include, when to advance the clock, when to expire an event or to sample. A builder is timely if
+it gives every owner a turn, includes the packet that the owner sends, and completes the program
+by its horizon. A *slot* is the time between two clock advances, so the public clock counts slots.
 
-The contract has per-event bounds. `delay event` bounds how many slots an
-owned event may be ready before its owner is activated, and `bound event` how
-many slots an owner's sole packet for a ready event may wait for inclusion.
-Together they make a prescribed packet timely when
+The bounds are per event. `delay event` bounds how many slots an owned event may be ready before
+its owner is activated, and `bound event` how many slots an owner's sole packet for a ready event
+may wait for inclusion. A packet sent at the first turn is in time when
 `delay event + bound event < timeouts.duration event`.
 
-Every requirement quantifies over all legal histories of the raw protocol,
-including those in which players deviate. The scheduler is exogenous: it is
-fixed with the service and reads only the public environment view.
+Every condition quantifies over all legal histories, including those in which players deviate.
+The builder is fixed in advance and reads only the public view.
 -/
 
 noncomputable section
 
-namespace Vegas.EventGraphRuntime
+namespace Vegas.Ledger
 
 open Interaction
 
@@ -42,15 +39,15 @@ episode that started at clock `entered`. -/
 def OwnerActivatedSince (history : List (reactiveApplication timeouts leaks).EnvironmentEntry)
     (event : graph.EventId) (owner : Player) (entered : Nat) : Prop :=
   ∃ entry ∈ history, entry.command = .activate owner ∧
-    entry.beforeView.application.activatedAt event = some entered ∧
+    entry.beforeView.application.readySince event = some entered ∧
     entry.beforeView.application.EventReady event
 
-/-- The native opportunity condition at a fixed execution. -/
+/-- The ledger opportunity condition at a fixed execution. -/
 def OpportunityAt (execution : (reactiveApplication timeouts leaks).Execution)
     (delay : graph.EventId → Nat) : Prop :=
   ∀ event owner entered, graph.actor? event = some owner →
     execution.application.publicView.EventReady event →
-    execution.application.activatedAt event = some entered →
+    execution.application.readySince event = some entered →
     entered + delay event < execution.application.clock →
     OwnerActivatedSince timeouts leaks execution.environmentRecall event owner entered
 
@@ -58,10 +55,10 @@ def OpportunityAt (execution : (reactiveApplication timeouts leaks).Execution)
 than `delay event` slots, its owner has been activated since it became ready.
 Further activations of anyone are allowed. -/
 def Opportunity (initial : PMF (reactiveApplication timeouts leaks).State) (horizon : Nat)
-    (scheduler : (reactiveApplication timeouts leaks).Scheduler)
+    (builder : (reactiveApplication timeouts leaks).Builder)
     (delay : graph.EventId → Nat) : Prop :=
   ∀ (control : (reactiveApplication timeouts leaks).Control),
-    ((reactiveApplication timeouts leaks).protocol initial horizon scheduler).Trace
+    ((reactiveApplication timeouts leaks).protocol initial horizon builder).Trace
       (some control) →
     OpportunityAt timeouts leaks control.execution delay
 
@@ -73,7 +70,7 @@ def EmitsOtherFor (entry : (reactiveApplication timeouts leaks).PlayerEntry)
   ∃ message, entry.emitted = some message ∧ message.sender = id.1 ∧
     message.payload.call.event? graph = some event ∧ message.id ≠ id
 
-/-- The native protected-inclusion condition at a fixed execution, retaining the
+/-- The ledger protected-inclusion condition at a fixed execution, retaining the
 same recalled-packet uniqueness and strict timing premises. -/
 def ProtectedInclusionAt (execution : (reactiveApplication timeouts leaks).Execution)
     (bound : graph.EventId → Nat) : Prop :=
@@ -101,40 +98,40 @@ event and remains silent afterward. Another player's fresh packet, even one
 addressed to the owner's event or carrying forwarded evidence, does not void
 the protection: the builder distinguishes authors by signature. An owner that
 emits several identifiers for one event deviates from every prescribed client;
-what the scheduler then includes is part of that deviation's law, rather than
+what the builder then includes is part of that deviation's law, rather than
 a guarantee of the contract. -/
 def ProtectedInclusion (initial : PMF (reactiveApplication timeouts leaks).State)
-    (horizon : Nat) (scheduler : (reactiveApplication timeouts leaks).Scheduler)
+    (horizon : Nat) (builder : (reactiveApplication timeouts leaks).Builder)
     (bound : graph.EventId → Nat) : Prop :=
   ∀ (control : (reactiveApplication timeouts leaks).Control),
-    ((reactiveApplication timeouts leaks).protocol initial horizon scheduler).Trace
+    ((reactiveApplication timeouts leaks).protocol initial horizon builder).Trace
       (some control) →
     ProtectedInclusionAt timeouts leaks control.execution bound
 
-/-- The asynchronous service contract for a fixed horizon and scheduler, with
+/-- The timeliness contract for a fixed horizon and builder, with
 per-event reaction bounds `delay` and inclusion bounds `bound`. Finite
-branching of the scheduler is a separate instance (`FiniteNature`). -/
-structure AsyncContract (initial : PMF (reactiveApplication timeouts leaks).State)
-    (horizon : Nat) (scheduler : (reactiveApplication timeouts leaks).Scheduler)
+branching of the builder is a separate instance (`FiniteNature`). -/
+structure TimelyBuilder (initial : PMF (reactiveApplication timeouts leaks).State)
+    (horizon : Nat) (builder : (reactiveApplication timeouts leaks).Builder)
     (delay bound : graph.EventId → Nat) : Prop where
-  opportunity : Opportunity timeouts leaks initial horizon scheduler delay
-  inclusion : ProtectedInclusion timeouts leaks initial horizon scheduler bound
-  completes : CompletesPlay timeouts leaks initial horizon scheduler
+  opportunity : Opportunity timeouts leaks initial horizon builder delay
+  inclusion : ProtectedInclusion timeouts leaks initial horizon builder bound
+  completes : CompletesPlay timeouts leaks initial horizon builder
 
 /-- Every owned event leaves room for one reaction and one inclusion before its
 deadline. -/
-def AsyncTimely (delay bound : graph.EventId → Nat) : Prop :=
+def MeetsDeadlines (delay bound : graph.EventId → Nat) : Prop :=
   ∀ event, (graph.actor? event).isSome → delay event + bound event < timeouts.duration event
 
-/-! ## Service conditions at a fixed native execution -/
+/-! ## Conditions on the builder at a fixed execution -/
 
-/-- A native inclusion contract supplies its fixed-execution condition. -/
+/-- A ledger inclusion contract supplies its fixed-execution condition. -/
 theorem ProtectedInclusion.at {initial : PMF (State graph)} {horizon : Nat}
-    {scheduler : (reactiveApplication timeouts leaks).Scheduler} {bound : graph.EventId → Nat}
-    (inclusion : ProtectedInclusion timeouts leaks initial horizon scheduler bound)
+    {builder : (reactiveApplication timeouts leaks).Builder} {bound : graph.EventId → Nat}
+    (inclusion : ProtectedInclusion timeouts leaks initial horizon builder bound)
     (control : (reactiveApplication timeouts leaks).Control)
-    (trace : ((reactiveApplication timeouts leaks).protocol initial horizon scheduler).Trace
+    (trace : ((reactiveApplication timeouts leaks).protocol initial horizon builder).Trace
       (some control)) : ProtectedInclusionAt timeouts leaks control.execution bound :=
   inclusion control trace
 
-end Vegas.EventGraphRuntime
+end Vegas.Ledger

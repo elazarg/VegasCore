@@ -21,7 +21,7 @@ noncomputable section
 
 namespace Vegas
 
-open EventGraph EventGraphRuntime Interaction GameTheory.Math.Probability
+open EventGraph Ledger Interaction GameTheory.Math.Probability
 
 variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
   {graph : Vegas.EventGraph Player L} {timeouts : EventTimeouts graph}
@@ -29,37 +29,37 @@ variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
 
 local notation "app" => reactiveApplication timeouts leaks
 
-/-- **The action may be drawn first.** The hypothesis `callback` says that `law` is the law of the
+/-- **The action may be drawn first.** The hypothesis `activation` says that `law` is the law of the
 action whenever the owner reaches its first turn for the event. The other players are arbitrary. -/
 theorem turnPolicy_mixture {initial : PMF (State graph)} {horizon count remaining turns : Nat}
-    (scheduler : (app).Scheduler) (bound : graph.EventId → Nat) (client : graph.BehavioralProfile)
+    (builder : (app).Builder) (bound : graph.EventId → Nat) (client : graph.BehavioralProfile)
     (owner : Player) (event : graph.EventId) (players : Player → (app).Policy)
     (follows : players owner = turnPolicy timeouts leaks bound turns firstTurnTiming client owner)
     (stop : (app).Execution → Prop) [DecidablePred stop] (law : PMF (graph.Action event))
     (invariant : (app).Execution → Prop)
-    (callback : ∀ left current,
-      ((app).protocol initial horizon scheduler).Trace (some ⟨left + 1, none, current⟩) →
+    (activation : ∀ left current,
+      ((app).protocol initial horizon builder).Trace (some ⟨left + 1, none, current⟩) →
       invariant current → ¬ stop current →
-      (.activate owner : (app).Command) ∈ (scheduler current.environmentRecall
+      (.activate owner : (app).Command) ∈ (builder current.environmentRecall
         (current.observeEnvironment (app))).support →
       ∀ middle ∈ (current.environmentStep (app) (.activate owner)).support,
         middle.application.publicView.ownTurn? owner = some event →
         referencePolicy timeouts leaks client owner (middle.logs owner)
             (middle.observe (app) owner) =
-          law.map (canonicalServiceDecision timeouts leaks owner (middle.logs owner)
+          law.map (canonicalResponse timeouts leaks owner (middle.logs owner)
             (middle.observe (app) owner) event))
     (preserved : ∀ left current,
-      ((app).protocol initial horizon scheduler).Trace (some ⟨left + 1, none, current⟩) →
+      ((app).protocol initial horizon builder).Trace (some ⟨left + 1, none, current⟩) →
       invariant current → ¬ stop current →
-      ∀ next ∈ ((app).round scheduler players current).support, invariant next)
+      ∀ next ∈ ((app).round builder players current).support, invariant next)
     (execution : (app).Execution)
-    (trace : ((app).protocol initial horizon scheduler).Trace
+    (trace : ((app).protocol initial horizon builder).Trace
       (some ⟨remaining + count, none, execution⟩))
     (holds : invariant execution)
     (untouched : ∀ entry ∈ execution.logs owner,
       entry.beforeView.application.publicView.ownTurn? owner ≠ some event) :
-    (app).runUntil scheduler players stop count execution =
-      law.bind fun action => (app).runUntil scheduler
+    (app).runUntil builder players stop count execution =
+      law.bind fun action => (app).runUntil builder
         (Function.update players owner (turnPolicy timeouts leaks bound turns firstTurnTiming
           (fixAction client event action) owner)) stop count execution := by
   classical
@@ -67,7 +67,7 @@ theorem turnPolicy_mixture {initial : PMF (State graph)} {horizon count remainin
   have restored : Function.update players owner
       (turnPolicy timeouts leaks bound turns firstTurnTiming client owner) = players := by
     rw [← follows, Function.update_eq_self]
-  have mixed := (app).runUntil_mixture_at_first initial horizon scheduler players owner
+  have mixed := (app).runUntil_mixture_at_first initial horizon builder players owner
     (turnPolicy timeouts leaks bound turns firstTurnTiming client owner) law
     (fun action => turnPolicy timeouts leaks bound turns firstTurnTiming
       (fixAction client event action) owner) first
@@ -85,7 +85,7 @@ theorem turnPolicy_mixture {initial : PMF (State graph)} {horizon count remainin
       have turn : middle.application.publicView.ownTurn? owner = some event :=
         (turnIndex_eq_zero_iff.mp firstNow).1
       have owned := (middle.application.publicView.ownTurn?_spec owner event turn).2
-      have drawn := callback left current currentTrace valid running selected middle moved turn
+      have drawn := activation left current currentTrace valid running selected middle moved turn
       simp only [turnPolicy_first owned firstNow]
       unfold referenceOpportunity
       simp only [referencePolicy_fixAction client _ middle turn, PMF.pure_bind]
@@ -103,26 +103,26 @@ theorem turnPolicy_mixture {initial : PMF (State graph)} {horizon count remainin
 
 /-- An action drawn at the start of a run in which only its event is ready. -/
 theorem firstTurn_mixture {initial : PMF (State graph)} {horizon turns : Nat}
-    (scheduler : (app).Scheduler) (bound : graph.EventId → Nat) (client : graph.BehavioralProfile)
+    (builder : (app).Builder) (bound : graph.EventId → Nat) (client : graph.BehavioralProfile)
     (owner : Player) (event : graph.EventId) (players : Player → (app).Policy)
     (follows : players owner = turnPolicy timeouts leaks bound turns firstTurnTiming client owner)
     (execution : (app).Execution)
     (unique : ∀ other, execution.application.config.cut.Ready other → other = event)
-    (supported : execution ∈ ((app).roundsFrom initial scheduler players
+    (supported : execution ∈ ((app).roundsFrom initial builder players
       execution.environmentRecall.length).support)
     (untouched : ∀ entry ∈ execution.logs owner,
       ¬ entry.beforeView.application.publicView.EventReady event)
     (bounded : execution.environmentRecall.length ≤ horizon) :
-    (app).runUntilHorizon scheduler players
+    (app).runUntilHorizon builder players
         (fun final => event ∈ final.application.config.cut.completed) horizon execution =
       (actionDistribution client execution.application.config event).bind fun action =>
-        (app).runUntilHorizon scheduler
+        (app).runUntilHorizon builder
           (Function.update players owner (turnPolicy timeouts leaks bound turns firstTurnTiming
             (fixAction client event action) owner))
           (fun final => event ∈ final.application.config.cut.completed) horizon execution := by
-  obtain ⟨trace⟩ := (app).raw_trace_roundsFrom initial horizon scheduler players
+  obtain ⟨trace⟩ := (app).raw_trace_roundsFrom initial horizon builder players
     execution.environmentRecall.length bounded execution supported
-  refine turnPolicy_mixture (remaining := 0) scheduler bound client owner event players follows
+  refine turnPolicy_mixture (remaining := 0) builder bound client owner event players follows
     (fun final => event ∈ final.application.config.cut.completed) _
     (fun current => event ∉ current.application.config.cut.completed →
       current.application.config = execution.application.config) ?_ ?_ execution
@@ -135,7 +135,7 @@ theorem firstTurn_mixture {initial : PMF (State graph)} {horizon turns : Nat}
     exact referencePolicy_actionDistribution timeouts leaks client owner middle event turn
       (middle.application.publicView.ownTurn?_spec owner event turn).2
   · intro _ current _ valid running next reached pending
-    exact (reactive_round_config_eq_of_pending timeouts leaks scheduler _ event current next
+    exact (reactive_round_config_eq_of_pending timeouts leaks builder _ event current next
       (fun other ready => unique other (valid running ▸ ready)) pending reached).trans
         (valid running)
   · intro entry member turn

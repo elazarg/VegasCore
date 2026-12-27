@@ -21,13 +21,14 @@ noncomputable section
 
 namespace Vegas
 
-open SourceProgram EventGraph EventGraphRuntime Interaction GameTheory.Math.Probability
+open SourceProgram EventGraph Ledger Interaction GameTheory.Math.Probability
 
 variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
 
 private theorem completionOf_of_bindingObservers_eq {graph : EventGraph Player L}
-    {focal owner : Player} (other : owner ≠ focal) {left right : graph.Config}
-    (same : bindingObservers focal left = bindingObservers focal right) (event : graph.EventId)
+    {deviator owner : Player} (other : owner ≠ deviator) {left right : graph.Config}
+    (same : bindingObservers deviator left = bindingObservers deviator right)
+      (event : graph.EventId)
     (owned : graph.actor? event = some owner) {action : graph.Action event}
     {value : (graph.outputLayout event).Value}
     (found : completionOf left event = some (EventGraph.completion graph event (some action)
@@ -60,30 +61,30 @@ private theorem CommittingRun.At.after_commitments
       BlockDone finish current.application.config).support) :
     (run.after run.hidden final).At last := by
   have shaped := commits.shaped D.relaxed
-  obtain ⟨native, path, key⟩ := at_.replay
+  obtain ⟨onLedger, path, key⟩ := at_.replay
   have records := congrFun (congrArg (fun key => key.2.2) key)
-  have ordered : native.cut.IsPrefix finish := by
-    rw [show native.cut = _ from congrArg Prod.fst key]
+  have ordered : onLedger.cut.IsPrefix finish := by
+    rw [show onLedger.cut = _ from congrArg Prod.fst key]
     exact at_.position.reads.checkpoint.ordered
   obtain ⟨used, enough, counted⟩ := at_.advanced
   have remaining : D.horizon - run.execution.environmentRecall.length =
       D.horizon - run.anchor.environmentRecall.length - used := by
-    have := D.app.runRounds_environmentRecall_length D.scheduler (D.players run.members) used
+    have := D.app.runRounds_environmentRecall_length D.builder (D.players run.members) used
       run.anchor run.execution counted
     omega
   obtain ⟨trace⟩ := at_.anchored.history.trace
   obtain ⟨_, originReach⟩ := at_.anchored.reachable
-  have mine {owner : Player} (own : ¬ owner ≠ D.focal) {node : D.graph.EventId}
-      (actor : D.graph.actor? node = some owner) : D.graph.actor? node = some D.focal :=
+  have mine {owner : Player} (own : ¬ owner ≠ D.deviator) {node : D.graph.EventId}
+      (actor : D.graph.actor? node = some owner) : D.graph.actor? node = some D.deviator :=
     actor.trans (congrArg some (not_not.mp own))
-  obtain ⟨_, finalOrdered, finalKey, _⟩ := fixedBinding_block_key D.scheduler D.bound
-    D.relaxed.actorSerial D.contract D.timely
-    (effectiveOpening (D.graph.prefixProfile run.members)) (fun owner => owner ≠ D.focal)
+  obtain ⟨_, finalOrdered, finalKey, _⟩ := fixedBinding_block_key D.builder D.bound
+    D.relaxed.actorSerial D.timely D.meets
+    (effectiveOpening (D.graph.prefixProfile run.members)) (fun owner => owner ≠ D.deviator)
     (D.players run.members) (fun _ other => D.players_of_ne run.members other) run.anchor trace
     (fun _ other => (at_.anchored.history.honest _ other).1)
     (roundsFrom_activationsAnswered _ run.anchor at_.anchored.supported)
     (fun _ other => (at_.anchored.calls other).1) (fun _ other => (at_.anchored.calls other).2)
-    start finish shaped at_.began.ordered commits.bindings native originReach path ordered
+    start finish shaped at_.began.ordered commits.bindings onLedger originReach path ordered
     (fun node first last owner actor other =>
       let ⟨payload, binding, result, constant, record⟩ :=
         at_.constant commits node first last owner actor other
@@ -105,7 +106,7 @@ private theorem CommittingRun.At.after_commitments
     submits := at_.submits
     future := fun owner node actor observation active late =>
       at_.future owner node actor observation active late
-    boundary := ⟨later.supported, finalOrdered, blockRun_untouched shaped D.scheduler
+    boundary := ⟨later.supported, finalOrdered, blockRun_untouched shaped D.builder
       (D.players run.members) _ (fun _ done => done) _ run.execution final at_.inside
       at_.untouched reached⟩
     within := later.within
@@ -139,8 +140,8 @@ private theorem BoundedAt.within_commitments {last : ProgramPoint setup D.profil
     run.runUntil fun current => BlockDone finish current.application.config
   obtain ⟨nextNoise, joint⟩ := exists_updated_observation_kernel_of_readout prior
     (fun run => run.hidden) (fun run => D.traffic run.execution)
-    (fun hidden => hidden.1.view D.focal) noise marginal (fun _ => PMF.pure ())
-    (fun hidden _ => hidden) (fun hidden => hidden.1.view D.focal)
+    (fun hidden => hidden.1.view D.deviator) noise marginal (fun _ => PMF.pure ())
+    (fun hidden _ => hidden) (fun hidden => hidden.1.view D.deviator)
     (fun run _ => (phase run).map D.traffic) (fun _ _ _ _ _ _ _ _ same => same)
     (fun left leftSupported _ _ right rightSupported _ _ _ same =>
       CommittingRun.runUntil_traffic_congr commits (at_ left leftSupported)
@@ -189,8 +190,8 @@ private theorem Reached.of_untouched {left right : D.graph.BehavioralProfile}
         simpa only [effectiveOpening, node] using same who event actor observation active outside
     | resolve owner payload binding checks outputEq codeEq =>
         simp only [effectiveOpening, node]
-  have supported := roundsFrom_support_of_untouched D.scheduler D.bound D.turns
-    (effectiveOpening left) (effectiveOpening right) changed kernels D.focal D.deviation _
+  have supported := roundsFrom_support_of_untouched D.builder D.bound D.turns
+    (effectiveOpening left) (effectiveOpening right) changed kernels D.deviator D.deviation _
     execution unseen (by
       rw [prefixProfile_effectiveOpening]
       exact reached.supported)
@@ -262,8 +263,8 @@ private theorem Run.At.finish_eq (at_ : run.At point) (commits : CommitRun D.gra
   have split : start + (finish - start) = finish := by omega
   obtain ⟨_, reachable⟩ := at_.reached.reachable
   obtain ⟨trace⟩ := at_.reached.history.trace
-  have law := native_binding_unilateral_effective_source_mixture (turns := D.turns)
-    (remaining := 0) D.scheduler D.bound D.relaxed run.members at_.submits D.focal D.deviation
+  have law := ledger_binding_unilateral_effective_source_mixture (turns := D.turns)
+    (remaining := 0) D.builder D.bound D.relaxed run.members at_.submits D.deviator D.deviation
     (fun _ => False) run.execution reachable run.ghost at_.key start (finish - start)
     at_.position.reads.checkpoint.ordered at_.position.ghost_clear
     (split.trans_le commits.bounded)
@@ -272,15 +273,15 @@ private theorem Run.At.finish_eq (at_ : run.At point) (commits : CommitRun D.gra
     (fun _ _ node first _ _ => at_.boundary.untouched node first)
     (by rw [Nat.zero_add]; exact trace)
   have drawn : D.graph.sequentialize.runPlan (D.graph.sequentialize.policyPlan
-      (D.graph.sequentialize.prefixProfile (Function.update run.members D.focal
-        (submittedFailurePolicy (graph := D.graph.sequentialize) D.focal)))
+      (D.graph.sequentialize.prefixProfile (Function.update run.members D.deviator
+        (submittedFailurePolicy (graph := D.graph.sequentialize) D.deviator)))
         D.graph.sequentialize.canonicalScheduler) (finish - start) run.ghost =
       D.drawTable (finish - start) run.ghost := by
     refine runPlan_canonical_prefix_congr _ _ _ start run.ghost
       at_.position.reads.checkpoint.ordered (split.trans_le commits.bounded) ?_
     intro node first _ owner actor observation active
     simp only [passive, prefixProfile, prefixPolicy]
-    by_cases own : owner = D.focal
+    by_cases own : owner = D.deviator
     · subst own
       simp only [Function.update_self]
       rfl
@@ -364,7 +365,7 @@ theorem BoundedAt.commits [Finite Player] {point : ProgramPoint setup D.profile 
           cases here.reveal_layout.symm.trans binding
       | commit name owner fresh guard next =>
           have tail := ih here.afterCommit (by omega) (by omega)
-          by_cases own : owner = D.focal
+          by_cases own : owner = D.deviator
           · subst own
             exact tail.own commits lower upper
           · exact tail.other own upper

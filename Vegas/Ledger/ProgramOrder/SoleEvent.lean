@@ -8,12 +8,12 @@ public import Vegas.Ledger.Event.Untouched
 
 @[expose] public section
 
-/-! # A solitary event's segment of the service run
+/-! # A solitary event's segment of the ledger run
 
-While a solitary event is ready and untouched, the service runs until it
+While a solitary event is ready and untouched, the ledger runs until it
 completes. When that event is not a publication, honest owner clients of a
 ready-independent reference preserve the reference's outcome law over that
-segment, against arbitrary other players: the owner's first callback draws the
+segment, against arbitrary other players: the owner's first activation draws the
 reference's action, the fixed action has its own continuation, and a chance
 event steps by itself.
 -/
@@ -22,7 +22,7 @@ noncomputable section
 
 namespace Vegas
 
-open EventGraph EventGraphRuntime GameTheory.Math.Probability Interaction
+open EventGraph Ledger GameTheory.Math.Probability Interaction
 
 variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
   {graph : Vegas.EventGraph Player L} {timeouts : EventTimeouts graph}
@@ -51,12 +51,12 @@ untouched, running until it completes preserves the outcome law of a
 ready-independent reference followed by the event's owner, whatever the other
 players do. -/
 theorem soleSegment_outcomeDistribution
-    {horizon turns : Nat} (scheduler : (app).Scheduler)
+    {horizon turns : Nat} (builder : (app).Builder)
     (delay bound : graph.EventId → Nat)
-    (contract : AsyncContract timeouts leaks (inputs.map State.initial) horizon
-      scheduler
+    (timely : TimelyBuilder timeouts leaks (inputs.map State.initial) horizon
+      builder
       delay bound)
-    (timely : AsyncTimely timeouts delay bound)
+    (meets : MeetsDeadlines timeouts delay bound)
     (client : graph.BehavioralProfile) (independent : ReadyIndependent client)
     {Outcome : Type*} (read : graph.Config → Outcome)
     (keyed : ∀ left right : graph.Config, runKey left = runKey right → read left = read right)
@@ -71,11 +71,11 @@ theorem soleSegment_outcomeDistribution
     (execution : (app).Execution)
     (ready : execution.application.config.cut.Ready event)
     (supported : execution ∈ ((app).roundsFrom
-      (inputs.map State.initial) scheduler players
+      (inputs.map State.initial) builder players
         execution.environmentRecall.length).support)
     (untouched : Untouched event execution)
     (bounded : execution.environmentRecall.length ≤ horizon) :
-    ((app).runUntilHorizon scheduler players
+    ((app).runUntilHorizon builder players
         (fun final => event ∈ final.application.config.cut.completed) horizon execution).bind
       (fun final => outcomeDistribution client read final.application.config) =
       outcomeDistribution client read execution.application.config := by
@@ -87,19 +87,19 @@ theorem soleSegment_outcomeDistribution
   | none =>
       exact chance_runUntil_bind_continuation timeouts leaks
         (outcomeDistribution client read) drained
-        scheduler players event solitary
+        builder players event solitary
         (fun config configReady action => step_bind_outcomeDistribution_ownerless client read
           config event
           configReady (fun _ unfinished => leading config.cut configReady unfinished) owned action)
         owned (horizon - execution.environmentRecall.length) execution ready
   | some owner =>
       obtain ⟨trace⟩ := (app).raw_trace_roundsFrom (inputs.map State.initial) horizon
-        scheduler
+        builder
         players execution.environmentRecall.length bounded execution supported
-      have facts := legalFacts timeouts leaks inputs horizon scheduler _ trace
+      have facts := legalFacts timeouts leaks inputs horizon builder _ trace
       have active : owner ∉ execution.application.config.disqualified :=
         execution.application.active_of_ready_owned facts.quiescent ready owned
-      have mixture := firstTurn_mixture (horizon := horizon) scheduler bound client owner event
+      have mixture := firstTurn_mixture (horizon := horizon) builder bound client owner event
         players (follows owner owned) execution (fun _ other => solitary _ other ready)
         supported (untouched owner) bounded
       rw [actionDistribution_of_actor _ _ owned, dite_eq_right active] at mixture
@@ -108,8 +108,8 @@ theorem soleSegment_outcomeDistribution
         ready least owner owned active]
       apply bind_congr_on_support _
       intro action _
-      exact firstTurn_fixedAction_continuation scheduler delay bound client
-        (outcomeDistribution client read) drained contract timely owner event owned solitary players
+      exact firstTurn_fixedAction_continuation builder delay bound client
+        (outcomeDistribution client read) drained timely meets owner event owned solitary players
         (follows owner owned) action execution ready supported untouched bounded
         (effectiveAction_of_not_publication _ event notPublication action)
 

@@ -21,14 +21,14 @@ noncomputable section
 
 namespace Vegas
 
-open SourceProgram GameTheory GameTheory.Protocol Interaction EventGraphRuntime
+open SourceProgram GameTheory GameTheory.Protocol Interaction Ledger
 
 variable {Player : Type} [DecidableEq Player] [Fintype Player] {L : IExpr}
   [IExpr.ResultTypes L] {setup : Setup (Player := Player) (L := L)}
   {timeouts : EventTimeouts setup.informationGraph}
   {leaks : MessageNetwork.ObservationRule Player (WitnessedPacket setup.informationGraph)}
   {bounds : MessageBounds setup.informationGraph} {horizon : Nat}
-  {scheduler : (application setup timeouts leaks).Scheduler}
+  {builder : (application setup timeouts leaks).Builder}
 
 omit [Fintype Player] in
 private theorem outputs_eq_of_emitted
@@ -58,8 +58,8 @@ private theorem view_eq {left right : (application setup timeouts leaks).PlayerV
 /-- **A player remembers the same** in two histories with the same record, if it ends with the
 same values and the same meanings, and has followed the rules. -/
 theorem ownerInfo_eq_of_traces {first second : (application setup timeouts leaks).Control}
-    (trace : (onePacketProtocol setup timeouts leaks bounds horizon scheduler).Trace (some first))
-    (trace' : (onePacketProtocol setup timeouts leaks bounds horizon scheduler).Trace
+    (trace : (onePacketProtocol setup timeouts leaks bounds horizon builder).Trace (some first))
+    (trace' : (onePacketProtocol setup timeouts leaks bounds horizon builder).Trace
       (some second))
     {point point' : ProtocolState setup.program}
     (decoded : decodedPoint setup first.execution.application.config = some point)

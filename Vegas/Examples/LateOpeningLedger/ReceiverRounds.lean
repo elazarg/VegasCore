@@ -14,8 +14,8 @@ public import Interaction.ReactiveAllocation
 
 noncomputable section
 namespace Vegas.Examples.LateOpeningLedger
-open SourceProgram EventGraph EventGraphRuntime Interaction GameTheory.Enforcement
-open GameTheory.Math.Probability GameTheory.Protocol LateOpeningRuntimeSource
+open SourceProgram EventGraph Ledger Interaction GameTheory.Enforcement
+open GameTheory.Math.Probability GameTheory.Protocol LateOpeningSource
 
 private def sendAndInclude (e : app.Execution) (submission : app.Submission) :=
   receipt (bobCall e submission) (e.network.nextSerial bob)
@@ -23,7 +23,7 @@ private def sendAndInclude (e : app.Execution) (submission : app.Submission) :=
 private def emitted (e : app.Execution) (submission : app.Submission) : app.Payload :=
   app.packet (app.submit e.application bob submission) bob (e.network.known bob) submission
 
-private theorem received_physical (e : app.Execution) (submission : app.Submission)
+private theorem received_ledger (e : app.Execution) (submission : app.Submission)
     (serials : e.network.SerialsBeforeNext) :
     (sendAndInclude e submission).application =
       (app.handle (app.submit e.application bob submission)
@@ -71,7 +71,7 @@ private theorem received_view (e : app.Execution) (reference after : app.State)
   let ref := app.submit reference bob submission
   have same : real.playerView bob = ref.playerView bob :=
     submit_playerView_congr deadlines leaks _ _ bob submission view
-  rw [received_physical e submission serials, sent]
+  rw [received_ledger e submission serials, sent]
   rw [reactiveApplication_handle_of_tokenValid deadlines leaks _ packet token] at accepted ⊢
   obtain ⟨next, handled, drain⟩ := Option.map_eq_some_iff.mp accepted
   have equal := handle_playerView_congr_of_sender deadlines real ref bob
@@ -103,15 +103,15 @@ private theorem exchange_rounds (q : Chance) (players : Player → app.Policy)
     (includeCall : command q (e.environmentRecall.length + 1)
       ((bobCall e submission).observeEnvironment app) =
         PMF.pure (app.includeLatest bob ((bobCall e submission).observeEnvironment app))) :
-    app.runRounds (scheduler q) players 2 e = PMF.pure (sendAndInclude e submission) := by
+    app.runRounds (builder q) players 2 e = PMF.pure (sendAndInclude e submission) := by
   let sent := bobCall e submission
-  have first : app.round (scheduler q) players e = PMF.pure sent := by
+  have first : app.round (builder q) players e = PMF.pure sent := by
     rw [fixed_round q players e (recorded e (.activate bob) e.application) _ _ rfl activate
       (bob_activation_no_sample e clock)]
     change (players bob (e.logs bob) (e.observe app bob)).map _ = _
     rw [send, PMF.pure_map]
     rfl
-  have second : app.round (scheduler q) players sent = PMF.pure (sendAndInclude e submission) := by
+  have second : app.round (builder q) players sent = PMF.pure (sendAndInclude e submission) := by
     rw [fixed_round q players sent (sendAndInclude e submission) (e.environmentRecall.length + 1)
       (.include (bob, e.network.nextSerial bob)) (by
         change (e.environmentRecall ++ [_]).length = _; simp) (includeCall.trans
@@ -123,13 +123,13 @@ private theorem exchange_rounds (q : Chance) (players : Player → app.Policy)
 
 /-- On every legal receiver view of this expiry, the binding and opening settle in four
 calendar commands, irrespective of foreign candidates and the other pending packets. -/
-theorem receiver_service_from_view (q : Chance) (e : app.Execution)
-    (trace : (app.protocol initial horizon (scheduler q)).Trace (some ⟨15, none, e⟩))
+theorem receiver_rounds_from_view (q : Chance) (e : app.Execution)
+    (trace : (app.protocol initial horizon (builder q)).Trace (some ⟨15, none, e⟩))
     (bit : Bool) (label : Fin 3) (published seen : Bool) (answer : Answer)
     (view : e.application.playerView bob = (postLotteryState bit label published).playerView bob)
     (recalled : e.logs bob = [bobObservationRecord bit label seen])
     (players : Player → app.Policy) (reply : players bob = replyPlayers answer bob) :
-    ∃ settled, app.runRounds (scheduler q) players 4 e = PMF.pure settled ∧
+    ∃ settled, app.runRounds (builder q) players 4 e = PMF.pure settled ∧
       settled.application.playerView bob =
         (settledAnswer bit label published answer).playerView bob ∧
       settled.network.inputs = e.network.inputs ++ [bindingMessage, answerMessage answer] ∧
@@ -174,19 +174,19 @@ theorem receiver_service_from_view (q : Chance) (e : app.Execution)
   have boundCursor : bound.environmentRecall.length = 13 := by
     rw [show bound.environmentRecall.length = _ from received_cursor .., cursor]
   have boundEvent : bobBindEvent ∈ bound.application.publicView.observation.completionOrder := by
-    have order := congrArg (fun v : PlayerView nativeGraph =>
+    have order := congrArg (fun v : PlayerView ledgerGraph =>
       v.publicView.observation.completionOrder) boundView
     change bound.application.publicView.observation.completionOrder = _ at order
     rw [order]
     change bobBindEvent ∈ [aliceEvent, bobBindEvent]
     simp
-  have first : app.runRounds (scheduler q) players 2 e = PMF.pure bound := by
+  have first : app.runRounds (builder q) players 2 e = PMF.pure bound := by
     apply exchange_rounds q players e material (by rw [cursor]; rfl)
         (by change (e.application.playerView bob).publicView.clock ≠ 1
             rw [view]; exact (by decide : 3 ≠ 1))
     · rw [reply, replyPlayers, recalled]; rfl
     · rw [cursor]; rfl
-  have second : app.runRounds (scheduler q) players 2 bound = PMF.pure settled := by
+  have second : app.runRounds (builder q) players 2 bound = PMF.pure settled := by
     apply exchange_rounds q players bound opened
     · rw [boundCursor]
       exact congrArg PMF.pure (ite_eq_left boundEvent)
@@ -212,7 +212,7 @@ private theorem own_inputs_after_reply (q : Chance) (answer : Answer)
     (players : Player → app.Policy) (reply : players bob = replyPlayers answer bob)
     (settled final : app.Execution) (count : Nat)
     (length : 3 ≤ (settled.logs bob).length)
-    (continued : final ∈ (app.runRounds (scheduler q) players count settled).support) :
+    (continued : final ∈ (app.runRounds (builder q) players count settled).support) :
     final.network.inputs.filter (fun m => m.sender == bob) =
       settled.network.inputs.filter (fun m => m.sender == bob) := by
   let fixed (e : app.Execution) := 3 ≤ (e.logs bob).length ∧
@@ -238,26 +238,26 @@ private theorem own_inputs_after_reply (q : Chance) (answer : Answer)
     · rintro e next cmd ⟨past, packets⟩ moved
       exact ⟨by rw [app.environmentStep_recall _ _ _ moved]; exact past, by
         rw [app.environmentStep_inputs _ _ _ moved]; exact packets⟩
-  exact (keep.runRounds (scheduler q) count settled final ⟨length, rfl⟩ continued).2
+  exact (keep.runRounds (builder q) count settled final ⟨length, rfl⟩ continued).2
 
 /-- The receiver's chosen answer settles against arbitrary hidden foreign traffic at any
 compatible success or expiry. His only own publication succeeds and the audit is clean. -/
 theorem receiver_settles_from_view (q : Chance) (e : app.Execution)
-    (trace : (menu.protocol initial horizon (scheduler q)).Trace (some ⟨15, none, e⟩))
+    (trace : (menu.protocol initial horizon (builder q)).Trace (some ⟨15, none, e⟩))
     (bit : Bool) (label : Fin 3) (published seen : Bool) (answer : Answer)
     (view : e.application.playerView bob = (postLotteryState bit label published).playerView bob)
     (recalled : e.logs bob = [bobObservationRecord bit label seen])
     (players : Player → app.Policy) (reply : players bob = replyPlayers answer bob)
-    (allowed : ∀ who, menu.Admissible initial horizon (scheduler q) who (players who))
+    (allowed : ∀ who, menu.Admissible initial horizon (builder q) who (players who))
     (reward forfeit : ℝ) (deposit : Player → ℝ) (final : app.Execution)
-    (reached : final ∈ (app.runRounds (scheduler q) players 15 e).support) :
+    (reached : final ∈ (app.runRounds (builder q) players 15 e).support) :
     ∃ source, sourceReadout setup deadlines leaks (app.finished final) = some source ∧
       aliceResult (publicOutcome program source) = (if published then .success bit else .failure) ∧
       bobResult (publicOutcome program source) = .success answer ∧
       payoff reward forfeit deposit (app.finished final) bob =
         grossUtility reward (setup.parameterOutcome parameter source) bob := by
   have raw := menu.toRawTrace _ _ _ trace
-  obtain ⟨settled, four, actual, inputs, logs⟩ := receiver_service_from_view q e raw bit label
+  obtain ⟨settled, four, actual, inputs, logs⟩ := receiver_rounds_from_view q e raw bit label
     published seen answer view recalled players reply
   have tail := reached
   rw [show 15 = 4 + 11 from rfl, ReactiveApplication.runRounds_add, four, PMF.pure_bind] at tail
@@ -277,22 +277,22 @@ theorem receiver_settles_from_view (q : Chance) (e : app.Execution)
     rw [beq_iff_eq.mp isBob, serial] at earlier
     exact Nat.not_lt_zero _ earlier
   rw [inputs, List.filter_append, old, List.nil_append] at owned
-  obtain ⟨last⟩ := menu.trace_runRounds_of_admissible initial horizon (scheduler q) players
+  obtain ⟨last⟩ := menu.trace_runRounds_of_admissible initial horizon (builder q) players
     allowed 0 15 e final trace reached
   have terminal := menu.toRawTrace _ _ _ last
   have clean := no_charge_of_lawful_reply q answer final terminal owned
-  obtain ⟨source, decoded⟩ := serviceSourceReadout_exists_of_terminal setup
+  obtain ⟨source, decoded⟩ := ledgerReadout_exists_of_terminal setup
     setup.informationDependencies deadlines.duration leaks ⟨0, none, final⟩
     (completes q _ terminal ⟨rfl, rfl⟩)
   change sourceReadout setup deadlines leaks (app.finished final) = some source at decoded
-  have stores (event : nativeGraph.EventId) (visible : nativeGraph.fieldPublic (.inr event)) :
+  have stores (event : ledgerGraph.EventId) (visible : ledgerGraph.fieldPublic (.inr event)) :
       settled.application.config.store (.inr event) =
         (settledAnswer bit label published answer).config.store (.inr event) := by
-    have showing := congrArg (fun v : PlayerView nativeGraph =>
+    have showing := congrArg (fun v : PlayerView ledgerGraph =>
       v.publicView.observation.store (.inr event)) actual
-    change nativeGraph.publicStore _ _ = nativeGraph.publicStore _ _ at showing
-    simpa only [nativeGraph.publicStore_of_public _ _ visible] using showing
-  have steps := reactive_runRounds_graph_steps deadlines leaks (scheduler q) players 11
+    change ledgerGraph.publicStore _ _ = ledgerGraph.publicStore _ _ at showing
+    simpa only [ledgerGraph.publicStore_of_public _ _ visible] using showing
+  have steps := reactive_runRounds_graph_steps deadlines leaks (builder q) players 11
     settled final tail
   have publication := Config.Step.path_store_of_some steps _ _
     ((stores aliceEvent (by decide)).trans
@@ -306,8 +306,8 @@ theorem receiver_settles_from_view (q : Chance) (e : app.Execution)
   rw [payoff, TerminalAudit.utility, clean, zero_mul, sub_zero]
   change _ ∧ _ ∧ (sourceReadout setup deadlines leaks (app.finished final)).elim 0 _ = _
   rw [decoded]
-  change serviceSourceReadout _ _ _ _ (some _) = _ at decoded
-  rw [serviceSourceReadout_eq_decode, decodeConfig?] at decoded
+  change ledgerReadout _ _ _ _ (some _) = _ at decoded
+  rw [ledgerReadout_eq_decode, decodeConfig?] at decoded
   obtain ⟨cells, read, rfl⟩ := Option.map_eq_some_iff.mp decoded
   have left := decodeState?_agrees (terminalRefs program) final.application.config.store _
     read alicePublication
@@ -336,15 +336,15 @@ theorem receiver_settles_from_view (q : Chance) (e : app.Execution)
 /-- On the entire raw fiber of the observed omission, Bob can attain one by
 guessing the certified bit, whatever Alice sent privately or does subsequently. -/
 theorem observed_expiry_matching_payoff (q : Chance) (e : app.Execution)
-    (trace : (menu.protocol initial horizon (scheduler q)).Trace (some ⟨15, none, e⟩))
+    (trace : (menu.protocol initial horizon (builder q)).Trace (some ⟨15, none, e⟩))
     (bit : Bool) (label : Fin 3)
     (view : e.observe app bob = (afterExpiry bit label 0 false).observe app bob)
     (recalled : e.logs bob = [bobObservationRecord bit label true])
     (players : Player → app.Policy)
     (reply : players bob = replyPlayers (answerValue (if bit then 5 else 4)) bob)
-    (allowed : ∀ who, menu.Admissible initial horizon (scheduler q) who (players who))
+    (allowed : ∀ who, menu.Admissible initial horizon (builder q) who (players who))
     (reward forfeit : ℝ) (deposit : Player → ℝ) (final : app.Execution)
-    (reached : final ∈ (app.runRounds (scheduler q) players 15 e).support) :
+    (reached : final ∈ (app.runRounds (builder q) players 15 e).support) :
     payoff reward forfeit deposit (app.finished final) bob = 1 := by
   obtain ⟨source, decoded, failed, answered, paid⟩ := receiver_settles_from_view q e trace bit label
     false true _ (congrArg ReactiveApplication.PlayerView.application view) recalled players reply

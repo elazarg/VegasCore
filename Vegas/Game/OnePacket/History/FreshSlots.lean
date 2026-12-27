@@ -13,7 +13,7 @@ public import Vegas.Ledger.Execution.SignedCommitments
 /-! # Which slots are fresh is public
 
 A prepared slot of a player stops being fresh only if the player sends a commitment that names it.
-So at every legal history, under arbitrary responses and every scheduler, a slot is fresh exactly
+So at every legal history, under arbitrary responses and every builder, a slot is fresh exactly
 if no packet of the player commits to it (`Vegas.preparedFresh_history`). The slot of a canonical
 commitment is therefore a function of public data
 (`Vegas.canonicalFreshSlot_eq_publicFreshSlot`) and tells nothing about the value. In the one-packet
@@ -26,7 +26,7 @@ namespace Vegas
 
 open SourceProgram
 
-open GameTheory.Math.Probability Interaction EventGraphRuntime
+open GameTheory.Math.Probability Interaction Ledger
 
 variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
 
@@ -53,7 +53,7 @@ def publicFreshSlot (inputs : List (Message Player (WitnessedPacket graph))) (wh
 
 /-- Every prepared slot is fresh exactly when no submitted packet of its owner
 commits to it. -/
-def PreparedFresh (state : EventGraphRuntime.State graph)
+def PreparedFresh (state : Ledger.State graph)
     (inputs : List (Message Player (WitnessedPacket graph))) : Prop :=
   ∀ who serial, state.candidates.lookup (who, .prepared serial) = .fresh ↔
     ¬ SlotCommitted inputs who serial
@@ -62,7 +62,7 @@ open Classical in
 /-- **The canonical slot is public.** Where prepared freshness holds, the
 canonical slot of a player's view is read from its public view and the
 inputs. -/
-theorem canonicalFreshSlot_eq_publicFreshSlot {state : EventGraphRuntime.State graph}
+theorem canonicalFreshSlot_eq_publicFreshSlot {state : Ledger.State graph}
     {inputs : List (Message Player (WitnessedPacket graph))}
     (fresh : PreparedFresh state inputs) (who : Player) :
     canonicalFreshSlot who (state.playerView who) =
@@ -111,14 +111,14 @@ theorem slotCommitted_append (inputs : List (Message Player (WitnessedPacket gra
 
 end Generic
 
-section Runtime
+section OnLedger
 
 variable {setup : Setup (Player := Player) (L := L)}
   {timeouts : EventTimeouts setup.informationGraph}
   {leaks : MessageNetwork.ObservationRule Player (WitnessedPacket setup.informationGraph)}
 
 /-- A submission keeps freshness of prepared slots in step with the inputs. -/
-theorem preparedFresh_submit (state : EventGraphRuntime.State setup.informationGraph)
+theorem preparedFresh_submit (state : Ledger.State setup.informationGraph)
     (inputs : List (Message Player (WitnessedPacket setup.informationGraph))) (who : Player)
     (material : (application setup timeouts leaks).Submission)
     (message : Message Player (WitnessedPacket setup.informationGraph))
@@ -193,7 +193,7 @@ theorem preparedFresh_submit (state : EventGraphRuntime.State setup.informationG
       · rfl
       · rename_i command _
         have view := privateStep_playerView_other state who owner same command
-        exact congrFun (congrArg EventGraphRuntime.PlayerView.candidates view) _
+        exact congrFun (congrArg Ledger.PlayerView.candidates view) _
     rw [unchanged, fresh owner serial]
     constructor
     · intro uncommitted committed
@@ -203,7 +203,7 @@ theorem preparedFresh_submit (state : EventGraphRuntime.State setup.informationG
     · intro uncommitted committed
       exact uncommitted (Or.inl committed)
 
-/-- A scheduler command keeps every prepared slot's meaning: inclusion freezes
+/-- A builder command keeps every prepared slot's meaning: inclusion freezes
 only the handle of a commitment already submitted, which is no longer fresh. -/
 theorem environment_lookup_prepared (execution next : (application setup timeouts leaks).Execution)
     (command : (application setup timeouts leaks).Command)
@@ -229,8 +229,8 @@ def FreshFacts (execution : (application setup timeouts leaks).Execution) : Prop
   SettledFacts execution ∧
     PreparedFresh execution.application execution.network.inputs
 
-theorem freshFacts_serviceInvariant (scheduler : (application setup timeouts leaks).Scheduler) :
-    (application setup timeouts leaks).ServiceInvariant scheduler
+theorem freshFacts_runInvariant (builder : (application setup timeouts leaks).Builder) :
+    (application setup timeouts leaks).RunInvariant builder
       (FreshFacts (timeouts := timeouts)) where
   respond execution who action valid := by
     refine ⟨settledFacts_respond execution valid.1 who action, ?_⟩
@@ -251,30 +251,30 @@ theorem freshFacts_serviceInvariant (scheduler : (application setup timeouts lea
     exact valid.2 owner serial
 
 /-- **Prepared freshness at every history.** At every legal history of the
-supplied runtime from its initial law, under arbitrary responses and every
-scheduler, a prepared slot is fresh exactly when no submitted packet of its
+supplied ledger from its initial law, under arbitrary responses and every
+builder, a prepared slot is fresh exactly when no submitted packet of its
 owner commits to it. -/
-theorem preparedFresh_history (horizon : Nat) (scheduler : (application setup timeouts
-  leaks).Scheduler)
+theorem preparedFresh_history (horizon : Nat) (builder : (application setup timeouts
+  leaks).Builder)
     {control : (application setup timeouts leaks).Control}
     (trace : ((application setup timeouts leaks).protocol (initialDistribution setup) horizon
-      scheduler).Trace
+      builder).Trace
       (some control)) :
     PreparedFresh control.execution.application control.execution.network.inputs :=
-  ((freshFacts_serviceInvariant (timeouts := timeouts) scheduler).history
+  ((freshFacts_runInvariant (timeouts := timeouts) builder).history
     (initialDistribution setup) horizon
     (fun state supported => by
       obtain ⟨initial, _, rfl⟩ := PMF.support_map .. ▸ supported
       refine ⟨settledFacts_initial _, fun owner serial => ?_⟩
-      change (EventGraphRuntime.State.initial (graph := setup.informationGraph) _).candidates.lookup
+      change (Ledger.State.initial (graph := setup.informationGraph) _).candidates.lookup
         (owner, .prepared serial) = .fresh ↔ ¬ SlotCommitted [] owner serial
-      rw [EventGraphRuntime.State.initial_candidate]
+      rw [Ledger.State.initial_candidate]
       simp [SlotCommitted])
     trace).2
 
 variable [Fintype Player]
   {bounds : MessageBounds setup.informationGraph} {horizon : Nat}
-  {scheduler : (application setup timeouts leaks).Scheduler}
+  {builder : (application setup timeouts leaks).Builder}
 
 /-- **One-packet commitments use fresh slots.** At a history of the one-packet
 game, a transmission of the one-packet menu committing an event to a prepared
@@ -282,7 +282,7 @@ slot of the player carries no evidence, and the slot is fresh before the
 response. -/
 theorem onePacket_commitment_fresh {control : (application setup timeouts leaks).Control}
     (trace : ((bounds.onePacketMenu timeouts leaks).protocol (initialDistribution setup) horizon
-      scheduler).Trace (some control))
+      builder).Trace (some control))
     (who : Player) (response : (application setup timeouts leaks).Action)
     (member : response ∈ bounds.onePacketActions timeouts leaks who
       (control.execution.logs who) (control.execution.observe (application setup timeouts leaks)
@@ -293,9 +293,9 @@ theorem onePacket_commitment_fresh {control : (application setup timeouts leaks)
     control.execution.application.candidates.lookup (who, .prepared serial) = .fresh ∧
       material.evidence = .none := by
   have rawTrace : ((application setup timeouts leaks).protocol (initialDistribution setup) horizon
-    scheduler).Trace
+    builder).Trace
       (some control) :=
-    (bounds.onePacketMenu timeouts leaks).toRawTrace (initialDistribution setup) horizon scheduler
+    (bounds.onePacketMenu timeouts leaks).toRawTrace (initialDistribution setup) horizon builder
       trace
   have recalled := countRecall_history timeouts leaks rawTrace
   obtain ⟨effective, permitted⟩ := (bounds.mem_onePacketActions timeouts leaks who _ _
@@ -318,7 +318,7 @@ theorem onePacket_commitment_fresh {control : (application setup timeouts leaks)
   rw [callEq, packet] at correct
   obtain ⟨_, evidenceNone, _, _, unused⟩ := correct
   refine ⟨?_, ?_⟩
-  · refine ((preparedFresh_history (timeouts := timeouts) horizon scheduler rawTrace) who
+  · refine ((preparedFresh_history (timeouts := timeouts) horizon builder rawTrace) who
       serial).mpr ?_
     rintro ⟨message, input, sender, committed, call⟩
     have output : message ∈ (application setup timeouts leaks).outputs (control.execution.logs
@@ -359,6 +359,6 @@ theorem onePacket_commitment_fresh {control : (application setup timeouts leaks)
       from evidenceNone] at evidence
     exact evidence.symm
 
-end Runtime
+end OnLedger
 
 end Vegas

@@ -14,7 +14,7 @@ public import Vegas.Ledger.Execution.GraphSteps
 
 noncomputable section
 
-namespace Vegas.EventGraphRuntime
+namespace Vegas.Ledger
 
 open GameTheory.Math.Probability Interaction
 
@@ -32,18 +32,18 @@ theorem reactiveStateInvariant (timeouts : EventTimeouts graph)
     · exact congrArg PublicView.clock
         ((submitStep_publicView _ who material.call.packet).trans
           (material.call.register_facts who state).2)
-    · exact congrArg PublicView.activatedAt
+    · exact congrArg PublicView.readySince
         ((submitStep_publicView _ who material.call.packet).trans
           (material.call.register_facts who state).2)
   handle state message next valid accepted := by
-    obtain ⟨native, handled, nextEq⟩ := reactiveHandle_call accepted
+    obtain ⟨onLedger, handled, nextEq⟩ := reactiveHandle_call accepted
     rw [← nextEq]
-    exact (handle_invariant timeouts state native ⟨message.id, message.payload.call⟩
+    exact (handle_invariant timeouts state onLedger ⟨message.id, message.payload.call⟩
       valid handled).drain
   environment state command next valid supported := by
     change next ∈ ((environmentStep timeouts state command).map State.drain).support at supported
-    obtain ⟨native, moved, rfl⟩ := PMF.support_map .. ▸ supported
-    exact (environmentStep_invariant timeouts state native command valid moved).drain
+    obtain ⟨onLedger, moved, rfl⟩ := PMF.support_map .. ▸ supported
+    exact (environmentStep_invariant timeouts state onLedger command valid moved).drain
 
 theorem reactiveStoreInvariant (timeouts : EventTimeouts graph)
     (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
@@ -56,18 +56,18 @@ theorem reactiveStoreInvariant (timeouts : EventTimeouts graph)
     rw [submitStep_config, (material.call.register_facts who state).1]
     exact stored
   handle state message next stored accepted := by
-    obtain ⟨native, handled, nextEq⟩ := reactiveHandle_call accepted
+    obtain ⟨onLedger, handled, nextEq⟩ := reactiveHandle_call accepted
     rw [← nextEq]
-    exact native.drain_store_of_some field value
-      (handle_store_of_some timeouts state native ⟨message.id, message.payload.call⟩ handled
+    exact onLedger.drain_store_of_some field value
+      (handle_store_of_some timeouts state onLedger ⟨message.id, message.payload.call⟩ handled
         field value stored)
   environment state command next stored supported := by
     change next ∈ ((environmentStep timeouts state command).map State.drain).support at supported
-    obtain ⟨native, moved, rfl⟩ := PMF.support_map .. ▸ supported
-    exact native.drain_store_of_some field value
-      (environmentStep_store_of_some timeouts state native command moved field value stored)
+    obtain ⟨onLedger, moved, rfl⟩ := PMF.support_map .. ▸ supported
+    exact onLedger.drain_store_of_some field value
+      (environmentStep_store_of_some timeouts state onLedger command moved field value stored)
 
-/-- Every successful application operation leaves automatic service quiescent. -/
+/-- Every successful application operation leaves automatic completion quiescent. -/
 theorem reactiveQuiescentInvariant (timeouts : EventTimeouts graph)
     (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph)) :
     (reactiveApplication timeouts leaks).Invariant
@@ -81,42 +81,42 @@ theorem reactiveQuiescentInvariant (timeouts : EventTimeouts graph)
     apply clear event
     simpa only [State.AutomaticReady, same] using eligible
   handle state message next _clear accepted := by
-    obtain ⟨native, _handled, nextEq⟩ := reactiveHandle_call accepted
+    obtain ⟨onLedger, _handled, nextEq⟩ := reactiveHandle_call accepted
     rw [← nextEq]
-    exact native.drain_quiescent
+    exact onLedger.drain_quiescent
   environment state command next _clear supported := by
     change next ∈ ((environmentStep timeouts state command).map State.drain).support at supported
-    obtain ⟨native, _moved, rfl⟩ := PMF.support_map .. ▸ supported
-    exact native.drain_quiescent
+    obtain ⟨onLedger, _moved, rfl⟩ := PMF.support_map .. ▸ supported
+    exact onLedger.drain_quiescent
 
-/-- Initialized physical histories never leave an automatic completion pending. -/
+/-- Initialized ledger histories never leave an automatic completion pending. -/
 theorem reactive_history_quiescent (timeouts : EventTimeouts graph)
     (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
     (inputs : PMF graph.Inputs) (horizon : Nat)
-    (scheduler : (reactiveApplication timeouts leaks).Scheduler) {state}
+    (builder : (reactiveApplication timeouts leaks).Builder) {state}
     (trace : ((reactiveApplication timeouts leaks).protocol
-      (inputs.map State.initial) horizon scheduler).Trace state) :
+      (inputs.map State.initial) horizon builder).Trace state) :
     ReactiveApplication.stateInvariant (fun state : State graph =>
       ∀ event, ¬ state.AutomaticReady event) state := by
   apply (reactiveQuiescentInvariant timeouts leaks).history
-    (inputs.map State.initial) horizon scheduler ?_ trace
+    (inputs.map State.initial) horizon builder ?_ trace
   intro state supported
   obtain ⟨setup, _chosen, rfl⟩ := PMF.support_map .. ▸ supported
   intro event eligible
   obtain ⟨owner, _, inactive⟩ := eligible.owned
   exact Finset.notMem_empty owner inactive
 
-/-- Every initialized native history satisfies the runtime invariant of some
+/-- Every initialized ledger history satisfies the ledger invariant of some
 supported setup: its configuration is reachable by the original graph rules,
-exactly the ready strategic events carry an activation timestamp, and no
+exactly the ready strategic events carry an ready time, and no
 timestamp lies in the future. This allows arbitrary player responses,
 scheduling, and passive observations. -/
 theorem reactive_history_invariant (timeouts : EventTimeouts graph)
     (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
     (inputs : PMF graph.Inputs) (horizon : Nat)
-    (scheduler : (reactiveApplication timeouts leaks).Scheduler) {state}
+    (builder : (reactiveApplication timeouts leaks).Builder) {state}
     (trace : ((reactiveApplication timeouts leaks).protocol
-      (inputs.map State.initial) horizon scheduler).Trace state) :
+      (inputs.map State.initial) horizon builder).Trace state) :
     ReactiveApplication.stateInvariant (fun state : State graph =>
       ∃ setup ∈ inputs.support, state.Invariant setup) state := by
   let preserved : (reactiveApplication timeouts leaks).Invariant
@@ -134,9 +134,9 @@ theorem reactive_history_invariant (timeouts : EventTimeouts graph)
       exact ⟨setup, supported,
         (reactiveStateInvariant timeouts leaks setup).environment state command next valid
           reached⟩ }
-  exact preserved.history (inputs.map State.initial) horizon scheduler (by
+  exact preserved.history (inputs.map State.initial) horizon builder (by
     intro state supported
     obtain ⟨setup, chosen, rfl⟩ := PMF.support_map .. ▸ supported
     exact ⟨setup, chosen, State.initial_invariant setup⟩) trace
 
-end Vegas.EventGraphRuntime
+end Vegas.Ledger

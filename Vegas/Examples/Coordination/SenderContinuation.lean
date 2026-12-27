@@ -12,18 +12,18 @@ public import Interaction.ReactiveLegalContinuation
 
 noncomputable section
 
-namespace Vegas.Examples.CoordinationService
+namespace Vegas.Examples.CoordinationLedger
 
-open Interaction EventGraphRuntime EventGraph GameTheory GameTheory.Protocol GameTheory.Enforcement
-  OddsEvens OddsEvensService
+open Interaction Ledger EventGraph GameTheory GameTheory.Protocol GameTheory.Enforcement
+  OddsEvens OddsEvensLedger
 
-local notation "rt" => OddsEvensService.timeouts
+local notation "rt" => OddsEvensLedger.timeouts
 local notation "raw" => OddsEvens.bounds.rawMenu rt leaks
 local notation "model" =>
-  ReactiveApplication.ResponseMenu.information (raw) initial horizon scheduler
-local notation "bound" => ReactiveApplication.ResponseMenu.bounded (raw) initial horizon scheduler
+  ReactiveApplication.ResponseMenu.information (raw) initial horizon builder
+local notation "bound" => ReactiveApplication.ResponseMenu.bounded (raw) initial horizon builder
 local notation "base" => disqualificationBase setup rt (fun _ => ()) utility (fun _ => 0) leaks
-local notation "audit" => (countAudit rt) leaks OddsEvensRaw.evidenceService.sample
+local notation "audit" => (countAudit rt) leaks OddsEvensRaw.evidenceCollector.sample
 local notation "candidate" => ((even, Slot.prepared 0) : Handle compiled)
 
 /-- After Alice's binding is public, her certificate and handle persist.
@@ -70,12 +70,12 @@ theorem CertifiedSender.respond {bit : Bool} {e : app.Execution} {who : Player}
 seen her reveal ready. A public certified binding suffices to initialize the
 continuation at all such legal histories. -/
 theorem certifiedSender_before_receiver (bit : Bool) (c : app.Control)
-    (trace : (app.protocol initial horizon scheduler).Trace (some c))
+    (trace : (app.protocol initial horizon builder).Trace (some c))
     (posted : bindingMessage bit ∈ c.execution.network.ledger)
     (handle : c.execution.application.accepted (venueBinding even).field = some candidate)
     (unfinished : bindingEvent odd ∉ c.execution.application.config.cut.completed) :
     CertifiedSender bit c.execution := by
-  have facts := legalFacts _ leaks _ horizon scheduler c trace
+  have facts := legalFacts _ leaks _ horizon builder c trace
   obtain ⟨entry, recalled, _, _, emit, _⟩ := facts.provenance.ledger (bindingMessage bit) posted
   refine ⟨List.mem_filterMap.mpr ⟨entry, recalled, emit⟩, handle, ?_, ?_⟩
   · exact facts.evidence.ledger (bindingMessage bit) posted ⟨candidate, ⟨.bool, bit⟩⟩
@@ -94,25 +94,25 @@ theorem CertifiedSender.continue {bit : Bool}
     (rational : assessment.IsSequentiallyRational (bound).wellFoundedHistories
       (fun i h => TerminalAudit.utility gross app.stateTraffic (audit) deposit h.state i))
     (players : Player → app.Policy)
-    (admitted : ∀ i, (raw).Admissible initial horizon scheduler i (players i))
+    (admitted : ∀ i, (raw).Admissible initial horizon builder i (players i))
     (follows : ∀ past view, bindingMessage bit ∈ app.outputs past →
-      players even past view = (raw).decodeProfile initial horizon scheduler assessment.strategy
+      players even past view = (raw).decodeProfile initial horizon builder assessment.strategy
         even past view)
     (reserve count : Nat) (before final : app.Execution)
-    (trace : ((raw).protocol initial horizon scheduler).Trace
+    (trace : ((raw).protocol initial horizon builder).Trace
       (some ⟨reserve + count, none, before⟩))
     (certified : CertifiedSender bit before)
-    (reached : final ∈ (app.runRounds scheduler players count before).support) :
+    (reached : final ∈ (app.runRounds builder players count before).support) :
     CertifiedSender bit final := by
-  apply (raw).runRounds_preserves_of_legal_callbacks initial horizon scheduler players admitted
+  apply (raw).runRounds_preserves_of_legal_activations initial horizon builder players admitted
     (CertifiedSender bit) _ (fun _ _ _ kept moved => kept.environment moved)
     reserve count before final trace certified reached
   intro n e who legal kept x chosen
   apply kept.respond
   rintro rfl last
   rw [follows _ _ kept.sent] at chosen
-  obtain ⟨site, seen, choice, positive, acts⟩ := (raw).decoded_choice_at_callback initial horizon
-    scheduler assessment.strategy even n e legal x chosen
+  obtain ⟨site, seen, choice, positive, acts⟩ := (raw).decoded_choice_at_activation initial horizon
+    builder assessment.strategy even n e legal x chosen
   by_contra misses
   have opens : FinalOpening even candidate bit (e.observe app even) :=
     ⟨rfl, last.1, kept.associated, kept.authentic, last.2⟩
@@ -130,42 +130,42 @@ theorem disclosed_sender_publishes (bit : Bool)
     (rational : assessment.IsSequentiallyRational (bound).wellFoundedHistories
       (fun i h => TerminalAudit.utility gross app.stateTraffic (audit) deposit h.state i))
     (p : Player → app.Policy) (admitted : ∀ who,
-      (raw).Admissible initial horizon scheduler who (p who))
-    (sender : p even = (raw).decodeProfile initial horizon scheduler assessment.strategy even)
+      (raw).Admissible initial horizon builder who (p who))
+    (sender : p even = (raw).decodeProfile initial horizon builder assessment.strategy even)
     (final : app.Execution) (reached : final ∈
-      (app.roundsFrom initial scheduler (discloseAtFirst bit p) horizon).support) :
+      (app.roundsFrom initial builder (discloseAtFirst bit p) horizon).support) :
     final.application.config.outputs (publicationEvent even) = some (.success bit) := by
   let players := discloseAtFirst bit p
   have covered := disclose_admitted bit p admitted
-  have law : app.roundsFrom initial scheduler players horizon =
-      (app.roundsFrom initial scheduler players 143).bind
-        (app.runRounds scheduler players 2129) := by
+  have law : app.roundsFrom initial builder players horizon =
+      (app.roundsFrom initial builder players 143).bind
+        (app.runRounds builder players 2129) := by
     unfold ReactiveApplication.roundsFrom
-    change initial.bind (fun s => app.runRounds scheduler players (143 + 2129) _) = _
+    change initial.bind (fun s => app.runRounds builder players (143 + 2129) _) = _
     simp only [ReactiveApplication.runRounds_add, PMF.bind_bind]
   have traceAt (n : Nat) (bounded : n ≤ horizon)
-      (inside : final ∈ (app.roundsFrom initial scheduler (discloseAtFirst bit p) n).support) :=
-    app.raw_trace_roundsFrom initial horizon scheduler (discloseAtFirst bit p)
+      (inside : final ∈ (app.roundsFrom initial builder (discloseAtFirst bit p) n).support) :=
+    app.raw_trace_roundsFrom initial horizon builder (discloseAtFirst bit p)
       n bounded final inside
   obtain ⟨trace⟩ := traceAt horizon le_rfl reached
   rw [Nat.sub_self] at trace
   dsimp only [players] at law
   rw [law] at reached
   obtain ⟨before, first, rest⟩ := (PMF.mem_support_bind_iff ..).mp reached
-  obtain ⟨legal⟩ := (raw).trace_roundsFrom_of_admissible initial horizon scheduler players covered
+  obtain ⟨legal⟩ := (raw).trace_roundsFrom_of_admissible initial horizon builder players covered
     143 (by decide) before first
-  have prior := (raw).toRawTrace initial horizon scheduler legal
+  have prior := (raw).toRawTrace initial horizon builder legal
   obtain ⟨_, stamp, ledger, _, associated, _⟩ := disclosed_binding_receipt bit p before first
   have start : CertifiedSender bit before := by
     apply certifiedSender_before_receiver bit _ prior
       (ledger ▸ List.mem_singleton_self _) associated
-    obtain ⟨_, _, valid⟩ := reactive_history_invariant rt leaks _ horizon scheduler prior
-    exact ((valid.activated_iff (bindingEvent odd)).mp
-      (by change (before.application.activatedAt (OddsEvensLedgerClient.eventId 1)).isSome = true
+    obtain ⟨_, _, valid⟩ := reactive_history_invariant rt leaks _ horizon builder prior
+    exact ((valid.readySince_iff (bindingEvent odd)).mp
+      (by change (before.application.readySince (OddsEvensLedgerClient.eventId 1)).isSome = true
           rw [stamp]; rfl)).1.1
   have follows : ∀ past view, bindingMessage bit ∈ app.outputs past →
       players even past view =
-        (raw).decodeProfile initial horizon scheduler assessment.strategy even past view := by
+        (raw).decodeProfile initial horizon builder assessment.strategy even past view := by
     intro past view certified
     have nonempty : past ≠ [] := by rintro rfl; cases certified
     simp [players, discloseAtFirst, nonempty, sender]
@@ -176,4 +176,4 @@ theorem disclosed_sender_publishes (bit : Bool)
   exact publication_of_last_responses _ trace ⟨rfl, rfl⟩ even candidate bit
     kept.associated kept.authentic kept.opened
 
-end Vegas.Examples.CoordinationService
+end Vegas.Examples.CoordinationLedger

@@ -22,7 +22,7 @@ noncomputable section
 
 namespace Vegas
 
-open SourceProgram SourceProgram.Setup EventGraph EventGraphRuntime Interaction
+open SourceProgram SourceProgram.Setup EventGraph Ledger Interaction
   GameTheory.Math.Probability
 
 variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
@@ -155,7 +155,7 @@ private theorem Position.run_reveal {published name : VarId} {owner : Player} {p
       (setup.informationGraph.playerObserve owner hidden.2) active
   rw [runPlan_canonical_actor _ count hidden.2 point.event (position.reads.ready _)
     (position.reads.least _) owner point.reveal_actor active, opens,
-    EventGraphRuntime.openAction_eq_cast_true point.reveal_layout, PMF.pure_bind,
+    Ledger.openAction_eq_cast_true point.reveal_layout, PMF.pure_bind,
     position.reads.reveal_step, PMF.pure_bind]
   simp only [position.reads.record_eq]
 
@@ -206,12 +206,12 @@ private theorem exists_reveals [Finite Player] (D : ClientDeviation setup Parame
 
 /-- The deviating client has not been disqualified. -/
 private abbrev Run.survives (run : D.Run Γ) : Bool :=
-  decide (D.focal ∉ run.execution.application.config.disqualified)
+  decide (D.deviator ∉ run.execution.application.config.disqualified)
 
 private theorem Run.At.phaseBoundary {run : D.Run Γ}
     {point : ProgramPoint setup D.profile rest rank} (at_ : run.At point) :
     PhaseBoundary (timeouts := D.timeouts) (leaks := D.leaks)
-      (setup.initialDistribution.map setup.eventInputs) D.scheduler (D.players run.members)
+      (setup.initialDistribution.map setup.eventInputs) D.builder (D.players run.members)
       D.horizon rank run.execution where
   supported := at_.boundary.supported
   bounded := at_.within
@@ -233,13 +233,13 @@ private theorem Run.At.after_reveals [Finite Player]
     {final : D.app.Execution}
     (reached : final ∈ (run.runUntil fun current =>
       BlockDone finish current.application.config).support)
-    (survived : D.focal ∉ final.application.config.disqualified) :
+    (survived : D.deviator ∉ final.application.config.disqualified) :
     (run.after hidden final).At last := by
   have ordered : (D.graph.fromSequentialConfig hidden.2).cut.IsPrefix finish :=
     position.reads.checkpoint.ordered
-  obtain ⟨_, key⟩ := publication_surviving_endpoint_key D.scheduler D.bound D.relaxed D.contract
-    D.timely D.prescribed (D.graph.prefixProfile run.members) D.prescribed_independent
-    D.prescribed_opens D.focal D.deviation reveals run.execution at_.phaseBoundary
+  obtain ⟨_, key⟩ := publication_surviving_endpoint_key D.builder D.bound D.relaxed D.timely
+    D.meets D.prescribed (D.graph.prefixProfile run.members) D.prescribed_independent
+    D.prescribed_opens D.deviator D.deviation reveals run.execution at_.phaseBoundary
     (D.graph.fromSequentialConfig hidden.2) ordered position.outcome_clear potential final reached
     survived
   have nonempty := reveals.nonempty
@@ -249,7 +249,7 @@ private theorem Run.At.after_reveals [Finite Player]
   · rw [show final.application.config.cut = (D.graph.fromSequentialConfig hidden.2).cut from
       congrArg Prod.fst key]
     exact ordered
-  · exact blockRun_untouched (reveals.shaped D.relaxed) D.scheduler (D.players run.members)
+  · exact blockRun_untouched (reveals.shaped D.relaxed) D.builder (D.players run.members)
       (fun current => BlockDone finish current.application.config) (fun _ done => done)
       (D.horizon - run.execution.environmentRecall.length) run.execution final
       ⟨at_.phaseBoundary.earlier, fun event late done =>
@@ -300,10 +300,10 @@ theorem BoundedAt.reveals [Finite Player] (point : ProgramPoint setup D.profile 
       (canonicalDistribution_eq_of_pure_prefix D.prescribed _ _ start finish nonempty.le
         here.position.reads.checkpoint.ordered
         (atLast run.hidden here.position).reads.checkpoint.ordered head.symm)
-  obtain ⟨optional, joint⟩ := publication_surviving_joint D.scheduler D.bound D.relaxed
-    D.contract D.timely D.prescribed (fun run : D.Run Γ => D.graph.prefixProfile run.members)
-    D.prescribed_independent D.prescribed_opens D.focal D.deviation reveals prior Run.hidden
-    (fun hidden => hidden.1.view D.focal) advance (fun next => next.1.view D.focal)
+  obtain ⟨optional, joint⟩ := publication_surviving_joint D.builder D.bound D.relaxed
+    D.timely D.meets D.prescribed (fun run : D.Run Γ => D.graph.prefixProfile run.members)
+    D.prescribed_independent D.prescribed_opens D.deviator D.deviation reveals prior Run.hidden
+    (fun hidden => hidden.1.view D.deviator) advance (fun next => next.1.view D.deviator)
     (fun next => D.graph.fromSequentialConfig next.2) Run.execution noise factor
     (fun run supported => (at_ run supported).phaseBoundary)
     (fun run supported => by
@@ -318,10 +318,10 @@ theorem BoundedAt.reveals [Finite Player] (point : ProgramPoint setup D.profile 
       have atLeft := (at_ leftRun leftMember).position
       have atRight := (at_ rightRun rightMember).position
       exact atLeft.view_reflects atRight (atLast _ atLeft) (atLast _ atRight) (path atLeft)
-        (path atRight) D.focal same)
+        (path atRight) D.deviator same)
     (fun left leftSupported right rightSupported same =>
       (atLast _ (at_ left leftSupported).position).keyView_eq
-        (atLast _ (at_ right rightSupported).position) D.focal same)
+        (atLast _ (at_ right rightSupported).position) D.deviator same)
   let phase := fun run : D.Run Γ =>
     run.runUntil fun current => BlockDone finish current.application.config
   let staged : PMF (D.Run Δ) := prior.bind fun run =>
@@ -337,14 +337,14 @@ theorem BoundedAt.reveals [Finite Player] (point : ProgramPoint setup D.profile 
     refine ⟨fun view => (fiberPosterior (optional view) Option.isSome true).map
       fun extra => extra.getD fallback, surviving_channel_posterior staged
         ((prior.map Run.hidden).map advance) Run.hidden (fun run => D.traffic run.execution)
-        Run.survives (fun next => next.1.view D.focal) optional fallback ?_ present⟩
+        Run.survives (fun next => next.1.view D.deviator) optional fallback ?_ present⟩
     rw [← joint]
     simp only [staged, PMF.map_bind, PMF.map_comp]
     apply bind_congr_on_support _
     intro run _
     apply map_congr_on_support _
     intro final _
-    by_cases failed : D.focal ∈ final.application.config.disqualified <;>
+    by_cases failed : D.deviator ∈ final.application.config.disqualified <;>
       simp [Run.survives, failed]
   obtain ⟨policy, compare⟩ := exists_policy_of_good staged id Run.survives (eventCount tail)
     (fun run member failed => by
@@ -360,8 +360,8 @@ theorem BoundedAt.reveals [Finite Player] (point : ProgramPoint setup D.profile 
           reached (of_decide_eq_true survived))
       (stagedInformed present))
   obtain ⟨spliced, splice⟩ := exists_canonical_policy_splice
-    (setup.informationGraph.prefixProfile D.reference) D.focal
-    ((setup.informationGraph.prefixProfile D.reference) D.focal) policy start (finish - start)
+    (setup.informationGraph.prefixProfile D.reference) D.deviator
+    ((setup.informationGraph.prefixProfile D.reference) D.deviator) policy start (finish - start)
     (eventCount tail) (whole.le.trans bounded)
   refine ⟨spliced, ?_⟩
   have program : (prior.bind fun run => D.play spliced (eventCount rest) run.ghost) =

@@ -13,11 +13,11 @@ public import Interaction.ReactiveMenuRationality
 
 noncomputable section
 namespace Vegas.Examples.OddsEvensRaw
-open SourceProgram EventGraphRuntime Interaction GameTheory GameTheory.Protocol
-  GameTheory.Math.Probability OddsEvens OddsEvensService
+open SourceProgram Ledger Interaction GameTheory GameTheory.Protocol
+  GameTheory.Math.Probability OddsEvens OddsEvensLedger
 
-local notation "rt" => OddsEvensService.timeouts
-local notation "wire" => OddsEvensService.scheduler
+local notation "rt" => OddsEvensLedger.timeouts
+local notation "wire" => OddsEvensLedger.builder
 local notation "raw" => OddsEvens.bounds.rawMenu rt leaks
 local notation "ledgerModel" =>
   ReactiveApplication.ResponseMenu.information (raw) initial horizon wire
@@ -25,7 +25,7 @@ local notation "pay" => disqualificationBase setup rt (fun _ => ()) sourceUtilit
 local notation "coins" => sourceBitProfile (uniformLaw Bool) (uniformLaw Bool)
 
 def fairOpeningClients : Bool → app.Policy :=
-  serviceClientPolicy setup setup.informationDependencies (rt).duration leaks
+  compiledClient setup setup.informationDependencies (rt).duration leaks
     (fun _ => 2) horizon firstTurnTiming
     (normalizeDisclosureProfile program coins)
 
@@ -45,13 +45,13 @@ private theorem fairOpening_payments (who : Bool) (alternative : app.Policy) :
       (app.roundsFrom initial wire (Function.update fairOpeningClients (!who) alternative)
         horizon).map (fun e => pay (app.finished e)) = (setup.run profile).map
           (disqualificationTerminalUtility setup (fun _ => ()) sourceUtility (fun _ => 0)) := by
-  obtain ⟨policy, law⟩ := asyncClientDeviation_settlement setup rt leaks contract
-    specification.timely (fun _ => ()) sourceUtility (fun _ => 0) horizon (coins) (!who) alternative
+  obtain ⟨policy, law⟩ := asyncClientDeviation_settlement setup rt leaks timely
+    specification.meets (fun _ => ()) sourceUtility (fun _ => 0) horizon (coins) (!who) alternative
   have honest : (Function.update (coins) (!who) policy) who = (coins) who :=
     Function.update_of_ne (by cases who <;> decide) _ _
   exact ⟨_, honest, law⟩
 
-/-- A single physical client secures 100 against any packet policy of its opponent. -/
+/-- A single ledger client secures 100 against any packet policy of its opponent. -/
 theorem fairOpening_security (who : Bool) (alternative : app.Policy) :
     100 ≤ expect (app.roundsFrom initial wire
       (Function.update fairOpeningClients (!who) alternative) horizon)
@@ -63,7 +63,7 @@ theorem fairOpening_security (who : Bool) (alternative : app.Policy) :
   exact lower.trans_eq expected.symm
 
 theorem pot_ceiling (s : app.ProtocolState) : pay s even + pay s odd ≤ 200 := by
-  have readout (who : Bool) := physicalService.zeroExit_eq_readout (fun _ => ()) sourceUtility s who
+  have readout (who : Bool) := unauditedLedger.zeroExit_eq_readout (fun _ => ()) sourceUtility s who
   change ∀ who, pay s who = (sourceReadout setup rt leaks s).elim 0 (fun terminal =>
     disqualificationTerminalUtility setup
       (fun _ => ()) sourceUtility (fun _ => 0) terminal who) at readout

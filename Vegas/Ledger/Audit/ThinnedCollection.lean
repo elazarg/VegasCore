@@ -3,7 +3,7 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import Vegas.Ledger.Audit.Count
-public import Interaction.ThinnedEvidenceService
+public import Interaction.ThinnedEvidence
 
 @[expose] public section
 
@@ -11,7 +11,7 @@ public import Interaction.ThinnedEvidenceService
 
 noncomputable section
 
-namespace Vegas.EventGraphRuntime
+namespace Vegas.Ledger
 
 open Interaction
 
@@ -22,15 +22,15 @@ variable {Player : Type} [DecidableEq Player]
 conditional delivery kernels, including evidence for packets never included. -/
 theorem thinnedCountEvidence_coverage (capture delivery : Set.Icc (0 : ℝ) 1) :
     CountEvidenceCoverage
-      (EvidenceReportService.thinned (Evidence := CountEvidence graph) capture delivery)
+      (EvidenceCollector.thinned (Evidence := CountEvidence graph) capture delivery)
       (fun _ => capture.val) (fun _ => delivery.val) := by
   apply countEvidenceCoverage_of_item_bounds
   intro actual evidence member _
   constructor
-  · exact (EvidenceReportService.thinned_observation_mass capture delivery
+  · exact (EvidenceCollector.thinned_observation_mass capture delivery
       actual evidence member).symm.le
   · intro seen _ present
-    exact (EvidenceReportService.thinned_delivery_mass capture delivery
+    exact (EvidenceCollector.thinned_delivery_mass capture delivery
       seen evidence present).symm.le
 
 /-- One or more forbidden packets cost exactly the product of the capture and delivery
@@ -42,12 +42,12 @@ theorem thinnedCountAudit_charge_of_forbidden (capture delivery : Set.Icc (0 : �
     (record : (reactiveApplication timeouts leaks).TrafficRecord) (member : record ∈ traffic)
     (forbidden : countPermits (traffic.map ReactiveApplication.TrafficRecord.envelope)
       record.envelope = false) :
-    (((countAudit timeouts leaks (EvidenceReportService.thinned capture delivery).sample
+    (((countAudit timeouts leaks (EvidenceCollector.thinned capture delivery).sample
       traffic).map (fun verdict => verdict record.envelope.sender)) true).toReal =
         capture.val * delivery.val := by
   unfold countAudit
   rw [ReactiveApplication.sampledTrafficAudit_collection]
-  apply EvidenceReportService.thinned_event_mass
+  apply EvidenceCollector.thinned_event_mass
   · exact ⟨_, List.mem_map_of_mem member, rfl, forbidden⟩
   · simp
 
@@ -58,7 +58,7 @@ theorem thinnedCountAudit_charge_eq (capture delivery : Set.Icc (0 : ℝ) 1)
     (timeouts : EventTimeouts graph)
     (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
     (traffic : List (reactiveApplication timeouts leaks).TrafficRecord) (who : Player) :
-    (((countAudit timeouts leaks (EvidenceReportService.thinned capture delivery).sample
+    (((countAudit timeouts leaks (EvidenceCollector.thinned capture delivery).sample
       traffic).map (fun verdict => verdict who)) true).toReal =
         if ∃ record ∈ traffic, record.envelope.sender = who ∧
           countPermits (traffic.map ReactiveApplication.TrafficRecord.envelope) record.envelope =
@@ -84,26 +84,26 @@ theorem thinnedCountAudit_charge_of_recall (capture delivery : Set.Icc (0 : ℝ)
     (timeouts : EventTimeouts graph)
     (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
     (initial : PMF (State graph)) (horizon : Nat)
-    (scheduler : (reactiveApplication timeouts leaks).Scheduler)
+    (builder : (reactiveApplication timeouts leaks).Builder)
     (control : (reactiveApplication timeouts leaks).Control)
-    (trace : ((reactiveApplication timeouts leaks).protocol initial horizon scheduler).Trace
+    (trace : ((reactiveApplication timeouts leaks).protocol initial horizon builder).Trace
       (some control)) (who : Player) :
     let app := reactiveApplication timeouts leaks
     let own := app.outputs (control.execution.logs who)
     GameTheory.Enforcement.TerminalAudit.charge app.stateTraffic
-      (countAudit timeouts leaks (EvidenceReportService.thinned capture delivery).sample)
+      (countAudit timeouts leaks (EvidenceCollector.thinned capture delivery).sample)
       (some control) who =
       if ∀ message ∈ own, countPermits own message = true
       then 0 else capture.val * delivery.val := by
   intro app own
   unfold GameTheory.Enforcement.TerminalAudit.charge
   rw [thinnedCountAudit_charge_eq]
-  have actual := app.stateTraffic_inputs initial horizon scheduler trace
+  have actual := app.stateTraffic_inputs initial horizon builder trace
   change (app.stateTraffic (some control)).map ReactiveApplication.TrafficRecord.envelope =
     control.execution.network.inputs at actual
   rw [actual]
   have clean := app.own_verdict_iff_outputs countPermits countPermits_congr control.execution
-    (app.history_inputRecall initial horizon scheduler trace) who
+    (app.history_inputRecall initial horizon builder trace) who
   by_cases good : ∀ message ∈ own, countPermits own message = true
   · rw [ite_eq_left good]
     apply ite_eq_right
@@ -125,4 +125,4 @@ theorem thinnedCountAudit_charge_of_recall (capture delivery : Set.Icc (0 : ℝ)
     · exact allowed
     · exact (quiet ⟨record, present, owner, Bool.eq_false_of_not_eq_true allowed⟩).elim
 
-end Vegas.EventGraphRuntime
+end Vegas.Ledger

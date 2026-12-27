@@ -11,11 +11,11 @@ public import Vegas.Ledger.Execution.EventStability
 
 @[expose] public section
 
-/-! # Traffic facts for settled native executions
+/-! # Traffic facts for settled ledger executions
 
 The traffic certificate relates emitted packets, input recall, receipts,
-readiness tokens and completed content at arbitrary native histories.
-Packet content along finite graph paths is handled by the native settled
+readiness tokens and completed content at arbitrary ledger histories.
+Packet content along finite graph paths is handled by the ledger settled
 stability API; accepted-message origins use the generic receipt accessor.
 -/
 
@@ -23,7 +23,7 @@ noncomputable section
 
 namespace Vegas
 
-open GameTheory.Math.Probability Interaction EventGraphRuntime EventGraph
+open GameTheory.Math.Probability Interaction Ledger EventGraph
 
 variable {Player : Type} [DecidableEq Player]
   {L : IExpr} [IExpr.ResultTypes L]
@@ -41,7 +41,7 @@ def Emitted (execution : (app).Execution)
     (message : Message Player (WitnessedPacket graph)) : Prop :=
   message ∈ execution.network.inputs
 
-/-- One scheduler command keeps the inputs and the next serials. It either keeps
+/-- One builder command keeps the inputs and the next serials. It either keeps
 the ledger and receipts and lets the network only learn, or includes one pending
 envelope with its receipt. -/
 theorem environmentStep_shape
@@ -87,7 +87,7 @@ theorem environmentStep_shape
           refine ⟨rfl, rfl, Or.inr ⟨id, message, found, ?_, rfl, rfl⟩⟩
           simp only [found]
 
-/-- The facts every legal history keeps, for every scheduler and arbitrary
+/-- The facts every legal history keeps, for every builder and arbitrary
 responses, that tie the receipts and tokens to the traffic. -/
 structure SettledFacts (execution : (app).Execution) :
     Prop where
@@ -363,15 +363,15 @@ theorem accepted_inclusion (state next : (app).State)
       ∃ event, message.payload.call.event? graph = some event ∧
         state.config.cut.Ready event ∧ event ∈ next.config.cut.completed ∧
         graph.actor? event = some message.sender := by
-  obtain ⟨valid, native, call, drained⟩ := reactiveApplication_handle_eq_some
+  obtain ⟨valid, next, call, drained⟩ := reactiveApplication_handle_eq_some
     timeouts leaks state next message handled
   obtain ⟨event, named, ready, action, member⟩ :=
-    handle_config_mem_step timeouts state native _ call
+    handle_config_mem_step timeouts state next _ call
   refine ⟨valid, event, named, ready, ?_, handle_sender_actor
-    timeouts state native _ call event named⟩
+    timeouts state next _ call event named⟩
   rw [← drained]
-  apply native.drainFuel_completed_subset native.config.remaining
-  rw [state.config.step_cut event ready action native.config member]
+  apply next.drainFuel_completed_subset next.config.remaining
+  rw [state.config.step_cut event ready action next.config member]
   exact Finset.mem_insert_self _ _
 
 theorem settledFacts_environment
@@ -547,25 +547,25 @@ theorem settledFacts_environment
           rw [applicationEq, handled]
           exact completed
 
-theorem settledFacts_serviceInvariant
+theorem settledFacts_runInvariant
     (serial : graph.ActorSerial)
-    (scheduler : (app).Scheduler) :
-    (app).ServiceInvariant scheduler
+    (builder : (app).Builder) :
+    (app).RunInvariant builder
     (SettledFacts) where
   respond execution who action facts := settledFacts_respond execution facts who action
   environment execution next command facts _ reached :=
     settledFacts_environment serial execution next command facts reached
 
-/-- The settled facts hold at every legal history, for every scheduler and
+/-- The settled facts hold at every legal history, for every builder and
 arbitrary responses. -/
 theorem settledFacts_history (serial : graph.ActorSerial)
     (initial : PMF (app).State)
-    (horizon : Nat) (scheduler : (app).Scheduler)
+    (horizon : Nat) (builder : (app).Builder)
     {control : (app).Control}
     (trace :
-        ((app).protocol initial horizon scheduler).Trace
+        ((app).protocol initial horizon builder).Trace
         (some control)) : SettledFacts control.execution :=
-    (settledFacts_serviceInvariant serial scheduler).history initial horizon
+    (settledFacts_runInvariant serial builder).history initial horizon
     (fun state _ => settledFacts_initial state) trace
 
 end Facts

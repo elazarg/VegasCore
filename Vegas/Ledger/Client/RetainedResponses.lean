@@ -11,10 +11,10 @@ public import Interaction.ReactiveRecovery
 
 @[expose] public section
 
-/-! # Prescribed policy support on retained service histories
+/-! # Prescribed policy support on retained histories
 
 Canonical responses are bounded raw responses. Authentic opening packets carry
-values from successful stored bindings and handles from the native accepted
+values from successful stored bindings and handles from the ledger accepted
 table. These local bounds do not depend on a publication guard succeeding.
 -/
 
@@ -22,7 +22,7 @@ noncomputable section
 
 namespace Vegas
 
-open GameTheory.Math.Probability Interaction EventGraphRuntime
+open GameTheory.Math.Probability Interaction Ledger
 
 variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
 
@@ -86,15 +86,15 @@ theorem resolutionPacket_allowed
 /-- Encoding a canonical decision uses the local counted slot and its bound.
 The slot may be justified by a global budget or by an invariant of a smaller
 response menu. -/
-theorem canonicalServiceDecision_of_counted_slot
+theorem canonicalResponse_of_counted_slot
     (bounds : MessageBounds graph) (covered : bounds.CoversBindingValues)
     (initialCovered : ∀ state ∈ (inputs.map State.initial).support, bounds.CandidateValues state)
     (who : Player)
     {horizon remaining : Nat}
-    {scheduler : (app).Scheduler}
+    {builder : (app).Builder}
     (execution : (app).Execution)
     (trace : ((bounds.rawMenu timeouts leaks).protocol
-      (inputs.map State.initial) horizon scheduler).Trace
+      (inputs.map State.initial) horizon builder).Trace
       (some ⟨remaining, some who, execution⟩))
     (counted : execution.application.publicView.bindingCount who < bounds.candidateCount)
     (selected : canonicalFreshSlot who
@@ -102,27 +102,27 @@ theorem canonicalServiceDecision_of_counted_slot
         some (execution.application.publicView.bindingCount who))
     (event : graph.EventId)
     (turn : execution.application.publicView.ownTurn? who = some event)
-    (timely : execution.application.publicView.WithinDeadline timeouts event)
+    (meets : execution.application.publicView.WithinDeadline timeouts event)
     (unsent : eventRecorded timeouts leaks (execution.logs who) event = false)
     (choice : graph.Action event) :
-    canonicalServiceDecision timeouts leaks who (execution.logs who)
+    canonicalResponse timeouts leaks who (execution.logs who)
       (execution.observe (app) who) event choice ∈
       bounds.canonicalActions timeouts leaks who
         (execution.logs who)
         (execution.observe (app) who) := by
   classical
   have rawTrace := (bounds.rawMenu timeouts leaks).toRawTrace
-    (inputs.map State.initial) horizon scheduler trace
-  have facts := legalFacts timeouts leaks inputs horizon scheduler _ rawTrace
+    (inputs.map State.initial) horizon builder trace
+  have facts := legalFacts timeouts leaks inputs horizon builder _ rawTrace
   have values := bounds.candidateValues_raw_history timeouts leaks
-    (inputs.map State.initial) horizon scheduler initialCovered trace
+    (inputs.map State.initial) horizon builder initialCovered trace
   have boundedTrace := trace
   have handles := bounds.executionHandles_raw_history timeouts leaks
-    inputs horizon scheduler boundedTrace
+    inputs horizon builder boundedTrace
   have readyView := (PublicView.ownTurn?_spec _ who event turn).1
   have owned := (PublicView.ownTurn?_spec _ who event turn).2
   by_cases inactive : who ∈ execution.application.config.disqualified
-  · rw [canonicalServiceDecision_disqualified timeouts leaks who
+  · rw [canonicalResponse_disqualified timeouts leaks who
       (execution.logs who) (execution.observe (app) who)
       event choice inactive]
     exact bounds.silence_canonical timeouts leaks who _ _
@@ -140,12 +140,12 @@ theorem canonicalServiceDecision_of_counted_slot
         ⟨cast (congrArg EventGraph.EventField.Action outputEq) choice, by simp⟩
       cases result with
       | none =>
-          rw [canonicalServiceDecision_binding_none timeouts leaks
+          rw [canonicalResponse_binding_none timeouts leaks
             actor _ _ event actor payload outputEq codeEq node]
           exact bounds.silence_canonical timeouts leaks actor _ _
       | some result =>
           apply bounds.canonical_decision_retained timeouts leaks
-            actor _ _ event _ turn owned readyView timely unsent
+            actor _ _ event _ turn owned readyView meets unsent
           · simp only [MessageBounds.canonicalChoices, node]
             apply Finset.mem_image.mpr
             refine ⟨some result, ?_, rfl⟩
@@ -159,7 +159,7 @@ theorem canonicalServiceDecision_of_counted_slot
                 have all := covered event
                 rw [outputEq] at all
                 exact all value
-          · rw [canonicalServiceDecision_binding timeouts leaks
+          · rw [canonicalResponse_binding timeouts leaks
               actor
               (execution.logs actor)
               (execution.observe (app) actor) event payload
@@ -184,42 +184,42 @@ theorem canonicalServiceDecision_of_counted_slot
         ⟨cast (congrArg EventGraph.EventField.Action outputEq) choice, by simp⟩
       apply bounds.canonical_resolution_retained timeouts leaks
         actor _ _ event actor payload binding checks outputEq codeEq node turn owned readyView
-          timely unsent disclose
+          meets unsent disclose
       exact resolutionPacket_allowed bounds execution facts.binding values handles.1
         actor event payload binding checks outputEq _
 
 /-- Every source action, including omission and opaque binding admission, has a
 bounded canonical response when the counted prepared slot is available. -/
-theorem canonicalServiceDecision_of_slots
+theorem canonicalResponse_of_slots
     (bounds : MessageBounds graph) (covered : bounds.CoversBindingValues)
     (initialCovered : ∀ state ∈ (inputs.map State.initial).support, bounds.CandidateValues state)
     (capacity : graph.order.eventCount ≤ bounds.candidateCount)
     (who : Player)
     {horizon remaining : Nat}
-    {scheduler : (app).Scheduler}
+    {builder : (app).Builder}
     (execution : (app).Execution)
     (trace : ((bounds.rawMenu timeouts leaks).protocol
-      (inputs.map State.initial) horizon scheduler).Trace
+      (inputs.map State.initial) horizon builder).Trace
       (some ⟨remaining, some who, execution⟩))
     (atTurn : OwnSubmissionsAtTurn timeouts leaks execution who)
     (valid : CanonicalSlotsUsed timeouts leaks execution who)
     (event : graph.EventId)
     (ownerSolitary : graph.OwnerSolitary event)
     (turn : execution.application.publicView.ownTurn? who = some event)
-    (timely : execution.application.publicView.WithinDeadline timeouts event)
+    (meets : execution.application.publicView.WithinDeadline timeouts event)
     (unsent : eventRecorded timeouts leaks (execution.logs who) event = false)
     (choice : graph.Action event) :
-    canonicalServiceDecision timeouts leaks who (execution.logs who)
+    canonicalResponse timeouts leaks who (execution.logs who)
       (execution.observe (app) who) event choice ∈
       bounds.canonicalActions timeouts leaks who
         (execution.logs who)
         (execution.observe (app) who) := by
   have rawTrace := (bounds.rawMenu timeouts leaks).toRawTrace
-    (inputs.map State.initial) horizon scheduler trace
+    (inputs.map State.initial) horizon builder trace
   obtain ⟨counted, _, selected⟩ := canonicalSlot_resources_of_used timeouts leaks bounds capacity
       rawTrace who
     atTurn valid event ownerSolitary turn unsent
-  exact canonicalServiceDecision_of_counted_slot bounds covered initialCovered who
-    execution trace counted selected event turn timely unsent choice
+  exact canonicalResponse_of_counted_slot bounds covered initialCovered who
+    execution trace counted selected event turn meets unsent choice
 
 end Vegas

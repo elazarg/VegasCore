@@ -14,7 +14,7 @@ public import GameTheory.Protocol.Strategic
 
 The state kernel is the projection of canonical randomized history execution.
 It is used for concrete execution tests and carries exactly the same policies,
-scheduler observations, and network operations as the information model.
+builder observations, and network operations as the information model.
 -/
 
 noncomputable section
@@ -25,31 +25,31 @@ open GameTheory.Protocol GameTheory.Math.Probability
 
 variable {Principal : Type} [DecidableEq Principal] (app : ReactiveApplication Principal)
 
-def controlStep (initial : PMF app.State) (horizon : Nat) (scheduler : app.Scheduler)
+def controlStep (initial : PMF app.State) (horizon : Nat) (builder : app.Builder)
     (players : Principal → app.Policy) (state : app.ProtocolState) : PMF app.ProtocolState :=
   match app.actor state with
-  | none => app.transition initial horizon scheduler state (fun _ => none)
+  | none => app.transition initial horizon builder state (fun _ => none)
   | some who => match state with
     | none => PMF.pure none
     | some control => (players who (control.execution.logs who)
         (control.execution.observe app who)).bind fun action =>
-          app.transition initial horizon scheduler state (fun observer =>
+          app.transition initial horizon builder state (fun observer =>
             if observer = who then some action else none)
 
-theorem singleMover (initial : PMF app.State) (horizon : Nat) (scheduler : app.Scheduler)
+theorem singleMover (initial : PMF app.State) (horizon : Nat) (builder : app.Builder)
     (state : app.ProtocolState) {first second : Principal}
-    (left : (app.protocol initial horizon scheduler).active state first)
-    (right : (app.protocol initial horizon scheduler).active state second) : first = second :=
+    (left : (app.protocol initial horizon builder).active state first)
+    (right : (app.protocol initial horizon builder).active state second) : first = second :=
   Option.some.inj (left.symm.trans right)
 
 theorem controlStep_marginals (initial : PMF app.State) (horizon : Nat)
-    (scheduler : app.Scheduler) (players : Principal → app.Policy) (state : app.ProtocolState)
+    (builder : app.Builder) (players : Principal → app.Policy) (state : app.ProtocolState)
     (joint : PMF (Principal → Option app.Action))
     (marginal : ∀ who, joint.map (fun actions => actions who) =
       (app.encodePolicy (players who) (app.observe who state)).map Subtype.val) :
-    joint.bind (app.transition initial horizon scheduler state) =
-      app.controlStep initial horizon scheduler players state := by
-  change (joint.bind fun actions => app.transition initial horizon scheduler state actions) = _
+    joint.bind (app.transition initial horizon builder state) =
+      app.controlStep initial horizon builder players state := by
+  change (joint.bind fun actions => app.transition initial horizon builder state actions) = _
   cases state with
   | none => simp [controlStep, actor, transition, PMF.bind_const]
   | some control =>
@@ -68,15 +68,15 @@ theorem controlStep_marginals (initial : PMF app.State) (horizon : Nat)
           simpa only [PMF.bind_map, Function.comp_def, Option.getD_some, transition,
             controlStep, actor, Option.bind_some, ↓reduceIte] using selected
 
-theorem behavioral_step (initial : PMF app.State) (horizon : Nat) (scheduler : app.Scheduler)
-    (players : Principal → app.Policy) (history : (app.protocol initial horizon scheduler).History)
+theorem behavioral_step (initial : PMF app.State) (horizon : Nat) (builder : app.Builder)
+    (players : Principal → app.Policy) (history : (app.protocol initial horizon builder).History)
     (running : ¬ app.terminal history.state) :
-    ((app.information initial horizon scheduler).singleMoverJoint
-      (app.singleMover initial horizon scheduler) (fun who => app.encodePolicy (players who))
-      history running).bind ((app.protocol initial horizon scheduler).step history.state) =
-        app.controlStep initial horizon scheduler players history.state := by
-  let law := (app.information initial horizon scheduler).singleMoverJoint
-    (app.singleMover initial horizon scheduler) (fun who => app.encodePolicy (players who))
+    ((app.information initial horizon builder).singleMoverJoint
+      (app.singleMover initial horizon builder) (fun who => app.encodePolicy (players who))
+      history running).bind ((app.protocol initial horizon builder).step history.state) =
+        app.controlStep initial horizon builder players history.state := by
+  let law := (app.information initial horizon builder).singleMoverJoint
+    (app.singleMover initial horizon builder) (fun who => app.encodePolicy (players who))
     history running
   have marginal (who : Principal) :
       (law.map Subtype.val).map (fun actions => actions who) =
@@ -85,20 +85,20 @@ theorem behavioral_step (initial : PMF app.State) (horizon : Nat) (scheduler : a
     change law.map (fun actions => actions.1 who) = _
     rw [InformationModel.singleMoverJoint_marginal]
     change (app.encodePolicy (players who)
-      ((app.signals initial horizon scheduler).infoOf who history.trace)).map Subtype.val = _
+      ((app.signals initial horizon builder).infoOf who history.trace)).map Subtype.val = _
     rw [app.info]
-  have same := app.controlStep_marginals initial horizon scheduler players history.state
+  have same := app.controlStep_marginals initial horizon builder players history.state
     (law.map Subtype.val) marginal
   rw [PMF.bind_map] at same
   exact same
 
-theorem run_map_state (initial : PMF app.State) (horizon : Nat) (scheduler : app.Scheduler)
+theorem run_map_state (initial : PMF app.State) (horizon : Nat) (builder : app.Builder)
     (players : Principal → app.Policy) (fuel : Nat)
-    (history : (app.protocol initial horizon scheduler).History) :
-    ((app.information initial horizon scheduler).runSingleMoverBehavioralFrom
-      (app.singleMover initial horizon scheduler) (fun who => app.encodePolicy (players who))
+    (history : (app.protocol initial horizon builder).History) :
+    ((app.information initial horizon builder).runSingleMoverBehavioralFrom
+      (app.singleMover initial horizon builder) (fun who => app.encodePolicy (players who))
       fuel history).map ExecutionProtocol.History.state =
-        (fun law => law.bind (app.controlStep initial horizon scheduler players))^[fuel]
+        (fun law => law.bind (app.controlStep initial horizon builder players))^[fuel]
           (PMF.pure history.state) := by
   apply ExecutionProtocol.runRandomizedFor_map_state
   · intro state stopped
@@ -109,6 +109,6 @@ theorem run_map_state (initial : PMF app.State) (horizon : Nat) (scheduler : app
         rcases stopped with ⟨rfl, rfl⟩
         rfl
   · intro current running
-    exact app.behavioral_step initial horizon scheduler players current running
+    exact app.behavioral_step initial horizon builder players current running
 
 end Interaction.ReactiveApplication

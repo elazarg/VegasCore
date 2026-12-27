@@ -23,13 +23,13 @@ Own recall and the view reconstruct the actual next envelope, and the
 player's earlier packets in the actual traffic are exactly those in own
 recall. So a response of this menu emits a permitted packet, and earlier
 packets keep their verdicts because the new packet has the highest serial of
-its sender. At every history of the one-packet game, under any scheduler, the
+its sender. At every history of the one-packet game, under any builder, the
 count audit therefore charges nobody.
 -/
 
 noncomputable section
 
-namespace Vegas.EventGraphRuntime
+namespace Vegas.Ledger
 
 section
 
@@ -120,14 +120,14 @@ def CountRecall (execution : (reactiveApplication timeouts leaks).Execution) : P
     execution.InputSerialsInOrder (reactiveApplication timeouts leaks)
 
 theorem countRecall_history {initial : PMF (reactiveApplication timeouts leaks).State}
-    {horizon : Nat} {scheduler : (reactiveApplication timeouts leaks).Scheduler}
+    {horizon : Nat} {builder : (reactiveApplication timeouts leaks).Builder}
     {control : (reactiveApplication timeouts leaks).Control}
-    (trace : ((reactiveApplication timeouts leaks).protocol initial horizon scheduler).Trace
+    (trace : ((reactiveApplication timeouts leaks).protocol initial horizon builder).Trace
       (some control)) :
     CountRecall timeouts leaks control.execution :=
-  ⟨(reactiveApplication timeouts leaks).history_inputRecall initial horizon scheduler trace,
-    (reactiveApplication timeouts leaks).serialRecall_history scheduler initial horizon trace,
-    (reactiveApplication timeouts leaks).inputSerialsInOrder_history scheduler initial horizon
+  ⟨(reactiveApplication timeouts leaks).history_inputRecall initial horizon builder trace,
+    (reactiveApplication timeouts leaks).serialRecall_history builder initial horizon trace,
+    (reactiveApplication timeouts leaks).inputSerialsInOrder_history builder initial horizon
       trace⟩
 
 /-- **A submission is judged locally.** The submitted envelope is the local
@@ -305,9 +305,9 @@ theorem onePacket_extra (who : Player)
       | true => exact (absent ⟨available, Or.inr ⟨material, sent, verdict⟩⟩).elim
 
 /-- Responses of the one-packet menu keep the traffic clean, under every
-scheduler. -/
-theorem onePacketMenu_countClean (scheduler : (reactiveApplication timeouts leaks).Scheduler) :
-    (bounds.onePacketMenu timeouts leaks).ServiceInvariant scheduler
+builder. -/
+theorem onePacketMenu_countClean (builder : (reactiveApplication timeouts leaks).Builder) :
+    (bounds.onePacketMenu timeouts leaks).RunInvariant builder
       (CountClean timeouts leaks) where
   respond execution who action clean member :=
     countClean_respond timeouts leaks execution clean who action
@@ -315,24 +315,24 @@ theorem onePacketMenu_countClean (scheduler : (reactiveApplication timeouts leak
   environment execution next command clean _ moved :=
     countClean_environment timeouts leaks execution next command clean moved
 
-/-- **Soundness.** At every history of the one-packet game, under any scheduler
+/-- **Soundness.** At every history of the one-packet game, under any builder
 and any initial law, the count audit charges nobody. -/
 theorem onePacketMenu_countCharge_zero (initial : PMF (reactiveApplication timeouts leaks).State)
-    (horizon : Nat) (scheduler : (reactiveApplication timeouts leaks).Scheduler)
-    (service : EvidenceReportService (CountEvidence graph))
-    (history : ((bounds.onePacketMenu timeouts leaks).protocol initial horizon scheduler).History)
+    (horizon : Nat) (builder : (reactiveApplication timeouts leaks).Builder)
+    (collector : EvidenceCollector (CountEvidence graph))
+    (history : ((bounds.onePacketMenu timeouts leaks).protocol initial horizon builder).History)
     (who : Player) :
     TerminalAudit.charge (reactiveApplication timeouts leaks).stateTraffic
-      (countAudit timeouts leaks service.sample) history.state who = 0 := by
+      (countAudit timeouts leaks collector.sample) history.state who = 0 := by
   let app := reactiveApplication timeouts leaks
-  have clean := (bounds.onePacketMenu_countClean timeouts leaks scheduler).history initial horizon
+  have clean := (bounds.onePacketMenu_countClean timeouts leaks builder).history initial horizon
     (fun state _ => countClean_initial timeouts leaks state) history.trace
-  have inputs := app.stateTraffic_inputs initial horizon scheduler
-    ((bounds.onePacketMenu timeouts leaks).toRawTrace initial horizon scheduler history.trace)
+  have inputs := app.stateTraffic_inputs initial horizon builder
+    ((bounds.onePacketMenu timeouts leaks).toRawTrace initial horizon builder history.trace)
   change (app.stateTraffic history.state).map ReactiveApplication.TrafficRecord.envelope =
     history.state.elim [] (fun control => control.execution.network.inputs) at inputs
   unfold TerminalAudit.charge
-  apply countAudit_charge_zero timeouts leaks service
+  apply countAudit_charge_zero timeouts leaks collector
   intro record present
   cases current : history.state with
   | none =>
@@ -368,4 +368,4 @@ end MessageBounds
 
 end
 
-end Vegas.EventGraphRuntime
+end Vegas.Ledger

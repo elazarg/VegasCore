@@ -26,7 +26,7 @@ noncomputable section
 namespace Vegas
 
 open SourceProgram GameTheory GameTheory.Protocol GameTheory.Protocol.ExecutionProtocol
-  GameTheory.Math.Probability Interaction EventGraphRuntime
+  GameTheory.Math.Probability Interaction Ledger
 
 variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
 
@@ -47,15 +47,15 @@ section Opportunity
 variable [Fintype Player] (setup timeouts leaks) (bounds : MessageBounds setup.informationGraph)
 
 local notation "N" => application setup timeouts leaks
-local notation "nativeMenu" => MessageBounds.onePacketMenu timeouts leaks bounds
+local notation "ledgerMenu" => MessageBounds.onePacketMenu timeouts leaks bounds
 
 /-- At a player's first turn at an event, enough time is left to include its packet. -/
 theorem firstActivation_inclusionFits
-    (horizon : Nat) (scheduler : (N).Scheduler) (delay bound : setup.informationGraph.EventId → Nat)
-    (opportunity : Opportunity timeouts leaks (initialDistribution setup) horizon scheduler delay)
-    (timely : (AsyncTimely timeouts) delay bound)
+    (horizon : Nat) (builder : (N).Builder) (delay bound : setup.informationGraph.EventId → Nat)
+    (opportunity : Opportunity timeouts leaks (initialDistribution setup) horizon builder delay)
+    (meets : (MeetsDeadlines timeouts) delay bound)
     {state : (N).ProtocolState}
-    (trace : ((nativeMenu).protocol (initialDistribution setup) horizon scheduler).Trace state)
+    (trace : ((ledgerMenu).protocol (initialDistribution setup) horizon builder).Trace state)
     {remaining : Nat} {who : Player} {execution : (N).Execution}
     (current : state = some ⟨remaining, some who, execution⟩)
     (event : setup.informationGraph.EventId)
@@ -63,28 +63,28 @@ theorem firstActivation_inclusionFits
     (never : ∀ entry ∈ execution.logs who,
       ¬ ActivatedAt setup timeouts leaks who event entry) :
     execution.application.publicView.InclusionFitsDeadline timeouts bound event := by
-  let service := scheduler
+  let ledger := builder
   obtain ⟨previous, ⟨countedTrace⟩, applicationEq, recallEq⟩ :=
-    (nativeMenu).decision_predecessor (initialDistribution setup) horizon service trace current
+    (ledgerMenu).decision_predecessor (initialDistribution setup) horizon ledger trace current
   have spec := PublicView.ownTurn?_spec _ who event turn
   have ready := (execution.application.publicView_eventReady event).mp spec.1
   have strategic : (setup.informationGraph.actor? event).isSome = true := by rw [spec.2]; rfl
-  have previousTrace := (nativeMenu).toRawTrace (initialDistribution setup) horizon service
+  have previousTrace := (ledgerMenu).toRawTrace (initialDistribution setup) horizon ledger
     countedTrace
   have inputTrace := previousTrace
   change ((reactiveApplication timeouts leaks).protocol
-    (initialDistribution setup) horizon service).Trace _ at inputTrace
+    (initialDistribution setup) horizon ledger).Trace _ at inputTrace
   have valid := reactive_history_invariant timeouts leaks
-    (setup.initialDistribution.map setup.eventInputs) horizon service inputTrace
+    (setup.initialDistribution.map setup.eventInputs) horizon ledger inputTrace
   change ∃ draw ∈ (setup.initialDistribution.map setup.eventInputs).support,
     State.Invariant (graph := setup.informationGraph) draw previous.application at valid
   obtain ⟨draw, _, invariant⟩ := valid
   rw [applicationEq] at invariant
-  obtain ⟨entered, activated⟩ := invariant.activatedAt_eq_some_of_ready_actor event ready strategic
+  obtain ⟨entered, activated⟩ := invariant.readySince_eq_some_of_ready_actor event ready strategic
   have actual := opportunity ⟨remaining + 1, none, previous⟩ previousTrace
   have fits := inclusionFitsDeadline_of_unrecalled_turn timeouts leaks
-    (initialDistribution setup) horizon service
-    ⟨remaining + 1, none, previous⟩ previousTrace rfl delay bound timely actual event
+    (initialDistribution setup) horizon ledger
+    ⟨remaining + 1, none, previous⟩ previousTrace rfl delay bound meets actual event
     (setup.informationGraph.sequentialize_solitary event).ownerSolitary who spec.2
     (by rw [applicationEq]; exact spec.1) entered (by rw [applicationEq]; exact activated)
     (fun entry remembered => never entry (recallEq ▸ remembered))
@@ -111,7 +111,7 @@ theorem asIfHonestProfile_observe (assessment : setup.intendedModel.BehavioralAs
     (who : Player) (execution : (application setup timeouts leaks).Execution) (rank : Nat)
     (ordered : execution.application.config.cut.IsPrefix rank)
     (point : ProtocolState setup.program)
-    (decoded : sourceServicePrefix? setup rank execution.application.config = some point)
+    (decoded : orderedPrefix? setup rank execution.application.config = some point)
     (past : List (application setup timeouts leaks).PlayerEntry) :
     asIfHonestProfile setup timeouts leaks assessment who
         (some (past, execution.observe (application setup timeouts leaks) who)) =

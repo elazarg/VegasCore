@@ -11,18 +11,18 @@ public import Vegas.Ledger.View.Round
 
 noncomputable section
 namespace Vegas.Examples.LateOpeningLedger
-open SourceProgram EventGraph EventGraphRuntime Interaction GameTheory.Math.Probability
-  LateOpeningRuntimeSource
+open SourceProgram EventGraph Ledger Interaction GameTheory.Math.Probability
+  LateOpeningSource
 
-/-- Beyond Alice's last callback the complete continuation law depends only on Bob's policy. -/
+/-- Beyond Alice's last activation the complete continuation law depends only on Bob's policy. -/
 theorem receiver_only_rounds (q : Chance) (left right : Player → app.Policy)
     (same : left bob = right bob) (count : Nat) (e : app.Execution)
     (late : 7 < e.environmentRecall.length) :
-    app.runRounds (scheduler q) left count e = app.runRounds (scheduler q) right count e := by
+    app.runRounds (builder q) left count e = app.runRounds (builder q) right count e := by
   induction count generalizing e with
   | zero => rfl
   | succ n ih =>
-    have first : app.round (scheduler q) left e = app.round (scheduler q) right e := by
+    have first : app.round (builder q) left e = app.round (builder q) right e := by
       unfold ReactiveApplication.round
       apply bind_congr_on_support _
       intro cmd chosen
@@ -41,7 +41,7 @@ theorem receiver_only_rounds (q : Chance) (left right : Player → app.Policy)
     apply bind_congr_on_support _
     intro next reached
     apply ih next
-    rw [app.round_environmentRecall_length (scheduler q) left e next reached]
+    rw [app.round_environmentRecall_length (builder q) left e next reached]
     omega
 
 /-- At either late receipt, two executions with the same receiver traffic yield the
@@ -51,8 +51,8 @@ theorem receiver_continuation_traffic (q : Chance) (left right : app.Execution)
     (late : 7 < left.environmentRecall.length)
     (closed : aliceEvent ∈ left.application.config.cut.completed)
     (same : bindingTraffic deadlines leaks bob left = bindingTraffic deadlines leaks bob right) :
-    (app.runRounds (scheduler q) first count left).map (bindingTraffic deadlines leaks bob) =
-    (app.runRounds (scheduler q) second count right).map (bindingTraffic deadlines leaks bob) := by
+    (app.runRounds (builder q) first count left).map (bindingTraffic deadlines leaks bob) =
+    (app.runRounds (builder q) second count right).map (bindingTraffic deadlines leaks bob) := by
   let players := Function.update (fun _ => app.silentPolicy) bob (first bob)
   have agreed : first bob = players bob := by simp only [players, Function.update_self]
   have time := congrArg (fun traffic => traffic.2.2.1.length) same
@@ -64,15 +64,15 @@ theorem receiver_continuation_traffic (q : Chance) (left right : app.Execution)
   | zero => simpa only [ReactiveApplication.runRounds, PMF.pure_map] using congrArg PMF.pure same
   | succ count ih =>
     simp only [ReactiveApplication.runRounds, PMF.map_bind]
-    refine bind_eq_of_map_eq _ _ _ _ (silentRound_traffic_congr (scheduler q) players bob
+    refine bind_eq_of_map_eq _ _ _ _ (silentRound_traffic_congr (builder q) players bob
       (fun _ other => Function.update_of_ne other _ _) ?_ same) _ _ ?_
     · intro event ready
       fin_cases event
       · exact (ready.1 closed).elim
-      · exact Or.inr native_actors.2.1
-      · exact Or.inr native_actors.2.2
+      · exact Or.inr ledger_actors.2.1
+      · exact Or.inr ledger_actors.2.2
     · intro next reached other _ equal
       exact ih next other (EventGraph.Config.Step.path_completed_mono
-        (reactive_round_graph_steps deadlines leaks (scheduler q) _ left next reached) closed) equal
+        (reactive_round_graph_steps deadlines leaks (builder q) _ left next reached) closed) equal
 
 end Vegas.Examples.LateOpeningLedger

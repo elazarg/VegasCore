@@ -8,12 +8,12 @@ public import Vegas.Game.Client.Specification
 
 @[expose] public section
 
-/-! # Necessary audit funding against whole physical deviations -/
+/-! # Necessary audit funding against whole ledger deviations -/
 
 noncomputable section
 namespace Vegas
 
-open SourceProgram Interaction EventGraphRuntime GameTheory GameTheory.Protocol
+open SourceProgram Interaction Ledger GameTheory GameTheory.Protocol
   GameTheory.Protocol.InformationModel
   GameTheory.Protocol.ExecutionProtocol GameTheory.Math.Probability GameTheory.Enforcement
 
@@ -22,7 +22,7 @@ variable {Player : Type} [DecidableEq Player] [Fintype Player]
   {setup : Setup (Player := Player) (L := L)} {timeouts : EventTimeouts setup.informationGraph}
   {leaks : MessageNetwork.ObservationRule Player (WitnessedPacket setup.informationGraph)}
   {bounds : MessageBounds setup.informationGraph} {horizon : Nat}
-  {scheduler : (application setup timeouts leaks).Scheduler}
+  {builder : (application setup timeouts leaks).Builder}
   {Parameter : Type} {parameter : State L setup.context → Parameter}
   {utility : Parameter × PublicOutcome setup.program → Player → ℝ}
   {disqualifiedPayoff : Player → ℝ}
@@ -31,7 +31,7 @@ local notation "Initial" => initialDistribution setup
 local notation "app" => application setup timeouts leaks
 local notation "raw" => bounds.rawMenu timeouts leaks
 local notation "model" => ReactiveApplication.ResponseMenu.information
-  (bounds.rawMenu timeouts leaks) Initial horizon scheduler
+  (bounds.rawMenu timeouts leaks) Initial horizon builder
 
 local notation "base" => disqualificationBase setup timeouts parameter utility disqualifiedPayoff
   leaks
@@ -43,11 +43,11 @@ Charges on equilibrium paths are accounted for separately. -/
 theorem expected_base_eq_of_source_law (formed : setup.WellFormed)
     (intended : setup.intendedModel.BehavioralAssessment)
     (profile : Profile (model).behavioralSignature)
-    (preserves : ((raw).run Initial horizon scheduler profile).map
+    (preserves : ((raw).run Initial horizon builder profile).map
       (fun h => sourceReadout setup timeouts leaks h.state) =
       (sourceRun intended.strategy (instructionCount setup.program + 1)).map
         (fun h => setup.protocolReadout h.state)) (who : Player) :
-    expect ((raw).run Initial horizon scheduler profile) (fun h => base h.state who) =
+    expect ((raw).run Initial horizon builder profile) (fun h => base h.state who) =
       expect (sourceRun intended.strategy (instructionCount setup.program + 1))
         (fun h => (setup.protocolReadout h.state).elim 0
           (fun t => utility (setup.parameterOutcome parameter t) who)) := by
@@ -58,7 +58,7 @@ theorem expected_base_eq_of_source_law (formed : setup.WellFormed)
   simp only [expect_map, Function.comp_def] at projected
   refine Eq.trans (expect_congr_on_support ?_) (projected.trans (expect_congr_on_support ?_))
   · intro h reached
-    have image : read h.state ∈ (((raw).run Initial horizon scheduler profile).map
+    have image : read h.state ∈ (((raw).run Initial horizon builder profile).map
         (fun j => sourceReadout setup timeouts leaks j.state)).support :=
       (PMF.mem_support_map_iff ..).2 ⟨h, reached, rfl⟩
     rw [preserves] at image
@@ -92,61 +92,61 @@ private theorem expected_audited_payoff {Outcome : Type} [Finite Outcome]
   rw [expect_sub (payoffIntegrable_of_finite ..) (payoffIntegrable_of_finite ..),
     expect_const_mul]
 
-/-- Root optimality bounds the gross payoff of every admissible physical replacement
+/-- Root optimality bounds the gross payoff of every admissible ledger replacement
 by the incumbent net payoff plus the replacement's expected audit payment and Nash error. -/
-theorem native_deviation_gross_le [(app).FiniteNature Initial scheduler]
+theorem ledger_deviation_gross_le [(app).FiniteNature Initial builder]
     (profile : Profile (model).behavioralSignature)
     (audit : List (app).TrafficRecord → PMF (Player → Bool)) (deposit : Player → ℝ) (error : ℝ)
     (optimal : IsεNash ((model).toBehavioralGameForm (2 * horizon + 1))
       (fun h i => TerminalAudit.utility (base) (app).stateTraffic audit deposit h.state i)
       error profile)
     (who : Player) (alternative : (app).Policy)
-    (admitted : (raw).Admissible Initial horizon scheduler who alternative) :
-    let players := (raw).decodeProfile Initial horizon scheduler profile
-    let deviating := (app).finish Initial horizon scheduler
+    (admitted : (raw).Admissible Initial horizon builder who alternative) :
+    let players := (raw).decodeProfile Initial horizon builder profile
+    let deviating := (app).finish Initial horizon builder
       (Function.update players who alternative) none
     expect deviating (fun s => base s who) ≤
-      expect ((raw).run Initial horizon scheduler profile) (fun h =>
+      expect ((raw).run Initial horizon builder profile) (fun h =>
         TerminalAudit.utility (base) (app).stateTraffic audit deposit h.state who) +
       deposit who * expect deviating
         (fun s => TerminalAudit.charge (app).stateTraffic audit s who) + error := by
   intro players deviating
   let game := (model).toBehavioralGameForm (2 * horizon + 1)
-  let : Finite game.sig.Outcome := (raw).finite_history Initial horizon scheduler
-  let alt := (raw).restrictPolicy Initial horizon scheduler who alternative
+  let : Finite game.sig.Outcome := (raw).finite_history Initial horizon builder
+  let alt := (raw).restrictPolicy Initial horizon builder who alternative
   let updated := Profile.update (sig := (model).behavioralSignature) profile who alt
   have compared := (isεNash_iff_expect_le_of_finite _).mp optimal who alt
-  have physical := (raw).run_deviation_eq_finish Initial horizon scheduler profile players
-    ((raw).decodeProfile_admissible Initial horizon scheduler profile)
-    (fun _ i => congrFun ((raw).restrict_decode_embedPolicy Initial horizon scheduler i
+  have onLedger := (raw).run_deviation_eq_finish Initial horizon builder profile players
+    ((raw).decodeProfile_admissible Initial horizon builder profile)
+    (fun _ i => congrFun ((raw).restrict_decode_embedPolicy Initial horizon builder i
       (profile i)) _) who alternative admitted
-    ((raw).protocol Initial horizon scheduler).initHistory
-  change (((raw).run Initial horizon scheduler updated).map History.state) = deviating at physical
-  change expect ((raw).run Initial horizon scheduler updated) _ ≤
-    expect ((raw).run Initial horizon scheduler profile) _ + error at compared
-  rw [← physical, expect_map, expect_map]
+    ((raw).protocol Initial horizon builder).initHistory
+  change (((raw).run Initial horizon builder updated).map History.state) = deviating at onLedger
+  change expect ((raw).run Initial horizon builder updated) _ ≤
+    expect ((raw).run Initial horizon builder profile) _ + error at compared
+  rw [← onLedger, expect_map, expect_map]
   simp only [Function.comp_def]
   rw [expected_audited_payoff] at compared
   linarith
 
-/-- For every admissible physical deviation, its gain over the selected source
+/-- For every admissible ledger deviation, its gain over the selected source
 payoff is bounded by the extra expected audit probability times the candidate
 deposit, plus the allowed root Nash error. Both audit probabilities use the
-actual native histories. -/
-theorem native_deviation_gain_le_audit [(app).FiniteNature Initial scheduler]
+actual ledger histories. -/
+theorem ledger_deviation_gain_le_audit [(app).FiniteNature Initial builder]
     (formed : setup.WellFormed) (intended : setup.intendedModel.BehavioralAssessment)
     (profile : Profile (model).behavioralSignature)
     (audit : List (app).TrafficRecord → PMF (Player → Bool)) (deposit : Player → ℝ) (error : ℝ)
     (optimal : IsεNash ((model).toBehavioralGameForm (2 * horizon + 1))
       (fun h i => TerminalAudit.utility (base) (app).stateTraffic audit deposit h.state i)
       error profile)
-    (preserves : ((raw).run Initial horizon scheduler profile).map
+    (preserves : ((raw).run Initial horizon builder profile).map
       (fun h => sourceReadout setup timeouts leaks h.state) =
       (sourceRun intended.strategy (instructionCount setup.program + 1)).map
         (fun h => setup.protocolReadout h.state)) (who : Player) (alternative : (app).Policy)
-    (admitted : (raw).Admissible Initial horizon scheduler who alternative) :
-    let players := (raw).decodeProfile Initial horizon scheduler profile
-    let deviating := (app).finish Initial horizon scheduler
+    (admitted : (raw).Admissible Initial horizon builder who alternative) :
+    let players := (raw).decodeProfile Initial horizon builder profile
+    let deviating := (app).finish Initial horizon builder
       (Function.update players who alternative) none
     let charge := fun s => TerminalAudit.charge (app).stateTraffic audit s who
     expect deviating (fun s => base s who) -
@@ -154,11 +154,11 @@ theorem native_deviation_gain_le_audit [(app).FiniteNature Initial scheduler]
           (fun h => (setup.protocolReadout h.state).elim 0
             (fun t => utility (setup.parameterOutcome parameter t) who)) ≤
       (expect deviating charge -
-        expect ((raw).run Initial horizon scheduler profile) (fun h => charge h.state)) *
+        expect ((raw).run Initial horizon builder profile) (fun h => charge h.state)) *
         deposit who + error := by
   intro players deviating charge
-  let : Finite ((raw).protocol Initial horizon scheduler).History := (raw).finite_history ..
-  have compared := native_deviation_gross_le profile audit deposit error optimal who
+  let : Finite ((raw).protocol Initial horizon builder).History := (raw).finite_history ..
+  have compared := ledger_deviation_gross_le profile audit deposit error optimal who
     alternative admitted
   dsimp only at compared
   rw [expected_audited_payoff, expected_base_eq_of_source_law

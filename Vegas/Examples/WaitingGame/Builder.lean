@@ -10,9 +10,9 @@ public import Vegas.Examples.WaitingGame.Phases
 
 /-! # The builder is timely
 
-The ledger of this game meets the service contract, whatever the players send
-(`Vegas.Examples.WaitingGame.contract`), and the deadlines leave room for a turn and a block
-(`Vegas.Examples.WaitingGame.timely`). Each player has a turn before the clock moves, and what it
+The ledger of this game meets the timeliness contract, whatever the players send
+(`Vegas.Examples.WaitingGame.timely`), and the deadlines leave room for a turn and a block
+(`Vegas.Examples.WaitingGame.meets`). Each player has a turn before the clock moves, and what it
 sends at that turn gets a receipt at once. The contract promises nothing about the packets of the
 second turns, so the lottery for the last place is allowed.
 -/
@@ -21,7 +21,7 @@ noncomputable section
 
 namespace Vegas.Examples.WaitingGame
 
-open SourceProgram EventGraph EventGraphRuntime Interaction GameTheory GameTheory.Protocol
+open SourceProgram EventGraph Ledger Interaction GameTheory GameTheory.Protocol
   GameTheory.Math.Probability
 
 variable {leaks : Leaks}
@@ -35,7 +35,7 @@ def Receipted (c : (app leaks).Control) (who : Player)
         c.execution = before.respond (app leaks) who ⟨some submission⟩ ∧
           before.network.SerialsBeforeNext ∧ message.id = (who, before.network.nextSerial who)
 
-/-- What the service has done for the players at each step, whatever they send. -/
+/-- What the ledger has done for the players at each step, whatever they send. -/
 structure Supplied (c : (app leaks).Control) : Prop where
   schedule : OnSchedule c
   serials : c.execution.network.SerialsBeforeNext
@@ -46,9 +46,9 @@ structure Supplied (c : (app leaks).Control) : Prop where
     entry.beforeView.application.publicView.clock = 0 → Receipted c who message
 
 /-- The block after the first turn of a player takes its latest packet. -/
-theorem scheduler_first (e : (app leaks).Execution) (who : Player)
+theorem builder_first (e : (app leaks).Execution) (who : Player)
     (position : e.environmentRecall.length + 1 = first who) :
-    scheduler leaks e.environmentRecall (e.observeEnvironment (app leaks)) =
+    builder leaks e.environmentRecall (e.observeEnvironment (app leaks)) =
       PMF.pure ((app leaks).includeLatest who (e.observeEnvironment (app leaks))) := by
   change command leaks e.environmentRecall.length _ = _
   cases who with
@@ -56,9 +56,9 @@ theorem scheduler_first (e : (app leaks).Execution) (who : Player)
   | true => rw [show e.environmentRecall.length = 3 from Nat.succ.inj position]; rfl
 
 /-- The command before that block activates the player. -/
-theorem scheduler_turn (e : (app leaks).Execution) (who : Player)
+theorem builder_turn (e : (app leaks).Execution) (who : Player)
     (position : e.environmentRecall.length + 2 = first who) :
-    scheduler leaks e.environmentRecall (e.observeEnvironment (app leaks)) =
+    builder leaks e.environmentRecall (e.observeEnvironment (app leaks)) =
       PMF.pure (.activate who) := by
   change command leaks e.environmentRecall.length _ = _
   cases who with
@@ -68,7 +68,7 @@ theorem scheduler_turn (e : (app leaks).Execution) (who : Player)
 /-- A player without a result had none before. -/
 theorem none_before {remaining : ℕ} {e next : (app leaks).Execution} {cmd : (app leaks).Command}
     (valid : OnSchedule ⟨remaining + 1, none, e⟩)
-    (chosen : cmd ∈ (scheduler leaks e.environmentRecall
+    (chosen : cmd ∈ (builder leaks e.environmentRecall
       (e.observeEnvironment (app leaks))).support)
     (moved : next ∈ (e.environmentStep (app leaks) cmd).support) {who : Player}
     (open_ : result next.application.config who = none) :
@@ -80,11 +80,11 @@ theorem none_before {remaining : ℕ} {e next : (app leaks).Execution} {cmd : (a
         moved).2
       cases open_.symm.trans after
 
-theorem supplied : (app leaks).TurnInvariant (scheduler leaks) (fun _ _ _ => True) Supplied where
+theorem supplied : (app leaks).TurnInvariant (builder leaks) (fun _ _ _ => True) Supplied where
   respond remaining who e action valid _ := by
     have past := (app leaks).respond_environmentRecall e who action
     have schedule := onSchedule.respond remaining who e action valid.schedule trivial
-    refine ⟨schedule, ((app leaks).serialsBeforeNextInvariant (scheduler leaks)).respond e who
+    refine ⟨schedule, ((app leaks).serialsBeforeNextInvariant (builder leaks)).respond e who
       action valid.serials, fun p near open_ => ?_, fun p entry member message emitted zero => ?_⟩
     · change first p ≤ (e.respond (app leaks) who action).environmentRecall.length + 1 at near
       change result (e.respond (app leaks) who action).application.config p = none at open_
@@ -136,7 +136,7 @@ theorem supplied : (app leaks).TurnInvariant (scheduler leaks) (fun _ _ _ => Tru
     have count : next.environmentRecall.length = e.environmentRecall.length + 1 := by
       rw [past, List.length_append, List.length_singleton]
     refine ⟨onSchedule.environment remaining e next cmd valid.schedule chosen moved,
-      ((app leaks).serialsBeforeNextInvariant (scheduler leaks)).environment e next cmd
+      ((app leaks).serialsBeforeNextInvariant (builder leaks)).environment e next cmd
         valid.serials chosen moved, fun p near open_ => ?_,
       fun p entry member message emitted zero => ?_⟩
     · have before := none_before valid.schedule chosen moved open_
@@ -147,7 +147,7 @@ theorem supplied : (app leaks).TurnInvariant (scheduler leaks) (fun _ _ _ => Tru
       by_cases earlier : first p ≤ e.environmentRecall.length + 1
       · obtain ⟨entry, present, facts⟩ := valid.activated p earlier before
         exact ⟨entry, List.mem_append_left _ present, facts⟩
-      · have turn := scheduler_turn e p (by omega)
+      · have turn := builder_turn e p (by omega)
         rw [turn] at chosen
         obtain rfl := (PMF.mem_support_pure_iff _ _).mp chosen
         exact ⟨_, List.mem_append_right _ (List.mem_singleton_self _), rfl,
@@ -161,7 +161,7 @@ theorem supplied : (app leaks).TurnInvariant (scheduler leaks) (fun _ _ _ => Tru
       · exact ⟨accepted,
           ((app leaks).environmentStep_receipts_prefix e next cmd moved).subset received⟩
       · change e = _ at same
-        rw [scheduler_first e p position] at chosen
+        rw [builder_first e p position] at chosen
         obtain rfl := (PMF.mem_support_pure_iff _ _).mp chosen
         subst same
         rw [identified]
@@ -177,15 +177,15 @@ theorem supplied_start : Supplied (leaks := leaks)
   receipts _ _ member := by cases member
 
 theorem supplied_history {state : (app leaks).ProtocolState}
-    (trace : ((app leaks).protocol (initial leaks) horizon (scheduler leaks)).Trace state)
+    (trace : ((app leaks).protocol (initial leaks) horizon (builder leaks)).Trace state)
     (c : (app leaks).Control) (same : state = some c) : Supplied c := by
   refine supplied.history (initial leaks) horizon (fun start_ supported => ?_) trace c same
-  obtain ⟨_, drawn, rfl⟩ := mem_serviceInitialDistribution.mp supported
+  obtain ⟨_, drawn, rfl⟩ := mem_ledgerInitialDistribution.mp supported
   obtain rfl := (PMF.mem_support_pure_iff _ _).mp drawn
   exact supplied_start
 
-/-- **The builder meets the service contract**: a turn at once, and a block within one tick. -/
-theorem contract : AsyncContract deadlines leaks (initial leaks) horizon (scheduler leaks)
+/-- **The builder meets the timeliness contract**: a turn at once, and a block within one tick. -/
+theorem timely : TimelyBuilder deadlines leaks (initial leaks) horizon (builder leaks)
     (fun _ => 0) (fun _ => 1) where
   opportunity c trace event owner entered acting ready activated later := by
     have supplied := supplied_history trace c rfl
@@ -237,6 +237,6 @@ theorem contract : AsyncContract deadlines leaks (initial leaks) horizon (schedu
     · exact (show 10 ≤ _ by omega)
     · exact (show 11 ≤ _ by omega)
 
-theorem timely : AsyncTimely deadlines (fun _ => 0) (fun _ => 1) := fun _ _ => one_lt_two
+theorem meets : MeetsDeadlines deadlines (fun _ => 0) (fun _ => 1) := fun _ _ => one_lt_two
 
 end Vegas.Examples.WaitingGame

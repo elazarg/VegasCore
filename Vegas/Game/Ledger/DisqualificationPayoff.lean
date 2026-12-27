@@ -8,15 +8,15 @@ public import Vegas.Ledger.Audit.OnePacketMenu
 
 @[expose] public section
 
-/-! # The disqualification payoff on the supplied runtime
+/-! # The disqualification payoff on the supplied ledger
 
 The payoff of a program in which a failed player gets a fixed amount
-(`Vegas.disqualificationReadoutUtility`) is read here on native protocol states of the supplied
-runtime (`Vegas.disqualificationBase`). Disqualification fixes the native payoff even when the
-service horizon ends without a terminal readout. Both sides share the typed readout of the program
+(`Vegas.disqualificationReadoutUtility`) is read here on ledger protocol states of the supplied
+ledger (`Vegas.disqualificationBase`). Disqualification fixes the ledger payoff even when the
+horizon ends without a terminal readout. Both sides share the typed readout of the program
 (`Vegas.SourceProgram.Setup.protocolReadout`, `Vegas.sourceReadout`).
 
-Bounds on an actual readout bound the native payoff
+Bounds on an actual readout bound the ledger payoff
 (`Vegas.disqualificationBase_mem_Icc`).
 -/
 
@@ -27,7 +27,7 @@ namespace Vegas
 open SourceProgram
 
 open GameTheory GameTheory.Protocol GameTheory.Protocol.ExecutionProtocol
-  GameTheory.Math.Probability Interaction EventGraphRuntime
+  GameTheory.Math.Probability Interaction Ledger
 
 variable {Player : Type} [DecidableEq Player]
   {L : IExpr} [IExpr.ResultTypes L]
@@ -42,7 +42,7 @@ variable (setup : Setup (Player := Player) (L := L))
 
 variable (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket setup.informationGraph))
 
-/-- Disqualification fixes the native exit payoff immediately. Active players
+/-- Disqualification fixes the ledger exit payoff immediately. Active players
 receive their terminal readout utility, or zero while no readout is available. -/
 def disqualificationBase : (application setup timeouts leaks).ProtocolState → Player → ℝ
   | none, _ => 0
@@ -70,7 +70,7 @@ theorem disqualificationBase_of_not_disqualified
         (sourceReadout setup timeouts leaks (some control)) who := by
   simp only [disqualificationBase, active, ite_false]
 
-/-- A successful full readout makes native and source exit utility agree. -/
+/-- A successful full readout makes ledger and source exit utility agree. -/
 theorem disqualificationBase_eq_readout_of_readout
     (state : (application setup timeouts leaks).ProtocolState)
     (terminal : Config Player L setup.program.terminalCtx)
@@ -88,7 +88,7 @@ theorem disqualificationBase_eq_readout_of_readout
         symm
         apply disqualificationTerminalUtility_of_disqualified
         change who ∈ terminal.disqualifications.disqualified
-        rw [serviceSourceReadout_disqualifications setup setup.informationDependencies
+        rw [ledgerReadout_disqualifications setup setup.informationDependencies
           timeouts.duration
           leaks control
           terminal read]
@@ -97,7 +97,7 @@ theorem disqualificationBase_eq_readout_of_readout
           disqualifiedPayoff
           leaks control who disqualified
 
-/-- Submission normalization retains the configuration and its native exit utility. -/
+/-- Submission normalization retains the configuration and its ledger exit utility. -/
 theorem disqualificationBase_normalization (state :
     (application setup timeouts leaks).ProtocolState) :
     disqualificationBase setup timeouts parameter utility disqualifiedPayoff leaks
@@ -105,7 +105,7 @@ theorem disqualificationBase_normalization (state :
       disqualificationBase setup timeouts parameter utility disqualifiedPayoff leaks state := by
   cases state <;> rfl
 
-/-- Bounds on an actual native readout suffice to bound its fixed-exit base utility. -/
+/-- Bounds on an actual ledger readout suffice to bound its fixed-exit base utility. -/
 theorem disqualificationBase_mem_Icc (lower upper : Player → ℝ)
     (state : (application setup timeouts leaks).ProtocolState)
     (lower_le : ∀ terminal, sourceReadout setup timeouts leaks state = some terminal →
@@ -141,16 +141,16 @@ variable [Fintype Player] (setup : Setup (Player := Player) (L := L))
   (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket setup.informationGraph))
   (bounds : MessageBounds setup.informationGraph)
   (initial : PMF (application setup timeouts leaks).State) (horizon : Nat)
-  (scheduler : (application setup timeouts leaks).Scheduler)
+  (builder : (application setup timeouts leaks).Builder)
   {Parameter : Type} (parameter : State L setup.context → Parameter)
   (utility : Parameter × PublicOutcome setup.program → Player → ℝ)
   (disqualifiedPayoff : Player → ℝ)
 
-/-- A native history's optional terminal source configuration and actual
+/-- A ledger history's optional terminal source configuration and actual
 fixed-exit payoff, including disqualifications before a terminal readout is available. -/
 def readoutDisqualification
     (final : ((bounds.onePacketMenu timeouts leaks).protocol initial horizon
-      scheduler).History) :
+      builder).History) :
     Option (Config Player L setup.program.terminalCtx) × (Player → ℝ) :=
   (sourceReadout setup timeouts leaks final.state,
     disqualificationBase setup timeouts parameter utility disqualifiedPayoff leaks final.state)

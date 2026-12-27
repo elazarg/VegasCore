@@ -13,35 +13,35 @@ noncomputable section
 
 namespace Vegas.Examples.OddsEvensLedgerClient
 
-open OddsEvens EventGraphRuntime EventGraph Interaction GameTheory.Math.Probability
+open OddsEvens Ledger EventGraph Interaction GameTheory.Math.Probability
 
-local notation "schedule" => OddsEvensService.scheduler
-local notation "leakRule" => OddsEvensService.leaks
-local notation "limits" => OddsEvensService.timeouts
-local notation "startLaw" => OddsEvensService.initial
-local notation "horizon" => OddsEvensService.horizon
+local notation "schedule" => OddsEvensLedger.builder
+local notation "leakRule" => OddsEvensLedger.leaks
+local notation "limits" => OddsEvensLedger.timeouts
+local notation "startLaw" => OddsEvensLedger.initial
+local notation "horizon" => OddsEvensLedger.horizon
 
-private def callback (execution : app.Execution) (who : Player) : app.Execution :=
+private def activation (execution : app.Execution) (who : Player) : app.Execution :=
   { execution with environmentRecall := execution.environmentRecall ++
     [⟨execution.observeEnvironment app, .activate who⟩] }
 
 private def fixedResponse (bit : Bool) : app.Action :=
   reactiveBinding limits leakRule even (eventId 0) BaseTy.bool (.success bit) 0
 
-private theorem selected_callback_round (players : Player → app.Policy)
+private theorem selected_activation_round (players : Player → app.Policy)
     (execution : app.Execution) (who : Player)
     (selected : schedule execution.environmentRecall (execution.observeEnvironment app) =
       PMF.pure (.activate who))
     (response : app.Action)
     (law : players who (execution.logs who) (execution.observe app who) = PMF.pure response) :
-    app.round schedule players execution = PMF.pure ((callback execution who).respond app
+    app.round schedule players execution = PMF.pure ((activation execution who).respond app
       who response) := by
   have pendingObservation : app.observePending who (execution.observationContext _) =
       PMF.pure (∅ : Finset (MessageId Player)) := rfl
   simp only [ReactiveApplication.round, selected, PMF.pure_bind, ReactiveApplication.dispatch,
     ReactiveApplication.Execution.environmentStep, ReactiveApplication.Command.actor?,
     pendingObservation, PMF.pure_map, MessageNetwork.learn_empty, ReactiveApplication.resume]
-  change app.invoke players who (callback execution who) = _
+  change app.invoke players who (activation execution who) = _
   unfold ReactiveApplication.invoke
   change (players who (execution.logs who) (execution.observe app who)).map _ = _
   rw [law, PMF.pure_map]
@@ -78,9 +78,9 @@ private theorem even_fixed_response (before : app.Execution)
     rfl
   have serial : canonicalFreshSlot even view.application = some 0 :=
     (canonicalFreshSlot_canonical even _ fresh).trans (congrArg some counted)
-  have action : canonicalServiceDecision limits leakRule even (before.logs even) view
+  have action : canonicalResponse limits leakRule even (before.logs even) view
       (eventId 0) (some (.success bit)) = fixedResponse bit :=
-    canonicalServiceDecision_binding limits leakRule even _ view (eventId 0) BaseTy.bool
+    canonicalResponse_binding limits leakRule even _ view (eventId 0) BaseTy.bool
       rfl rfl rfl inactive 0 serial (.success bit)
   have unrecorded : eventRecorded limits leakRule (before.logs even) (eventId 0) = false := by
     rw [logs]
@@ -104,14 +104,14 @@ private theorem fixed_rounds137 (before : app.Execution)
     app.roundsFrom startLaw schedule (fixedPlayers bit) 137 =
       PMF.pure (firstOddIdleResponse before bit) := by
   obtain ⟨length, _⟩ := periodic_before_first_activation before prior
-  let evenSent := (callback before even).respond app even (fixedResponse bit)
+  let evenSent := (activation before even).respond app even (fixedResponse bit)
   have selectedEven : schedule before.environmentRecall (before.observeEnvironment app) =
       PMF.pure (.activate even) := by
-    change PMF.pure (PeriodicService.command compiled (Equiv.refl Bool) leakRule
+    change PMF.pure (Periodic.command compiled (Equiv.refl Bool) leakRule
       before.environmentRecall.length (before.observeEnvironment app)) = _
     rw [length]
     rfl
-  have evenLaw := selected_callback_round (fixedPlayers bit) before even selectedEven
+  have evenLaw := selected_activation_round (fixedPlayers bit) before even selectedEven
     (fixedResponse bit) (even_fixed_response before prior bit)
   have afterEven : evenSent.environmentRecall.length = 136 := by
     change (before.environmentRecall ++
@@ -119,7 +119,7 @@ private theorem fixed_rounds137 (before : app.Execution)
     simp [length]
   have selectedOdd : schedule evenSent.environmentRecall (evenSent.observeEnvironment app) =
       PMF.pure (.activate odd) := by
-    change PMF.pure (PeriodicService.command compiled (Equiv.refl Bool) leakRule
+    change PMF.pure (Periodic.command compiled (Equiv.refl Bool) leakRule
       evenSent.environmentRecall.length (evenSent.observeEnvironment app)) = _
     rw [afterEven]
     rfl
@@ -127,7 +127,7 @@ private theorem fixed_rounds137 (before : app.Execution)
       PMF.pure ⟨none⟩ := by
     simp only [fixedPlayers, Function.update_self]
     rfl
-  have oddLaw := selected_callback_round (fixedPlayers bit) evenSent odd selectedOdd ⟨none⟩ silent
+  have oddLaw := selected_activation_round (fixedPlayers bit) evenSent odd selectedOdd ⟨none⟩ silent
   change app.roundsFrom startLaw schedule (fixedPlayers bit) (135 + 1 + 1) = _
   rw [ReactiveApplication.roundsFrom_succ, ReactiveApplication.roundsFrom_succ,
     periodic_first_activation_prior (fixedPlayers bit) before prior, PMF.pure_bind, evenLaw,
@@ -204,14 +204,14 @@ private theorem fixed_stopped_at_inclusion (bit : Bool) (current included : app.
     exact reached ▸ completed
 
 /-- The actual commitment lottery and the stopped fixed first commitments
-reach the same two native executions, each after 143 scheduler rounds. -/
+reach the same two ledger executions, each after 143 builder rounds. -/
 theorem periodic_fixed_commitment_branches :
     ∃ included : Bool → app.Execution,
       app.roundsFrom startLaw schedule policy 143 = (uniformLaw Bool).map included ∧
       ∀ bit, fixedFirstCommitmentRun bit = PMF.pure (included bit) ∧
         (included bit).environmentRecall.length = 143 ∧
         (included bit).application.clock = 2 ∧
-        (included bit).application.activatedAt (eventId 1) = some 2 ∧
+        (included bit).application.readySince (eventId 1) = some 2 ∧
         (included bit).network.pending = [] ∧
         (∀ entry ∈ (included bit).logs odd,
           entry.beforeView.application.publicView.ownTurn? odd = none) := by
@@ -237,7 +237,7 @@ theorem periodic_commitment_law_eq_fixed :
 
 /-- Conditioning the handwritten profile's actual run, immediately after
 Even's first packet is included, leaves the committed bit fair at every
-supported physical Odd observation. -/
+supported ledger Odd observation. -/
 theorem periodic_first_inclusion_posterior
     (observed : List app.PlayerEntry × app.PlayerView)
     (present :
@@ -248,19 +248,19 @@ theorem periodic_first_inclusion_posterior
   rw [periodic_commitment_law_eq_fixed] at present ⊢
   exact fixedFirstCommitment_posterior observed present
 
-/-- Each stopped fixed commitment reaches the same scheduler boundary with
+/-- Each stopped fixed commitment reaches the same builder boundary with
 the queue empty and Odd's commitment newly activated. -/
 theorem periodic_fixed_commitment_boundary (bit : Bool) (execution : app.Execution)
     (reached : execution ∈ (fixedFirstCommitmentRun bit).support) :
     execution.environmentRecall.length = 143 ∧ execution.application.clock = 2 ∧
-      execution.application.activatedAt (eventId 1) = some 2 ∧
+      execution.application.readySince (eventId 1) = some 2 ∧
       execution.network.pending = [] := by
   obtain ⟨included, _, stopped⟩ := periodic_fixed_commitment_branches
   rw [(stopped bit).1, PMF.mem_support_pure_iff] at reached
   obtain ⟨_, length, clock, entered, queue, _⟩ := stopped bit
   exact reached ▸ ⟨length, clock, entered, queue⟩
 
-/-- The initial Odd callback has taken place but selected no turn before
+/-- The initial Odd activation has taken place but selected no turn before
 Even's first inclusion. -/
 theorem periodic_fixed_commitment_odd_recall (bit : Bool) (execution : app.Execution)
     (reached : execution ∈ (fixedFirstCommitmentRun bit).support) :

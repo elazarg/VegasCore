@@ -7,10 +7,10 @@ public import Interaction.ReactivePublication
 
 @[expose] public section
 
-/-! # The sending callback of a published periodic packet -/
+/-! # The sending activation of a published periodic packet -/
 
 noncomputable section
-namespace Vegas.EventGraphRuntime.PeriodicService
+namespace Vegas.Ledger.Periodic
 
 open Interaction EventGraph
 
@@ -22,7 +22,7 @@ variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
 local notation "rt" => timeouts graph
 local notation "app" => reactiveApplication rt leaks
 local notation "startLaw" => initial graph leaks inputLaw
-local notation "schedule" => scheduler graph roster leaks
+local notation "schedule" => builder graph roster leaks
 
 private theorem new_ledger (e next : (app).Execution) (cmd : (app).Command)
     (moved : next ∈ (e.environmentStep (app) cmd).support)
@@ -46,7 +46,7 @@ private theorem new_ledger (e next : (app).Execution) (cmd : (app).Command)
   · intro _ _ _ h; exact (fresh h).elim
 
 /-- A public ledger entry was sent at a strictly earlier clock. This strict
-inequality includes a receiver's callback after the sender's in the same cycle. -/
+inequality includes a receiver's activation after the sender's in the same cycle. -/
 theorem ledger_emission_before_clock (c : (app).Control)
     (trace : ((app).protocol startLaw horizon schedule).Trace (some c))
     (msg : Message Player (app).Payload) (published : msg ∈ c.execution.network.ledger) :
@@ -99,4 +99,4 @@ theorem ledger_emission_before_clock (c : (app).Control)
               omega
   exact all trace msg published
 
-end Vegas.EventGraphRuntime.PeriodicService
+end Vegas.Ledger.Periodic

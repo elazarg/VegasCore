@@ -4,21 +4,21 @@ module
 
 public import Vegas.Ledger.Builder.Progress
 public import Vegas.Ledger.Execution.StateInvariant
-public import Vegas.Ledger.Builder.Async
+public import Vegas.Ledger.Builder.Timely
 public import Interaction.ReactiveRawRoundTrace
-public import Interaction.ReactiveServiceRounds
+public import Interaction.ReactiveRoundInvariant
 public import Interaction.ReactivePendingProcessing
 public import Interaction.ReactivePolicyInvariant
 
 @[expose] public section
 
-/-! # Periodic service for two-player graphs with at most four owned events -/
+/-! # A periodic builder for two-player graphs with at most four owned events -/
 
 noncomputable section
 
-namespace Vegas.EventGraphRuntime.PeriodicService
+namespace Vegas.Ledger.Periodic
 
-open EventGraphRuntime Interaction GameTheory GameTheory.Protocol
+open Ledger Interaction GameTheory GameTheory.Protocol
   GameTheory.Math.Probability
 
 variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
@@ -35,7 +35,7 @@ def initial (graph : EventGraph Player L)
     (inputLaw : PMF graph.Inputs) : PMF ((reactiveApplication (timeouts graph)) leaks).State :=
   inputLaw.map State.initial
 
-/-- The client wake-ups, expiry checks and clock advances depend only on the calendar. -/
+/-- The activations, expiry checks and clock advances depend only on the calendar. -/
 def calendarCommand (graph : EventGraph Player L) (roster : Bool ≃ Player)
     (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph)) (cursor : Nat) :
     ((reactiveApplication (timeouts graph)) leaks).Command :=
@@ -59,9 +59,9 @@ def command (graph : EventGraph Player L) (roster : Bool ≃ Player)
     ((reactiveApplication (timeouts graph)) leaks).pendingHeadCommand view
   else calendarCommand graph roster leaks cursor
 
-def scheduler (graph : EventGraph Player L) (roster : Bool ≃ Player)
+def builder (graph : EventGraph Player L) (roster : Bool ≃ Player)
     (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph)) :
-    ((reactiveApplication (timeouts graph)) leaks).Scheduler :=
+    ((reactiveApplication (timeouts graph)) leaks).Builder :=
   fun past view => PMF.pure (command graph roster leaks past.length view)
 
 variable {graph : EventGraph Player L} {roster : Bool ≃ Player}
@@ -71,7 +71,7 @@ variable {graph : EventGraph Player L} {roster : Bool ≃ Player}
 local notation "app" => (reactiveApplication (timeouts graph)) leaks
 local notation "deadlines" => timeouts graph
 local notation "startLaw" => initial graph leaks inputLaw
-local notation "schedule" => scheduler graph roster leaks
+local notation "schedule" => builder graph roster leaks
 local notation "selectedCommand" => command graph roster leaks
 
 theorem cursor_arithmetic (cycle slot : Nat) (inside : slot < width) :
@@ -122,13 +122,13 @@ theorem tick_command (cycle : Nat) (view : (app).EnvironmentView) :
   rw [facts.2]
   norm_num [packetBudget, width, cycles]
 
-/-- Physical rounds preserve completed events and live activation times. -/
+/-- Ledger rounds preserve completed events and live ready times. -/
 theorem runRounds_progress (inputs : graph.Inputs) (players : Player → (app).Policy)
     (count : Nat) (before after : (app).Execution) (valid : before.application.Invariant inputs)
     (reached : after ∈ ((app).runRounds schedule players count before).support) :
-    ∃ ticks, State.ServiceProgress inputs ticks before.application after.application := by
+    ∃ ticks, State.RunProgress inputs ticks before.application after.application := by
   let predicate := fun execution : (app).Execution =>
-    ∃ ticks, State.ServiceProgress inputs ticks before.application execution.application
+    ∃ ticks, State.RunProgress inputs ticks before.application execution.application
   have invariant : (app).PolicyInvariant players predicate := {
     respond := by
       intro execution who action previous _
@@ -143,9 +143,9 @@ theorem runRounds_progress (inputs : graph.Inputs) (players : Player → (app).P
   exact invariant.runRounds schedule count before after ⟨0, .refl valid⟩ reached
 
 omit [DecidableEq Player] in
-theorem timely : (AsyncTimely deadlines) (fun _ => 3) (fun _ => 2) := by
+theorem meets : (MeetsDeadlines deadlines) (fun _ => 3) (fun _ => 2) := by
   intro event _
   change 3 + 2 < 6
   decide
 
-end Vegas.EventGraphRuntime.PeriodicService
+end Vegas.Ledger.Periodic

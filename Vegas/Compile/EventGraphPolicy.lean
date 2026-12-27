@@ -15,7 +15,7 @@ Event identities retain the source operation that produced them, so dependent
 graph actions can be decoded without consulting a possibly failed output.
 Policy observation decoding remains partial. Inactive owners and malformed
 binding views select omission. An active malformed reveal view attempts an
-opening, which the runtime materializes only when its owner's binding opens.
+opening, which the ledger materializes only when its owner's binding opens.
 -/
 
 noncomputable section
@@ -343,7 +343,7 @@ theorem compilePolicyTable_reveal_of_decode {Field : Type}
     else PMF.pure false) = _
   simp [same, decoded, active]
 
-/-- An active reveal view that cannot be decoded attempts the opening; the runtime sends
+/-- An active reveal view that cannot be decoded attempts the opening; the ledger sends
 it only when the owner's own stored commitment opens. -/
 theorem compilePolicyTable_reveal_of_decode_none {Field : Type}
     {layout : Field → Vegas.EventGraph.EventField Player L}

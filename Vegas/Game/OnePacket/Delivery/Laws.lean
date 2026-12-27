@@ -14,23 +14,23 @@ noncomputable section
 namespace Vegas
 
 open SourceProgram GameTheory GameTheory.Protocol GameTheory.Protocol.ExecutionProtocol
-  GameTheory.Math.Probability GameTheory.Protocol.InformationModel Interaction EventGraphRuntime
+  GameTheory.Math.Probability GameTheory.Protocol.InformationModel Interaction Ledger
 
 variable {Player : Type} [DecidableEq Player] [Fintype Player] {L : IExpr} [IExpr.ResultTypes L]
   {setup : Setup (Player := Player) (L := L)} {omits : Bool} {O : ProgramOutline setup omits}
   {timeouts : EventTimeouts setup.informationGraph}
   {leaks : MessageNetwork.ObservationRule Player (WitnessedPacket setup.informationGraph)}
   {bounds : MessageBounds setup.informationGraph} {horizon : Nat}
-  {scheduler : (application setup timeouts leaks).Scheduler}
-  {h h' : (onePacketProtocol setup timeouts leaks bounds horizon scheduler).History}
+  {builder : (application setup timeouts leaks).Builder}
+  {h h' : (onePacketProtocol setup timeouts leaks bounds horizon builder).History}
   {control : (application setup timeouts leaks).Control}
   {x y : (setup.offeredProtocol omits).History}
   {point : ProtocolState setup.program} {who : Player} {d : DeliveryRecord setup timeouts leaks}
   {p : Passage (setup.offeredProtocol omits) (DeliveryRecord setup timeouts leaks)}
 
-local notation "E" => onePacketProtocol setup timeouts leaks bounds horizon scheduler
-local notation "N" => onePacketInformation setup timeouts leaks bounds horizon scheduler
-local notation "D" => delivery O timeouts leaks bounds horizon scheduler
+local notation "E" => onePacketProtocol setup timeouts leaks bounds horizon builder
+local notation "N" => onePacketInformation setup timeouts leaks bounds horizon builder
+local notation "D" => delivery O timeouts leaks bounds horizon builder
 
 theorem delivery_start : (D).place (E).initHistory =
     some ((setup.offeredProtocol omits).initHistory, ⟨none, none⟩) := stand_none
@@ -42,11 +42,11 @@ theorem delivery_over (placed : (D).place h = some (x, d))
   · rw [before] at over
     exact over.elim
   · rcases place_cases placed' with ⟨_, _, same⟩ | ⟨control', _, _, stands', same⟩
-    · cases congrArg DeliveryRecord.service same
-    · have record := Option.some.inj (congrArg DeliveryRecord.service same)
+    · cases congrArg DeliveryRecord.run same
+    · have record := Option.some.inj (congrArg DeliveryRecord.run same)
       have over := stands.terminal_iff.mp over
-      exact stands'.terminal_iff.mpr ⟨(congrArg ServiceRecord.remaining record).symm.trans over.1,
-        (congrArg ServiceRecord.actor record).symm.trans over.2⟩
+      exact stands'.terminal_iff.mpr ⟨(congrArg RunRecord.remaining record).symm.trans over.1,
+        (congrArg RunRecord.actor record).symm.trans over.2⟩
 
 omit [Fintype Player] in
 private theorem isPrefix_of_terminal {config : setup.informationGraph.Config}
@@ -57,7 +57,7 @@ private theorem isPrefix_of_terminal {config : setup.informationGraph.Config}
 /-- When the game is over, every event has completed, and the history stands where the
 completed events have replayed to. -/
 theorem delivery_ending
-    (completes : CompletesPlay timeouts leaks (initialDistribution setup) horizon scheduler)
+    (completes : CompletesPlay timeouts leaks (initialDistribution setup) horizon builder)
     (placed : (D).place h = some (x, d)) (over : (E).terminal h.state) :
     ∃ control point, Stands O h control x point x ∧
       d = deliveryRecord setup timeouts leaks (some control) ∧
@@ -78,29 +78,29 @@ theorem delivery_ending
 
 /-- **When the game is over, so is the program**, and nothing is late. -/
 theorem delivery_finished
-    (completes : CompletesPlay timeouts leaks (initialDistribution setup) horizon scheduler)
+    (completes : CompletesPlay timeouts leaks (initialDistribution setup) horizon builder)
     (placed : (D).place h = some (x, d)) (over : (E).terminal h.state) :
     (setup.offeredProtocol omits).terminal x.state ∧ d.late = none := by
   classical
   obtain ⟨control, point, stands, rfl, done⟩ := delivery_ending completes placed over
-  obtain ⟨last, decoded, finished⟩ := serviceSourcePrefix?_terminal setup _
+  obtain ⟨last, decoded, finished⟩ := decodedPrefix?_terminal setup _
     control.execution.application.config done
   obtain rfl : point = last := Option.some.inj (stands.decoded.symm.trans
     ((decodedPoint_eq_of_isPrefix (isPrefix_of_terminal done)).trans decoded))
   refine ⟨stands.state ▸ finished, Option.eq_none_iff_forall_ne_some.mpr fun who late => ?_⟩
-  obtain ⟨event, _, opened, _⟩ := (ServiceRecord.late_eq_some_iff _).mp late
+  obtain ⟨event, _, opened, _⟩ := (RunRecord.late_eq_some_iff _).mp late
   exact ((control.execution.application.publicView_eventReady event).mp opened).1
     (done ▸ Finset.mem_univ event)
 
 /-- **When the game is over, the contract reads out what the program does.** -/
 theorem delivery_readout
-    (completes : CompletesPlay timeouts leaks (initialDistribution setup) horizon scheduler)
+    (completes : CompletesPlay timeouts leaks (initialDistribution setup) horizon builder)
     (placed : (D).place h = some (x, d)) (over : (E).terminal h.state) :
     sourceReadout setup timeouts leaks h.state = setup.protocolReadout x.state := by
   obtain ⟨control, point, stands, _, done⟩ := delivery_ending completes placed over
   rw [stands.current, stands.state, ← stands.decoded, decodedPoint_eq_of_isPrefix
-    (isPrefix_of_terminal done), sourceServicePrefix?_terminal_readout, sourceReadout,
-    serviceSourceReadout_eq_decode]
+    (isPrefix_of_terminal done), orderedPrefix?_terminal_readout, sourceReadout,
+    ledgerReadout_eq_decode]
 
 /-- **An automatic step moves the record by its own law**, if nobody speaks out of turn. -/
 theorem delivery_passes (placed : (D).place h = some (x, d))
@@ -114,14 +114,14 @@ theorem delivery_passes (placed : (D).place h = some (x, d))
       rw [before] at active
       cases active]
     have law : (D).passage ⟨none, none⟩ =
-        PMF.pure (.moves (reaching (ServiceRecord.start horizon))) := rfl
+        PMF.pure (.moves (reaching (RunRecord.start horizon))) := rfl
     rw [law, PMF.pure_bind]
     exact follow_start placed before
   · obtain ⟨remaining, actor, execution⟩ := control
     cases actor with
     | some who =>
         have law : (D).passage (deliveryRecord setup timeouts leaks
-            (some ⟨remaining, some who, execution⟩)) = PMF.pure (stayAt ((serviceRecord setup
+            (some ⟨remaining, some who, execution⟩)) = PMF.pure (stayAt ((runRecord setup
               timeouts leaks ⟨remaining, some who, execution⟩).respond who none) _) := rfl
         rw [law, PMF.pure_bind, stands.record]
         exact stands.idle_law rfl profile (silent who (stands.active_iff.mpr rfl))
@@ -167,10 +167,10 @@ omit [Fintype Player] in
 theorem delivery_waits {i j : Player} (late : d.late = some i) (turn : d.turn = some j) :
     i = j := by
   classical
-  obtain ⟨r, service, late⟩ := Option.bind_eq_some_iff.mp late
-  obtain ⟨event, _, opened, acts, _, _⟩ := (ServiceRecord.late_eq_some_iff r).mp late
+  obtain ⟨r, ledger, late⟩ := Option.bind_eq_some_iff.mp late
+  obtain ⟨event, _, opened, acts, _, _⟩ := (RunRecord.late_eq_some_iff r).mp late
   unfold DeliveryRecord.turn at turn
-  rw [service, Option.bind_some] at turn
+  rw [ledger, Option.bind_some] at turn
   split at turn
   · cases turn
   · obtain ⟨_, own⟩ := Option.filter_eq_some_iff.mp turn
@@ -234,11 +234,11 @@ theorem delivery_dropped {back : (setup.offeredProtocol omits).History →
 theorem delivery_laws (covers : bounds.CoversOutputValues)
     (capacity : ∀ who, bindingEventCount setup.informationGraph who < bounds.candidateCount)
     {delay bound : setup.informationGraph.EventId → Nat}
-    (opportunity : Opportunity timeouts leaks (initialDistribution setup) horizon scheduler delay)
-    (inclusion : ProtectedInclusion timeouts leaks (initialDistribution setup) horizon scheduler
+    (opportunity : Opportunity timeouts leaks (initialDistribution setup) horizon builder delay)
+    (inclusion : ProtectedInclusion timeouts leaks (initialDistribution setup) horizon builder
       bound)
-    (completes : CompletesPlay timeouts leaks (initialDistribution setup) horizon scheduler)
-    (timely : AsyncTimely timeouts delay bound) : (D).Laws where
+    (completes : CompletesPlay timeouts leaks (initialDistribution setup) horizon builder)
+    (meets : MeetsDeadlines timeouts delay bound) : (D).Laws where
   alone := setup.protocol_singleMover (.values setup.program) _
   alone' := fun first second => Option.some.inj (first.symm.trans second)
   start := ⟨_, delivery_start, rfl, rfl, fun x fits => by
@@ -273,8 +273,8 @@ theorem delivery_laws (covers : bounds.CoversOutputValues)
     exact turn.silence
   strays {i} _ _ _ placed _ active choice stray :=
     delivery_strays (Nat.zero_lt_of_lt (capacity i)) placed active choice stray
-  fails := delivery_fails opportunity inclusion timely
-  drops := delivery_drops opportunity inclusion timely
+  fails := delivery_fails opportunity inclusion meets
+  drops := delivery_drops opportunity inclusion meets
   punctual := delivery_punctual
   waits := delivery_waits
   steady := delivery_steady

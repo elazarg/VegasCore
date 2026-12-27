@@ -14,7 +14,7 @@ public import Vegas.Game.Ledger.Payoffs
 public import Vegas.Ledger.Response.ActivationRecall
 public import Vegas.Ledger.Event.Boundary
 public import Vegas.Ledger.Execution.GraphSteps
-public import Vegas.Ledger.Builder.Async
+public import Vegas.Ledger.Builder.Timely
 public import Vegas.Ledger.Outcome.Publication
 public import Vegas.Ledger.Execution.StateInvariant
 public import Vegas.EventGraph.CanonicalStep
@@ -30,7 +30,7 @@ public import Vegas.Ledger.Event.TerminalRuns
 
 /-! # Completed prefixes and completion boundaries
 
-On the sequentialized graph one event is ready at a time. A native command
+On the sequentialized graph one event is ready at a time. A ledger command
 can complete several events through automatic completion. Every complete
 round extends the completed prefix while preserving its starting bound on
 recorded ready-event views. Stopping at an event's completion retains the
@@ -48,7 +48,7 @@ namespace Vegas
 open SourceProgram
 
 open GameTheory GameTheory.Protocol GameTheory.Protocol.ExecutionProtocol
-open GameTheory.Math.Probability Interaction EventGraphRuntime
+open GameTheory.Math.Probability Interaction Ledger
 
 variable {Player : Type} [DecidableEq Player]
   {L : IExpr} [IExpr.ResultTypes L]
@@ -56,8 +56,8 @@ variable {Player : Type} [DecidableEq Player]
 section Ranked
 
 variable (setup : Setup (Player := Player) (L := L)) {deps : setup.dataflowGraph.Dependencies}
-  {duration : (serviceGraph setup deps).EventId → Nat}
-  (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket (serviceGraph setup deps)))
+  {duration : (compiledGraph setup deps).EventId → Nat}
+  (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket (compiledGraph setup deps)))
 
 section
 
@@ -73,13 +73,13 @@ variable (setup : Setup (Player := Player) (L := L))
   (timeouts : EventTimeouts setup.informationGraph)
   (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket setup.informationGraph))
 
-/-- **A reached boundary.** The execution of a legal history at a scheduler
+/-- **A reached boundary.** The execution of a legal history at a builder
 boundary, whose configuration is a prefix at `rank`, with every event from
 `rank` on untouched and every own submission made at its author's turn. -/
-structure ReachedBoundary (horizon : Nat) (scheduler : (application setup timeouts leaks).Scheduler)
+structure ReachedBoundary (horizon : Nat) (builder : (application setup timeouts leaks).Builder)
     (rank : Nat) (execution : (application setup timeouts leaks).Execution) : Prop where
   trace : Nonempty (((application setup timeouts leaks).protocol (initialDistribution setup) horizon
-    scheduler).Trace (some ⟨horizon - execution.environmentRecall.length, none, execution⟩))
+    builder).Trace (some ⟨horizon - execution.environmentRecall.length, none, execution⟩))
   bounded : execution.environmentRecall.length ≤ horizon
   ordered : execution.application.config.cut.IsPrefix rank
   untouched : ∀ event : setup.informationGraph.EventId, rank ≤ event.val →
@@ -94,11 +94,11 @@ variable {setup : Setup (Player := Player) (L := L)}
   {timeouts : EventTimeouts setup.informationGraph}
   {leaks : MessageNetwork.ObservationRule Player (WitnessedPacket setup.informationGraph)}
 
-/-- Every initialized raw native history has a residual of the same source evaluator. -/
+/-- Every initialized raw ledger history has a residual of the same source evaluator. -/
 theorem SourceResidual.of_rawTrace (profile : BehavioralProfile setup.program)
-    (horizon : Nat) (scheduler : (application setup timeouts leaks).Scheduler) :
+    (horizon : Nat) (builder : (application setup timeouts leaks).Builder) :
     ∀ {state} (_trace : ((application setup timeouts leaks).protocol (initialDistribution setup)
-      horizon scheduler).Trace state) (control : (application setup timeouts leaks).Control),
+      horizon builder).Trace state) (control : (application setup timeouts leaks).Control),
       state = some control →
       ∃ rank,
         Nonempty (SourceResidual setup profile rank control.execution.application.config) := by
@@ -115,12 +115,12 @@ theorem SourceResidual.of_rawTrace (profile : BehavioralProfile setup.program)
               (application setup timeouts leaks) state⟩).support at realized
           obtain ⟨state, supported, same⟩ := PMF.support_map .. ▸ realized
           cases Option.some.inj same
-          obtain ⟨initial, _, rfl⟩ := mem_serviceInitialDistribution.mp supported
+          obtain ⟨initial, _, rfl⟩ := mem_ledgerInitialDistribution.mp supported
           exact ⟨0, ⟨SourceResidual.initial setup profile initial⟩⟩
       | some previous =>
           obtain ⟨rank, ⟨residual⟩⟩ := ih previous rfl
           exact residual.path (reactive_protocol_graph_steps timeouts leaks
-            (initialDistribution setup) horizon scheduler previous control joint realized)
+            (initialDistribution setup) horizon builder previous control joint realized)
 
 end
 
@@ -128,34 +128,34 @@ section
 
 open EventGraph
 
-/-- Canonical graph play and the initialized service continuation use the same input law. -/
-theorem service_play_outcomeDistribution (setup : Setup (Player := Player) (L := L))
+/-- Canonical graph play and the initialized ledger continuation use the same input law. -/
+theorem play_outcomeDistribution (setup : Setup (Player := Player) (L := L))
     (deps : setup.dataflowGraph.Dependencies)
-    (profile : (serviceGraph setup deps).BehavioralProfile) {Outcome : Type*}
-    (read : (serviceGraph setup deps).Config → Outcome) :
-    (((serviceGraph setup deps).gameForm (setup.initialDistribution.map setup.eventInputs)
-        (serviceGraph setup deps).canonicalScheduler).play profile).map
+    (profile : (compiledGraph setup deps).BehavioralProfile) {Outcome : Type*}
+    (read : (compiledGraph setup deps).Config → Outcome) :
+    (((compiledGraph setup deps).gameForm (setup.initialDistribution.map setup.eventInputs)
+        (compiledGraph setup deps).canonicalScheduler).play profile).map
         (fun outcome => read outcome.1) =
-      (serviceInitialDistribution setup deps).bind fun state =>
+      (ledgerInitialDistribution setup deps).bind fun state =>
         outcomeDistribution profile read state.config := by
   change ((setup.initialDistribution.map (fun initial => setup.eventInputs initial)).bind
-      (fun inputs => (serviceGraph setup deps).terminalOutcomes
-        (serviceGraph setup deps).canonicalScheduler profile inputs)).map _ = _
-  rw [PMF.map_bind, PMF.bind_map, serviceInitialDistribution, PMF.bind_map, PMF.bind_map]
+      (fun inputs => (compiledGraph setup deps).terminalOutcomes
+        (compiledGraph setup deps).canonicalScheduler profile inputs)).map _ = _
+  rw [PMF.map_bind, PMF.bind_map, ledgerInitialDistribution, PMF.bind_map, PMF.bind_map]
   apply bind_congr_on_support _
   intro initial _
   simp only [Function.comp_apply]
-  change ((serviceGraph setup deps).terminalOutcomes _ profile
+  change ((compiledGraph setup deps).terminalOutcomes _ profile
     (setup.eventInputs initial)).map (read ∘ Subtype.val) = _
   rw [← PMF.map_comp, terminalOutcomes_map_val]
   have initialRemaining : (EventGraph.Config.initial (setup.eventInputs initial) :
-      (serviceGraph setup deps).Config).remaining =
-        (serviceGraph setup deps).order.eventCount := by
+      (compiledGraph setup deps).Config).remaining =
+        (compiledGraph setup deps).order.eventCount := by
     simp [EventGraph.Config.remaining, EventGraph.Config.initial, EventOrder.Cut.empty]
   unfold outcomeDistribution EventGraph.runPolicies EventGraph.run
-  change _ = ((serviceGraph setup deps).runPlan _
+  change _ = ((compiledGraph setup deps).runPlan _
     (EventGraph.Config.initial (setup.eventInputs initial) :
-      (serviceGraph setup deps).Config).remaining _).map read
+      (compiledGraph setup deps).Config).remaining _).map read
   rw [initialRemaining]
   rfl
 

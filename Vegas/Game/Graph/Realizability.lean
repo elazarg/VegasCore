@@ -19,7 +19,7 @@ noncomputable section
 
 namespace Vegas
 
-open SourceProgram EventGraphRuntime GameTheory.Math.Probability
+open SourceProgram Ledger GameTheory.Math.Probability
 
 variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
   {setup : Setup (Player := Player) (L := L)} {profile : BehavioralProfile setup.program}
@@ -43,17 +43,17 @@ private theorem SourceResidual.actionDistribution_effective {rank : Nat}
   | sample name fresh distribution next =>
       obtain rfl := point.eq_event (by simp [eventCount]) atRank
       unfold EffectiveAction
-      rw [EventGraphRuntime.nodeView_eq_sample point.sample_layout point.sample_code]
+      rw [Ledger.nodeView_eq_sample point.sample_layout point.sample_code]
       trivial
   | commit name owner fresh guard next =>
       obtain rfl := point.eq_event (by simp [eventCount]) atRank
       unfold EffectiveAction
-      rw [EventGraphRuntime.nodeView_eq_bind point.commit_layout point.commit_code]
+      rw [Ledger.nodeView_eq_bind point.commit_layout point.commit_code]
       trivial
   | reveal published owner name fresh selected unresolved next =>
       obtain rfl := point.eq_event (by simp [eventCount]) atRank
       unfold EffectiveAction
-      rw [EventGraphRuntime.nodeView_eq_resolve point.reveal_layout point.reveal_code]
+      rw [Ledger.nodeView_eq_resolve point.reveal_layout point.reveal_code]
       by_cases inactive : owner ∈ source.disqualified
       · rw [reads.reveal_distribution_of_disqualified inactive, PMF.mem_support_pure_iff] at member
         subst member

@@ -12,17 +12,17 @@ public import Vegas.Ledger.Audit.ThinnedCollection
 
 noncomputable section
 namespace Vegas.Examples.LateOpeningLedger
-open SourceProgram EventGraphRuntime Interaction GameTheory GameTheory.Math.Probability
-  GameTheory.Enforcement GameTheory.Protocol LateOpeningRuntimeSource
+open SourceProgram Ledger Interaction GameTheory GameTheory.Math.Probability
+  GameTheory.Enforcement GameTheory.Protocol LateOpeningSource
 
-local notation "model" q => menu.information initial horizon (scheduler q)
+local notation "model" q => menu.information initial horizon (builder q)
 private def full : Chance := ⟨1, zero_le_one, le_rfl⟩
 
-private theorem perfect_sample (items : List (CountEvidence nativeGraph)) :
-    (EvidenceReportService.thinned full full).sample items = PMF.pure items := by
-  unfold EvidenceReportService.sample
-  rw [show (EvidenceReportService.thinned full full).observations items = PMF.pure items from
-    mix_one .., PMF.pure_bind, EvidenceReportService.thinned_delivered_distribution]
+private theorem perfect_sample (items : List (CountEvidence ledgerGraph)) :
+    (EvidenceCollector.thinned full full).sample items = PMF.pure items := by
+  unfold EvidenceCollector.sample
+  rw [show (EvidenceCollector.thinned full full).observations items = PMF.pure items from
+    mix_one .., PMF.pure_bind, EvidenceCollector.thinned_delivered_distribution]
   exact mix_one ..
 
 private theorem interim_forbidden (view : app.PlayerView)
@@ -34,9 +34,9 @@ private theorem interim_forbidden (view : app.PlayerView)
   obtain ⟨valid, lawful, _⟩ :=
     (countPermits_eq_true_iff ..).mp (Bool.eq_true_of_not_eq_false permitted)
   obtain ⟨event, named, issued⟩ := (WitnessedPacket.tokenValid_iff msg.payload).mp valid
-  have owned : nativeGraph.actor? event = some bob := lawful.actor named
-  have earlier : ∀ e : nativeGraph.EventId, nativeGraph.actor? e = some bob →
-      ∃ pre, pre ∈ nativeGraph.order.predecessors e := by decide
+  have owned : ledgerGraph.actor? event = some bob := lawful.actor named
+  have earlier : ∀ e : ledgerGraph.EventId, ledgerGraph.actor? e = some bob →
+      ∃ pre, pre ∈ ledgerGraph.order.predecessors e := by decide
   obtain ⟨pre, required⟩ := earlier event owned
   change view.application.publicView.tokenFor msg.payload.call = some ⟨event⟩ at issued
   rw [PublicView.tokenFor, named, Option.bind_some] at issued
@@ -89,31 +89,31 @@ theorem sender_submission_permitted (q : Chance) (reward forfeit : ℝ) (deposit
     (positive : 0 ≤ reward) (penalty : 0 ≤ forfeit) (strict : reward + 2 * forfeit < deposit alice)
     (a : (model q).BehavioralAssessment)
     (equilibrium : a.IsSequentialEquilibrium (menu.decisionInformationAntichain initial horizon
-      (scheduler q)) (menu.bounded initial horizon (scheduler q)).wellFoundedHistories
+      (builder q)) (menu.bounded initial horizon (builder q)).wellFoundedHistories
       (fun who final => payoff reward forfeit deposit final.state who))
     (site : (model q).InformationSite alice) (past : List app.PlayerEntry) (view : app.PlayerView)
     (info : site.1 = some (past, view))
     (clean : ∀ m ∈ app.outputs past, countPermits (app.outputs past) m = true)
     (material : app.Submission)
     (chosen : ⟨some material⟩ ∈
-      (menu.decodeProfile initial horizon (scheduler q) a.strategy alice past view).support) :
+      (menu.decodeProfile initial horizon (builder q) a.strategy alice past view).support) :
     countPermits (app.outputs past) (localEnvelope deadlines leaks alice past view material) =
       true := by
-  let service := EvidenceReportService.thinned (Evidence := CountEvidence nativeGraph) full full
-  have sample : service.sample = fun items => PMF.pure items := funext perfect_sample
+  let collector := EvidenceCollector.thinned (Evidence := CountEvidence ledgerGraph) full full
+  have sample : collector.sample = fun items => PMF.pure items := funext perfect_sample
   have rational : a.IsSequentiallyRational
-      (menu.bounded initial horizon (scheduler q)).wellFoundedHistories
+      (menu.bounded initial horizon (builder q)).wellFoundedHistories
       (fun who final => TerminalAudit.utility (base reward forfeit) app.stateTraffic
-        ((countAudit deadlines) leaks service.sample) deposit final.state who) := by
+        ((countAudit deadlines) leaks collector.sample) deposit final.state who) := by
     rw [sample]
     exact equilibrium.1
-  have quiet : menu.Admissible initial horizon (scheduler q) alice
+  have quiet : menu.Admissible initial horizon (builder q) alice
       (fun _ _ => PMF.pure ⟨none⟩) := by
     intro c _ _ x member
     obtain rfl := (PMF.mem_support_pure_iff ..).mp member
     rw [menu, MessageBounds.rawMenu, ReactiveApplication.ResponseMenu.fromSubmissions_mem]
     trivial
-  apply countPermits_of_supported_submission menu initial horizon (scheduler q) service
+  apply countPermits_of_supported_submission menu initial horizon (builder q) collector
     (fun _ => full.val) (fun _ => full.val) (fun _ => zero_le_one)
     (thinnedCountEvidence_coverage full full) (base reward forfeit) deposit alice
     (-(2 * forfeit)) reward _ (by linarith)
@@ -145,22 +145,22 @@ theorem equilibrium_interim_silence (q : Chance) (reward forfeit : ℝ) (deposit
     (penalty : 0 ≤ forfeit) (strict : 1 + forfeit < deposit bob)
     (a : (model q).BehavioralAssessment)
     (equilibrium : a.IsSequentialEquilibrium (menu.decisionInformationAntichain initial horizon
-      (scheduler q)) (menu.bounded initial horizon (scheduler q)).wellFoundedHistories
+      (builder q)) (menu.bounded initial horizon (builder q)).wellFoundedHistories
       (fun who final => payoff reward forfeit deposit final.state who))
     (site : (model q).InformationSite bob) (view : app.PlayerView)
     (info : site.1 = some ([], view))
     (empty : view.application.publicView.observation.completionOrder = []) :
-    menu.decodeProfile initial horizon (scheduler q) a.strategy bob [] view = PMF.pure ⟨none⟩ := by
+    menu.decodeProfile initial horizon (builder q) a.strategy bob [] view = PMF.pure ⟨none⟩ := by
   classical
-  let service := EvidenceReportService.thinned (Evidence := CountEvidence nativeGraph) full full
-  have exactSample : service.sample = fun items => PMF.pure items := funext perfect_sample
+  let collector := EvidenceCollector.thinned (Evidence := CountEvidence ledgerGraph) full full
+  have exactSample : collector.sample = fun items => PMF.pure items := funext perfect_sample
   have rational : a.IsSequentiallyRational
-      (menu.bounded initial horizon (scheduler q)).wellFoundedHistories
+      (menu.bounded initial horizon (builder q)).wellFoundedHistories
       (fun who final => TerminalAudit.utility (base reward forfeit) app.stateTraffic
-        ((countAudit deadlines) leaks service.sample) deposit final.state who) := by
+        ((countAudit deadlines) leaks collector.sample) deposit final.state who) := by
     rw [exactSample]
     exact equilibrium.1
-  have quiet : menu.Admissible initial horizon (scheduler q) bob (fun _ _ => PMF.pure ⟨none⟩) := by
+  have quiet : menu.Admissible initial horizon (builder q) bob (fun _ _ => PMF.pure ⟨none⟩) := by
     intro c _ _ action chosen
     obtain rfl := (PMF.mem_support_pure_iff ..).1 chosen
     rw [menu, MessageBounds.rawMenu, ReactiveApplication.ResponseMenu.fromSubmissions_mem]
@@ -168,8 +168,8 @@ theorem equilibrium_interim_silence (q : Chance) (reward forfeit : ℝ) (deposit
   apply pmf_eq_pure_of_support_subset_singleton
   rintro ⟨_ | material⟩ chosen
   · rfl
-  · have permits := countPermits_of_supported_submission menu initial horizon (scheduler q)
-      service (fun _ => full.val) (fun _ => full.val) (fun _ => zero_le_one)
+  · have permits := countPermits_of_supported_submission menu initial horizon (builder q)
+      collector (fun _ => full.val) (fun _ => full.val) (fun _ => zero_le_one)
       (thinnedCountEvidence_coverage full full) (base reward forfeit) deposit bob
       (-forfeit) 1 (bob_base reward forfeit penalty) (by linarith)
       (by change 1 - -forfeit < 1 * 1 * deposit bob; linarith) a rational site [] view info

@@ -18,7 +18,7 @@ and a chance event steps without any player.
 
 noncomputable section
 
-namespace Vegas.EventGraphRuntime
+namespace Vegas.Ledger
 
 open EventGraph GameTheory.Math.Probability
 
@@ -89,4 +89,4 @@ theorem step_bind_outcomeDistribution_ownerless {Outcome : Type*}
       (EventCode.actionOfActorNone (graph.nodes event) ownerless) action, PMF.map_bind]
   exact step_bind_runPlan_fuel _ (PMF.map read) config ready action fuelEq
 
-end Vegas.EventGraphRuntime
+end Vegas.Ledger

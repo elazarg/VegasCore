@@ -7,7 +7,7 @@ public import GameTheoryExtensions.Math.Probability.Uniform
 
 @[expose] public section
 
-/-! # Authentic evidence service with imperfect capture and delivery
+/-! # Authentic evidence collector with imperfect capture and delivery
 
 Each stage retains its whole input list or loses it. Capture and delivery are
 separate kernels; within a stage the fates of distinct items are correlated.
@@ -16,7 +16,7 @@ These kernels specify an evidence backend, not a ledger-only implementation.
 
 noncomputable section
 
-namespace Interaction.EvidenceReportService
+namespace Interaction.EvidenceCollector
 
 open GameTheory.Math.Probability
 
@@ -47,7 +47,7 @@ private theorem erase_mass {α : Type*} (rate : Set.Icc (0 : ℝ) 1)
 
 /-- Retain evidence with the stated capture rate and retain timely reports with
 the stated conditional delivery rate. Reports take one time unit to arrive. -/
-def thinned (capture delivery : Set.Icc (0 : ℝ) 1) : EvidenceReportService Evidence where
+def thinned (capture delivery : Set.Icc (0 : ℝ) 1) : EvidenceCollector Evidence where
   window := ⟨0, 1, 1, by omega⟩
   observations := erase capture
   reports := fun seen => erase delivery (seen.map fun evidence => ⟨evidence, 0, 1⟩)
@@ -117,10 +117,10 @@ theorem thinned_event_mass (capture delivery : Set.Icc (0 : ℝ) 1)
     (((thinned capture delivery).sample actual).toOuterMeasure event).toReal =
       capture.val * delivery.val := by
   classical
-  let service := thinned (Evidence := Evidence) capture delivery
-  let delivered := fun seen => (service.reports seen).map
-    (EvidenceReport.deliveredEvidence service.window.settlementTime)
-  change ((service.sample actual).toOuterMeasure event).toReal = _
+  let collector := thinned (Evidence := Evidence) capture delivery
+  let delivered := fun seen => (collector.reports seen).map
+    (EvidenceReport.deliveredEvidence collector.window.settlementTime)
+  change ((collector.sample actual).toOuterMeasure event).toReal = _
   rw [sample, toReal_toOuterMeasure_bind]
   change expect (erase capture actual) (fun seen =>
     ((delivered seen).toOuterMeasure event).toReal) = _
@@ -129,11 +129,11 @@ theorem thinned_event_mass (capture delivery : Set.Icc (0 : ℝ) 1)
     (payoffIntegrable_toReal_toOuterMeasure _ delivered event)]
   simp only [expect_pure]
   have hit : ((delivered actual).toOuterMeasure event).toReal = delivery.val := by
-    change (((service.reports actual).map _).toOuterMeasure event).toReal = _
+    change (((collector.reports actual).map _).toOuterMeasure event).toReal = _
     rw [thinned_delivered_distribution]
     exact erase_mass delivery actual event present empty
   have miss : ((delivered []).toOuterMeasure event).toReal = 0 := by
-    change (((service.reports []).map _).toOuterMeasure event).toReal = _
+    change (((collector.reports []).map _).toOuterMeasure event).toReal = _
     rw [thinned_delivered_distribution, erase, mix_self, PMF.toOuterMeasure_pure_apply]
     simp [empty]
   rw [hit, miss]
@@ -146,4 +146,4 @@ theorem thinned_collection_mass (capture delivery : Set.Icc (0 : ℝ) 1)
       {collected | evidence ∈ collected}).toReal = capture.val * delivery.val :=
   thinned_event_mass capture delivery actual _ member (by simp)
 
-end Interaction.EvidenceReportService
+end Interaction.EvidenceCollector

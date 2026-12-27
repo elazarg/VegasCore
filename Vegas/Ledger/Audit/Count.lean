@@ -18,12 +18,12 @@ judges the packet against the sender's lower-serial packets in that list. A
 missed binding is not charged: it is a disqualification, handled by the payoffs.
 
 The audit reads only the signed envelopes, in emission order
-(`Vegas.EventGraphRuntime.countEvidence`). A forbidden packet in the actual
+(`Vegas.Ledger.countEvidence`). A forbidden packet in the actual
 traffic bounds its sender's collected charge below by the product of
 observation and conditional delivery coverage
-(`Vegas.EventGraphRuntime.countAudit_collection`), and traffic whose packets
+(`Vegas.Ledger.countAudit_collection`), and traffic whose packets
 the count verdict all permits is charged to nobody
-(`Vegas.EventGraphRuntime.countAudit_charge_zero`).
+(`Vegas.Ledger.countAudit_charge_zero`).
 
 Every principal's inputs carry the serials `0, 1, …` in emission order, at
 every legal prefix and under arbitrary responses. Hence a forbidden packet
@@ -33,7 +33,7 @@ bounds the expected collection below under every later policy.
 
 noncomputable section
 
-namespace Vegas.EventGraphRuntime
+namespace Vegas.Ledger
 
 open Interaction GameTheory.Protocol GameTheory.Math.Probability GameTheory.Enforcement
 
@@ -70,28 +70,28 @@ def countViolation (who : Player) : Set (List (CountEvidence graph)) :=
 /-- On traffic with a violation by a player, observation covers some violation
 by that player. Conditional on each such observation, a witness for that
 player is delivered by the deadline. -/
-def CountEvidenceCoverage (service : EvidenceReportService (CountEvidence graph))
+def CountEvidenceCoverage (collector : EvidenceCollector (CountEvidence graph))
     (observationRate deliveryRate : Player → ℝ) : Prop :=
   ∀ actual who, actual ∈ countViolation who →
-    observationRate who ≤ ((service.observations actual).toOuterMeasure
+    observationRate who ≤ ((collector.observations actual).toOuterMeasure
       (countViolation who)).toReal ∧
-    ∀ seen ∈ (service.observations actual).support, seen ∈ countViolation who →
-      deliveryRate who ≤ ((service.reports seen).toOuterMeasure {reports |
+    ∀ seen ∈ (collector.observations actual).support, seen ∈ countViolation who →
+      deliveryRate who ≤ ((collector.reports seen).toOuterMeasure {reports |
         EvidenceReport.deliveredEvidence
-          (service.window.reportCutoff + service.window.inclusionBound) reports
+          (collector.window.reportCutoff + collector.window.inclusionBound) reports
             ∈ countViolation who}).toReal
 
 /-- Per-item observation and delivery suffice for coverage by player. -/
-theorem countEvidenceCoverage_of_item_bounds (service : EvidenceReportService (CountEvidence graph))
+theorem countEvidenceCoverage_of_item_bounds (collector : EvidenceCollector (CountEvidence graph))
     (observationRate deliveryRate : Player → ℝ)
     (bounds : ∀ actual item, item ∈ actual → countPermits item.1 item.2 = false →
       observationRate item.2.sender ≤
-        ((service.observations actual).toOuterMeasure {seen | item ∈ seen}).toReal ∧
-      ∀ seen ∈ (service.observations actual).support, item ∈ seen →
-        deliveryRate item.2.sender ≤ ((service.reports seen).toOuterMeasure {reports |
+        ((collector.observations actual).toOuterMeasure {seen | item ∈ seen}).toReal ∧
+      ∀ seen ∈ (collector.observations actual).support, item ∈ seen →
+        deliveryRate item.2.sender ≤ ((collector.reports seen).toOuterMeasure {reports |
           item ∈ EvidenceReport.deliveredEvidence
-            (service.window.reportCutoff + service.window.inclusionBound) reports}).toReal) :
-    CountEvidenceCoverage service observationRate deliveryRate := by
+            (collector.window.reportCutoff + collector.window.inclusionBound) reports}).toReal) :
+    CountEvidenceCoverage collector observationRate deliveryRate := by
   have widen {α : Type} (law : PMF α) (read : α → List (CountEvidence graph))
       (item : CountEvidence graph) (bad : countPermits item.1 item.2 = false) :
       (law.toOuterMeasure {x | item ∈ read x}).toReal ≤
@@ -103,23 +103,23 @@ theorem countEvidenceCoverage_of_item_bounds (service : EvidenceReportService (C
   · exact ((bounds actual item member bad).1).trans (widen _ id item bad)
   · rintro seen supported ⟨other, present, owner, forbidden⟩
     have delivered := (bounds actual other
-      (service.observations_authentic actual seen supported present) forbidden).2 seen
+      (collector.observations_authentic actual seen supported present) forbidden).2 seen
       supported present
     simpa only [owner] using delivered.trans (widen _ _ other forbidden)
 
 /-- A forbidden packet in the actual traffic gives the product of observation
 and conditional delivery coverage as a lower bound on its sender's collected
 charge. -/
-theorem countAudit_collection (service : EvidenceReportService (CountEvidence graph))
+theorem countAudit_collection (collector : EvidenceCollector (CountEvidence graph))
     (observationRate deliveryRate : Player → ℝ)
     (delivery_nonnegative : ∀ who, 0 ≤ deliveryRate who)
-    (coverage : CountEvidenceCoverage service observationRate deliveryRate)
+    (coverage : CountEvidenceCoverage collector observationRate deliveryRate)
     (traffic : List (reactiveApplication timeouts leaks).TrafficRecord)
     (record : (reactiveApplication timeouts leaks).TrafficRecord) (present : record ∈ traffic)
     (forbidden : countPermits (traffic.map ReactiveApplication.TrafficRecord.envelope)
       record.envelope = false) :
     observationRate record.envelope.sender * deliveryRate record.envelope.sender ≤
-      (((countAudit timeouts leaks service.sample traffic).map
+      (((countAudit timeouts leaks collector.sample traffic).map
         (fun verdict => verdict record.envelope.sender)) true).toReal := by
   unfold countAudit
   rw [ReactiveApplication.sampledTrafficAudit_collection]
@@ -127,33 +127,33 @@ theorem countAudit_collection (service : EvidenceReportService (CountEvidence gr
       traffic.map (countEvidence timeouts leaks traffic) := List.mem_map_of_mem present
   obtain ⟨observed, delivered⟩ := coverage _ record.envelope.sender
     ⟨_, member, rfl, forbidden⟩
-  apply service.sample_coverage _ (countViolation record.envelope.sender) _ _ _
+  apply collector.sample_coverage _ (countViolation record.envelope.sender) _ _ _
     (delivery_nonnegative _) observed delivered
   rintro first last incl ⟨item, present, owner, bad⟩
   exact ⟨item, incl present, owner, bad⟩
 
 /-- The count audit never charges a player whose own packets are permitted. -/
 theorem countAudit_charge_zero_of_own_permitted
-    (service : EvidenceReportService (CountEvidence graph))
+    (collector : EvidenceCollector (CountEvidence graph))
     (traffic : List (reactiveApplication timeouts leaks).TrafficRecord) (who : Player)
     (clean : ∀ record ∈ traffic, record.envelope.sender = who →
       countPermits (traffic.map ReactiveApplication.TrafficRecord.envelope) record.envelope =
         true) :
-    (((countAudit timeouts leaks service.sample traffic).map
+    (((countAudit timeouts leaks collector.sample traffic).map
       (fun verdict => verdict who)) true).toReal = 0 :=
   (reactiveApplication timeouts leaks).sampledTrafficAudit_sound _ _ _ _ traffic who
-    (fun observed supported => service.sample_authentic _ observed supported) clean
+    (fun observed supported => collector.sample_authentic _ observed supported) clean
 
 /-- Traffic whose packets the count verdict all permits is charged to nobody. -/
-theorem countAudit_charge_zero (service : EvidenceReportService (CountEvidence graph))
+theorem countAudit_charge_zero (collector : EvidenceCollector (CountEvidence graph))
     (traffic : List (reactiveApplication timeouts leaks).TrafficRecord)
     (clean : ∀ record ∈ traffic,
       countPermits (traffic.map ReactiveApplication.TrafficRecord.envelope) record.envelope =
         true)
     (who : Player) :
-    (((countAudit timeouts leaks service.sample traffic).map
+    (((countAudit timeouts leaks collector.sample traffic).map
       (fun verdict => verdict who)) true).toReal = 0 :=
-  countAudit_charge_zero_of_own_permitted timeouts leaks service traffic who
+  countAudit_charge_zero_of_own_permitted timeouts leaks collector traffic who
     (fun record present _ => clean record present)
 
-end Vegas.EventGraphRuntime
+end Vegas.Ledger

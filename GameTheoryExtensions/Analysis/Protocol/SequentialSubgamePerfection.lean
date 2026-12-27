@@ -195,8 +195,8 @@ private theorem subgame_decomposition (certificate : E.WellFoundedHistories)
       by_cases below : E.HistoryReaches root later
       · refine (ite_eq_left (c := E.HistoryReaches root later) below).trans ?_
         refine M.behavioralJoint_congr later.trace live fun player => ?_
-        by_cases focal : player = who
-        · subst focal
+        by_cases deviator : player = who
+        · subst deviator
           have passive : ¬ E.active later.state player := fun acting => by
             obtain ⟨h, first, reach⟩ := exists_firstDecision later below live acting
             exact away h first reach
@@ -205,7 +205,7 @@ private theorem subgame_decomposition (certificate : E.WellFoundedHistories)
             eq_pure_of_subsingleton law law.support_nonempty.some
           rw [only (changed player _), only (profile player _)]
           exact congrArg PMF.pure (Subsingleton.elim _ _)
-        · simp only [changed, Profile.update_of_ne _ _ focal]
+        · simp only [changed, Profile.update_of_ne _ _ deviator]
       · exact ite_eq_right (c := E.HistoryReaches root later) below) root start final
   rw [inside] at law
   exact law

@@ -11,49 +11,49 @@ public import Vegas.Ledger.Concurrent.BindingPrefixSampling
 
 @[expose] public section
 
-/-! # Source binding views at native callbacks
+/-! # Source binding views at ledger activations
 
-A native ready binding and its canonical source-prefix replay have the same
+A ledger ready binding and its canonical source-prefix replay have the same
 prescribed action kernel when their earlier own records agree. The existing
 source residual and prefix decoder recover the genuine source observation.
-Neither callback configuration must have a literal source-prefix cut.
+Neither activation configuration must have a literal source-prefix cut.
 -/
 
 noncomputable section
 
 namespace Vegas
 
-open SourceProgram Interaction EventGraphRuntime EventGraph GameTheory.Math.Probability
+open SourceProgram Interaction Ledger EventGraph GameTheory.Math.Probability
 
 variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
   {setup : Setup (Player := Player) (L := L)}
   {deps : setup.dataflowGraph.Dependencies}
-  {duration : (serviceGraph setup deps).EventId → Nat}
-  {leaks : MessageNetwork.ObservationRule Player (WitnessedPacket (serviceGraph setup deps))}
+  {duration : (compiledGraph setup deps).EventId → Nat}
+  {leaks : MessageNetwork.ObservationRule Player (WitnessedPacket (compiledGraph setup deps))}
 
-/-- Visible source cells remain readable after the callback, even after later visible events. -/
+/-- Visible source cells remain readable after the activation, even after later visible events. -/
 private theorem checkpoint_observation_at_path_end
     {Γ : SourceCtx Player L} (source : Config Player L Γ)
     (refs : ContextRefs (graphLayout setup.program) Γ)
     (ghost : setup.informationGraph.Config) (rank : Nat)
     (checkpoint : SourceCheckpoint setup source refs rank ghost)
-    (who : Player) (event : (serviceGraph setup deps).EventId)
-    (before after : (serviceGraph setup deps).Config)
-    (same : (serviceGraph setup deps).prefixObservation who event
-      ((serviceGraph setup deps).playerObserve who before) =
+    (who : Player) (event : (compiledGraph setup deps).EventId)
+    (before after : (compiledGraph setup deps).Config)
+    (same : (compiledGraph setup deps).prefixObservation who event
+      ((compiledGraph setup deps).playerObserve who before) =
       setup.informationGraph.playerObserve who ghost)
     (path : Relation.ReflTransGen Config.Step before after) :
-    decodeObservation? who refs ((serviceGraph setup deps).playerStore who after.store) =
+    decodeObservation? who refs ((compiledGraph setup deps).playerStore who after.store) =
       some (sourceObserve who source.state) := by
-  rw [decodeObservation?_playerStore (graph := serviceGraph setup deps) who refs after.store]
+  rw [decodeObservation?_playerStore (graph := compiledGraph setup deps) who refs after.store]
   apply decodeObservation?_eq_some_of_visible
   intro name cell ref visible
   have fieldVisible : (cellField cell).VisibleTo who := by cases cell <;> exact visible
   have stores := congrArg EventPlayerObservation.store same
-  change (serviceGraph setup deps).playerStore who before.store =
+  change (compiledGraph setup deps).playerStore who before.store =
     setup.informationGraph.playerStore who ghost.store at stores
   have beforeRead : (refs.get ref).get? before.store = some (cellValue (source.state.get ref)) := by
-    rw [← (refs.get ref).get?_playerStore (graph := serviceGraph setup deps)
+    rw [← (refs.get ref).get?_playerStore (graph := compiledGraph setup deps)
       who before.store fieldVisible, stores,
       (refs.get ref).get?_playerStore (graph := setup.informationGraph)
         who ghost.store fieldVisible]
@@ -98,13 +98,13 @@ private theorem commit_view_eq_of_view_eq
 Historical pre-target witnesses suffice even after later own events or chance samples:
 visible source cells persist, and own choices and empty slots are cropped at source rank. -/
 theorem source_commit_view_eq_of_playerObserve
-    (relaxed : (serviceGraph setup deps).RevealRelaxedOrdered)
+    (relaxed : (compiledGraph setup deps).RevealRelaxedOrdered)
     {Γ : SourceCtx Player L} {who : Player} {name : VarId} {payload : L.Ty}
     (guard : SourceGuard L Γ who name payload)
     (refs : ContextRefs (graphLayout setup.program) Γ)
-    (event : (serviceGraph setup deps).EventId)
-    (owned : (serviceGraph setup deps).actor? event = some who)
-    (notPublication : ¬ ((serviceGraph setup deps).outputLayout event).IsPublication)
+    (event : (compiledGraph setup deps).EventId)
+    (owned : (compiledGraph setup deps).actor? event = some who)
+    (notPublication : ¬ ((compiledGraph setup deps).outputLayout event).IsPublication)
     (leftSource rightSource : Config Player L Γ)
     (leftActive : who ∉ leftSource.disqualified) (rightActive : who ∉ rightSource.disqualified)
     (leftGhost rightGhost : setup.informationGraph.Config)
@@ -114,22 +114,22 @@ theorem source_commit_view_eq_of_playerObserve
     (leftReach : leftGhost.Reachable leftInputs) (rightReach : rightGhost.Reachable rightInputs)
     (leftClean : leftGhost.NoBindingDisqualifications)
       (rightClean : rightGhost.NoBindingDisqualifications)
-    (leftBefore rightBefore : (serviceGraph setup deps).Config)
+    (leftBefore rightBefore : (compiledGraph setup deps).Config)
     (leftReady : leftBefore.cut.Ready event) (rightReady : rightBefore.cut.Ready event)
-    (leftFinal rightFinal : (serviceGraph setup deps).Config)
+    (leftFinal rightFinal : (compiledGraph setup deps).Config)
     (leftPath : Relation.ReflTransGen Config.Step leftBefore leftFinal)
     (rightPath : Relation.ReflTransGen Config.Step rightBefore rightFinal)
-    (leftMatch : (serviceGraph setup deps).prefixObservation who event
-      ((serviceGraph setup deps).playerObserve who leftBefore) =
+    (leftMatch : (compiledGraph setup deps).prefixObservation who event
+      ((compiledGraph setup deps).playerObserve who leftBefore) =
       setup.informationGraph.prefixObservation who event
         (setup.informationGraph.playerObserve who leftGhost))
-    (rightMatch : (serviceGraph setup deps).prefixObservation who event
-      ((serviceGraph setup deps).playerObserve who rightBefore) =
+    (rightMatch : (compiledGraph setup deps).prefixObservation who event
+      ((compiledGraph setup deps).playerObserve who rightBefore) =
       setup.informationGraph.prefixObservation who event
         (setup.informationGraph.playerObserve who rightGhost))
-    (sameObservation : (serviceGraph setup deps).playerObserve who leftFinal =
-      (serviceGraph setup deps).playerObserve who rightFinal) :
-    let readChoice := fun final : (serviceGraph setup deps).Config =>
+    (sameObservation : (compiledGraph setup deps).playerObserve who leftFinal =
+      (compiledGraph setup deps).playerObserve who rightFinal) :
+    let readChoice := fun final : (compiledGraph setup deps).Config =>
       OwnAction.binding who name payload (decodeActionAt setup.program event final.history)
     (commitSuccessor name guard leftSource (readChoice leftFinal)).view who =
       (commitSuccessor name guard rightSource (readChoice rightFinal)).view who := by
@@ -157,7 +157,7 @@ theorem source_commit_view_eq_of_playerObserve
     Option.some.inj (leftDecoded.symm.trans
       ((congrArg (decodeObservation? who refs) stores).trans rightDecoded))
   have finalOwn := congrArg
-    (fun observation => ((serviceGraph setup deps).prefixObservation who event
+    (fun observation => ((compiledGraph setup deps).prefixObservation who event
       observation).ownActions)
     sameObservation
   have leftOwn := RevealRelaxedOrdered.prefixOwnActions_eq_of_ready_path relaxed who event
@@ -169,29 +169,29 @@ theorem source_commit_view_eq_of_playerObserve
   have histories : leftSource.history who = rightSource.history who := by
     calc
       _ = decodeCompletions setup.program
-          ((serviceGraph setup deps).prefixObservation who event
-            ((serviceGraph setup deps).playerObserve who leftBefore)).ownActions := by
+          ((compiledGraph setup deps).prefixObservation who event
+            ((compiledGraph setup deps).playerObserve who leftBefore)).ownActions := by
         rw [congrArg EventPlayerObservation.ownActions leftMatched]
         exact (congrFun leftCheckpoint.history who).symm
       _ = decodeCompletions setup.program
-          ((serviceGraph setup deps).prefixObservation who event
-            ((serviceGraph setup deps).playerObserve who leftFinal)).ownActions
+          ((compiledGraph setup deps).prefixObservation who event
+            ((compiledGraph setup deps).playerObserve who leftFinal)).ownActions
               :=
         congrArg (decodeCompletions setup.program) leftOwn
       _ = decodeCompletions setup.program
-          ((serviceGraph setup deps).prefixObservation who event
-            ((serviceGraph setup deps).playerObserve who rightFinal)).ownActions
+          ((compiledGraph setup deps).prefixObservation who event
+            ((compiledGraph setup deps).playerObserve who rightFinal)).ownActions
               :=
         congrArg (decodeCompletions setup.program) finalOwn
       _ = decodeCompletions setup.program
-          ((serviceGraph setup deps).prefixObservation who event
-            ((serviceGraph setup deps).playerObserve who rightBefore)).ownActions :=
+          ((compiledGraph setup deps).prefixObservation who event
+            ((compiledGraph setup deps).playerObserve who rightBefore)).ownActions :=
         congrArg (decodeCompletions setup.program) rightOwn.symm
       _ = _ := by
         rw [congrArg EventPlayerObservation.ownActions rightMatched]
         exact congrFun rightCheckpoint.history who
   have finalDisqualifications := congrArg
-    (fun observation => ((serviceGraph setup deps).prefixObservation who event
+    (fun observation => ((compiledGraph setup deps).prefixObservation who event
       observation).disqualifications)
     sameObservation
   have leftDisqualifications := RevealRelaxedOrdered.prefixDisqualifications_eq_of_ready_path
@@ -204,18 +204,18 @@ theorem source_commit_view_eq_of_playerObserve
     rightFinal rightReady owned notPublication rightPath
   have disqualifications : leftSource.disqualifications = rightSource.disqualifications := by
     calc
-      _ = ((serviceGraph setup deps).prefixObservation who event
-          ((serviceGraph setup deps).playerObserve who leftBefore)).disqualifications :=
+      _ = ((compiledGraph setup deps).prefixObservation who event
+          ((compiledGraph setup deps).playerObserve who leftBefore)).disqualifications :=
         leftCheckpoint.disqualifications.symm.trans
           (congrArg EventPlayerObservation.disqualifications leftMatched).symm
-      _ = ((serviceGraph setup deps).prefixObservation who event
-          ((serviceGraph setup deps).playerObserve who leftFinal)).disqualifications :=
+      _ = ((compiledGraph setup deps).prefixObservation who event
+          ((compiledGraph setup deps).playerObserve who leftFinal)).disqualifications :=
         leftDisqualifications
-      _ = ((serviceGraph setup deps).prefixObservation who event
-          ((serviceGraph setup deps).playerObserve who rightFinal)).disqualifications :=
+      _ = ((compiledGraph setup deps).prefixObservation who event
+          ((compiledGraph setup deps).playerObserve who rightFinal)).disqualifications :=
         finalDisqualifications
-      _ = ((serviceGraph setup deps).prefixObservation who event
-          ((serviceGraph setup deps).playerObserve who rightBefore)).disqualifications :=
+      _ = ((compiledGraph setup deps).prefixObservation who event
+          ((compiledGraph setup deps).playerObserve who rightBefore)).disqualifications :=
             rightDisqualifications.symm
       _ = _ := (congrArg EventPlayerObservation.disqualifications rightMatched).trans
         rightCheckpoint.disqualifications

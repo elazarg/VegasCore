@@ -12,10 +12,10 @@ public import GameTheoryExtensions.Analysis.Protocol.SecureOutcomeSelection
 noncomputable section
 namespace Vegas.Examples.OddsEvensRaw
 open SourceProgram Interaction GameTheory GameTheory.Protocol GameTheory.Math.Probability
-  OddsEvens OddsEvensService
+  OddsEvens OddsEvensLedger
 
-local notation "rt" => OddsEvensService.timeouts
-local notation "wire" => OddsEvensService.scheduler
+local notation "rt" => OddsEvensLedger.timeouts
+local notation "wire" => OddsEvensLedger.builder
 local notation "raw" => OddsEvens.bounds.rawMenu rt leaks
 local notation "ledgerModel" =>
   ReactiveApplication.ResponseMenu.information (raw) initial horizon wire
@@ -26,7 +26,7 @@ private theorem paid_publications (s : app.ProtocolState) (floor : ∀ who, 74 �
       (publicOutcome program t).values.get (.there .here) = .success e ∧
       (publicOutcome program t).values.get .here = .success o ∧
       pay s = fun who => (cash (.success e) (.success o) who : ℝ) := by
-  have readout (who : Bool) := physicalService.zeroExit_eq_readout (fun _ => ()) sourceUtility s who
+  have readout (who : Bool) := unauditedLedger.zeroExit_eq_readout (fun _ => ()) sourceUtility s who
   change ∀ who, pay s who = (sourceReadout setup rt leaks s).elim 0 (fun t =>
     disqualificationTerminalUtility setup (fun _ => ()) sourceUtility (fun _ => 0) t who) at readout
   cases read : sourceReadout setup rt leaks s with

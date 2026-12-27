@@ -11,7 +11,7 @@ public import Vegas.EventGraph.RankedConfig
 
 /-! # Complete source readout and base utility
 
-The service reader decodes the native graph's typed terminal store and history
+The ledger reader decodes the ledger graph's typed terminal store and history
 into a complete source configuration, retaining its record of disqualifications.
 The base utility evaluates a supplied payoff at that readout and is zero when
 no source configuration is available.
@@ -25,12 +25,12 @@ section
 
 open SourceProgram
 
-open Interaction EventGraphRuntime GameTheory GameTheory.Math.Probability
+open Interaction Ledger GameTheory GameTheory.Math.Probability
 
 variable {Player : Type} [DecidableEq Player]
   {L : IExpr} [IExpr.ResultTypes L]
 
-/-- Utility of the terminal configuration a reader recovers from a native state,
+/-- Utility of the terminal configuration a reader recovers from a ledger state,
 and zero when the reader recovers none. -/
 def readoutBaseUtility {State Terminal : Type} (reader : State → Option Terminal)
     (utility : Terminal → Player → ℝ) (state : State) (who : Player) : ℝ :=
@@ -39,12 +39,12 @@ def readoutBaseUtility {State Terminal : Type} (reader : State → Option Termin
 section Configured
 
 variable (setup : Setup (Player := Player) (L := L)) (deps : setup.dataflowGraph.Dependencies)
-  (duration : (serviceGraph setup deps).EventId → Nat)
-  (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket (serviceGraph setup deps)))
+  (duration : (compiledGraph setup deps).EventId → Nat)
+  (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket (compiledGraph setup deps)))
 
-/-- Read the complete source configuration from the native terminal store and
+/-- Read the complete source configuration from the ledger terminal store and
 actual completion history. An unfinished execution has no readout. -/
-def serviceSourceReadout (state : (serviceApplication setup deps duration leaks).ProtocolState) :
+def ledgerReadout (state : (ledgerApplication setup deps duration leaks).ProtocolState) :
     Option (Config Player L setup.program.terminalCtx) :=
   state.bind fun control =>
     let config := control.execution.application.config
@@ -57,15 +57,15 @@ def serviceSourceReadout (state : (serviceApplication setup deps duration leaks)
 
 /-- Successful full decoding already certifies that every source event is
 complete. The explicit terminal guard adds no further readout condition. -/
-theorem serviceSourceReadout_eq_decode
-    (control : (serviceApplication setup deps duration leaks).Control) :
-    serviceSourceReadout setup deps duration leaks (some control) =
+theorem ledgerReadout_eq_decode
+    (control : (ledgerApplication setup deps duration leaks).Control) :
+    ledgerReadout setup deps duration leaks (some control) =
       decodeConfig? setup.program setup.program
         (ContextRefs.initial setup.context (outputLayout setup.program))
         (Revelations.initial setup.context) [] (outputEmbedding setup.program)
         control.execution.application.config.store
         control.execution.application.config.history := by
-  unfold serviceSourceReadout
+  unfold ledgerReadout
   rw [Option.bind_some]
   change (if control.execution.application.config.cut.Terminal then
       (decodeState? (terminalRefs setup.program) control.execution.application.config.store).map _
@@ -79,28 +79,28 @@ theorem serviceSourceReadout_eq_decode
         control.execution.application.config (by rw [decoded]; rfl)
       rw [ite_eq_left complete]
 
-/-- The complete source readout retains precisely the native disqualification
+/-- The complete source readout retains precisely the ledger disqualification
 history, in every dependency choice. -/
-theorem serviceSourceReadout_disqualifications
-    (control : (serviceApplication setup deps duration leaks).Control)
+theorem ledgerReadout_disqualifications
+    (control : (ledgerApplication setup deps duration leaks).Control)
     (source : Config Player L setup.program.terminalCtx)
-    (read : serviceSourceReadout setup deps duration leaks (some control) = some source) :
+    (read : ledgerReadout setup deps duration leaks (some control) = some source) :
     source.disqualifications = control.execution.application.config.disqualifications := by
-  rw [serviceSourceReadout_eq_decode, decodeConfig?] at read
+  rw [ledgerReadout_eq_decode, decodeConfig?] at read
   obtain ⟨_, _, rfl⟩ := Option.map_eq_some_iff.mp read
   simp only [EventGraph.Config.disqualifications, EventCompletion.disqualifications]
   rfl
 
-/-- Every complete native cut has a full source readout, without an execution
-provenance or service premise. -/
-theorem serviceSourceReadout_exists_of_terminal
-    (control : (serviceApplication setup deps duration leaks).Control)
+/-- Every complete ledger cut has a full source readout, without an execution
+provenance or premise on the builder. -/
+theorem ledgerReadout_exists_of_terminal
+    (control : (ledgerApplication setup deps duration leaks).Control)
     (terminal : control.execution.application.config.cut.Terminal) :
-    ∃ source, serviceSourceReadout setup deps duration leaks (some control) = some source := by
+    ∃ source, ledgerReadout setup deps duration leaks (some control) = some source := by
   obtain ⟨source, decoded, _⟩ := exists_decodeState_agrees (terminalRefs setup.program)
     control.execution.application.config.store
     (control.execution.application.config.store_available_of_terminal terminal)
-  rw [serviceSourceReadout_eq_decode]
+  rw [ledgerReadout_eq_decode]
   change ∃ final, (decodeState? (terminalRefs setup.program)
     control.execution.application.config.store).map _ = some final
   rw [decoded]
@@ -108,9 +108,9 @@ theorem serviceSourceReadout_exists_of_terminal
 
 /-- Analysis utility of the actual terminal source readout, prior to a deposit
 deduction. Initial private types may affect this utility. -/
-def serviceBaseUtility (utility : Config Player L setup.program.terminalCtx → Player → ℝ)
-    (state : (serviceApplication setup deps duration leaks).ProtocolState) (who : Player) : ℝ :=
-  (serviceSourceReadout setup deps duration leaks state).elim 0 (fun source => utility source who)
+def ledgerBaseUtility (utility : Config Player L setup.program.terminalCtx → Player → ℝ)
+    (state : (ledgerApplication setup deps duration leaks).ProtocolState) (who : Player) : ℝ :=
+  (ledgerReadout setup deps duration leaks state).elim 0 (fun source => utility source who)
 
 end Configured
 
@@ -118,15 +118,15 @@ variable (setup : Setup (Player := Player) (L := L))
   (timeouts : EventTimeouts setup.informationGraph)
   (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket setup.informationGraph))
 
-/-- The terminal readout of the supplied runtime. -/
+/-- The terminal readout of the supplied ledger. -/
 abbrev sourceReadout : (application setup timeouts leaks).ProtocolState →
     Option (Config Player L setup.program.terminalCtx) :=
-  serviceSourceReadout setup setup.informationDependencies timeouts.duration leaks
+  ledgerReadout setup setup.informationDependencies timeouts.duration leaks
 
-/-- The base utility of the supplied runtime. -/
+/-- The base utility of the supplied ledger. -/
 abbrev baseUtility : (Config Player L setup.program.terminalCtx → Player → ℝ) →
     (application setup timeouts leaks).ProtocolState → Player → ℝ :=
-  serviceBaseUtility setup setup.informationDependencies timeouts.duration leaks
+  ledgerBaseUtility setup setup.informationDependencies timeouts.duration leaks
 
 end
 
@@ -134,14 +134,14 @@ section
 
 /-! ## The typed terminal state in instruction order
 
-With concurrent reveals the order in which events complete depends on the scheduler. This reader
+With concurrent reveals the order in which events complete depends on the builder. This reader
 decodes the final store against the completions listed in instruction order, which is how the
 source semantics indexes its disqualification entries.
 -/
 
 open SourceProgram EventGraph
 
-open Interaction EventGraphRuntime GameTheory GameTheory.Math.Probability
+open Interaction Ledger GameTheory GameTheory.Math.Probability
 
 variable {Player : Type} [DecidableEq Player]
   {L : IExpr} [IExpr.ResultTypes L]
@@ -149,12 +149,12 @@ variable {Player : Type} [DecidableEq Player]
 section Configured
 
 variable (setup : Setup (Player := Player) (L := L)) (deps : setup.dataflowGraph.Dependencies)
-  (duration : (serviceGraph setup deps).EventId → Nat)
-  (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket (serviceGraph setup deps)))
+  (duration : (compiledGraph setup deps).EventId → Nat)
+  (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket (compiledGraph setup deps)))
 
-/-- Read the complete source configuration from the native terminal store, with
+/-- Read the complete source configuration from the ledger terminal store, with
 completions listed in instruction order. -/
-def serviceRankedReadout (state : (serviceApplication setup deps duration leaks).ProtocolState) :
+def rankedReadout (state : (ledgerApplication setup deps duration leaks).ProtocolState) :
     Option (Config Player L setup.program.terminalCtx) :=
   state.bind fun control =>
     let config := control.execution.application.config
@@ -162,7 +162,7 @@ def serviceRankedReadout (state : (serviceApplication setup deps duration leaks)
       Vegas.decodeConfig? setup.program setup.program
         (ContextRefs.initial setup.context (outputLayout setup.program))
         (Revelations.initial setup.context) [] (outputEmbedding setup.program) config.store
-        (EventGraph.rankedHistory (graph := serviceGraph setup deps) config)
+        (EventGraph.rankedHistory (graph := compiledGraph setup deps) config)
     else none
 
 end Configured

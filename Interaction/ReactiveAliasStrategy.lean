@@ -30,115 +30,115 @@ variable {Principal : Type} [DecidableEq Principal] {app : ReactiveApplication P
     raw.actions who (normal.logs who past) view = raw.actions who past view)
   (closed : ∀ who past view response, response ∈ raw.actions who past view →
     normal.action who past view response ∈ raw.actions who past view)
-  (initial : PMF app.State) (horizon : Nat) (scheduler : app.Scheduler)
+  (initial : PMF app.State) (horizon : Nat) (builder : app.Builder)
 
 def canonicalPolicy (who : Principal)
-    (source : ((normal.menu raw).information initial horizon scheduler).BehavioralPolicy who) :
-    (raw.information initial horizon scheduler).BehavioralPolicy who := fun observed =>
+    (source : ((normal.menu raw).information initial horizon builder).BehavioralPolicy who) :
+    (raw.information initial horizon builder).BehavioralPolicy who := fun observed =>
   (source (normal.info who observed)).map
-    (normal.canonicalChoice raw stable closed initial horizon scheduler who observed)
+    (normal.canonicalChoice raw stable closed initial horizon builder who observed)
 
 def aliasKernel (who : Principal) (observed : app.Info)
     (weight : ℝ) (nonnegative : 0 ≤ weight) (atMostOne : weight ≤ 1) :
-    ((normal.menu raw).information initial horizon scheduler).Choice who
+    ((normal.menu raw).information initial horizon builder).Choice who
       (normal.info who observed) →
-        PMF ((raw.information initial horizon scheduler).Choice who observed) := by
-  let := Fintype.ofFinite ((raw.information initial horizon scheduler).Choice who observed)
+        PMF ((raw.information initial horizon builder).Choice who observed) := by
+  let := Fintype.ofFinite ((raw.information initial horizon builder).Choice who observed)
   exact PMF.splitKernel
-    (normal.choice raw stable initial horizon scheduler who observed)
-    (normal.canonicalChoice raw stable closed initial horizon scheduler who observed)
-    (normal.choice_canonicalChoice raw stable closed initial horizon scheduler who observed)
+    (normal.choice raw stable initial horizon builder who observed)
+    (normal.canonicalChoice raw stable closed initial horizon builder who observed)
+    (normal.choice_canonicalChoice raw stable closed initial horizon builder who observed)
     weight nonnegative atMostOne
 
 def splitPolicy (who : Principal)
-    (source : ((normal.menu raw).information initial horizon scheduler).BehavioralPolicy who)
+    (source : ((normal.menu raw).information initial horizon builder).BehavioralPolicy who)
     (weight : ℝ) (nonnegative : 0 ≤ weight) (atMostOne : weight ≤ 1) :
-    (raw.information initial horizon scheduler).BehavioralPolicy who := fun observed =>
+    (raw.information initial horizon builder).BehavioralPolicy who := fun observed =>
   (source (normal.info who observed)).bind
-    (normal.aliasKernel raw stable closed initial horizon scheduler who observed
+    (normal.aliasKernel raw stable closed initial horizon builder who observed
       weight nonnegative atMostOne)
 
 theorem splitPolicy_project (who : Principal)
-    (source : ((normal.menu raw).information initial horizon scheduler).BehavioralPolicy who)
+    (source : ((normal.menu raw).information initial horizon builder).BehavioralPolicy who)
     (weight : ℝ) (nonnegative : 0 ≤ weight) (atMostOne : weight ≤ 1) (observed : app.Info) :
-    ((normal.splitPolicy raw stable closed initial horizon scheduler who source
+    ((normal.splitPolicy raw stable closed initial horizon builder who source
       weight nonnegative atMostOne) observed).map
-        (normal.choice raw stable initial horizon scheduler who observed) =
+        (normal.choice raw stable initial horizon builder who observed) =
       source (normal.info who observed) := by
-  let := Fintype.ofFinite ((raw.information initial horizon scheduler).Choice who observed)
+  let := Fintype.ofFinite ((raw.information initial horizon builder).Choice who observed)
   exact PMF.split_project _ _ _ _ weight nonnegative atMostOne
 
 theorem canonicalPolicy_project (who : Principal)
-    (source : ((normal.menu raw).information initial horizon scheduler).BehavioralPolicy who)
+    (source : ((normal.menu raw).information initial horizon builder).BehavioralPolicy who)
     (observed : app.Info) :
-    ((normal.canonicalPolicy raw stable closed initial horizon scheduler who source)
-      observed).map (normal.choice raw stable initial horizon scheduler who observed) =
+    ((normal.canonicalPolicy raw stable closed initial horizon builder who source)
+      observed).map (normal.choice raw stable initial horizon builder who observed) =
         source (normal.info who observed) := by
   rw [canonicalPolicy, PMF.map_comp]
   change (source (normal.info who observed)).map
-    (fun action => normal.choice raw stable initial horizon scheduler who observed
-      (normal.canonicalChoice raw stable closed initial horizon scheduler who observed action)) = _
+    (fun action => normal.choice raw stable initial horizon builder who observed
+      (normal.canonicalChoice raw stable closed initial horizon builder who observed action)) = _
   simp only [choice_canonicalChoice]
   exact PMF.map_id _
 
 theorem splitPolicy_fullSupport (who : Principal)
-    (source : ((normal.menu raw).information initial horizon scheduler).BehavioralPolicy who)
+    (source : ((normal.menu raw).information initial horizon builder).BehavioralPolicy who)
     (weight : ℝ) (nonnegative : 0 ≤ weight) (atMostOne : weight ≤ 1) (positive : 0 < weight)
     (observed : app.Info) (mixed : FullSupport (source (normal.info who observed))) :
-    FullSupport ((normal.splitPolicy raw stable closed initial horizon scheduler who source
+    FullSupport ((normal.splitPolicy raw stable closed initial horizon builder who source
       weight nonnegative atMostOne) observed) := by
-  let := Fintype.ofFinite ((raw.information initial horizon scheduler).Choice who observed)
+  let := Fintype.ofFinite ((raw.information initial horizon builder).Choice who observed)
   exact PMF.split_fullSupport _ _ _ _ mixed weight nonnegative atMostOne positive
 
 theorem splitPolicy_converges (who : Principal)
     (sequence : Nat →
-      ((normal.menu raw).information initial horizon scheduler).BehavioralPolicy who)
-    (source : ((normal.menu raw).information initial horizon scheduler).BehavioralPolicy who)
+      ((normal.menu raw).information initial horizon builder).BehavioralPolicy who)
+    (source : ((normal.menu raw).information initial horizon builder).BehavioralPolicy who)
     (observed : app.Info)
     (converges : PMFConvergesPointwise (fun n => sequence n (normal.info who observed))
       (source (normal.info who observed)))
     (weight : Nat → ℝ) (nonnegative : ∀ n, 0 ≤ weight n) (atMostOne : ∀ n, weight n ≤ 1)
     (vanishes : Tendsto weight atTop (nhds 0)) :
     PMFConvergesPointwise
-      (fun n => (normal.splitPolicy raw stable closed initial horizon scheduler who
+      (fun n => (normal.splitPolicy raw stable closed initial horizon builder who
         (sequence n) (weight n) (nonnegative n) (atMostOne n)) observed)
-      ((normal.canonicalPolicy raw stable closed initial horizon scheduler who source) observed) :=
+      ((normal.canonicalPolicy raw stable closed initial horizon builder who source) observed) :=
     by
-  let := Fintype.ofFinite ((raw.information initial horizon scheduler).Choice who observed)
+  let := Fintype.ofFinite ((raw.information initial horizon builder).Choice who observed)
   exact PMF.split_converges _ _ _ _ _ converges weight nonnegative atMostOne vanishes
 
 /-- A fully mixed normalized assessment induces full support at every raw
 decision site, with one common weight across all players and information sets. -/
 theorem split_fullyMixed
-    (source : ((normal.menu raw).information initial horizon scheduler).BehavioralAssessment)
+    (source : ((normal.menu raw).information initial horizon builder).BehavioralAssessment)
     (mixed : source.IsFullyMixed)
     (weight : ℝ) (nonnegative : 0 ≤ weight) (atMostOne : weight ≤ 1) (positive : 0 < weight) :
     (InformationModel.BehavioralAssessment.ofStrategy fun who =>
-      normal.splitPolicy raw stable closed initial horizon scheduler who (source.strategy who)
+      normal.splitPolicy raw stable closed initial horizon builder who (source.strategy who)
         weight nonnegative atMostOne).IsFullyMixed := by
   intro who original
-  apply normal.splitPolicy_fullSupport raw stable closed initial horizon scheduler who
+  apply normal.splitPolicy_fullSupport raw stable closed initial horizon builder who
     (source.strategy who) weight nonnegative atMostOne positive original.1
-  exact mixed who (normal.site raw stable initial horizon scheduler who original)
+  exact mixed who (normal.site raw stable initial horizon builder who original)
 
 /-- Strategy coordinates of a single source assessment sequence converge at
 all raw decision sites. This does not assert convergence of raw beliefs. -/
 theorem split_strategy_converges
     (sequence : Nat →
-      ((normal.menu raw).information initial horizon scheduler).BehavioralAssessment)
-    (source : ((normal.menu raw).information initial horizon scheduler).BehavioralAssessment)
+      ((normal.menu raw).information initial horizon builder).BehavioralAssessment)
+    (source : ((normal.menu raw).information initial horizon builder).BehavioralAssessment)
     (converges : InformationModel.BehavioralAssessmentConvergesPointwise sequence source)
     (weight : Nat → ℝ) (nonnegative : ∀ n, 0 ≤ weight n) (atMostOne : ∀ n, weight n ≤ 1)
     (vanishes : Tendsto weight atTop (nhds 0)) (who : Principal)
-    (original : (raw.information initial horizon scheduler).InformationSite who) :
+    (original : (raw.information initial horizon builder).InformationSite who) :
     PMFConvergesPointwise
-      (fun n => (normal.splitPolicy raw stable closed initial horizon scheduler who
+      (fun n => (normal.splitPolicy raw stable closed initial horizon builder who
         ((sequence n).strategy who) (weight n) (nonnegative n) (atMostOne n)) original.1)
-      ((normal.canonicalPolicy raw stable closed initial horizon scheduler who
+      ((normal.canonicalPolicy raw stable closed initial horizon builder who
         (source.strategy who)) original.1) :=
-  normal.splitPolicy_converges raw stable closed initial horizon scheduler who
+  normal.splitPolicy_converges raw stable closed initial horizon builder who
     (fun n => (sequence n).strategy who) (source.strategy who) original.1
-    (converges.strategy who (normal.site raw stable initial horizon scheduler who original))
+    (converges.strategy who (normal.site raw stable initial horizon builder who original))
     weight nonnegative atMostOne vanishes
 
 end Interaction.ReactiveApplication.SubmissionNormalization

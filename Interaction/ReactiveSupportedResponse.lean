@@ -36,31 +36,31 @@ def answered (app : ReactiveApplication Principal) (who : Principal) (response :
 namespace ResponseMenu
 
 variable [Finite Principal] {app : ReactiveApplication Principal} (menu : app.ResponseMenu)
-  (initial : PMF app.State) (horizon : Nat) (scheduler : app.Scheduler)
+  (initial : PMF app.State) (horizon : Nat) (builder : app.Builder)
 
-variable (a : (menu.information initial horizon scheduler).BehavioralAssessment)
+variable (a : (menu.information initial horizon builder).BehavioralAssessment)
   (utility : Principal → app.ProtocolState → ℝ) (who : Principal)
-  (site : (menu.information initial horizon scheduler).InformationSite who)
+  (site : (menu.information initial horizon builder).InformationSite who)
 
-local notation "model" => menu.information initial horizon scheduler
+local notation "model" => menu.information initial horizon builder
 
 /-- What the player expects at an information set if it gives a response and then play continues
 as prescribed. -/
 def responseValue (response : app.Action) : ℝ :=
-  expect ((a.belief who site).bind fun h => app.finish initial horizon scheduler
-    (menu.decodeProfile initial horizon scheduler a.strategy) (app.answered who response h.1.state))
+  expect ((a.belief who site).bind fun h => app.finish initial horizon builder
+    (menu.decodeProfile initial horizon builder a.strategy) (app.answered who response h.1.state))
     (utility who)
 
 /-- What the player expects at an information set if it plays as prescribed. -/
 def prescribedValue : ℝ :=
-  expect ((a.belief who site).bind fun h => app.finish initial horizon scheduler
-    (menu.decodeProfile initial horizon scheduler a.strategy) h.1.state) (utility who)
+  expect ((a.belief who site).bind fun h => app.finish initial horizon builder
+    (menu.decodeProfile initial horizon builder a.strategy) h.1.state) (utility who)
 
 omit [Finite Principal] in
 private theorem state_at_site (h : (model).InformationHistory who site.1) :
     ∃ n e, h.1.state = some ⟨n, some who, e⟩ := by
-  obtain ⟨⟨n, actor, e⟩, here, active⟩ := app.control_of_active initial horizon scheduler
-    (menu.toRawHistory initial horizon scheduler h.1) who
+  obtain ⟨⟨n, actor, e⟩, here, active⟩ := app.control_of_active initial horizon builder
+    (menu.toRawHistory initial horizon builder h.1) who
     (InformationModel.InformationSite.active _ site h)
   obtain rfl : actor = some who := active
   exact ⟨n, e, here⟩
@@ -71,28 +71,28 @@ private theorem value_of_run
     (projects : ∀ h : (model).InformationHistory who site.1,
       ((model).runBehavioralFrom profile (2 * horizon + 1) h.1).map History.state = law h) :
     expect ((a.belief who site).bind fun h => (model).runBehavioralTerminalFrom
-        (menu.bounded initial horizon scheduler).wellFoundedHistories profile h.1)
+        (menu.bounded initial horizon builder).wellFoundedHistories profile h.1)
       (fun h => utility who h.state) = expect ((a.belief who site).bind law) (utility who) := by
-  change expect _ (utility who ∘ (fun h : (menu.protocol initial horizon scheduler).History =>
+  change expect _ (utility who ∘ (fun h : (menu.protocol initial horizon builder).History =>
     h.state)) = _
   rw [← expect_map, PMF.map_bind]
   refine congrArg (fun law => expect law (utility who)) (congrArg _ (funext fun h => ?_))
   rw [(model).runBehavioralTerminalFrom_eq_runBehavioralFrom_of_bounded _
-    (menu.bounded initial horizon scheduler)]
+    (menu.bounded initial horizon builder)]
   exact projects h
 
 open Classical in
 private theorem value_of_choice (c : (model).Choice who site.1) :
     (a.continuationContextWith ((model).runBehavioralTerminalFrom
-      (menu.bounded initial horizon scheduler).wellFoundedHistories) site
+      (menu.bounded initial horizon builder).wellFoundedHistories) site
         fun h => utility who h.state).value ((a.strategy who).commit site.1 c) =
-      menu.responseValue initial horizon scheduler a utility who site (c.1.getD ⟨none⟩) := by
+      menu.responseValue initial horizon builder a utility who site (c.1.getD ⟨none⟩) := by
   classical
   rw [InformationModel.BehavioralAssessment.continuationContextWith_value]
-  refine menu.value_of_run initial horizon scheduler a utility who site _ _ fun h => ?_
-  obtain ⟨n, e, here⟩ := menu.state_at_site initial horizon scheduler who site h
-  have enough := app.trace_bound initial horizon scheduler (menu.toRawTrace _ _ _ h.1.trace)
-  have split := menu.run_local_distribution_finish_of_information initial horizon scheduler
+  refine menu.value_of_run initial horizon builder a utility who site _ _ fun h => ?_
+  obtain ⟨n, e, here⟩ := menu.state_at_site initial horizon builder who site h
+  have enough := app.trace_bound initial horizon builder (menu.toRawTrace _ _ _ h.1.trace)
+  have split := menu.run_local_distribution_finish_of_information initial horizon builder
     a.strategy h.1 who n e here site.1 h.2 (PMF.pure c) (2 * horizon)
     ((Nat.le_add_left _ _).trans enough)
   rw [here]
@@ -101,18 +101,18 @@ private theorem value_of_choice (c : (model).Choice who site.1) :
 
 private theorem value_of_strategy :
     (a.continuationContextWith ((model).runBehavioralTerminalFrom
-      (menu.bounded initial horizon scheduler).wellFoundedHistories) site
+      (menu.bounded initial horizon builder).wellFoundedHistories) site
         fun h => utility who h.state).value (a.strategy who) =
-      menu.prescribedValue initial horizon scheduler a utility who site := by
+      menu.prescribedValue initial horizon builder a utility who site := by
   rw [InformationModel.BehavioralAssessment.continuationContextWith_value, Profile.update_eq_self]
-  refine menu.value_of_run initial horizon scheduler a utility who site _ _ fun h => ?_
+  refine menu.value_of_run initial horizon builder a utility who site _ _ fun h => ?_
   rw [menu.run_eq_finish]
-  exact (Nat.le_add_left _ _).trans (app.trace_bound initial horizon scheduler
+  exact (Nat.le_add_left _ _).trans (app.trace_bound initial horizon builder
     (menu.toRawTrace _ _ _ h.1.trace))
 
-variable {a utility who site} [app.FiniteNature initial scheduler]
+variable {a utility who site} [app.FiniteNature initial builder]
   (rational : a.IsSequentiallyRational
-    (menu.bounded initial horizon scheduler).wellFoundedHistories fun who h => utility who h.state)
+    (menu.bounded initial horizon builder).wellFoundedHistories fun who h => utility who h.state)
 
 include rational
 
@@ -120,18 +120,18 @@ include rational
 theorem supported_response_eq {past : List app.PlayerEntry} {view : app.PlayerView}
     (seen : site.1 = some (past, view)) {response : app.Action}
     (chosen : response ∈
-      (menu.decodeProfile initial horizon scheduler a.strategy who past view).support) :
-    menu.responseValue initial horizon scheduler a utility who site response =
-      menu.prescribedValue initial horizon scheduler a utility who site := by
+      (menu.decodeProfile initial horizon builder a.strategy who past view).support) :
+    menu.responseValue initial horizon builder a utility who site response =
+      menu.prescribedValue initial horizon builder a utility who site := by
   classical
-  change _ ∈ (app.decodePolicy (menu.embedPolicy initial horizon scheduler who (a.strategy who))
+  change _ ∈ (app.decodePolicy (menu.embedPolicy initial horizon builder who (a.strategy who))
     past view).support at chosen
   rw [decodePolicy, embedPolicy, PMF.map_comp, ← seen] at chosen
   obtain ⟨c, supported, rfl⟩ := (PMF.mem_support_map_iff ..).1 chosen
   have same := a.supported_choice_value _ site ((model).runnerFactorsAt_terminal
-    (menu.bounded initial horizon scheduler).wellFoundedHistories
-    (menu.decisionRecall initial horizon scheduler).actsOnceWhereItMatters
-    (menu.informationSite_allNonterminal initial horizon scheduler who site))
+    (menu.bounded initial horizon builder).wellFoundedHistories
+    (menu.decisionRecall initial horizon builder).actsOnceWhereItMatters
+    (menu.informationSite_allNonterminal initial horizon builder who site))
     (fun h => utility who h.state) (rational who site)
     (fun _ => payoffIntegrable_of_finite _ _) c supported
   rw [value_of_choice, value_of_strategy] at same
@@ -142,47 +142,47 @@ suppose that a response in the support is worth at most `upper` in every executi
 cannot tell from the current one, and that another policy is worth at least `lower` in all of them.
 Then `lower` is at most `upper`. The beliefs play no part. -/
 theorem lower_le_upper_of_supported {n : ℕ} {e : app.Execution}
-    (trace : (menu.protocol initial horizon scheduler).Trace (some ⟨n, some who, e⟩))
+    (trace : (menu.protocol initial horizon builder).Trace (some ⟨n, some who, e⟩))
     {response : app.Action} (chosen : response ∈
-      (menu.decodeProfile initial horizon scheduler a.strategy who (e.logs who)
+      (menu.decodeProfile initial horizon builder a.strategy who (e.logs who)
         (e.observe app who)).support)
-    (alternative : app.Policy) (covered : menu.Admissible initial horizon scheduler who alternative)
+    (alternative : app.Policy) (covered : menu.Admissible initial horizon builder who alternative)
     {bound lower upper : ℝ} (bounded : ∀ state, |utility who state| ≤ bound)
-    (above : ∀ m f, (menu.protocol initial horizon scheduler).Trace (some ⟨m, some who, f⟩) →
+    (above : ∀ m f, (menu.protocol initial horizon builder).Trace (some ⟨m, some who, f⟩) →
       f.logs who = e.logs who → f.observe app who = e.observe app who →
-        expect (app.finish initial horizon scheduler
-          (menu.decodeProfile initial horizon scheduler a.strategy)
+        expect (app.finish initial horizon builder
+          (menu.decodeProfile initial horizon builder a.strategy)
           (some ⟨m, none, f.respond app who response⟩)) (utility who) ≤ upper)
-    (below : ∀ m f, (menu.protocol initial horizon scheduler).Trace (some ⟨m, some who, f⟩) →
+    (below : ∀ m f, (menu.protocol initial horizon builder).Trace (some ⟨m, some who, f⟩) →
       f.logs who = e.logs who → f.observe app who = e.observe app who →
-        lower ≤ expect (app.finish initial horizon scheduler (Function.update
-          (menu.decodeProfile initial horizon scheduler a.strategy) who alternative)
+        lower ≤ expect (app.finish initial horizon builder (Function.update
+          (menu.decodeProfile initial horizon builder a.strategy) who alternative)
           (some ⟨m, some who, f⟩)) (utility who)) : lower ≤ upper := by
   have active : ¬ app.terminal (some ⟨n, some who, e⟩) := fun stopped => nomatch stopped.2
   obtain ⟨site, seen⟩ := (menu.information initial horizon
-    scheduler).exists_informationSite_of_active who ⟨_, trace⟩ active rfl
+    builder).exists_informationSite_of_active who ⟨_, trace⟩ active rfl
   have seen : site.1 = some (e.logs who, e.observe app who) :=
-    seen.trans ((menu.info initial horizon scheduler who trace).trans (ite_eq_left rfl))
-  have same (h : (menu.information initial horizon scheduler).InformationHistory who site.1) :
+    seen.trans ((menu.info initial horizon builder who trace).trans (ite_eq_left rfl))
+  have same (h : (menu.information initial horizon builder).InformationHistory who site.1) :
       ∃ m f, h.1.state = some ⟨m, some who, f⟩ ∧ f.logs who = e.logs who ∧
         f.observe app who = e.observe app who := by
-    obtain ⟨m, f, here⟩ := menu.state_at_site initial horizon scheduler who site h
-    have info := (menu.info initial horizon scheduler who h.1.trace).symm.trans (h.2.trans seen)
+    obtain ⟨m, f, here⟩ := menu.state_at_site initial horizon builder who site h
+    have info := (menu.info initial horizon builder who h.1.trace).symm.trans (h.2.trans seen)
     rw [here] at info
     have pair := Prod.mk.inj (Option.some.inj ((ite_eq_left rfl).symm.trans info))
     exact ⟨m, f, here, pair.1, pair.2⟩
-  have average (law : (menu.information initial horizon scheduler).InformationHistory who site.1 →
+  have average (law : (menu.information initial horizon builder).InformationHistory who site.1 →
       PMF app.ProtocolState) : expect ((a.belief who site).bind law) (utility who) =
         expect (a.belief who site) fun h => expect (law h) (utility who) :=
     expect_bind_tower_bounded _ _ _ bounded
-  have used := menu.supported_response_eq initial horizon scheduler rational seen chosen
-  have best := menu.sequentiallyRational_finish initial horizon scheduler a
-    (menu.decodeProfile initial horizon scheduler a.strategy)
-    (menu.decodeProfile_admissible initial horizon scheduler a.strategy)
-    (fun h i => congrFun (menu.restrict_decode_embedPolicy initial horizon scheduler i
+  have used := menu.supported_response_eq initial horizon builder rational seen chosen
+  have best := menu.sequentiallyRational_finish initial horizon builder a
+    (menu.decodeProfile initial horizon builder a.strategy)
+    (menu.decodeProfile_admissible initial horizon builder a.strategy)
+    (fun h i => congrFun (menu.restrict_decode_embedPolicy initial horizon builder i
       (a.strategy i)) _) utility
     ((a.isSequentiallyRational_iff_truncated_of_bounded _
-      (menu.bounded initial horizon scheduler) _).mp rational) who site alternative covered
+      (menu.bounded initial horizon builder) _).mp rational) who site alternative covered
   refine le_trans ?_ (best.trans (used.symm.le.trans ?_))
   · rw [average]
     refine (expect_constant (a.belief who site) lower).symm.le.trans (expect_mono (fun h _ => ?_)
@@ -201,13 +201,13 @@ theorem supported_response_value (n : Nat) (e : app.Execution)
     (seen : site.1 = some (e.logs who, e.observe app who))
     (determined : ∀ h : (model).InformationHistory who site.1,
       h.1.state = some ⟨n, some who, e⟩) (x : app.Action) :
-    let p := menu.decodeProfile initial horizon scheduler a.strategy
+    let p := menu.decodeProfile initial horizon builder a.strategy
     x ∈ (p who (e.logs who) (e.observe app who)).support →
-      expect (app.finish initial horizon scheduler p (some ⟨n, none, e.respond app who x⟩))
-        (utility who) = expect (app.finish initial horizon scheduler p (some ⟨n, some who, e⟩))
+      expect (app.finish initial horizon builder p (some ⟨n, none, e.respond app who x⟩))
+        (utility who) = expect (app.finish initial horizon builder p (some ⟨n, some who, e⟩))
           (utility who) := by
   intro p chosen
-  have same := menu.supported_response_eq initial horizon scheduler rational seen chosen
+  have same := menu.supported_response_eq initial horizon builder rational seen chosen
   unfold responseValue prescribedValue at same
   simp only [determined, answered, Option.map_some, PMF.bind_const] at same
   exact same

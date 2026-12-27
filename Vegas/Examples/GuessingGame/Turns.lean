@@ -25,7 +25,7 @@ noncomputable section
 
 namespace Vegas.Examples.GuessingGame
 
-open SourceProgram EventGraph EventGraphRuntime Interaction GameTheory GameTheory.Protocol
+open SourceProgram EventGraph Ledger Interaction GameTheory GameTheory.Protocol
   GameTheory.Math.Probability
 
 variable {risk : Set.Icc (0 : ℝ) 1} {leaks : Leaks}
@@ -35,7 +35,7 @@ variable {risk : Set.Icc (0 : ℝ) 1} {leaks : Leaks}
 /-- The state of the contract once a player has responded and the next block has taken its
 packet. -/
 def settled (e : (app leaks).Execution) (who : Player) (action : (app leaks).Action) :
-    EventGraphRuntime.State graph :=
+    Ledger.State graph :=
   match action.transmission with
   | none => e.application
   | some material =>
@@ -101,10 +101,10 @@ theorem settled_congr {e f : (app leaks).Execution} (first : Books e) (second : 
     split
     · have handled := handle_playerView_congr_of_sender deadlines _ _ who
         ⟨(who, e.network.nextSerial who), payload.call⟩ submitted rfl
-      cases left : EventGraphRuntime.handle deadlines
+      cases left : Ledger.handle deadlines
           ((app leaks).submit f.application who material)
           ⟨(who, e.network.nextSerial who), payload.call⟩ <;>
-        cases right : EventGraphRuntime.handle deadlines
+        cases right : Ledger.handle deadlines
           ((app leaks).submit e.application who material)
           ⟨(who, e.network.nextSerial who), payload.call⟩ <;>
         rw [left, right] at handled
@@ -115,7 +115,7 @@ theorem settled_congr {e f : (app leaks).Execution} (first : Books e) (second : 
     · exact submitted
 
 /-- What a player can tell from its view of the contract. -/
-theorem view_facts {first second : EventGraphRuntime.State graph} {who : Player}
+theorem view_facts {first second : Ledger.State graph} {who : Player}
     (same : first.playerView who = second.playerView who) :
     result first.config (commit who) = result second.config (commit who) ∧
       (∀ p, result first.config (reveal p) = result second.config (reveal p)) ∧
@@ -145,7 +145,7 @@ theorem view_facts {first second : EventGraphRuntime.State graph} {who : Player}
 
 /-- The game tree of the ledger. -/
 abbrev tree (risk : Set.Icc (0 : ℝ) 1) (leaks : Leaks) :=
-  (menu leaks).protocol (initial leaks) horizon (scheduler risk leaks)
+  (menu leaks).protocol (initial leaks) horizon (builder risk leaks)
 
 /-- The situations that the players can reach. -/
 abbrev Legal (risk : Set.Icc (0 : ℝ) 1) (control : (app leaks).Control) : Prop :=
@@ -163,7 +163,7 @@ theorem Legal.onSchedule {control : (app leaks).Control} (legal : Legal risk con
 theorem Legal.handles {control : (app leaks).Control} (legal : Legal risk control) :
     bounds.AcceptedHandles control.execution.application :=
   legal.elim fun trace => (bounds.executionHandles_raw_history deadlines leaks
-    (setup.initialDistribution.map setup.eventInputs) horizon (scheduler risk leaks)
+    (setup.initialDistribution.map setup.eventInputs) horizon (builder risk leaks)
     trace).1
 
 /-- At its turn a player has no packet waiting. -/
@@ -260,7 +260,7 @@ theorem settled_commit {e : (app leaks).Execution} (kept : Kept e.application)
     intro field installed
     rw [tables] at installed
     exact books.binding.accepted_fixed field _ installed fresh
-  have timely : state.WithinDeadline deadlines (commit who) := by
+  have meets : state.WithinDeadline deadlines (commit who) := by
     unfold State.WithinDeadline
     rw [kept'.started who (by rw [config]; exact open_)]
     have clock : state.clock = e.application.clock := congrArg PublicView.clock view
@@ -268,12 +268,12 @@ theorem settled_commit {e : (app leaks).Execution} (kept : Kept e.application)
     rw [clock]
     have two : deadlines.duration (commit who) = 2 := by cases who <;> rfl
     omega
-  have native := handle_commitment_eq deadlines state (who, e.network.nextSerial who) (commit who)
+  have onLedger := handle_commitment_eq deadlines state (who, e.network.nextSerial who) (commit who)
     (who, .prepared serial) who .bool (output_commit who) (code_commit who) (node_commit who)
-    (by rw [config]; exact ready) timely active rfl rfl vacant unused
+    (by rw [config]; exact ready) meets active rfl rfl vacant unused
   obtain ⟨next, accepted⟩ : ∃ next, (app leaks).handle state message = some next := by
     rw [reactiveApplication_handle_of_tokenValid deadlines leaks state message valid]
-    exact ⟨_, congrArg (Option.map State.drain) native⟩
+    exact ⟨_, congrArg (Option.map State.drain) onLedger⟩
   obtain ⟨value, effect, known⟩ := accepted_result kept' accepted (event := commit who) rfl
   change result ((app leaks).handle state message |>.getD state).config _ = _
   rw [accepted, Option.getD_some, known]
@@ -326,7 +326,7 @@ theorem settled_open {e : (app leaks).Execution} (kept : Kept e.application)
     · rw [config, open_] at failed
       cases failed
   have tables : state.accepted = e.application.accepted := congrArg PublicView.accepted view
-  have timely : state.WithinDeadline deadlines (reveal who) := by
+  have meets : state.WithinDeadline deadlines (reveal who) := by
     unfold State.WithinDeadline
     obtain ⟨time, activated⟩ := Option.isSome_iff_exists.mp
       (kept'.live (reveal who) (by rw [config]; exact ready))
@@ -336,16 +336,16 @@ theorem settled_open {e : (app leaks).Execution} (kept : Kept e.application)
     rw [clock]
     have three : deadlines.duration (reveal who) = 3 := by cases who <;> rfl
     omega
-  have native := handle_opening_eq deadlines state (who, e.network.nextSerial who) (reveal who)
+  have onLedger := handle_opening_eq deadlines state (who, e.network.nextSerial who) (reveal who)
     handle who .bool (commitment who) [] (output_reveal who) (code_reveal who) (node_reveal who)
-    (by rw [config]; exact ready) timely active rfl owner (by rw [tables]; exact installed) bit
+    (by rw [config]; exact ready) meets active rfl owner (by rw [tables]; exact installed) bit
     prepared (by rw [config]; exact stored) (.success bit) (by
       unfold EventCode.resolveOutput?
       rw [config, stored]
       rfl)
   obtain ⟨next, accepted⟩ : ∃ next, (app leaks).handle state message = some next := by
     rw [reactiveApplication_handle_of_tokenValid deadlines leaks state message valid]
-    exact ⟨_, congrArg (Option.map State.drain) native⟩
+    exact ⟨_, congrArg (Option.map State.drain) onLedger⟩
   obtain ⟨value, effect, known⟩ := accepted_result kept' accepted (event := reveal who) rfl
   change result ((app leaks).handle state message |>.getD state).config _ = _
   rw [accepted, Option.getD_some, known]

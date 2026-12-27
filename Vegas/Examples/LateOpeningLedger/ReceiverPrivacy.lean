@@ -12,13 +12,13 @@ public import Vegas.Examples.LateOpeningLedger.ReceiverSignals
 
 noncomputable section
 namespace Vegas.Examples.LateOpeningLedger
-open SourceProgram EventGraph EventGraphRuntime Interaction GameTheory.Math.Probability
-  GameTheory.Protocol LateOpeningRuntimeSource
+open SourceProgram EventGraph Ledger Interaction GameTheory.Math.Probability
+  GameTheory.Protocol LateOpeningSource
 
 private def emptyEntry : app.EnvironmentEntry :=
   ⟨(initialExecution false 0).observeEnvironment app, .wait⟩
 
-/-- Keep Bob's network information and the schedule position. The physical application
+/-- Keep Bob's network information and the schedule position. The ledger application
 is retained so the projection can be applied before executing any receiver policy. -/
 private def project (e : app.Execution) : app.Execution :=
   { e with
@@ -75,12 +75,12 @@ private theorem latest_remaining (view : app.EnvironmentView) :
     exact own
 
 private theorem calendar (q : Chance) (e : app.Execution) (late : 10 < e.environmentRecall.length) :
-    scheduler q (project e).environmentRecall ((project e).observeEnvironment app) =
-      scheduler q e.environmentRecall (e.observeEnvironment app) ∧
-      ∀ cmd ∈ (scheduler q e.environmentRecall (e.observeEnvironment app)).support,
+    builder q (project e).environmentRecall ((project e).observeEnvironment app) =
+      builder q e.environmentRecall (e.observeEnvironment app) ∧
+      ∀ cmd ∈ (builder q e.environmentRecall (e.observeEnvironment app)).support,
         remainingCommand cmd := by
   change command q (List.replicate e.environmentRecall.length emptyEntry).length _ = _ ∧ _
-  simp only [scheduler, List.length_replicate]
+  simp only [builder, List.length_replicate]
   generalize posEq : e.environmentRecall.length = n at *
   by_cases last : n < 26
   · interval_cases n <;> simp only [command, PMF.mem_support_pure_iff]
@@ -159,13 +159,13 @@ private theorem project_resume (players : Player → app.Policy) (cmd : app.Comm
 
 private theorem project_round (q : Chance) (players : Player → app.Policy) (e : app.Execution)
     (late : 10 < e.environmentRecall.length) (clock : 1 < e.application.clock) :
-    (app.round (scheduler q) players e).map project =
-      (app.round (scheduler q) players (project e)).map project := by
-  have service := calendar q e late
-  simp only [ReactiveApplication.round, PMF.map_bind, service.1]
+    (app.round (builder q) players e).map project =
+      (app.round (builder q) players (project e)).map project := by
+  have rounds := calendar q e late
+  simp only [ReactiveApplication.round, PMF.map_bind, rounds.1]
   apply bind_congr_on_support _
   intro cmd chosen
-  have allowed := service.2 cmd chosen
+  have allowed := rounds.2 cmd chosen
   simp only [ReactiveApplication.dispatch, PMF.map_bind]
   exact bind_eq_of_map_eq _ _ project project (project_environment e cmd allowed clock)
     _ _ (fun x _ y _ same => project_resume players cmd allowed x y same)
@@ -180,8 +180,8 @@ private theorem warm (players : Player → app.Policy) :
 private theorem projected_rounds (q : Chance) (players : Player → app.Policy) (n : Nat)
     (e f : app.Execution) (late : 10 < e.environmentRecall.length)
     (clock : 1 < e.application.clock) (same : project e = project f) :
-    (app.runRounds (scheduler q) players n e).map project =
-      (app.runRounds (scheduler q) players n f).map project := by
+    (app.runRounds (builder q) players n e).map project =
+      (app.runRounds (builder q) players n f).map project := by
   induction n generalizing e f with
   | zero => simpa only [ReactiveApplication.runRounds, PMF.pure_map] using congrArg PMF.pure same
   | succ n ih =>
@@ -191,17 +191,17 @@ private theorem projected_rounds (q : Chance) (players : Player → app.Policy) 
       have h := congrArg (fun x : app.Execution => x.application.clock) same
       exact h
     have step := (project_round q players e late clock).trans
-      ((congrArg (fun x => (app.round (scheduler q) players x).map project) same).trans
+      ((congrArg (fun x => (app.round (builder q) players x).map project) same).trans
         (project_round q players f (len ▸ late) (clk ▸ clock)).symm)
     simp only [ReactiveApplication.runRounds, PMF.map_bind]
     apply bind_eq_of_map_eq _ _ _ _ step
     intro next reached other _ pair
-    have cursor := app.round_environmentRecall_length (scheduler q) players e next reached
+    have cursor := app.round_environmentRecall_length (builder q) players e next reached
     obtain ⟨cmd, _, dispatched⟩ := (PMF.mem_support_bind_iff ..).mp reached
     exact ih next other (by omega) ((warm players).dispatch cmd e next clock dispatched) pair
 
 /-- Bob's subsequent observed decision history is unaffected by hidden foreign packets
-and by the scheduler's earlier private observations. -/
+and by the builder's earlier private observations. -/
 theorem receiver_suffix_observation (q : Chance) (players : Player → app.Policy) (n : Nat)
     (e f : app.Execution) (late : 10 < e.environmentRecall.length)
     (clock : 1 < e.application.clock) (closed : aliceEvent ∈ e.application.config.cut.completed)
@@ -210,13 +210,13 @@ theorem receiver_suffix_observation (q : Chance) (players : Player → app.Polic
     (pending : (e.network.ownerNetwork bob).pending = (f.network.ownerNetwork bob).pending)
     (serial : e.network.nextSerial bob = f.network.nextSerial bob)
     (issued : (e.network.ownerNetwork bob).inputs = (f.network.ownerNetwork bob).inputs) :
-    (app.runRounds (scheduler q) players n e).map (fun x => (x.logs bob, x.observe app bob)) =
-      (app.runRounds (scheduler q) players n f).map (fun x => (x.logs bob, x.observe app bob)) := by
+    (app.runRounds (builder q) players n e).map (fun x => (x.logs bob, x.observe app bob)) =
+      (app.runRounds (builder q) players n f).map (fun x => (x.logs bob, x.observe app bob)) := by
   let read := fun x : app.Execution => (x.logs bob, x.observe app bob)
   have normalize (x : app.Execution) (t : 10 < x.environmentRecall.length)
       (c : 1 < x.application.clock) :
-      (app.runRounds (scheduler q) players n x).map read =
-        (app.runRounds (scheduler q) players n (project x)).map read := by
+      (app.runRounds (builder q) players n x).map read =
+        (app.runRounds (builder q) players n (project x)).map read := by
     have eqn := congrArg (PMF.map read)
       (projected_rounds q players n x (project x) t c (project_idem x).symm)
     have recover : read ∘ project = read := by
@@ -244,14 +244,14 @@ theorem receiver_suffix_observation (q : Chance) (players : Player → app.Polic
       (congrArg (fun k => List.replicate k emptyEntry) len)
       (Prod.ext log (Prod.ext v (congrArg PlayerView.publicView v)))))
   have clk : e.application.clock = f.application.clock :=
-    congrArg (fun view : PlayerView nativeGraph => view.publicView.clock) v
+    congrArg (fun view : PlayerView ledgerGraph => view.publicView.clock) v
   rw [normalize e late clock, normalize f (len ▸ late) (clk ▸ clock)]
   have step := receiver_continuation_traffic q (project e) (project f) players players rfl n
     (by simpa only [project, List.length_replicate] using Nat.lt_trans (by decide : 7 < 10) late)
     closed traffic
   let fromTraffic := fun t : MessageNetwork Player app.Payload ×
       List (MessageId Player × Bool) × List app.EnvironmentEntry × List app.PlayerEntry ×
-      PlayerView nativeGraph × PublicView nativeGraph =>
+      PlayerView ledgerGraph × PublicView ledgerGraph =>
         (t.2.2.2.1, (⟨t.1.observe bob, t.2.2.2.2.1, t.2.1⟩ : app.PlayerView))
   have recover : fromTraffic ∘ bindingTraffic deadlines leaks bob = read := by funext x; rfl
   simpa only [PMF.map_comp, recover] using congrArg (PMF.map fromTraffic) step
@@ -266,21 +266,21 @@ theorem publicAnswer_of_decode (final : app.Execution)
     (source : SourceProgram.Config Player simpleExpr program.terminalCtx)
     (decoded : sourceReadout setup deadlines leaks (app.finished final) = some source) :
     publicAnswer (app.finished final) = bobResult (publicOutcome program source) := by
-  change serviceSourceReadout _ _ _ _ (some _) = _ at decoded
-  rw [serviceSourceReadout_eq_decode, decodeConfig?] at decoded
+  change ledgerReadout _ _ _ _ (some _) = _ at decoded
+  rw [ledgerReadout_eq_decode, decodeConfig?] at decoded
   obtain ⟨cells, read, rfl⟩ := Option.map_eq_some_iff.mp decoded
   have cell := decodeState?_agrees (terminalRefs program) final.application.config.store _
     read bobPublication
   change final.application.config.store (.inr bobRevealEvent) = some (cells.get bobPublication)
     at cell
-  change (nativeGraph.publicStore final.application.config.store (.inr bobRevealEvent)).getD _ = _
-  rw [nativeGraph.publicStore_of_public _ _ (by decide), cell]
+  change (ledgerGraph.publicStore final.application.config.store (.inr bobRevealEvent)).getD _ = _
+  rw [ledgerGraph.publicStore_of_public _ _ (by decide), cell]
   rfl
 
-local notation "model" q => menu.information initial horizon (scheduler q)
+local notation "model" q => menu.information initial horizon (builder q)
 
 private theorem before_receiver (q : Chance) (e : app.Execution)
-    (trace : (menu.protocol initial horizon (scheduler q)).Trace (some ⟨15, none, e⟩))
+    (trace : (menu.protocol initial horizon (builder q)).Trace (some ⟨15, none, e⟩))
     (bit : Bool) (label : Fin 3) (slot : Fin 2) (published : Bool)
     (info : e.observe app bob = (afterExpiry bit label slot published).observe app bob)
     (past : e.logs bob = [bobObservationRecord bit label (slot == 0)]) :
@@ -290,11 +290,11 @@ private theorem before_receiver (q : Chance) (e : app.Execution)
   have raw := menu.toRawTrace _ _ _ trace
   have budget := command_budget q _ raw
   change 15 + e.environmentRecall.length = 26 at budget
-  have physical := congrArg ReactiveApplication.PlayerView.application info
+  have onLedger := congrArg ReactiveApplication.PlayerView.application info
   change e.application.playerView bob =
-    (afterExpiry bit label slot published).application.playerView bob at physical
-  rw [expiry_physical] at physical
-  have closed := cut_eq_of_publicView_eq (congrArg PlayerView.publicView physical)
+    (afterExpiry bit label slot published).application.playerView bob at onLedger
+  rw [expiry_ledger] at onLedger
+  have closed := cut_eq_of_publicView_eq (congrArg PlayerView.publicView onLedger)
   have serial : e.network.nextSerial bob = 0 := by
     have issued := app.serialRecall_history _ _ _ raw
     change e.SerialRecall app at issued
@@ -305,7 +305,7 @@ private theorem before_receiver (q : Chance) (e : app.Execution)
       (owner : decide (m.sender = bob) = true) : False := by
     rw [of_decide_eq_true owner, serial] at earlier
     omega
-  refine ⟨by omega, congrArg (fun v : PlayerView nativeGraph => v.publicView.clock) physical,
+  refine ⟨by omega, congrArg (fun v : PlayerView ledgerGraph => v.publicView.clock) onLedger,
     closed ▸ ?_, serial, List.filter_eq_nil_iff.mpr (fun m present => ?_),
     List.filter_eq_nil_iff.mpr (fun m present => ?_)⟩
   · exact Finset.mem_insert_self _ _
@@ -319,8 +319,8 @@ theorem receipt_answer_law_eq (q : Chance) (players : Player → app.Policy) (bi
     (info : site.1 = some ([bobObservationRecord bit label (slot == 0)],
       (afterExpiry bit label slot published).observe app bob))
     (h k : (model q).InformationHistory bob site.1) :
-    (app.finish initial horizon (scheduler q) players h.1.state).map publicAnswer =
-      (app.finish initial horizon (scheduler q) players k.1.state).map publicAnswer := by
+    (app.finish initial horizon (builder q) players h.1.state).map publicAnswer =
+      (app.finish initial horizon (builder q) players k.1.state).map publicAnswer := by
   obtain ⟨e, ⟨te⟩, view, past, _, run⟩ := receiver_history_origin q bit label slot published
     site info h
   obtain ⟨f, ⟨tf⟩, view', past', _, run'⟩ := receiver_history_origin q bit label slot published

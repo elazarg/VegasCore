@@ -8,10 +8,10 @@ public import Vegas.Ledger.Periodic.CandidateSupply
 
 @[expose] public section
 
-/-! # Binding a chosen value from a periodic callback after arbitrary traffic -/
+/-! # Binding a chosen value from a periodic activation after arbitrary traffic -/
 
 noncomputable section
-namespace Vegas.EventGraphRuntime.PeriodicService
+namespace Vegas.Ledger.Periodic
 
 open Interaction EventGraph
 
@@ -23,7 +23,7 @@ variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
 local notation "rt" => timeouts graph
 local notation "app" => reactiveApplication rt leaks
 local notation "startLaw" => initial graph leaks inputLaw
-local notation "schedule" => scheduler graph roster leaks
+local notation "schedule" => builder graph roster leaks
 
 /-- The owner's observable least fresh slot suffices to bind any typed value
 at a timely solitary turn. Every completion retaining this response records its
@@ -66,4 +66,4 @@ theorem fresh_binding_secures_value (c : (app).Control)
   have invariant := reactiveBindingInvariant_history rt leaks inputLaw horizon schedule legal
   exact ⟨installed, invariant.opening_stored ⟨.inr event, layout⟩ _ value installed known⟩
 
-end Vegas.EventGraphRuntime.PeriodicService
+end Vegas.Ledger.Periodic

@@ -10,7 +10,7 @@ public import Vegas.Ledger.Contract.HandleObservation
 
 noncomputable section
 
-namespace Vegas.EventGraphRuntime
+namespace Vegas.Ledger
 
 open GameTheory.Math.Probability Interaction EventGraph
 
@@ -21,17 +21,17 @@ variable {graph : Vegas.EventGraph Player L}
 /-- Expiry is determined by public readiness and clock metadata. Its failure
 completion is independent of hidden candidates. -/
 theorem environmentStep_expire_playerView_congr
-    (timeouts : EventTimeouts graph) (focal : Player) (event : graph.EventId)
+    (timeouts : EventTimeouts graph) (viewer : Player) (event : graph.EventId)
     (left right leftNext rightNext : State graph)
     (publicEq : left.publicView = right.publicView)
-    (observationEq : graph.playerObserve focal left.config =
-      graph.playerObserve focal right.config)
-    (candidatesEq : (fun slot => left.candidates.lookup (focal, slot)) =
-      fun slot => right.candidates.lookup (focal, slot))
+    (observationEq : graph.playerObserve viewer left.config =
+      graph.playerObserve viewer right.config)
+    (candidatesEq : (fun slot => left.candidates.lookup (viewer, slot)) =
+      fun slot => right.candidates.lookup (viewer, slot))
     (leftSupported : leftNext ∈ (environmentStep timeouts left (.expire event)).support)
     (rightSupported : rightNext ∈ (environmentStep timeouts right (.expire event)).support) :
-    leftNext.playerView focal = rightNext.playerView focal := by
-  have views : left.playerView focal = right.playerView focal := by
+    leftNext.playerView viewer = rightNext.playerView viewer := by
+  have views : left.playerView viewer = right.playerView viewer := by
     unfold State.playerView
     congr 1
   have statusEq : left.config.disqualified = right.config.disqualified :=
@@ -39,48 +39,48 @@ theorem environmentStep_expire_playerView_congr
   have cuts := cut_eq_of_completionOrder_eq left.config right.config
     (congrArg EventPlayerObservation.completionOrder observationEq)
   have clockEq : left.clock = right.clock := congrArg PublicView.clock publicEq
-  have activatedEq : left.activatedAt = right.activatedAt :=
-    congrArg PublicView.activatedAt publicEq
+  have readySinceEq : left.readySince = right.readySince :=
+    congrArg PublicView.readySince publicEq
   by_cases leftReady : left.config.cut.Ready event
   · have rightReady : right.config.cut.Ready event := by rw [← cuts]; exact leftReady
-    cases leftActivated : left.activatedAt event with
+    cases leftSince : left.readySince event with
     | none =>
-        have rightActivated : right.activatedAt event = none := by
-          rw [← activatedEq]; exact leftActivated
-        rw [environmentStep_expire_of_not_activated timeouts left event leftReady leftActivated,
+        have rightSince : right.readySince event = none := by
+          rw [← readySinceEq]; exact leftSince
+        rw [environmentStep_expire_of_readySince_none timeouts left event leftReady leftSince,
           PMF.mem_support_pure_iff _ _] at leftSupported
-        rw [environmentStep_expire_of_not_activated timeouts right event rightReady rightActivated,
+        rw [environmentStep_expire_of_readySince_none timeouts right event rightReady rightSince,
           PMF.mem_support_pure_iff _ _] at rightSupported
         subst leftNext
         subst rightNext
         exact views
     | some entered =>
-        have rightActivated : right.activatedAt event = some entered := by
-          rw [← activatedEq]; exact leftActivated
+        have rightSince : right.readySince event = some entered := by
+          rw [← readySinceEq]; exact leftSince
         by_cases due : timeouts.duration event ≤ left.clock - entered
         · have rightDue : timeouts.duration event ≤ right.clock - entered := by
             rw [← clockEq]; exact due
           cases view : nodeView graph event with
           | sample payload law outputEq codeEq =>
               rw [environmentStep_expire_sample_eq timeouts left event leftReady entered
-                leftActivated due payload law outputEq codeEq view,
+                leftSince due payload law outputEq codeEq view,
                 PMF.mem_support_pure_iff _ _] at leftSupported
               rw [environmentStep_expire_sample_eq timeouts right event rightReady entered
-                rightActivated rightDue payload law outputEq codeEq view,
+                rightSince rightDue payload law outputEq codeEq view,
                 PMF.mem_support_pure_iff _ _] at rightSupported
               subst leftNext
               subst rightNext
               exact views
           | bind owner payload outputEq codeEq =>
               rw [environmentStep_expire_bind_eq timeouts left event leftReady entered
-                leftActivated due owner payload outputEq codeEq view,
+                leftSince due owner payload outputEq codeEq view,
                 PMF.mem_support_pure_iff _ _] at leftSupported
               rw [environmentStep_expire_bind_eq timeouts right event rightReady entered
-                rightActivated rightDue owner payload outputEq codeEq view,
+                rightSince rightDue owner payload outputEq codeEq view,
                 PMF.mem_support_pure_iff _ _] at rightSupported
               subst leftNext
               subst rightNext
-              exact State.complete_playerView_congr left right focal publicEq observationEq
+              exact State.complete_playerView_congr left right viewer publicEq observationEq
                 candidatesEq event leftReady rightReady _ _ _ _
                 (fun _ => rfl) (fun _ => rfl) (by
                   rw [left.config.completion_bind_none_newlyDisqualified event owner payload
@@ -88,14 +88,14 @@ theorem environmentStep_expire_playerView_congr
                     owner payload outputEq codeEq, statusEq])
           | resolve owner payload binding checks outputEq codeEq =>
               rw [environmentStep_expire_resolve_eq timeouts left event leftReady entered
-                leftActivated due owner payload binding checks outputEq codeEq view,
+                leftSince due owner payload binding checks outputEq codeEq view,
                 PMF.mem_support_pure_iff _ _] at leftSupported
               rw [environmentStep_expire_resolve_eq timeouts right event rightReady entered
-                rightActivated rightDue owner payload binding checks outputEq codeEq view,
+                rightSince rightDue owner payload binding checks outputEq codeEq view,
                 PMF.mem_support_pure_iff _ _] at rightSupported
               subst leftNext
               subst rightNext
-              exact State.complete_playerView_congr left right focal publicEq observationEq
+              exact State.complete_playerView_congr left right viewer publicEq observationEq
                 candidatesEq event leftReady rightReady _ _ _ _
                 (fun _ => rfl) (fun _ => rfl) (by
                   rw [left.config.completion_resolve_newlyDisqualified event owner payload binding
@@ -103,10 +103,10 @@ theorem environmentStep_expire_playerView_congr
                     owner payload binding checks outputEq codeEq, statusEq])
         · have rightNotDue : ¬timeouts.duration event ≤ right.clock - entered := by
             rw [← clockEq]; exact due
-          rw [environmentStep_expire_of_not_due timeouts left event leftReady entered leftActivated
+          rw [environmentStep_expire_of_not_due timeouts left event leftReady entered leftSince
             due, PMF.mem_support_pure_iff _ _] at leftSupported
           rw [environmentStep_expire_of_not_due timeouts right event rightReady entered
-            rightActivated rightNotDue, PMF.mem_support_pure_iff _ _] at rightSupported
+            rightSince rightNotDue, PMF.mem_support_pure_iff _ _] at rightSupported
           subst leftNext
           subst rightNext
           exact views
@@ -119,4 +119,4 @@ theorem environmentStep_expire_playerView_congr
     subst rightNext
     exact views
 
-end Vegas.EventGraphRuntime
+end Vegas.Ledger

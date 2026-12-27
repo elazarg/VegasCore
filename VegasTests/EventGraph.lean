@@ -295,7 +295,7 @@ private theorem pairInitial_notTerminal : ¬ pairInitial.cut.Terminal := by
   simp [pairInitial, Vegas.EventGraph.Config.initial,
     EventOrder.Cut.empty] at zeroCompleted
 
-/-- The canonical and greatest public schedulers induce distinct first policy
+/-- The canonical and greatest public builders induce distinct first policy
 steps on the same genuinely concurrent configuration. -/
 example :
     (pairGraph.policyPlan pairProfile pairGraph.canonicalScheduler pairInitial

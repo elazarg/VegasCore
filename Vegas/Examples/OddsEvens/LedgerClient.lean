@@ -3,7 +3,7 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import Interaction.ReactiveLedgerPolicy
-public import Vegas.Examples.OddsEvens.Service
+public import Vegas.Examples.OddsEvens.Ledger
 public import Vegas.Ledger.Response.CanonicalDecision
 public import GameTheory.Math.Probability.FiniteUniform
 
@@ -16,7 +16,7 @@ open GameTheory.Math.Probability
 Even uses a fair commitment. Odd uses a fair commitment unless an authentic
 ledger certificate opens Even's accepted handle, in which case Odd chooses
 the opposite bit. Both players request their ordinary successful openings.
-Canonical service decisions handle packet allocation. Own submission recall
+Canonical responses handle packet allocation. Own submission recall
 suppresses repeat packets for the same event.
 Disqualification stops the client. All pending observations are erased
 before computing decisions, including observations in the player's recall.
@@ -28,10 +28,10 @@ noncomputable section
 
 namespace Vegas.Examples.OddsEvensLedgerClient
 
-open OddsEvens EventGraphRuntime Interaction GameTheory.Math.Probability
+open OddsEvens Ledger Interaction GameTheory.Math.Probability
 
-abbrev timeouts := OddsEvensService.timeouts
-abbrev app := OddsEvensService.app
+abbrev timeouts := OddsEvensLedger.timeouts
+abbrev app := OddsEvensLedger.app
 
 abbrev eventId (n : Fin 4) : compiled.EventId := n
 
@@ -53,14 +53,14 @@ def oddBitDistribution (view : app.PlayerView) : PMF Bool :=
 def ordinaryResponse (who : Player) (past : List app.PlayerEntry)
     (view : app.PlayerView) (event : compiled.EventId) (choice : compiled.Action event) :
     app.Action :=
-  (canonicalServiceDecision timeouts) OddsEvensService.leaks who past view event choice
+  (canonicalResponse timeouts) OddsEvensLedger.leaks who past view event choice
 
 def respond (who : Player) : app.Policy := fun past view =>
   if who ∈ view.application.publicView.observation.disqualified then PMF.pure ⟨none⟩
   else match view.application.publicView.ownTurn? who with
     | none => PMF.pure ⟨none⟩
     | some event =>
-        if (eventRecorded timeouts) OddsEvensService.leaks
+        if (eventRecorded timeouts) OddsEvensLedger.leaks
             past
             event then PMF.pure ⟨none⟩
         else match event with
@@ -100,7 +100,7 @@ theorem acceptedBit?_ledgerOnly (view : app.PlayerView) :
 theorem policy_at_informed_commitment (past : List app.PlayerEntry) (view : app.PlayerView)
     (included : odd ∉ view.application.publicView.observation.disqualified)
     (turn : view.application.publicView.ownTurn? odd = some (eventId 1))
-    (unsent : (eventRecorded timeouts) OddsEvensService.leaks
+    (unsent : (eventRecorded timeouts) OddsEvensLedger.leaks
       (past.map (ReactiveApplication.PlayerEntry.ledgerOnly app)) (eventId 1) =
           false)
     (bit : Bool) (known : acceptedBit? view = some bit) :
@@ -117,9 +117,9 @@ theorem policy_at_informed_commitment (past : List app.PlayerEntry) (view : app.
   rfl
 
 private theorem recorded_ledgerOnly (past : List app.PlayerEntry) (event : compiled.EventId) :
-    (eventRecorded timeouts) OddsEvensService.leaks
+    (eventRecorded timeouts) OddsEvensLedger.leaks
       (past.map (ReactiveApplication.PlayerEntry.ledgerOnly app)) event =
-    (eventRecorded timeouts) OddsEvensService.leaks
+    (eventRecorded timeouts) OddsEvensLedger.leaks
       past event := by
   simp only [eventRecorded, List.any_map, Function.comp_def,
     ReactiveApplication.PlayerEntry.ledgerOnly]
@@ -128,7 +128,7 @@ private theorem recorded_ledgerOnly (past : List app.PlayerEntry) (event : compi
 theorem policy_of_recorded (who : Player) (past : List app.PlayerEntry) (view : app.PlayerView)
     (event : compiled.EventId)
     (turn : view.application.publicView.ownTurn? who = some event)
-    (recorded : (eventRecorded timeouts) OddsEvensService.leaks
+    (recorded : (eventRecorded timeouts) OddsEvensLedger.leaks
       past event =
         true) : policy who past view = PMF.pure ⟨none⟩ := by
   simp only [policy, ReactiveApplication.ledgerPolicy, respond,

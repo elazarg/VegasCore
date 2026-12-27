@@ -11,14 +11,14 @@ public import Vegas.EventGraph.PrefixRestriction
 
 /-! # Accepted calls and the outputs they produce
 
-Every operation of the runtime keeps the meaning of a fixed candidate
-(`Vegas.EventGraphRuntime.keepsFixedCandidates_step`) and every stored field
-(`Vegas.EventGraphRuntime.keepsStore_step`).
+Every operation of the ledger keeps the meaning of a fixed candidate
+(`Vegas.Ledger.keepsFixedCandidates_step`) and every stored field
+(`Vegas.Ledger.keepsStore_step`).
 
 If a packet for an event is accepted, then the state holds a witness of it: the accepted handle
-or the disclosure that the packet carries (`Vegas.EventGraphRuntime.AcceptanceWitness`). The
+or the disclosure that the packet carries (`Vegas.Ledger.AcceptanceWitness`). The
 witness is kept until the event completes, and it determines the completion
-(`Vegas.EventGraphRuntime.AcceptanceWitness.step_eq_pure`).
+(`Vegas.Ledger.AcceptanceWitness.step_eq_pure`).
 -/
 
 noncomputable section
@@ -37,7 +37,7 @@ def IsFailure : (kind : EventField Player L) → kind.Value → Prop
 
 end Vegas.EventGraph.EventField
 
-namespace Vegas.EventGraphRuntime
+namespace Vegas.Ledger
 
 open Interaction EventGraph GameTheory.Math.Probability
 
@@ -73,7 +73,7 @@ def KeepsStore (before after : State graph) : Prop :=
 variable (timeouts : EventTimeouts graph)
   (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
 
-/-- **Fixed meanings stay fixed** under every runtime operation. -/
+/-- **Fixed meanings stay fixed** under every ledger operation. -/
 theorem keepsFixedCandidates_step :
     (reactiveApplication timeouts leaks).StepRelation KeepsFixedCandidates where
   refl _ _ _ := rfl
@@ -83,16 +83,16 @@ theorem keepsFixedCandidates_step :
     have registered := material.call.register_lookup_of_not_fresh state who handle fixed
     rw [submitStep_lookup_of_not_fresh _ _ _ _ (registered ▸ fixed), registered]
   handle state message next accepted handle fixed := by
-    obtain ⟨native, handled, rfl⟩ := reactiveHandle_call accepted
-    rw [native.drain_tables.2.1]
-    rcases handle_tables_cases timeouts state native _ handled with
+    obtain ⟨onLedger, handled, rfl⟩ := reactiveHandle_call accepted
+    rw [onLedger.drain_tables.2.1]
+    rcases handle_tables_cases timeouts state onLedger _ handled with
       ⟨_, candidate, _, candidates, _⟩ | ⟨_, candidates⟩
     · rw [candidates, state.candidates.lookup_freeze_eq_of_not_fresh handle candidate fixed]
     · rw [candidates]
   environment state command next reached handle _ := by
     rw [(reactiveApplication_environment_tables timeouts leaks state next command reached).2]
 
-/-- **Stored fields stay stored** under every runtime operation. -/
+/-- **Stored fields stay stored** under every ledger operation. -/
 theorem keepsStore_step : (reactiveApplication timeouts leaks).StepRelation KeepsStore where
   refl _ _ _ stored := stored
   submit state who material field value stored := by
@@ -104,14 +104,14 @@ theorem keepsStore_step : (reactiveApplication timeouts leaks).StepRelation Keep
     · split <;> exact stored
     · exact stored
   handle state message next accepted field value stored := by
-    obtain ⟨native, handled, rfl⟩ := reactiveHandle_call accepted
-    exact native.drain_store_of_some field value
-      (handle_store_of_some timeouts state native _ handled field value stored)
+    obtain ⟨onLedger, handled, rfl⟩ := reactiveHandle_call accepted
+    exact onLedger.drain_store_of_some field value
+      (handle_store_of_some timeouts state onLedger _ handled field value stored)
   environment state command next reached field value stored := by
     change next ∈ ((environmentStep timeouts state command).map State.drain).support at reached
-    obtain ⟨native, moved, rfl⟩ := PMF.support_map .. ▸ reached
-    exact native.drain_store_of_some field value
-      (environmentStep_store_of_some timeouts state native command moved field value stored)
+    obtain ⟨onLedger, moved, rfl⟩ := PMF.support_map .. ▸ reached
+    exact onLedger.drain_store_of_some field value
+      (environmentStep_store_of_some timeouts state onLedger command moved field value stored)
 
 /-- A call's fixed meaning certifies its actual action and typed output when accepted at `sent`. -/
 def AcceptanceWitness (event : graph.EventId)
@@ -171,20 +171,20 @@ theorem AcceptanceWitness.complete
       call, node, resolved, decision, outputValue⟩
   · rw [call] at accepted
     obtain ⟨active, ready, _, otherOwner, otherPayload, otherLayout, otherCode, _, sender,
-      _, _, _, nativeEq⟩ :=
+      _, _, _, ledgerEq⟩ :=
       (handle_commitment_iff timeouts state next message.id event candidate).mp accepted
     have sameKind := layoutEq.symm.trans otherLayout
     cases sameKind
     have activeOwner : owner ∉ state.config.disqualified := by simpa only [sender] using active
     have actor := nodeView_bind_actor layoutEq otherCode
     refine ⟨ready, state.config.actualDecision_of_active event owner actor activeOwner action, ?_⟩
-    rw [nativeEq]
+    rw [ledgerEq]
     change state.config.complete event ready _ _ = state.config.complete event ready action output
     rw [decision, outputValue]
   · rw [call] at accepted
     obtain ⟨active, ready, _, otherOwner, otherPayload, otherBinding, otherChecks,
       otherOutput, otherCode, _, otherResult, actualNode, sender, _, _, _, _, _,
-      actualResult, nativeEq⟩ :=
+      actualResult, ledgerEq⟩ :=
       (handle_opening_iff timeouts state next message.id event candidate raw).mp accepted
     rw [node] at actualNode
     cases actualNode
@@ -193,7 +193,7 @@ theorem AcceptanceWitness.complete
     have activeOwner : owner ∉ state.config.disqualified := by simpa only [sender] using active
     have actor := nodeView_resolve_actor outputEq codeEq
     refine ⟨ready, state.config.actualDecision_of_active event owner actor activeOwner action, ?_⟩
-    rw [nativeEq]
+    rw [ledgerEq]
     change state.config.complete event ready _ _ = state.config.complete event ready action output
     rw [decision, outputValue]
 
@@ -281,4 +281,4 @@ theorem AcceptanceWitness.binding_action_output {event : graph.EventId}
   · obtain ⟨candidate, raw, actor, ty, ref, checks, outputEq, _, _, _, _, _, _⟩ := opening
     cases binding.symm.trans outputEq
 
-end Vegas.EventGraphRuntime
+end Vegas.Ledger

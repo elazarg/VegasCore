@@ -12,11 +12,11 @@ public import Vegas.Ledger.Response.CompiledResolution
 /-! # Prescribed fresh calls conform to the audit
 
 On the support of the turn-counted policy, deferral trembles included and under
-every scheduler, every fresh submission of a player following the policy
+every builder, every fresh submission of a player following the policy
 satisfies the audit's public conformance rule
-(`Vegas.EventGraphRuntime.freshServiceEnvelope`) on the view it was made from.
+(`Vegas.Ledger.freshEnvelope`) on the view it was made from.
 A commitment names the counted slot, which is fresh there
-(`Vegas.EventGraphRuntime.canonicalSlot_fresh_of_used`), and the inclusion gate keeps every fresh
+(`Vegas.Ledger.canonicalSlot_fresh_of_used`), and the inclusion gate keeps every fresh
 call within its event's deadline.
 The slot argument uses the graph's actor serialization.
 -/
@@ -25,7 +25,7 @@ noncomputable section
 
 namespace Vegas
 
-open GameTheory.Math.Probability Interaction EventGraphRuntime
+open GameTheory.Math.Probability Interaction Ledger
 
 variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
   {graph : Vegas.EventGraph Player L} {timeouts : EventTimeouts graph}
@@ -40,13 +40,13 @@ section Decision
 turn of `who`, within its deadline, with the counted slot fresh, every fresh
 call of the canonical decision satisfies the audit's conformance rule on the
 current public view. -/
-theorem canonicalServiceDecision_freshServiceEnvelope {horizon remaining : Nat}
-    {scheduler : (app).Scheduler}
+theorem canonicalResponse_freshEnvelope {horizon remaining : Nat}
+    {builder : (app).Builder}
     {who : Player} {middle : (app).Execution}
     (trace :
         ((app).protocol
           (inputs.map State.initial)
-        horizon scheduler).Trace (some ⟨remaining, some who, middle⟩))
+        horizon builder).Trace (some ⟨remaining, some who, middle⟩))
     (event : graph.EventId)
     (turn : middle.application.publicView.ownTurn? who = some event)
     (within : middle.application.publicView.WithinDeadline timeouts event)
@@ -55,18 +55,18 @@ theorem canonicalServiceDecision_freshServiceEnvelope {horizon remaining : Nat}
     (action : graph.Action event)
     (material : (app).Submission)
     (submits :
-        (canonicalServiceDecision timeouts leaks who (middle.logs
+        (canonicalResponse timeouts leaks who (middle.logs
           who)
         (middle.observe (app) who) event
         action).transmission = some material) :
-    (freshServiceEnvelope timeouts) middle.application.publicView
+    (freshEnvelope timeouts) middle.application.publicView
       ⟨(who, middle.network.nextSerial who), (app).packet
         ((app).submit middle.application who material) who
         (middle.network.known who) material⟩ := by
-  have acceptable := canonicalServiceDecision_freshServiceAcceptable trace who event turn within
+  have acceptable := canonicalResponse_freshPacketAcceptable trace who event turn within
     action material submits
   have owned := (PublicView.ownTurn?_spec _ who event turn).2
-  have active := canonicalServiceDecision_active timeouts leaks who (middle.logs who)
+  have active := canonicalResponse_active timeouts leaks who (middle.logs who)
     (middle.observe app who) event action material submits
   cases node : nodeView graph event with
   | sample payload law outputEq codeEq =>
@@ -82,13 +82,13 @@ theorem canonicalServiceDecision_freshServiceEnvelope {horizon remaining : Nat}
         ⟨cast (congrArg EventGraph.EventField.Action outputEq) action, by simp⟩
       cases choice with
       | none =>
-          rw [canonicalServiceDecision_binding_none timeouts leaks who (middle.logs who)
+          rw [canonicalResponse_binding_none timeouts leaks who (middle.logs who)
             (middle.observe app who) event who payload outputEq codeEq node] at submits
           cases submits
       | some result =>
           have canonical := canonicalFreshSlot_canonical who (middle.observe app who).application
             fresh
-          rw [canonicalServiceDecision_binding timeouts leaks who (middle.logs who)
+          rw [canonicalResponse_binding timeouts leaks who (middle.logs who)
             (middle.observe app who) event payload outputEq codeEq node active _ canonical result]
             at submits
           cases Option.some.inj submits
@@ -97,10 +97,10 @@ theorem canonicalServiceDecision_freshServiceEnvelope {horizon remaining : Nat}
       obtain ⟨choice, rfl⟩ : ∃ choice : Bool,
           action = cast (congrArg EventGraph.EventField.Action outputEq.symm) choice :=
         ⟨cast (congrArg EventGraph.EventField.Action outputEq) action, by simp⟩
-      rw [canonicalServiceDecision_eq_of_not_bind timeouts leaks who (middle.logs who)
+      rw [canonicalResponse_eq_of_not_bind timeouts leaks who (middle.logs who)
         (middle.observe app who) event _
         (fun _ _ _ _ different => by rw [node] at different; cases different)] at submits
-      rcases serviceDecision_resolution_cases timeouts leaks who (middle.logs who)
+      rcases clientResponse_resolution_cases timeouts leaks who (middle.logs who)
         (middle.observe app who) event actor payload binding checks outputEq codeEq node choice
         with silent | ⟨candidate, value, evidence, _, _, _, responseEq⟩
       · rw [silent] at submits
@@ -118,14 +118,14 @@ from. -/
 def FreshCallsConform (execution : (app).Execution)
     (who : Player) : Prop := ∀ entry ∈ execution.logs who, ∀ material message,
     entry.action.transmission = some material → entry.emitted = some message →
-    (freshServiceEnvelope timeouts)
+    (freshEnvelope timeouts)
     entry.beforeView.application.publicView message
 
 /-- One round keeps the fresh calls of a player following the turn-counted
 policy conforming. -/
 theorem turnPolicy_round_freshCallsConform
     (serial : graph.ActorSerial) {horizon remaining : Nat}
-    {scheduler : (app).Scheduler}
+    {builder : (app).Builder}
     {players : Player → (app).Policy} {who : Player}
     {bound : graph.EventId → Nat} {turns : Nat}
     {timing : TurnTiming graph turns}
@@ -135,11 +135,11 @@ theorem turnPolicy_round_freshCallsConform
     (trace :
         ((app).protocol
           (inputs.map State.initial)
-        horizon scheduler).Trace (some ⟨remaining + 1, none, execution⟩))
+        horizon builder).Trace (some ⟨remaining + 1, none, execution⟩))
     (atTurn : OwnSubmissionsAtTurn timeouts leaks execution who)
     (valid : CanonicalSlotsUsed timeouts leaks execution who)
     (conform : FreshCallsConform execution who)
-    (reached : next ∈ ((app).round scheduler players execution).support) :
+    (reached : next ∈ ((app).round builder players execution).support) :
     FreshCallsConform next who := by
   obtain ⟨command, selected, middle, moved, cases⟩ := round_cases timeouts leaks reached
   have recallEq := (app).environmentStep_recall execution middle command moved
@@ -157,7 +157,7 @@ theorem turnPolicy_round_freshCallsConform
   · exact conformMiddle
   · obtain ⟨middleTrace⟩ := (app).raw_trace_environment (inputs.map State.initial)
       horizon
-        scheduler remaining execution middle command trace selected moved
+        builder remaining execution middle command trace selected moved
     rw [active] at middleTrace
     by_cases same : responder = who
     · subst responder
@@ -194,7 +194,7 @@ theorem turnPolicy_round_freshCallsConform
         have fresh := canonicalSlot_fresh_of_used timeouts leaks middleTrace who atMiddle
             validMiddle event
           (serial event) turn unrecorded
-        exact canonicalServiceDecision_freshServiceEnvelope middleTrace event turn
+        exact canonicalResponse_freshEnvelope middleTrace event turn
           fits.withinDeadline fresh action material
           (congrArg ReactiveApplication.Action.transmission decided.symm)
     · have different : who ≠ responder := fun equal => same equal.symm
@@ -202,13 +202,13 @@ theorem turnPolicy_round_freshCallsConform
       rw [(app).respond_recall_other middle responder who different response]
       exact conformMiddle
 
-/-- **Prescribed fresh calls conform to the audit.** Under every scheduler, in
+/-- **Prescribed fresh calls conform to the audit.** Under every builder, in
 every reference in which `who` follows the turn-counted policy, deferral
 trembles included, every fresh submission of `who` satisfies the audit's
 public conformance rule on the view it was made from. -/
-theorem turnPolicy_freshServiceEnvelope
+theorem turnPolicy_freshEnvelope
     (serial : graph.ActorSerial)
-    (scheduler : (app).Scheduler)
+    (builder : (app).Builder)
     (players : Player → (app).Policy) (who : Player)
     {bound : graph.EventId → Nat} {turns : Nat}
     (timing : TurnTiming graph turns)
@@ -216,14 +216,14 @@ theorem turnPolicy_freshServiceEnvelope
     (follows : players who = turnPolicy timeouts leaks bound turns timing reference who)
     (count : Nat) (execution : (app).Execution)
     (reached : execution ∈
-        ((app).roundsFrom (inputs.map State.initial) scheduler players count).support)
+        ((app).roundsFrom (inputs.map State.initial) builder players count).support)
     (entry : (app).PlayerEntry)
     (member : entry ∈ execution.logs who)
     (material : (app).Submission)
     (fresh : entry.action.transmission = some material)
     (message : Message Player (WitnessedPacket graph))
     (emitted : entry.emitted = some message) :
-    (freshServiceEnvelope timeouts)
+    (freshEnvelope timeouts)
     entry.beforeView.application.publicView message := by
   suffices conform : FreshCallsConform execution who from
     conform entry member material message fresh emitted
@@ -237,11 +237,11 @@ theorem turnPolicy_freshServiceEnvelope
   | succ count ih =>
       rw [(app).roundsFrom_succ] at reached
       obtain ⟨prior, priorMem, moved⟩ := Set.mem_iUnion₂.mp (PMF.support_bind .. ▸ reached)
-      obtain ⟨atTurn, valid⟩ := canonicalSlots_roundsFrom timeouts leaks inputs serial scheduler
+      obtain ⟨atTurn, valid⟩ := canonicalSlots_roundsFrom timeouts leaks inputs serial builder
           players who
         timing reference follows count prior priorMem
       obtain ⟨trace⟩ := (app).raw_trace_roundsFrom (inputs.map State.initial) (count + 1)
-          scheduler players count (Nat.le_succ count) prior priorMem
+          builder players count (Nat.le_succ count) prior priorMem
       rw [show count + 1 - count = 0 + 1 by omega] at trace
       exact turnPolicy_round_freshCallsConform serial follows trace atTurn valid
         (ih prior priorMem) moved

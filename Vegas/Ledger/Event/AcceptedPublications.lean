@@ -11,7 +11,7 @@ public import Vegas.Ledger.Response.SilentAction
 
 noncomputable section
 
-namespace Vegas.EventGraphRuntime
+namespace Vegas.Ledger
 
 open EventGraph
 
@@ -133,4 +133,4 @@ def OpensAcceptedPublications.publicationRule {reference : graph.BehavioralProfi
     rw [decides config event owner payload binding checks outputEq codeEq node owned active,
       acceptedEq, openAction_eq_cast_true outputEq publication]
 
-end Vegas.EventGraphRuntime
+end Vegas.Ledger

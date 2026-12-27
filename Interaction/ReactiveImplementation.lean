@@ -15,7 +15,7 @@ public import GameTheory.Math.Probability.ExpectationConditioning
 An implementation carries internal state between activations. Its behavioral
 realization conditions that state on the player's own observed inputs and
 semantic responses. Implementation state is absent from the execution result
-and is never passed to opponents, the application, or the scheduler.
+and is never passed to opponents, the application, or the builder.
 -/
 
 noncomputable section
@@ -88,7 +88,7 @@ theorem posterior_respond (execution : app.Execution) (who : Principal) (action 
   | some transmission =>
       simp only [Execution.respond, ↓reduceIte, posterior_snoc]
 
-/-- Disintegrate one real response using only the focal player's recall. The
+/-- Disintegrate one real response using only the deviating player's recall. The
 continuation may inspect the complete external execution and private state. -/
 theorem response_disintegrate {Result : Type} (execution : app.Execution) (who : Principal)
     (next : app.Execution → Memory → PMF Result) :
@@ -116,46 +116,46 @@ def resume (who : Principal) (players : Principal → app.Policy) (actor : Optio
         fun response => (execution.respond app who response.1, response.2)
     else (app.invoke players owner execution).map fun next => (next, memory)
 
-def round (who : Principal) (players : Principal → app.Policy) (scheduler : app.Scheduler)
+def round (who : Principal) (players : Principal → app.Policy) (builder : app.Builder)
     (execution : app.Execution) (memory : Memory) : PMF (app.Execution × Memory) :=
-  (scheduler execution.environmentRecall (execution.observeEnvironment app)).bind fun command =>
+  (builder execution.environmentRecall (execution.observeEnvironment app)).bind fun command =>
     (execution.environmentStep app command).bind fun next =>
       implementation.resume who players (command.actor? app) next memory
 
 /-- The single internal iteration retains private memory for composition of
-successive service segments. The memory is never placed in the execution. -/
-def runJoint (who : Principal) (players : Principal → app.Policy) (scheduler : app.Scheduler) :
+successive segments of the run. The memory is never placed in the execution. -/
+def runJoint (who : Principal) (players : Principal → app.Policy) (builder : app.Builder) :
     Nat → app.Execution → Memory → PMF (app.Execution × Memory)
   | 0, execution, memory => PMF.pure (execution, memory)
   | count + 1, execution, memory =>
-      (implementation.round who players scheduler execution memory).bind fun next =>
-        runJoint who players scheduler count next.1 next.2
+      (implementation.round who players builder execution memory).bind fun next =>
+        runJoint who players builder count next.1 next.2
 
 /-- The external result discards private memory from the same joint iteration. -/
-def run (who : Principal) (players : Principal → app.Policy) (scheduler : app.Scheduler)
+def run (who : Principal) (players : Principal → app.Policy) (builder : app.Builder)
     (count : Nat) (execution : app.Execution) (memory : Memory) : PMF app.Execution :=
-  (implementation.runJoint who players scheduler count execution memory).map Prod.fst
+  (implementation.runJoint who players builder count execution memory).map Prod.fst
 
 theorem run_zero (who : Principal) (players : Principal → app.Policy)
-    (scheduler : app.Scheduler) (execution : app.Execution) (memory : Memory) :
-    implementation.run who players scheduler 0 execution memory = PMF.pure execution := by
+    (builder : app.Builder) (execution : app.Execution) (memory : Memory) :
+    implementation.run who players builder 0 execution memory = PMF.pure execution := by
   simp only [run, runJoint, PMF.pure_map]
 
 theorem run_succ (who : Principal) (players : Principal → app.Policy)
-    (scheduler : app.Scheduler) (count : Nat) (execution : app.Execution) (memory : Memory) :
-    implementation.run who players scheduler (count + 1) execution memory =
-      (implementation.round who players scheduler execution memory).bind
-        (fun next => implementation.run who players scheduler count next.1 next.2) := by
+    (builder : app.Builder) (count : Nat) (execution : app.Execution) (memory : Memory) :
+    implementation.run who players builder (count + 1) execution memory =
+      (implementation.round who players builder execution memory).bind
+        (fun next => implementation.run who players builder count next.1 next.2) := by
   simp only [run, runJoint, PMF.map_bind]
 
 /-- The actual player implementation retains its final memory jointly with the
 external execution, using the posterior of its complete actual response recall. -/
 theorem realizeJoint
-    (who : Principal) (players : Principal → app.Policy) (scheduler : app.Scheduler)
+    (who : Principal) (players : Principal → app.Policy) (builder : app.Builder)
     (count : Nat) (execution : app.Execution) :
     (implementation.posterior (execution.logs who)).bind
-        (implementation.runJoint who players scheduler count execution) =
-      (app.runRounds scheduler (Function.update players who implementation.policy)
+        (implementation.runJoint who players builder count execution) =
+      (app.runRounds builder (Function.update players who implementation.policy)
         count execution).bind fun next =>
           (implementation.posterior (next.logs who)).map (Prod.mk next) := by
   induction count generalizing execution with
@@ -163,14 +163,14 @@ theorem realizeJoint
       simp only [Implementation.runJoint, runRounds, PMF.pure_bind]
       rfl
   | succ count ih =>
-      let next := implementation.runJoint who players scheduler count
+      let next := implementation.runJoint who players builder count
       have resumed (current : app.Execution) (actor : Option Principal) :
           (implementation.posterior (current.logs who)).bind (fun memory =>
             (implementation.resume who players actor current memory).bind
               fun result => next result.1 result.2) =
           (app.resume (Function.update players who implementation.policy) actor current).bind
             (fun middle =>
-              (app.runRounds scheduler (Function.update players who implementation.policy)
+              (app.runRounds builder (Function.update players who implementation.policy)
                 count middle).bind fun final =>
                   (implementation.posterior (final.logs who)).map (Prod.mk final)) := by
         cases actor with
@@ -192,7 +192,7 @@ theorem realizeJoint
               rw [← app.respond_recall_other current owner who (Ne.symm same) action]
               exact ih _
       change (implementation.posterior (execution.logs who)).bind
-        (fun memory => implementation.runJoint who players scheduler
+        (fun memory => implementation.runJoint who players builder
           (count + 1) execution memory) = _
       simp only [Implementation.runJoint, Implementation.round, runRounds,
         ReactiveApplication.round, dispatch, PMF.bind_bind]
@@ -207,15 +207,15 @@ theorem realizeJoint
 
 /-- Replacing any one player by its behavioral realization preserves the whole
 execution law against arbitrary opponents and observation-local scheduling. -/
-theorem realize (who : Principal) (players : Principal → app.Policy) (scheduler : app.Scheduler)
+theorem realize (who : Principal) (players : Principal → app.Policy) (builder : app.Builder)
     (count : Nat) (execution : app.Execution) :
     (implementation.posterior (execution.logs who)).bind
-        (implementation.run who players scheduler count execution) =
-      app.runRounds scheduler (Function.update players who implementation.policy)
+        (implementation.run who players builder count execution) =
+      app.runRounds builder (Function.update players who implementation.policy)
         count execution := by
   calc
     _ = ((implementation.posterior (execution.logs who)).bind
-        (implementation.runJoint who players scheduler count execution)).map Prod.fst := by
+        (implementation.runJoint who players builder count execution)).map Prod.fst := by
       rw [PMF.map_bind]
       rfl
     _ = _ := by
@@ -224,12 +224,12 @@ theorem realize (who : Principal) (players : Principal → app.Policy) (schedule
         PMF.bind_pure]
 
 theorem realize_initial (who : Principal) (players : Principal → app.Policy)
-    (scheduler : app.Scheduler) (count : Nat) (state : app.State) :
+    (builder : app.Builder) (count : Nat) (state : app.State) :
     implementation.initial.bind
-        (implementation.run who players scheduler count (Execution.initial app state)) =
-      app.runRounds scheduler (Function.update players who implementation.policy)
+        (implementation.run who players builder count (Execution.initial app state)) =
+      app.runRounds builder (Function.update players who implementation.policy)
         count (Execution.initial app state) :=
-  implementation.realize who players scheduler count (Execution.initial app state)
+  implementation.realize who players builder count (Execution.initial app state)
 
 end Implementation
 end Interaction.ReactiveApplication

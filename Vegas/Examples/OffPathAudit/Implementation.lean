@@ -7,7 +7,7 @@ public import Vegas.Game.Client.Implementation
 
 @[expose] public section
 
-/-! # Faithful implementation and rational rows on the funded service -/
+/-! # Faithful implementation and rational rows on the funded ledger -/
 
 noncomputable section
 
@@ -15,7 +15,7 @@ namespace Vegas.Examples.OffPathAudit
 
 open Interaction GameTheory
 
-/-- The funded service faithfully implements the exhibited intended assessment.
+/-- The funded ledger faithfully implements the exhibited intended assessment.
 Rational menu rows cannot represent any faithful implementation of that law. -/
 theorem faithful_implementation_without_rational_rows :
     let law := (setup.intendedImplementationProblem (fun _ => ()) (fun _ _ => 0)
@@ -29,7 +29,7 @@ theorem faithful_implementation_without_rational_rows :
             candidate.strategy) := by
   dsimp only
   constructor
-  · exact (auditedSpec.implements_iff_nonempty_compilation assessment).mpr native_equilibrium_exists
+  · exact (auditedSpec.implements_iff_nonempty_compilation assessment).mpr ledger_equilibrium_exists
   · intro represented
     obtain ⟨compiled, rows⟩ := (auditedSpec.implements_with_iff assessment _).mp represented
     exact no_rational_completion compiled rows

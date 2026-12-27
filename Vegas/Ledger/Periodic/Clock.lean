@@ -10,13 +10,13 @@ public import GameTheory.Protocol.History
 
 @[expose] public section
 
-/-! # Clock accounting for the periodic physical service -/
+/-! # Clock accounting for the periodic ledger -/
 
 noncomputable section
 
-namespace Vegas.EventGraphRuntime.PeriodicService
+namespace Vegas.Ledger.Periodic
 
-open EventGraphRuntime Interaction GameTheory GameTheory.Protocol
+open Ledger Interaction GameTheory GameTheory.Protocol
   GameTheory.Math.Probability
 
 variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
@@ -28,7 +28,7 @@ variable {graph : EventGraph Player L} {roster : Bool ≃ Player}
 local notation "app" => (reactiveApplication (timeouts graph)) leaks
 local notation "deadlines" => timeouts graph
 local notation "startLaw" => initial graph leaks inputLaw
-local notation "schedule" => scheduler graph roster leaks
+local notation "schedule" => builder graph roster leaks
 local notation "selectedCommand" => command graph roster leaks
 
 private theorem pending_head_ticks (view : (app).EnvironmentView) :
@@ -58,7 +58,7 @@ structure ClockAligned (inputs : graph.Inputs) (origin : Nat) (execution : (app)
   clock : execution.application.clock = origin + execution.environmentRecall.length / width
 
 theorem clock_aligned_invariant (inputs : graph.Inputs) (origin : Nat) :
-    (app).ServiceInvariant schedule (ClockAligned inputs origin) where
+    (app).RunInvariant schedule (ClockAligned inputs origin) where
   respond execution owner response aligned := by
     refine ⟨(reactiveStateInvariant deadlines leaks inputs).respond execution owner response
       aligned.valid, ?_⟩
@@ -82,7 +82,7 @@ theorem clock_history (control : (app).Control)
     (trace : ((app).protocol startLaw horizon schedule).Trace (some control)) :
     control.execution.application.clock =
       control.execution.environmentRecall.length / width := by
-  have invariant : (app).ServiceInvariant schedule
+  have invariant : (app).RunInvariant schedule
       (fun execution => ∃ inputs, ClockAligned inputs 0 execution) := {
     respond := by
       intro execution who action valid
@@ -104,4 +104,4 @@ theorem clock_history (control : (app).Control)
   obtain ⟨_, valid⟩ := actual
   simpa only [Nat.zero_add] using valid.clock
 
-end Vegas.EventGraphRuntime.PeriodicService
+end Vegas.Ledger.Periodic

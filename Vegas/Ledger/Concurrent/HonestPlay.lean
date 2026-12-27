@@ -24,7 +24,7 @@ noncomputable section
 
 namespace Vegas
 
-open Interaction EventGraphRuntime EventGraph GameTheory.Math.Probability
+open Interaction Ledger EventGraph GameTheory.Math.Probability
 
 variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
   {graph : Vegas.EventGraph Player L} {timeouts : EventTimeouts graph}
@@ -37,13 +37,13 @@ local notation "app" => reactiveApplication timeouts leaks
 publication interval. Repeated owners are allowed. -/
 theorem effective_publication_block_outcomeDistribution
     {horizon turns : Nat}
-    (scheduler : (app).Scheduler)
+    (builder : (app).Builder)
     (bound : graph.EventId → Nat)
     (relaxed : graph.RevealRelaxedOrdered)
     {delay : graph.EventId → Nat}
-    (contract : AsyncContract timeouts leaks
-      (inputs.map State.initial) horizon scheduler delay bound)
-    (timely : AsyncTimely timeouts delay bound)
+    (timely : TimelyBuilder timeouts leaks
+      (inputs.map State.initial) horizon builder delay bound)
+    (meets : MeetsDeadlines timeouts delay bound)
     (profile : graph.BehavioralProfile)
     (independent : ReadyIndependent profile) (opens : OpensPublications profile)
     {Outcome : Type*} (read : graph.Config → Outcome)
@@ -58,12 +58,12 @@ theorem effective_publication_block_outcomeDistribution
     (origin : (app).Execution)
     (inside : InBlock start finish origin.application.config)
     (supported : origin ∈ ((app).roundsFrom
-      (inputs.map State.initial) scheduler
+      (inputs.map State.initial) builder
       (turnPolicy timeouts leaks bound turns firstTurnTiming (effectiveOpening profile))
       origin.environmentRecall.length).support)
     (bounded : origin.environmentRecall.length ≤ horizon)
     (final : (app).Execution)
-    (reached : final ∈ ((app).runUntilHorizon scheduler
+    (reached : final ∈ ((app).runUntilHorizon builder
       (turnPolicy timeouts leaks bound turns firstTurnTiming (effectiveOpening profile))
       (fun current => BlockDone finish current.application.config) horizon origin).support) :
     BlockDone finish final.application.config ∧
@@ -84,14 +84,14 @@ theorem effective_publication_block_outcomeDistribution
   have decides : OpensAcceptedPublications (effectiveOpening profile) :=
     effectiveOpening_opensAccepted profile
   let holds := fun (remaining : Nat) (current : (app).Execution) =>
-    current ∈ ((app).roundsFrom (inputs.map State.initial) scheduler clients
+    current ∈ ((app).roundsFrom (inputs.map State.initial) builder clients
       current.environmentRecall.length).support ∧
     current.environmentRecall.length + remaining ≤ horizon ∧
     (¬ stop current → InBlock start finish current.application.config) ∧
     outcomeDistribution profile read current.application.config =
       outcomeDistribution profile read origin.application.config
   have preserved : ∀ remaining current, holds (remaining + 1) current → ¬ stop current →
-      ∀ next ∈ ((app).round scheduler clients current).support, holds remaining next := by
+      ∀ next ∈ ((app).round builder clients current).support, holds remaining next := by
     intro remaining current valid running next moved
     obtain ⟨currentSupport, currentBound, currentInside, currentLaw⟩ := valid
     have readyPublication (event : graph.EventId)
@@ -103,26 +103,26 @@ theorem effective_publication_block_outcomeDistribution
         outcomeDistribution profile read current.application.config := by
       refine (reactive_round_outcome_iff independent opens read keyed invariant
         timeouts leaks clients current readyPublication).mpr
-        ?_ scheduler next moved
+        ?_ builder next moved
       intro event owner due actor _active accepted
       apply False.elim
       apply due.not_within
-      exact effectivePublication_withinDeadline contract timely clients owner
+      exact effectivePublication_withinDeadline timely meets clients owner
         (effectiveOpening profile) decides rfl current.environmentRecall.length (by omega) current
         currentSupport event (relaxed.actorSerial event) actor due.ready
         (readyPublication event due.ready) accepted
-    have length := (app).round_environmentRecall_length scheduler clients current next moved
+    have length := (app).round_environmentRecall_length builder clients current next moved
     refine ⟨?_, by omega, ?_, stepLaw.trans currentLaw⟩
     · rw [length, (app).roundsFrom_succ]
       exact (PMF.mem_support_bind_iff _ _ _).mpr ⟨current, currentSupport, moved⟩
     · intro unfinished
       exact (currentInside running).path shaped
-        (reactive_round_graph_steps timeouts leaks scheduler clients current next moved) unfinished
+        (reactive_round_graph_steps timeouts leaks builder clients current next moved) unfinished
   have initial : holds (horizon - origin.environmentRecall.length) origin :=
     ⟨supported, by omega, fun _ => inside, rfl⟩
-  obtain ⟨_, _, _, _, law⟩ := (app).runUntil_support_holds scheduler clients stop holds preserved
+  obtain ⟨_, _, _, _, law⟩ := (app).runUntil_support_holds builder clients stop holds preserved
     (horizon - origin.environmentRecall.length) origin initial final reached
-  have done := runUntilHorizon_stop contract clients stop
+  have done := runUntilHorizon_stop timely clients stop
     (fun current terminal event _ => by rw [terminal]; exact Finset.mem_univ event)
     origin supported bounded final reached
   exact ⟨done, law⟩
@@ -139,13 +139,13 @@ private theorem continuation_pure_of_bind {α β : Type*} (law : PMF α) (next :
 
 private theorem honest_phase_outcomeDistribution
     {horizon turns : Nat}
-    (scheduler : (app).Scheduler)
+    (builder : (app).Builder)
     (bound : graph.EventId → Nat)
     (relaxed : graph.RevealRelaxedOrdered)
     {delay : graph.EventId → Nat}
-    (contract : AsyncContract timeouts leaks
-      (inputs.map State.initial) horizon scheduler delay bound)
-    (timely : AsyncTimely timeouts delay bound)
+    (timely : TimelyBuilder timeouts leaks
+      (inputs.map State.initial) horizon builder delay bound)
+    (meets : MeetsDeadlines timeouts delay bound)
     (profile : graph.BehavioralProfile)
     (submits : graph.SubmitsBindings profile)
     (opens : ∀ owner event (actor : graph.actor? event = some owner)
@@ -156,7 +156,7 @@ private theorem honest_phase_outcomeDistribution
     (keyed : ∀ left right, runKey left = runKey right → read left = read right)
     (invariant : ∀ config, read config.erase = read config)
     {rank : Nat} (origin : (app).Execution)
-    (boundary : PrefixBoundary (inputs.map State.initial) scheduler
+    (boundary : PrefixBoundary (inputs.map State.initial) builder
       (turnPolicy timeouts leaks bound turns
         firstTurnTiming
         (effectiveOpening (graph.prefixProfile profile))) rank origin)
@@ -168,7 +168,7 @@ private theorem honest_phase_outcomeDistribution
       firstTurnTiming reference
     ∃ finish, rank < finish ∧ finish ≤ graph.order.eventCount ∧
       BlockShaped (graph := graph) rank finish ∧
-      ((app).runUntilHorizon scheduler clients
+      ((app).runUntilHorizon builder clients
         (fun current => BlockDone finish current.application.config) horizon origin).bind
           (fun final => outcomeDistribution reference read final.application.config) =
         outcomeDistribution reference read origin.application.config := by
@@ -205,18 +205,18 @@ private theorem honest_phase_outcomeDistribution
   by_cases publication : (graph.outputLayout event).IsPublication
   · obtain ⟨finish, run⟩ := exists_revealRun publication
     refine ⟨finish, run.nonempty, run.bounded, run.shaped relaxed, ?_⟩
-    have each (final : (app).Execution) (reached : final ∈ ((app).runUntilHorizon scheduler clients
+    have each (final : (app).Execution) (reached : final ∈ ((app).runUntilHorizon builder clients
         (fun current => BlockDone finish current.application.config) horizon origin).support) :
         outcomeDistribution reference read final.application.config =
           outcomeDistribution reference read origin.application.config := by
       have result := effective_publication_block_outcomeDistribution
-        (turns := turns) scheduler bound relaxed
-        contract timely ordinary ordinaryIndependent ordinaryOpens read keyed invariant rank finish
+        (turns := turns) builder bound relaxed
+        timely meets ordinary ordinaryIndependent ordinaryOpens read keyed invariant rank finish
         run.publications run.closed origin (inside finish run.nonempty.le) boundary.supported
           budget final reached
       exact (same _).trans (result.2.trans (same _).symm)
     calc
-      _ = ((app).runUntilHorizon scheduler clients
+      _ = ((app).runUntilHorizon builder clients
           (fun current => BlockDone finish current.application.config) horizon origin).bind
             (fun _ => outcomeDistribution reference read origin.application.config) :=
         bind_congr_on_support _ each
@@ -259,9 +259,9 @@ private theorem honest_phase_outcomeDistribution
       let first := fun current : (app).Execution => BlockDone (rank + 1) current.application.config
       let second := fun current : (app).Execution => event ∈
           current.application.config.cut.completed
-      have stopping : (app).runUntilHorizon scheduler clients first horizon origin =
-          (app).runUntilHorizon scheduler clients second horizon origin := by
-        apply (app).runUntil_stop_congr scheduler clients first second
+      have stopping : (app).runUntilHorizon builder clients first horizon origin =
+          (app).runUntilHorizon builder clients second horizon origin := by
+        apply (app).runUntil_stop_congr builder clients first second
           (fun current => BlockDone rank current.application.config)
         · intro current earlier
           constructor
@@ -273,12 +273,12 @@ private theorem honest_phase_outcomeDistribution
               rwa [sameEvent]
         · intro current earlier _ next reached
           exact earlier.path (reactive_round_graph_steps timeouts leaks
-            scheduler clients current next reached)
+            builder clients current next reached)
         · intro query earlier
           exact (boundary.ordered.2 query).mpr earlier
       rw [stopping]
       exact soleSegment_outcomeDistribution (turns := turns)
-        scheduler delay bound contract timely reference independent read keyed clients event
+        builder delay bound timely meets reference independent read keyed clients event
         (fun _ _ => rfl) solitary leading publication origin ready boundary.supported
           (boundary.untouched event le_rfl) budget
     · obtain ⟨finish, commits⟩ := exists_commitRun publicOutput
@@ -290,11 +290,11 @@ private theorem honest_phase_outcomeDistribution
       refine ⟨finish, later, bounded,
         bindingInterval_shaped relaxed rank finish bindings barrier, ?_⟩
       obtain ⟨trace⟩ := (app).raw_trace_roundsFrom (inputs.map State.initial) horizon
-        scheduler
+        builder
         clients origin.environmentRecall.length budget origin boundary.supported
       have inputTrace := trace
       obtain ⟨seed, _, valid⟩ := reactive_history_invariant timeouts leaks inputs horizon
-        scheduler inputTrace
+        builder inputTrace
       have truthful : ∀ owner, OwnSubmissionsAtTurn
         timeouts leaks origin owner := by
         intro owner
@@ -302,7 +302,7 @@ private theorem honest_phase_outcomeDistribution
           (turnPolicy_submitsAtTurn timeouts leaks bound turns firstTurnTiming reference owner)
           (inputs.map State.initial) origin.environmentRecall.length origin
             boundary.supported
-      have fresh (owner : Player) := turnPolicy_freshCalls scheduler clients
+      have fresh (owner : Player) := turnPolicy_freshCalls builder clients
         owner firstTurnTiming reference rfl origin.environmentRecall.length
           origin
           boundary.supported
@@ -312,9 +312,9 @@ private theorem honest_phase_outcomeDistribution
           (graph.prefixProfile (effectiveOpening profile)) := by
         rw [commute]
         exact independent
-      have law := native_binding_block_outcomeDistribution (turns := turns)
+      have law := ledger_binding_block_outcomeDistribution (turns := turns)
         (budget := horizon - origin.environmentRecall.length)
-        scheduler bound relaxed contract timely (effectiveOpening profile) submits.effectiveOpening
+        builder bound relaxed timely meets (effectiveOpening profile) submits.effectiveOpening
         sourceIndependent read keyed origin valid.reachable trace truthful
         (roundsFrom_activationsAnswered origin.environmentRecall.length origin boundary.supported)
         (fun owner => (fresh owner).1) (fun owner => (fresh owner).2) rank (finish - rank)
@@ -330,13 +330,13 @@ private theorem honest_phase_outcomeDistribution
 arbitrary reveal-relaxed dependencies, whenever that continuation has no disqualifications. -/
 theorem honest_prefix_runToHorizon_outcomeDistribution
     {horizon turns : Nat}
-    (scheduler : (app).Scheduler)
+    (builder : (app).Builder)
     (bound : graph.EventId → Nat)
     (relaxed : graph.RevealRelaxedOrdered)
     {delay : graph.EventId → Nat}
-    (contract : AsyncContract timeouts leaks
-      (inputs.map State.initial) horizon scheduler delay bound)
-    (timely : AsyncTimely timeouts delay bound)
+    (timely : TimelyBuilder timeouts leaks
+      (inputs.map State.initial) horizon builder delay bound)
+    (meets : MeetsDeadlines timeouts delay bound)
     (profile : graph.BehavioralProfile)
     (submits : graph.SubmitsBindings profile)
     (opens : ∀ owner event (actor : graph.actor? event = some owner)
@@ -350,10 +350,10 @@ theorem honest_prefix_runToHorizon_outcomeDistribution
     let clients := turnPolicy timeouts leaks bound turns
       firstTurnTiming reference
     ∀ rank (origin : (app).Execution),
-      PrefixBoundary (inputs.map State.initial) scheduler clients rank origin →
+      PrefixBoundary (inputs.map State.initial) builder clients rank origin →
       origin.environmentRecall.length ≤ horizon →
       outcomeDistribution reference Config.disqualified origin.application.config = PMF.pure ∅ →
-      ((app).runToHorizon scheduler clients horizon origin).map
+      ((app).runToHorizon builder clients horizon origin).map
         (fun final => read final.application.config) =
           outcomeDistribution reference read origin.application.config := by
   classical
@@ -365,11 +365,11 @@ theorem honest_prefix_runToHorizon_outcomeDistribution
     intro boundary budget safe
     by_cases terminal : origin.application.config.cut.Terminal
     · have exactRead (final : (app).Execution) (member : final ∈
-          ((app).runToHorizon scheduler clients horizon origin).support) :
+          ((app).runToHorizon builder clients horizon origin).support) :
           read final.application.config = read origin.application.config :=
-        congrArg read (runRounds_config_eq_of_terminal scheduler clients _ origin final terminal
+        congrArg read (runRounds_config_eq_of_terminal builder clients _ origin final terminal
           member)
-      have pure : ((app).runToHorizon scheduler clients horizon origin).map
+      have pure : ((app).runToHorizon builder clients horizon origin).map
           (fun final => read final.application.config) =
             PMF.pure (read origin.application.config) :=
         (map_congr_on_support _ exactRead).trans (pmf_map_fun_const _ _)
@@ -393,11 +393,11 @@ theorem honest_prefix_runToHorizon_outcomeDistribution
         Prod.ext (invariant config) config.erase_disqualified
       obtain ⟨finish, later, endBound, shaped, phaseLaw⟩ := honest_phase_outcomeDistribution
         (turns := turns)
-        scheduler bound relaxed contract timely profile submits opens paired pairedKey
+        builder bound relaxed timely meets profile submits opens paired pairedKey
           pairedInvariant
         origin boundary budget pending currentClear
       let stop := fun current : (app).Execution => BlockDone finish current.application.config
-      let phase := (app).runUntilHorizon scheduler clients stop horizon origin
+      let phase := (app).runUntilHorizon builder clients stop horizon origin
       change phase.bind (fun final => outcomeDistribution reference paired
         final.application.config) =
         outcomeDistribution reference paired origin.application.config at phaseLaw
@@ -429,7 +429,7 @@ theorem honest_prefix_runToHorizon_outcomeDistribution
           _ = (outcomeDistribution reference paired origin.application.config).map Prod.fst :=
             congrArg (PMF.map Prod.fst) phaseLaw
           _ = _ := mapRead _
-      rw [(app).runToHorizon_eq_runUntilHorizon_bind scheduler clients stop, PMF.map_bind]
+      rw [(app).runToHorizon_eq_runUntilHorizon_bind builder clients stop, PMF.map_bind]
       calc
         _ = phase.bind (fun final => outcomeDistribution reference read final.application.config)
           := by
@@ -442,7 +442,7 @@ theorem honest_prefix_runToHorizon_outcomeDistribution
           have clearFinal := disqualified_eq_empty_of_outcomeDistribution reference
             final.application.config
             safeFinal
-          have done : stop final := runUntilHorizon_stop contract clients stop
+          have done : stop final := runUntilHorizon_stop timely clients stop
             (fun current completed query _ => by
               change current.application.config.cut.completed = Finset.univ at completed
               rw [completed]
@@ -453,17 +453,17 @@ theorem honest_prefix_runToHorizon_outcomeDistribution
               fun query beyond completed => Nat.not_lt.mpr (Nat.le_trans later.le beyond)
                 ((boundary.ordered.2 query).mp completed)⟩
           have within := blockRun_within_of_clear timeouts leaks
-            scheduler clients stop shaped (fun _ done => done)
+            builder clients stop shaped (fun _ done => done)
             (horizon - origin.environmentRecall.length) origin final
             (boundary.ordered.within later.le) reached clearFinal
           have finalPrefix := within.isPrefix endBound done
-          have future := blockRun_untouched shaped scheduler clients stop (fun _ done => done)
+          have future := blockRun_untouched shaped builder clients stop (fun _ done => done)
             (horizon - origin.environmentRecall.length) origin final inside
             (fun event beyond => boundary.untouched event (Nat.le_trans later.le beyond)) reached
-          obtain ⟨used, withinBudget, rounds, lengthEq⟩ := (app).runUntil_runRounds scheduler
+          obtain ⟨used, withinBudget, rounds, lengthEq⟩ := (app).runUntil_runRounds builder
               clients
             stop (horizon - origin.environmentRecall.length) origin final reached
-          have finalSupport := (app).roundsFrom_runUntil scheduler clients
+          have finalSupport := (app).roundsFrom_runUntil builder clients
             (inputs.map State.initial)
             stop (horizon - origin.environmentRecall.length) origin final boundary.supported reached
           have finalBudget : final.environmentRecall.length ≤ horizon := by omega
@@ -480,16 +480,16 @@ theorem honest_prefix_runToHorizon_outcomeDistribution
         _ = _ := phaseRead
 
 /-- At initialization, a canonical law without disqualifications transfers the complete honest
-native law. -/
+ledger law. -/
 theorem honest_prefix_roundsFrom_outcomeDistribution
     {horizon turns : Nat}
-    (scheduler : (app).Scheduler)
+    (builder : (app).Builder)
     (bound : graph.EventId → Nat)
     (relaxed : graph.RevealRelaxedOrdered)
     {delay : graph.EventId → Nat}
-    (contract : AsyncContract timeouts leaks
-      (inputs.map State.initial) horizon scheduler delay bound)
-    (timely : AsyncTimely timeouts delay bound)
+    (timely : TimelyBuilder timeouts leaks
+      (inputs.map State.initial) horizon builder delay bound)
+    (meets : MeetsDeadlines timeouts delay bound)
     (profile : graph.BehavioralProfile)
     (submits : graph.SubmitsBindings profile)
     (opens : ∀ owner event (actor : graph.actor? event = some owner)
@@ -505,7 +505,7 @@ theorem honest_prefix_roundsFrom_outcomeDistribution
     let reference := effectiveOpening (graph.prefixProfile profile)
     let clients := turnPolicy timeouts leaks bound turns
       firstTurnTiming reference
-    ((app).roundsFrom (inputs.map State.initial) scheduler clients horizon).map
+    ((app).roundsFrom (inputs.map State.initial) builder clients horizon).map
       (fun final => read final.application.config) =
         (inputs.map State.initial).bind
           (fun state => outcomeDistribution reference read state.config) := by
@@ -516,10 +516,10 @@ theorem honest_prefix_roundsFrom_outcomeDistribution
   apply bind_congr_on_support _
   intro state selected
   let execution := ReactiveApplication.Execution.initial app state
-  have supported : execution ∈ ((app).roundsFrom (inputs.map State.initial) scheduler
+  have supported : execution ∈ ((app).roundsFrom (inputs.map State.initial) builder
     clients
       execution.environmentRecall.length).support := by
-    change execution ∈ ((app).roundsFrom (inputs.map State.initial) scheduler clients 0).support
+    change execution ∈ ((app).roundsFrom (inputs.map State.initial) builder clients 0).support
     rw [ReactiveApplication.roundsFrom, PMF.support_bind]
     exact Set.mem_iUnion₂.mpr ⟨state, selected, by
       simp only [ReactiveApplication.runRounds, PMF.mem_support_pure_iff]
@@ -527,16 +527,16 @@ theorem honest_prefix_roundsFrom_outcomeDistribution
   have ordered : state.config.cut.IsPrefix 0 := by
     obtain ⟨seed, _, rfl⟩ := (PMF.mem_support_map_iff _ _ _).mp selected
     exact EventOrder.Cut.empty_isPrefix _
-  have boundary : PrefixBoundary (inputs.map State.initial) scheduler clients 0 execution := by
+  have boundary : PrefixBoundary (inputs.map State.initial) builder clients 0 execution := by
     refine ⟨supported, ordered, ?_⟩
     intro event _ owner entry member
     cases member
   have safeState := continuation_pure_of_bind (inputs.map State.initial)
     (fun state => outcomeDistribution reference Config.disqualified state.config) ∅ safe state
       selected
-  exact honest_prefix_runToHorizon_outcomeDistribution (turns := turns) scheduler bound relaxed
-    contract
-    timely profile
+  exact honest_prefix_runToHorizon_outcomeDistribution (turns := turns) builder bound relaxed
+    timely
+    meets profile
     submits
     opens read keyed invariant 0 execution boundary (Nat.zero_le _) safeState
 

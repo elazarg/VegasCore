@@ -25,7 +25,7 @@ noncomputable section
 namespace Vegas
 
 open SourceProgram GameTheory GameTheory.Protocol GameTheory.Protocol.ExecutionProtocol
-  GameTheory.Math.Probability GameTheory.Protocol.InformationModel Interaction EventGraphRuntime
+  GameTheory.Math.Probability GameTheory.Protocol.InformationModel Interaction Ledger
 
 section Response
 
@@ -67,8 +67,8 @@ variable {Player : Type} [DecidableEq Player] [Fintype Player] {L : IExpr} [IExp
   {timeouts : EventTimeouts setup.informationGraph}
   {leaks : MessageNetwork.ObservationRule Player (WitnessedPacket setup.informationGraph)}
   {bounds : MessageBounds setup.informationGraph} {horizon : Nat}
-  {scheduler : (application setup timeouts leaks).Scheduler}
-  {h : (onePacketProtocol setup timeouts leaks bounds horizon scheduler).History}
+  {builder : (application setup timeouts leaks).Builder}
+  {h : (onePacketProtocol setup timeouts leaks bounds horizon builder).History}
   {control : (application setup timeouts leaks).Control} {x : (setup.offeredProtocol omits).History}
   {point : ProtocolState setup.program} {who : Player}
 
@@ -100,7 +100,7 @@ theorem encodes {choice : Option (OwnAction Player L)}
       have offered := offered.2
       obtain ⟨commits, discloses⟩ := commitsValue_of_offered (sends source rfl) _ _ offered
       obtain ⟨rank, ⟨residual⟩⟩ := protocol_sourceResidual (failureProfile setup.program)
-        (bounds.onePacketMenu timeouts leaks) horizon scheduler turn.trace control rfl
+        (bounds.onePacketMenu timeouts leaks) horizon builder turn.trace control rfl
       have here := Option.some.inj ((decodedPoint_eq residual).symm.trans turn.decoded)
       obtain ⟨action, encoded⟩ := Option.isSome_iff_exists.mp
         (encodeEventAction?_isSome_of_offered (timeouts := timeouts) (leaks := leaks) who
@@ -143,7 +143,7 @@ theorem slot_free (number : Nat) :
   have free : ∀ serial, ¬ SlotCommitted ((application setup timeouts leaks).outputs
       (control.execution.logs who)) who serial →
         control.execution.application.candidates.lookup (who, .prepared serial) = .fresh :=
-    fun serial unused => (preparedFresh_history horizon scheduler turn.rawTrace who serial).mpr
+    fun serial unused => (preparedFresh_history horizon builder turn.rawTrace who serial).mpr
       fun used => unused ((history_slotCommitted_iff turn.rawTrace who serial).mp used)
   unfold TurnKey.slot
   rw [turnKey_outputs]
@@ -161,7 +161,7 @@ theorem slot_of_free {number : Nat}
         number := by
   unfold TurnKey.slot
   rw [turnKey_outputs]
-  exact ite_eq_right fun used => (preparedFresh_history horizon scheduler turn.rawTrace who
+  exact ite_eq_right fun used => (preparedFresh_history horizon builder turn.rawTrace who
     number).mp free ((history_slotCommitted_iff turn.rawTrace who number).mpr used)
 
 /-- A first commitment with a free candidate is permitted. -/
@@ -179,7 +179,7 @@ theorem permits_commitment {payload : L.Ty}
     rw [outputEq]
     exact decide_eq_true rfl
   · intro other earlier named call
-    refine (preparedFresh_history horizon scheduler turn.rawTrace who slot).mp free ?_
+    refine (preparedFresh_history horizon builder turn.rawTrace who slot).mp free ?_
     exact (history_slotCommitted_iff turn.rawTrace who slot).mpr
       ⟨other, earlier.1, earlier.2.1, named, call⟩
 
@@ -230,7 +230,7 @@ theorem carrying_opening {payload : L.Ty}
       carrying setup timeouts leaks who (control.execution.logs who)
           (control.execution.observe (application setup timeouts leaks) who) number choice =
         ⟨some submission⟩ ∧
-      canonicalServiceDecision timeouts leaks who (control.execution.logs who)
+      canonicalResponse timeouts leaks who (control.execution.logs who)
           (control.execution.observe (application setup timeouts leaks) who) event
           (cast (congrArg EventGraph.EventField.Action outputEq.symm) true) =
             ⟨some submission⟩ := by
@@ -257,12 +257,12 @@ theorem carrying_opening {payload : L.Ty}
     rw [show (control.execution.observe (application setup timeouts leaks)
       who).application.publicView.accepted binding.field = some handle from accepted]
     exact ite_eq_left own
-  obtain ⟨submission, sends⟩ : ∃ submission, (canonicalServiceDecision timeouts leaks who
+  obtain ⟨submission, sends⟩ : ∃ submission, (canonicalResponse timeouts leaks who
       (control.execution.logs who) (control.execution.observe (application setup timeouts leaks)
         who) event (cast (congrArg EventGraph.EventField.Action outputEq.symm)
           true)).transmission = some submission := by
-    unfold canonicalServiceDecision
-    simp only [canonicalReactiveDecision, ite_eq_right active, node, packet, Option.map_some,
+    unfold canonicalResponse
+    simp only [canonicalAction, ite_eq_right active, node, packet, Option.map_some,
       ReactiveApplication.SubmissionNormalization.action]
     exact ⟨_, rfl⟩
   obtain ⟨handle', value', accepted', _, openable', normal⟩ :=

@@ -24,16 +24,16 @@ theorem Execution.includePending_recall (execution : app.Execution) (id : Messag
   generalize execution.network.includePending id = pair
   rcases pair with ⟨_ | _, _⟩ <;> rfl
 
-/-- Equal scheduler inputs, shared activation samples, response kernels at each
+/-- Equal builder inputs, shared activation samples, response kernels at each
 sample, and the remaining environment kernels determine the mapped round law. -/
-theorem round_map_congr {Value : Type*} (scheduler : app.Scheduler)
+theorem round_map_congr {Value : Type*} (builder : app.Builder)
     (first second : Principal → app.Policy) (left right : app.Execution)
     (read : app.Execution → Value)
     (logs : left.environmentRecall = right.environmentRecall)
     (observed : left.observeEnvironment app = right.observeEnvironment app)
     (activation : ∀ actor,
       (.activate actor : app.Command) ∈
-        (scheduler right.environmentRecall (right.observeEnvironment app)).support →
+        (builder right.environmentRecall (right.observeEnvironment app)).support →
       ∀ sample ∈ (app.observePending actor (right.observationContext _)).support,
         let leftActive := left.sampledActivation app actor sample
         let rightActive := right.sampledActivation app actor sample
@@ -42,11 +42,11 @@ theorem round_map_congr {Value : Type*} (scheduler : app.Scheduler)
         ((second actor (rightActive.logs actor) (rightActive.observe app actor)).map
           (rightActive.respond app actor)).map read)
     (environment : ∀ command ∈
-      (scheduler right.environmentRecall (right.observeEnvironment app)).support,
+      (builder right.environmentRecall (right.observeEnvironment app)).support,
       command.actor? app = none →
       (left.environmentStep app command).map read =
         (right.environmentStep app command).map read) :
-    (app.round scheduler first left).map read = (app.round scheduler second right).map read := by
+    (app.round builder first left).map read = (app.round builder second right).map read := by
   unfold round
   rw [logs, observed, PMF.map_bind, PMF.map_bind]
   apply bind_congr_on_support _

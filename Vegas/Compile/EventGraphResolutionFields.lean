@@ -11,7 +11,7 @@ public import Vegas.EventGraph.ResolutionFields
 
 Source publication accounting consumes each commitment name once. The lowerer
 retains that discipline as a property of graph fields, independently of any
-runtime representation of commitment handles or certificates.
+representation of commitment handles on the ledger or certificates.
 -/
 
 noncomputable section

@@ -10,15 +10,15 @@ public import Interaction.ReactiveRoundTrace
 
 @[expose] public section
 
-/-! # The pot under silence and fair play in the unaudited physical game -/
+/-! # The pot under silence and fair play in the unaudited ledger game -/
 
 noncomputable section
 namespace Vegas.Examples.OddsEvensRaw
-open SourceProgram EventGraphRuntime Interaction GameTheory GameTheory.Protocol
-  GameTheory.Math.Probability OddsEvens OddsEvensService
+open SourceProgram Ledger Interaction GameTheory GameTheory.Protocol
+  GameTheory.Math.Probability OddsEvens OddsEvensLedger
 
-local notation "rt" => OddsEvensService.timeouts
-local notation "wire" => OddsEvensService.scheduler
+local notation "rt" => OddsEvensLedger.timeouts
+local notation "wire" => OddsEvensLedger.builder
 local notation "raw" => OddsEvens.bounds.rawMenu rt leaks
 local notation "pay" => disqualificationBase setup rt (fun _ => ()) sourceUtility (fun _ => 0) leaks
 
@@ -52,7 +52,7 @@ theorem silent_disqualifications (final : app.Execution)
     obtain ⟨state, _, played⟩ := (PMF.mem_support_bind_iff ..).mp reached
     exact silentInputs.runRounds wire horizon _ final rfl played
   have trace := (raw).toRawTrace initial horizon wire path
-  have done := contract.completes _ trace ⟨Nat.sub_self _, rfl⟩
+  have done := timely.completes _ trace ⟨Nat.sub_self _, rfl⟩
   have remembered : final.InputRecall app := app.history_inputRecall initial horizon wire trace
   have signed := signedCommitments_history rt leaks _ (by
     intro state mem
@@ -80,21 +80,22 @@ theorem silent_disqualifications (final : app.Execution)
   exact ⟨disqualified, disqualificationBase_of_disqualified setup rt (fun _ => ()) sourceUtility
     (fun _ => 0) leaks _ who disqualified⟩
 
-/-- The total pot has two different point-mass laws on initialized physical play.
+/-- The total pot has two different point-mass laws on initialized ledger play.
 The fair Nash equilibrium distributes 200, while silence distributes zero. -/
 theorem attainable_pots :
     let pot := fun s : app.ProtocolState => pay s even + pay s odd
-    (physicalService.physicalGame.play silentPlayers).map pot = PMF.pure 0 ∧
-      ∃ fair : Profile physicalService.physicalGame.sig,
-        IsεNash physicalService.physicalGame (pay) 0 fair ∧
-        (physicalService.physicalGame.play fair).map pot = PMF.pure 200 := by
+    (unauditedLedger.unrestrictedGame.play silentPlayers).map pot = PMF.pure 0 ∧
+      ∃ fair : Profile unauditedLedger.unrestrictedGame.sig,
+        IsεNash unauditedLedger.unrestrictedGame (pay) 0 fair ∧
+        (unauditedLedger.unrestrictedGame.play fair).map pot = PMF.pure 200 := by
   intro pot
   constructor
   · let plays := app.roundsFrom initial wire silentPlayers horizon
-    have native : physicalService.physicalGame.play silentPlayers = plays.map app.finished := by
-      unfold AsyncServiceSpec.physicalGame
-      dsimp only [physicalService, plays, initial]
-    rw [native, PMF.map_comp app.finished plays pot]
+    have onLedger : unauditedLedger.unrestrictedGame.play silentPlayers = plays.map app.finished :=
+        by
+      unfold LedgerSetup.unrestrictedGame
+      dsimp only [unauditedLedger, plays, initial]
+    rw [onLedger, PMF.map_comp app.finished plays pot]
     calc
       _ = (app.roundsFrom initial wire silentPlayers horizon).map (fun _ => (0 : ℝ)) := by
         apply map_congr_on_support
@@ -103,13 +104,13 @@ theorem attainable_pots :
         rw [(silent_disqualifications e reached even).2, (silent_disqualifications e reached odd).2,
           add_zero]
       _ = _ := PMF.map_const _ _
-  · obtain ⟨fair, nash, law⟩ := fair_unaudited_physical_nash
+  · obtain ⟨fair, nash, law⟩ := fair_unaudited_nash
     refine ⟨fair, nash, ?_⟩
     let total := fun pair : Option (Config Bool simpleExpr program.terminalCtx) × (Bool → ℝ) =>
       pair.2 even + pair.2 odd
     let joint := fun state : app.ProtocolState => (sourceReadout setup rt leaks state, pay state)
     have projected := congrArg (PMF.map total) law
-    apply ((PMF.map_comp joint (physicalService.physicalGame.play fair) total).symm.trans
+    apply ((PMF.map_comp joint (unauditedLedger.unrestrictedGame.play fair) total).symm.trans
       projected).trans
     unfold uniformJointDistribution
     rw [PMF.map_comp]

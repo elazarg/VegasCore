@@ -22,7 +22,7 @@ noncomputable section
 
 namespace Vegas
 
-open EventGraph EventGraphRuntime GameTheory.Math.Probability
+open EventGraph Ledger GameTheory.Math.Probability
 
 variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
   {graph : Vegas.EventGraph Player L}

@@ -21,13 +21,12 @@ recall. Once submitted, a pending canonical opening remains available for inclus
 
 At a resolution, an unavailable authentic opening and withholding use silence.
 Guard rejection is evaluated by the handler after authentic transmission.
-This file supplies the local finite menu and coverage, not that whole
-service or sequential-equilibrium correspondence.
+This file supplies the finite menu and its coverage.
 -/
 
 noncomputable section
 
-namespace Vegas.EventGraphRuntime
+namespace Vegas.Ledger
 
 open Interaction EventGraph GameTheory.Math.Probability
 
@@ -96,4 +95,4 @@ theorem binding_normalized_available (who : Player)
 
 end MessageBounds
 
-end Vegas.EventGraphRuntime
+end Vegas.Ledger

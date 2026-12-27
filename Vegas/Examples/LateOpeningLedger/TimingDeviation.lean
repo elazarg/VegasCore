@@ -12,20 +12,20 @@ public import Vegas.Examples.LateOpeningLedger.DrawIncentives
 
 noncomputable section
 namespace Vegas.Examples.LateOpeningLedger
-open SourceProgram EventGraph EventGraphRuntime Interaction GameTheory GameTheory.Enforcement
-  GameTheory.Math.Probability GameTheory.Protocol LateOpeningRuntimeSource
+open SourceProgram EventGraph Ledger Interaction GameTheory GameTheory.Enforcement
+  GameTheory.Math.Probability GameTheory.Protocol LateOpeningSource
 
-local notation "model" q => menu.information initial horizon (scheduler q)
+local notation "model" q => menu.information initial horizon (builder q)
 
 theorem before_binding_rounds (q : Chance) (left right : Player → app.Policy)
     (same : left alice = right alice) (n : Nat) (e : app.Execution)
     (early : e.environmentRecall.length + n ≤ 11)
     (apart : e.environmentRecall.length + n ≤ 4 ∨ 4 < e.environmentRecall.length) :
-    app.runRounds (scheduler q) left n e = app.runRounds (scheduler q) right n e := by
+    app.runRounds (builder q) left n e = app.runRounds (builder q) right n e := by
   induction n generalizing e with
   | zero => rfl
   | succ n ih =>
-    have first : app.round (scheduler q) left e = app.round (scheduler q) right e := by
+    have first : app.round (builder q) left e = app.round (builder q) right e := by
       unfold ReactiveApplication.round
       apply bind_congr_on_support _
       intro cmd chosen
@@ -43,55 +43,55 @@ theorem before_binding_rounds (q : Chance) (left right : Player → app.Policy)
     simp only [ReactiveApplication.runRounds, ← first]
     apply bind_congr_on_support _
     intro next reached
-    apply ih next <;> rw [app.round_environmentRecall_length (scheduler q) left e next reached] <;>
+    apply ih next <;> rw [app.round_environmentRecall_length (builder q) left e next reached] <;>
       omega
 
 theorem interim_round (q : Chance) (bit : Bool) (label : Fin 3) (slot : Fin 2)
     (reward forfeit : ℝ) (deposit : Player → ℝ) (penalty : 0 ≤ forfeit)
     (strict : 1 + forfeit < deposit bob) (a : (model q).BehavioralAssessment)
     (equilibrium : a.IsSequentialEquilibrium (menu.decisionInformationAntichain initial horizon
-      (scheduler q)) (menu.bounded initial horizon (scheduler q)).wellFoundedHistories
+      (builder q)) (menu.bounded initial horizon (builder q)).wellFoundedHistories
       (fun who h => payoff reward forfeit deposit h.state who)) :
-    let players := menu.decodeProfile initial horizon (scheduler q) a.strategy
+    let players := menu.decodeProfile initial horizon (builder q) a.strategy
     let changed := Function.update players alice (latePlayers bit slot alice)
-    app.round (scheduler q) changed (beforeBob bit label slot) =
+    app.round (builder q) changed (beforeBob bit label slot) =
       PMF.pure (bobObserved bit label slot (slot == 0)) := by
   intro players changed
   let e := beforeBob bit label slot
   let ids : Finset (MessageId Player) := if slot == 0 then {(alice, 0)} else ∅
   let activated := e.sampledActivation app bob ids
-  have selected : (scheduler q e.environmentRecall (e.observeEnvironment app)) =
+  have selected : (builder q e.environmentRecall (e.observeEnvironment app)) =
       PMF.pure (.activate bob) := rfl
   have sample : leaks bob (e.observationContext app) = PMF.pure ids := by fin_cases slot <;> rfl
   have moved : e.environmentStep app (.activate bob) = PMF.pure activated := by
     rw [ReactiveApplication.Execution.activation_samples]
     change (leaks bob _).map _ = _
     rw [sample, PMF.pure_map]
-  obtain ⟨initialTrace⟩ := menu.trace_initial initial horizon (scheduler q) _
-    (initialPhysical_supported bit label)
-  have reached : e ∈ (app.runRounds (scheduler q) (latePlayers bit slot) 4
+  obtain ⟨initialTrace⟩ := menu.trace_initial initial horizon (builder q) _
+    (initialLedger_supported bit label)
+  have reached : e ∈ (app.runRounds (builder q) (latePlayers bit slot) 4
       (initialExecution bit label)).support := by
     rw [beforeBob_run]
     exact (PMF.mem_support_pure_iff ..).2 rfl
-  obtain ⟨atFour⟩ := menu.trace_runRounds_of_admissible initial horizon (scheduler q)
+  obtain ⟨atFour⟩ := menu.trace_runRounds_of_admissible initial horizon (builder q)
     (latePlayers bit slot) (latePlayers_admissible q bit slot) 22 4 _ e initialTrace reached
-  obtain ⟨trace⟩ := menu.trace_environment initial horizon (scheduler q) 21 e activated
+  obtain ⟨trace⟩ := menu.trace_environment initial horizon (builder q) 21 e activated
     (.activate bob) atFour (by rw [selected]; simp) (by rw [moved]; simp)
-  let h : (menu.protocol initial horizon (scheduler q)).History := ⟨_, trace⟩
+  let h : (menu.protocol initial horizon (builder q)).History := ⟨_, trace⟩
   obtain ⟨site, observed⟩ := (model q).exists_informationSite_of_active bob h
     (by change ¬ ((21 : Nat) = 0 ∧ _); simp) rfl
   have past : activated.logs bob = [] := by fin_cases slot <;> rfl
   have info : site.1 = some ([], activated.observe app bob) := by
     rw [← past]
-    exact observed.trans (menu.info initial horizon (scheduler q) bob trace)
+    exact observed.trans (menu.info initial horizon (builder q) bob trace)
   have quiet := equilibrium_interim_silence q reward forfeit deposit penalty strict a equilibrium
     site (activated.observe app bob) info (by fin_cases slot <;> rfl)
-  change app.round (scheduler q) changed e = _
+  change app.round (builder q) changed e = _
   rw [ReactiveApplication.round, selected, PMF.pure_bind, ReactiveApplication.dispatch, moved,
     PMF.pure_bind]
   change ((changed bob (activated.logs bob) (activated.observe app bob)).map _) = _
   rw [past, show changed bob = players bob from Function.update_of_ne (by decide : bob ≠ alice) _ _]
-  change ((menu.decodeProfile initial horizon (scheduler q) a.strategy bob [] _).map _) = _
+  change ((menu.decodeProfile initial horizon (builder q) a.strategy bob [] _).map _) = _
   rw [quiet, PMF.pure_map]
   rfl
 
@@ -101,10 +101,10 @@ theorem unilateral_late_lottery (q : Chance) (bit : Bool) (label : Fin 3) (slot 
     (reward forfeit : ℝ) (deposit : Player → ℝ) (penalty : 0 ≤ forfeit)
     (strict : 1 + forfeit < deposit bob) (a : (model q).BehavioralAssessment)
     (equilibrium : a.IsSequentialEquilibrium (menu.decisionInformationAntichain initial horizon
-      (scheduler q)) (menu.bounded initial horizon (scheduler q)).wellFoundedHistories
+      (builder q)) (menu.bounded initial horizon (builder q)).wellFoundedHistories
       (fun who h => payoff reward forfeit deposit h.state who)) :
-    let players := menu.decodeProfile initial horizon (scheduler q) a.strategy
-    app.runRounds (scheduler q) (Function.update players alice (latePlayers bit slot alice)) 11
+    let players := menu.decodeProfile initial horizon (builder q) a.strategy
+    app.runRounds (builder q) (Function.update players alice (latePlayers bit slot alice)) 11
       (initialExecution bit label) =
       mix q.1 q.2.1 q.2.2 (PMF.pure (afterExpiry bit label slot true))
         (PMF.pure (afterExpiry bit label slot false)) := by
@@ -120,8 +120,8 @@ theorem unilateral_late_lottery (q : Chance) (bit : Bool) (label : Fin 3) (slot 
   have last := before_binding_rounds q changed orig own 6 after (by omega) (Or.inr (by omega))
   rw [← initialized_expiry, show 11 = 4 + 7 from rfl, ReactiveApplication.runRounds_add,
     ReactiveApplication.runRounds_add]
-  change (app.runRounds (scheduler q) changed 4 start).bind _ = _
-  rw [first, show app.runRounds (scheduler q) orig 4 start = _ from beforeBob_run q bit label slot,
+  change (app.runRounds (builder q) changed 4 start).bind _ = _
+  rw [first, show app.runRounds (builder q) orig 4 start = _ from beforeBob_run q bit label slot,
     PMF.pure_bind, PMF.pure_bind, ReactiveApplication.runRounds, ReactiveApplication.runRounds,
     interim_round q bit label slot reward forfeit deposit penalty strict a equilibrium,
     bob_round, PMF.pure_bind, PMF.pure_bind]

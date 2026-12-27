@@ -18,7 +18,7 @@ by the exact sets of disqualifications permitted as exceptions.
 
 noncomputable section
 
-namespace Vegas.EventGraphRuntime
+namespace Vegas.Ledger
 
 open EventGraph GameTheory.Math.Probability Interaction
 
@@ -64,11 +64,11 @@ ready-independent profile through a key-determined readout. -/
 theorem outcomeDistribution_drain {Outcome : Type*} {profile : graph.BehavioralProfile}
     (independent : ReadyIndependent profile) (read : graph.Config → Outcome)
     (keyed : ∀ left right : graph.Config, runKey left = runKey right → read left = read right)
-    (state : EventGraphRuntime.State graph) :
+    (state : Ledger.State graph) :
     outcomeDistribution profile read state.drain.config = outcomeDistribution profile read
       state.config :=
   outcomeDistribution_eq_of_canonicalDistribution_eq read keyed
-    (EventGraphRuntime.State.drain_canonicalDistribution independent state)
+    (Ledger.State.drain_canonicalDistribution independent state)
 
 /-- An initial segment of the canonical executor preserves its terminal continuation law. -/
 theorem runPlan_bind_outcomeDistribution {Outcome : Type*} (profile : graph.BehavioralProfile)
@@ -197,7 +197,7 @@ theorem reactive_round_publication_disqualifications_iff
     (publications : ∀ event, execution.application.config.cut.Ready event →
       (graph.outputLayout event).IsPublication)
     (exception : Finset Player → Prop) :
-    (∀ scheduler next, next ∈ ((reactiveApplication timeouts leaks).round scheduler players
+    (∀ builder next, next ∈ ((reactiveApplication timeouts leaks).round builder players
       execution).support →
       exception next.application.config.disqualified ∨
         (next.application.config.disqualified = ∅ ∧ canonicalDistribution profile
@@ -223,4 +223,4 @@ theorem reactive_round_publication_disqualifications_iff
     rw [State.completeFailure_disqualified _ _ _ owner actor, clear]
     exact allowed event owner due actor
 
-end Vegas.EventGraphRuntime
+end Vegas.Ledger

@@ -16,7 +16,7 @@ public import VegasTests.SourceSemantics
 /-! # Source-ranked compiler regressions
 
 Information dependencies retain source order, public disqualification timing and actual
-choices. Arbitrary schedulers and deviations use exact full-configuration laws.
+choices. Arbitrary builders and deviations use exact full-configuration laws.
 Heterogeneous values, correlated initial inputs and public chance stay supported.
 -/
 
@@ -103,7 +103,7 @@ def pairProfile : SourceProgram.BehavioralProfile pairSource :=
       (fun _ _ _ => PMF.pure true,
        (fun _ _ _ => PMF.pure true, PUnit.unit))))
 
-/-- Every graph profile, including arbitrary deviations, has one scheduler law. -/
+/-- Every graph profile, including arbitrary deviations, has one builder law. -/
 example (scheduler : pairGraph.PublicScheduler) (profile : pairGraph.BehavioralProfile) :
     pairGraph.runPolicies scheduler profile pairConfig.inputs =
       pairGraph.runPolicies pairGraph.canonicalScheduler profile pairConfig.inputs :=
@@ -161,7 +161,7 @@ example : encodeInputs SourceSemantics.mixedState ⟨0, by decide⟩ =
     PublicationResult.success true := rfl
 
 /-- The complete mixed program has its source law under every adaptive public
-scheduler, not just under the canonical schedule. -/
+builder, not just under the canonical schedule. -/
 example (scheduler : SourceSemantics.mixedSetup.informationGraph.PublicScheduler)
     (profile : SourceProgram.BehavioralProfile SourceSemantics.mixedSetup.program) :
     (SourceSemantics.mixedSetup.informationGraph.terminalOutcomes scheduler
@@ -210,10 +210,10 @@ def omissionChain : SourceProgram Bool simpleExpr [] ∅ :=
 
 abbrev omissionGraph := (toInformationGraph omissionChain).sequentialize
 
-def omissionInitial : EventGraphRuntime.State omissionGraph :=
+def omissionInitial : Ledger.State omissionGraph :=
   .initial (encodeInputs (Env.empty (CellVal simpleExpr)))
 
-def omitted : EventGraphRuntime.State omissionGraph :=
+def omitted : Ledger.State omissionGraph :=
   omissionInitial.completeFailure ⟨0, by decide⟩ (by decide)
 
 theorem firstAutomatic : omitted.AutomaticReady ⟨1, by decide⟩ := by
@@ -258,15 +258,15 @@ example (profile : omissionGraph.BehavioralProfile) :
   calc
     _ = omissionGraph.runPlan (omissionGraph.policyPlan profile omissionGraph.canonicalScheduler)
           afterFirstAutomatic.config.remaining afterFirstAutomatic.config :=
-      EventGraphRuntime.State.completeAutomatic_runPlan_canonical _ profile omitted
+      Ledger.State.completeAutomatic_runPlan_canonical _ profile omitted
         ⟨1, by decide⟩ firstAutomatic
     _ = omissionGraph.runPlan (omissionGraph.policyPlan profile omissionGraph.canonicalScheduler)
           afterSecondAutomatic.config.remaining afterSecondAutomatic.config :=
-      EventGraphRuntime.State.completeAutomatic_runPlan_canonical _ profile afterFirstAutomatic
+      Ledger.State.completeAutomatic_runPlan_canonical _ profile afterFirstAutomatic
         ⟨2, by decide⟩ secondAutomatic
     _ = omissionGraph.runPlan (omissionGraph.policyPlan profile omissionGraph.canonicalScheduler)
           afterThirdAutomatic.config.remaining afterThirdAutomatic.config :=
-      EventGraphRuntime.State.completeAutomatic_runPlan_canonical _ profile afterSecondAutomatic
+      Ledger.State.completeAutomatic_runPlan_canonical _ profile afterSecondAutomatic
         ⟨3, by decide⟩ thirdAutomatic
     _ = _ := by
       have finished : afterThirdAutomatic.config.remaining = 0 := by decide

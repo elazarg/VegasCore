@@ -9,7 +9,7 @@ public import Vegas.Examples.LateLeak.Game
 /-! # The late-turn game under a settle-late builder
 
 This game places the sender and listener of the late-turn game in an
-asynchronous runtime with a builder that settles every late packet at once,
+asynchronous ledger with a builder that settles every late packet at once,
 after the sender's last late activation, and with a stateless leak rule.
 
 A sender of type `(v, s)` has a protected turn, a first late turn and a second

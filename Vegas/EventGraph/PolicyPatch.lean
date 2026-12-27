@@ -87,24 +87,24 @@ theorem runPlan_congr_of_actionDistribution (scheduler : graph.PublicScheduler)
 
 /-- One policy realizes a canonical head window followed by one common tail policy. -/
 theorem exists_canonical_policy_splice
-    (reference : graph.BehavioralProfile) (focal : Player)
-    (head tail : graph.BehavioralPolicy focal) (start headCount tailCount : Nat)
+    (reference : graph.BehavioralProfile) (deviator : Player)
+    (head tail : graph.BehavioralPolicy deviator) (start headCount tailCount : Nat)
     (bounded : start + headCount ≤ graph.order.eventCount) :
-    ∃ policy : graph.BehavioralPolicy focal, ∀ origin : graph.Config,
+    ∃ policy : graph.BehavioralPolicy deviator, ∀ origin : graph.Config,
       origin.cut.IsPrefix start →
-      graph.runPlan (graph.policyPlan (Function.update reference focal policy)
+      graph.runPlan (graph.policyPlan (Function.update reference deviator policy)
         graph.canonicalScheduler) (headCount + tailCount) origin =
-        (graph.runPlan (graph.policyPlan (Function.update reference focal head)
+        (graph.runPlan (graph.policyPlan (Function.update reference deviator head)
           graph.canonicalScheduler) headCount origin).bind
-          (graph.runPlan (graph.policyPlan (Function.update reference focal tail)
+          (graph.runPlan (graph.policyPlan (Function.update reference deviator tail)
             graph.canonicalScheduler) tailCount) := by
   classical
-  let policy : graph.BehavioralPolicy focal := fun event actor observation active =>
+  let policy : graph.BehavioralPolicy deviator := fun event actor observation active =>
     if event.val < start + headCount then head event actor observation active
     else tail event actor observation active
-  let full := Function.update reference focal policy
-  let initial := Function.update reference focal head
-  let final := Function.update reference focal tail
+  let full := Function.update reference deviator policy
+  let initial := Function.update reference deviator head
+  let final := Function.update reference deviator tail
   have outside (config : graph.Config) (event : graph.EventId)
       (later : ¬ event.val < start + headCount) :
       actionDistribution full config event = actionDistribution final config event := by
@@ -116,7 +116,7 @@ theorem exists_canonical_policy_splice
         by_cases inactive : owner ∈ config.disqualified
         · rw [dite_eq_left inactive, dite_eq_left inactive]
         · rw [dite_eq_right inactive, dite_eq_right inactive]
-          by_cases same : owner = focal
+          by_cases same : owner = deviator
           · subst owner
             simp only [full, final, Function.update_self, policy, ite_eq_right later]
           · simp only [full, final, Function.update_of_ne same]
@@ -126,7 +126,7 @@ theorem exists_canonical_policy_splice
       graph.runPlan (graph.policyPlan initial graph.canonicalScheduler) headCount origin := by
     apply runPlan_canonical_prefix_congr _ _ headCount start origin ordered bounded
     intro event _lower upper owner actor observation active
-    by_cases same : owner = focal
+    by_cases same : owner = deviator
     · subst owner
       simp only [full, initial, Function.update_self, policy, ite_eq_left upper]
     · simp only [full, initial, Function.update_of_ne same]

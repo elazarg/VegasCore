@@ -10,7 +10,7 @@ public import Vegas.Game.Nash.DeviationReadout
 public import Vegas.Game.Nash.FixedExit
 public import Vegas.Game.Nash.InitialDrawExit
 public import Vegas.Game.Nash.Intended
-public import Vegas.Game.Nash.IntendedAsync
+public import Vegas.Game.Nash.IntendedApproximate
 public import Vegas.Game.Nash.Observables
 public import Vegas.Game.Nash.OnPath
 public import Vegas.Game.Nash.Payments

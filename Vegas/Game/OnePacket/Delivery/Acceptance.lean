@@ -22,51 +22,51 @@ noncomputable section
 namespace Vegas
 
 open SourceProgram GameTheory GameTheory.Protocol GameTheory.Protocol.ExecutionProtocol
-  GameTheory.Math.Probability Interaction EventGraphRuntime
+  GameTheory.Math.Probability Interaction Ledger
 
 variable {Player : Type} [DecidableEq Player] [Fintype Player] {L : IExpr} [IExpr.ResultTypes L]
   {setup : Setup (Player := Player) (L := L)} {omits : Bool} {O : ProgramOutline setup omits}
   {timeouts : EventTimeouts setup.informationGraph}
   {leaks : MessageNetwork.ObservationRule Player (WitnessedPacket setup.informationGraph)}
   {bounds : MessageBounds setup.informationGraph} {horizon : Nat}
-  {scheduler : (application setup timeouts leaks).Scheduler}
-  {h : (onePacketProtocol setup timeouts leaks bounds horizon scheduler).History}
+  {builder : (application setup timeouts leaks).Builder}
+  {h : (onePacketProtocol setup timeouts leaks bounds horizon builder).History}
   {control : (application setup timeouts leaks).Control} {x : (setup.offeredProtocol omits).History}
   {point : ProtocolState setup.program}
 
 omit [Fintype Player] in
 /-- What it takes to complete an event with a choice of the program: one step of the
 graph with the action that decodes to the choice, and the handle that was accepted. -/
-structure Completes (state native : EventGraphRuntime.State setup.informationGraph)
+structure Completes (state onLedger : Ledger.State setup.informationGraph)
     (event : setup.informationGraph.EventId) (choice : Option (OwnAction Player L))
     (handle : Option (Handle setup.informationGraph)) : Prop where
   step : ∃ (ready : state.config.cut.Ready event) (action : setup.informationGraph.Action event),
     decodeEventAction setup.program event action = choice ∧
-      native.config ∈ (state.config.step event ready action).support
-  clock : native.clock = state.clock
-  activated : native.activatedAt =
-    State.refreshActivated native.config state.clock state.activatedAt
-  accepted : native.accepted = handle.elim state.accepted fun handle =>
+      onLedger.config ∈ (state.config.step event ready action).support
+  clock : onLedger.clock = state.clock
+  activated : onLedger.readySince =
+    State.refreshReady onLedger.config state.clock state.readySince
+  accepted : onLedger.accepted = handle.elim state.accepted fun handle =>
     Function.update state.accepted (.inr event) (some handle)
 
 omit [Fintype Player] in
 /-- An accepted packet completes the event it names with the choice in the packet. -/
-theorem completes_of_handle {state native : EventGraphRuntime.State setup.informationGraph}
+theorem completes_of_handle {state onLedger : Ledger.State setup.informationGraph}
     {id : MessageId Player} {call : Payload setup.informationGraph}
     {event : setup.informationGraph.EventId}
     (named : call.event? setup.informationGraph = some event)
-    (handled : handle timeouts state ⟨id, call⟩ = some native) :
-    Completes state native event (callContent setup state.bindingResult call) call.handle? := by
-  obtain ⟨clock, activated⟩ := handle_clock_activated timeouts state native _ handled
+    (handled : handle timeouts state ⟨id, call⟩ = some onLedger) :
+    Completes state onLedger event (callContent setup state.bindingResult call) call.handle? := by
+  obtain ⟨clock, activated⟩ := handle_clock_readySince timeouts state onLedger _ handled
   cases call with
   | malformed raw => cases named
   | commitment other candidate =>
       obtain rfl := Option.some.inj named
       obtain ⟨active, ready, _, owner, payload, outputEq, codeEq, view, sender, _, _, _, same⟩ :=
-        (handle_commitment_iff timeouts state native id other candidate).mp handled
+        (handle_commitment_iff timeouts state onLedger id other candidate).mp handled
       refine ⟨⟨ready, cast (congrArg EventGraph.EventField.Action outputEq.symm)
           (some (state.bindingResult candidate payload)), ?_, ?_⟩, clock, activated,
-        (handle_commitment_tables timeouts state native id other candidate handled).2.1⟩
+        (handle_commitment_tables timeouts state onLedger id other candidate handled).2.1⟩
       · simp only [callContent, view]
       · have law := state.config.step_eq_map_of_code other ready outputEq (.bind owner payload)
           codeEq (some (state.bindingResult candidate payload))
@@ -78,31 +78,31 @@ theorem completes_of_handle {state native : EventGraphRuntime.State setup.inform
   | opening other candidate raw =>
       obtain rfl := Option.some.inj named
       obtain ⟨ready, action, member, _, _, owner, payload, binding, checks, outputEq, codeEq, view,
-        same⟩ := handle_opening_config_step timeouts state native id other candidate raw handled
+        same⟩ := handle_opening_config_step timeouts state onLedger id other candidate raw handled
       refine ⟨⟨ready, action, ?_, member⟩, clock, activated,
-        (handle_resolution_tables timeouts state native _ (by intro _ _ same; cases same)
+        (handle_resolution_tables timeouts state onLedger _ (by intro _ _ same; cases same)
           handled).1⟩
       rw [same]
       simp only [callContent, view]
 
 omit [Fintype Player] in
 /-- An accepted packet names a ready event within its deadline. -/
-theorem open_of_handle {state native : EventGraphRuntime.State setup.informationGraph}
+theorem open_of_handle {state onLedger : Ledger.State setup.informationGraph}
     {message : Message Player (Payload setup.informationGraph)}
-    (handled : handle timeouts state message = some native) :
+    (handled : handle timeouts state message = some onLedger) :
     ∃ event, message.payload.event? setup.informationGraph = some event ∧
       state.config.cut.Ready event ∧ state.WithinDeadline timeouts event := by
   obtain ⟨id, call⟩ := message
   cases call with
   | malformed raw => simp [handle] at handled
   | commitment event candidate =>
-      obtain ⟨_, ready, timely, _⟩ :=
-        (handle_commitment_iff timeouts state native id event candidate).mp handled
-      exact ⟨event, rfl, ready, timely⟩
+      obtain ⟨_, ready, meets, _⟩ :=
+        (handle_commitment_iff timeouts state onLedger id event candidate).mp handled
+      exact ⟨event, rfl, ready, meets⟩
   | opening event candidate raw =>
-      obtain ⟨_, ready, timely, _⟩ :=
-        (handle_opening_iff timeouts state native id event candidate raw).mp handled
-      exact ⟨event, rfl, ready, timely⟩
+      obtain ⟨_, ready, meets, _⟩ :=
+        (handle_opening_iff timeouts state onLedger id event candidate raw).mp handled
+      exact ⟨event, rfl, ready, meets⟩
 
 namespace Ends
 
@@ -110,25 +110,25 @@ variable (ends : Ends h control)
 include ends
 
 /-- The history as a trace that ends in the control state. -/
-def trace : (onePacketProtocol setup timeouts leaks bounds horizon scheduler).Trace
+def trace : (onePacketProtocol setup timeouts leaks bounds horizon builder).Trace
     (some control) := ends.current ▸ h.trace
 
 /-- The same trace in the game without a menu. -/
 def rawTrace : ((application setup timeouts leaks).protocol (initialDistribution setup) horizon
-    scheduler).Trace (some control) :=
-  (bounds.onePacketMenu timeouts leaks).toRawTrace (initialDistribution setup) horizon scheduler
+    builder).Trace (some control) :=
+  (bounds.onePacketMenu timeouts leaks).toRawTrace (initialDistribution setup) horizon builder
     ends.trace
 
 theorem facts : LegalFacts timeouts leaks control.execution :=
-  legalFacts _ leaks _ horizon scheduler control ends.rawTrace
+  legalFacts _ leaks _ horizon builder control ends.rawTrace
 
 theorem clean : CountClean timeouts leaks control.execution :=
-  (bounds.onePacketMenu_countClean timeouts leaks scheduler).history (initialDistribution setup)
+  (bounds.onePacketMenu_countClean timeouts leaks builder).history (initialDistribution setup)
     horizon (fun state _ => countClean_initial timeouts leaks state) ends.trace
 
 theorem signed : SignedCommitments timeouts leaks control.execution :=
   signedCommitments_history timeouts leaks (initialDistribution setup)
-    (serviceInitialDistribution_initialized setup) horizon scheduler ends.rawTrace
+    (ledgerInitialDistribution_initialized setup) horizon builder ends.rawTrace
 
 /-- The owner of the open event has not failed. -/
 theorem active {event : setup.informationGraph.EventId}
@@ -220,9 +220,9 @@ theorem handle_isSome {message : Message Player (WitnessedPacket setup.informati
     {event : setup.informationGraph.EventId}
     (named : message.payload.call.event? setup.informationGraph = some event)
     (ready : control.execution.application.config.cut.Ready event)
-    (timely : control.execution.application.WithinDeadline timeouts event) :
-    ∃ native, handle timeouts control.execution.application ⟨message.id, message.payload.call⟩ =
-      some native := by
+    (meets : control.execution.application.WithinDeadline timeouts event) :
+    ∃ onLedger, handle timeouts control.execution.application ⟨message.id, message.payload.call⟩ =
+      some onLedger := by
   obtain ⟨valid, correct, _⟩ := (countPermits_eq_true_iff _ _).mp (stands.clean.2 message input)
   have active : message.sender ∉ control.execution.application.config.disqualified :=
     stands.active ready (correct.actor named)
@@ -263,7 +263,7 @@ theorem handle_isSome {message : Message Player (WitnessedPacket setup.informati
                 rw [vacant] at accepted
                 cases accepted
           exact ⟨_, handle_commitment_eq timeouts _ message.id other candidate owner payload
-            outputEq codeEq view ready timely active sender.symm (handleOwner.trans sender.symm)
+            outputEq codeEq view ready meets active sender.symm (handleOwner.trans sender.symm)
             vacant unused⟩
   | opening other candidate raw =>
       rw [call] at named correct
@@ -318,7 +318,7 @@ theorem handle_isSome {message : Message Player (WitnessedPacket setup.informati
                     (setup.informationGraph.nodes other), codeEq]
                   exact member))
           exact ⟨_, (handle_opening_iff timeouts _ _ message.id other candidate _).mpr
-            ⟨active, ready, timely, owner, payload, binding, checks, outputEq, codeEq, value,
+            ⟨active, ready, meets, owner, payload, binding, checks, outputEq, codeEq, value,
               result, view, sender, handleOwner, accepted, rfl, openable, stored, resolved, rfl⟩⟩
 
 /-- A packet that a player emitted was submitted, at a turn of the player at the event it
@@ -381,7 +381,7 @@ theorem _root_.Vegas.decodeEventAction_chance {event : setup.informationGraph.Ev
 /-- The next step of the program matters. -/
 theorem rests : ¬ O.outline.skips x := by
   obtain ⟨_, ⟨residual⟩⟩ := protocol_sourceResidual (failureProfile setup.program)
-    (bounds.onePacketMenu timeouts leaks) horizon scheduler stands.trace control rfl
+    (bounds.onePacketMenu timeouts leaks) horizon builder stands.trace control rfl
   rw [O.skips_iff, stands.state]
   intro skips
   obtain ⟨event, eligible⟩ := (skips_iff_automaticReady residual stands.decoded).mp skips
@@ -391,21 +391,21 @@ theorem rests : ¬ O.outline.skips x := by
 private theorem completes_as {event : setup.informationGraph.EventId} {who : Player}
     (owned : setup.informationGraph.actor? event = some who)
     {choice other : Option (OwnAction Player L)} {handle : Option (Handle setup.informationGraph)}
-    {native : EventGraphRuntime.State setup.informationGraph}
-    (completes : Completes control.execution.application native event choice handle)
+    {onLedger : Ledger.State setup.informationGraph}
+    (completes : Completes control.execution.application onLedger event choice handle)
     (same : ProtocolState.step setup.program point (fun _ => choice) =
       ProtocolState.step setup.program point fun _ => other)
     {y : (setup.offeredProtocol omits).History} (moved : ahead? O x other = some y) :
-    y.state = decodedPoint setup native.drain.config := by
+    y.state = decodedPoint setup onLedger.drain.config := by
   obtain ⟨⟨ready, action, decode, member⟩, _, _, _⟩ := completes
   obtain ⟨_, ⟨residual⟩⟩ := protocol_sourceResidual (failureProfile setup.program)
-    (bounds.onePacketMenu timeouts leaks) horizon scheduler stands.trace control rfl
+    (bounds.onePacketMenu timeouts leaks) horizon builder stands.trace control rfl
   obtain ⟨here, next, hereEq, nextEq, reached⟩ :=
-    decodedPoint_step residual event ready action native.config member
+    decodedPoint_step residual event ready action onLedger.config member
   obtain rfl := Option.some.inj (hereEq.symm.trans stands.decoded)
   rw [decode, same] at reached
   obtain ⟨first, state, rfl⟩ := ahead?_state stands.state (stands.acting ready owned) moved reached
-  obtain ⟨after, _⟩ := residual.step event ready action native.config member
+  obtain ⟨after, _⟩ := residual.step event ready action onLedger.config member
   exact O.drain_settles after (state.trans nextEq.symm)
 
 /-- **Completing the open event is moving ahead by its choice.** If the program offers the choice,
@@ -413,16 +413,16 @@ then the contract arrives at the point that the program is moved to. -/
 theorem completes_ahead {event : setup.informationGraph.EventId} {who : Player}
     (owned : setup.informationGraph.actor? event = some who) {choice : Option (OwnAction Player L)}
     {handle : Option (Handle setup.informationGraph)}
-    {native : EventGraphRuntime.State setup.informationGraph}
-    (completes : Completes control.execution.application native event choice handle)
+    {onLedger : Ledger.State setup.informationGraph}
+    (completes : Completes control.execution.application onLedger event choice handle)
     {y : (setup.offeredProtocol omits).History} (moved : ahead? O x choice = some y) :
-    y.state = decodedPoint setup native.drain.config :=
+    y.state = decodedPoint setup onLedger.drain.config :=
   stands.completes_as owned completes rfl moved
 
 omit stands in
 omit [Fintype Player] in
 /-- Expiry completes the open event with an omission. -/
-theorem _root_.Vegas.completes_of_failure (state : EventGraphRuntime.State setup.informationGraph)
+theorem _root_.Vegas.completes_of_failure (state : Ledger.State setup.informationGraph)
     {event : setup.informationGraph.EventId} (ready : state.config.cut.Ready event) {who : Player}
     (owned : setup.informationGraph.actor? event = some who) :
     ∃ action : OwnAction Player L, action.sent = none ∧
@@ -435,7 +435,7 @@ theorem _root_.Vegas.completes_of_failure (state : EventGraphRuntime.State setup
       (EventGraph.EventCode.failureAction_omits _ _ _),
     ⟨ready, failure, decode, state.completeFailure_step event ready owned⟩,
     (state.completeFailure_tables event ready).2.2,
-    state.completeFailure_activated event ready owned,
+    state.completeFailure_readySince event ready owned,
     (state.completeFailure_tables event ready).1⟩
 
 /-- **If the open event expires, then the program goes on as if its player had left.** -/

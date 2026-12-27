@@ -16,7 +16,7 @@ certificate obtained before the handle was associated with any game field.
 
 noncomputable section
 
-namespace Vegas.EventGraphRuntime
+namespace Vegas.Ledger
 
 open GameTheory.Math.Probability Interaction Vegas.EventGraph
 
@@ -214,4 +214,4 @@ theorem submitStep_associationInvariant (state : State graph) (who : Player)
     (fun candidate fixed => submitStep_lookup_of_not_fresh state who packet candidate fixed)
     (fun field value stored => by rw [submitStep_config]; exact stored)
 
-end Vegas.EventGraphRuntime
+end Vegas.Ledger

@@ -7,7 +7,7 @@ public import Tools.FiniteClientRows
 
 @[expose] public section
 
-/-! # Loading and checking rational assessment witnesses against a native finite protocol -/
+/-! # Loading and checking rational assessment witnesses against a ledger finite protocol -/
 
 namespace Tools.FiniteClientWitness
 
@@ -61,7 +61,7 @@ variable [FinEnum ι] [∀ i, Fintype (M.InformationSite i)]
   [Fintype E.History] [DecidableEq E.History] [DecidablePred E.terminal]
   [DecidableEq M.ActionCoordinate]
 
-/-- A checked game entry contains the evidence for the native equilibrium theorem.
+/-- A checked game entry contains the evidence for the ledger equilibrium theorem.
 The chance and payoff tables come from the caller's game. -/
 def check (table : ChanceTable E K) (value : K → ℚ) (fuel : ℕ) (payoff : ι → E.History → ℚ)
     (entry : Json) : Except String

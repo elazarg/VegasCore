@@ -7,17 +7,17 @@ public import Vegas.Ledger.View.Maintenance
 
 @[expose] public section
 
-/-! # Owner information during an unsettled service window
+/-! # Owner information while an event is not settled
 
 The owner's actual policy can depend on its entire input and response recall.
-When other players respond silently, equal complete focal traffic
+When other players respond silently, equal complete traffic of the viewer
 induces equal traffic laws through any finite roster. Passive samples, prepared
 private material and authentic emitted evidence are retained by this equality.
 -/
 
 noncomputable section
 
-namespace Vegas.EventGraphRuntime
+namespace Vegas.Ledger
 
 open Interaction GameTheory.Math.Probability
 
@@ -56,7 +56,7 @@ theorem bindingTraffic_owner_response (timeouts : EventTimeouts graph)
     rw [networks]
     exact packet_playerView_congr timeouts leaks left.application right.application owner _
       submission views
-  have afterRecall := app.respond_focal_recall_eq left right owner owner response
+  have afterRecall := app.respond_viewer_recall_eq left right owner owner response
     networks observed recalled (fun submission _ => packet submission)
   have afterViews := reactive_respond_playerView_congr timeouts leaks left right owner response
     views
@@ -72,4 +72,4 @@ theorem bindingTraffic_owner_response (timeouts : EventTimeouts graph)
       rw [packet, networks]
       rfl
 
-end Vegas.EventGraphRuntime
+end Vegas.Ledger

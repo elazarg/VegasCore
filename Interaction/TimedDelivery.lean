@@ -74,15 +74,15 @@ def Execution.timedActivation (execution : app.Execution)
 transmissions. A watcher can use the archive without the global input list. -/
 theorem deliveredArchive_subset_inputs (clock : app.PublicObservation → Nat)
     (delay : Recipient → Message Principal app.Payload → Nat) (recipient : Recipient)
-    (initial : PMF app.State) (horizon : Nat) (scheduler : app.Scheduler)
+    (initial : PMF app.State) (horizon : Nat) (builder : app.Builder)
     (control : app.Control)
-    (trace : (app.protocol initial horizon scheduler).Trace (some control)) :
+    (trace : (app.protocol initial horizon builder).Trace (some control)) :
     control.execution.deliveredArchive app clock delay recipient ⊆
       control.execution.network.inputs := by
   intro message delivered
   obtain ⟨record, member, equal, _⟩ := (app.mem_deliveredPackets clock delay recipient _ _ _).mp
     delivered
-  have inputs := app.stateTraffic_inputs initial horizon scheduler trace
+  have inputs := app.stateTraffic_inputs initial horizon builder trace
   change (app.executionTraffic control.execution).map TrafficRecord.envelope =
     control.execution.network.inputs at inputs
   rw [← inputs]
@@ -92,9 +92,9 @@ theorem deliveredArchive_subset_inputs (clock : app.PublicObservation → Nat)
 Unchanged identifiers carry the same payload as the authentic archive. -/
 theorem mem_archive_of_timedActivation (clock : app.PublicObservation → Nat)
     (delay : Principal → Message Principal app.Payload → Nat) (who : Principal)
-    (initial : PMF app.State) (horizon : Nat) (scheduler : app.Scheduler)
+    (initial : PMF app.State) (horizon : Nat) (builder : app.Builder)
     (control : app.Control)
-    (trace : (app.protocol initial horizon scheduler).Trace (some control))
+    (trace : (app.protocol initial horizon builder).Trace (some control))
     (message : Message Principal app.Payload)
     (learned : message ∈ (control.execution.timedActivation app clock delay who).network.leaked who)
     (fresh : message ∉ control.execution.network.leaked who) :
@@ -108,9 +108,9 @@ theorem mem_archive_of_timedActivation (clock : app.PublicObservation → Nat)
     exact (of_decide_eq_true kept).2.1
   obtain ⟨copy, present, same⟩ := List.mem_map.mp
     (List.mem_toFinset.mp (Finset.mem_inter.mp sample).1)
-  have auth := app.deliveredArchive_subset_inputs clock delay who initial horizon scheduler
+  have auth := app.deliveredArchive_subset_inputs clock delay who initial horizon builder
     control trace present
-  have unique := app.uniqueIds_history scheduler initial horizon control trace
+  have unique := app.uniqueIds_history builder initial horizon control trace
   have name : message.id = id := by
     simpa using (List.find?_eq_some_iff_append.mp found).1
   have copyEq := (unique.pending message (List.mem_of_find?_eq_some found)).inputs copy auth

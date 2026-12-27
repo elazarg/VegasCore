@@ -29,8 +29,8 @@ def Execution.InputSerialsInOrder (execution : app.Execution) : Prop :=
   ∀ who, (execution.network.inputs.filter fun input => input.sender = who).map
     (fun input => input.id.2) = List.range (execution.network.nextSerial who)
 
-theorem inputSerialsInOrderInvariant (scheduler : app.Scheduler) :
-    app.ServiceInvariant scheduler (fun execution => execution.InputSerialsInOrder app) where
+theorem inputSerialsInOrderInvariant (builder : app.Builder) :
+    app.RunInvariant builder (fun execution => execution.InputSerialsInOrder app) where
   respond execution who action valid := by
     intro observer
     have earlier := valid observer
@@ -52,11 +52,11 @@ theorem inputSerialsInOrderInvariant (scheduler : app.Scheduler) :
       app.environmentStep_nextSerial execution next command reached]
     exact valid observer
 
-theorem inputSerialsInOrder_history (scheduler : app.Scheduler) (initial : PMF app.State)
+theorem inputSerialsInOrder_history (builder : app.Builder) (initial : PMF app.State)
     (horizon : Nat) {state : app.ProtocolState}
-    (trace : (app.protocol initial horizon scheduler).Trace state) :
-    serviceInvariant (fun execution => execution.InputSerialsInOrder app) state :=
-  (app.inputSerialsInOrderInvariant scheduler).history initial horizon
+    (trace : (app.protocol initial horizon builder).Trace state) :
+    runInvariant (fun execution => execution.InputSerialsInOrder app) state :=
+  (app.inputSerialsInOrderInvariant builder).history initial horizon
     (fun _ _ _ => rfl) trace
 
 variable {app}
@@ -114,8 +114,8 @@ variable (app)
 /-- Every continuation retains an input and exactly its earlier same-author
 inputs. This includes arbitrary raw responses, rejection and passive sampling. -/
 theorem earlier_inputs_reaches {initial : PMF app.State} {horizon : Nat}
-    {scheduler : app.Scheduler} {first last : (app.protocol initial horizon scheduler).History}
-    {fuel : Nat} (path : (app.protocol initial horizon scheduler).ReachesWithin fuel first last)
+    {builder : app.Builder} {first last : (app.protocol initial horizon builder).History}
+    {fuel : Nat} (path : (app.protocol initial horizon builder).ReachesWithin fuel first last)
     (before after : app.Control) (firstEq : first.state = some before)
     (lastEq : last.state = some after) (message : Message Principal app.Payload)
     (present : message ∈ before.execution.network.inputs) :
@@ -124,11 +124,11 @@ theorem earlier_inputs_reaches {initial : PMF app.State} {horizon : Nat}
         other.id.2 < message.id.2) ↔
       (other ∈ before.execution.network.inputs ∧ other.sender = message.sender ∧
         other.id.2 < message.id.2) := by
-  have traffic := app.stateTraffic_reaches initial horizon scheduler path
-  have firstInputs := app.stateTraffic_inputs initial horizon scheduler first.trace
-  have lastInputs := app.stateTraffic_inputs initial horizon scheduler last.trace
-  have firstOrder := app.inputSerialsInOrder_history scheduler initial horizon first.trace
-  have lastOrder := app.inputSerialsInOrder_history scheduler initial horizon last.trace
+  have traffic := app.stateTraffic_reaches initial horizon builder path
+  have firstInputs := app.stateTraffic_inputs initial horizon builder first.trace
+  have lastInputs := app.stateTraffic_inputs initial horizon builder last.trace
+  have firstOrder := app.inputSerialsInOrder_history builder initial horizon first.trace
+  have lastOrder := app.inputSerialsInOrder_history builder initial horizon last.trace
   rw [firstEq] at firstInputs firstOrder traffic
   rw [lastEq] at lastInputs lastOrder traffic
   have prefixOf : before.execution.network.inputs <+: after.execution.network.inputs := by

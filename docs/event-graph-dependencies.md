@@ -3,7 +3,7 @@
 The design separates event code, execution dependencies, observations and
 scheduling. A dependency choice changes which events are ready. It leaves
 node code and the observation and scheduling interfaces fixed; reachable
-observations and the choices offered to the scheduler can change.
+observations and the choices offered to the builder can change.
 
 ## Fixed event code and valid dependencies
 
@@ -71,19 +71,19 @@ bindings and independent reveals, uniformly over dependency choices satisfying
 `RevealRelaxedOrdered`. Source-prefix clients always submit bindings and open
 active reveals; the same Nash error, full source-configuration/payoff law and
 absence of disqualifications and failed reveals are preserved. The
-[native honest-execution law](../Vegas/Game/Concurrent/OutcomeDistribution.lean) covers
+[ledger honest-execution law](../Vegas/Game/Concurrent/OutcomeDistribution.lean) covers
 both relaxations for every intended extension, without a source disclosure or
-equilibrium premise. The [native Nash theorem](../Vegas/Game/Concurrent/Correspondence.lean)
-preserves the same ε against arbitrary raw native policies for every dependency
+equilibrium premise. The [ledger Nash theorem](../Vegas/Game/Concurrent/Correspondence.lean)
+preserves the same ε against arbitrary raw ledger policies for every dependency
 choice satisfying `RevealRelaxedOrdered`, including the combined binding/reveal
 relaxation. Its first-turn clients use effective openings of prescribed
 source-prefix policies, with no caller disclosure premise. The conclusion
-retains the actual full runtime readout jointly with the true forfeited payoff
-vector, and supported native runs terminate without disqualifications or failed reveals.
-It uses the same service and timeliness contracts on the existing native
-application and `Vegas.serviceGame`.
+retains the actual full ledger readout jointly with the true forfeited payoff
+vector, and supported ledger runs terminate without disqualifications or failed reveals.
+It needs the same timely builder and uses the existing ledger
+application and `Vegas.ledgerGame`.
 
-## Runtime and proof interfaces
+## Interfaces to the ledger and the proofs
 
 Complete event orders are characterized independently of node code and player
 behavior. A topological order lists each event once and places every direct
@@ -97,13 +97,13 @@ initial input. Its deterministic public scheduler forces any given topological
 order for every profile and input; it uses only the public completion count.
 These are event-identity statements. The terminal-law results above retain
 their own dependency and client hypotheses, and do not assert equality of laws
-conditional on an adaptive scheduler's realized order.
+conditional on an adaptive builder's realized order.
 
-The native runtime continues to execute any event graph with its per-event
+The ledger continues to execute any event graph with its per-event
 timeout durations. It does not select a source compilation mode.
 
-Source-specific runtime adapters take valid dependencies for the fixed source
-code. Actor-based service has its own condition:
+Source-specific ledger adapters take valid dependencies for the fixed source
+code. Activation by actor has its own condition:
 [OwnerSolitary](../Vegas/EventGraph/ActorTurns.lean) says that a particular ready
 event has no other ready event with the same owner; `ActorSerial` requires this
 at every event. Other owners may still act concurrently. These conditions say
@@ -125,11 +125,11 @@ This uses its actual subject reveal, rather than merely an event that reads
 the binding as a guard input.
 
 Public-barrier ordering and reveal-relaxed ordering remain separate, stronger
-certificates for information and scheduling proofs. They imply actor service
+certificates for information and scheduling proofs. They imply activation
 conditions where needed. Pure initialization, typing and traffic lemmas need
 no information-order premise. Full-source compiler artifacts directly use the
 information graph.
 
 Dataflow construction, information-preserving compilation, dependency
-relaxation and actor service are separate operations and properties. There is
+relaxation and activation are separate operations and properties. There is
 no execution-mode enumeration.

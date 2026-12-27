@@ -11,7 +11,7 @@ public import Vegas.Ledger.Response.PacketConformance
 An auditor cannot prove when a packet was sent. A packet's verdict is
 therefore a function of its signed content and of the contract's settled
 record: the final public view and the receipt of every inclusion
-(`Vegas.EventGraphRuntime.SettledRecord.Permits`). No part of it reads the
+(`Vegas.Ledger.SettledRecord.Permits`). No part of it reads the
 public view or the ledger at transmission.
 
 A packet for an event the record has not settled is permitted. Once the event
@@ -32,7 +32,7 @@ it was sent.
 
 noncomputable section
 
-namespace Vegas.EventGraphRuntime
+namespace Vegas.Ledger
 
 open Interaction EventGraph
 
@@ -131,4 +131,4 @@ theorem permits_of_accepted (record : SettledRecord graph)
 
 end SettledRecord
 
-end Vegas.EventGraphRuntime
+end Vegas.Ledger

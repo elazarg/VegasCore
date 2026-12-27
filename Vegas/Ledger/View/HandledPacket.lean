@@ -18,13 +18,13 @@ noncomputable section
 
 namespace Vegas
 
-open EventGraph EventGraphRuntime Interaction
+open EventGraph Ledger Interaction
 
 variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
   {graph : Vegas.EventGraph Player L} {timeouts : EventTimeouts graph}
 
 /-- An authentic opening of the same stored value has the same public and
-focal private effect, including disqualification control. -/
+private effect of the viewer, including disqualification control. -/
 theorem handle_opening_playerView_congr
     {event : graph.EventId} {owner : Player} {payload : L.Ty}
     {binding : FieldRef graph.layout (.binding owner payload)}
@@ -34,8 +34,8 @@ theorem handle_opening_playerView_congr
       (graph.nodes event) = .resolve owner payload binding checks}
     (node : nodeView graph event =
       .resolve owner payload binding checks outputEq codeEq)
-    (left right : State graph) (focal : Player)
-    (views : left.playerView focal = right.playerView focal)
+    (left right : State graph) (viewer : Player)
+    (views : left.playerView viewer = right.playerView viewer)
     (leftReady : left.config.cut.Ready event) (rightReady : right.config.cut.Ready event)
     (leftInvariant : left.BindingInvariant) (rightInvariant : right.BindingInvariant)
     (value : L.Val payload)
@@ -43,24 +43,24 @@ theorem handle_opening_playerView_congr
     (rightStored : binding.get? right.config.store = some (.success value))
     (id : MessageId Player) (candidate : Handle graph) (raw : Raw L) :
     (handle timeouts left ⟨id, .opening event candidate raw⟩).map
-        (fun state => state.playerView focal) =
+        (fun state => state.playerView viewer) =
       (handle timeouts right ⟨id, .opening event candidate raw⟩).map
-        (fun state => state.playerView focal) := by
+        (fun state => state.playerView viewer) := by
   classical
   have publics := congrArg PlayerView.publicView views
   have accepted : left.accepted = right.accepted := congrArg PublicView.accepted publics
   have status : left.config.disqualified = right.config.disqualified :=
     congrArg (fun view : PublicView graph => view.observation.disqualified) publics
   have clocks : left.clock = right.clock := congrArg PublicView.clock publics
-  have activations : left.activatedAt = right.activatedAt := congrArg PublicView.activatedAt publics
+  have activations : left.readySince = right.readySince := congrArg PublicView.readySince publics
   by_cases inactive : id.1 ∈ left.config.disqualified
   · simp only [handle, Message.sender, inactive, ← status, ite_true, Option.map_none]
   have rightActive : id.1 ∉ right.config.disqualified := by rwa [← status]
-  by_cases timely : left.WithinDeadline timeouts event
+  by_cases meets : left.WithinDeadline timeouts event
   · have rightTimely : right.WithinDeadline timeouts event := by
-      unfold State.WithinDeadline at timely ⊢
+      unfold State.WithinDeadline at meets ⊢
       rw [← activations, ← clocks]
-      exact timely
+      exact meets
     by_cases sender : id.1 = owner
     · by_cases handleOwner : candidate.1 = owner
       · by_cases associated : left.accepted binding.field = some candidate
@@ -99,7 +99,7 @@ theorem handle_opening_playerView_congr
               exact read
             obtain ⟨result, evaluated⟩ := Option.isSome_iff_exists.mp available
             rw [handle_opening_eq timeouts left id event candidate
-                owner payload binding checks outputEq codeEq node leftReady timely inactive
+                owner payload binding checks outputEq codeEq node leftReady meets inactive
                 sender handleOwner associated value leftLookup leftStored result evaluated,
               handle_opening_eq timeouts right id event candidate
                 owner payload binding checks outputEq codeEq node rightReady rightTimely
@@ -107,8 +107,8 @@ theorem handle_opening_playerView_congr
                 result (resolved ▸ evaluated)]
             simp only [Option.map_some]
             apply congrArg some
-            apply State.complete_playerView_congr left right focal publics
-              (left.playerView_observation_eq right focal views)
+            apply State.complete_playerView_congr left right viewer publics
+              (left.playerView_observation_eq right viewer views)
               (congrArg PlayerView.candidates views)
               event leftReady rightReady _ _ _ _ (fun _ => rfl) (fun _ => rfl)
             rw [left.config.completion_newlyDisqualified_of_code event outputEq
@@ -127,21 +127,21 @@ theorem handle_opening_playerView_congr
               have lookup := (CommitmentCandidates.verify_eq_true_iff _ _ _).mp valid
               rw [rightLookup] at lookup
               exact sameRaw (CommitmentCandidate.openable.inj lookup).symm
-            simp [handle, Message.sender, leftReady, rightReady, timely, rightTimely, node,
+            simp [handle, Message.sender, leftReady, rightReady, meets, rightTimely, node,
               sender, handleOwner, associated, rightAssociated, leftFalse, rightFalse]
         · have rightUnassociated : right.accepted binding.field ≠ some candidate := by
             rwa [← accepted]
-          simp [handle, Message.sender, leftReady, rightReady, timely, rightTimely, node,
+          simp [handle, Message.sender, leftReady, rightReady, meets, rightTimely, node,
             sender, handleOwner, associated, rightUnassociated]
-      · simp [handle, Message.sender, leftReady, rightReady, timely, rightTimely, node,
+      · simp [handle, Message.sender, leftReady, rightReady, meets, rightTimely, node,
           sender, handleOwner]
     · simp [handle, Message.sender, inactive, rightActive, leftReady, rightReady,
-        timely, rightTimely, node, sender]
+        meets, rightTimely, node, sender]
   · have rightLate : ¬ right.WithinDeadline timeouts event := by
-      unfold State.WithinDeadline at timely ⊢
+      unfold State.WithinDeadline at meets ⊢
       rw [← activations, ← clocks]
-      exact timely
-    simp [handle, Message.sender, inactive, rightActive, leftReady, rightReady, timely, rightLate]
+      exact meets
+    simp [handle, Message.sender, inactive, rightActive, leftReady, rightReady, meets, rightLate]
 
 /-- An opening of a reveal whose binding stores no successful value is rejected. -/
 theorem handle_opening_eq_none_of_not_success

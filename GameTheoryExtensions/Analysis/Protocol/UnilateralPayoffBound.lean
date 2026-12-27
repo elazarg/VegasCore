@@ -80,11 +80,11 @@ theorem UnilateralPayoffBound.expect_terminal_le
           1 history := by
       apply M.runBehavioralFrom_one_eq_of_current_laws
       intro player
-      by_cases focal : player = who
+      by_cases deviator : player = who
       · subst player
         simp [deviated, law, info]
-      · rw [show deviated player = profile player from Profile.update_of_ne _ _ focal,
-          Profile.update_of_ne _ _ focal]
+      · rw [show deviated player = profile player from Profile.update_of_ne _ _ deviator,
+          Profile.update_of_ne _ _ deviator]
     let pureStep (choice : M.Choice who info) := M.runBehavioralFrom
       (Profile.update (sig := M.behavioralSignature) profile who
         ((profile who).commit info choice)) 1 history

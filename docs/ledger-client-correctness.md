@@ -7,14 +7,14 @@ identify that particular policy with an equilibrium. The generic compiler
 uses the preservation theorem's selected completion instead.
 
 The client uses contract state, ledger packets and receipts, its private game
-values, and its own submission history. Its callback applies the ledger
+values, and its own submission history. Its activation applies the ledger
 projection to explicit leaked-message fields. Other players may deviate. This
 is the deployment target for the
 [explicit Odds–Evens client](../Vegas/Examples/OddsEvens/LedgerClient.lean).
 
 ## What the honest client must remember
 
-At each callback, the client checks whether it is disqualified and owned ready event.
+At each activation, the client checks whether it is disqualified and owned ready event.
 If it has already submitted a packet for that event, it waits for a receipt or
 the next contract state. This uses its own recorded action, even before ledger
 inclusion. It needs neither a pending-pool query nor a retry heuristic.
@@ -23,7 +23,7 @@ Otherwise, Even chooses a fair bit at its commitment. Odd reads certificates
 from the ledger, matching them against Even's accepted binding handle and
 checking the Boolean type. A matching certificate selects the opposite bit;
 without one, the candidate chooses fairly. At either opening, the client uses
-the stored private value through the existing canonical service decision.
+the stored private value through the existing canonical response.
 It sends one ordinary opening and continues after the opponent is disqualified.
 Once disqualified, it returns silence.
 
@@ -35,15 +35,15 @@ candidate's action law invariant under changing the removed fields with all
 retained fields fixed. Own emitted envelopes can themselves retain evidence
 materialized after a private pending delivery. `IgnoresLeakedFields` therefore does
 not assert independence from every causal effect of pending information. The
-generic physical-realization theorem uses `DeliversNothing`, so these private
+generic ledger-realization theorem uses `DeliversNothing`, so these private
 deliveries do not occur in that theorem's initialized histories.
 
-## Client decisions after runtime irregularities
+## Client decisions after irregular traffic
 
 The strict contract removes many operational decisions. It also permits useful
 information to arrive in a rejected packet. The following scenarios use the
 Odds–Evens program, sequential graph, six-tick deadlines and forced-exit
-application. The [checked scenarios](../VegasTests/RuntimeScenarios.lean) reuse
+application. The [checked scenarios](../VegasTests/TrafficScenarios.lean) reuse
 the actual submission, emission, inclusion, expiry and automatic-completion
 operations.
 
@@ -66,7 +66,7 @@ certificate for the handle that already won Even's commitment.
 
 The tests check both bit values, certificate issuance, the absent token, the
 accepted commitment and rejected-opening receipts, the unchanged application,
-and Odd's ledger observation. They also check the subsequent native handlers
+and Odd's ledger observation. They also check the subsequent ledger handlers
 for all four pairs of commitment bits and their exact typed terminal readout.
 Both of Odd's ordinary packets satisfy the count verdict in the full signed
 traffic list, even with Even's premature and repeated opening present.
@@ -81,8 +81,8 @@ If Even subsequently reveals its committed bit, Odd's choices have these values:
 | Voluntarily exit | 0 |
 
 These comparisons condition on the stated continuation. The tests establish
-that the continuation is admitted by the native handlers. A claim about
-optimality against an entire runtime assessment also needs its continuation
+that the continuation is admitted by the ledger handlers. A claim about
+optimality against an entire ledger assessment also needs its continuation
 strategies and beliefs.
 
 No pending-pool observation is needed for this example: the rejected packet is
@@ -92,9 +92,9 @@ certificate for a different candidate supplies different information.
 
 The tests check individual operations and finite continuations of the actual
 application. The early-opening schedule includes an extra activation of Even
-before Odd's first commitment. The existing periodic Odds–Evens scheduler has
-a fixed activation order and is left unchanged. Proving a complete scheduler
-that realizes this prefix and satisfies the all-history service contract is a
+before Odd's first commitment. The existing periodic Odds–Evens builder has
+a fixed activation order and is left unchanged. Proving a complete builder
+that realizes this prefix and is timely on all histories is a
 separate obligation. These scenarios therefore do not constitute a new
 sequential-equilibrium counterexample or contradict the preservation capstone.
 
@@ -107,18 +107,18 @@ does not reject attached evidence. The count audit separately forbids evidence
 on a commitment. The recipient can read the authentic certificate from the
 included envelope without incurring an audit charge on its own normal packets.
 
-This variant fits the existing periodic service's ordinary command order:
+This variant fits the existing periodic ledger's ordinary command order:
 
 | Cycle | Relevant operation |
 | --- | --- |
 | 1 | Even submits the certificate-bearing commitment. Odd has no ready event yet. |
 | 2 | Pending processing includes and accepts Even's commitment. Odd's event becomes ready. |
-| 3 | Odd's ordinary callback sees the certificate in the ledger before choosing its bit. |
+| 3 | Odd's ordinary activation sees the certificate in the ledger before choosing its bit. |
 
 The packet operations, readout and informed client branch are checked in
-[the scenario tests](../VegasTests/RuntimeScenarios.lean). The calendar table
-uses the existing scheduler's checked command order; a combined initialized
-rounds-trace theorem for this table has not been added. The same scheduler's
+[the scenario tests](../VegasTests/TrafficScenarios.lean). The calendar table
+uses the existing builder's checked command order; a combined initialized
+rounds-trace theorem for this table has not been added. The same builder's
 all-history opportunity, inclusion and completion proofs are unchanged.
 
 An early opening supplies a second route. Before inclusion the ledger reader
@@ -130,7 +130,7 @@ bit, despite unchanged contract state. Both reader results are checked.
 For a valid committed bit in Odds–Evens, successful opening pays at least 74
 for every publication result of the opponent. Own publication failure pays 0.
 These inequalities are checked for both players and include opponent failure.
-Under timely protected service, they explain the incentive to finish an
+Under timely protected turn, they explain the incentive to finish an
 ordinary valid opening and the survivor's payout of 200 after the other's exit.
 The comparison concerns base utility; raw traffic and audit incentives remain
 governed by the separate enforcement result.
@@ -149,18 +149,18 @@ first bit supplies the unbiased posterior. At unusual ledger histories,
 absence of a matching certificate alone does not prove an unbiased posterior.
 The [ledger evidence theorem](../Vegas/Examples/OddsEvens/ClientPosterior.lean)
 shows that a matching read determines the stored bit on every initialized
-service history. At any Odd decision site with such a read, the posterior
+ledger history. At any Odd decision site with such a read, the posterior
 on the stored commitment is a point mass for every assessment, including
 at sites reached only after deviations. The same module proves an unbiased
-posterior at the periodic service stop immediately after the first ordinary
+posterior at the periodic ledger stop immediately after the first ordinary
 commitment. The two fixed-bit runs have identical distributions of Odd’s
 whole observation and recall, and each stores its prescribed bit. Mixing
 these runs with a fair coin leaves the bit fair conditional on every
 positive-probability observation at that stop.
-The [first ready callback theorem](../Vegas/Examples/OddsEvens/ReadyCommitment.lean)
+The [first ready activation theorem](../Vegas/Examples/OddsEvens/ReadyCommitment.lean)
 identifies the decision in the initialized periodic run of the handwritten clients.
 The selected command activates Odd with its second commitment ready. Every
-previous Odd callback selected no turn. Conditioning on any supported full
+previous Odd activation selected no turn. Conditioning on any supported full
 view and recall after activation and before Odd responds gives probability
 one half to each of Even’s two successful commitment values.
 More generally, fix the distribution of Even’s publication across Odd’s
@@ -169,9 +169,9 @@ shows that a fair coin maximizes Odd’s base payoff over every randomized
 successful commitment exactly when the probabilities of successful true and
 successful false are equal. Failure pays Odd 200 for either choice. This also
 covers certain failure, where conditioning on success would be undefined.
-There is also a [selective disclosure example](../VegasTests/RuntimeScenarios.lean).
+There is also a [selective disclosure example](../VegasTests/TrafficScenarios.lean).
 Even registers a fair bit and always requests a certificate for true on the
-same submission. The native commitment succeeds for either bit. Under this
+same submission. The ledger commitment succeeds for either bit. Under this
 sender policy, conditioning on the complete Odd view without a certificate
 puts probability one on false. This calculation conditions on the specified
 deviation; sequential consistency instead requires a common perturbation of
@@ -211,7 +211,7 @@ compatible history described here. Agreement with the manually prescribed
 Odds–Evens candidate remains a separate obligation. Full source failure
 subgames can require program-specific continuation choices. The distinction
 already arises when Even's first commitment includes a forbidden certificate.
-Odd can have followed its client on every prior callback and still face a new
+Odd can have followed its client on every prior activation and still face a new
 decision after Even's violation. The audited extension selects a continuation
 for that site. Identifying its action with the executable client's choice
 requires an additional proof. The always-open
@@ -219,7 +219,7 @@ payoff argument above uses the actual Odds–Evens settlement rule.
 
 ## Scope of pending information
 
-The concrete service delivers no pending packets to players. Ledger-reading
+The concrete ledger delivers no pending packets to players. Ledger-reading
 therefore uses all network information supplied to the honest client. The
 generic preservation theorem also permits observation rules that deliver
 private pending packets. A claim that the same client remains sequentially
@@ -232,19 +232,19 @@ force a forbidden revealing packet onto the ledger before that decision.
 The [executable Odds–Evens decision](../Vegas/Examples/OddsEvens/ExecutableClient.lean)
 takes a decoded turn, an optional authenticated bit and a coin. Feeding it a
 fair coin and encoding its decision gives exactly the candidate’s packet law
-at every callback and recall. An [executable raw decoder](../Vegas/Examples/OddsEvens/ClientInput.lean)
-reads these inputs from the actual typed callback and own recall, with
+at every activation and recall. An [executable raw decoder](../Vegas/Examples/OddsEvens/ClientInput.lean)
+reads these inputs from the actual typed activation and own recall, with
 pointwise equality to the model decoder on every input. For the allocator, a
 [bounded search](../Vegas/Ledger/Response/BoundedCanonicalSlot.lean) using a player's
-recall length agrees with the canonical slot at every initialized service
-history. The [executable callback](../Vegas/Examples/OddsEvens/ClientOutput.lean)
+recall length agrees with the canonical slot at every initialized run
+history. The [executable activation](../Vegas/Examples/OddsEvens/ClientOutput.lean)
 returns the complete raw packet action from the typed view, own recall and a
 coin. This includes forwarding an available opening certificate and remaining
 silent after an earlier submission. Its fair-coin distribution equals the
 prescribed action distribution at every initialized history.
 
 The [execution theorem](../Vegas/Examples/OddsEvens/ClientExecution.lean) allows
-either or both players to install this callback. For every scheduler, number
+either or both players to install this activation. For every builder, number
 of rounds and choice of the remaining players’ policies, the complete
 execution distribution agrees with the corresponding run of the prescribed
 clients. This includes packets, receipts, private recall and the application
@@ -252,7 +252,7 @@ state at intermediate rounds.
 
 When both handwritten clients are used, [the honest-prefix theorem](../Vegas/Examples/OddsEvens/HonestCommitment.lean)
 shows that the ledger contains no matching certificate before the second
-commitment finishes, for any scheduler. At Odd’s unsent commitment the
+commitment finishes, for any builder. At Odd’s unsent commitment the
 candidate therefore uses a fair coin. Sequential rationality,
 agreement with that specific policy and its complete initialized outcome law
 remain open. They are not premises of the uniform semantic compiler.

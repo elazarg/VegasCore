@@ -78,26 +78,26 @@ theorem aliasImplementation_policy_admissible
     names past view result supported
 
 variable [DecidableEq Principal]
-  (initial : PMF app.State) (horizon : Nat) (scheduler : app.Scheduler)
+  (initial : PMF app.State) (horizon : Nat) (builder : app.Builder)
 
 /-- Simulate a whole raw continuation deviation, retaining its private action
 names inside the strategy and choosing only normalized finite-menu responses. -/
 def aliasDeviation (who : Principal) (reference : List app.PlayerEntry)
-    (alternative : (raw.information initial horizon scheduler).BehavioralPolicy who) :
-    ((normal.menu raw).information initial horizon scheduler).BehavioralPolicy who :=
-  (normal.menu raw).restrictPolicy initial horizon scheduler who
+    (alternative : (raw.information initial horizon builder).BehavioralPolicy who) :
+    ((normal.menu raw).information initial horizon builder).BehavioralPolicy who :=
+  (normal.menu raw).restrictPolicy initial horizon builder who
     (normal.aliasImplementation who reference
-      (app.decodePolicy (raw.embedPolicy initial horizon scheduler who alternative))).policy
+      (app.decodePolicy (raw.embedPolicy initial horizon builder who alternative))).policy
 
 include stable in
 theorem decode_aliasDeviation (who : Principal) (reference : List app.PlayerEntry)
-    (alternative : (raw.information initial horizon scheduler).BehavioralPolicy who) :
-    app.decodePolicy ((normal.menu raw).embedPolicy initial horizon scheduler who
-      (normal.aliasDeviation raw initial horizon scheduler who reference alternative)) =
+    (alternative : (raw.information initial horizon builder).BehavioralPolicy who) :
+    app.decodePolicy ((normal.menu raw).embedPolicy initial horizon builder who
+      (normal.aliasDeviation raw initial horizon builder who reference alternative)) =
         (normal.aliasImplementation who reference
-          (app.decodePolicy (raw.embedPolicy initial horizon scheduler who alternative))).policy :=
-  (normal.menu raw).decode_restrictPolicy_of_covered initial horizon scheduler who _
+          (app.decodePolicy (raw.embedPolicy initial horizon builder who alternative))).policy :=
+  (normal.menu raw).decode_restrictPolicy_of_covered initial horizon builder who _
     (normal.aliasImplementation_policy_admissible raw stable who reference _
-      (raw.decode_embedPolicy_covered initial horizon scheduler who alternative))
+      (raw.decode_embedPolicy_covered initial horizon builder who alternative))
 
 end Interaction.ReactiveApplication.SubmissionNormalization

@@ -17,7 +17,7 @@ open GameTheory.Math.Probability
 /-! # Pending observation samples remain private from scheduling
 
 Alice sends an actual commitment packet. Bob's observation rule can either
-learn that foreign pending packet or learn nothing, while every scheduler
+learn that foreign pending packet or learn nothing, while every builder
 receives the same public observation and command recall in both branches.
 -/
 
@@ -25,7 +25,7 @@ noncomputable section
 
 namespace VegasTests.PendingObservationPrivacy
 
-open Vegas Vegas.EventGraphRuntime Interaction GameTheory.Math.Probability
+open Vegas Vegas.Ledger Interaction GameTheory.Math.Probability
 open Vegas.Examples.PrivateValueAuction
 open Vegas.Examples.CommitRevealAuction (Player)
 
@@ -41,7 +41,7 @@ abbrev app := reactiveApplication timeouts leaks
 
 def initialExecution : app.Execution :=
   ReactiveApplication.Execution.initial app
-    (EventGraphRuntime.State.initial (Vegas.encodeInputs (initial fun _ => 0)))
+    (Ledger.State.initial (Vegas.encodeInputs (initial fun _ => 0)))
 
 def commitment : app.Action :=
   ⟨some ⟨⟨.commitment firstEvent (.alice, .prepared 0), some ⟨.int, 7⟩⟩, .none⟩⟩
@@ -93,8 +93,8 @@ theorem observation_rule_branches :
       observed ∈ (sent.environmentStep app (.activate .bob)).support ∧ missed ≠ observed :=
   ⟨missed_supported, observed_supported, activation_has_distinct_branches⟩
 
-/-- The scheduler's entire input agrees after the two different private samples. -/
-theorem same_scheduler_input :
+/-- The builder's entire input agrees after the two different private samples. -/
+theorem same_builder_input :
     (missed.environmentRecall, missed.observeEnvironment app) =
       (observed.environmentRecall, observed.observeEnvironment app) :=
   (reactiveApplication_activation_schedulerInput timeouts leaks sent missed .bob
@@ -102,10 +102,10 @@ theorem same_scheduler_input :
       (reactiveApplication_activation_schedulerInput timeouts leaks sent observed .bob
         observed_supported).symm
 
-theorem every_scheduler_same_distribution (scheduler : app.Scheduler) :
-    scheduler missed.environmentRecall (missed.observeEnvironment app) =
-      scheduler observed.environmentRecall (observed.observeEnvironment app) :=
-  reactiveApplication_activation_scheduler timeouts leaks scheduler sent missed observed .bob
+theorem every_builder_same_distribution (builder : app.Builder) :
+    builder missed.environmentRecall (missed.observeEnvironment app) =
+      builder observed.environmentRecall (observed.observeEnvironment app) :=
+  reactiveApplication_activation_builder timeouts leaks builder sent missed observed .bob
     missed_supported observed_supported
 
 def certificate : OpeningFact graph := ⟨(.alice, .prepared 0), ⟨.int, 7⟩⟩

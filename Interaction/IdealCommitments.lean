@@ -6,10 +6,9 @@ module
 
 /-! # Ideal write-once commitments
 
-This is a model study, not the mechanism its users end up with: the Vegas host builds its own
-application, hiding a binding inside that application's public projection, and no capstone of theirs
-reaches this module. It is kept as a reference functionality and is exercised by its own
-regressions.
+This is a model study, not the mechanism of the ledger in this library: the contract hides a binding
+inside its own public projection, and no main theorem uses this module. It is kept as a reference
+functionality and is exercised by its own regressions.
 
 This is an ideal hidden write-once functionality with a private registration
 interface. A handle contains only an owner and slot, independently of the
@@ -56,7 +55,7 @@ def empty : IdealCommitments Principal Slot Value where
   table := fun _ _ => none
 
 /-- Read ideal storage for specification and proof. This is not a public
-runtime operation. -/
+ledger operation. -/
 def lookup (state : IdealCommitments Principal Slot Value)
     (handle : CommitmentHandle Principal Slot) : Option Value :=
   state.table handle.1 handle.2
@@ -84,7 +83,7 @@ structure Opening where
   handle : CommitmentHandle Principal Slot
   claimed : Value
 
-/-- The ideal service's private-table check for a claimed opening. It does not
+/-- The contract's private-table check for a claimed opening. It does not
 authenticate a sender and must only be invoked after an application has checked
 the opening message's sender and expected owner/slot. Exposing this Boolean as
 an unrestricted pre-opening query oracle would violate the intended hiding. -/

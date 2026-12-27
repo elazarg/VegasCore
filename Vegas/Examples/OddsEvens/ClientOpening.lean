@@ -10,9 +10,9 @@ public import Vegas.Examples.OddsEvens.ClientInput
 
 namespace Vegas.Examples.OddsEvensExecutableClient
 
-open OddsEvens OddsEvensLedgerClient EventGraphRuntime Interaction
+open OddsEvens OddsEvensLedgerClient Ledger Interaction
 
-/-- The messages that can supply an opening certificate at this callback. -/
+/-- The messages that can supply an opening certificate at this activation. -/
 def openingKnownPackets (past : List app.PlayerEntry) (view : app.PlayerView) :
     List (Message Player (WitnessedPacket compiled)) :=
   past.filterMap ReactiveApplication.PlayerEntry.emitted ++
@@ -59,7 +59,7 @@ def writeOpeningPacket (who : Player) (past : List app.PlayerEntry) (view : app.
       some ⟨⟨.opening event handle raw, none⟩, openingEvidence who past view handle bit⟩
     else none⟩
 
-/-- Encode the successful opening request for Even or Odd from the raw callback. -/
+/-- Encode the successful opening request for Even or Odd from the raw activation. -/
 def writeOpening (who : Player) (past : List app.PlayerEntry) (view : app.PlayerView)
     (second : Bool) : app.Action :=
   if second then
@@ -143,7 +143,7 @@ private theorem openPacket_eq (who : Player) (past : List app.PlayerEntry)
         (cast (congrArg EventGraph.EventField.Action outputEq.symm) true) := by
   classical
   rw [ordinaryResponse]
-  unfold canonicalServiceDecision canonicalReactiveDecision
+  unfold canonicalResponse canonicalAction
   rw [nodeView_eq_resolve outputEq codeEq]
   by_cases inactive : who ∈
       (view.application.publicView.observation.disqualifications.disqualified : Finset Bool)

@@ -5,17 +5,17 @@ module
 public import Vegas.Ledger.Execution.Application
 public import Interaction.ReactivePublication
 public import Interaction.MessageNetworkIdentity
-public import Vegas.Ledger.Builder.ActivationOrigin
+public import Vegas.Ledger.Builder.ReadyOrigin
 
 @[expose] public section
 
-/-! # Reserved service with one owner activation
+/-! # A builder that reserves one activation for the owner
 
 A network opportunity can activate any player, include a packet, or wait.
 Activation samples private observations using a separate rule. Those samples
-are absent from scheduler state and recall.
+are absent from builder state and recall.
 Application sampling, clock ticks, and expiry remain controlled by the
-service contract. Each strategic visit reserves one owner activation followed
+timeliness contract. Each strategic visit reserves one owner activation followed
 by network opportunities and event-addressed inclusion. There is no reaction
 roster and no private preparation phase.
 Each envelope can be included at most once, including when its call is rejected.
@@ -24,7 +24,7 @@ Retrying a call requires a fresh envelope.
 
 noncomputable section
 
-namespace Vegas.EventGraphRuntime
+namespace Vegas.Ledger
 
 open GameTheory.Math.Probability Interaction
 
@@ -65,7 +65,7 @@ def interactionInstruction (timeouts : EventTimeouts graph)
     (network : NetworkPolicy timeouts leaks)
     (history : List (reactiveApplication timeouts leaks).EnvironmentEntry)
     (view : (reactiveApplication timeouts leaks).EnvironmentView) :
-    ServiceInstruction graph → PMF (reactiveApplication timeouts leaks).Command
+    BuilderInstruction graph → PMF (reactiveApplication timeouts leaks).Command
   | .player who => PMF.pure (.activate who)
   | .wire => (network history view).map (fun choice =>
       (reactiveApplication timeouts leaks).atMostOnceCommand view (choice.command timeouts leaks))
@@ -76,9 +76,9 @@ def interactionInstruction (timeouts : EventTimeouts graph)
 
 /-! ## Watcher observation rounds and packets outside the current public event
 
-A watcher's service round activates it and then idles the round's network
-slot: the service includes nothing on the watcher's behalf
-(`Vegas.EventGraphRuntime.idleNetwork`).
+A watcher's round activates it and then idles the round's network
+slot: the ledger includes nothing on the watcher's behalf
+(`Vegas.Ledger.idleNetwork`).
 
 A barrier-ordered graph has at most one ready public event, so while it stays
 ready the handler rejects every differently addressed packet.
@@ -89,4 +89,4 @@ def idleNetwork (timeouts : EventTimeouts graph)
     (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph)) :
     NetworkPolicy timeouts leaks := fun _ _ => PMF.pure .wait
 
-end Vegas.EventGraphRuntime
+end Vegas.Ledger

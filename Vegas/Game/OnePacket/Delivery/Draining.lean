@@ -10,7 +10,7 @@ public import Vegas.Ledger.Contract.AutomaticCompletion
 /-! # The contract skips what the program skips
 
 After every step the contract completes the open events of players who have failed
-(`Vegas.EventGraphRuntime.State.drain`). The program skips their turns. So both arrive at the same
+(`Vegas.Ledger.State.drain`). The program skips their turns. So both arrive at the same
 point (`Vegas.ProgramOutline.drain_settles`).
 -/
 
@@ -19,22 +19,22 @@ noncomputable section
 namespace Vegas
 
 open SourceProgram GameTheory.Protocol GameTheory.Protocol.ExecutionProtocol
-  GameTheory.Protocol.InformationModel EventGraphRuntime
+  GameTheory.Protocol.InformationModel Ledger
 
 variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
   {setup : Setup (Player := Player) (L := L)}
 
 /-- The contract completes an event by itself exactly where the program skips a turn. -/
 theorem skips_iff_automaticReady {profile : BehavioralProfile setup.program} {rank : Nat}
-    {native : EventGraphRuntime.State setup.informationGraph} {point : ProtocolState setup.program}
-    (residual : SourceResidual setup profile rank native.config)
-    (decoded : decodedPoint setup native.config = some point) :
+    {onLedger : Ledger.State setup.informationGraph} {point : ProtocolState setup.program}
+    (residual : SourceResidual setup profile rank onLedger.config)
+    (decoded : decodedPoint setup onLedger.config = some point) :
     PublicState.Skips setup.program (ProtocolState.shown setup.program point) ↔
-      ∃ event, native.AutomaticReady event := by
+      ∃ event, onLedger.AutomaticReady event := by
   rw [ProtocolState.skips_iff]
   constructor
   · rintro ⟨event, owner, place, owned, gone⟩
-    have ready : native.config.cut.Ready event := by
+    have ready : onLedger.config.cut.Ready event := by
       have prefix_ := residual.reads.checkpoint.ordered
       have counts := decodeSourcePrefix?_remaining _ _ _ _ _ _ _ _ _ _
         ((decodedPoint_eq_of_isPrefix prefix_).symm.trans decoded)
@@ -51,15 +51,15 @@ theorem skips_iff_automaticReady {profile : BehavioralProfile setup.program} {ra
 
 /-- The contract stays at a program point while it completes the events of failed players. -/
 theorem SourceResidual.exists_drain {profile : BehavioralProfile setup.program} {rank : Nat}
-    {native : EventGraphRuntime.State setup.informationGraph}
-    (residual : SourceResidual setup profile rank native.config) :
-    ∃ rank, Nonempty (SourceResidual setup profile rank native.drain.config) :=
+    {onLedger : Ledger.State setup.informationGraph}
+    (residual : SourceResidual setup profile rank onLedger.config) :
+    ∃ rank, Nonempty (SourceResidual setup profile rank onLedger.drain.config) :=
   State.drainFuel_induction (fun next => ∃ rank,
     Nonempty (SourceResidual setup profile rank next.config))
     (fun before event eligible ⟨_, ⟨residual⟩⟩ =>
       let ⟨_, member⟩ := before.completeAutomatic_step event eligible
       let ⟨next, _⟩ := residual.step event eligible.1 _ _ member
-      ⟨_, ⟨next⟩⟩) _ native ⟨_, ⟨residual⟩⟩
+      ⟨_, ⟨next⟩⟩) _ onLedger ⟨_, ⟨residual⟩⟩
 
 namespace ProgramOutline
 
@@ -67,23 +67,23 @@ variable {omits : Bool} (O : ProgramOutline setup omits)
 
 /-- **The contract skips the turns of failed players as the program does.** -/
 theorem drain_settles {profile : BehavioralProfile setup.program} {rank : Nat}
-    {native : EventGraphRuntime.State setup.informationGraph}
-    (residual : SourceResidual setup profile rank native.config)
+    {onLedger : Ledger.State setup.informationGraph}
+    (residual : SourceResidual setup profile rank onLedger.config)
     {first : (setup.offeredProtocol omits).History}
-    (state : first.state = decodedPoint setup native.config) :
-    (O.outline.settle first).state = decodedPoint setup native.drain.config := by
-  suffices passes : ∀ {last : EventGraphRuntime.State setup.informationGraph},
-      Relation.ReflTransGen EventGraphRuntime.State.AutomaticStep native last →
+    (state : first.state = decodedPoint setup onLedger.config) :
+    (O.outline.settle first).state = decodedPoint setup onLedger.drain.config := by
+  suffices passes : ∀ {last : Ledger.State setup.informationGraph},
+      Relation.ReflTransGen Ledger.State.AutomaticStep onLedger last →
         ∃ later, Relation.ReflTransGen O.outline.Skipped first later ∧
           later.state = decodedPoint setup last.config ∧
             ∃ rank, Nonempty (SourceResidual setup profile rank last.config) by
-    obtain ⟨later, passes, state, _, ⟨residual⟩⟩ := passes native.drain_trace
+    obtain ⟨later, passes, state, _, ⟨residual⟩⟩ := passes onLedger.drain_trace
     rw [Outline.settle_eq passes, state]
     intro skips
     rw [O.skips_iff, state, decodedPoint_eq residual] at skips
     obtain ⟨event, eligible⟩ := (skips_iff_automaticReady residual (decodedPoint_eq residual)).mp
       skips
-    exact native.drain_quiescent event eligible
+    exact onLedger.drain_quiescent event eligible
   intro last path
   induction path with
   | refl => exact ⟨first, .refl, state, rank, ⟨residual⟩⟩

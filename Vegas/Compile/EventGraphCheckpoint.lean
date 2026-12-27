@@ -46,12 +46,12 @@ constructors and arbitrary outstanding deferred guards. -/
 structure SourceCheckpoint (setup : Setup (Player := Player) (L := L))
     {deps : setup.dataflowGraph.Dependencies} {Γ : SourceCtx Player L} (source : Config Player L Γ)
     (refs : ContextRefs (setup.dataflowGraph.withDependencies deps).layout Γ) (rank : Nat)
-    (native : (setup.dataflowGraph.withDependencies deps).Config) : Prop where
-  agrees : refs.Agrees source.state native.store
+    (onLedger : (setup.dataflowGraph.withDependencies deps).Config) : Prop where
+  agrees : refs.Agrees source.state onLedger.store
   history : decodeHistory setup.program
-    (native.history) = source.history
-  disqualifications : native.disqualifications = source.disqualifications
-  ordered : native.cut.IsPrefix rank
+    (onLedger.history) = source.history
+  disqualifications : onLedger.disqualifications = source.disqualifications
+  ordered : onLedger.cut.IsPrefix rank
 
 theorem SourceCheckpoint.initial (setup : Setup (Player := Player) (L := L))
     {deps : setup.dataflowGraph.Dependencies} (initial : State L setup.context) :
@@ -64,37 +64,37 @@ theorem SourceCheckpoint.initial (setup : Setup (Player := Player) (L := L))
 
 private theorem complete_source_history (setup : Setup (Player := Player) (L := L))
     {deps : setup.dataflowGraph.Dependencies}
-    (native : (setup.dataflowGraph.withDependencies deps).Config)
-    (event : (setup.dataflowGraph.withDependencies deps).EventId) (ready : native.cut.Ready event)
+    (onLedger : (setup.dataflowGraph.withDependencies deps).Config)
+    (event : (setup.dataflowGraph.withDependencies deps).EventId) (ready : onLedger.cut.Ready event)
     (action : (setup.dataflowGraph.withDependencies deps).Action event)
     (value : ((setup.dataflowGraph.withDependencies deps).outputLayout event).Value) :
     decodeHistory setup.program
-    ((native.complete event ready action value).history) =
-      match (native.actualDecision event action).bind
+    ((onLedger.complete event ready action value).history) =
+      match (onLedger.actualDecision event action).bind
           (decodeEventAction setup.program event) with
       | none => decodeHistory setup.program
-          (native.history)
+          (onLedger.history)
       | some sourceAction => Function.update
           (decodeHistory setup.program
-            (native.history))
+            (onLedger.history))
           (sourceActionOwner sourceAction)
           (decodeHistory setup.program
-            (native.history)
+            (onLedger.history)
               (sourceActionOwner sourceAction) ++ [sourceAction]) := by
   change decodeHistory setup.program
-    ((native.history ++ [EventGraph.completion (setup.dataflowGraph.withDependencies deps) event
-      (native.actualDecision event action) value])) = _
+    ((onLedger.history ++ [EventGraph.completion (setup.dataflowGraph.withDependencies deps) event
+      (onLedger.actualDecision event action) value])) = _
   exact decodeHistory_append_completion setup.program _ event
-    (native.actualDecision event action) _
+    (onLedger.actualDecision event action) _
 
 theorem SourceCheckpoint.sample
     {setup : Setup (Player := Player) (L := L)} {deps : setup.dataflowGraph.Dependencies}
     {Γ : SourceCtx Player L} {source : Config Player L Γ}
     {refs : ContextRefs (setup.dataflowGraph.withDependencies deps).layout Γ} {rank : Nat}
-    {native : (setup.dataflowGraph.withDependencies deps).Config}
-    (checkpoint : SourceCheckpoint setup source refs rank native)
+    {onLedger : (setup.dataflowGraph.withDependencies deps).Config}
+    (checkpoint : SourceCheckpoint setup source refs rank onLedger)
     {payload : L.Ty} (name : VarId) (event : (setup.dataflowGraph.withDependencies deps).EventId)
-    (eventRank : event.val = rank) (ready : native.cut.Ready event)
+    (eventRank : event.val = rank) (ready : onLedger.cut.Ready event)
     (outputEq : (setup.dataflowGraph.withDependencies deps).outputLayout event =
       .publicData payload)
     (before : ∀ {readName cell} (ref : HasVar Γ readName cell),
@@ -104,10 +104,10 @@ theorem SourceCheckpoint.sample
     (value : L.Val payload) :
     SourceCheckpoint setup (sampleSuccessor name source value)
       (refs.cons (name := name) ⟨.inr event, outputEq⟩) (rank + 1)
-      (native.complete event ready
+      (onLedger.complete event ready
         (cast (congrArg EventGraph.EventField.Action outputEq.symm) PUnit.unit)
         (cast (congrArg EventGraph.EventField.Value outputEq.symm) value)) := by
-  refine ⟨complete_sample_agrees name source refs native checkpoint.agrees event ready outputEq
+  refine ⟨complete_sample_agrees name source refs onLedger checkpoint.agrees event ready outputEq
     before value, ?_, ?_, checkpoint.ordered.complete_at event ready eventRank⟩
   · have actor : ((setup.dataflowGraph.withDependencies deps).nodes event).actor = none := by
       change (toInformationGraph setup.program).actor? event = none
@@ -119,7 +119,7 @@ theorem SourceCheckpoint.sample
     rw [complete_source_history]
     simp [EventGraph.Config.actualDecision, EventGraph.EventCode.actualDecision,
       actor, checkpoint.history, sampleSuccessor]
-  · rw [native.complete_disqualifications_of_code event ready outputEq
+  · rw [onLedger.complete_disqualifications_of_code event ready outputEq
         (cast (congrArg (EventGraph.EventCode (setup.dataflowGraph.withDependencies deps).layout)
           outputEq)
           ((setup.dataflowGraph.withDependencies deps).nodes event)) rfl]
@@ -135,12 +135,12 @@ theorem SourceCheckpoint.commit
     {setup : Setup (Player := Player) (L := L)} {deps : setup.dataflowGraph.Dependencies}
     {Γ : SourceCtx Player L} {source : Config Player L Γ}
     {refs : ContextRefs (setup.dataflowGraph.withDependencies deps).layout Γ} {rank : Nat}
-    {native : (setup.dataflowGraph.withDependencies deps).Config}
-    (checkpoint : SourceCheckpoint setup source refs rank native)
+    {onLedger : (setup.dataflowGraph.withDependencies deps).Config}
+    (checkpoint : SourceCheckpoint setup source refs rank onLedger)
     {owner : Player} {payload : L.Ty} (name : VarId)
     (guard : SourceGuard L Γ owner name payload)
     (event : (setup.dataflowGraph.withDependencies deps).EventId) (eventRank : event.val = rank)
-    (ready : native.cut.Ready event)
+    (ready : onLedger.cut.Ready event)
     (outputEq : (setup.dataflowGraph.withDependencies deps).outputLayout event =
       .binding owner payload)
     (before : ∀ {readName cell} (ref : HasVar Γ readName cell),
@@ -151,7 +151,7 @@ theorem SourceCheckpoint.commit
         some (.commit owner name payload choice)) :
     SourceCheckpoint setup (commitSuccessor name guard source choice)
       (refs.cons (name := name) ⟨.inr event, outputEq⟩) (rank + 1)
-      (native.complete event ready
+      (onLedger.complete event ready
         (cast (congrArg EventGraph.EventField.Action outputEq.symm) choice)
         (cast (congrArg EventGraph.EventField.Value outputEq.symm)
           ((commitSuccessor name guard source choice).state.get .here))) := by
@@ -162,15 +162,15 @@ theorem SourceCheckpoint.commit
     rw [eventOwner?_eq_actor] at law
     simpa [decoded, sourceActionOwner, EventGraph.actor?] using law
   change (setup.dataflowGraph.nodes event).actor = some owner at actor
-  have status : native.disqualified = source.disqualified :=
+  have status : onLedger.disqualified = source.disqualified :=
     congrArg Disqualifications.disqualified checkpoint.disqualifications
-  refine ⟨complete_commit_agrees name guard source refs native checkpoint.agrees event ready
+  refine ⟨complete_commit_agrees name guard source refs onLedger checkpoint.agrees event ready
     outputEq before choice, ?_, ?_, checkpoint.ordered.complete_at event ready eventRank⟩
   · rw [complete_source_history]
     by_cases inactive : owner ∈ source.disqualified <;>
       simp [EventGraph.Config.actualDecision, EventGraph.EventCode.actualDecision,
         actor, status, inactive, decoded, checkpoint.history, commitSuccessor, sourceActionOwner]
-  · rw [native.complete_disqualifications_of_code event ready outputEq
+  · rw [onLedger.complete_disqualifications_of_code event ready outputEq
         (cast (congrArg (EventGraph.EventCode (setup.dataflowGraph.withDependencies deps).layout)
           outputEq)
           ((setup.dataflowGraph.withDependencies deps).nodes event)) rfl]
@@ -188,12 +188,12 @@ theorem SourceCheckpoint.reveal
     {setup : Setup (Player := Player) (L := L)} {deps : setup.dataflowGraph.Dependencies}
     {Γ : SourceCtx Player L} {source : Config Player L Γ}
     {refs : ContextRefs (setup.dataflowGraph.withDependencies deps).layout Γ} {rank : Nat}
-    {native : (setup.dataflowGraph.withDependencies deps).Config}
-    (checkpoint : SourceCheckpoint setup source refs rank native)
+    {onLedger : (setup.dataflowGraph.withDependencies deps).Config}
+    (checkpoint : SourceCheckpoint setup source refs rank onLedger)
     {name : VarId} {owner : Player} {payload : L.Ty} (published : VarId)
     (binding : HasVar Γ name (.commitment owner payload))
     (event : (setup.dataflowGraph.withDependencies deps).EventId) (eventRank : event.val = rank)
-    (ready : native.cut.Ready event)
+    (ready : onLedger.cut.Ready event)
     (outputEq : (setup.dataflowGraph.withDependencies deps).outputLayout event =
       .publication payload)
     (before : ∀ {readName cell} (ref : HasVar Γ readName cell),
@@ -204,7 +204,7 @@ theorem SourceCheckpoint.reveal
         some (.reveal owner name disclose)) :
     SourceCheckpoint setup (revealSuccessor published binding source disclose)
       (refs.cons (name := published) ⟨.inr event, outputEq⟩) (rank + 1)
-      (native.complete event ready
+      (onLedger.complete event ready
         (cast (congrArg EventGraph.EventField.Action outputEq.symm) disclose)
         (cast (congrArg EventGraph.EventField.Value outputEq.symm)
           (disclosureResult published binding source disclose))) := by
@@ -215,16 +215,16 @@ theorem SourceCheckpoint.reveal
     rw [eventOwner?_eq_actor] at law
     simpa [decoded, sourceActionOwner, EventGraph.actor?] using law
   change (setup.dataflowGraph.nodes event).actor = some owner at actor
-  have status : native.disqualified = source.disqualified :=
+  have status : onLedger.disqualified = source.disqualified :=
     congrArg Disqualifications.disqualified checkpoint.disqualifications
-  refine ⟨complete_guarded_reveal_agrees published binding source refs native checkpoint.agrees
+  refine ⟨complete_guarded_reveal_agrees published binding source refs onLedger checkpoint.agrees
     event ready outputEq before disclose, ?_, ?_,
     checkpoint.ordered.complete_at event ready eventRank⟩
   · rw [complete_source_history]
     by_cases inactive : owner ∈ source.disqualified <;>
       simp [EventGraph.Config.actualDecision, EventGraph.EventCode.actualDecision,
         actor, status, inactive, decoded, checkpoint.history, revealSuccessor, sourceActionOwner]
-  · rw [native.complete_disqualifications_of_code event ready outputEq
+  · rw [onLedger.complete_disqualifications_of_code event ready outputEq
         (cast (congrArg (EventGraph.EventCode (setup.dataflowGraph.withDependencies deps).layout)
           outputEq)
           ((setup.dataflowGraph.withDependencies deps).nodes event)) rfl]

@@ -21,7 +21,7 @@ noncomputable section
 
 namespace Vegas.Examples.WaitingGame
 
-open SourceProgram EventGraph EventGraphRuntime Interaction GameTheory GameTheory.Protocol
+open SourceProgram EventGraph Ledger Interaction GameTheory GameTheory.Protocol
   GameTheory.Math.Probability
 
 /-! ## The two events -/
@@ -60,19 +60,19 @@ theorem result_eq_none (config : graph.Config) (who : Player) :
 
 /-- The commitments stay as the program made them, the time of a player without a result has run
 from the start, and the contract disqualifies exactly the players with a failure. -/
-structure Kept (state : EventGraphRuntime.State graph) : Prop where
+structure Kept (state : Ledger.State graph) : Prop where
   handle : ∀ who, state.accepted (.inl (sealed who)) = some (who, .initial (sealed who))
   bit : ∀ who, state.candidates.lookup (who, .initial (sealed who)) = .openable ⟨.bool, true⟩
   stored : ∀ who, (commitment who).get? state.config.store = some (.success true)
-  entered : ∀ who, result state.config who = none → state.activatedAt (reveal who) = some 0
+  entered : ∀ who, result state.config who = none → state.readySince (reveal who) = some 0
   disqualified : ∀ who, who ∈ state.config.disqualified ↔ result state.config who = some .failure
 
-theorem Kept.ready {state : EventGraphRuntime.State graph} {who : Player}
+theorem Kept.ready {state : Ledger.State graph} {who : Player}
     (open_ : result state.config who = none) : state.config.cut.Ready (reveal who) :=
   WaitingGame.ready ((result_eq_none _ _).mp open_)
 
 /-- A player that the contract has disqualified has nothing left to do. -/
-theorem Kept.drain {state : EventGraphRuntime.State graph} (kept : Kept state) :
+theorem Kept.drain {state : Ledger.State graph} (kept : Kept state) :
     state.drain = state := by
   refine state.drain_eq_of_clear fun event automatic => ?_
   obtain ⟨owner, acting, disqualified⟩ := automatic.owned
@@ -83,7 +83,7 @@ theorem Kept.drain {state : EventGraphRuntime.State graph} (kept : Kept state) :
   exact automatic.1.1 (not_not.mp over)
 
 /-- What a completed event does to the results. Nobody else is affected. -/
-theorem complete_result {state : EventGraphRuntime.State graph} (kept : Kept state) (who : Player)
+theorem complete_result {state : Ledger.State graph} (kept : Kept state) (who : Player)
     (open_ : result state.config who = none) (value : PublicationResult Bool)
     (disclose : Bool) :
     let next := state.complete (reveal who) (Kept.ready open_)
@@ -101,9 +101,9 @@ theorem complete_result {state : EventGraphRuntime.State graph} (kept : Kept sta
     rfl
   have update : result next.config = Function.update (result state.config) who (some value) := by
     funext p
-    by_cases focal : p = who
-    · rw [focal, same, Function.update_self]
-    · rw [others p focal, Function.update_of_ne focal]
+    by_cases deviator : p = who
+    · rw [deviator, same, Function.update_self]
+    · rw [others p deviator, Function.update_of_ne deviator]
   have active : who ∉ state.config.disqualified := fun disqualified => by
     have failed := (kept.disqualified who).mp disqualified
     rw [open_] at failed
@@ -112,15 +112,15 @@ theorem complete_result {state : EventGraphRuntime.State graph} (kept : Kept sta
     (output_reveal who) (instruction who) (code_reveal who) disclose value
   refine ⟨⟨kept.handle, kept.bit, fun p => ?_, fun p waiting => ?_, fun p => ?_⟩, update⟩
   · exact kept.stored p
-  · have different : p ≠ who := fun focal => by
-      rw [focal, same] at waiting
+  · have different : p ≠ who := fun deviator => by
+      rw [deviator, same] at waiting
       cases waiting
     rw [others p different] at waiting
     have before := kept.entered p waiting
     have after : next.config.cut.Ready (reveal p) :=
       Kept.ready (state := next) ((others p different).trans waiting)
-    change State.refreshActivated next.config state.clock state.activatedAt (reveal p) = some 0
-    unfold State.refreshActivated
+    change State.refreshReady next.config state.clock state.readySince (reveal p) = some 0
+    unfold State.refreshReady
     rw [dite_eq_left after, actor_reveal, before]
     rfl
   · have disqualified : next.config.disqualified =
@@ -135,24 +135,24 @@ theorem complete_result {state : EventGraphRuntime.State graph} (kept : Kept sta
       | failure => exact Disqualifications.disqualified_record_some _ _
       | success => rfl
     rw [disqualified, update]
-    by_cases focal : p = who
-    · subst focal
+    by_cases deviator : p = who
+    · subst deviator
       cases value <;> simp [PublicationResult.isFailure, active]
-    · rw [Function.update_of_ne focal, ← kept.disqualified p]
-      cases value <;> simp [PublicationResult.isFailure, focal]
+    · rw [Function.update_of_ne deviator, ← kept.disqualified p]
+      cases value <;> simp [PublicationResult.isFailure, deviator]
 
 /-! ## The steps of the ledger -/
 
 /-- **An accepted packet publishes the bit of its sender**, who had no result before. -/
-theorem native_handle {state next : EventGraphRuntime.State graph} (kept : Kept state)
+theorem ledger_handle {state next : Ledger.State graph} (kept : Kept state)
     {message : Message Player (Payload graph)}
-    (accepted : EventGraphRuntime.handle deadlines state message = some next) :
+    (accepted : Ledger.handle deadlines state message = some next) :
     result state.config message.sender = none ∧ Kept next ∧
       result next.config = Function.update (result state.config) message.sender
         (some (.success true)) := by
   rcases message with ⟨id, call⟩
   cases call with
-  | malformed raw => simp [EventGraphRuntime.handle] at accepted
+  | malformed raw => simp [Ledger.handle] at accepted
   | commitment event candidate =>
       obtain ⟨_, _, _, owner, payload, outputEq, codeEq, node, _⟩ :=
         (handle_commitment_iff deadlines state next id event candidate).mp accepted
@@ -191,9 +191,9 @@ theorem handle_result {state next : (app leaks).State} (kept : Kept state)
     result state.config message.sender = none ∧ Kept next ∧
       result next.config = Function.update (result state.config) message.sender
         (some (.success true)) := by
-  obtain ⟨_, native, handled, rfl⟩ :=
+  obtain ⟨_, onLedger, handled, rfl⟩ :=
     reactiveApplication_handle_eq_some deadlines leaks state next message accepted
-  obtain ⟨open_, after, update⟩ := native_handle kept handled
+  obtain ⟨open_, after, update⟩ := ledger_handle kept handled
   rw [after.drain]
   exact ⟨open_, after, update⟩
 
@@ -218,7 +218,7 @@ theorem expire_over {state : (app leaks).State} (kept : Kept state) (who : Playe
   have done : ¬ state.config.cut.Ready (reveal who) := fun ready =>
     over ((result_eq_none _ _).mpr ready.1)
   change (environmentStep deadlines state (.expire (reveal who))).map State.drain = _
-  rw [environmentStep, EventGraphRuntime.expire, dite_eq_right done, PMF.pure_map, kept.drain]
+  rw [environmentStep, Ledger.expire, dite_eq_right done, PMF.pure_map, kept.drain]
 
 theorem tick_result {state : (app leaks).State} (kept : Kept state) :
     (app leaks).environment state .advanceClock =
@@ -238,8 +238,8 @@ theorem submit_result {state : (app leaks).State} (kept : Kept state) (who : Pla
       (material.call.register_facts who state).1
   have view := (submitStep_publicView _ who material.call.packet).trans
     (material.call.register_facts who state).2
-  have timers : ((app leaks).submit state who material).activatedAt = state.activatedAt :=
-    congrArg PublicView.activatedAt view
+  have timers : ((app leaks).submit state who material).readySince = state.readySince :=
+    congrArg PublicView.readySince view
   have accepted : ((app leaks).submit state who material).accepted = state.accepted :=
     congrArg PublicView.accepted view
   refine ⟨⟨fun p => ?_, fun p => ?_, fun p => ?_, fun p => ?_, fun p => ?_⟩, config⟩

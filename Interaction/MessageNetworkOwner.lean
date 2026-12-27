@@ -6,7 +6,7 @@ public import Interaction.MessageNetwork
 
 @[expose] public section
 
-/-! # Network information for service restricted to one sender's packets -/
+/-! # What the network shows when only one sender's packets matter -/
 
 namespace Interaction.MessageNetwork
 variable {Principal Payload : Type} [DecidableEq Principal]

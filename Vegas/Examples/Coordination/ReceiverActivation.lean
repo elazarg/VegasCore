@@ -10,11 +10,11 @@ public import Vegas.Examples.OddsEvens.ReadyCommitment
 /-! # The receiver's first useful activation under disclosure -/
 
 noncomputable section
-namespace Vegas.Examples.CoordinationService
-open EventGraphRuntime Interaction OddsEvens OddsEvensService GameTheory.Math.Probability
+namespace Vegas.Examples.CoordinationLedger
+open Ledger Interaction OddsEvens OddsEvensLedger GameTheory.Math.Probability
 open OddsEvensLedgerClient (eventId afterFirstCommitment before_ready_activation)
 
-local notation "rt" => OddsEvensService.timeouts
+local notation "rt" => OddsEvensLedger.timeouts
 
 /-- After the certified receipt, the next processing slot clears any early
 receiver submission without changing the public application state. -/
@@ -31,42 +31,42 @@ theorem BindingReceipt.clear {bit : Bool} {e : app.Execution} (r : BindingReceip
     · rw [empty]; rfl
     · rw [only]; rfl
 
-/-- Under every pair of continuation policies Bob reaches his useful callback
+/-- Under every pair of continuation policies Bob reaches his useful activation
 at clock three, with the binding ready and its certificate already public. -/
 theorem disclosed_receiver_window (p : Player → app.Policy) (e : app.Execution)
-    (reached : e ∈ (app.roundsFrom initial scheduler (discloseAtFirst true p) 278).support) :
+    (reached : e ∈ (app.roundsFrom initial builder (discloseAtFirst true p) 278).support) :
     ReceiverWindow (e.logs odd) (e.observe app odd) ∧ e.application.clock = 3 ∧
       e.environmentRecall.length = 278 := by
   let players := discloseAtFirst true p
-  have split : app.roundsFrom initial scheduler players 278 =
-      (app.roundsFrom initial scheduler players 143).bind
-        (app.runRounds scheduler players 135) := by
+  have split : app.roundsFrom initial builder players 278 =
+      (app.roundsFrom initial builder players 143).bind
+        (app.runRounds builder players 135) := by
     unfold ReactiveApplication.roundsFrom
-    change initial.bind (fun s => app.runRounds scheduler players (143 + 135) _) = _
+    change initial.bind (fun s => app.runRounds builder players (143 + 135) _) = _
     simp only [ReactiveApplication.runRounds_add, PMF.bind_bind]
-  change e ∈ (app.roundsFrom initial scheduler players 278).support at reached
+  change e ∈ (app.roundsFrom initial builder players 278).support at reached
   rw [split] at reached
   obtain ⟨first, visited, remaining⟩ := (PMF.mem_support_bind_iff ..).mp reached
   have r := disclosed_binding_receipt true p first visited
   obtain ⟨s, _, rootRun⟩ := (PMF.mem_support_bind_iff ..).mp visited
   have cursor : first.environmentRecall.length = 143 :=
-    app.runRounds_environmentRecall_length scheduler players _ _ _ rootRun
+    app.runRounds_environmentRecall_length builder players _ _ _ rootRun
   let clear := app.processPendingHead first
-  have drain := PeriodicService.processing_segment_distribution (graph := compiled)
+  have drain := Periodic.processing_segment_distribution (graph := compiled)
     (roster := Equiv.refl Bool) (leaks := leaks) players 2 1 1 first (by decide) cursor
-  change app.runRounds scheduler players 1 first = PMF.pure clear at drain
+  change app.runRounds builder players 1 first = PMF.pure clear at drain
   have clearCursor : clear.environmentRecall.length = 144 :=
     (app.processPendingHead_environmentLength first).trans (by rw [cursor])
   obtain ⟨quiet, law, length, state, net, logs⟩ := before_ready_activation true clear
     144 clearCursor (by decide) (by decide) (r.clear.1 ▸ r.config)
     (r.clear.1 ▸ r.clock) r.clear.2.1 133 (by decide)
-  change e ∈ (app.runRounds scheduler players (1 + (133 + 1)) first).support at remaining
+  change e ∈ (app.runRounds builder players (1 + (133 + 1)) first).support at remaining
   rw [ReactiveApplication.runRounds_add, drain, PMF.pure_bind, ReactiveApplication.runRounds_add,
     law, PMF.pure_bind] at remaining
   simp only [ReactiveApplication.runRounds, PMF.bind_pure] at remaining
-  have active : scheduler quiet.environmentRecall (quiet.observeEnvironment app) =
+  have active : builder quiet.environmentRecall (quiet.observeEnvironment app) =
       PMF.pure (.activate even) := by
-    change PMF.pure (PeriodicService.command compiled (Equiv.refl Bool) leaks
+    change PMF.pure (Periodic.command compiled (Equiv.refl Bool) leaks
       quiet.environmentRecall.length _) = _
     rw [length]; rfl
   let middle : app.Execution := {quiet with environmentRecall := quiet.environmentRecall ++
@@ -101,11 +101,11 @@ theorem disclosed_receiver_window (p : Player → app.Policy) (e : app.Execution
     rw [config]; decide
   · change final.application.publicView.InclusionFitsDeadline rt _ _
     unfold PublicView.InclusionFitsDeadline
-    have stamp : final.application.activatedAt (bindingEvent odd) = some 2 := by
-      change final.application.publicView.activatedAt _ = _
-      rw [publicEq]; change quiet.application.activatedAt _ = _
+    have stamp : final.application.readySince (bindingEvent odd) = some 2 := by
+      change final.application.publicView.readySince _ = _
+      rw [publicEq]; change quiet.application.readySince _ = _
       rw [state]; exact r.clear.1 ▸ r.activated
-    change (match final.application.activatedAt (bindingEvent odd) with
+    change (match final.application.readySince (bindingEvent odd) with
       | none => False | some entered => final.application.clock - entered + 1 < _)
     rw [stamp, clock]; decide
   · change final.application.clock / 2 < 2
@@ -121,4 +121,4 @@ theorem disclosed_receiver_window (p : Player → app.Policy) (e : app.Execution
     change (quiet.environmentRecall ++ [_]).length = _
     simp [length]
 
-end Vegas.Examples.CoordinationService
+end Vegas.Examples.CoordinationLedger

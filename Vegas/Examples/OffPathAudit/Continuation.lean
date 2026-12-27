@@ -2,16 +2,16 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import Vegas.Examples.OffPathAudit.Callbacks
+public import Vegas.Examples.OffPathAudit.Responses
 
 @[expose] public section
 
-/-! # Pure deviations in the native continuation after the four markers -/
+/-! # Pure deviations in the ledger continuation after the four markers -/
 
 noncomputable section
 namespace Vegas.Examples.OffPathAudit
 
-open EventGraphRuntime Interaction GameTheory GameTheory.Math.Probability Player
+open Ledger Interaction GameTheory GameTheory.Math.Probability Player
 
 /-- Read the send bits from the signed envelopes in the actual execution. -/
 def sentBits (ex : app.Execution) (i : Player) : Bool :=
@@ -27,7 +27,7 @@ theorem sentBits_responses (x y c d : app.Action) :
     rcases c with ⟨_ | sc⟩ <;> rcases d with ⟨_ | sd⟩ <;> rfl
 
 def rowBits (p : Player → app.Policy) (i : Player) : PMF Bool :=
-  (p i (callbackInput markedRoot i).1 (callbackInput markedRoot i).2).map
+  (p i (activationInput markedRoot i).1 (activationInput markedRoot i).2).map
     fun a => a.transmission.isSome
 
 def probability (p : Player → app.Policy) (i : Player) : Set.Icc (0 : ℝ) 1 :=
@@ -42,7 +42,7 @@ private theorem represented (p : Player → app.Policy) (i : Player) :
   rw [tsum_fintype, Fintype.sum_bool] at sum
   cases b <;> simp [PMF.pure_apply, probability]; linarith
 
-/-- For arbitrary physical callbacks, the four authenticated send bits have
+/-- For arbitrary ledger activations, the four authenticated send bits have
 the exact product law of the four rows at the marked continuation. -/
 theorem marked_bits_law (p : Player → app.Policy) :
     (app.runRounds builder p 4 markedRoot).map sentBits = choices (probability p) := by
@@ -85,8 +85,8 @@ theorem probability_update (p : Player → app.Policy) (i : Player) (b : Bool) :
   · simp [probability, rowBits, Function.update_of_ne eq]
 
 /-- Best responses to just the eight legal pure switches after the marked prefix
-already force irrational physical transmission probabilities. -/
-theorem send_rates_of_native_comparisons (p : Player → app.Policy)
+already force irrational ledger transmission probabilities. -/
+theorem send_rates_of_ledger_comparisons (p : Player → app.Policy)
     (best : ∀ i b, continuationScore (Function.update p i (fixedBit i b)) i ≤
       continuationScore p i) :
     (probability p first).val = (probability p second).val ∧

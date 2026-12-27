@@ -5,7 +5,7 @@ module
 public import Interaction.ReactiveInvariant
 public import Interaction.MessageNetworkIdentity
 public import Interaction.ReactiveEnvironmentStep
-public import Interaction.ReactiveServiceInvariant
+public import Interaction.ReactiveRunInvariant
 
 @[expose] public section
 
@@ -54,9 +54,9 @@ theorem environmentStep_receipts_prefix (execution next : app.Execution)
   · intros; rfl
 
 theorem transition_receipts_prefix (initial : PMF app.State) (horizon : Nat)
-    (scheduler : app.Scheduler) (before : app.Control) (after : app.ProtocolState)
+    (builder : app.Builder) (before : app.Control) (after : app.ProtocolState)
     (joint : Principal → Option app.Action)
-    (reached : after ∈ (app.transition initial horizon scheduler (some before) joint).support) :
+    (reached : after ∈ (app.transition initial horizon builder (some before) joint).support) :
     ∃ next, after = some next ∧ before.execution.receipts <+: next.execution.receipts := by
   rcases before with ⟨remaining, actor, execution⟩
   cases actor with
@@ -107,7 +107,7 @@ theorem environmentStep_new_accepted_receipt (execution next : app.Execution)
             rcases List.mem_append.mp receipt with old | impossible
             · exact (fresh old).elim
             · simp at impossible
-        | some native =>
+        | some onLedger =>
             simp only [found, handled, Option.getD_some] at receipt ⊢
             rcases List.mem_append.mp receipt with old | added
             · exact (fresh old).elim
@@ -138,9 +138,9 @@ theorem environmentStep_newly_accepted (execution next : app.Execution) (command
 /-- A later response, timeout or inclusion cannot erase an existing receipt.
 The history may start after arbitrary prior deviations. -/
 theorem reaches_receipts_prefix (initial : PMF app.State) (horizon : Nat)
-    (scheduler : app.Scheduler)
-    {first last : (app.protocol initial horizon scheduler).History} {fuel : Nat}
-    (path : (app.protocol initial horizon scheduler).ReachesWithin fuel first last)
+    (builder : app.Builder)
+    {first last : (app.protocol initial horizon builder).History} {fuel : Nat}
+    (path : (app.protocol initial horizon builder).ReachesWithin fuel first last)
     (before after : app.Control) (firstEq : first.state = some before)
     (lastEq : last.state = some after) :
     before.execution.receipts <+: after.execution.receipts := by
@@ -148,11 +148,11 @@ theorem reaches_receipts_prefix (initial : PMF app.State) (horizon : Nat)
   | refl _ history => cases Option.some.inj (firstEq.symm.trans lastEq); rfl
   | @step steps history target joint legal reached supported suffix ih =>
       have moved := supported
-      change reached ∈ (app.transition initial horizon scheduler history.state joint).support
+      change reached ∈ (app.transition initial horizon builder history.state joint).support
         at moved
       rw [firstEq] at moved
       obtain ⟨middle, middleEq, retained⟩ := app.transition_receipts_prefix
-        initial horizon scheduler before reached joint moved
+        initial horizon builder before reached joint moved
       exact retained.trans (ih middle middleEq lastEq)
 
 def Execution.ReceiptsSound (predicate : app.Payload → Prop) (execution : app.Execution) : Prop :=
@@ -210,11 +210,11 @@ theorem receiptsSound_environmentStep (predicate : app.Payload → Prop)
   · exact fun id => app.receiptsSound_includePending predicate execution id sound checked
   · exact fun _ _ _ => sound
 
-theorem receiptServiceInvariant (statePredicate : app.State → Prop)
+theorem receiptRunInvariant (statePredicate : app.State → Prop)
     (payloadPredicate : app.Payload → Prop) (invariant : app.Invariant statePredicate)
     (checked : ∀ state message next, statePredicate state →
       app.handle state message = some next → payloadPredicate message.payload)
-    (scheduler : app.Scheduler) : app.ServiceInvariant scheduler
+    (builder : app.Builder) : app.RunInvariant builder
       (fun execution => statePredicate execution.application ∧
         execution.ReceiptsSound app payloadPredicate) where
   respond execution who action valid :=

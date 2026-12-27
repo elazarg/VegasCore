@@ -21,7 +21,7 @@ noncomputable section
 
 namespace Vegas.Examples.GuessingGame
 
-open SourceProgram EventGraph EventGraphRuntime Interaction GameTheory GameTheory.Protocol
+open SourceProgram EventGraph Ledger Interaction GameTheory GameTheory.Protocol
   GameTheory.Math.Probability
 
 variable {risk : Set.Icc (0 : ℝ) 1} {leaks : Leaks}
@@ -29,12 +29,12 @@ variable {risk : Set.Icc (0 : ℝ) 1} {leaks : Leaks}
 variable (risk) in
 /-- The executions after a number of further commands. -/
 abbrev run (players : Player → (app leaks).Policy) (count : ℕ) (e : (app leaks).Execution) :
-    PMF (app leaks).Execution := (app leaks).runRounds (scheduler risk leaks) players count e
+    PMF (app leaks).Execution := (app leaks).runRounds (builder risk leaks) players count e
 
 variable (risk) in
 /-- A policy keeps to the menu of a player. -/
 abbrev Admitted (who : Player) (policy : (app leaks).Policy) : Prop :=
-  (menu leaks).Admissible (initial leaks) horizon (scheduler risk leaks) who policy
+  (menu leaks).Admissible (initial leaks) horizon (builder risk leaks) who policy
 
 variable {players : Player → (app leaks).Policy}
 
@@ -69,14 +69,14 @@ theorem Legal.run (admitted : ∀ who, Admitted risk who (players who)) {remaini
     (reached : f ∈ (GuessingGame.run risk players count e).support) :
     Legal risk ⟨remaining, none, f⟩ :=
   legal.elim fun trace => (menu leaks).trace_runRounds_of_admissible (initial leaks) horizon
-    (scheduler risk leaks) players admitted remaining count e f trace reached
+    (builder risk leaks) players admitted remaining count e f trace reached
 
 theorem Legal.respond {remaining : ℕ} {who : Player} {e : (app leaks).Execution}
     (legal : Legal risk ⟨remaining, some who, e⟩) {action : (app leaks).Action}
     (member : action ∈ (menu leaks).actions who (e.logs who) (e.observe (app leaks) who)) :
     Legal risk ⟨remaining, none, e.respond (app leaks) who action⟩ :=
   legal.elim fun trace => (menu leaks).trace_respond (initial leaks) horizon
-    (scheduler risk leaks) remaining e who action trace member
+    (builder risk leaks) remaining e who action trace member
 
 theorem last_turn : ∀ first < 22, ∀ second < 22, ∀ who, calendar first = .turn who →
     calendar second = .turn who → turns who (first + 1) = turns who (second + 1) →
@@ -133,7 +133,7 @@ theorem bound_still {who : Player} {remaining count : ℕ} {e f : (app leaks).Ex
     (valid : OnSchedule ⟨remaining + count, none, e⟩)
     (reached : f ∈ (run risk players count e).support)
     (calm : Calm who (22 - (remaining + count)) (22 - remaining)) : bound f who = bound e who := by
-  have invariant : (app leaks).TurnInvariant (scheduler risk leaks) (fun _ _ _ => True)
+  have invariant : (app leaks).TurnInvariant (builder risk leaks) (fun _ _ _ => True)
       fun c => OnSchedule c ∧ 22 - (remaining + count) ≤ c.execution.environmentRecall.length ∧
         (c.execution.environmentRecall.length ≤ 22 - remaining →
           bound c.execution who = bound e who) := {
@@ -166,7 +166,7 @@ theorem bound_still {who : Player} {remaining count : ℕ} {e f : (app leaks).Ex
 theorem lost {count : ℕ} {e f : (app leaks).Execution} (valid : OnSchedule ⟨count, none, e⟩)
     (late : count ≤ 15) (empty : ∀ value, bound e alice ≠ some (.success value))
     (reached : f ∈ (run risk players count e).support) : shown f alice = some .failure := by
-  have invariant : (app leaks).TurnInvariant (scheduler risk leaks) (fun _ _ _ => True)
+  have invariant : (app leaks).TurnInvariant (builder risk leaks) (fun _ _ _ => True)
       fun c => OnSchedule c ∧ 7 ≤ c.execution.environmentRecall.length ∧
         ∀ value, bound c.execution alice ≠ some (.success value) := {
     respond := fun left p g action holds _ => by
@@ -206,7 +206,7 @@ theorem lost {count : ℕ} {e f : (app leaks).Execution} (valid : OnSchedule ⟨
 theorem unopened {count : ℕ} {e f : (app leaks).Execution} (valid : OnSchedule ⟨count, none, e⟩)
     (late : count ≤ 7) (empty : ∀ value, shown e alice ≠ some (.success value))
     (reached : f ∈ (run risk players count e).support) : shown f alice = some .failure := by
-  have invariant : (app leaks).TurnInvariant (scheduler risk leaks) (fun _ _ _ => True)
+  have invariant : (app leaks).TurnInvariant (builder risk leaks) (fun _ _ _ => True)
       fun c => OnSchedule c ∧ 15 ≤ c.execution.environmentRecall.length ∧
         ∀ value, shown c.execution alice ≠ some (.success value) := {
     respond := fun left p g action holds _ => by
@@ -258,8 +258,8 @@ def Sure (who : Player) (e : (app leaks).Execution) : Prop :=
   calendar e.environmentRecall.length = .block who ∨
     calendar e.environmentRecall.length = .lottery ∧ who = alice ∧ bound e bob ≠ none
 
-theorem Sure.scheduler_eq {who : Player} {e : (app leaks).Execution} (sure : Sure who e) :
-    scheduler risk leaks e.environmentRecall (e.observeEnvironment (app leaks)) =
+theorem Sure.builder_eq {who : Player} {e : (app leaks).Execution} (sure : Sure who e) :
+    builder risk leaks e.environmentRecall (e.observeEnvironment (app leaks)) =
       PMF.pure ((app leaks).includeLatest who (e.observeEnvironment (app leaks))) := by
   change perform risk leaks (calendar e.environmentRecall.length) _ = _
   rcases sure with duty | ⟨duty, rfl, done⟩ <;> rw [duty]
@@ -277,8 +277,8 @@ theorem dispatch_passive {cmd : (app leaks).Command} (passive : cmd.actor? (app 
 theorem Sure.run_eq {who : Player} {e : (app leaks).Execution} (sure : Sure who e) (count : ℕ) :
     run risk players (count + 1) e = (e.environmentStep (app leaks) ((app leaks).includeLatest who
       (e.observeEnvironment (app leaks)))).bind (run risk players count) := by
-  change ((scheduler risk leaks e.environmentRecall _).bind _).bind _ = _
-  rw [sure.scheduler_eq, PMF.pure_bind, dispatch_passive (includeLatest_passive who _).1]
+  change ((builder risk leaks e.environmentRecall _).bind _).bind _ = _
+  rw [sure.builder_eq, PMF.pure_bind, dispatch_passive (includeLatest_passive who _).1]
 
 theorem Sure.respond {remaining : ℕ} {who : Player} {e : (app leaks).Execution}
     (valid : OnSchedule ⟨remaining, some who, e⟩) (sure : Sure who e)
@@ -322,7 +322,7 @@ theorem takes_turn (admitted : ∀ who, Admitted risk who (players who)) {who : 
   obtain ⟨g, stepped, resumed⟩ := (PMF.mem_support_bind_iff ..).mp dispatched
   obtain ⟨action, played, rfl⟩ := (PMF.mem_support_map_iff ..).mp resumed
   have there : Legal risk ⟨remaining, some who, g⟩ := legal.elim fun trace =>
-    (menu leaks).trace_environment (initial leaks) horizon (scheduler risk leaks) remaining e g _
+    (menu leaks).trace_environment (initial leaks) horizon (builder risk leaks) remaining e g _
       trace
       chosen stepped
   refine ⟨g, action, there, ?_, played, there.respond ?_, continued⟩

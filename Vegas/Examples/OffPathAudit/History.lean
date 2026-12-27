@@ -6,12 +6,12 @@ public import Vegas.Examples.OffPathAudit.Announcement
 
 @[expose] public section
 
-/-! # The unique history preceding the announced callbacks -/
+/-! # The unique history preceding the announced activations -/
 
 noncomputable section
 namespace Vegas.Examples.OffPathAudit
 
-open Interaction EventGraphRuntime GameTheory.Protocol GameTheory.Protocol.ExecutionProtocol
+open Interaction Ledger GameTheory.Protocol GameTheory.Protocol.ExecutionProtocol
 open Player
 
 def Seen (h : proto.History) : Prop :=
@@ -209,7 +209,7 @@ private theorem submission_at_empty {ex : app.Execution} {i : Player} {a : app.A
   simp only [empty] at ok
   exact ok
 
-/-- At every callback that sees a pending envelope the four canonical marks are
+/-- At every activation that sees a pending envelope the four canonical marks are
 an ancestor of the entire raw history, including the players' hidden actions. -/
 theorem marked_ancestor (z : proto.History) (seen : Seen z) :
     proto.HistoryReaches markedHistory z := by

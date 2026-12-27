@@ -21,7 +21,7 @@ noncomputable section
 
 namespace Vegas
 
-open SourceProgram EventGraph Interaction GameTheory.Math.Probability EventGraphRuntime
+open SourceProgram EventGraph Interaction GameTheory.Math.Probability Ledger
 
 variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
 
@@ -68,7 +68,7 @@ private abbrev start (initial : State L setup.context) : D.Run setup.context whe
   ghost := EventGraph.Config.initial (graph := setup.informationGraph) (setup.eventInputs initial)
   members := D.reference
   execution := ReactiveApplication.Execution.initial D.app
-    (EventGraphRuntime.State.initial (graph := D.graph) (setup.eventInputs initial))
+    (Ledger.State.initial (graph := D.graph) (setup.eventInputs initial))
 
 private theorem start_at {initial : State L setup.context}
     (supported : initial ∈ setup.initialDistribution.support) :
@@ -89,10 +89,10 @@ private theorem start_at {initial : State L setup.context}
   future := fun _ _ _ _ _ _ => rfl
   boundary := by
     refine ⟨?_, EventOrder.Cut.empty_isPrefix _, fun _ _ _ _ member => by cases member⟩
-    change _ ∈ (D.app.roundsFrom (serviceInitialDistribution setup D.deps) D.scheduler _ 0).support
+    change _ ∈ (D.app.roundsFrom (ledgerInitialDistribution setup D.deps) D.builder _ 0).support
     simp only [ReactiveApplication.roundsFrom, ReactiveApplication.runRounds]
     exact (PMF.mem_support_bind_iff _ _ _).mpr ⟨_,
-      mem_serviceInitialDistribution.mpr ⟨initial, supported, rfl⟩,
+      mem_ledgerInitialDistribution.mpr ⟨initial, supported, rfl⟩,
       (PMF.mem_support_pure_iff _ _).mpr rfl⟩
   within := Nat.zero_le _
   key := rfl
@@ -100,15 +100,15 @@ private theorem start_at {initial : State L setup.context}
 /-- **A deviating client gains no more than a player of the program can.** Private inputs may be
 correlated, and the client may use everything it has seen. -/
 theorem bounded [Finite Player] :
-    ∃ policy : setup.informationGraph.BehavioralPolicy D.focal,
-      expect (D.app.roundsFrom (serviceInitialDistribution setup D.deps) D.scheduler
+    ∃ policy : setup.informationGraph.BehavioralPolicy D.deviator,
+      expect (D.app.roundsFrom (ledgerInitialDistribution setup D.deps) D.builder
         (D.players D.reference) D.horizon) D.ledgerPayoff ≤
       expect ((setup.graphInputs setup.informationDependencies).bind
         (setup.informationGraph.runPolicies setup.informationGraph.canonicalScheduler
-          (Function.update (setup.informationGraph.prefixProfile D.reference) D.focal policy)))
+          (Function.update (setup.informationGraph.prefixProfile D.reference) D.deviator policy)))
         D.programPayoff := by
   obtain ⟨noise, factor⟩ := source_initial_traffic_factorization setup
-    (deps := D.deps) (duration := D.duration) D.leaks D.focal
+    (deps := D.deps) (duration := D.duration) D.leaks D.deviator
   obtain ⟨policy, compare⟩ := D.bounded_at (.whole setup D.profile)
     (setup.initialDistribution.map D.start)
     (fun run member => by
@@ -125,7 +125,7 @@ theorem bounded [Finite Player] :
   refine ⟨policy, ?_⟩
   have count : setup.informationGraph.order.eventCount = eventCount setup.program := rfl
   simpa only [count, Function.comp_def, ReactiveApplication.roundsFrom, Setup.graphInputs,
-    serviceInitialDistribution, PMF.bind_map, ReactiveApplication.runToHorizon, Run.finish,
+    ledgerInitialDistribution, PMF.bind_map, ReactiveApplication.runToHorizon, Run.finish,
     ReactiveApplication.Execution.initial, List.length_nil, Nat.sub_zero, EventGraph.runPolicies,
     EventGraph.run] using compare
 

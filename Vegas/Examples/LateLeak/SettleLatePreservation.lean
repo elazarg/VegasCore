@@ -7,7 +7,7 @@ public import Vegas.Examples.LateLeak.SettleLateRecall
 
 @[expose] public section
 
-/-! # The settle-late runtime breaks sequential-equilibrium preservation
+/-! # The settle-late ledger breaks sequential-equilibrium preservation
 
 Suppose a sequential equilibrium of the settle-late game has the intended
 outcome: every type opens at the protected turn, emits nothing more, and the
@@ -241,7 +241,7 @@ theorem settleLate_deferralPays_of_threshold {R D c : ℝ} (reward_pos : 0 < R) 
     simp only [lateLeakInclusionProb, settleLateLeakProb] <;> nlinarith
 
 /-- **No margin on the forfeit and the charge restores preservation in the
-settle-late runtime.** For every reward scale `R > 0`, forfeit `D > R`, charge
+settle-late ledger.** For every reward scale `R > 0`, forfeit `D > R`, charge
 `c > R/2`, leak probability `λ` in `(0, 1)` and listener packet cost c_L, the
 inclusion threshold is below one, and for every inclusion probability `q`
 above it the intended game has a sequential equilibrium, all its sequential

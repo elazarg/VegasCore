@@ -205,9 +205,9 @@ theorem paymentSumUtility_eq_economic (penalty : Int) (values : Player → ℝ)
 /-- The finite report alphabet supports the existing full-deviation compiler
 Nash equivalence for the program's evaluated instruction-payment sum. -/
 theorem compiled_nash_iff (penalty : Int) (values : Player → ℝ)
-    (scheduler : (setup penalty).informationGraph.PublicScheduler) (error : ℝ)
+    (builder : (setup penalty).informationGraph.PublicScheduler) (error : ℝ)
     (profile : BehavioralProfile (program penalty)) :
-    IsεNash ((setup penalty).eventGame scheduler)
+    IsεNash ((setup penalty).eventGame builder)
         (fun outcome who =>
           valuation penalty values ((setup penalty).eventPublicOutcome outcome) who +
             (transferAmount (terminalPayouts (program penalty) outcome) who : ℝ)) error
@@ -216,7 +216,7 @@ theorem compiled_nash_iff (penalty : Int) (values : Player → ℝ)
         ((program penalty).paymentSumUtility (valuation penalty values))
         error profile :=
   (setup penalty).eventGame_paymentSum_approximate_nash_iff (finiteBindingTypes penalty)
-    scheduler (valuation penalty values) error profile
+    builder (valuation penalty values) error profile
 
 /-- Alice reports a bounded value and discloses it. -/
 def alicePolicy (penalty : Int) (report : Bid) :

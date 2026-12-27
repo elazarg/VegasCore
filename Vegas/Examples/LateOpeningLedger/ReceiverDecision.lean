@@ -7,14 +7,14 @@ public import Vegas.Examples.LateOpeningLedger.Interim
 
 @[expose] public section
 
-/-! # Bayes-optimal public replies to successful and expired native openings -/
+/-! # Bayes-optimal public replies to successful and expired ledger openings -/
 
 noncomputable section
 namespace Vegas.Examples.LateOpeningLedger
-open SourceProgram EventGraph EventGraphRuntime Interaction GameTheory GameTheory.Enforcement
-  GameTheory.Math.Probability GameTheory.Protocol LateOpeningRuntimeSource
+open SourceProgram EventGraph Ledger Interaction GameTheory GameTheory.Enforcement
+  GameTheory.Math.Probability GameTheory.Protocol LateOpeningSource
 
-local notation "model" q => menu.information initial horizon (scheduler q)
+local notation "model" q => menu.information initial horizon (builder q)
 
 def executionParameter (e : app.Execution) : Parameter :=
   ((e.application.config.inputs aliceInput : PublicationResult Bool).getD false, executionLabel e)
@@ -23,16 +23,16 @@ def stateParameter (s : app.ProtocolState) : Parameter :=
   s.elim (false, 0) fun c => executionParameter c.execution
 
 private theorem terminal_parameter (q : Chance) (p : Player → app.Policy) (n : Nat)
-    (e z : app.Execution) (reached : z ∈ (app.runRounds (scheduler q) p n e).support)
+    (e z : app.Execution) (reached : z ∈ (app.runRounds (builder q) p n e).support)
     (src : SourceProgram.Config Player simpleExpr program.terminalCtx)
     (read : sourceReadout setup deadlines leaks (app.finished z) = some src) :
     (setup.parameterOutcome parameter src).1 = executionParameter e := by
   refine Prod.ext ?_ (terminal_label q p n e z reached src read)
   have kept := Config.Step.path_store_of_some
-    (reactive_runRounds_graph_steps deadlines leaks (scheduler q) p n e z reached)
+    (reactive_runRounds_graph_steps deadlines leaks (builder q) p n e z reached)
     (.inl aliceInput) (e.application.config.inputs aliceInput) rfl
-  change serviceSourceReadout _ _ _ _ (some _) = _ at read
-  rw [serviceSourceReadout_eq_decode, decodeConfig?] at read
+  change ledgerReadout _ _ _ _ (some _) = _ at read
+  rw [ledgerReadout_eq_decode, decodeConfig?] at read
   obtain ⟨cells, decoded, rfl⟩ := Option.map_eq_some_iff.mp read
   have cell := decodeState?_agrees (terminalRefs program) z.application.config.store _
     decoded (.there (.there (.there .here)))
@@ -79,7 +79,7 @@ private theorem reply_upper (q : Chance) (bit : Bool) (label : Fin 3) (slot : Fi
       (afterExpiry bit label slot published).observe app bob))
     (h : (model q).InformationHistory bob site.1) (p : Player → app.Policy)
     (s : app.ProtocolState)
-    (reached : s ∈ (app.finish initial horizon (scheduler q) p h.1.state).support)
+    (reached : s ∈ (app.finish initial horizon (builder q) p h.1.state).support)
     (reward forfeit : ℝ) (deposit : Player → ℝ) (penalty : 0 ≤ forfeit)
     (funded : 0 ≤ deposit bob) :
     payoff reward forfeit deposit s bob ≤ receiptReward published
@@ -106,27 +106,27 @@ theorem equilibrium_receipt_value_ge (q : Chance) (bit : Bool) (label : Fin 3) (
     (published : Bool) (reward forfeit : ℝ) (deposit : Player → ℝ)
     (a : (model q).BehavioralAssessment)
     (equilibrium : a.IsSequentialEquilibrium (menu.decisionInformationAntichain initial horizon
-      (scheduler q)) (menu.bounded initial horizon (scheduler q)).wellFoundedHistories
+      (builder q)) (menu.bounded initial horizon (builder q)).wellFoundedHistories
       (fun who h => payoff reward forfeit deposit h.state who))
     (site : (model q).InformationSite bob)
     (info : site.1 = some ([bobObservationRecord bit label (slot == 0)],
       (afterExpiry bit label slot published).observe app bob))
     (x : Fin 6) :
-    let p := menu.decodeProfile initial horizon (scheduler q) a.strategy
+    let p := menu.decodeProfile initial horizon (builder q) a.strategy
     let posterior := (a.belief bob site).map fun h => stateParameter h.1.state
     expect posterior (fun d => receiptReward published d (.success (answerValue x))) ≤
       expect ((a.belief bob site).bind fun h =>
-        app.finish initial horizon (scheduler q) p h.1.state)
+        app.finish initial horizon (builder q) p h.1.state)
         (fun s => payoff reward forfeit deposit s bob) := by
   intro p posterior
   let alternative := replyPlayers (answerValue x) bob
   let updated := Function.update p bob alternative
   let value := fun s => payoff reward forfeit deposit s bob
   let run := fun h : (model q).InformationHistory bob site.1 =>
-    app.finish initial horizon (scheduler q) updated h.1.state
+    app.finish initial horizon (builder q) updated h.1.state
   let score := fun d => receiptReward published d (.success (answerValue x))
-  have admissible := menu.decodeProfile_admissible initial horizon (scheduler q) a.strategy
-  have allowed (who) : menu.Admissible initial horizon (scheduler q) who (updated who) := by
+  have admissible := menu.decodeProfile_admissible initial horizon (builder q) a.strategy
+  have allowed (who) : menu.Admissible initial horizon (builder q) who (updated who) := by
     by_cases eq : who = bob
     · subst who
       simpa only [updated, Function.update_self] using replyPlayers_admissible q x bob
@@ -143,15 +143,15 @@ theorem equilibrium_receipt_value_ge (q : Chance) (bit : Bool) (label : Fin 3) (
       (run h).map value = (run h).map (fun _ => score (executionParameter e)) := by
         apply map_congr_on_support
         intro s reached
-        change s ∈ (app.finish initial horizon (scheduler q) updated h.1.state).support at reached
+        change s ∈ (app.finish initial horizon (builder q) updated h.1.state).support at reached
         rw [finish] at reached
         obtain ⟨z, continued, rfl⟩ := (PMF.mem_support_map_iff ..).mp reached
-        have physical := congrArg ReactiveApplication.PlayerView.application view
+        have onLedger := congrArg ReactiveApplication.PlayerView.application view
         change e.application.playerView bob =
-          (afterExpiry bit label slot published).application.playerView bob at physical
-        rw [expiry_physical] at physical
+          (afterExpiry bit label slot published).application.playerView bob at onLedger
+        rw [expiry_ledger] at onLedger
         obtain ⟨src, read, outcome, answer, paid⟩ := receiver_settles_from_view q e trace bit label
-          published (slot == 0) _ physical logged updated (Function.update_self ..) allowed reward
+          published (slot == 0) _ onLedger logged updated (Function.update_self ..) allowed reward
           forfeit deposit z continued
         exact paid.trans (by rw [gross_reply src bit published outcome reward, answer,
           terminal_parameter q updated 15 e z continued src read])
@@ -161,11 +161,11 @@ theorem equilibrium_receipt_value_ge (q : Chance) (bit : Bool) (label : Fin 3) (
   have expected := congrArg (fun law : PMF ℝ => expect law id) scores
   simp only [expect_map, Function.id_comp] at expected
   have rational := ((a.isSequentialEquilibrium_iff_truncated_of_bounded _ _
-    (menu.bounded initial horizon (scheduler q)).wellFoundedHistories
-    (menu.bounded initial horizon (scheduler q)) _).mp equilibrium).1
-  have best := menu.sequentiallyRational_finish initial horizon (scheduler q) a p admissible
+    (menu.bounded initial horizon (builder q)).wellFoundedHistories
+    (menu.bounded initial horizon (builder q)) _).mp equilibrium).1
+  have best := menu.sequentiallyRational_finish initial horizon (builder q) a p admissible
     (fun h who => congrFun (menu.restrict_decode_embedPolicy initial horizon
-      (scheduler q) who (a.strategy who)) _) (fun who s => payoff reward forfeit deposit s who)
+      (builder q) who (a.strategy who)) _) (fun who s => payoff reward forfeit deposit s who)
     rational bob site alternative (replyPlayers_admissible q x bob)
   exact expected ▸ best
 
@@ -176,23 +176,23 @@ theorem equilibrium_receipt_best_reply (q : Chance) (bit : Bool) (label : Fin 3)
     (published : Bool) (reward forfeit : ℝ) (deposit : Player → ℝ) (penalty : 0 ≤ forfeit)
     (funded : 0 ≤ deposit bob) (a : (model q).BehavioralAssessment)
     (equilibrium : a.IsSequentialEquilibrium (menu.decisionInformationAntichain initial horizon
-      (scheduler q)) (menu.bounded initial horizon (scheduler q)).wellFoundedHistories
+      (builder q)) (menu.bounded initial horizon (builder q)).wellFoundedHistories
       (fun who h => payoff reward forfeit deposit h.state who))
     (site : (model q).InformationSite bob)
     (info : site.1 = some ([bobObservationRecord bit label (slot == 0)],
       (afterExpiry bit label slot published).observe app bob))
     (h : (model q).InformationHistory bob site.1) (s : app.ProtocolState)
-    (reached : s ∈ (app.finish initial horizon (scheduler q)
-      (menu.decodeProfile initial horizon (scheduler q) a.strategy) h.1.state).support) :
+    (reached : s ∈ (app.finish initial horizon (builder q)
+      (menu.decodeProfile initial horizon (builder q) a.strategy) h.1.state).support) :
     let posterior := (a.belief bob site).map fun k => stateParameter k.1.state
     ∀ x : Fin 6, expect posterior (fun d => receiptReward published d (.success (answerValue x))) ≤
       expect posterior (fun d => receiptReward published d (publicAnswer s)) := by
   classical
   intro posterior
-  let p := menu.decodeProfile initial horizon (scheduler q) a.strategy
+  let p := menu.decodeProfile initial horizon (builder q) a.strategy
   let belief := a.belief bob site
   let run := fun k : (model q).InformationHistory bob site.1 =>
-    app.finish initial horizon (scheduler q) p k.1.state
+    app.finish initial horizon (builder q) p k.1.state
   let replies := (run h).map publicAnswer
   let mean := fun ans => expect posterior (fun d => receiptReward published d ans)
   let value := fun z => payoff reward forfeit deposit z bob

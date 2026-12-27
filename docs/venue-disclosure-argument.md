@@ -3,9 +3,9 @@
 Every raw sequential equilibrium that preserves the selected mixed source
 outcome law requires Alice's nominal deposit to be at least 50. The result
 holds for every nonnegative Bob deposit. At zero deposits, the compiled
-clients are Nash against arbitrary physical packet policies. The separation
+clients are Nash against arbitrary ledger packet policies. The separation
 concerns the full typed outcome distribution of the selected equilibrium.
-[Native deposit theorem](../Vegas/Examples/Coordination/DepositBound.lean) ·
+[Ledger deposit theorem](../Vegas/Examples/Coordination/DepositBound.lean) ·
 [Unaudited Nash theorem](../Vegas/Examples/Coordination/DisclosureIncentive.lean).
 
 ## The incentive comparison
@@ -26,7 +26,7 @@ venue, sixteen if he matches, and twenty if he is disqualified. Consequently a
 preserving assessment would need a contrary publication with probability
 at least $(50-d_A)/60$. At zero deposit this would require five mismatches
 in six. Sequential rationality instead gives matching with probability one.
-[Native mismatch bound](../Vegas/Examples/Coordination/MismatchIncentive.lean) ·
+[Ledger mismatch bound](../Vegas/Examples/Coordination/MismatchIncentive.lean) ·
 [Induced matching](../Vegas/Examples/Coordination/DepositBound.lean).
 
 ## Why Bob matches off path
@@ -35,19 +35,19 @@ in six. Sequential rationality instead gives matching with probability one.
    retained handle. At her last useful opportunity successful publication
    beats default, even allowing Bob any admissible continuation. The audit
    is already sunk. The strict payoff comparison excludes a missed opening
-   throughout her information set, and the periodic service includes the
+   throughout her information set, and the periodic ledger includes the
    timely matching opening.
    [Final decision](../Vegas/Examples/Coordination/FinalDecision.lean) ·
    [Sender continuation](../Vegas/Examples/Coordination/SenderContinuation.lean).
 2. **Bob can respond.** The first processing slot accepts Alice's binding.
    Bob may already have sent a packet in cycle one. It lacked the
    prerequisites for any of his own events and is rejected even if it waits
-   in the queue. At his cycle-three callback Bob sees Alice's certificate,
+   in the queue. At his cycle-three activation Bob sees Alice's certificate,
    has an available candidate slot, and has time to bind and open opera.
    [Receipt](../Vegas/Examples/Coordination/BindingReceipt.lean) ·
    [Receiver activation](../Vegas/Examples/Coordination/ReceiverActivation.lean).
 3. **Matching is optimal.** Bob's repair binds opera at a fresh slot and
-   opens it at his last useful callback. It adds zero audit charge when he
+   opens it at his last useful activation. It adds zero audit charge when he
    previously stayed silent. If he sent an early packet, his whole-batch
    charge is already fixed. Matching therefore achieves the maximum possible
    net payoff on his information set. Any contrary publication or disqualification
@@ -60,10 +60,10 @@ in six. Sequential rationality instead gives matching with probability one.
    action at the same information set. Its likelihood cancels from Bayes'
    rule in the fully mixed perturbations. Histories reached with positive
    probability when forcing that action retain positive assessed belief,
-   even if Alice never discloses in equilibrium. The physical deviation
+   even if Alice never discloses in equilibrium. The ledger deviation
    agrees in law with this single behavioral change.
    [General belief lemma](../GameTheoryExtensions/Analysis/Protocol/ObservedFirstAction.lean) ·
-   [Native certificate identification](../Vegas/Examples/Coordination/CertificateExposure.lean) ·
+   [Ledger certificate identification](../Vegas/Examples/Coordination/CertificateExposure.lean) ·
    [Equality of prefix laws](../Vegas/Examples/Coordination/ForcedDisclosure.lean).
 
 ## Scope of the bound
@@ -73,7 +73,7 @@ gross payoff $U$, the selected equilibrium earns at most $V$ net, and the
 deviation incurs a charge of $\theta d_A$. Here $(U,V,\theta)=(16,7/2,1/4)$.
 The necessity theorem leaves open whether the endpoint 50 suffices. The
 existing uniform funding construction gives a sufficient deposit of 80.
-[Venue service](../Vegas/Examples/Coordination/Service.lean).
+[Venue ledger](../Vegas/Examples/Coordination/Ledger.lean).
 
 Varying Alice's payoff and Bob's source mixing probability gives a family
 requiring at least $80(1-t)^2$ out of the certified 80. Ratios arbitrarily

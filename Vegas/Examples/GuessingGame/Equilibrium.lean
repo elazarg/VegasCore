@@ -24,7 +24,7 @@ noncomputable section
 
 namespace Vegas.Examples.GuessingGame
 
-open SourceProgram EventGraph EventGraphRuntime Interaction GameTheory GameTheory.Protocol
+open SourceProgram EventGraph Ledger Interaction GameTheory GameTheory.Protocol
   GameTheory.Math.Probability
 
 variable {risk : Set.Icc (0 : ℝ) 1} {leaks : Leaks} {players : Player → (app leaks).Policy}
@@ -298,17 +298,17 @@ theorem ceiling_le (half : risk.1 ≤ 1 / 2) (first : Option (PublicationResult 
 /-- The execution that a profile of the ledger produces. -/
 def execution (profile : ∀ who, (model risk leaks).BehavioralPolicy who) :
     PMF (app leaks).Execution :=
-  (app leaks).roundsFrom (initial leaks) (scheduler risk leaks) (decoded risk profile) horizon
+  (app leaks).roundsFrom (initial leaks) (builder risk leaks) (decoded risk profile) horizon
 
 theorem roundsFrom_eq (players : Player → (app leaks).Policy) :
-    (app leaks).roundsFrom (initial leaks) (scheduler risk leaks) players horizon =
+    (app leaks).roundsFrom (initial leaks) (builder risk leaks) players horizon =
       (uniformLaw Bool).bind fun bit => run risk players 22 (begin_ leaks bit) := by
   unfold ReactiveApplication.roundsFrom
   rw [initial_eq, PMF.bind_map]
   rfl
 
 theorem finish_begin (players : Player → (app leaks).Policy) (who : Player) :
-    expect ((app leaks).finish (initial leaks) horizon (scheduler risk leaks) players none)
+    expect ((app leaks).finish (initial leaks) horizon (builder risk leaks) players none)
         (payoff leaks · who) =
       (expect (run risk players 22 (begin_ leaks true)) (reward who) +
         expect (run risk players 22 (begin_ leaks false)) (reward who)) / 2 := by
@@ -335,11 +335,11 @@ theorem equilibrium_right [leaks.FiniteSupport] (positive : 0 < risk.1) (half : 
   have new := plan_admitted (risk := risk) (leaks := leaks) alice 1 bobDone
   -- Waiting is not better than the equilibrium.
   have root := (menu leaks).finish_le_of_subgamePerfect (initial leaks) horizon
-    (scheduler risk leaks) assessment.strategy (payoff leaks)
+    (builder risk leaks) assessment.strategy (payoff leaks)
     (assessment.isBehavioralSubgamePerfect
-      ((menu leaks).decisionRecall (initial leaks) horizon (scheduler risk leaks))
-      ((menu leaks).bounded (initial leaks) horizon (scheduler risk leaks)) _ equilibrium
-      ((menu leaks).informationSite_allNonterminal (initial leaks) horizon (scheduler risk leaks)))
+      ((menu leaks).decisionRecall (initial leaks) horizon (builder risk leaks))
+      ((menu leaks).bounded (initial leaks) horizon (builder risk leaks)) _ equilibrium
+      ((menu leaks).informationSite_allNonterminal (initial leaks) horizon (builder risk leaks)))
     _ (InformationModel.initHistory_isSubgameRoot _) alice (plan alice 1 bobDone) new
   change expect ((app leaks).finish _ _ _ (Function.update players alice _) none) _ ≤
     expect ((app leaks).finish _ _ _ players none) _ at root

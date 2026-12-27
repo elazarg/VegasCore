@@ -14,6 +14,12 @@ public import Vegas.Examples.GuessingGame.Program
 public import Vegas.Examples.GuessingGame.Results
 public import Vegas.Examples.GuessingGame.Runs
 public import Vegas.Examples.GuessingGame.Separation
-public import Vegas.Examples.GuessingGame.Service
+public import Vegas.Examples.GuessingGame.Builder
 public import Vegas.Examples.GuessingGame.Turns
 public import Vegas.Examples.GuessingGame.Values
+
+/-! # The guessing game
+
+Two events run concurrently. Every sequential equilibrium on the ledger publishes only right
+guesses, and its results are far from those of every play of the program.
+-/

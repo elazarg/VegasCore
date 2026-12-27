@@ -2,7 +2,7 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import Vegas.Game.Ledger.AsyncSetup
+public import Vegas.Game.Ledger.Setup
 public import Vegas.Game.Ledger.Basic
 public import Vegas.Game.Ledger.BindingObservation
 public import Vegas.Game.Ledger.BindingRecord

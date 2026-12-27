@@ -11,7 +11,7 @@ public import Vegas.Ledger.Execution.AcceptedOutput
 
 noncomputable section
 
-namespace Vegas.EventGraphRuntime
+namespace Vegas.Ledger
 
 open Vegas.EventGraph
 
@@ -33,9 +33,9 @@ variable [DecidableEq Player] [IExpr.ResultTypes L] {graph : Vegas.EventGraph Pl
 omit [DecidableEq Player] in
 /-- Successful binding provenance supplies an accepted handle; successful public
 resolution results are not failed publications. -/
-theorem OutputSucceeded.not_publicFailure {native : State graph} {event : graph.EventId}
-    (succeeded : OutputSucceeded native.config.store event) (valid : native.BindingInvariant) :
-    ¬ native.PublicFailure event := by
+theorem OutputSucceeded.not_publicFailure {onLedger : State graph} {event : graph.EventId}
+    (succeeded : OutputSucceeded onLedger.config.store event) (valid : onLedger.BindingInvariant) :
+    ¬ onLedger.PublicFailure event := by
   classical
   rcases succeeded with ⟨value, stored, good⟩
   intro failed
@@ -46,10 +46,10 @@ theorem OutputSucceeded.not_publicFailure {native : State graph} {event : graph.
         intro bad
         exact good ((isFailure_cast outputEq value).mp bad)
       let ref : FieldRef graph.layout (.binding owner payload) := ⟨.inr event, outputEq⟩
-      have read : ref.get? native.config.store =
+      have read : ref.get? onLedger.config.store =
           some (cast (congrArg EventField.Value outputEq) value) := by
         change cast (congrArg Option (congrArg EventField.Value outputEq))
-          (native.config.store (.inr event)) = _
+          (onLedger.config.store (.inr event)) = _
         rw [stored]
         exact cast_option_some _ _
       cases converted : cast (congrArg EventField.Value outputEq) value with
@@ -58,8 +58,8 @@ theorem OutputSucceeded.not_publicFailure {native : State graph} {event : graph.
           rw [converted] at read
           obtain ⟨candidate, accepted, _, _⟩ := valid.success_provenance ref opening read
           rcases failed with missed | publication
-          · have acceptedAt : native.publicView.accepted (.inr event) = some candidate := accepted
-            rw [native.publicView.missedBinding_of_accepted event candidate acceptedAt] at missed
+          · have acceptedAt : onLedger.publicView.accepted (.inr event) = some candidate := accepted
+            rw [onLedger.publicView.missedBinding_of_accepted event candidate acceptedAt] at missed
             cases missed
           · simp only [State.publicationFailed, view, Bool.false_eq_true] at publication
   | resolve owner payload binding checks outputEq codeEq =>
@@ -69,7 +69,7 @@ theorem OutputSucceeded.not_publicFailure {native : State graph} {event : graph.
             PublicationResult (L.Val payload)) ≠ .failure := by
           intro bad
           exact good ((isFailure_cast outputEq value).mp bad)
-        have output : native.config.outputs event = some value := stored
+        have output : onLedger.config.outputs event = some value := stored
         rw [State.publicationFailed, view, output] at publication
         cases converted : cast (congrArg EventField.Value outputEq) value with
         | failure => exact notFailed converted
@@ -79,4 +79,4 @@ theorem OutputSucceeded.not_publicFailure {native : State graph} {event : graph.
       · simp only [PublicView.missedBinding, outputEq, Bool.false_eq_true] at missed
       · simp only [State.publicationFailed, view, Bool.false_eq_true] at publication
 
-end Vegas.EventGraphRuntime
+end Vegas.Ledger

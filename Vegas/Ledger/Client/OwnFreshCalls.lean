@@ -19,7 +19,7 @@ noncomputable section
 
 namespace Vegas
 
-open Interaction EventGraphRuntime EventGraph GameTheory.Math.Probability
+open Interaction Ledger EventGraph GameTheory.Math.Probability
 
 variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
   {graph : Vegas.EventGraph Player L} {timeouts : EventTimeouts graph}
@@ -54,10 +54,10 @@ def OneCallPerEvent (execution : (app).Execution)
 /-- A recorded fresh call is the owner's only identifier for its event when the
 owner calls once per event. -/
 theorem FreshCall.sole {horizon : Nat}
-    {scheduler : (app).Scheduler}
+    {builder : (app).Builder}
     {bound : graph.EventId → Nat}
     {control : (app).Control}
-    (trace : ((app).protocol (inputs.map State.initial) horizon scheduler).Trace (some control))
+    (trace : ((app).protocol (inputs.map State.initial) horizon builder).Trace (some control))
     (owner : Player) (event : graph.EventId)
     (once : OneCallPerEvent control.execution owner)
     (earlier : List (app).PlayerEntry)
@@ -71,7 +71,7 @@ theorem FreshCall.sole {horizon : Nat}
   have signed := signedCommitments_history timeouts leaks
     (inputs.map State.initial) (fun state supported => by
       obtain ⟨initial, _, rfl⟩ := PMF.support_map .. ▸ supported
-      exact ⟨_, rfl⟩) horizon scheduler trace
+      exact ⟨_, rfl⟩) horizon builder trace
   have submitted (current : (app).PlayerEntry)
       (recorded : current ∈ control.execution.logs owner)
       (sent : Message Player (WitnessedPacket graph))
@@ -97,7 +97,7 @@ theorem FreshCall.sole {horizon : Nat}
 
 /-- A completed round preserves the owner's timely once-per-event calls. -/
 theorem turnPolicy_round_freshCalls
-    {scheduler : (app).Scheduler}
+    {builder : (app).Builder}
     {players : Player → (app).Policy} {who : Player}
     {bound : graph.EventId → Nat} {turns : Nat}
     (timing : TurnTiming graph turns) (reference : graph.BehavioralProfile)
@@ -105,7 +105,7 @@ theorem turnPolicy_round_freshCalls
     {execution next : (app).Execution}
     (calls : OwnFreshCalls bound execution who)
     (once : OneCallPerEvent execution who)
-    (reached : next ∈ ((app).round scheduler players execution).support) :
+    (reached : next ∈ ((app).round builder players execution).support) :
     OwnFreshCalls bound next who ∧ OneCallPerEvent next who := by
   obtain ⟨command, _, middle, moved, cases⟩ := round_cases timeouts leaks reached
   have recallEq := (app).environmentStep_recall execution middle command moved
@@ -148,7 +148,7 @@ theorem turnPolicy_round_freshCalls
       | some material =>
           obtain ⟨event, action, _turn, unrecorded, fits, decided⟩ :=
             turnPolicy_canonical_transmission timeouts leaks chosen rfl
-          have canonical := canonicalServiceDecision_cases timeouts leaks who (middle.logs who)
+          have canonical := canonicalResponse_cases timeouts leaks who (middle.logs who)
             (middle.observe app who) event action
           rw [← decided] at canonical
           have named : submittedEvent? timeouts leaks (⟨some material⟩ : (app).Action) =
@@ -211,9 +211,9 @@ theorem turnPolicy_round_freshCalls
         exact onceMiddle
 
 /-- Every prescribed player's transmitted calls are timely and use one identifier
-per event, under arbitrary other policies and scheduler, for every turn timing. -/
+per event, under arbitrary other policies and builder, for every turn timing. -/
 theorem turnPolicy_freshCalls
-    (scheduler : (app).Scheduler)
+    (builder : (app).Builder)
     (players : Player → (app).Policy) (who : Player)
     {bound : graph.EventId → Nat} {turns : Nat}
     (timing : TurnTiming graph turns) (reference : graph.BehavioralProfile)
@@ -222,7 +222,7 @@ theorem turnPolicy_freshCalls
       reference who) (count : Nat)
     (execution : (app).Execution)
     (reached : execution ∈ ((app).roundsFrom
-      (inputs.map State.initial) scheduler players count).support) :
+      (inputs.map State.initial) builder players count).support) :
     OwnFreshCalls bound execution who ∧
       OneCallPerEvent execution who := by
   induction count generalizing execution with

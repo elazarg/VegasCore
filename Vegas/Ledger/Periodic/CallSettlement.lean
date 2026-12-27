@@ -13,11 +13,11 @@ public import Interaction.ReactivePendingResult
 
 @[expose] public section
 
-/-! # Settlement after a timely periodic callback under arbitrary subsequent play -/
+/-! # Settlement after a timely periodic activation under arbitrary subsequent play -/
 
 noncomputable section
 
-namespace Vegas.EventGraphRuntime
+namespace Vegas.Ledger
 
 /-! ## Calls from a player who owns no ready event are inert -/
 
@@ -38,9 +38,9 @@ theorem reactiveHandle_none_of_foreign_sender (timeouts : EventTimeouts graph)
   reactiveHandle_none (leaks := leaks) (handle_foreign_sender_none state
     (fun event ready => Or.inr (owned event ready)) ⟨message.id, message.payload.call⟩ foreign)
 
-end Vegas.EventGraphRuntime
+end Vegas.Ledger
 
-namespace Vegas.EventGraphRuntime.PeriodicService
+namespace Vegas.Ledger.Periodic
 
 open Interaction EventGraph
 
@@ -52,7 +52,7 @@ variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
 local notation "rt" => timeouts graph
 local notation "app" => reactiveApplication rt leaks
 local notation "startLaw" => initial graph leaks inputLaw
-local notation "schedule" => scheduler graph roster leaks
+local notation "schedule" => builder graph roster leaks
 
 private def Accounted (event : graph.EventId) (message : Message Player (app).Payload)
     (execution : (app).Execution) : Prop :=
@@ -71,9 +71,9 @@ private theorem accounted_environment (remaining : Nat) (execution : (app).Execu
     (moved : next ∈ (execution.environmentStep (app) command).support) :
     Accounted event message next := by
   rcases before with ⟨receipt, done⟩ | ⟨pending, unfinished⟩
-  · obtain ⟨state, native, handled, path⟩ := receipt.2
+  · obtain ⟨state, onLedger, handled, path⟩ := receipt.2
     exact Or.inl ⟨⟨((app).environmentStep_receipts_prefix _ _ _ moved).subset receipt.1,
-      state, native, handled, path.trans
+      state, onLedger, handled, path.trans
         (completionPath_reactive_environmentStep rt leaks _ _ _ moved)⟩,
       CompletionStep.completed_mono_path
         (completionPath_reactive_environmentStep rt leaks _ _ _ moved) done⟩
@@ -106,9 +106,9 @@ private theorem accounted_environment (remaining : Nat) (execution : (app).Execu
       have member := List.mem_of_find?_eq_some found
       by_cases hit : picked = message
       · subst picked
-        obtain ⟨token, native, handled⟩ := call.accepted inputLaw horizon schedule _
+        obtain ⟨token, onLedger, handled⟩ := call.accepted inputLaw horizon schedule _
           trace recorded solitary.ownerSolitary pending unfinished within
-        have processed : (app).handle execution.application message = some native.drain := by
+        have processed : (app).handle execution.application message = some onLedger.drain := by
           rw [reactiveApplication_handle_of_tokenValid _ _ _ _ token, handled, Option.map_some]
         have same : message.id = id := by
           simpa using List.find?_some found
@@ -120,17 +120,17 @@ private theorem accounted_environment (remaining : Nat) (execution : (app).Execu
           · simp only [ReactiveApplication.Execution.includePending, MessageNetwork.includePending,
               found, processed, Option.isSome_some]
             exact List.mem_append_right _ (List.mem_singleton.mpr (by rw [same]))
-          · exact ⟨_, native, handled, by
+          · exact ⟨_, onLedger, handled, by
               simpa only [ReactiveApplication.Execution.includePending,
                 MessageNetwork.includePending,
-                found, processed, Option.getD_some] using native.drain_completionPath⟩
+                found, processed, Option.getD_some] using onLedger.drain_completionPath⟩
         simp only [ReactiveApplication.Execution.includePending, MessageNetwork.includePending,
           found, processed, Option.getD_some, Option.isSome_some]
-        apply CompletionStep.completed_mono_path native.drain_completionPath
+        apply CompletionStep.completed_mono_path onLedger.drain_completionPath
         rw [execution.application.config.step_cut named ready action _ step]
         exact Finset.mem_insert_self _ _
       · have distinct := (app).pending_senders_nodup _ _ _
-          (fun c path who active => pending_sender_ne_at_callback c path who active) trace
+          (fun c path who active => pending_sender_ne_at_activation c path who active) trace
         have other : picked.sender ≠ owner := fun eq => hit
           (List.inj_on_of_nodup_map distinct member pending (eq.trans call.authored.symm))
         have rejected := reactiveHandle_none_of_foreign_sender (leaks := leaks) rt
@@ -142,8 +142,8 @@ private theorem accounted_environment (remaining : Nat) (execution : (app).Execu
         simpa only [ReactiveApplication.Execution.includePending, MessageNetwork.includePending,
           found, rejected, Option.getD_none] using And.intro retained unfinished
   · intro operation state reached
-    obtain ⟨native, moved, rfl⟩ := (PMF.mem_support_map_iff ..).mp reached
-    have equal := native_waiting_config rt execution.application native operation event solitary
+    obtain ⟨onLedger, moved, rfl⟩ := (PMF.mem_support_map_iff ..).mp reached
+    have equal := ledger_waiting_config rt execution.application onLedger operation event solitary
       now owner actor within facts.quiescent moved
     exact Or.inr ⟨pending, equal ▸ unfinished⟩
 
@@ -222,10 +222,10 @@ theorem accepted_call_of_completed (control : (app).Control)
   ((accounted_history trace owner event solitary actor entry recorded message call).resolve_right
     fun waiting => waiting.2 complete).1
 
-/-- At the next callback of the same owner, a previous timely acceptable
+/-- At the next activation of the same owner, a previous timely acceptable
 call has already settled. In particular a ready event cannot have an earlier
-such call from its owner in the callback's recall. -/
-theorem accepted_call_at_owner_callback (c : (app).Control)
+such call from its owner in the activation's recall. -/
+theorem accepted_call_at_owner_activation (c : (app).Control)
     (trace : ((app).protocol startLaw horizon schedule).Trace (some c))
     (owner : Player) (acting : c.actor = some owner) (event : graph.EventId)
     (solitary : graph.Solitary event) (actor : graph.actor? event = some owner)
@@ -235,6 +235,6 @@ theorem accepted_call_at_owner_callback (c : (app).Control)
     AcceptedCall rt message c.execution ∧ event ∈ c.execution.application.config.cut.completed :=
   (accounted_history trace owner event solitary actor entry recorded message call).resolve_right
     fun waiting =>
-      pending_sender_ne_at_callback c trace owner acting message waiting.1 call.authored
+      pending_sender_ne_at_activation c trace owner acting message waiting.1 call.authored
 
-end Vegas.EventGraphRuntime.PeriodicService
+end Vegas.Ledger.Periodic

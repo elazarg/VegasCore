@@ -16,7 +16,7 @@ Choosing a known reference keeps normalization inside every bounded raw menu.
 
 noncomputable section
 
-namespace Vegas.EventGraphRuntime.EvidenceRequest
+namespace Vegas.Ledger.EvidenceRequest
 
 open Interaction
 
@@ -146,9 +146,9 @@ theorem normalize_owned_nil (who : Player)
   by_cases available : fact.handle.1 = who ∧ candidates fact.handle.2 = .openable fact.raw <;>
     simp [normalize, resolve, available, canonical, forwardingPacket]
 
-end Vegas.EventGraphRuntime.EvidenceRequest
+end Vegas.Ledger.EvidenceRequest
 
-namespace Vegas.EventGraphRuntime
+namespace Vegas.Ledger
 
 open Interaction
 
@@ -175,4 +175,4 @@ theorem WitnessedSubmission.emit_eq_resolve (submission : WitnessedSubmission gr
           CommitmentCandidates.verify, owner, localMeaning]
       · simp [WitnessedSubmission.emit, EvidenceRequest.resolve, request, owner]
 
-end Vegas.EventGraphRuntime
+end Vegas.Ledger

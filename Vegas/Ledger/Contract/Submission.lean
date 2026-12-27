@@ -16,7 +16,7 @@ strategic position.
 
 noncomputable section
 
-namespace Vegas.EventGraphRuntime
+namespace Vegas.Ledger
 
 open GameTheory.Math.Probability Interaction
 
@@ -127,4 +127,4 @@ theorem Submission.register_other (submission : Submission graph) (state : State
   | none => rfl
   | some command => exact privateStep_playerView_other state actor observer different command
 
-end Vegas.EventGraphRuntime
+end Vegas.Ledger

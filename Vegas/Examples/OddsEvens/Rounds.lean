@@ -14,7 +14,7 @@ namespace Vegas.Examples.OddsEvensConcurrent
 open OddsEvens SourceProgram EventGraph
 
 /-- Total source order takes four dependency rounds. Relaxing both independent pairs
-takes exactly two. Scheduler ticks and actual inclusion latency are separate quantities. -/
+takes exactly two. Builder ticks and actual inclusion latency are separate quantities. -/
 theorem dependency_rounds :
     (∀ rounds, compiled.order.FitsRounds rounds ↔ 4 ≤ rounds) ∧
       graph.order.FitsRounds 2 ∧ ¬ graph.order.FitsRounds 1 := by

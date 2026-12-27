@@ -26,13 +26,13 @@ noncomputable section
 
 namespace Vegas.Examples.GuessingGame
 
-open SourceProgram EventGraph EventGraphRuntime Interaction GameTheory GameTheory.Protocol
+open SourceProgram EventGraph Ledger Interaction GameTheory GameTheory.Protocol
   GameTheory.Math.Probability
 
 /-- The time for an event, in ticks after it became ready. -/
 def patience (event : graph.EventId) : ℕ := if event.val < 2 then 2 else 3
 
-abbrev deadlines : EventTimeouts graph := serviceTimeouts setup dependencies patience
+abbrev deadlines : EventTimeouts graph := ledgerTimeouts setup dependencies patience
 
 abbrev Leaks := MessageNetwork.ObservationRule Player (WitnessedPacket graph)
 
@@ -66,7 +66,7 @@ def calendar : ℕ → Duty
 variable (risk : Set.Icc (0 : ℝ) 1) (leaks : Leaks)
 
 abbrev app := reactiveApplication deadlines leaks
-abbrev initial : PMF (app leaks).State := serviceInitialDistribution setup dependencies
+abbrev initial : PMF (app leaks).State := ledgerInitialDistribution setup dependencies
 
 /-- How the builder fulfills a duty. -/
 def perform (duty : Duty) (view : (app leaks).EnvironmentView) : PMF (app leaks).Command :=
@@ -82,7 +82,7 @@ def perform (duty : Duty) (view : (app leaks).EnvironmentView) : PMF (app leaks)
   | .close event => PMF.pure (.application (.expire event))
   | .rest => PMF.pure .wait
 
-def scheduler : (app leaks).Scheduler := fun past view =>
+def builder : (app leaks).Builder := fun past view =>
   perform risk leaks (calendar past.length) view
 
 abbrev horizon := 22
@@ -100,10 +100,10 @@ theorem perform_finite (duty : Duty) (view : (app leaks).EnvironmentView) :
     · exact .inr ((PMF.mem_support_pure_iff _ _).mp second)
 
 instance [leaks.FiniteSupport] :
-    (app leaks).FiniteNature (initial leaks) (scheduler risk leaks) where
+    (app leaks).FiniteNature (initial leaks) (builder risk leaks) where
   toFiniteEnvironment := inferInstance
-  initial_finite := serviceInitialDistribution_support_finite setup dependencies
-  scheduler_finite past view := perform_finite risk leaks (calendar past.length) view
+  initial_finite := ledgerInitialDistribution_support_finite setup dependencies
+  builder_finite past view := perform_finite risk leaks (calendar past.length) view
 
 /-- The values that a packet may carry. -/
 def bounds : MessageBounds graph where
@@ -114,7 +114,7 @@ def bounds : MessageBounds graph where
 abbrev menu := bounds.rawMenu deadlines leaks
 
 /-- The ledger as a game tree, with the information of the players. -/
-abbrev model := (menu leaks).information (initial leaks) horizon (scheduler risk leaks)
+abbrev model := (menu leaks).information (initial leaks) horizon (builder risk leaks)
 
 /-- The payoffs of the ledger are those that the program gives to the published results. -/
 def payoff (state : (app leaks).ProtocolState) (who : Player) : ℝ :=
@@ -125,15 +125,15 @@ def payoff (state : (app leaks).ProtocolState) (who : Player) : ℝ :=
 def IsEquilibrium [leaks.FiniteSupport] (assessment : (model risk leaks).BehavioralAssessment) :
     Prop :=
   assessment.IsSequentialEquilibrium
-    ((menu leaks).decisionInformationAntichain (initial leaks) horizon (scheduler risk leaks))
-    ((menu leaks).bounded (initial leaks) horizon (scheduler risk leaks)).wellFoundedHistories
+    ((menu leaks).decisionInformationAntichain (initial leaks) horizon (builder risk leaks))
+    ((menu leaks).bounded (initial leaks) horizon (builder risk leaks)).wellFoundedHistories
     fun who h => payoff leaks h.state who
 
 theorem equilibrium_exists [leaks.FiniteSupport] :
     ∃ assessment, IsEquilibrium risk leaks assessment :=
   (model risk leaks).exists_sequentialEquilibrium
-    ((menu leaks).decisionRecall (initial leaks) horizon (scheduler risk leaks))
+    ((menu leaks).decisionRecall (initial leaks) horizon (builder risk leaks))
     (fun _ _ => Classical.arbitrary _) _
-    ((menu leaks).bounded (initial leaks) horizon (scheduler risk leaks)).wellFoundedHistories
+    ((menu leaks).bounded (initial leaks) horizon (builder risk leaks)).wellFoundedHistories
 
 end Vegas.Examples.GuessingGame

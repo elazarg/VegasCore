@@ -2,17 +2,17 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import Vegas.Examples.Coordination.Service
+public import Vegas.Examples.Coordination.Ledger
 
 @[expose] public section
 
 /-! # Fully mixed venue games with an arbitrarily small selected sender payoff -/
 
 noncomputable section
-namespace Vegas.Examples.CoordinationService
+namespace Vegas.Examples.CoordinationLedger
 
 open SourceProgram GameTheory GameTheory.Protocol GameTheory.Math.Probability
-  GameTheory.Protocol.InformationModel Interaction EventGraphRuntime OddsEvens
+  GameTheory.Protocol.InformationModel Interaction Ledger OddsEvens
 
 /-- Bob retains his original coordination payoffs. Alice receives twenty if
 Bob opens opera and a smaller positive payment if he opens the other venue. -/
@@ -82,10 +82,10 @@ theorem rareOpera_sender_mean (t : Set.Ioo (0 : ℝ) 1) :
   simpa only [rareOperaAssessment, bayesAssessment_strategy, Profile.update_eq_self,
     rareOperaMean, even, Bool.false_eq_true, ↓reduceIte] using mean
 
-def rareOperaSpec (t : Set.Ioo (0 : ℝ) 1) : ClientSpec setup OddsEvensService.timeouts
-    OddsEvensService.leaks bounds OddsEvensService.horizon OddsEvensService.scheduler
+def rareOperaSpec (t : Set.Ioo (0 : ℝ) 1) : ClientSpec setup OddsEvensLedger.timeouts
+    OddsEvensLedger.leaks bounds OddsEvensLedger.horizon OddsEvensLedger.builder
     (fun _ => ()) (publicationUtility (rareOperaCash t)) (fun _ => 0) :=
   OddsEvensRaw.boundedSpecification (publicationUtility (rareOperaCash t)) 20 80
     (by norm_num) (by norm_num) (rareOpera_utility_bounds t)
 
-end Vegas.Examples.CoordinationService
+end Vegas.Examples.CoordinationLedger

@@ -18,7 +18,7 @@ noncomputable section
 
 namespace Vegas.Examples.WaitingGame
 
-open SourceProgram EventGraph EventGraphRuntime Interaction GameTheory GameTheory.Protocol
+open SourceProgram EventGraph Ledger Interaction GameTheory GameTheory.Protocol
   GameTheory.Math.Probability GameTheory.Enforcement
 
 variable {leaks : Leaks}

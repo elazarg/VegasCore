@@ -15,7 +15,7 @@ The compiler withholds precisely the requests whose publication would fail.
 The owner computes this choice from its view and the static guard obligations.
 The joint terminal typed state and full record of disqualifications are preserved.
 The private action history of an owner that is disqualified may differ, since that
-owner has no later strategic callback.
+owner has no later strategic activation.
 -/
 
 noncomputable section
@@ -43,7 +43,7 @@ private theorem active_history_update_eq
   · simp only [Function.update_of_ne same, agree who prior]
 
 /-- Once an owner disqualifications its remembered intention cannot affect another
-callback. Histories of precisely the still-active owners suffice for execution. -/
+activation. Histories of precisely the still-active owners suffice for execution. -/
 private theorem runFrom_active_histories_eq
     {Γ : SourceCtx Player L} {O : Finset VarId} (program : SourceProgram Player L Γ O) :
     ∀ (profile : BehavioralProfile program) (state : State L Γ) (registry : Registry Γ)
@@ -107,7 +107,7 @@ private theorem runFrom_active_histories_eq
           owner (.reveal owner name disclose)
 
 /-- Normalize disclosures using the static guard registry and publication positions
-at this source instruction. Every callback reads only its owner's actual view. -/
+at this source instruction. Every activation reads only its owner's actual view. -/
 def BehavioralPolicy.normalizeDisclosuresFrom {who : Player} :
     {Γ : SourceCtx Player L} → {O : Finset VarId} →
     (program : SourceProgram Player L Γ O) → Registry Γ → Revelations Γ →
@@ -143,7 +143,7 @@ def normalizeDisclosureProfile {Γ : SourceCtx Player L} {O : Finset VarId}
     BehavioralProfile program :=
   normalizeDisclosureProfileFrom program [] (Revelations.initial Γ) profile
 
-/-- Disclosure normalization leaves every commitment callback unchanged. -/
+/-- Disclosure normalization leaves every commitment activation unchanged. -/
 theorem BehavioralPolicy.normalizeDisclosuresFrom_admitted_iff {who : Player} :
     {Γ : SourceCtx Player L} → {O : Finset VarId} →
     (program : SourceProgram Player L Γ O) → (registry : Registry Γ) →

@@ -8,7 +8,7 @@ public import Vegas.Ledger.Response.DecisionFacts
 
 @[expose] public section
 
-/-! # Canonical retained responses under an arbitrary scheduler
+/-! # Canonical retained responses under an arbitrary builder
 
 Every opportunity retains silence and one first canonical source decision.
 Bindings range over the fixed typed value domain; resolutions range over
@@ -25,7 +25,7 @@ misses or that every retained packet is accepted at settlement.
 
 noncomputable section
 
-namespace Vegas.EventGraphRuntime
+namespace Vegas.Ledger
 
 open Interaction EventGraph GameTheory.Math.Probability
 
@@ -33,17 +33,17 @@ variable {Player : Type} [DecidableEq Player]
   {L : IExpr} [IExpr.ResultTypes L] {graph : Vegas.EventGraph Player L}
 
 /-- A canonical decision emits nothing or names exactly its decision event. -/
-theorem canonicalReactiveDecision_transmission (timeouts : EventTimeouts graph)
+theorem canonicalAction_transmission (timeouts : EventTimeouts graph)
     (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
     (who : Player) (event : graph.EventId) (choice : graph.Action event)
     (view : PlayerView graph) :
-    (canonicalReactiveDecision timeouts leaks who event choice view).transmission = none ∨
+    (canonicalAction timeouts leaks who event choice view).transmission = none ∨
       ∃ material,
-        (canonicalReactiveDecision timeouts leaks who event choice view).transmission =
+        (canonicalAction timeouts leaks who event choice view).transmission =
             some material ∧ material.call.packet.event? graph = some event := by
   by_cases inactive : who ∈ view.publicView.observation.disqualified
-  · exact Or.inl (by simp only [canonicalReactiveDecision, ite_eq_left inactive])
-  · simp only [canonicalReactiveDecision, ite_eq_right inactive]
+  · exact Or.inl (by simp only [canonicalAction, ite_eq_left inactive])
+  · simp only [canonicalAction, ite_eq_right inactive]
     cases node : nodeView graph event with
     | sample => exact Or.inl rfl
     | bind owner payload outputEq codeEq =>
@@ -66,44 +66,44 @@ theorem canonicalReactiveDecision_transmission (timeouts : EventTimeouts graph)
                 packet sent⟩
 
 /-- A canonical decision is silent or names exactly its decision event. -/
-theorem canonicalServiceDecision_cases (timeouts : EventTimeouts graph)
+theorem canonicalResponse_cases (timeouts : EventTimeouts graph)
     (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
     (who : Player) (past : List (reactiveApplication timeouts leaks).PlayerEntry)
     (view : (reactiveApplication timeouts leaks).PlayerView)
     (event : graph.EventId) (choice : graph.Action event) :
-    canonicalServiceDecision timeouts leaks who past view event choice = ⟨none⟩ ∨
+    canonicalResponse timeouts leaks who past view event choice = ⟨none⟩ ∨
       (submittedEvent? timeouts) leaks
-        (canonicalServiceDecision timeouts leaks who past view event choice) = some event := by
-  rcases canonicalReactiveDecision_transmission timeouts leaks who event choice view.application
+        (canonicalResponse timeouts leaks who past view event choice) = some event := by
+  rcases canonicalAction_transmission timeouts leaks who event choice view.application
       with silent | ⟨material, emitted, named⟩
-  · have same : canonicalReactiveDecision timeouts leaks who event choice view.application =
+  · have same : canonicalAction timeouts leaks who event choice view.application =
         ⟨none⟩ := congrArg (fun transmission =>
           (⟨transmission⟩ : (reactiveApplication timeouts leaks).Action)) silent
     left
-    simpa only [canonicalServiceDecision, same] using
+    simpa only [canonicalResponse, same] using
       (show (reactiveNormalization timeouts leaks).action who past view ⟨none⟩ = ⟨none⟩ from rfl)
-  · have same : canonicalReactiveDecision timeouts leaks who event choice view.application =
+  · have same : canonicalAction timeouts leaks who event choice view.application =
         ⟨some material⟩ := congrArg (fun transmission =>
           (⟨transmission⟩ : (reactiveApplication timeouts leaks).Action)) emitted
     obtain ⟨⟨packet, opening⟩, evidence⟩ := material
     cases packet with
     | commitment other candidate | opening other candidate raw | malformed raw =>
         right
-        simp only [canonicalServiceDecision, same]
+        simp only [canonicalResponse, same]
         rw [(submittedEvent_normalization timeouts)]
         exact named
 
 /-- Semantic normalization preserves the submitted event identity. -/
-theorem canonicalServiceDecision_submittedEvent (timeouts : EventTimeouts graph)
+theorem canonicalResponse_submittedEvent (timeouts : EventTimeouts graph)
     (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
     (who : Player) (past : List (reactiveApplication timeouts leaks).PlayerEntry)
     (view : (reactiveApplication timeouts leaks).PlayerView)
     (event : graph.EventId) (choice : graph.Action event) :
     (submittedEvent? timeouts) leaks
-        (canonicalServiceDecision timeouts leaks who past view event choice) = none ∨
+        (canonicalResponse timeouts leaks who past view event choice) = none ∨
       (submittedEvent? timeouts) leaks
-        (canonicalServiceDecision timeouts leaks who past view event choice) = some event := by
-  rcases canonicalServiceDecision_cases timeouts leaks who past view event choice with silent |
+        (canonicalResponse timeouts leaks who past view event choice) = some event := by
+  rcases canonicalResponse_cases timeouts leaks who past view event choice with silent |
     named
   · rw [silent]
     exact Or.inl rfl
@@ -111,15 +111,15 @@ theorem canonicalServiceDecision_submittedEvent (timeouts : EventTimeouts graph)
 
 /-- An unrecorded event's canonical decision is a first submission, including
 when that decision is represented by silence. -/
-theorem canonicalServiceDecision_firstSubmission (timeouts : EventTimeouts graph)
+theorem canonicalResponse_firstSubmission (timeouts : EventTimeouts graph)
     (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
     (who : Player) (past : List (reactiveApplication timeouts leaks).PlayerEntry)
     (view : (reactiveApplication timeouts leaks).PlayerView)
     (event : graph.EventId) (choice : graph.Action event)
     (unsent : eventRecorded timeouts leaks past event = false) :
     firstSubmission timeouts leaks past
-        (canonicalServiceDecision timeouts leaks who past view event choice) = true := by
-  rcases canonicalServiceDecision_submittedEvent timeouts leaks who past view event choice
+        (canonicalResponse timeouts leaks who past view event choice) = true := by
+  rcases canonicalResponse_submittedEvent timeouts leaks who past view event choice
     with absent | named
   · simp only [firstSubmission, absent]
   · simp only [firstSubmission, named, unsent, Bool.not_false]
@@ -146,16 +146,16 @@ variable [Fintype Player] (timeouts : EventTimeouts graph)
 
 /-- A bounded raw canonical decision is available after normalization or
 representation of withholding by silence. -/
-theorem canonicalServiceDecision_available (who : Player)
+theorem canonicalResponse_available (who : Player)
     (past : List (reactiveApplication timeouts leaks).PlayerEntry)
     (view : (reactiveApplication timeouts leaks).PlayerView)
     (event : graph.EventId) (choice : graph.Action event)
-    (available : canonicalReactiveDecision timeouts leaks who event choice view.application ∈
+    (available : canonicalAction timeouts leaks who event choice view.application ∈
       (bounds.rawMenu timeouts leaks).actions who past view) :
-    canonicalServiceDecision timeouts leaks who past view event choice ∈
+    canonicalResponse timeouts leaks who past view event choice ∈
       (bounds.menu timeouts leaks).actions who past view := by
-  unfold canonicalServiceDecision
-  generalize canonicalReactiveDecision timeouts leaks who event choice view.application =
+  unfold canonicalResponse
+  generalize canonicalAction timeouts leaks who event choice view.application =
     response at available ⊢
   obtain ⟨transmission⟩ := response
   cases transmission with
@@ -182,7 +182,7 @@ def canonicalDecisionActions (who : Player)
       if graph.actor? event = some who ∧ view.application.publicView.EventReady event ∧
           view.application.publicView.WithinDeadline timeouts event then
         (bounds.canonicalChoices event).image
-          (canonicalServiceDecision timeouts leaks who past view event)
+          (canonicalResponse timeouts leaks who past view event)
       else ∅
 
 open Classical in
@@ -242,19 +242,19 @@ theorem canonical_decision_retained (who : Player)
     (turn : view.application.publicView.ownTurn? who = some event)
     (owned : graph.actor? event = some who)
     (ready : view.application.publicView.EventReady event)
-    (timely : view.application.publicView.WithinDeadline timeouts event)
+    (meets : view.application.publicView.WithinDeadline timeouts event)
     (unsent : eventRecorded timeouts leaks past event = false)
     (represented : choice ∈ bounds.canonicalChoices event)
-    (available : canonicalServiceDecision timeouts leaks who past view event choice ∈
+    (available : canonicalResponse timeouts leaks who past view event choice ∈
       (bounds.menu timeouts leaks).actions who past view) :
-    canonicalServiceDecision timeouts leaks who past view event choice ∈
+    canonicalResponse timeouts leaks who past view event choice ∈
       bounds.canonicalActions timeouts leaks who past view := by
   classical
   apply Finset.mem_inter.mpr
   refine ⟨Finset.mem_union_left _ (Finset.mem_filter.mpr ⟨?_, ?_⟩), available⟩
-  · simp only [canonicalDecisionActions, turn, owned, ready, timely, and_self, ↓reduceIte]
+  · simp only [canonicalDecisionActions, turn, owned, ready, meets, and_self, ↓reduceIte]
     exact Finset.mem_image.mpr ⟨choice, represented, rfl⟩
-  · exact canonicalServiceDecision_firstSubmission timeouts leaks who past view event choice
+  · exact canonicalResponse_firstSubmission timeouts leaks who past view event choice
       unsent
 
 /-- Both resolution choices are retained whenever their actual selected packet
@@ -272,34 +272,34 @@ theorem canonical_resolution_retained (who : Player)
     (turn : view.application.publicView.ownTurn? who = some event)
     (owned : graph.actor? event = some who)
     (ready : view.application.publicView.EventReady event)
-    (timely : view.application.publicView.WithinDeadline timeouts event)
+    (meets : view.application.publicView.WithinDeadline timeouts event)
     (unsent : eventRecorded timeouts leaks past event = false)
     (choice : Bool)
     (allowed : ∀ packet, reactiveResolutionPacket who event payload binding checks outputEq
       (cast (congrArg EventField.Action outputEq.symm) choice) view.application = some packet →
         bounds.AllowsPacket packet) :
-    canonicalServiceDecision timeouts leaks who past view event
+    canonicalResponse timeouts leaks who past view event
         (cast (congrArg EventField.Action outputEq.symm) choice) ∈
       bounds.canonicalActions timeouts leaks who past view := by
   classical
   by_cases inactive : who ∈ view.application.publicView.observation.disqualified
-  · rw [canonicalServiceDecision_disqualified timeouts leaks who past view event _ inactive]
+  · rw [canonicalResponse_disqualified timeouts leaks who past view event _ inactive]
     exact bounds.silence_canonical timeouts leaks who past view
   apply bounds.canonical_decision_retained timeouts leaks who past view event _ turn owned ready
-    timely unsent
+    meets unsent
   · simp only [canonicalChoices, node]
     exact Finset.mem_image.mpr ⟨choice, Finset.mem_univ _, rfl⟩
-  · apply bounds.canonicalServiceDecision_available timeouts leaks who past view
+  · apply bounds.canonicalResponse_available timeouts leaks who past view
     cases sent : reactiveResolutionPacket who event payload binding checks outputEq
         (cast (congrArg EventField.Action outputEq.symm) choice) view.application with
     | none =>
-      simp only [canonicalReactiveDecision, ite_eq_right inactive, node, sent, Option.map_none]
+      simp only [canonicalAction, ite_eq_right inactive, node, sent, Option.map_none]
       exact (ReactiveApplication.ResponseMenu.fromSubmissions_mem
         (app := reactiveApplication timeouts leaks)
         (fun _ past view => bounds.submissions
           (ReactiveApplication.ResponseMenu.knownPackets past view)) who past view _).mpr trivial
     | some packet =>
-    simp only [canonicalReactiveDecision, ite_eq_right inactive, node, sent, Option.map_some]
+    simp only [canonicalAction, ite_eq_right inactive, node, sent, Option.map_some]
     apply (ReactiveApplication.ResponseMenu.fromSubmissions_mem
       (app := reactiveApplication timeouts leaks)
       (fun _ past view => bounds.submissions
@@ -313,4 +313,4 @@ theorem canonical_resolution_retained (who : Player)
 
 end MessageBounds
 
-end Vegas.EventGraphRuntime
+end Vegas.Ledger

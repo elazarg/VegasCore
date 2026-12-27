@@ -10,19 +10,19 @@ public import Vegas.Ledger.Execution.FailureEvidence
 
 /-! # Recorded public views stay current until an event completes
 
-Every scheduler command has a finite completion footprint. Elementary
-footprints preserve the graph, accepted handles and activation times, or
+Every builder command has a finite completion footprint. Elementary
+footprints preserve the graph, accepted handles and ready times, or
 append one completion to the history. Player responses change none of them.
 A recorded response's public
 view has a completion order that is a prefix of the current one, and while no
 event has completed since, its public observation, accepted handles and
-activation times are the current ones. This holds at every legal history, for
-every scheduler and arbitrary responses.
+ready times are the current ones. This holds at every legal history, for
+every builder and arbitrary responses.
 -/
 
 noncomputable section
 
-namespace Vegas.EventGraphRuntime
+namespace Vegas.Ledger
 
 open Interaction
 
@@ -33,7 +33,7 @@ variable {Player : Type} [DecidableEq Player]
 
 /-- A recorded response's public view: its completion order is a prefix of the
 current one, and while no event has completed since, its public observation,
-accepted handles and activation times are the current ones. -/
+accepted handles and ready times are the current ones. -/
 def EntryStable (execution : (reactiveApplication timeouts leaks).Execution) : Prop :=
   ∀ who, ∀ entry ∈ execution.logs who,
     entry.beforeView.application.publicView.observation.completionOrder <+:
@@ -44,21 +44,21 @@ def EntryStable (execution : (reactiveApplication timeouts leaks).Execution) : P
             execution.application.publicView.observation ∧
           entry.beforeView.application.publicView.accepted =
             execution.application.publicView.accepted ∧
-          entry.beforeView.application.publicView.activatedAt =
-            execution.application.publicView.activatedAt)
+          entry.beforeView.application.publicView.readySince =
+            execution.application.publicView.readySince)
 
 private theorem retained_public_view_step (saved : PublicView graph)
     (before after : State graph) (step : CompletionStep before after)
     (valid : saved.observation.completionOrder <+: before.publicView.observation.completionOrder ∧
       (saved.observation.completionOrder = before.publicView.observation.completionOrder →
         saved.observation = before.publicView.observation ∧
-          saved.accepted = before.accepted ∧ saved.activatedAt = before.activatedAt)) :
+          saved.accepted = before.accepted ∧ saved.readySince = before.readySince)) :
     saved.observation.completionOrder <+: after.publicView.observation.completionOrder ∧
       (saved.observation.completionOrder = after.publicView.observation.completionOrder →
         saved.observation = after.publicView.observation ∧
-          saved.accepted = after.accepted ∧ saved.activatedAt = after.activatedAt) := by
+          saved.accepted = after.accepted ∧ saved.readySince = after.readySince) := by
   obtain ⟨prefixBefore, equalBefore⟩ := valid
-  rcases step with ⟨configEq, acceptedEq, activatedEq⟩ |
+  rcases step with ⟨configEq, acceptedEq, readySinceEq⟩ |
       ⟨event, ready, action, supported, _activated, _accepted⟩
   · have observationEq : after.publicView.observation = before.publicView.observation := by
       change graph.publicObserve after.config = graph.publicObserve before.config
@@ -66,9 +66,9 @@ private theorem retained_public_view_step (saved : PublicView graph)
     have orderEq : after.publicView.observation.completionOrder =
         before.publicView.observation.completionOrder := by rw [observationEq]
     refine ⟨orderEq ▸ prefixBefore, fun equal => ?_⟩
-    obtain ⟨sameObservation, sameAccepted, sameActivated⟩ := equalBefore (equal.trans orderEq)
+    obtain ⟨sameObservation, sameAccepted, sameSince⟩ := equalBefore (equal.trans orderEq)
     exact ⟨sameObservation.trans observationEq.symm,
-      sameAccepted.trans acceptedEq.symm, sameActivated.trans activatedEq.symm⟩
+      sameAccepted.trans acceptedEq.symm, sameSince.trans readySinceEq.symm⟩
   · have orderEq : after.publicView.observation.completionOrder =
         before.publicView.observation.completionOrder ++ [event] := by
       exact before.config.step_history_events event ready action after.config supported
@@ -80,10 +80,10 @@ private theorem retained_public_view_step (saved : PublicView graph)
     omega
 
 /-- Recorded public views stay current until an event completes, for every
-scheduler and arbitrary responses. -/
-theorem entryStable_serviceInvariant (scheduler : ((reactiveApplication timeouts)
-  leaks).Scheduler) :
-    (reactiveApplication timeouts leaks).ServiceInvariant scheduler
+builder and arbitrary responses. -/
+theorem entryStable_runInvariant (builder : ((reactiveApplication timeouts)
+  leaks).Builder) :
+    (reactiveApplication timeouts leaks).RunInvariant builder
       (EntryStable timeouts leaks) where
   respond execution who action valid := by
     let app := reactiveApplication timeouts leaks
@@ -107,7 +107,7 @@ theorem entryStable_serviceInvariant (scheduler : ((reactiveApplication timeouts
       saved.observation.completionOrder <+: current.publicView.observation.completionOrder ∧
         (saved.observation.completionOrder = current.publicView.observation.completionOrder →
           saved.observation = current.publicView.observation ∧
-            saved.accepted = current.accepted ∧ saved.activatedAt = current.activatedAt)
+            saved.accepted = current.accepted ∧ saved.readySince = current.readySince)
     have preserved : ∀ {before after : State graph},
         Relation.ReflTransGen CompletionStep before after → retained before → retained after := by
       intro before after path
@@ -121,12 +121,12 @@ theorem entryStable_serviceInvariant (scheduler : ((reactiveApplication timeouts
 /-- Recorded public views stay current until an event completes, at every
 legal history. -/
 theorem entryStable_history (initial : PMF (State graph)) (horizon : Nat)
-    (scheduler : (reactiveApplication timeouts leaks).Scheduler) {state}
-    (trace : ((reactiveApplication timeouts leaks).protocol initial horizon scheduler).Trace
+    (builder : (reactiveApplication timeouts leaks).Builder) {state}
+    (trace : ((reactiveApplication timeouts leaks).protocol initial horizon builder).Trace
       state) :
-    ReactiveApplication.serviceInvariant (EntryStable timeouts leaks) state :=
-  (entryStable_serviceInvariant timeouts leaks scheduler).history initial horizon
+    ReactiveApplication.runInvariant (EntryStable timeouts leaks) state :=
+  (entryStable_runInvariant timeouts leaks builder).history initial horizon
     (fun state _ who entry member => by
       simp [ReactiveApplication.Execution.initial] at member) trace
 
-end Vegas.EventGraphRuntime
+end Vegas.Ledger

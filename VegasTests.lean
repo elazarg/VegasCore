@@ -24,9 +24,9 @@ public import VegasTests.RationalClient
 public import VegasTests.ResultExpressions
 public import VegasTests.RosterAutomaticCompletion
 public import VegasTests.GraphReadyRoster
-public import VegasTests.RuntimeDisqualification
-public import VegasTests.RuntimeScenarios
-public import VegasTests.ServiceTiming
+public import VegasTests.LedgerDisqualification
+public import VegasTests.TrafficScenarios
+public import VegasTests.TurnTiming
 public import VegasTests.SourceSemantics
 public import VegasTests.SourceSetup
 public import VegasTests.ValueBinding

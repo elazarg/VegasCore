@@ -63,16 +63,16 @@ theorem included : smaller.IncludedIn larger := by
   simp only [Finset.mem_insert, Finset.mem_singleton] at member ⊢
   rcases member with rfl | rfl <;> simp
 
-def scheduler : app.Scheduler := fun past _ =>
+def builder : app.Builder := fun past _ =>
   PMF.pure (if past.length = 0 then .activate false else .activate true)
 
-abbrev source := smaller.information (PMF.pure ()) 2 scheduler
-abbrev target := larger.information (PMF.pure ()) 2 scheduler
-abbrev restriction := included.actionRestriction (PMF.pure ()) 2 scheduler
+abbrev source := smaller.information (PMF.pure ()) 2 builder
+abbrev target := larger.information (PMF.pure ()) 2 builder
+abbrev restriction := included.actionRestriction (PMF.pure ()) 2 builder
 
 def embed (profile : ∀ who, source.BehavioralPolicy who) :
     ∀ who, target.BehavioralPolicy who := fun who info =>
-  (profile who info).map (included.choice (PMF.pure ()) 2 scheduler who info)
+  (profile who info).map (included.choice (PMF.pure ()) 2 builder who info)
 
 /-- The extension genuinely permits a packet excluded by the smaller game. -/
 theorem extra_packet (who : Bool) (past : List app.PlayerEntry) (view : app.PlayerView) :
@@ -82,7 +82,7 @@ theorem extra_packet (who : Bool) (past : List app.PlayerEntry) (view : app.Play
 
 /-- Every source policy, including randomized withholding, has the same complete continuation. -/
 theorem arbitrary_policy_continuation (profile : ∀ who, source.BehavioralPolicy who)
-    (fuel : Nat) (history : (smaller.protocol (PMF.pure ()) 2 scheduler).History) :
+    (fuel : Nat) (history : (smaller.protocol (PMF.pure ()) 2 builder).History) :
     (source.runBehavioralFrom profile fuel history).map restriction.history =
       target.runBehavioralFrom (embed profile) fuel (restriction.history history) := by
   apply restriction.runFrom_law profile (embed profile) _ fuel history
@@ -101,7 +101,7 @@ theorem arbitrary_policy_state_distribution (profile : ∀ who, source.Behaviora
 
 /-- A pending-message observation is retained verbatim at every legal smaller-menu history. -/
 theorem passive_read_retained
-    (history : (smaller.protocol (PMF.pure ()) 2 scheduler).History)
+    (history : (smaller.protocol (PMF.pure ()) 2 builder).History)
     (who : Bool) (past : List app.PlayerEntry) (view : app.PlayerView)
     (observed : source.infoOf who history.trace = some (past, view))
     (packet : Message Bool Bool) (received : packet ∈ view.messages.leaked) :
@@ -112,7 +112,7 @@ theorem passive_read_retained
 
 /-- Both strict menu instances use ordinary decision recall, including off-path sites. -/
 theorem both_have_decision_recall : source.DecisionRecall ∧ target.DecisionRecall :=
-  ⟨smaller.decisionRecall (PMF.pure ()) 2 scheduler,
-    larger.decisionRecall (PMF.pure ()) 2 scheduler⟩
+  ⟨smaller.decisionRecall (PMF.pure ()) 2 builder,
+    larger.decisionRecall (PMF.pure ()) 2 builder⟩
 
 end InteractionTests.ReactiveMenuRestriction

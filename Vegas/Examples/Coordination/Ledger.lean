@@ -10,16 +10,16 @@ public import Vegas.Examples.OddsEvens.RawEquilibrium
 
 /-! # Conflicting venue preferences on the two-binding ledger
 
-The two-Boolean source and periodic service are shared with Odds–Evens. Utilities on its
+The two-Boolean source and periodic ledger are shared with Odds–Evens. Utilities on its
 two successful publications are the coordination payouts. The uniform traffic certificate
 uses the full interval of base payoffs, including exit.
 -/
 
 noncomputable section
-namespace Vegas.Examples.CoordinationService
+namespace Vegas.Examples.CoordinationLedger
 
 open SourceProgram GameTheory GameTheory.Protocol GameTheory.Math.Probability
-  GameTheory.Protocol.InformationModel Interaction EventGraphRuntime CoordinationDisclosure
+  GameTheory.Protocol.InformationModel Interaction Ledger CoordinationDisclosure
   OddsEvens
 
 def publicationCash (alice bob : PublicationResult Bool) (who : Bool) : ℝ :=
@@ -181,16 +181,15 @@ theorem source_sequential :
   source_sequential_of_indifferent publicationCash venueLaw venue_supported (fun _ => 7 / 2)
     indifferent
 
-local notation "rt" => OddsEvensService.timeouts
-local notation "wire" => OddsEvensService.leaks
-local notation "builder" => OddsEvensService.scheduler
+local notation "rt" => OddsEvensLedger.timeouts
+local notation "wire" => OddsEvensLedger.leaks
 
-/-- With quarter coverage and payoffs in [0,20], a deposit of 80 funds the actual raw service. -/
-def specification : ClientSpec setup rt wire bounds OddsEvensService.horizon builder
+/-- With quarter coverage and payoffs in [0,20], a deposit of 80 funds the actual raw ledger. -/
+def specification : ClientSpec setup rt wire bounds OddsEvensLedger.horizon OddsEvensLedger.builder
     (fun _ => ()) utility (fun _ => 0) :=
   OddsEvensRaw.boundedSpecification utility 20 80 (by norm_num) (by norm_num) bounds_utility
 
 theorem funded_equilibrium : Nonempty (ClientCompilation specification assessment) :=
   intended_raw_sequentialEquilibrium_preserved specification assessment source_sequential
 
-end Vegas.Examples.CoordinationService
+end Vegas.Examples.CoordinationLedger

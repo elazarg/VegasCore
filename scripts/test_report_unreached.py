@@ -28,7 +28,7 @@ class MentionTests(unittest.TestCase):
         self.assertEqual(names, {"Vegas.SequentialPhase.intended_sequentialEquilibrium_preserved"})
 
     def test_unicode_names_are_not_split(self):
-        name = "Vegas.AsyncServiceSpec.isεNash_firstTurnClientProfile_iff"
+        name = "Vegas.LedgerSetup.isεNash_firstTurnClientProfile_iff"
         self.assertEqual(REPORT.mentions_in("#print axioms " + name), {name})
 
     def test_every_actual_paper_pin_is_a_root_mention(self):

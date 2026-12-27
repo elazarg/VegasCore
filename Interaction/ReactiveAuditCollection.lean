@@ -11,12 +11,12 @@ public import GameTheoryExtensions.Math.Probability.Support
 
 /-! # Conditional collection from persistent traffic evidence
 
-The settlement service samples an authenticated subrecord of the actual traffic
+The settlement samples an authenticated subrecord of the actual traffic
 history and applies a fixed conformance checker. A sampling guarantee for any
 recorded violation implies the conditional collection premise of terminal-audit
 enforcement, against arbitrary subsequent responses and scheduling.
 
-Coverage and collection are service assumptions. The results do not infer them
+Coverage and collection are assumptions. The results do not infer them
 from passive monitoring, independence, or a prescribed continuation strategy.
 The verdict below represents an actually collected charge.
 -/

@@ -12,13 +12,13 @@ public import Vegas.Source.StateHistory
 
 /-! # The program history that a ledger history replays
 
-A native state decodes to a program point, read off its completed prefix
+A ledger state decodes to a program point, read off its completed prefix
 (`Vegas.decodedPoint`). The initial state decodes to the entry of the program
 (`Vegas.decodedPoint_initial`), and a completed event advances the point by a step of the program
 (`Vegas.decodedPoint_step`). The actor of the decoded point is the owner of the ready event
 (`Vegas.decodedPoint_actor`).
 
-The *replay* of a native state is the history of the program that ends in the decoded point
+The *replay* of a ledger state is the history of the program that ends in the decoded point
 (`Vegas.programHistory?`). A state of a program determines its history, so there is at most one.
 There is none if the completed events are not those of a play of the program, for instance if a
 player has omitted an action that it may not omit. A player who is activated knows its view of the
@@ -72,7 +72,7 @@ end Vegas.SourceProgram.ProtocolState
 namespace Vegas
 
 open SourceProgram GameTheory GameTheory.Protocol GameTheory.Protocol.ExecutionProtocol
-  GameTheory.Math.Probability Interaction GameTheory.Protocol.InformationModel EventGraphRuntime
+  GameTheory.Math.Probability Interaction GameTheory.Protocol.InformationModel Ledger
 
 variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
 
@@ -92,7 +92,7 @@ open Classical in
 The total reader returns none when the cut or typed cells do not decode. -/
 def decodedPoint (config : setup.informationGraph.Config) : setup.ProtocolState :=
   if ordered : ∃ rank, config.cut.IsPrefix rank then
-    sourceServicePrefix? setup ordered.choose config
+    orderedPrefix? setup ordered.choose config
   else none
 
 variable {setup timeouts}
@@ -100,13 +100,13 @@ variable {setup timeouts}
 /-- At a completed prefix, the decoded point is the readout at that prefix. -/
 theorem decodedPoint_eq_of_isPrefix {config : setup.informationGraph.Config} {rank : Nat}
     (ordered : config.cut.IsPrefix rank) :
-    decodedPoint setup config = sourceServicePrefix? setup rank config := by
+    decodedPoint setup config = orderedPrefix? setup rank config := by
   have exists_ordered : ∃ rank, config.cut.IsPrefix rank := ⟨rank, ordered⟩
   unfold decodedPoint
   rw [dite_eq_left_of_eq_true (eq_true exists_ordered), show exists_ordered.choose = rank from
     EventOrder.Cut.IsPrefix.unique exists_ordered.choose_spec ordered]
 
-/-- A native endpoint's decoded source point has exactly its disqualifications. -/
+/-- A ledger endpoint's decoded source point has exactly its disqualifications. -/
 theorem decodedPoint_disqualifications {setup : Setup (Player := Player) (L := L)}
     {config : setup.informationGraph.Config} {point : ProtocolState setup.program}
     (decoded : decodedPoint setup config = some point) :
@@ -116,7 +116,7 @@ theorem decodedPoint_disqualifications {setup : Setup (Player := Player) (L := L
   · exact decodeSourcePrefix?_disqualifications _ _ _ _ _ _ _ _ _ _ decoded
   · cases decoded
 
-/-- An intended source decoding certifies that the native set of disqualified players is empty. -/
+/-- An intended source decoding certifies that the ledger set of disqualified players is empty. -/
 theorem disqualified_eq_empty_of_decodedIntended {setup : Setup (Player := Player) (L := L)}
     {config : setup.informationGraph.Config} {point : ProtocolState setup.program}
     (decoded : decodedPoint setup config = some point)
@@ -186,9 +186,9 @@ section Replay
 variable (leaks : MessageNetwork.ObservationRule Player
     (WitnessedPacket setup.informationGraph))
 
-/-- Read the source point of the actual current native configuration,
+/-- Read the source point of the actual current ledger configuration,
 preserving none before initialization. The point may lie outside intended play. -/
-def nativeDecodedState : (application setup timeouts leaks).ProtocolState → setup.ProtocolState
+def ledgerDecodedState : (application setup timeouts leaks).ProtocolState → setup.ProtocolState
   | none => none
   | some control => decodedPoint setup control.execution.application.config
 
@@ -197,7 +197,7 @@ point. There is at most one (`Vegas.SourceProgram.Setup.offered_state_injective`
 completed events are not those of a play of the program. -/
 def programHistory? {omits : Bool} (state : (application setup timeouts leaks).ProtocolState) :
     Option (setup.offeredProtocol omits).History :=
-  (setup.offeredProtocol omits).historyAt? (nativeDecodedState setup timeouts leaks state)
+  (setup.offeredProtocol omits).historyAt? (ledgerDecodedState setup timeouts leaks state)
 
 variable {setup timeouts leaks}
 
@@ -205,29 +205,29 @@ theorem programHistory?_eq_some {omits : Bool}
     {state : (application setup timeouts leaks).ProtocolState}
     {history : (setup.offeredProtocol omits).History} :
     programHistory? setup timeouts leaks state = some history ↔
-      history.state = nativeDecodedState setup timeouts leaks state :=
+      history.state = ledgerDecodedState setup timeouts leaks state :=
   historyAt?_eq_some setup.offered_state_injective
 
 variable [Fintype Player] {bounds : MessageBounds setup.informationGraph} {horizon : Nat}
-  {scheduler : (application setup timeouts leaks).Scheduler}
+  {builder : (application setup timeouts leaks).Builder}
 
 /-- **The projected view of a player who is activated** is its view of the point that the contract
 has reached. -/
 theorem projectView_of_infoOf {who : Player} {past : List (application setup timeouts
   leaks).PlayerEntry}
     {view : (application setup timeouts leaks).PlayerView}
-    (native : ((bounds.onePacketMenu timeouts leaks).protocol (initialDistribution setup) horizon
-      scheduler).History)
+    (onLedger : ((bounds.onePacketMenu timeouts leaks).protocol (initialDistribution setup) horizon
+      builder).History)
     (seen : ((bounds.onePacketMenu timeouts leaks).information (initialDistribution setup) horizon
-      scheduler).infoOf who native.trace =
+      builder).infoOf who onLedger.trace =
       some (past, view)) :
     projectView setup timeouts leaks who (some (past, view)) =
-      setup.protocolObserve who (nativeDecodedState setup timeouts leaks native.state) := by
-  obtain ⟨state, trace⟩ := native
+      setup.protocolObserve who (ledgerDecodedState setup timeouts leaks onLedger.state) := by
+  obtain ⟨state, trace⟩ := onLedger
   have observed : ((bounds.onePacketMenu timeouts leaks).information
     (initialDistribution setup) horizon
-      scheduler).infoOf who trace = (application setup timeouts leaks).observe who state :=
-    (bounds.onePacketMenu timeouts leaks).info (initialDistribution setup) horizon scheduler who
+      builder).infoOf who trace = (application setup timeouts leaks).observe who state :=
+    (bounds.onePacketMenu timeouts leaks).info (initialDistribution setup) horizon builder who
       trace
   rw [observed] at seen
   cases state with
@@ -238,7 +238,7 @@ theorem projectView_of_infoOf {who : Player} {past : List (application setup tim
         obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj seen)
         obtain ⟨rank, ⟨residual⟩⟩ := protocol_sourceResidual (timeouts := timeouts) (failureProfile
           setup.program)
-          (bounds.onePacketMenu timeouts leaks) horizon scheduler trace control rfl
+          (bounds.onePacketMenu timeouts leaks) horizon builder trace control rfl
         change _ = setup.protocolObserve who (decodedPoint setup _)
         rw [decodedPoint_eq residual, projectView_observe setup timeouts leaks who
           control.execution rank
@@ -283,10 +283,10 @@ section Start
 variable {setup : Setup (Player := Player) (L := L)}
   {timeouts : EventTimeouts setup.informationGraph}
 
-/-- The decoded point of the native initial state of a setup draw is the entry
+/-- The decoded point of the ledger initial state of a setup draw is the entry
 point of that draw. -/
 theorem decodedPoint_initial (initial : State L setup.context) :
-    decodedPoint setup (EventGraphRuntime.State.initial (graph := setup.informationGraph)
+    decodedPoint setup (Ledger.State.initial (graph := setup.informationGraph)
       (setup.eventInputs initial)).config =
       some (ProtocolState.entry setup.program (Config.initial initial)) :=
   decodedPoint_eq (SourceResidual.initial setup (failureProfile setup.program) initial)

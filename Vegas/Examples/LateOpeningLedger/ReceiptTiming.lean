@@ -10,15 +10,15 @@ public import Vegas.Examples.LateOpeningLedger.ReceiverDecision
 
 noncomputable section
 namespace Vegas.Examples.LateOpeningLedger
-open SourceProgram EventGraphRuntime Interaction GameTheory GameTheory.Math.Probability
-  GameTheory.Protocol LateOpeningRuntimeSource
+open SourceProgram Ledger Interaction GameTheory GameTheory.Math.Probability
+  GameTheory.Protocol LateOpeningSource
 
-local notation "model" q => menu.information initial horizon (scheduler q)
+local notation "model" q => menu.information initial horizon (builder q)
 
-/-- Terminal public answer conditional on a specified native expiry execution. -/
+/-- Terminal public answer conditional on a specified ledger expiry execution. -/
 def receiptAnswers (q : Chance) (players : Player → app.Policy) (bit : Bool) (label : Fin 3)
     (slot : Fin 2) (published : Bool) : PMF (PublicationResult Answer) :=
-  (app.runRounds (scheduler q) players 15 (afterExpiry bit label slot published)).map
+  (app.runRounds (builder q) players 15 (afterExpiry bit label slot published)).map
     (publicAnswer ∘ app.finished)
 
 theorem receipt_history (q : Chance) (bit : Bool) (label : Fin 3) (slot : Fin 2) (published : Bool)
@@ -26,7 +26,7 @@ theorem receipt_history (q : Chance) (bit : Bool) (label : Fin 3) (slot : Fin 2)
     ∃ site : (model q).InformationSite bob, site.1 = some ([bobObservationRecord bit label
       (slot == 0)], (afterExpiry bit label slot published).observe app bob) ∧
       ∃ h : (model q).InformationHistory bob site.1, ∀ players,
-        (app.finish initial horizon (scheduler q) players h.1.state).map publicAnswer =
+        (app.finish initial horizon (builder q) players h.1.state).map publicAnswer =
           receiptAnswers q players bit label slot published := by
   let e := afterExpiry bit label slot published
   obtain ⟨site, info, h, state⟩ : ∃ site : (model q).InformationSite bob,
@@ -42,10 +42,10 @@ theorem receipt_history (q : Chance) (bit : Bool) (label : Fin 3) (slot : Fin 2)
   unfold receiptAnswers
   rw [state, ← PMF.map_comp]
   congr 1
-  change _ = (app.runRounds (scheduler q) players 15 e).map app.finished
+  change _ = (app.runRounds (builder q) players 15 e).map app.finished
   have cursor : e.environmentRecall.length = 11 := by cases published <;> fin_cases slot <;> rfl
   have clock : e.application.clock = 3 := by
-    rw [show e.application = _ from expiry_physical ..]
+    rw [show e.application = _ from expiry_ledger ..]
     rfl
   rw [ReactiveApplication.runRounds, fixed_round q players e
     (recorded e (.activate bob) e.application) 11 (.activate bob) cursor rfl
@@ -70,10 +70,10 @@ theorem observed_expiry_answer_law (q : Chance) (drops : q.1 < 1)
     (reward forfeit : ℝ) (deposit : Player → ℝ) (penalty : 0 ≤ forfeit) (funded : 0 ≤ deposit bob)
     (a : (model q).BehavioralAssessment)
     (equilibrium : a.IsSequentialEquilibrium (menu.decisionInformationAntichain initial horizon
-      (scheduler q)) (menu.bounded initial horizon (scheduler q)).wellFoundedHistories
+      (builder q)) (menu.bounded initial horizon (builder q)).wellFoundedHistories
       (fun who final => payoff reward forfeit deposit final.state who))
     (bit : Bool) (label : Fin 3) :
-    let players := menu.decodeProfile initial horizon (scheduler q) a.strategy
+    let players := menu.decodeProfile initial horizon (builder q) a.strategy
     receiptAnswers q players bit label 0 false =
       PMF.pure (.success (answerValue (if bit then 5 else 4))) := by
   intro players
@@ -91,9 +91,9 @@ theorem observed_expiry_advantage (q : Chance) (drops : q.1 < 1)
     (reward forfeit : ℝ) (deposit : Player → ℝ) (penalty : 0 ≤ forfeit) (funded : 0 ≤ deposit bob)
     (a : (model q).BehavioralAssessment)
     (equilibrium : a.IsSequentialEquilibrium (menu.decisionInformationAntichain initial horizon
-      (scheduler q)) (menu.bounded initial horizon (scheduler q)).wellFoundedHistories
+      (builder q)) (menu.bounded initial horizon (builder q)).wellFoundedHistories
       (fun who final => payoff reward forfeit deposit final.state who)) :
-    let players := menu.decodeProfile initial horizon (scheduler q) a.strategy
+    let players := menu.decodeProfile initial horizon (builder q) a.strategy
     ∃ bit : Bool, ∀ label : Fin 3,
       let correct := PublicationResult.success (answerValue (if bit then 5 else 4))
       receiptAnswers q players bit label 0 false = PMF.pure correct ∧

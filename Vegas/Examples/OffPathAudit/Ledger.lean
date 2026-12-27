@@ -4,19 +4,19 @@ module
 
 public import Vegas.Examples.OffPathAudit.Game
 public import Vegas.Game.Client.Funding
-public import Vegas.Ledger.Roster.Async
+public import Vegas.Ledger.Roster.Timely
 public import Vegas.Ledger.Audit.ThinnedCollection
 public import Vegas.Expr.Simple
 
 @[expose] public section
 
-/-! # A deterministic source and a two-pass service for a hidden audit game -/
+/-! # A deterministic source and a two-pass ledger for a hidden audit game -/
 
 noncomputable section
 
 namespace Vegas.Examples.OffPathAudit
 
-open SourceProgram EventGraphRuntime Interaction GameTheory.Protocol GameTheory.Math.Probability
+open SourceProgram Ledger Interaction GameTheory.Protocol GameTheory.Math.Probability
 open Player
 
 def program : SourceProgram Player simpleExpr [] ∅ :=
@@ -102,40 +102,40 @@ instance : leaks.FiniteSupport := ⟨fun _ _ => by simp [leaks]⟩
 abbrev app := application setup deadlines leaks
 abbrev network : (NetworkPolicy deadlines) leaks := fun _ _ => PMF.pure .wait
 abbrev horizon := (rosterPlan setup.dataflowGraph roster).length
-def builder : app.Scheduler := rosterScheduler setup.dataflowGraph leaks roster network
+def builder : app.Builder := rosterBuilder setup.dataflowGraph leaks roster network
 
-theorem contract : AsyncContract deadlines leaks (initialDistribution setup) horizon builder
+theorem timely : TimelyBuilder deadlines leaks (initialDistribution setup) horizon builder
     (fun e => e.val) (fun _ => 0) := by
   have cover : ActorOpportunities setup.dataflowGraph roster := by
     intro e who owned
     fin_cases e; cases owned
-  have result := rosterScheduler_asyncContract setup.dataflowGraph
+  have result := rosterBuilder_timely setup.dataflowGraph
     (setup.initialDistribution.map setup.eventInputs) leaks roster network cover
-  simpa only [builder, rosterInitialDistribution, initialDistribution, serviceInitialDistribution,
+  simpa only [builder, rosterInitialDistribution, initialDistribution, ledgerInitialDistribution,
     PMF.map_comp, Function.comp_def] using result
 
 theorem state_eq (a b : State simpleExpr setup.context) : a = b := by
   funext _ _ cell
   cases cell
 
-def specification (service : EvidenceReportService (CountEvidence graph))
+def specification (collector : EvidenceCollector (CountEvidence graph))
     (obs del : Player → ℝ) (hobs : ∀ i, 0 ≤ obs i) (hdel : ∀ i, 0 ≤ del i)
-    (covered : CountEvidenceCoverage service obs del) :
+    (covered : CountEvidenceCoverage collector obs del) :
     ClientSpec setup deadlines leaks bounds horizon builder
       (fun _ => ()) (fun _ _ => 0) (fun _ => 0) := by
   haveI : Fact (setup.initialDistribution.map setup.eventInputs).support.Finite :=
     ⟨by change ((PMF.pure _).map _).support.Finite; simp⟩
   refine {
     finiteNature := ?_, wellFormed := ?_, delay := fun e => e.val,
-    bound := fun _ => 0, opportunity := contract.opportunity, inclusion := contract.inclusion,
-    completes := contract.completes, timely := rosterScheduler_asyncTimely setup.dataflowGraph,
+    bound := fun _ => 0, opportunity := timely.opportunity, inclusion := timely.inclusion,
+    completes := timely.completes, meets := rosterBuilder_meetsDeadlines setup.dataflowGraph,
     exitBelow := fun _ _ _ _ => le_rfl, outputValues := ?_, capacity := ?_, inputValues := ?_,
-    game := ⟨service, fun _ => 1⟩, observationRate := obs, deliveryRate := del,
+    game := ⟨collector, fun _ => 1⟩, observationRate := obs, deliveryRate := del,
     delivery_nonnegative := hdel, coverage := covered,
     deposit_nonnegative := fun _ => zero_le_one, funded := ?_ }
-  · have inst := rosterScheduler_finiteNature setup.dataflowGraph
+  · have inst := rosterBuilder_finiteNature setup.dataflowGraph
       (setup.initialDistribution.map setup.eventInputs) leaks roster network
-    simpa only [builder, rosterInitialDistribution, initialDistribution, serviceInitialDistribution,
+    simpa only [builder, rosterInitialDistribution, initialDistribution, ledgerInitialDistribution,
       PMF.map_comp, Function.comp_def] using inst
   · constructor
     · intro _ _ _ _ _ cell; cases cell

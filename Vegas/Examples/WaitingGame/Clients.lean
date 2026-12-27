@@ -22,7 +22,7 @@ noncomputable section
 
 namespace Vegas.Examples.WaitingGame
 
-open SourceProgram EventGraph EventGraphRuntime Interaction GameTheory GameTheory.Protocol
+open SourceProgram EventGraph Ledger Interaction GameTheory GameTheory.Protocol
   GameTheory.Math.Probability GameTheory.Enforcement
 
 variable {leaks : Leaks}
@@ -51,7 +51,7 @@ theorem opening_packet {state : (app leaks).State} (kept : Kept state) (who : Pl
 
 /-- The contract accepts the opening of a player without a result. -/
 theorem handle_openingMessage {state : (app leaks).State} (kept : Kept state) (who : Player)
-    (open_ : result state.config who = none) (timely : state.clock < 2) :
+    (open_ : result state.config who = none) (meets : state.clock < 2) :
     ((app leaks).handle state (openingMessage who)).isSome := by
   rw [reactiveApplication_handle_of_tokenValid deadlines leaks _ _ (by cases who <;> rfl)]
   have active : who ∉ state.config.disqualified := fun disqualified => by
@@ -61,8 +61,8 @@ theorem handle_openingMessage {state : (app leaks).State} (kept : Kept state) (w
   have within : state.WithinDeadline deadlines (reveal who) := by
     unfold State.WithinDeadline
     rw [kept.entered who open_]
-    exact timely
-  change ((EventGraphRuntime.handle deadlines state
+    exact meets
+  change ((Ledger.handle deadlines state
     ⟨(who, 0), .opening (reveal who) (handle who) ⟨.bool, true⟩⟩).map State.drain).isSome
   rw [handle_opening_eq deadlines state (who, 0) (reveal who) (handle who) who .bool
     (commitment who) [] (output_reveal who) (code_reveal who) (node_reveal who)
@@ -91,7 +91,7 @@ theorem untried_iff {e : (app leaks).Execution} (recorded : e.InputRecall (app l
 
 /-- A block either leaves a waiting opening where it is, or it gives the player a result. -/
 theorem include_opening {e : (app leaks).Execution} (kept : Kept e.application) (who : Player)
-    (open_ : result e.application.config who = none) (timely : e.application.clock < 2)
+    (open_ : result e.application.config who = none) (meets : e.application.clock < 2)
     (waiting : openingMessage who ∈ e.network.pending) (id : MessageId Player) :
     openingMessage who ∈ (e.includePending (app leaks) id).network.pending ∨
       result (e.includePending (app leaks) id).application.config who ≠ none := by
@@ -103,7 +103,7 @@ theorem include_opening {e : (app leaks).Execution} (kept : Kept e.application) 
       · exact .inl stays
       · obtain rfl : message = openingMessage who := Option.some.inj (found.symm.trans chosen)
         obtain ⟨next, accepted⟩ := Option.isSome_iff_exists.mp
-          (handle_openingMessage kept who open_ timely)
+          (handle_openingMessage kept who open_ meets)
         obtain ⟨_, _, update⟩ := handle_result kept accepted
         right
         simp only [accepted, Option.getD_some]
@@ -154,7 +154,7 @@ theorem respond_inputs_silent (e : (app leaks).Execution) (who : Player) :
       (e.respond (app leaks) who ⟨none⟩).application = e.application := ⟨rfl, rfl⟩
 
 theorem clean (who : Player) (t : ℕ) :
-    (app leaks).TurnInvariant (scheduler leaks) (PlaysOpenFrom who t) (Clean who t) where
+    (app leaks).TurnInvariant (builder leaks) (PlaysOpenFrom who t) (Clean who t) where
   respond remaining p e action valid plays := by
     have schedule := onSchedule.respond remaining p e action valid.schedule trivial
     have recorded := (app leaks).respond_inputRecall e p action valid.recorded
@@ -276,12 +276,12 @@ theorem clean (who : Player) (t : ℕ) :
 /-- The deposit of a player with such a client is safe. -/
 theorem Clean.no_charge {who : Player} {t : ℕ} {e : (app leaks).Execution}
     (clean : Clean who t ⟨0, none, e⟩)
-    (trace : ((app leaks).protocol (initial leaks) horizon (scheduler leaks)).Trace
+    (trace : ((app leaks).protocol (initial leaks) horizon (builder leaks)).Trace
       ((app leaks).finished e)) :
     TerminalAudit.charge (app leaks).stateTraffic
       (countAudit deadlines leaks fun actual => PMF.pure actual) ((app leaks).finished e) who =
         0 := by
-  have inputs := (app leaks).stateTraffic_inputs (initial leaks) horizon (scheduler leaks) trace
+  have inputs := (app leaks).stateTraffic_inputs (initial leaks) horizon (builder leaks) trace
   change ((app leaks).stateTraffic ((app leaks).finished e)).map
     ReactiveApplication.TrafficRecord.envelope = e.network.inputs at inputs
   apply (app leaks).sampledTrafficAudit_sound _ _ _ _ _ who

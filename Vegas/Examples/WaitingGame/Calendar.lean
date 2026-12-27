@@ -25,7 +25,7 @@ noncomputable section
 
 namespace Vegas.Examples.WaitingGame
 
-open SourceProgram EventGraph EventGraphRuntime Interaction GameTheory GameTheory.Protocol
+open SourceProgram EventGraph Ledger Interaction GameTheory GameTheory.Protocol
   GameTheory.Math.Probability
 
 variable {leaks : Leaks}
@@ -74,7 +74,7 @@ structure OnSchedule (c : (app leaks).Control) : Prop where
     result c.execution.application.config who ≠ some (.success true)
 
 /-- The ledger before the first command. -/
-abbrev opened : EventGraphRuntime.State graph := State.initial (setup.eventInputs start)
+abbrev opened : Ledger.State graph := State.initial (setup.eventInputs start)
 
 theorem kept_start : Kept opened where
   handle who := State.initial_accepted_binding _ _ _ _ (input_sealed who)
@@ -84,8 +84,8 @@ theorem kept_start : Kept opened where
   entered who _ := by
     have ready : (Config.initial (graph := graph) (setup.eventInputs start)).cut.Ready
         (reveal who) := WaitingGame.ready (Finset.notMem_empty _)
-    change State.refreshActivated _ 0 (fun _ => none) (reveal who) = _
-    unfold State.refreshActivated
+    change State.refreshReady _ 0 (fun _ => none) (reveal who) = _
+    unfold State.refreshReady
     rw [dite_eq_left ready, actor_reveal]
     rfl
   disqualified who := ⟨fun impossible => absurd impossible (Finset.notMem_empty _),
@@ -263,7 +263,7 @@ theorem expiry_step {e next : (app leaks).Execution} (kept : Kept e.application)
       exact ⟨kept, rfl, by rw [Option.getD_some, ← known, Function.update_eq_self]⟩
 
 /-- **Whatever the players send, the calendar tells the clock, the turns and the results.** -/
-theorem onSchedule : (app leaks).TurnInvariant (scheduler leaks) (fun _ _ _ => True)
+theorem onSchedule : (app leaks).TurnInvariant (builder leaks) (fun _ _ _ => True)
     OnSchedule where
   respond remaining who e action valid _ := by
     obtain ⟨kept, config⟩ := respond_kept valid.kept who action
@@ -390,7 +390,7 @@ theorem onSchedule : (app leaks).TurnInvariant (scheduler leaks) (fun _ _ _ => T
 /-- The two kinds of steps of the builder: ordinary ones, and the expiries at the end. -/
 theorem step_cases {remaining : ℕ} {e next : (app leaks).Execution} {cmd : (app leaks).Command}
     (valid : OnSchedule ⟨remaining + 1, none, e⟩)
-    (chosen : cmd ∈ (scheduler leaks e.environmentRecall
+    (chosen : cmd ∈ (builder leaks e.environmentRecall
       (e.observeEnvironment (app leaks))).support)
     (moved : next ∈ (e.environmentStep (app leaks) cmd).support) :
     (Ordinary cmd ∧ Moves cmd e next ∧ e.environmentRecall.length ≤ 8 ∧
@@ -417,7 +417,7 @@ theorem step_cases {remaining : ℕ} {e next : (app leaks).Execution} {cmd : (ap
 
 /-- **A result never changes.** -/
 theorem lasting (who : Player) (value : PublicationResult Bool) :
-    (app leaks).TurnInvariant (scheduler leaks) (fun _ _ _ => True)
+    (app leaks).TurnInvariant (builder leaks) (fun _ _ _ => True)
       fun c => OnSchedule c ∧ result c.execution.application.config who = some value where
   respond remaining p e action valid _ := by
     refine ⟨onSchedule.respond remaining p e action valid.1 trivial, ?_⟩

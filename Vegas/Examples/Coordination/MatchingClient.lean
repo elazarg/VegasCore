@@ -10,21 +10,21 @@ public import Vegas.Examples.OddsEvens.Security
 /-! # A receiver who can complete the certified venue against every sender continuation -/
 
 noncomputable section
-namespace Vegas.Examples.CoordinationService
-open SourceProgram EventGraphRuntime Interaction GameTheory.Math.Probability
-  OddsEvens OddsEvensService
+namespace Vegas.Examples.CoordinationLedger
+open SourceProgram Ledger Interaction GameTheory.Math.Probability
+  OddsEvens OddsEvensLedger
 
-local notation "rt" => OddsEvensService.timeouts
+local notation "rt" => OddsEvensLedger.timeouts
 local notation "raw" => OddsEvens.bounds.rawMenu rt leaks
 local notation "base" => disqualificationBase setup rt (fun _ => ()) utility (fun _ => 0) leaks
 
 def fixedVenueClients (bit : Bool) : Player → app.Policy :=
-  serviceClientPolicy setup setup.informationDependencies (rt).duration leaks (fun _ => 2)
+  compiledClient setup setup.informationDependencies (rt).duration leaks (fun _ => 2)
     horizon firstTurnTiming (normalizeDisclosureProfile program
       (sourceBitProfile (PMF.pure bit) (PMF.pure bit)))
 
 theorem fixedVenue_admissible (bit who : Bool) :
-    (raw).Admissible initial horizon scheduler who (fixedVenueClients bit who) := by
+    (raw).Admissible initial horizon builder who (fixedVenueClients bit who) := by
   have covered : bounds.CoversBindingValues := by
     intro e
     have all := outputValues e
@@ -37,7 +37,7 @@ theorem fixedVenue_admissible (bit who : Bool) :
 avoid disqualification against any opponent, including early certified traffic. -/
 theorem fixedVenue_publication (bit who : Bool) (p : Player → app.Policy)
     (honest : p who = fixedVenueClients bit who) (e : app.Execution)
-    (member : e ∈ (app.roundsFrom initial scheduler p horizon).support) :
+    (member : e ∈ (app.roundsFrom initial builder p horizon).support) :
     ∃ t, sourceReadout setup rt leaks (app.finished e) = some t ∧ who ∉ t.disqualified ∧
       (if who then t.state.get .here else t.state.get (.there .here)) = .success bit := by
   let orig := sourceBitProfile (PMF.pure bit) (PMF.pure bit)
@@ -57,9 +57,9 @@ theorem fixedVenue_publication (bit who : Bool) (p : Player → app.Policy)
       program.terminalCtx) (src : s ∈ (setup.run (Function.update orig (!who) policy)).support) :
       good s.state s.disqualifications :=
     fixed_bit_publication bit who _ (Function.update_of_ne (by cases who <;> decide) _ _) s src
-  obtain ⟨policy, law⟩ := asyncClientDeviation_readout_distribution setup leaks contract
-    OddsEvensRaw.specification.timely horizon orig (!who) (p (!who))
-  let run := fun q => app.roundsFrom initial scheduler q horizon
+  obtain ⟨policy, law⟩ := asyncClientDeviation_readout_distribution setup leaks timely
+    OddsEvensRaw.specification.meets horizon orig (!who) (p (!who))
+  let run := fun q => app.roundsFrom initial builder q horizon
   let read := fun x : app.Execution => sourceReadout setup rt leaks (app.finished x)
   let source := setup.run (Function.update orig (!who) policy)
   change (run (Function.update (fixedVenueClients bit) (!who) (p (!who)))).map
@@ -74,10 +74,10 @@ def senderOpened (e : app.Execution) : Bool :=
 
 /-- After a certified opera binding, a fixed receiver opening earns twenty
 if Alice fails. When she succeeds the receiver earns four for matching and one
-for a mismatch. Both fixed openings are feasible against every physical sender. -/
+for a mismatch. Both fixed openings are feasible against every ledger sender. -/
 theorem receiver_settlement (bit : Bool) (p : Player → app.Policy)
     (honest : p odd = fixedVenueClients bit odd) (e : app.Execution)
-    (member : e ∈ (app.roundsFrom initial scheduler (discloseAtFirst true p) horizon).support) :
+    (member : e ∈ (app.roundsFrom initial builder (discloseAtFirst true p) horizon).support) :
     base (app.finished e) odd =
       20 - (if bit then 16 else 19) * (if senderOpened e then 1 else 0) := by
   have follows : discloseAtFirst true p odd = fixedVenueClients bit odd := by
@@ -103,8 +103,8 @@ theorem receiver_settlement (bit : Bool) (p : Player → app.Policy)
   | success other =>
     have output : e.application.config.outputs (OddsEvensLedgerClient.eventId 2) =
         some (.success other) := by
-      change serviceSourceReadout _ _ _ _ (some _) = _ at read
-      rw [serviceSourceReadout_eq_decode, decodeConfig?] at read
+      change ledgerReadout _ _ _ _ (some _) = _ at read
+      rw [ledgerReadout_eq_decode, decodeConfig?] at read
       obtain ⟨cells, decoded, rfl⟩ := Option.map_eq_some_iff.mp read
       have cell := decodeState?_agrees (terminalRefs program) e.application.config.store _
         decoded (.there .here)
@@ -118,7 +118,7 @@ theorem receiver_settlement (bit : Bool) (p : Player → app.Policy)
 depend on which venue the receiver plays. -/
 theorem receiver_value (bit : Bool) (p : Player → app.Policy)
     (honest : p odd = fixedVenueClients bit odd) :
-    let law := app.roundsFrom initial scheduler (discloseAtFirst true p) horizon
+    let law := app.roundsFrom initial builder (discloseAtFirst true p) horizon
     expect law (fun e => base (app.finished e) odd) =
       20 - (if bit then 16 else 19) * (law.toOuterMeasure {e | senderOpened e}).toReal := by
   intro law
@@ -147,7 +147,7 @@ mismatch can tie or improve on matching only if Alice opens sufficiently less
 often against the mismatching receiver. -/
 theorem receiver_prefers_matching (alice : app.Policy) :
     let p := fun bit => Function.update (fixedVenueClients bit) even alice
-    let run := fun bit => app.roundsFrom initial scheduler (discloseAtFirst true (p bit)) horizon
+    let run := fun bit => app.roundsFrom initial builder (discloseAtFirst true (p bit)) horizon
     let chance := fun bit => ((run bit).toOuterMeasure {e | senderOpened e}).toReal
     expect (run false) (fun e => base (app.finished e) odd) <
       expect (run true) (fun e => base (app.finished e) odd) ↔
@@ -160,4 +160,4 @@ theorem receiver_prefers_matching (alice : app.Policy) :
   simp only [Bool.false_eq_true, ↓reduceIte]
   constructor <;> intro h <;> linarith
 
-end Vegas.Examples.CoordinationService
+end Vegas.Examples.CoordinationLedger

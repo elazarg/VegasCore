@@ -3,7 +3,7 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import Vegas.Game.Nash.Payments
-public import Vegas.Examples.ProgramPayments.RuntimeService
+public import Vegas.Examples.ProgramPayments.Ledger
 
 @[expose] public section
 
@@ -13,7 +13,7 @@ noncomputable section
 
 namespace VegasTests.PaymentDisqualifications
 
-open Vegas Vegas.SourceProgram Vegas.EventGraphRuntime Interaction
+open Vegas Vegas.SourceProgram Vegas.Ledger Interaction
   GameTheory GameTheory.Protocol GameTheory.Math.Probability
 open Vegas.Examples.ProgramPayments
 
@@ -40,21 +40,21 @@ abbrev cashLeaks (exit : Int) :
 
 abbrev cashBounds (exit : Int) : MessageBounds (cashSetup exit).informationGraph where
   candidateCount := 2
-  values := Vegas.Examples.ProgramPaymentsRuntime.rawValues
+  values := Vegas.Examples.ProgramPaymentsLedger.rawValues
 
-abbrev cashRosterService (exit : Int) : SourceServiceSpec Player simpleExpr where
+abbrev cashRoster (exit : Int) : RosterSetup Player simpleExpr where
   setup := cashSetup exit
   leaks := cashLeaks exit
   bounds := cashBounds exit
   rosters := fun _ => [.alice]
   network := (idleNetwork (timeouts (cashSetup exit))) (cashLeaks exit)
-  values := Vegas.Examples.ProgramPaymentsRuntime.binding_values_covered 5
+  values := Vegas.Examples.ProgramPaymentsLedger.binding_values_covered 5
   initialValues := by
     intro state supported
-    obtain ⟨initial, _, rfl⟩ := mem_serviceInitialDistribution.mp supported
+    obtain ⟨initial, _, rfl⟩ := mem_ledgerInitialDistribution.mp supported
     intro candidate raw opened
     rcases candidate with ⟨owner, slot⟩
-    rw [EventGraphRuntime.State.initial_candidate] at opened
+    rw [Ledger.State.initial_candidate] at opened
     cases slot with
     | initial input => exact Fin.elim0 input
     | prepared serial => cases opened
@@ -71,7 +71,7 @@ abbrev cashRosterService (exit : Int) : SourceServiceSpec Player simpleExpr wher
     rw [PMF.support_pure]
     exact Set.finite_singleton ∅⟩
 
-abbrev cashService (exit : Int) := (cashRosterService exit).toAsync
+abbrev cashLedger (exit : Int) := (cashRoster exit).toAsync
 
 def profile (binding : Option (PublicationResult Bool)) (disclose : Bool) :
     BehavioralProfile cashProgram
@@ -187,16 +187,16 @@ example : (cashSetup 0).transfers
 
 /-- The ordinary compiler realizes that exact exit receipt on the actual bounded ledger. -/
 example (exit : Int) :
-    ((((cashService exit).rawMenu.information (serviceInitialDistribution (cashSetup exit)
+    ((((cashLedger exit).rawMenu.information (ledgerInitialDistribution (cashSetup exit)
       (cashSetup
       exit).informationDependencies)
-        (cashService exit).horizon (cashService exit).scheduler).runBehavioral
-      ((cashService exit).clientProfile admission (cashService exit).rawMenu
+        (cashLedger exit).horizon (cashLedger exit).builder).runBehavioral
+      ((cashLedger exit).clientProfile admission (cashLedger exit).rawMenu
         (firstTurnTiming (turns := 1)) (omissionSource exit))
-      (2 * (cashService exit).horizon + 1)).bind fun final =>
-        ((cashService exit).paymentSettlement (auditSample exit) (fun _ => 0) final.state).map
+      (2 * (cashLedger exit).horizon + 1)).bind fun final =>
+        ((cashLedger exit).paymentSettlement (auditSample exit) (fun _ => 0) final.state).map
           (fun receipts => receipts .alice)) = PMF.pure (exit : ℝ) := by
-  have law := (cashService exit).payment_firstTurnClientProfile_settlement_distribution_eq admission
+  have law := (cashLedger exit).payment_firstTurnClientProfile_settlement_distribution_eq admission
     (auditSample exit) (authentic exit)
     (fun _ => 0) 1 (omissionSource exit)
   have cash := congrArg (PMF.map (fun realized => realized.2 Player.alice)) law

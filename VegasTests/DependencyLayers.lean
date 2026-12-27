@@ -106,7 +106,7 @@ example (event : Fin 4) :
     exact (informationGraph.relaxBindings_predecessors prior event).mpr
       ⟨((informationGraph.relaxReveals_predecessors prior event).mp revealed).1, notBinding⟩
 
-/-- Per-owner service can be unambiguous without source information barriers. -/
+/-- Per-owner ledger can be unambiguous without source information barriers. -/
 example : dataflowGraph.ActorSerial ∧ ¬ dataflowGraph.BarrierOrdered := by
   refine ⟨?_, ?_⟩
   · have owners (event : Fin 4) :

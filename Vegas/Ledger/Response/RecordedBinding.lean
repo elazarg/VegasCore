@@ -14,7 +14,7 @@ public import Vegas.EventGraph.ObservationStep
 
 noncomputable section
 
-namespace Vegas.EventGraphRuntime
+namespace Vegas.Ledger
 
 section
 
@@ -29,8 +29,8 @@ local notation "app" => reactiveApplication timeouts leaks
 /-- A remembered binding on a then-fresh slot fixed its private opening,
 even if this player had already exhausted other slots. -/
 theorem recalled_binding_candidate (initial : PMF (app).State) (horizon : Nat)
-    (scheduler : (app).Scheduler) (control : (app).Control)
-    (trace : ((app).protocol initial horizon scheduler).Trace (some control))
+    (builder : (app).Builder) (control : (app).Control)
+    (trace : ((app).protocol initial horizon builder).Trace (some control))
     (owner : Player) (event : graph.EventId) (payload : L.Ty) (value : L.Val payload)
     (serial : Nat) (entry : (app).PlayerEntry) (recorded : entry ∈ control.execution.logs owner)
     (fresh : entry.beforeView.application.candidates (.prepared serial) = .fresh)
@@ -42,7 +42,7 @@ theorem recalled_binding_candidate (initial : PMF (app).State) (horizon : Nat)
   apply (openingFactInvariant timeouts leaks ⟨(owner, .prepared serial), ⟨payload, value⟩⟩
     ).of_recalled_action owner (fun view x =>
       view.application.candidates (.prepared serial) = .fresh ∧ x = response) _
-    initial horizon scheduler control trace entry recorded ⟨fresh, chosen⟩
+    initial horizon builder control trace entry recorded ⟨fresh, chosen⟩
   rintro e _ ⟨available, rfl⟩
   let material := (bindingSubmission owner event payload (.success value) serial).call
   have registered : (material.register e.application owner).candidates.lookup
@@ -57,8 +57,8 @@ theorem recalled_binding_candidate (initial : PMF (app).State) (horizon : Nat)
 /-- At any legal prefix, any available prepared serial can carry a timely
 binding. No previous client strategy or canonical choice of slot is required. -/
 theorem timely_binding_on_fresh_slot {inputs : PMF graph.Inputs} {horizon : Nat}
-    {scheduler : (app).Scheduler} (c : (app).Control)
-    (trace : ((app).protocol (inputs.map State.initial) horizon scheduler).Trace (some c))
+    {builder : (app).Builder} (c : (app).Control)
+    (trace : ((app).protocol (inputs.map State.initial) horizon builder).Trace (some c))
     (owner : Player) (event : graph.EventId) (payload : L.Ty) (value : L.Val payload)
     (layout : graph.outputLayout event = .binding owner payload)
     (code : cast (congrArg (EventCode graph.layout) layout) (graph.nodes event) =
@@ -74,7 +74,7 @@ theorem timely_binding_on_fresh_slot {inputs : PMF graph.Inputs} {horizon : Nat}
     TimelyCall owner event bound
       (respondEntry timeouts leaks c.execution owner response) message := by
   intro response message
-  have valid := reactiveBindingInvariant_history timeouts leaks inputs horizon scheduler trace
+  have valid := reactiveBindingInvariant_history timeouts leaks inputs horizon builder trace
   have vacant : c.execution.application.accepted (.inr event) = none := by
     cases installed : c.execution.application.accepted (.inr event) with
     | none => rfl
@@ -137,4 +137,4 @@ theorem submitted_bindingResult (execution : (reactiveApplication timeouts leaks
 
 end
 
-end Vegas.EventGraphRuntime
+end Vegas.Ledger

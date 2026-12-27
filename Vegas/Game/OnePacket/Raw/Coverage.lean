@@ -10,14 +10,14 @@ public import Interaction.ReactiveMenuInvariant
 /-! # Every one-packet decision occurs in the raw ledger
 
 A recall of the one-packet game is normal
-(`Vegas.EventGraphRuntime.MessageBounds.onePacket_history_info_normal`). So each of its decision
+(`Vegas.Ledger.MessageBounds.onePacket_history_info_normal`). So each of its decision
 sites is the canonical image of a site of the raw ledger
-(`Vegas.EventGraphRuntime.MessageBounds.exists_raw_site_of_onePacket_site`).
+(`Vegas.Ledger.MessageBounds.exists_raw_site_of_onePacket_site`).
 -/
 
 noncomputable section
 
-namespace Vegas.EventGraphRuntime.MessageBounds
+namespace Vegas.Ledger.MessageBounds
 
 open Interaction GameTheory GameTheory.Protocol GameTheory.Protocol.ExecutionProtocol
   GameTheory.Protocol.InformationModel GameTheory.Math.Probability
@@ -27,10 +27,10 @@ variable {Player : Type} [DecidableEq Player] [Fintype Player]
   (bounds : MessageBounds graph) (timeouts : EventTimeouts graph)
   (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
   (initial : PMF (State graph)) (horizon : Nat)
-  (scheduler : (reactiveApplication timeouts leaks).Scheduler)
+  (builder : (reactiveApplication timeouts leaks).Builder)
 
 private theorem onePacket_normalRecall_invariant :
-    (bounds.onePacketMenu timeouts leaks).ServiceInvariant scheduler (fun execution =>
+    (bounds.onePacketMenu timeouts leaks).RunInvariant builder (fun execution =>
       ∀ who, (reactiveNormalization timeouts leaks).logs who (execution.logs who) =
         execution.logs who) where
   respond execution who action fixed member := by
@@ -60,18 +60,18 @@ private theorem onePacket_normalRecall_invariant :
 /-- One-packet histories already have normalized response recall. -/
 theorem onePacket_history_info_normal
     (who : Player)
-    (history : ((bounds.onePacketMenu timeouts leaks).protocol initial horizon scheduler).History) :
+    (history : ((bounds.onePacketMenu timeouts leaks).protocol initial horizon builder).History) :
     (reactiveNormalization timeouts leaks).info who
-        (((bounds.onePacketMenu timeouts leaks).information initial horizon scheduler).infoOf who
+        (((bounds.onePacketMenu timeouts leaks).information initial horizon builder).infoOf who
           history.trace) =
-      ((bounds.onePacketMenu timeouts leaks).information initial horizon scheduler).infoOf who
+      ((bounds.onePacketMenu timeouts leaks).information initial horizon builder).infoOf who
         history.trace := by
-  have fixed := (onePacket_normalRecall_invariant bounds timeouts leaks scheduler).history initial
+  have fixed := (onePacket_normalRecall_invariant bounds timeouts leaks builder).history initial
     horizon (fun _ _ _ => rfl) history.trace
   have observed :
-      ((bounds.onePacketMenu timeouts leaks).information initial horizon scheduler).infoOf who
+      ((bounds.onePacketMenu timeouts leaks).information initial horizon builder).infoOf who
           history.trace = (reactiveApplication timeouts leaks).observe who history.state :=
-    (bounds.onePacketMenu timeouts leaks).info initial horizon scheduler who history.trace
+    (bounds.onePacketMenu timeouts leaks).info initial horizon builder who history.trace
   rw [observed]
   cases current : history.state with
   | none => rfl
@@ -89,26 +89,26 @@ theorem onePacket_history_info_normal
 /-- The information at a decision of the one-packet game is normal. -/
 theorem onePacket_site_info_normal (who : Player)
     (site : ((bounds.onePacketMenu timeouts leaks).information initial horizon
-      scheduler).InformationSite who) :
+      builder).InformationSite who) :
     (reactiveNormalization timeouts leaks).info who site.1 = site.1 := by
   obtain ⟨_, ⟨history, rfl⟩, _⟩ := site
-  exact onePacket_history_info_normal bounds timeouts leaks initial horizon scheduler who history
+  exact onePacket_history_info_normal bounds timeouts leaks initial horizon builder who history
 
-/-- Every retained native decision has a raw decision whose normalization returns exactly the
+/-- Every retained ledger decision has a raw decision whose normalization returns exactly the
 same embedded information site. No reachability under an equilibrium profile is required. -/
 theorem exists_raw_site_of_onePacket_site
     (who : Player)
     (sourceSite : ((bounds.onePacketMenu timeouts leaks).information initial horizon
-      scheduler).InformationSite who) :
+      builder).InformationSite who) :
     ∃ rawSite : ((bounds.rawMenu timeouts leaks).information initial horizon
-        scheduler).InformationSite who,
+        builder).InformationSite who,
       (reactiveNormalization timeouts leaks).site (bounds.rawMenu timeouts leaks)
-        (bounds.rawMenu_recall timeouts leaks) initial horizon scheduler who rawSite =
-      (bounds.onePacketRestriction timeouts leaks initial horizon scheduler).site who
+        (bounds.rawMenu_recall timeouts leaks) initial horizon builder who rawSite =
+      (bounds.onePacketRestriction timeouts leaks initial horizon builder).site who
         sourceSite := by
   let rawSite := ((bounds.onePacketMenu_in_raw timeouts leaks).actionRestriction initial horizon
-    scheduler).site who sourceSite
+    builder).site who sourceSite
   exact ⟨rawSite, Subtype.ext
-    (onePacket_site_info_normal bounds timeouts leaks initial horizon scheduler who sourceSite)⟩
+    (onePacket_site_info_normal bounds timeouts leaks initial horizon builder who sourceSite)⟩
 
-end Vegas.EventGraphRuntime.MessageBounds
+end Vegas.Ledger.MessageBounds

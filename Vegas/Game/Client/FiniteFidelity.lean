@@ -15,19 +15,19 @@ noncomputable section
 namespace Vegas
 
 open SourceProgram GameTheory GameTheory.Protocol GameTheory.Protocol.ExecutionProtocol
-  GameTheory.Protocol.InformationModel GameTheory.Math.Probability Interaction EventGraphRuntime
+  GameTheory.Protocol.InformationModel GameTheory.Math.Probability Interaction Ledger
 
 variable {Player : Type} [DecidableEq Player] [Fintype Player] {L : IExpr} [IExpr.ResultTypes L]
   (setup : Setup (Player := Player) (L := L)) (timeouts : EventTimeouts setup.informationGraph)
   (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket setup.informationGraph))
   (bounds : MessageBounds setup.informationGraph) (horizon : Nat)
-  (scheduler : (application setup timeouts leaks).Scheduler)
+  (builder : (application setup timeouts leaks).Builder)
 
 local notation "Initial" => initialDistribution setup
 local notation "app" => application setup timeouts leaks
 local notation "menu" => bounds.onePacketMenu timeouts leaks
-local notation "N" => onePacketModel setup timeouts leaks bounds Initial horizon scheduler
-local notation "E" => ReactiveApplication.ResponseMenu.protocol (menu) Initial horizon scheduler
+local notation "N" => onePacketModel setup timeouts leaks bounds Initial horizon builder
+local notation "E" => ReactiveApplication.ResponseMenu.protocol (menu) Initial horizon builder
 
 /-- The histories at which the source continuation is prescribed. The anchor
 and source point are determined by the history and the bounded event rank. -/
@@ -37,11 +37,11 @@ structure SourceContinuationSite where
   anchor : (app).Execution
   point : ProtocolState setup.program
   state : start.state = some ⟨horizon - anchor.environmentRecall.length, none, anchor⟩
-  reached : ReachedBoundary setup timeouts leaks horizon scheduler rank anchor
-  decoded : sourceServicePrefix? setup rank anchor.application.config = some point
+  reached : ReachedBoundary setup timeouts leaks horizon builder rank anchor
+  decoded : orderedPrefix? setup rank anchor.application.config = some point
   intended : ProtocolState.Intended setup.program point
 
-local notation "Boundary" => SourceContinuationSite setup timeouts leaks bounds horizon scheduler
+local notation "Boundary" => SourceContinuationSite setup timeouts leaks bounds horizon builder
 
 instance [Finite (E).History] : Finite (Boundary) := by
   apply Finite.of_injective (fun b : Boundary => (b.start, b.rank))
@@ -53,41 +53,41 @@ instance [Finite (E).History] : Finite (Boundary) := by
   obtain rfl := Option.some.inj (hd.symm.trans hd')
   rfl
 
-variable {setup timeouts leaks bounds horizon scheduler}
+variable {setup timeouts leaks bounds horizon builder}
 
 open Classical in
 /-- For fixed source data the four probability requirements on the selected
-native assessment are equations on finite real coordinates. Coverage and
+ledger assessment are equations on finite real coordinates. Coverage and
 replay concern only the legal trees and can be supplied once for all candidates. -/
 theorem onePacketAssessmentFidelity_iff_atoms (wellFormed : setup.WellFormed)
     [Fintype (E).History]
     [∀ i (s : (N).InformationSite i), Fintype ((N).InformationHistory i s.1)]
     [∀ i (s : (N).InformationSite i), Fintype ((N).Choice i s.1)]
-    (intended : setup.intendedModel.BehavioralAssessment) (native : (N).BehavioralAssessment)
+    (intended : setup.intendedModel.BehavioralAssessment) (onLedger : (N).BehavioralAssessment)
     (covered : ∀ {who} (source : setup.intendedModel.InformationSite who),
       ∃ site : (N).InformationSite who,
-        ProgramTurn (.whole wellFormed) timeouts leaks bounds horizon scheduler source site.1 ∧
+        ProgramTurn (.whole wellFormed) timeouts leaks bounds horizon builder source site.1 ∧
           FirstActivation setup timeouts leaks who site.1)
     (replayed : ∀ {who} (source : setup.intendedModel.InformationSite who)
       (site : (N).InformationSite who),
-      ProgramTurn (.whole wellFormed) timeouts leaks bounds horizon scheduler source site.1 →
+      ProgramTurn (.whole wellFormed) timeouts leaks bounds horizon builder source site.1 →
       ∀ h : setup.intendedModel.InformationHistory who source.1,
         ∃ k : (N).InformationHistory who site.1,
           programHistory? setup timeouts leaks k.1.state = some h.1)
     (weight : (N).ActionCoordinate → ℝ)
     (run : (E).History → (E).History → ℝ)
-    (actions : weight = (N).actionWeights native.strategy)
+    (actions : weight = (N).actionWeights onLedger.strategy)
     (realizes : ∀ h k, run h k =
-      (((menu).runFrom Initial horizon scheduler native.strategy h) k).toReal) :
-    OnePacketAssessmentFidelity setup timeouts leaks bounds horizon scheduler intended native ↔
+      (((menu).runFrom Initial horizon builder onLedger.strategy h) k).toReal) :
+    OnePacketAssessmentFidelity setup timeouts leaks bounds horizon builder intended onLedger ↔
       (∀ {i} (source : setup.intendedModel.InformationSite i) (site : (N).InformationSite i),
-        ProgramTurn (.whole wellFormed) timeouts leaks bounds horizon scheduler source site.1 →
+        ProgramTurn (.whole wellFormed) timeouts leaks bounds horizon builder source site.1 →
         FirstActivation setup timeouts leaks i site.1 →
         ∀ c, weight ⟨i, site, c⟩ =
-          ((honestChoice setup timeouts leaks bounds Initial horizon scheduler intended i site.1) c
+          ((honestChoice setup timeouts leaks bounds Initial horizon builder intended i site.1) c
             ).toReal) ∧
       (∀ {i} (source : setup.intendedModel.InformationSite i) (site : (N).InformationSite i),
-        ProgramTurn (.whole wellFormed) timeouts leaks bounds horizon scheduler source site.1 →
+        ProgramTurn (.whole wellFormed) timeouts leaks bounds horizon builder source site.1 →
         let read := fun choice : (N).Choice i site.1 =>
           choice.1.bind (spoken setup timeouts leaks)
         ∃ now : PMF Bool,
@@ -97,11 +97,11 @@ theorem onePacketAssessmentFidelity_iff_atoms (wellFormed : setup.WellFormed)
               (intended.strategy i source.1).map fun choice => choice.1.bind OwnAction.sent
             else PMF.pure none) (read c)).toReal) ∧
       (∀ {i} (source : setup.intendedModel.InformationSite i) (site : (N).InformationSite i),
-        ProgramTurn (.whole wellFormed) timeouts leaks bounds horizon scheduler source site.1 →
+        ProgramTurn (.whole wellFormed) timeouts leaks bounds horizon builder source site.1 →
         let read := fun h : (N).InformationHistory i site.1 =>
           (programHistory? setup timeouts leaks h.1.state).map
             (ProgramOutline.whole wellFormed).outline.spot
-        ∀ h, fiberWeight read (fun k => (N).beliefWeights native ⟨i, site, k⟩) (read h) =
+        ∀ h, fiberWeight read (fun k => (N).beliefWeights onLedger ⟨i, site, k⟩) (read h) =
           (((intended.belief i source).map fun k =>
             some ((ProgramOutline.whole wellFormed).outline.spot k.1)) (read h)).toReal) ∧
       ∀ b : Boundary, let read := fun h : (E).History => sourceReadout setup timeouts leaks h.state
@@ -109,7 +109,7 @@ theorem onePacketAssessmentFidelity_iff_atoms (wellFormed : setup.WellFormed)
           ((sourceContinuation setup (setup.intendedOpeningProfile intended.strategy) b.rank
             b.anchor.application.config) (read h)).toReal := by
   subst weight
-  have eqRun : run = fun h k => (((menu).runFrom Initial horizon scheduler native.strategy h) k
+  have eqRun : run = fun h k => (((menu).runFrom Initial horizon builder onLedger.strategy h) k
       ).toReal := funext fun h => funext (realizes h)
   subst run
   constructor
@@ -139,8 +139,8 @@ theorem onePacketAssessmentFidelity_iff_atoms (wellFormed : setup.WellFormed)
       exact ⟨now, first, (map_eq_iff_fiberWeight ..).mpr law⟩
     · intro i source site turn first
       ext c
-      exact (ENNReal.toReal_eq_toReal_iff' ((native.strategy i site.1).apply_ne_top c)
-        ((honestChoice setup timeouts leaks bounds Initial horizon scheduler intended i site.1
+      exact (ENNReal.toReal_eq_toReal_iff' ((onLedger.strategy i site.1).apply_ne_top c)
+        ((honestChoice setup timeouts leaks bounds Initial horizon builder intended i site.1
           ).apply_ne_top c)).mp
         (policy source site turn first c)
     · intro r h anchor state reached point decoded valid

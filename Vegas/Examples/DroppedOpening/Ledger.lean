@@ -19,22 +19,22 @@ noncomputable section
 
 namespace Vegas.Examples.DroppedOpening
 
-open SourceProgram EventGraph EventGraphRuntime Interaction GameTheory GameTheory.Protocol
+open SourceProgram EventGraph Ledger Interaction GameTheory GameTheory.Protocol
   GameTheory.Protocol.ExecutionProtocol GameTheory.Protocol.InformationModel
-  GameTheory.Math.Probability LateOpeningRuntimeSource LateOpeningLedger
+  GameTheory.Math.Probability LateOpeningSource LateOpeningLedger
 
 variable {q : Chance} {h later : (ledger q).History} {x y : (setup.offeredProtocol true).History}
   {value : ℝ}
 
-local notation "D" => delivery leaving deadlines leaks bounds horizon (scheduler q)
+local notation "D" => delivery leaving deadlines leaks bounds horizon (builder q)
 
 theorem capacity : ∀ who, bindingEventCount setup.informationGraph who < bounds.candidateCount := by
   decide
 
 /-- The ledger delivers the program. -/
 theorem ledger_laws (q : Chance) :
-    (delivery leaving deadlines leaks bounds horizon (scheduler q)).Laws :=
-  delivery_laws bounds_cover capacity (opportunity q) (inclusion q) (completes q) service_timely
+    (delivery leaving deadlines leaks bounds horizon (builder q)).Laws :=
+  delivery_laws bounds_cover capacity (opportunity q) (inclusion q) (completes q) meets_deadlines
 
 /-- The payoffs of the ledger game. -/
 abbrev ledgerPays (q : Chance) (who : Player) (final : (ledger q).History) : ℝ :=
@@ -276,7 +276,7 @@ theorem SettledAt.paid (betting : Betting h) (settled : SettledAt value h)
             over member
           exact ⟨betting.next moved prior, settled.next betting over member⟩
   rw [(ledgerInformation q).runBehavioralTerminalFrom_eq_runBehavioralFrom_of_bounded ends
-    ((bounds.onePacketMenu deadlines leaks).bounded initial horizon (scheduler q))] at member
+    ((bounds.onePacketMenu deadlines leaks).bounded initial horizon (builder q))] at member
   rcases (runs _ member).2 with ⟨x, _, placed, _, settles⟩ | settles
   · rw [show ledgerPays q bob final = pays bob x from
       delivery_pays parameter utility exitPayoff (completes q) placed over]
@@ -301,7 +301,7 @@ theorem bet_turn {bit : Bool} {label : Fin 3} {published : Bool}
   have own : ((afterExpiry bit label 0 published).observe app
       bob).application.publicView.ownTurn? bob = some bobBindEvent := by
     change (afterExpiry bit label 0 published).application.publicView.ownTurn? bob = _
-    rw [expiry_physical]
+    rw [expiry_ledger]
     cases published <;> rfl
   have pending : pendingEvent setup deadlines leaks bob
       ((ledgerInformation q).infoOf bob h.trace) = some bobBindEvent := by
@@ -318,7 +318,7 @@ theorem bet_turn {bit : Bool} {label : Fin 3} {published : Bool}
       ((ledgerInformation q).infoOf bob h.trace) := ⟨_, _, _, info, pending, never⟩
   refine ⟨x, _, ⟨placed, turn.turn_eq⟩, ?_, ?_, first⟩
   · refine Option.eq_none_iff_forall_ne_some.mpr fun who late => ?_
-    obtain ⟨event, _, opened, acts, found, _⟩ := (ServiceRecord.late_eq_some_iff _).mp late
+    obtain ⟨event, _, opened, acts, found, _⟩ := (RunRecord.late_eq_some_iff _).mp late
     obtain rfl := PublicView.eventReady_unique opened (PublicView.ownTurn?_spec _ _ _ turn.own).1
     obtain rfl := Option.some.inj (acts.symm.trans turn.owned)
     have there := of_decide_eq_true (List.find?_some (p := fun turn : TurnRecord setup deadlines
@@ -328,7 +328,7 @@ theorem bet_turn {bit : Bool} {label : Fin 3} {published : Bool}
     exact (expiry_bob_log bit label 0 published) ▸ recorded
   · refine turn.state.trans (turn.decoded.symm.trans ?_)
     change decodedPoint setup (afterExpiry bit label 0 published).application.config = _
-    rw [expiry_physical]
+    rw [expiry_ledger]
     exact decoded_bet bit label published
 
 /-- **Once Bob has sent his bet, he ends with what it pays, or he fails.** -/

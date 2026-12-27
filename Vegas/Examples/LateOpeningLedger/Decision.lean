@@ -6,20 +6,20 @@ public import Vegas.Examples.LateOpeningLedger.Completion
 
 @[expose] public section
 
-/-! # The owner decision positions of the public two-late service
+/-! # The owner decision positions of the public two-late inclusion
 
 These facts classify every actual raw decision history. At Bob's extra
-callback the first binding has already completed, as checked by the public
-completion gate. Every protected response is followed by author-wide service.
+activation the first binding has already completed, as checked by the public
+completion gate. Every protected response is followed by author-wide ledger.
 -/
 
 noncomputable section
 
 namespace Vegas.Examples.LateOpeningLedger
 
-open SourceProgram EventGraph EventGraphRuntime Interaction
+open SourceProgram EventGraph Ledger Interaction
   GameTheory.Protocol GameTheory.Math.Probability
-open LateOpeningRuntimeSource
+open LateOpeningSource
 
 def DecisionSlot (who : Player) (execution : app.Execution) : Prop :=
   (who = alice ∧ execution.environmentRecall.length ∈ ({1, 4, 8} : Finset Nat)) ∨
@@ -78,7 +78,7 @@ private theorem activated_application (execution next : app.Execution) (who : Pl
 
 private theorem activation_slot (q : Chance)
     (execution next : app.Execution) (command : app.Command) (who : Player)
-    (selected : command ∈ (scheduler q execution.environmentRecall
+    (selected : command ∈ (builder q execution.environmentRecall
       (execution.observeEnvironment app)).support)
     (reached : next ∈ (execution.environmentStep app command).support)
     (active : command.actor? app = some who) : DecisionSlot who next := by
@@ -112,12 +112,12 @@ private def DecisionPhase : app.ProtocolState → Prop
   | some control => ∀ who, control.actor = some who → DecisionSlot who control.execution
 
 private theorem decision_phase_history (q : Chance) :
-    ∀ {state} (_trace : (app.protocol initial horizon (scheduler q)).Trace state),
+    ∀ {state} (_trace : (app.protocol initial horizon (builder q)).Trace state),
       DecisionPhase state
   | _, .start => trivial
   | _, @ExecutionProtocol.Trace.extend _ _ source target prior joint legal reached => by
       have valid := decision_phase_history q prior
-      change target ∈ (app.transition initial horizon (scheduler q)
+      change target ∈ (app.transition initial horizon (builder q)
         source joint).support at reached
       cases source with
       | none =>
@@ -143,20 +143,20 @@ private theorem decision_phase_history (q : Chance) :
                     selected supported active
 
 /-- Every legal raw owner decision lies at one of the advertised public
-callback positions, including the binding-completion gate of the extra turn. -/
+activation positions, including the binding-completion gate of the extra turn. -/
 theorem active_cursor (q : Chance) (control : app.Control)
-    (trace : (app.protocol initial horizon (scheduler q)).Trace (some control))
+    (trace : (app.protocol initial horizon (builder q)).Trace (some control))
     (who : Player) (active : control.actor = some who) : DecisionSlot who control.execution :=
   decision_phase_history q trace who active
 
 /-- Bob's responses and Alice's clock-zero response receive immediate
-author-wide service, independently of the raw submission they choose. -/
-theorem protected_response_scheduler (q : Chance)
+author-wide ledger, independently of the raw submission they choose. -/
+theorem protected_response_builder (q : Chance)
     (control : app.Control)
-    (trace : (app.protocol initial horizon (scheduler q)).Trace (some control))
+    (trace : (app.protocol initial horizon (builder q)).Trace (some control))
     (who : Player) (active : control.actor = some who) (action : app.Action)
     (tracked : who = bob ∨ control.execution.application.clock = 0) :
-    scheduler q (control.execution.respond app who action).environmentRecall
+    builder q (control.execution.respond app who action).environmentRecall
       ((control.execution.respond app who action).observeEnvironment app) =
         PMF.pure (app.includeLatest who
           ((control.execution.respond app who action).observeEnvironment app)) := by

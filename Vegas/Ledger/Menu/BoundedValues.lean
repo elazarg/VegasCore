@@ -17,7 +17,7 @@ even after arbitrary raw deviations. Publication types need not be finite.
 
 noncomputable section
 
-namespace Vegas.EventGraphRuntime.MessageBounds
+namespace Vegas.Ledger.MessageBounds
 
 open Interaction EventGraph GameTheory.Math.Probability
 
@@ -75,7 +75,7 @@ theorem candidateValues_submit (state : State graph) (who : Player)
   | opening | malformed =>
       exact registered candidate raw (by simpa only [submitStep, packet] using opened)
 
-/-- Native packet handling cannot introduce a new candidate value. -/
+/-- Ledger packet handling cannot introduce a new candidate value. -/
 theorem candidateValues_handle (timeouts : EventTimeouts graph)
     (state next : State graph) (message : Message Player (Payload graph))
     (valid : bounds.CandidateValues state)
@@ -107,8 +107,8 @@ theorem candidateValues_respond (timeouts : EventTimeouts graph)
       exact bounds.candidateValues_submit execution.application who
         material.call valid (allowed material rfl)
 
-/-- Inclusion and environment service retain candidate-value coverage through
-the native automatic drain. -/
+/-- Inclusions and commands of the builder retain candidate-value coverage through
+the ledger automatic drain. -/
 theorem candidateValues_environment (timeouts : EventTimeouts graph)
     (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
     (execution next : (reactiveApplication timeouts leaks).Execution)
@@ -139,10 +139,11 @@ theorem candidateValues_environment (timeouts : EventTimeouts graph)
               message with
           | none => exact valid
           | some state =>
-              obtain ⟨native, handled, rfl⟩ := reactiveHandle_call accepted
-              have covered := bounds.candidateValues_handle timeouts execution.application native
+              obtain ⟨onLedger, handled, rfl⟩ := reactiveHandle_call accepted
+              have covered := bounds.candidateValues_handle timeouts execution.application onLedger
                 ⟨message.id, message.payload.call⟩ valid handled
-              simpa only [Option.getD_some, CandidateValues, native.drain_tables.2.1] using covered
+              simpa only [Option.getD_some, CandidateValues, onLedger.drain_tables.2.1]
+                using covered
   | application command =>
       obtain ⟨updated, supported, rfl⟩ := PMF.support_map .. ▸ reached
       obtain ⟨state, changed, rfl⟩ := PMF.support_map .. ▸ supported
@@ -155,13 +156,13 @@ variable [Fintype Player]
 theorem candidateValues_raw_history (timeouts : EventTimeouts graph)
     (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
     (initial : PMF (State graph)) (horizon : Nat)
-    (scheduler : (reactiveApplication timeouts leaks).Scheduler)
+    (builder : (reactiveApplication timeouts leaks).Builder)
     (covered : ∀ state ∈ initial.support, bounds.CandidateValues state) :
     ∀ {state} (_trace : ((bounds.rawMenu timeouts leaks).protocol initial
-      horizon scheduler).Trace state),
-      ReactiveApplication.serviceInvariant
+      horizon builder).Trace state),
+      ReactiveApplication.runInvariant
         (fun execution => bounds.CandidateValues execution.application) state := by
-  have invariant : (bounds.rawMenu timeouts leaks).ServiceInvariant scheduler
+  have invariant : (bounds.rawMenu timeouts leaks).RunInvariant builder
       (fun execution => bounds.CandidateValues execution.application) := {
     respond := fun execution who response valid legal =>
       bounds.candidateValues_respond timeouts leaks execution who response valid (by
@@ -174,4 +175,4 @@ theorem candidateValues_raw_history (timeouts : EventTimeouts graph)
   intro state trace
   exact invariant.history initial horizon covered trace
 
-end Vegas.EventGraphRuntime.MessageBounds
+end Vegas.Ledger.MessageBounds

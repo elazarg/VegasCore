@@ -12,10 +12,10 @@ public import Interaction.ReactiveRoundCongruence
 
 noncomputable section
 namespace Vegas.Examples.LateOpeningLedger
-open SourceProgram EventGraph EventGraphRuntime Interaction
-open GameTheory.Math.Probability GameTheory.Protocol LateOpeningRuntimeSource
+open SourceProgram EventGraph Ledger Interaction
+open GameTheory.Math.Probability GameTheory.Protocol LateOpeningSource
 
-/-- The receiver binds after expiry, opens at the next callback, then stays silent. -/
+/-- The receiver binds after expiry, opens at the next activation, then stays silent. -/
 def replyPlayers (answer : Answer) (who : Player) : app.Policy := fun past _ => PMF.pure
   ⟨if who = bob then match past.length with
       | 1 => some (bindAnswer answer)
@@ -70,7 +70,7 @@ theorem sentBinding_pending (bit : Bool) (label : Fin 3) (slot : Fin 2) (answer 
   rw [beforeLottery_pending, answer_binding_packet]
   fin_cases slot <;> rfl
 
-theorem boundExecution_physical (bit : Bool) (label : Fin 3) (slot : Fin 2) (answer : Answer) :
+theorem boundExecution_ledger (bit : Bool) (label : Fin 3) (slot : Fin 2) (answer : Answer) :
     (boundExecution bit label slot answer).application = boundAnswer bit label false answer := by
   let sent := sentBinding bit label slot answer
   have found : sent.network.lookup (bob, 0) = some bindingMessage := by
@@ -108,11 +108,11 @@ theorem sentOpening_pending (bit : Bool) (label : Fin 3) (slot : Fin 2) (answer 
   obtain ⟨pending, serial⟩ := boundExecution_network bit label slot answer
   change bound.network.pending = _ at pending
   change bound.network.nextSerial bob = _ at serial
-  rw [pending, serial, show bound.application = _ from boundExecution_physical ..,
+  rw [pending, serial, show bound.application = _ from boundExecution_ledger ..,
     answer_opening_packet]
   rfl
 
-theorem settledExecution_physical (bit : Bool) (label : Fin 3) (slot : Fin 2) (answer : Answer) :
+theorem settledExecution_ledger (bit : Bool) (label : Fin 3) (slot : Fin 2) (answer : Answer) :
     (settledExecution bit label slot answer).application =
       settledAnswer bit label false answer := by
   let sent := sentOpening bit label slot answer
@@ -124,11 +124,11 @@ theorem settledExecution_physical (bit : Bool) (label : Fin 3) (slot : Fin 2) (a
   rw [MessageNetwork.includePending, found]
   change (app.handle (boundExecution bit label slot answer).application (answerMessage answer)).getD
     _ = _
-  rw [boundExecution_physical, answerMessage, answer_opening_accepts]
+  rw [boundExecution_ledger, answerMessage, answer_opening_accepts]
   rfl
 
 theorem replyPlayers_admissible (q : Chance) (index : Fin 6) (who : Player) :
-    menu.Admissible initial horizon (scheduler q) who (replyPlayers (answerValue index) who) := by
+    menu.Admissible initial horizon (builder q) who (replyPlayers (answerValue index) who) := by
   intro control _ _ action supported
   obtain rfl := (PMF.mem_support_pure_iff _ _).mp supported
   have covered : (⟨.range 0 5, answerValue index⟩ : Raw simpleExpr) ∈ bounds.values :=
@@ -167,7 +167,7 @@ local notation "sent" => sentOpening bit label slot answer
 local notation "endState" => settledExecution bit label slot answer
 
 private theorem binding_activation :
-    app.round (scheduler q) (replyPlayers answer) start = PMF.pure bindingSent := by
+    app.round (builder q) (replyPlayers answer) start = PMF.pure bindingSent := by
   rw [fixed_round q _ start (recorded start (.activate bob) (start).application) 11 (.activate bob)
     rfl rfl (bob_activation_no_sample start (by change 3 ≠ 1; decide))]
   change (PMF.pure _).map _ = _
@@ -175,7 +175,7 @@ private theorem binding_activation :
   rfl
 
 private theorem binding_receipt :
-    app.round (scheduler q) (replyPlayers answer) bindingSent = PMF.pure bound := by
+    app.round (builder q) (replyPlayers answer) bindingSent = PMF.pure bound := by
   have pick : app.includeLatest bob ((bindingSent).observeEnvironment app) = .include (bob, 0) :=
     app.includeLatest_of_last [openingMessage bit] (sentBinding_pending bit label slot answer) rfl
   rw [fixed_round q _ bindingSent bound 12 (.include (bob, 0)) rfl
@@ -184,16 +184,16 @@ private theorem binding_receipt :
 
 private theorem stored :
     bobBindEvent ∈ (bound).application.publicView.observation.completionOrder := by
-  rw [show (bound).application = _ from boundExecution_physical ..]
+  rw [show (bound).application = _ from boundExecution_ledger ..]
   change bobBindEvent ∈ [aliceEvent, bobBindEvent]
   simp
 
 private theorem clock_bound : (bound).application.clock = 3 := by
-  rw [show (bound).application = _ from boundExecution_physical ..]
+  rw [show (bound).application = _ from boundExecution_ledger ..]
   rfl
 
 private theorem opening_activation :
-    app.round (scheduler q) (replyPlayers answer) bound = PMF.pure sent := by
+    app.round (builder q) (replyPlayers answer) bound = PMF.pure sent := by
   rw [fixed_round q _ bound (recorded bound (.activate bob) (bound).application) 13 (.activate bob)
     rfl (congrArg PMF.pure (ite_eq_left (stored bit label slot answer)))
     (bob_activation_no_sample bound (by rw [clock_bound bit label slot answer]; decide))]
@@ -208,7 +208,7 @@ private theorem opening_activation :
   rfl
 
 private theorem opening_receipt :
-    app.round (scheduler q) (replyPlayers answer) sent = PMF.pure endState := by
+    app.round (builder q) (replyPlayers answer) sent = PMF.pure endState := by
   have pick : app.includeLatest bob ((sent).observeEnvironment app) = .include (bob, 1) :=
     app.includeLatest_of_last [openingMessage bit] (sentOpening_pending bit label slot answer) rfl
   have seen : bobBindEvent ∈
@@ -223,7 +223,7 @@ private theorem opening_receipt :
 end
 
 theorem reply_rounds (q : Chance) (bit : Bool) (label : Fin 3) (slot : Fin 2) (answer : Answer) :
-    app.runRounds (scheduler q) (replyPlayers answer) 4 (afterExpiry bit label slot false) =
+    app.runRounds (builder q) (replyPlayers answer) 4 (afterExpiry bit label slot false) =
       PMF.pure (settledExecution bit label slot answer) := by
   rw [ReactiveApplication.runRounds, binding_activation q bit label slot answer, PMF.pure_bind,
     ReactiveApplication.runRounds, binding_receipt q bit label slot answer, PMF.pure_bind,
@@ -233,12 +233,12 @@ theorem reply_rounds (q : Chance) (bit : Bool) (label : Fin 3) (slot : Fin 2) (a
 
 private theorem terminal_tail (q : Chance) (players : Player → app.Policy) (first rest : Nat)
     (start middle final : app.Execution)
-    (prefixLaw : app.runRounds (scheduler q) players first start = PMF.pure middle)
+    (prefixLaw : app.runRounds (builder q) players first start = PMF.pure middle)
     (complete : middle.application.config.cut.Terminal)
-    (supported : final ∈ (app.runRounds (scheduler q) players (first + rest) start).support) :
+    (supported : final ∈ (app.runRounds (builder q) players (first + rest) start).support) :
     final.application.config = middle.application.config := by
   rw [ReactiveApplication.runRounds_add, prefixLaw, PMF.pure_bind] at supported
-  exact runRounds_config_eq_of_terminal (leaks := leaks) (scheduler q) players rest middle final
+  exact runRounds_config_eq_of_terminal (leaks := leaks) (builder q) players rest middle final
     complete supported
 
 private theorem settled_complete (bit : Bool) (label : Fin 3) (answer : Answer) :
@@ -248,10 +248,10 @@ private theorem settled_complete (bit : Bool) (label : Fin 3) (answer : Answer) 
 
 theorem realized_reply_config (q : Chance) (bit : Bool) (label : Fin 3)
     (slot : Fin 2) (answer : Answer) (final : app.Execution)
-    (supported : final ∈ (app.runRounds (scheduler q) (replyPlayers answer) 15
+    (supported : final ∈ (app.runRounds (builder q) (replyPlayers answer) 15
       (afterExpiry bit label slot false)).support) :
     final.application.config = (settledAnswer bit label false answer).config := by
-  have config := congrArg State.config (settledExecution_physical bit label slot answer)
+  have config := congrArg State.config (settledExecution_ledger bit label slot answer)
   have complete : (settledExecution bit label slot answer).application.config.cut.Terminal :=
     config.symm ▸ settled_complete bit label answer
   exact (terminal_tail q (replyPlayers answer) 4 11 (afterExpiry bit label slot false)

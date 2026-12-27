@@ -14,13 +14,13 @@ public import GameTheory.Math.Probability.ConditionalObservation
 
 @[expose] public section
 
-/-! # Evidence and beliefs for the physical Odds–Evens client -/
+/-! # Evidence and beliefs for the ledger Odds–Evens client -/
 
 noncomputable section
 
 namespace Vegas.Examples.OddsEvensLedgerClient
 
-open OddsEvens EventGraphRuntime Interaction GameTheory.Math.Probability
+open OddsEvens Ledger Interaction GameTheory.Math.Probability
 
 /-- The graph field containing the first player's Boolean commitment. -/
 def evenBinding : EventGraph.FieldRef compiled.layout (.binding even .bool) :=
@@ -63,8 +63,8 @@ private theorem acceptedBit_readout (execution : app.Execution) (who : Player) (
             · contradiction
 
 theorem stored_of_ledger_certificate (control : app.Control)
-    (trace : (app.protocol OddsEvensService.initial OddsEvensService.horizon
-      OddsEvensService.scheduler).Trace (some control))
+    (trace : (app.protocol OddsEvensLedger.initial OddsEvensLedger.horizon
+      OddsEvensLedger.builder).Trace (some control))
     (handle : Handle compiled) (bit : Bool)
     (associated : control.execution.application.accepted evenBinding.field = some handle)
     (message : Message Player (WitnessedPacket compiled))
@@ -72,16 +72,16 @@ theorem stored_of_ledger_certificate (control : app.Control)
     (certified :
       message.payload.evidence = some (⟨handle, ⟨.bool, bit⟩⟩ : OpeningFact compiled)) :
     evenBinding.get? control.execution.application.config.store = some (.success bit) := by
-  have facts := legalFacts _ OddsEvensService.leaks _ OddsEvensService.horizon
-    OddsEvensService.scheduler control trace
+  have facts := legalFacts _ OddsEvensLedger.leaks _ OddsEvensLedger.horizon
+    OddsEvensLedger.builder control trace
   exact facts.stored_of_ledger_certificate evenBinding handle bit associated message published
     certified
 
 /-- A bit returned by the ledger reader is the actual successful commitment
-in every initialized service history, including rejected packets. -/
+in every initialized ledger history, including rejected packets. -/
 theorem acceptedBit_stored (control : app.Control)
-    (trace : (app.protocol OddsEvensService.initial OddsEvensService.horizon
-      OddsEvensService.scheduler).Trace (some control))
+    (trace : (app.protocol OddsEvensLedger.initial OddsEvensLedger.horizon
+      OddsEvensLedger.builder).Trace (some control))
     (who : Player) (bit : Bool)
     (read : acceptedBit? (control.execution.observe app who) = some bit) :
     evenBinding.get? control.execution.application.config.store = some (.success bit) := by
@@ -92,8 +92,8 @@ theorem acceptedBit_stored (control : app.Control)
 /-- The ledger reader recognizes every authentic Boolean certificate for the
 accepted handle, even when earlier packets carry unrelated certificates. -/
 theorem acceptedBit_eq_some_iff (control : app.Control)
-    (trace : (app.protocol OddsEvensService.initial OddsEvensService.horizon
-      OddsEvensService.scheduler).Trace (some control))
+    (trace : (app.protocol OddsEvensLedger.initial OddsEvensLedger.horizon
+      OddsEvensLedger.builder).Trace (some control))
     (who : Player) (bit : Bool) :
     acceptedBit? (control.execution.observe app who) = some bit ↔
       ∃ handle, control.execution.application.accepted evenBinding.field = some handle ∧
@@ -121,8 +121,8 @@ theorem acceptedBit_eq_some_iff (control : app.Control)
           stored)))
 
 private theorem stored_of_observation {state : app.ProtocolState}
-    (trace : (app.protocol OddsEvensService.initial OddsEvensService.horizon
-      OddsEvensService.scheduler).Trace state)
+    (trace : (app.protocol OddsEvensLedger.initial OddsEvensLedger.horizon
+      OddsEvensLedger.builder).Trace state)
     {past : List app.PlayerEntry} {view : app.PlayerView}
     (observed : app.observe odd state = some (past, view))
     {bit : Bool} (read : acceptedBit? view = some bit) :
@@ -138,8 +138,8 @@ private theorem stored_of_observation {state : app.ProtocolState}
         exact acceptedBit_stored control trace odd bit (by rw [actualView]; exact read)
       · cases observed
 
-abbrev information := app.information OddsEvensService.initial OddsEvensService.horizon
-  OddsEvensService.scheduler
+abbrev information := app.information OddsEvensLedger.initial OddsEvensLedger.horizon
+  OddsEvensLedger.builder
 
 /-- A decision site's observed certificate determines the committed value in
 every hidden history in the site. Every belief at that site therefore gives
@@ -157,8 +157,8 @@ theorem belief_map_evenBinding_of_read (assessment : information.BehavioralAsses
         evenBinding.get? control.execution.application.config.store) =
         some (.success bit) := by
     have localView : app.observe odd history.1.state = some (past, view) :=
-      (app.info OddsEvensService.initial OddsEvensService.horizon
-        OddsEvensService.scheduler odd history.1.trace).symm.trans (history.2.trans observed)
+      (app.info OddsEvensLedger.initial OddsEvensLedger.horizon
+        OddsEvensLedger.builder odd history.1.trace).symm.trans (history.2.trans observed)
     exact stored_of_observation history.1.trace localView read
   rw [show (fun history : information.InformationHistory odd site.1 =>
     history.1.state.bind fun control =>
@@ -166,7 +166,7 @@ theorem belief_map_evenBinding_of_read (assessment : information.BehavioralAsses
       Function.const _ (some (.success bit)) from funext determined, PMF.map_const]
 
 abbrev menuInformation (menu : app.ResponseMenu) :=
-  menu.information OddsEvensService.initial OddsEvensService.horizon OddsEvensService.scheduler
+  menu.information OddsEvensLedger.initial OddsEvensLedger.horizon OddsEvensLedger.builder
 
 /-- A decision site's observed certificate determines the committed value in
 every hidden history in the site. Every belief at that site therefore gives
@@ -185,20 +185,20 @@ theorem menu_belief_map_evenBinding_of_read (menu : app.ResponseMenu)
         evenBinding.get? control.execution.application.config.store) =
         some (.success bit) := by
     have localView : app.observe odd history.1.state = some (past, view) :=
-      (menu.info OddsEvensService.initial OddsEvensService.horizon
-        OddsEvensService.scheduler odd history.1.trace).symm.trans (history.2.trans observed)
-    exact stored_of_observation (menu.toRawTrace OddsEvensService.initial
-      OddsEvensService.horizon OddsEvensService.scheduler history.1.trace) localView read
+      (menu.info OddsEvensLedger.initial OddsEvensLedger.horizon
+        OddsEvensLedger.builder odd history.1.trace).symm.trans (history.2.trans observed)
+    exact stored_of_observation (menu.toRawTrace OddsEvensLedger.initial
+      OddsEvensLedger.horizon OddsEvensLedger.builder history.1.trace) localView read
   rw [show (fun history : (menuInformation menu).InformationHistory odd site.1 =>
     history.1.state.bind fun control =>
       evenBinding.get? control.execution.application.config.store) =
       Function.const _ (some (.success bit)) from funext determined, PMF.map_const]
 
-/-- Odd's own recall and current physical view at an activation. -/
+/-- Odd's own recall and current ledger view at an activation. -/
 def oddObservation (execution : app.Execution) : List app.PlayerEntry × app.PlayerView :=
   (execution.logs odd, execution.observe app odd)
 
-/-- For equally weighted physical branches committing the two bits, identical
+/-- For equally weighted ledger branches committing the two bits, identical
 Odd observation laws suffice for a fair posterior at every observed state of
 positive mass. The premises concern the branch laws up to the decision. -/
 theorem fiberPosterior_evenBinding_of_equal_readouts
@@ -242,7 +242,7 @@ theorem fiberPosterior_evenBinding_of_equal_readouts
   rw [PMF.map_comp, factor, fiberPosterior_snd_bindPairLaw_const] at projected
   exact projected
 
-/-- In particular, full physical Odd observations retain the fair posterior
+/-- In particular, full ledger Odd observations retain the fair posterior
 when the observation laws of the two ordinary bit branches agree. -/
 theorem fiberPosterior_evenBinding_of_equal_observations
     (run : Bool → PMF app.Execution)
@@ -260,7 +260,7 @@ def initialInputs : compiled.Inputs :=
   setup.eventInputs (Env.empty (CellVal simpleExpr))
 
 def initialExecution : app.Execution :=
-  ReactiveApplication.Execution.initial app (EventGraphRuntime.State.initial initialInputs)
+  ReactiveApplication.Execution.initial app (Ledger.State.initial initialInputs)
 
 /-- A profile in which both players omit every commitment and every opening. -/
 def initialReference : compiled.BehavioralProfile := by
@@ -272,37 +272,37 @@ def initialReference : compiled.BehavioralProfile := by
 
 /-- The client of Even that commits to `bit`. Odd stays silent. -/
 def fixedPlayers (bit : Bool) : Player → app.Policy :=
-  Function.update (turnPolicy timeouts OddsEvensService.leaks (fun _ => 2) 1 firstTurnTiming
+  Function.update (turnPolicy timeouts OddsEvensLedger.leaks (fun _ => 2) 1 firstTurnTiming
     (EventGraph.fixAction initialReference (eventId 0) (some (.success bit)))) odd
       app.silentPolicy
 
-/-- Run the periodic service until Even's commitment, choosing its bit in
+/-- Run the periodic ledger until Even's commitment, choosing its bit in
 advance. Until that stop Odd has no game action and responds silently. -/
 def fixedFirstCommitmentRun (bit : Bool) : PMF app.Execution :=
-  app.runUntilHorizon OddsEvensService.scheduler (fixedPlayers bit)
+  app.runUntilHorizon OddsEvensLedger.builder (fixedPlayers bit)
     (fun execution => eventId 0 ∈ execution.application.config.cut.completed)
-    OddsEvensService.horizon initialExecution
+    OddsEvensLedger.horizon initialExecution
 
 /-- Both ordinary successful commitments induce the same Odd traffic
-law at the first commitment's physical stop in the periodic service. -/
+law at the first commitment's ledger stop in the periodic ledger. -/
 theorem fixedFirstCommitmentRun_traffic :
-    (fixedFirstCommitmentRun false).map (bindingTraffic timeouts OddsEvensService.leaks odd) =
-      (fixedFirstCommitmentRun true).map (bindingTraffic timeouts OddsEvensService.leaks odd) := by
+    (fixedFirstCommitmentRun false).map (bindingTraffic timeouts OddsEvensLedger.leaks odd) =
+      (fixedFirstCommitmentRun true).map (bindingTraffic timeouts OddsEvensLedger.leaks odd) := by
   let inputLaw := PMF.pure initialInputs
   have solitary (event : compiled.EventId) : compiled.Solitary event :=
     setup.dataflowGraph.sequentialize_solitary event
   have serial : compiled.ActorSerial := fun event => (solitary event).ownerSolitary
   have boundary (players : Player → app.Policy) :
-      PrefixBoundary (inputLaw.map EventGraphRuntime.State.initial)
-        OddsEvensService.scheduler players 0 initialExecution :=
+      PrefixBoundary (inputLaw.map Ledger.State.initial)
+        OddsEvensLedger.builder players 0 initialExecution :=
     PrefixBoundary.initial _ _ _ _ (by simp [inputLaw]) (EventOrder.Cut.empty_isPrefix _)
-  have history : HonestHistory (timeouts := timeouts) (leaks := OddsEvensService.leaks) inputLaw
-      OddsEvensService.horizon OddsEvensService.scheduler odd initialExecution :=
+  have history : HonestHistory (timeouts := timeouts) (leaks := OddsEvensLedger.leaks) inputLaw
+      OddsEvensLedger.horizon OddsEvensLedger.builder odd initialExecution :=
     .of_roundsFrom (bound := fun _ => 2) (turns := 1) (reference := initialReference) serial
-      (players := Function.update (turnPolicy timeouts OddsEvensService.leaks (fun _ => 2) 1
+      (players := Function.update (turnPolicy timeouts OddsEvensLedger.leaks (fun _ => 2) 1
         firstTurnTiming initialReference) odd app.silentPolicy)
       (fun _ other => Function.update_of_ne other _ _) (boundary _).supported (by decide)
-  refine event_traffic_congr (inputs := inputLaw) serial OddsEvensService.scheduler (fun _ => 2) 1
+  refine event_traffic_congr (inputs := inputLaw) serial OddsEvensLedger.builder (fun _ => 2) 1
     _ _ odd app.silentPolicy (eventId 0) (solitary _) history history
     (fun _ => (boundary fun _ => app.silentPolicy).ordered.ready (by decide)) ?_ rfl
   intro owner owned _
@@ -312,7 +312,7 @@ theorem fixedFirstCommitmentRun_traffic :
     EventGraph.actionDistribution_fixAction _ _ _ owned (by decide), rfl⟩
 
 /-- Both ordinary successful commitments induce the same Odd observation
-law at the first commitment's physical stop in the periodic service. -/
+law at the first commitment's ledger stop in the periodic ledger. -/
 theorem fixedFirstCommitmentRun_oddObservation :
     (fixedFirstCommitmentRun false).map oddObservation =
       (fixedFirstCommitmentRun true).map oddObservation := by
@@ -333,34 +333,34 @@ theorem fixedFirstCommitmentRun_config (bit : Bool) (execution : app.Execution)
   let start := initialExecution
   let action : compiled.Action event := some (.success bit)
   let background := Function.update
-    (turnPolicy timeouts OddsEvensService.leaks (fun _ => 2) 1
+    (turnPolicy timeouts OddsEvensLedger.leaks (fun _ => 2) 1
       firstTurnTiming initialReference) odd app.silentPolicy
-  have prior : inputLaw.map EventGraphRuntime.State.initial = OddsEvensService.initial := by
-    rw [OddsEvensService.initial, Vegas.initialDistribution, serviceInitialDistribution]
+  have prior : inputLaw.map Ledger.State.initial = OddsEvensLedger.initial := by
+    rw [OddsEvensLedger.initial, Vegas.initialDistribution, ledgerInitialDistribution]
     simp only [inputLaw, initialInputs, setup, PMF.pure_map]
-  have contract : AsyncContract timeouts OddsEvensService.leaks
-      (inputLaw.map EventGraphRuntime.State.initial) OddsEvensService.horizon
-      OddsEvensService.scheduler (fun _ => 3) (fun _ => 2) :=
-    prior.symm ▸ OddsEvensService.contract
+  have timely : TimelyBuilder timeouts OddsEvensLedger.leaks
+      (inputLaw.map Ledger.State.initial) OddsEvensLedger.horizon
+      OddsEvensLedger.builder (fun _ => 3) (fun _ => 2) :=
+    prior.symm ▸ OddsEvensLedger.timely
   have boundary (players : Player → app.Policy) :
-      PrefixBoundary (inputLaw.map EventGraphRuntime.State.initial)
-        OddsEvensService.scheduler players 0 start :=
+      PrefixBoundary (inputLaw.map Ledger.State.initial)
+        OddsEvensLedger.builder players 0 start :=
     PrefixBoundary.initial _ _ _ _ (by simp [inputLaw]) (EventOrder.Cut.empty_isPrefix _)
   have ready : start.application.config.cut.Ready event :=
     (boundary background).ordered.ready (by decide)
   have solitary : compiled.Solitary event := setup.dataflowGraph.sequentialize_solitary _
-  let read := EventGraphRuntime.State.drainConfig (graph := compiled)
+  let read := Ledger.State.drainConfig (graph := compiled)
   have fixed := firstTurn_fixedAction_continuation (timeouts := timeouts)
-    (leaks := OddsEvensService.leaks) (turns := 1) OddsEvensService.scheduler (fun _ => 3)
+    (leaks := OddsEvensLedger.leaks) (turns := 1) OddsEvensLedger.builder (fun _ => 3)
     (fun _ => 2) initialReference
     (fun config => PMF.pure (read config))
-    (fun state => congrArg PMF.pure (EventGraphRuntime.State.drainConfig_drain_eq state))
-    contract (PeriodicService.timely (graph := compiled)) even event rfl solitary
+    (fun state => congrArg PMF.pure (Ledger.State.drainConfig_drain_eq state))
+    timely (Periodic.meets (graph := compiled)) even event rfl solitary
     background (Function.update_of_ne (by decide : even ≠ odd) _ _) action start ready
     (boundary background).supported ((boundary background).untouched _ le_rfl)
     (by decide) (by change True; trivial)
   dsimp only [background] at fixed
-  rw [update_turnPolicy_fixAction (timeouts := timeouts) (leaks := OddsEvensService.leaks)
+  rw [update_turnPolicy_fixAction (timeouts := timeouts) (leaks := OddsEvensLedger.leaks)
     (fun _ => 2) 1 initialReference action (rfl : compiled.actor? event = some even)
     (by decide : even ≠ odd) app.silentPolicy] at fixed
   change (fixedFirstCommitmentRun bit).bind
@@ -386,21 +386,21 @@ theorem fixedFirstCommitmentRun_config (bit : Bool) (execution : app.Execution)
   rw [step, PMF.mem_support_pure_iff] at member
   subst primary
   have saved : read (afterFirstCommitment bit) = afterFirstCommitment bit := by
-    apply EventGraphRuntime.State.drainConfig_of_quiescent
-      (EventGraphRuntime.State.ofConfig (afterFirstCommitment bit))
+    apply Ledger.State.drainConfig_of_quiescent
+      (Ledger.State.ofConfig (afterFirstCommitment bit))
     intro next eligible
     obtain ⟨owner, _, inactive⟩ := eligible.owned
     have clear : (afterFirstCommitment bit).disqualified = ∅ := by cases bit <;> decide
     change owner ∈ (afterFirstCommitment bit).disqualified at inactive
     rw [clear] at inactive
     exact Finset.notMem_empty owner inactive
-  have progress := runUntilHorizon_event_progress contract.completes event start execution
+  have progress := runUntilHorizon_event_progress timely.completes event start execution
     (boundary _).supported (by decide) ready.1 reached
-  obtain ⟨trace⟩ := app.raw_trace_roundsFrom _ _ OddsEvensService.scheduler _
+  obtain ⟨trace⟩ := app.raw_trace_roundsFrom _ _ OddsEvensLedger.builder _
     execution.environmentRecall.length progress.2.1 execution progress.1
-  have quiet := (legalFacts _ OddsEvensService.leaks inputLaw _ _ _ trace).quiescent
+  have quiet := (legalFacts _ OddsEvensLedger.leaks inputLaw _ _ _ trace).quiescent
   rw [saved] at equal
-  simpa only [read, EventGraphRuntime.State.drainConfig_of_quiescent execution.application quiet]
+  simpa only [read, Ledger.State.drainConfig_of_quiescent execution.application quiet]
     using equal.symm
 
 /-- The stopped fixed-commitment run stores exactly the selected bit. -/
@@ -412,7 +412,7 @@ theorem fixedFirstCommitmentRun_stored (bit : Bool) (execution : app.Execution)
   exact EventGraph.Config.complete_output_same _ _ _ _ _
 
 /-- With ordinary fair first-commitment traffic, conditioning on any supported
-Odd observation at that physical stop leaves Even's commitment fair. -/
+Odd observation at that ledger stop leaves Even's commitment fair. -/
 theorem fixedFirstCommitment_posterior
     (observed : List app.PlayerEntry × app.PlayerView)
     (present :

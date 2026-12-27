@@ -17,7 +17,7 @@ reference encodable handles, including after arbitrary earlier deviations.
 
 noncomputable section
 
-namespace Vegas.EventGraphRuntime.MessageBounds
+namespace Vegas.Ledger.MessageBounds
 
 open Interaction GameTheory.Math.Probability
 
@@ -119,11 +119,11 @@ theorem executionHandles_environment (timeouts : EventTimeouts graph)
             | none => exact valid.1
             | some state =>
                 change bounds.AcceptedHandles state
-                obtain ⟨native, handled, drained⟩ := reactiveHandle_call accepted
+                obtain ⟨onLedger, handled, drained⟩ := reactiveHandle_call accepted
                 rw [← drained]
-                simpa only [AcceptedHandles, native.drain_tables.1] using
+                simpa only [AcceptedHandles, onLedger.drain_tables.1] using
                   bounds.acceptedHandles_handle timeouts execution.application
-                    native ⟨message.id, message.payload.call⟩ valid.1
+                    onLedger ⟨message.id, message.payload.call⟩ valid.1
                     (valid.2.lookup id message found) handled
       · change (execution.includePending (reactiveApplication timeouts leaks)
         id).network.Satisfies _
@@ -143,12 +143,12 @@ by the complete finite menu. -/
 theorem executionHandles_raw_history [Fintype Player] (timeouts : EventTimeouts graph)
     (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
     (inputs : PMF graph.Inputs) (horizon : Nat)
-    (scheduler : (reactiveApplication timeouts leaks).Scheduler) :
+    (builder : (reactiveApplication timeouts leaks).Builder) :
     ∀ {state} (_trace : ((bounds.rawMenu timeouts leaks).protocol (inputs.map State.initial)
-      horizon scheduler).Trace state),
-      ReactiveApplication.serviceInvariant
+      horizon builder).Trace state),
+      ReactiveApplication.runInvariant
         (bounds.ExecutionHandles timeouts leaks) state := by
-  have invariant : (bounds.rawMenu timeouts leaks).ServiceInvariant scheduler
+  have invariant : (bounds.rawMenu timeouts leaks).RunInvariant builder
       (bounds.ExecutionHandles timeouts leaks) := {
     respond := fun execution who response valid legal =>
       bounds.executionHandles_respond timeouts leaks execution who response valid (by
@@ -164,4 +164,4 @@ theorem executionHandles_raw_history [Fintype Player] (timeouts : EventTimeouts 
     obtain ⟨input, _, rfl⟩ := PMF.support_map .. ▸ supported
     exact ⟨bounds.acceptedHandles_initial input, MessageNetwork.Satisfies.empty⟩) trace
 
-end Vegas.EventGraphRuntime.MessageBounds
+end Vegas.Ledger.MessageBounds

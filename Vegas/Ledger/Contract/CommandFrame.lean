@@ -10,7 +10,7 @@ public import Vegas.Ledger.Contract.Invariant
 
 noncomputable section
 
-namespace Vegas.EventGraphRuntime
+namespace Vegas.Ledger
 
 open Interaction Vegas.EventGraph
 
@@ -67,10 +67,10 @@ theorem environmentStep_owned_completed_iff (timeouts : EventTimeouts graph)
           PMF.mem_support_pure_iff _ _] at reached
         cases reached
         exact Iff.rfl
-      · obtain ⟨_, effect⟩ := environmentStep_executeSample_config_activated timeouts state next
+      · obtain ⟨_, effect⟩ := environmentStep_executeSample_config_readySince timeouts state next
           address reached
         rcases effect with ⟨config, _⟩ | ⟨ready, action, member, _⟩
         · rw [config]
         · exact stepOther address same ready action member
 
-end Vegas.EventGraphRuntime
+end Vegas.Ledger

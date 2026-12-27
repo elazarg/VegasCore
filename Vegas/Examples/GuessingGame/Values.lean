@@ -17,7 +17,7 @@ noncomputable section
 
 namespace Vegas.Examples.GuessingGame
 
-open SourceProgram EventGraph EventGraphRuntime Interaction GameTheory GameTheory.Protocol
+open SourceProgram EventGraph Ledger Interaction GameTheory GameTheory.Protocol
   GameTheory.Math.Probability
 
 variable {risk : Set.Icc (0 : ℝ) 1} {leaks : Leaks}
@@ -43,7 +43,7 @@ theorem step_bit {e next : (app leaks).Execution} {cmd : (app leaks).Command}
   bitOf_steps ((reactiveApplication_graphSteps deadlines leaks).environmentStep e next cmd moved)
 
 /-- **The calendar holds, and Bob's bit does not change.** -/
-theorem withBit (bit : Bool) : (app leaks).TurnInvariant (scheduler risk leaks) (fun _ _ _ => True)
+theorem withBit (bit : Bool) : (app leaks).TurnInvariant (builder risk leaks) (fun _ _ _ => True)
     fun c => OnSchedule c ∧ bitOf c.execution.application.config = bit where
   respond remaining who e action valid _ :=
     ⟨(onSchedule (risk := risk)).respond remaining who e action valid.1 trivial,
@@ -54,7 +54,7 @@ theorem withBit (bit : Bool) : (app leaks).TurnInvariant (scheduler risk leaks) 
 
 /-- **A result never changes.** -/
 theorem lasting (event : graph.EventId) (value : PublicationResult Bool) :
-    (app leaks).TurnInvariant (scheduler risk leaks) (fun _ _ _ => True)
+    (app leaks).TurnInvariant (builder risk leaks) (fun _ _ _ => True)
       fun c => OnSchedule c ∧ result c.execution.application.config event = some value where
   respond remaining who e action valid _ := by
     refine ⟨(onSchedule (risk := risk)).respond remaining who e action valid.1 trivial, ?_⟩
@@ -151,7 +151,7 @@ theorem OnSchedule.guess {e : (app leaks).Execution} (valid : OnSchedule ⟨0, n
 /-! ## The start of the ledger -/
 
 /-- The ledger before the first command. -/
-abbrev opened (bit : Bool) : EventGraphRuntime.State graph :=
+abbrev opened (bit : Bool) : Ledger.State graph :=
   State.initial (setup.eventInputs (draw bit))
 
 variable (leaks) in
@@ -173,21 +173,21 @@ theorem kept_opened (bit : Bool) : Kept (opened bit) where
   started who _ := by
     have ready : (Config.initial (graph := graph) (setup.eventInputs (draw bit))).cut.Ready
         (commit who) := commit_ready (Finset.notMem_empty _)
-    change State.refreshActivated _ 0 (fun _ => none) (commit who) = _
-    unfold State.refreshActivated
+    change State.refreshReady _ 0 (fun _ => none) (commit who) = _
+    unfold State.refreshReady
     rw [dite_eq_left ready, actor_commit]
     rfl
   live event ready := by
-    change (State.refreshActivated _ 0 (fun _ => none) event).isSome
-    unfold State.refreshActivated
+    change (State.refreshReady _ 0 (fun _ => none) event).isSome
+    unfold State.refreshReady
     obtain ⟨who, acting⟩ := actor_event event
     split
     · rw [acting]
       rfl
     · next closed => exact absurd ready closed
   timed event time activated := by
-    change State.refreshActivated _ 0 (fun _ => none) event = some time at activated
-    unfold State.refreshActivated at activated
+    change State.refreshReady _ 0 (fun _ => none) event = some time at activated
+    unfold State.refreshReady at activated
     split at activated
     · split at activated
       · cases activated

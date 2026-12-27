@@ -7,7 +7,7 @@ public import Vegas.Ledger.Contract.AutomaticCompletion
 
 @[expose] public section
 
-/-! # Binding-handle provenance for the event pending runtime
+/-! # Provenance of binding handles
 
 This invariant connects typed graph bindings and their accepted immutable
 candidates in both directions. Deadline expiry may complete a binding with
@@ -16,7 +16,7 @@ failure without accepting a handle; every accepted handle is already fixed.
 
 noncomputable section
 
-namespace Vegas.EventGraphRuntime
+namespace Vegas.Ledger
 
 open GameTheory.Math.Probability Interaction Vegas.EventGraph
 
@@ -41,7 +41,7 @@ structure BindingInvariant (state : State graph) : Prop extends AssociationInvar
         state.candidates.lookup handle = .openable ⟨payload, value⟩
 
 omit [DecidableEq Player] in
-/-- Runtime fields unrelated to the graph store and commitment tables do not
+/-- Fields unrelated to the graph store and commitment tables do not
 affect binding provenance. -/
 theorem BindingInvariant.copy {before after : State graph}
     (invariant : before.BindingInvariant)
@@ -423,7 +423,7 @@ theorem handle_bindingInvariant (timeouts : EventTimeouts graph)
   cases packet with
   | malformed raw => simp [handle] at accepted
   | commitment event candidate =>
-      obtain ⟨_active, ready, _timely, owner, payload, outputEq, _codeEq, _view, _sender,
+      obtain ⟨_active, ready, _meets, owner, payload, outputEq, _codeEq, _view, _sender,
         handleOwner, _vacant, unused, nextEq⟩ :=
         (handle_commitment_iff timeouts state next id event candidate).mp accepted
       rw [nextEq]
@@ -473,7 +473,7 @@ theorem environmentStep_bindingInvariant (timeouts : EventTimeouts graph)
             apply bindingInvariant_of_nonbinding_step
               (next := { state with
                 config := config
-                activatedAt := State.refreshActivated config state.clock state.activatedAt })
+                readySince := State.refreshReady config state.clock state.readySince })
               invariant event ready
               (cast (congrArg EventField.Action outputEq.symm) PUnit.unit) configMem rfl rfl
             intro owner bindingPayload bindingEq
@@ -488,9 +488,9 @@ theorem environmentStep_bindingInvariant (timeouts : EventTimeouts graph)
         exact invariant
   | expire event =>
       by_cases ready : state.config.cut.Ready event
-      · cases activated : state.activatedAt event with
+      · cases activated : state.readySince event with
         | none =>
-            rw [environmentStep_expire_of_not_activated timeouts state event ready activated]
+            rw [environmentStep_expire_of_readySince_none timeouts state event ready activated]
               at member
             simp only [PMF.mem_support_pure_iff _ _] at member
             subst next
@@ -592,4 +592,4 @@ theorem BindingInvariant.drain {state : State graph} (invariant : state.BindingI
 
 end State
 
-end Vegas.EventGraphRuntime
+end Vegas.Ledger

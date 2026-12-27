@@ -11,7 +11,7 @@ public import Vegas.Game.Client.SequentialEquilibrium
 
 The target candidates are the bounded raw-menu assessments. The observed law
 retains the complete source configuration and stochastic settled payoffs.
-Fidelity can additionally require the native assessment and continuation
+Fidelity can additionally require the ledger assessment and continuation
 certificates used by sequential compilation.
 -/
 
@@ -19,7 +19,7 @@ noncomputable section
 
 namespace Vegas
 
-open SourceProgram Interaction EventGraphRuntime GameTheory GameTheory.Protocol
+open SourceProgram Interaction Ledger GameTheory GameTheory.Protocol
   GameTheory.Protocol.ExecutionProtocol GameTheory.Enforcement
 
 variable {Player : Type} [DecidableEq Player] [Fintype Player]
@@ -27,7 +27,7 @@ variable {Player : Type} [DecidableEq Player] [Fintype Player]
   {setup : Setup (Player := Player) (L := L)} {timeouts : EventTimeouts setup.informationGraph}
   {leaks : MessageNetwork.ObservationRule Player (WitnessedPacket setup.informationGraph)}
   {bounds : MessageBounds setup.informationGraph} {horizon : Nat}
-  {scheduler : (application setup timeouts leaks).Scheduler}
+  {builder : (application setup timeouts leaks).Builder}
   {Parameter : Type} {parameter : State L setup.context → Parameter}
   {utility : Parameter × PublicOutcome setup.program → Player → ℝ}
   {disqualifiedPayoff : Player → ℝ}
@@ -35,9 +35,9 @@ variable {Player : Type} [DecidableEq Player] [Fintype Player]
 local notation "Initial" => initialDistribution setup
 local notation "app" => application setup timeouts leaks
 local notation "raw" => bounds.rawMenu timeouts leaks
-local notation "native" => bounds.onePacketMenu timeouts leaks
+local notation "packetMenu" => bounds.onePacketMenu timeouts leaks
 local notation "model" => ReactiveApplication.ResponseMenu.information
-  (bounds.rawMenu timeouts leaks) Initial horizon scheduler
+  (bounds.rawMenu timeouts leaks) Initial horizon builder
 local notation "Outcome" => Option (Config Player L setup.program.terminalCtx) × (Player → ℝ)
 
 /-- The intended sequential game read through the joint configuration/payoff law. -/
@@ -54,51 +54,51 @@ def SourceProgram.Setup.intendedImplementationProblem
 
 namespace ClientGame
 
-variable (game : ClientGame setup timeouts leaks bounds horizon scheduler
+variable (game : ClientGame setup timeouts leaks bounds horizon builder
   parameter utility disqualifiedPayoff)
 
 /-- The raw-menu sequential game with stochastic settlement as its observation. -/
 def implementationProblem : ImplementationProblem (model).BehavioralAssessment Outcome :=
-  (model).sequentialProblem ((raw).bounded Initial horizon scheduler).wellFoundedHistories
-    ((raw).decisionInformationAntichain Initial horizon scheduler)
+  (model).sequentialProblem ((raw).bounded Initial horizon builder).wellFoundedHistories
+    ((raw).decisionInformationAntichain Initial horizon builder)
     (fun who final => game.payoff who final.state) (fun final => game.observation final.state)
 
-/-- The terminal law is the menu execution at the certified service horizon. -/
+/-- The terminal law is the menu execution at the certified horizon. -/
 theorem implementationProblem_law (a : (model).BehavioralAssessment) :
     game.implementationProblem.law a =
-      ((raw).run Initial horizon scheduler a.strategy).bind
+      ((raw).run Initial horizon builder a.strategy).bind
         (fun h => game.observation h.state) := by
   simp only [implementationProblem, InformationModel.sequentialProblem,
     InformationModel.runBehavioralTerminalFrom_initHistory _ _ _
-      ((raw).bounded Initial horizon scheduler)]
+      ((raw).bounded Initial horizon builder)]
   rfl
 
 /-- Every supported initialized run avoids both disqualifications and audit charges. -/
 def Clean (assessment : (model).BehavioralAssessment) : Prop :=
-  ∀ final ∈ ((raw).run Initial horizon scheduler assessment.strategy).support,
+  ∀ final ∈ ((raw).run Initial horizon builder assessment.strategy).support,
     (∀ control, final.state = some control → control.execution.application.config.disqualified = ∅)
       ∧
     ∀ who, TerminalAudit.charge (app).stateTraffic
-      (countAudit timeouts leaks game.evidenceService.sample) final.state who = 0
+      (countAudit timeouts leaks game.evidenceCollector.sample) final.state who = 0
 
 /-- A fixed finite-branching ledger admits a positive separation bound for
 every unattainable joint law, independently of the compiler hypotheses. -/
-theorem not_implements_iff [(app).FiniteNature Initial scheduler] (law : PMF Outcome) :
+theorem not_implements_iff [(app).FiniteNature Initial builder] (law : PMF Outcome) :
     ¬ game.implementationProblem.Implements law (fun _ => True) ↔
       ∃ error > 0, ¬ game.implementationProblem.Approximates law (fun _ => True) error := by
   have compact : game.implementationProblem.CompactLaws (fun _ => True) :=
     InformationModel.sequentialProblem_compactLaws _ _ _ _ _ _ (by intros; trivial)
   exact compact.not_implements_iff law
 
-/-- Fidelity requires a native equilibrium refinement, exact settled continuations
+/-- Fidelity requires a ledger equilibrium refinement, exact settled continuations
 and freedom from disqualifications and audit charges on supported initial play. -/
 def AssessmentFaithful (intended : setup.intendedModel.BehavioralAssessment)
     (assessment : (model).BehavioralAssessment) : Prop :=
-  ∃ refinement : ClientAssessmentRefinement setup timeouts leaks bounds horizon scheduler
+  ∃ refinement : ClientAssessmentRefinement setup timeouts leaks bounds horizon builder
       intended assessment,
-    refinement.native.IsSequentialEquilibrium
-      ((native).decisionInformationAntichain Initial horizon scheduler)
-      ((native).bounded Initial horizon scheduler).wellFoundedHistories
+    refinement.onLedger.IsSequentialEquilibrium
+      ((packetMenu).decisionInformationAntichain Initial horizon builder)
+      ((packetMenu).bounded Initial horizon builder).wellFoundedHistories
       (fun who final => disqualificationBase setup timeouts parameter utility disqualifiedPayoff
         leaks
         final.state who) ∧
@@ -109,7 +109,7 @@ end ClientGame
 
 namespace ClientSpec
 
-variable (spec : ClientSpec setup timeouts leaks bounds horizon scheduler
+variable (spec : ClientSpec setup timeouts leaks bounds horizon builder
   parameter utility disqualifiedPayoff)
 
 local notation "intendedProblem" => setup.intendedImplementationProblem parameter utility
@@ -123,12 +123,12 @@ theorem implements_with_iff (intended : setup.intendedModel.BehavioralAssessment
       (fun a => spec.game.AssessmentFaithful intended a ∧ eligible a) ↔
       ∃ compiled : ClientCompilation spec intended, eligible compiled.assessment := by
   constructor
-  · rintro ⟨a, ⟨⟨refinement, nativeEquilibrium, continuation, clean⟩, admissible⟩, law, eq⟩
+  · rintro ⟨a, ⟨⟨refinement, ledgerEquilibrium, continuation, clean⟩, admissible⟩, law, eq⟩
     rw [ClientGame.implementationProblem_law] at law
-    exact ⟨⟨a, refinement, nativeEquilibrium, eq, continuation,
+    exact ⟨⟨a, refinement, ledgerEquilibrium, eq, continuation,
       fun h seen => (clean h seen).1, fun h seen => (clean h seen).2, law⟩, admissible⟩
   · rintro ⟨compiled, admissible⟩
-    exact ⟨compiled.assessment, ⟨⟨compiled.refinement, compiled.nativeEquilibrium,
+    exact ⟨compiled.assessment, ⟨⟨compiled.refinement, compiled.ledgerEquilibrium,
       compiled.continuation, fun h seen => ⟨compiled.noneDisqualified h seen,
         compiled.noCharges h seen⟩⟩, admissible⟩,
       (spec.game.implementationProblem_law _).trans compiled.outcomeDistribution_eq,

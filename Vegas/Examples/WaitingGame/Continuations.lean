@@ -20,14 +20,14 @@ noncomputable section
 
 namespace Vegas.Examples.WaitingGame
 
-open SourceProgram EventGraph EventGraphRuntime Interaction GameTheory GameTheory.Protocol
+open SourceProgram EventGraph Ledger Interaction GameTheory GameTheory.Protocol
   GameTheory.Math.Probability GameTheory.Enforcement
 
 variable {leaks : Leaks}
 
 /-- The executions after a number of further commands. -/
 abbrev run (players : Player → (app leaks).Policy) (count : ℕ) (e : (app leaks).Execution) :
-    PMF (app leaks).Execution := (app leaks).runRounds (scheduler leaks) players count e
+    PMF (app leaks).Execution := (app leaks).runRounds (builder leaks) players count e
 
 /-- What a player expects from an execution on, with a number of commands left. -/
 def value (loss reward : ℝ) (deposit : Player → ℝ) (players : Player → (app leaks).Policy)
@@ -139,16 +139,16 @@ theorem Undecided.run_eq {e : (app leaks).Execution} (undecided : Undecided e)
     (players : Player → (app leaks).Policy) :
     run players 4 e = mix (1 / 2) (by norm_num) (by norm_num) (lastFor players e alice)
       (lastFor players e bob) := by
-  change ((scheduler leaks e.environmentRecall (e.observeEnvironment (app leaks))).bind
+  change ((builder leaks e.environmentRecall (e.observeEnvironment (app leaks))).bind
     fun cmd => (app leaks).dispatch players cmd e).bind (run players 3) = _
-  rw [scheduler_last undecided.position, lastPlace_fair undecided.results, PMF.bind_map,
+  rw [builder_last undecided.position, lastPlace_fair undecided.results, PMF.bind_map,
     PMF.bind_bind, mix_bind, PMF.pure_bind, PMF.pure_bind]
   rfl
 
 theorem Undecided.chosen {e : (app leaks).Execution} (undecided : Undecided e) (who : Player) :
     (app leaks).includeLatest who (e.observeEnvironment (app leaks)) ∈
-      (scheduler leaks e.environmentRecall (e.observeEnvironment (app leaks))).support := by
-  rw [scheduler_last undecided.position, lastPlace_fair undecided.results]
+      (builder leaks e.environmentRecall (e.observeEnvironment (app leaks))).support := by
+  rw [builder_last undecided.position, lastPlace_fair undecided.results]
   refine (PMF.mem_support_map_iff ..).mpr ⟨who, ?_, rfl⟩
   cases who
   · exact mem_support_mix_left _ _ _ (by norm_num) ((PMF.mem_support_pure_iff _ _).mpr rfl)
@@ -246,7 +246,7 @@ theorem Undecided.value_le {e : (app leaks).Execution} (undecided : Undecided e)
 
 /-- The histories in which an execution can end. -/
 abbrev Legal (e : (app leaks).Execution) : Prop :=
-  Nonempty (((app leaks).protocol (initial leaks) horizon (scheduler leaks)).Trace
+  Nonempty (((app leaks).protocol (initial leaks) horizon (builder leaks)).Trace
     ((app leaks).finished e))
 
 /-- A client `openFrom` plays its turns as described. -/

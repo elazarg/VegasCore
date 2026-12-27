@@ -89,9 +89,9 @@ theorem GameForm.isεNash_of_expected_gain_coverage
   linarith only [gain, reference]
 
 /-- A common payoff readout allows approximate Nash transport between
-different runtimes. Honest execution and every unilateral deviation need
+different games. Honest execution and every unilateral deviation need
 their own law bounds. The deviation can have a different representation in
-the reference runtime. -/
+the reference ledger. -/
 theorem GameForm.isεNash_of_readout_withinTV
     {target : GameForm.{uι, us', uo'} ι}
     {Readout : Type*}

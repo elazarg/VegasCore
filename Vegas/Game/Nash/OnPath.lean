@@ -16,24 +16,24 @@ noncomputable section
 namespace Vegas
 
 open SourceProgram GameTheory GameTheory.Protocol GameTheory.Protocol.ExecutionProtocol
-  GameTheory.Protocol.InformationModel GameTheory.Math.Probability Interaction EventGraphRuntime
+  GameTheory.Protocol.InformationModel GameTheory.Math.Probability Interaction Ledger
 
 variable {Player : Type} [DecidableEq Player] [Fintype Player] {L : IExpr} [IExpr.ResultTypes L]
   {setup : Setup (Player := Player) (L := L)} {timeouts : EventTimeouts setup.informationGraph}
   {leaks : MessageNetwork.ObservationRule Player (WitnessedPacket setup.informationGraph)}
   {bounds : MessageBounds setup.informationGraph} {horizon : Nat}
-  {scheduler : (application setup timeouts leaks).Scheduler}
+  {builder : (application setup timeouts leaks).Builder}
 
 local notation "initial" => initialDistribution setup
 local notation "app" => application setup timeouts leaks
 local notation "menu" => bounds.onePacketMenu timeouts leaks
 local notation "protocol" => ReactiveApplication.ResponseMenu.protocol (menu) initial horizon
-  scheduler
+  builder
 local notation "model" => onePacketModel setup timeouts leaks bounds (initialDistribution setup)
-  horizon scheduler
+  horizon builder
 
 omit [DecidableEq Player] [Fintype Player] in
-private theorem run_eq_of_shared_callbacks {E : ExecutionProtocol Player} [E.FiniteMovers]
+private theorem run_eq_of_shared_activations {E : ExecutionProtocol Player} [E.FiniteMovers]
     (M : InformationModel E) (first second : Profile M.behavioralSignature)
     (same : ∀ fuel h, h ∈ (M.runBehavioral first fuel).support →
       h ∈ (M.runBehavioral second fuel).support → ¬ E.terminal h.state →
@@ -64,22 +64,22 @@ private theorem run_eq_of_shared_callbacks {E : ExecutionProtocol Player} [E.Fin
 
 variable {Parameter : Type} {parameter : State L setup.context → Parameter}
   {utility : Parameter × PublicOutcome setup.program → Player → ℝ} {exitPayoff : Player → ℝ}
-  (spec : ClientSpec setup timeouts leaks bounds horizon scheduler parameter utility exitPayoff)
+  (spec : ClientSpec setup timeouts leaks bounds horizon builder parameter utility exitPayoff)
 
-/-- At every elapsed horizon the physical first-turn policies and the faithful assessment
-generate identical one-packet histories, including the scheduler's actions and all callbacks. -/
+/-- At every elapsed horizon the ledger first-turn policies and the faithful assessment
+generate identical one-packet histories, including the builder's actions and all activations. -/
 theorem OnePacketAssessmentFidelity.firstTurn_run
     {intended : setup.intendedModel.BehavioralAssessment}
-    {native : (model).BehavioralAssessment}
-    (fidelity : OnePacketAssessmentFidelity setup timeouts leaks bounds horizon scheduler
-      intended native) (turns fuel : Nat) :
+    {onLedger : (model).BehavioralAssessment}
+    (fidelity : OnePacketAssessmentFidelity setup timeouts leaks bounds horizon builder
+      intended onLedger) (turns fuel : Nat) :
     (model).runBehavioral (firstTurnOnePacketProfile (setup := setup) (timeouts := timeouts)
-      (leaks := leaks) (bounds := bounds) (horizon := horizon) (scheduler := scheduler)
-      spec.bound turns intended.strategy) fuel = (model).runBehavioral native.strategy fuel := by
-  let honest := honestProfile setup timeouts leaks bounds initial horizon scheduler intended
+      (leaks := leaks) (bounds := bounds) (horizon := horizon) (builder := builder)
+      spec.bound turns intended.strategy) fuel = (model).runBehavioral onLedger.strategy fuel := by
+  let honest := honestProfile setup timeouts leaks bounds initial horizon builder intended
   let compiled := firstTurnOnePacketProfile (timeouts := timeouts) (leaks := leaks)
     (bounds := bounds) (horizon := horizon)
-    (scheduler := scheduler) spec.bound turns intended.strategy
+    (builder := builder) spec.bound turns intended.strategy
   have covered : bounds.CoversBindingValues := by
     intro event
     have values := spec.outputValues event
@@ -87,16 +87,17 @@ theorem OnePacketAssessmentFidelity.firstTurn_run
       first | trivial | simpa only [e] using values
   have := spec.finiteNature
   have laws := delivery_laws (O := .whole spec.wellFormed) spec.outputValues spec.capacity
-    spec.opportunity spec.inclusion spec.completes spec.timely
+    spec.opportunity spec.inclusion spec.completes spec.meets
   suffices shared : ∀ (n : Nat) (h : (protocol).History),
       h ∈ ((model).runBehavioral honest n).support → ¬ (protocol).terminal h.state →
       ∀ who, (protocol).active h.state who →
-      honest who ((model).infoOf who h.trace) = native.strategy who ((model).infoOf who h.trace) ∧
+      honest who ((model).infoOf who h.trace) = onLedger.strategy who ((model).infoOf who h.trace) ∧
         (h ∈ ((model).runBehavioral compiled n).support →
           compiled who ((model).infoOf who h.trace) = honest who ((model).infoOf who h.trace)) by
-    exact (run_eq_of_shared_callbacks (model) honest compiled (fun n h seen also running who on =>
+    exact (run_eq_of_shared_activations (model) honest compiled (fun n h seen also running who on =>
       ((shared n h seen running who on).2 also).symm) fuel).symm.trans
-      (run_eq_of_shared_callbacks (model) honest native.strategy (fun n h seen _ running who on =>
+      (run_eq_of_shared_activations (model) honest onLedger.strategy
+        (fun n h seen _ running who on =>
         (shared n h seen running who on).1) fuel)
   intro n h seen running who active
   change (app).actor h.state = some who at active
@@ -110,22 +111,22 @@ theorem OnePacketAssessmentFidelity.firstTurn_run
   subst actor
   obtain ⟨intendedAt, notLate⟩ := honest_run_intended laws intended seen
   obtain ⟨point, decoded, main⟩ := intendedAt _ state
-  have timely := notLate who
+  have meets := notLate who
   refine ⟨fidelity.honestChoice_eq_of_intended h running who state point
-    decoded main timely, ?_⟩
+    decoded main meets, ?_⟩
   intro visited
   obtain ⟨rank, ordered, read⟩ := decodedPoint_isPrefix decoded
   apply firstTurnOnePacket_eq_honestChoice_of_consistent_recall intended covered spec.inputValues
-    spec.capacity spec.opportunity spec.timely turns h who state rank ordered point read main timely
+    spec.capacity spec.opportunity spec.meets turns h who state rank ordered point read main meets
   let admission := CommitmentInterface.values setup.program
   let source := normalizeDisclosureProfile setup.program (setup.decodeBehavioralProfile admission
     (setup.intendedSourceProfile admission intended.strategy))
   let timing : TurnTiming setup.informationGraph turns := firstTurnTiming
-  let players := serviceClientPolicy setup setup.informationDependencies timeouts.duration leaks
+  let players := compiledClient setup setup.informationDependencies timeouts.duration leaks
     spec.bound turns timing source
-  let policy := serviceTurnPolicy setup setup.informationDependencies timeouts.duration leaks
+  let policy := compiledTurnPolicy setup setup.informationDependencies timeouts.duration leaks
     spec.bound turns timing source who
-  have valid := (menu).run_restrict_support_invariant initial horizon scheduler players
+  have valid := (menu).run_restrict_support_invariant initial horizon builder players
     (fun i => onePacketMenu_admits_client (bound := spec.bound) covered
       (candidateValues_initial (setup := setup) spec.inputValues) spec.capacity timing source i)
     (fun e => policy.Consistent (e.logs who)) (policy.recover_invariant (app).silentPolicy
@@ -137,19 +138,19 @@ law of the embedded first-turn clients at settlement. -/
 theorem ClientAssessmentRefinement.normalized_run_firstTurn
     {intended : setup.intendedModel.BehavioralAssessment}
     {rawAssessment : ((bounds.rawMenu timeouts leaks).information initial horizon
-      scheduler).BehavioralAssessment}
-    (refinement : ClientAssessmentRefinement setup timeouts leaks bounds horizon scheduler
+      builder).BehavioralAssessment}
+    (refinement : ClientAssessmentRefinement setup timeouts leaks bounds horizon builder
       intended rawAssessment) (turns : Nat) :
     let raw := bounds.rawMenu timeouts leaks
-    ((raw.run initial horizon scheduler rawAssessment.strategy).map
+    ((raw.run initial horizon builder rawAssessment.strategy).map
       ((reactiveNormalization timeouts leaks).history raw (bounds.rawMenu_recall timeouts leaks)
-        initial horizon scheduler)) =
-      ((menu).run initial horizon scheduler (firstTurnOnePacketProfile (bounds := bounds)
+        initial horizon builder)) =
+      ((menu).run initial horizon builder (firstTurnOnePacketProfile (bounds := bounds)
         spec.bound turns intended.strategy)).map
-          (bounds.onePacketRestriction timeouts leaks initial horizon scheduler).history := by
+          (bounds.onePacketRestriction timeouts leaks initial horizon builder).history := by
   intro raw
   have continuation := refinement.continuation (protocol).initHistory
-    (raw.protocol initial horizon scheduler).initHistory rfl
+    (raw.protocol initial horizon builder).initHistory rfl
   exact continuation.trans (congrArg (PMF.map _) (refinement.fidelity.firstTurn_run spec turns
     (2 * horizon + 1)).symm)
 

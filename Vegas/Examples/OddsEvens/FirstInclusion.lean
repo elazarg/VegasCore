@@ -6,18 +6,18 @@ public import Vegas.Examples.OddsEvens.FirstActivation
 
 @[expose] public section
 
-/-! # The pending first commitment in the periodic Odds–Evens service -/
+/-! # The pending first commitment in the periodic Odds–Evens ledger -/
 
 noncomputable section
 
 namespace Vegas.Examples.OddsEvensLedgerClient
 
-open OddsEvens EventGraphRuntime EventGraph Interaction GameTheory.Math.Probability
+open OddsEvens Ledger EventGraph Interaction GameTheory.Math.Probability
 
-local notation "schedule" => OddsEvensService.scheduler
-local notation "leakRule" => OddsEvensService.leaks
-local notation "limits" => OddsEvensService.timeouts
-local notation "startLaw" => OddsEvensService.initial
+local notation "schedule" => OddsEvensLedger.builder
+local notation "leakRule" => OddsEvensLedger.leaks
+local notation "limits" => OddsEvensLedger.timeouts
+local notation "startLaw" => OddsEvensLedger.initial
 
 private def withCommand (execution : app.Execution) (command : app.Command) : app.Execution :=
   { execution with environmentRecall := execution.environmentRecall ++
@@ -35,7 +35,7 @@ private theorem firstAction_recall (execution : app.Execution) (bit : Bool) :
     (execution.respond app even (firstAction bit)).environmentRecall =
       execution.environmentRecall := rfl
 
-private theorem no_turn_odd_initial (state : EventGraphRuntime.State compiled)
+private theorem no_turn_odd_initial (state : Ledger.State compiled)
     (config : state.config =
       Config.initial (graph := compiled) (setup.eventInputs (Env.empty (CellVal simpleExpr)))) :
     state.publicView.ownTurn? odd = none := by
@@ -66,7 +66,7 @@ private theorem early_odd_round (execution : app.Execution)
       PMF.pure ((withCommand execution (.activate odd)).respond app odd ⟨none⟩) := by
   have selected : schedule execution.environmentRecall (execution.observeEnvironment app) =
       PMF.pure (.activate odd) := by
-    change PMF.pure (PeriodicService.command compiled (Equiv.refl Bool) leakRule
+    change PMF.pure (Periodic.command compiled (Equiv.refl Bool) leakRule
       execution.environmentRecall.length (execution.observeEnvironment app)) = _
     rw [cursor]
     rfl
@@ -91,8 +91,8 @@ private theorem early_odd_round (execution : app.Execution)
       rw [idle]
   rw [silent, PMF.pure_map]
 
-/-- The first Even callback submits its bit. The immediately following Odd
-callback is recorded with a silent response. -/
+/-- The first Even activation submits its bit. The immediately following Odd
+activation is recorded with a silent response. -/
 def firstOddIdleResponse (before : app.Execution) (bit : Bool) : app.Execution :=
   let evenSent : app.Execution := ({before with environmentRecall := before.environmentRecall ++
     [⟨before.observeEnvironment app, .activate even⟩]} : app.Execution).respond app even
@@ -100,7 +100,7 @@ def firstOddIdleResponse (before : app.Execution) (bit : Bool) : app.Execution :
   ({evenSent with environmentRecall := evenSent.environmentRecall ++
     [⟨evenSent.observeEnvironment app, .activate odd⟩]} : app.Execution).respond app odd ⟨none⟩
 
-/-- The scheduler's first Odd callback happens before Even's commitment
+/-- The builder's first Odd activation happens before Even's commitment
 is included. It is silent, and the run still retains both fair bit branches. -/
 theorem periodic_first_odd_activation :
     ∃ before : app.Execution,
@@ -129,7 +129,7 @@ theorem periodic_first_odd_activation :
     rw [state]
     rfl
 
-def startingApplication : EventGraphRuntime.State compiled :=
+def startingApplication : Ledger.State compiled :=
   State.initial (graph := compiled) (setup.eventInputs (Env.empty (CellVal simpleExpr)))
 
 /-- The graph state after a successful first commitment. -/
@@ -137,7 +137,7 @@ def afterFirstCommitment (bit : Bool) : compiled.Config :=
   startingApplication.config.complete (eventId 0) (by decide)
     (some (.success bit)) (.success bit)
 
-private theorem starting_clear (state : EventGraphRuntime.State compiled)
+private theorem starting_clear (state : Ledger.State compiled)
     (config : state.config = startingApplication.config) (event : compiled.EventId) :
     ¬ state.AutomaticReady event := by
   intro automatic
@@ -145,9 +145,9 @@ private theorem starting_clear (state : EventGraphRuntime.State compiled)
   rw [config] at disqualified
   exact Finset.notMem_empty _ disqualified
 
-private theorem pending_expiry (state : EventGraphRuntime.State compiled)
+private theorem pending_expiry (state : Ledger.State compiled)
     (config : state.config = startingApplication.config)
-    (activated : state.activatedAt = startingApplication.activatedAt)
+    (activated : state.readySince = startingApplication.readySince)
     (clock : state.clock = 1) (event : compiled.EventId) :
     app.environment state (.expire event) = PMF.pure state := by
   change (environmentStep limits state (.expire event)).map State.drain = _
@@ -155,7 +155,7 @@ private theorem pending_expiry (state : EventGraphRuntime.State compiled)
   by_cases zero : event = eventId 0
   · subst event
     have ready : state.config.cut.Ready (eventId 0) := by rw [config]; decide
-    have entered : state.activatedAt (eventId 0) = some 0 := by rw [activated]; rfl
+    have entered : state.readySince (eventId 0) = some 0 := by rw [activated]; rfl
     rw [environmentStep_expire_of_not_due limits state _ ready 0 entered (by rw [clock]; decide),
       PMF.pure_map, state.drain_eq_of_clear clear]
   · have notReady : ¬ state.config.cut.Ready event := by
@@ -169,7 +169,7 @@ private theorem pending_expiry (state : EventGraphRuntime.State compiled)
 
 private theorem scheduled_environment_round (execution : app.Execution)
     (players : Player → app.Policy)
-    (command : EnvironmentCommand compiled) (application : EventGraphRuntime.State compiled)
+    (command : EnvironmentCommand compiled) (application : Ledger.State compiled)
     (selected : schedule execution.environmentRecall (execution.observeEnvironment app) =
       PMF.pure (.application command))
     (result : app.environment execution.application command = PMF.pure application) :
@@ -183,7 +183,7 @@ private theorem scheduled_environment_round (execution : app.Execution)
 theorem pending_bookkeeping (origin : app.Execution)
     (cursor : origin.environmentRecall.length = 137)
     (config : origin.application.config = startingApplication.config)
-    (activated : origin.application.activatedAt = startingApplication.activatedAt)
+    (activated : origin.application.readySince = startingApplication.readySince)
     (clock : origin.application.clock = 1)
     (count : Nat) (bound : count ≤ 5) :
     ∃ execution,
@@ -210,12 +210,12 @@ theorem pending_bookkeeping (origin : app.Execution)
     · let event : compiled.EventId := ⟨count, going⟩
       have chosen : schedule execution.environmentRecall (execution.observeEnvironment app) =
           PMF.pure (.application (.expire event)) := by
-        change PMF.pure (PeriodicService.command compiled (Equiv.refl Bool) leakRule
+        change PMF.pure (Periodic.command compiled (Equiv.refl Bool) leakRule
           execution.environmentRecall.length (execution.observeEnvironment app)) = _
         rw [length]
-        simpa [PeriodicService.width, PeriodicService.packetBudget, PeriodicService.cycles,
+        simpa [Periodic.width, Periodic.packetBudget, Periodic.cycles,
           event, ← Nat.add_assoc] using congrArg PMF.pure
-          (PeriodicService.expire_command (graph := compiled)
+          (Periodic.expire_command (graph := compiled)
           (roster := Equiv.refl Bool) (leaks := leakRule) 1 event going
           (execution.observeEnvironment app))
       have unchanged : app.environment execution.application (.expire event) =
@@ -234,7 +234,7 @@ theorem pending_bookkeeping (origin : app.Execution)
       subst count
       have chosen : schedule execution.environmentRecall (execution.observeEnvironment app) =
           PMF.pure (.application .advanceClock) := by
-        change PMF.pure (PeriodicService.command compiled (Equiv.refl Bool) leakRule
+        change PMF.pure (Periodic.command compiled (Equiv.refl Bool) leakRule
           execution.environmentRecall.length (execution.observeEnvironment app)) = _
         rw [length]
         rfl
@@ -277,7 +277,7 @@ private theorem first_bindingResult (before : app.Execution)
     (application : before.application = { startingApplication with clock := 1 }) (bit : Bool) :
     (firstOddIdleResponse before bit).application.bindingResult
       (even, .prepared 0) BaseTy.bool = .success bit := by
-  change EventGraphRuntime.State.bindingResult
+  change Ledger.State.bindingResult
     (((withCommand before (.activate even)).respond app even (firstAction bit)).application)
       (even, .prepared 0) BaseTy.bool = .success bit
   exact reactiveBinding_result limits leakRule even (eventId 0) BaseTy.bool (.success bit) 0
@@ -289,14 +289,14 @@ private theorem first_bindingResult (before : app.Execution)
 private theorem first_admission_tables (before : app.Execution)
     (application : before.application = { startingApplication with clock := 1 }) (bit : Bool) :
     (firstOddIdleResponse before bit).application.accepted = startingApplication.accepted ∧
-    (firstOddIdleResponse before bit).application.activatedAt = startingApplication.activatedAt ∧
+    (firstOddIdleResponse before bit).application.readySince = startingApplication.readySince ∧
     (firstOddIdleResponse before bit).application.clock = 1 := by
   have same := (reactive_respond_application limits leakRule
     (withCommand before (.activate even)) even (firstAction bit)).2
   change (firstOddIdleResponse before bit).application.publicView = before.application.publicView
     at same
   rw [application] at same
-  exact ⟨congrArg PublicView.accepted same, congrArg PublicView.activatedAt same,
+  exact ⟨congrArg PublicView.accepted same, congrArg PublicView.readySince same,
     congrArg PublicView.clock same⟩
 
 private theorem first_recall_no_odd_turn (before : app.Execution)
@@ -321,14 +321,14 @@ private theorem first_recall_no_odd_turn (before : app.Execution)
 theorem first_handle (execution : app.Execution)
     (config : execution.application.config = startingApplication.config)
     (accepted : execution.application.accepted = startingApplication.accepted)
-    (activated : execution.application.activatedAt = startingApplication.activatedAt)
+    (activated : execution.application.readySince = startingApplication.readySince)
     (clock : execution.application.clock = 2) (bit : Bool)
     (result : execution.application.bindingResult (even, .prepared 0) BaseTy.bool = .success bit)
     (evidence : Option (OpeningFact compiled)) :
     ∃ next, app.handle execution.application
       {firstPacket with payload.evidence := evidence} = some next ∧
       next.config.outputs (eventId 0) = some (PublicationResult.success bit) ∧
-      next.clock = 2 ∧ next.activatedAt (eventId 1) = some 2 ∧
+      next.clock = 2 ∧ next.readySince (eventId 1) = some 2 ∧
       next.accepted (.inr (eventId 0)) = some (even, .prepared 0) ∧
       next.config = afterFirstCommitment bit := by
   let state := execution.application
@@ -337,12 +337,12 @@ theorem first_handle (execution : app.Execution)
     change execution.application.config.cut.Ready (eventId 0)
     rw [config]
     decide
-  have timely : state.WithinDeadline limits (eventId 0) := by
-    change (match execution.application.activatedAt (eventId 0) with
+  have meets : state.WithinDeadline limits (eventId 0) := by
+    change (match execution.application.readySince (eventId 0) with
       | none => False
       | some entered => execution.application.clock - entered < (limits).duration (eventId 0))
     rw [activated, clock]
-    rw [show startingApplication.activatedAt (eventId 0) = some 0 from rfl]
+    rw [show startingApplication.readySince (eventId 0) = some 0 from rfl]
     decide
   have active : even ∉ state.config.disqualified := by
     change even ∉ execution.application.config.disqualified
@@ -360,16 +360,16 @@ theorem first_handle (execution : app.Execution)
     · change none ≠ _
       intro impossible
       cases impossible
-  have native := handle_commitment_eq limits state (even, 0) (eventId 0) (even, .prepared 0)
-    even BaseTy.bool rfl rfl rfl ready timely active rfl rfl vacant unused
-  change _ = some _ at native
-  change ∃ next, (EventGraphRuntime.handle limits state
+  have onLedger := handle_commitment_eq limits state (even, 0) (eventId 0) (even, .prepared 0)
+    even BaseTy.bool rfl rfl rfl ready meets active rfl rfl vacant unused
+  change _ = some _ at onLedger
+  change ∃ next, (Ledger.handle limits state
     ⟨(even, 0), .commitment (eventId 0) (even, .prepared 0)⟩).map State.drain = some next ∧
       next.config.outputs (eventId 0) = some (PublicationResult.success bit) ∧
-      next.clock = 2 ∧ next.activatedAt (eventId 1) = some 2 ∧
+      next.clock = 2 ∧ next.readySince (eventId 1) = some 2 ∧
         next.accepted (.inr (eventId 0)) = some (even, .prepared 0) ∧
           next.config = afterFirstCommitment bit
-  rw [native, Option.map_some]
+  rw [onLedger, Option.map_some]
   refine ⟨_, rfl, ?_⟩
   have decoded : state.bindingResult (even, .prepared 0) BaseTy.bool = .success bit := result
   simp only [decoded, cast_eq]
@@ -378,7 +378,7 @@ theorem first_handle (execution : app.Execution)
     accepted := Function.update state.accepted (.inr (eventId 0)) (some (even, .prepared 0))
     candidates := state.candidates.freeze (even, .prepared 0)}
   change admitted.drain.config.outputs (eventId 0) = _ ∧
-    admitted.drain.clock = 2 ∧ admitted.drain.activatedAt (eventId 1) = some 2 ∧
+    admitted.drain.clock = 2 ∧ admitted.drain.readySince (eventId 1) = some 2 ∧
       admitted.drain.accepted (.inr (eventId 0)) = some (even, .prepared 0) ∧
       admitted.drain.config = afterFirstCommitment bit
   have clear : ∀ event, ¬ admitted.AutomaticReady event := by
@@ -414,10 +414,10 @@ theorem first_handle (execution : app.Execution)
       compiled.order.predecessors (eventId 1) ⊆ admitted.config.cut.completed
     rw [firstCut]
     decide
-  change State.refreshActivated admitted.config state.clock state.activatedAt (eventId 1) = some 2
-  unfold State.refreshActivated
+  change State.refreshReady admitted.config state.clock state.readySince (eventId 1) = some 2
+  unfold State.refreshReady
   rw [dite_eq_left secondReady]
-  change (execution.application.activatedAt (eventId 1)).orElse
+  change (execution.application.readySince (eventId 1)).orElse
     (fun _ => some execution.application.clock) = _
   rw [activated, clock]
   rfl
@@ -431,7 +431,7 @@ private theorem first_inclusion_branch (before : app.Execution)
       eventId 0 ∉ current.application.config.cut.completed ∧
       included.environmentRecall.length = 143 ∧
       included.application.config.outputs (eventId 0) = some (PublicationResult.success bit) ∧
-      included.application.clock = 2 ∧ included.application.activatedAt (eventId 1) = some 2 ∧
+      included.application.clock = 2 ∧ included.application.readySince (eventId 1) = some 2 ∧
       included.network.pending = [] ∧
       (∀ entry ∈ included.logs odd,
         entry.beforeView.application.publicView.ownTurn? odd = none) := by
@@ -452,7 +452,7 @@ private theorem first_inclusion_branch (before : app.Execution)
   let included := app.processPendingHead current
   have chosen : schedule current.environmentRecall (current.observeEnvironment app) =
       PMF.pure (app.pendingHeadCommand (current.observeEnvironment app)) := by
-    change PMF.pure (PeriodicService.command compiled (Equiv.refl Bool) leakRule
+    change PMF.pure (Periodic.command compiled (Equiv.refl Bool) leakRule
       current.environmentRecall.length (current.observeEnvironment app)) = _
     rw [currentLength]
     rfl
@@ -465,7 +465,7 @@ private theorem first_inclusion_branch (before : app.Execution)
   have afterAccepted : current.application.accepted = startingApplication.accepted := by
     rw [currentState]
     exact accepted
-  have afterActivated : current.application.activatedAt = startingApplication.activatedAt := by
+  have afterActivated : current.application.readySince = startingApplication.readySince := by
     rw [currentState]
     exact activated
   have afterClock : current.application.clock = 2 := by
@@ -475,7 +475,7 @@ private theorem first_inclusion_branch (before : app.Execution)
       .success bit := by
     rw [currentState]
     exact first_bindingResult before application bit
-  obtain ⟨next, handled, value, nextClock, nextActivated, _⟩ :=
+  obtain ⟨next, handled, value, nextClock, nextSince, _⟩ :=
     first_handle current afterConfig afterAccepted afterActivated
     afterClock bit afterResult none
   change app.handle current.application firstPacket = some next at handled
@@ -495,7 +495,7 @@ private theorem first_inclusion_branch (before : app.Execution)
   · rw [includedState]
     exact nextClock
   · rw [includedState]
-    exact nextActivated
+    exact nextSince
   · have empty := (app.includePending_head current firstPacket [] pending).1
     simpa only [included, ReactiveApplication.processPendingHead, pending, List.head?_cons]
       using empty
@@ -507,9 +507,9 @@ private theorem first_inclusion_branch (before : app.Execution)
     rw [sameLogs] at member
     exact first_recall_no_odd_turn before application (initialRecall odd) bit entry member
 
-/-- Both first bit branches are included in the actual run. The same native
+/-- Both first bit branches are included in the actual run. The same ledger
 endpoint is obtained by a policy whose run has the prescribed first
-commitment and first silent Odd callback. -/
+commitment and first silent Odd activation. -/
 theorem periodic_first_commitment_distribution :
     ∃ before : app.Execution, ∃ included : Bool → app.Execution,
       app.roundsFrom startLaw schedule policy 135 = PMF.pure before ∧
@@ -517,7 +517,7 @@ theorem periodic_first_commitment_distribution :
       (∀ bit, (included bit).environmentRecall.length = 143 ∧
         (included bit).application.config.outputs (eventId 0) =
           some (PublicationResult.success bit) ∧ (included bit).application.clock = 2 ∧
-          (included bit).application.activatedAt (eventId 1) = some 2 ∧
+          (included bit).application.readySince (eventId 1) = some 2 ∧
           (included bit).network.pending = [] ∧
           (∀ entry ∈ (included bit).logs odd,
             entry.beforeView.application.publicView.ownTurn? odd = none)) ∧
@@ -553,7 +553,7 @@ theorem periodic_first_commitment_distribution :
       rw [ReactiveApplication.roundsFrom_succ, add, early, PMF.pure_bind,
         bookkeeping bit players, PMF.pure_bind, inclusion bit players]
 
-/-- Each fair bit branch is included by the periodic scheduler at its first
+/-- Each fair bit branch is included by the periodic builder at its first
 queue-processing command, and is recorded as the actual commitment value. -/
 theorem periodic_first_commitment_supported (bit : Bool) :
     ∃ execution ∈ (app.roundsFrom startLaw schedule policy 143).support,

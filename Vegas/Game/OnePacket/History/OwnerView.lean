@@ -25,7 +25,7 @@ noncomputable section
 
 namespace Vegas
 
-open SourceProgram GameTheory GameTheory.Protocol Interaction EventGraphRuntime
+open SourceProgram GameTheory GameTheory.Protocol Interaction Ledger
 
 variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
   {setup : Setup (Player := Player) (L := L)}
@@ -60,7 +60,7 @@ def NamedSlot (packets : List (Message Player (WitnessedPacket setup.information
 
 variable (setup) in
 /-- Every initial handle carries the meaning of its input. -/
-def InitialCandidates (state : EventGraphRuntime.State setup.informationGraph) : Prop :=
+def InitialCandidates (state : Ledger.State setup.informationGraph) : Prop :=
   ∀ player input, state.candidates.lookup (player, .initial input) =
     State.candidateOfValue player (setup.informationGraph.inputLayout input)
       (state.config.inputs input)
@@ -68,15 +68,15 @@ def InitialCandidates (state : EventGraphRuntime.State setup.informationGraph) :
 variable (setup) in
 /-- An application state grows into another: stored fields stay stored, fixed
 meanings stay, and the history only grows. -/
-def StateGrows (before after : EventGraphRuntime.State setup.informationGraph) : Prop :=
+def StateGrows (before after : Ledger.State setup.informationGraph) : Prop :=
   KeepsStore before after ∧ KeepsFixedCandidates before after ∧
     before.config.history <+: after.config.history
 
-theorem StateGrows.refl (state : EventGraphRuntime.State setup.informationGraph) :
+theorem StateGrows.refl (state : Ledger.State setup.informationGraph) :
     StateGrows setup state state :=
   ⟨fun _ _ stored => stored, fun _ _ => rfl, List.prefix_refl _⟩
 
-theorem StateGrows.trans {first second third : EventGraphRuntime.State setup.informationGraph}
+theorem StateGrows.trans {first second third : Ledger.State setup.informationGraph}
     (left : StateGrows setup first second) (right : StateGrows setup second third) :
     StateGrows setup first third := by
   refine ⟨fun field value stored => right.1 field value (left.1 field value stored),
@@ -87,7 +87,7 @@ theorem StateGrows.trans {first second third : EventGraphRuntime.State setup.inf
 /-- **An earlier state**, by which `who` had sent some packets: the later state has grown from
 it, and there exactly the slots that the packets do not name were fresh. -/
 structure OwnerEarlier (packets : List (Message Player (WitnessedPacket setup.informationGraph)))
-    (before current : EventGraphRuntime.State setup.informationGraph) : Prop where
+    (before current : Ledger.State setup.informationGraph) : Prop where
   grows : StateGrows setup before current
   fresh : ∀ serial, before.candidates.lookup (who, .prepared serial) = .fresh ↔
     ¬ NamedSlot who packets serial
@@ -95,7 +95,7 @@ structure OwnerEarlier (packets : List (Message Player (WitnessedPacket setup.in
 
 /-- **A settled state of `who`.** No field private to `who` stores a failure, every completed
 binding stores the value its action binds, and every completed reveal of `who` disclosed. -/
-structure OwnerSettled (state : EventGraphRuntime.State setup.informationGraph) : Prop where
+structure OwnerSettled (state : Ledger.State setup.informationGraph) : Prop where
   noFailure : ∀ field, PrivateTo who field → ∀ value, state.config.store field = some value →
     ¬ (setup.informationGraph.layout field).IsFailure value
   bindAction : ∀ completion ∈ state.config.history, ∀ owner payload
@@ -122,7 +122,7 @@ theorem candidateOfValue_congr (kind : EventGraph.EventField Player L) (left rig
       · rw [same owned]
       · simp only [State.candidateOfValue, owned, ↓reduceIte]
 
-variable {who} {state first second before after : EventGraphRuntime.State setup.informationGraph}
+variable {who} {state first second before after : Ledger.State setup.informationGraph}
 
 private theorem OwnerSettled.binding_decision (settled : OwnerSettled who state)
     (record : setup.informationGraph.Completion) (member : record ∈ state.config.history)
@@ -334,7 +334,7 @@ variable (who : Player)
 /-- **A recorded preparation.** A commitment names a prepared handle of `who`
 whose meaning is the supplied value, or unopenable without one; any other call
 supplies no value. -/
-def PreparationRecorded (state : EventGraphRuntime.State setup.informationGraph)
+def PreparationRecorded (state : Ledger.State setup.informationGraph)
     (call : Submission setup.informationGraph) : Prop :=
   match call.packet with
   | .commitment _ handle => ∃ serial, handle = (who, .prepared serial) ∧
@@ -344,7 +344,7 @@ def PreparationRecorded (state : EventGraphRuntime.State setup.informationGraph)
 /-- **A recorded response.** Silence emits nothing; a transmission emits an
 envelope carrying its call, its evidence request is the canonical request of the
 emitted evidence among the known packets, and its preparation is recorded. -/
-def RecordedResponse (state : EventGraphRuntime.State setup.informationGraph)
+def RecordedResponse (state : Ledger.State setup.informationGraph)
     (known : List (Message Player (WitnessedPacket setup.informationGraph)))
     (entry : (application setup timeouts leaks).PlayerEntry) : Prop :=
   match entry.action.transmission with
@@ -357,7 +357,7 @@ def RecordedResponse (state : EventGraphRuntime.State setup.informationGraph)
 variable {who} in
 /-- **Equal packets come from equal responses**, if the handles of the player end with equal
 meanings. -/
-theorem RecordedResponse.action_eq {first second : EventGraphRuntime.State setup.informationGraph}
+theorem RecordedResponse.action_eq {first second : Ledger.State setup.informationGraph}
     (candidates : ∀ slot, first.candidates.lookup (who, slot) =
       second.candidates.lookup (who, slot))
     {known : List (Message Player (WitnessedPacket setup.informationGraph))}

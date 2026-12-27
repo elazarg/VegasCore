@@ -11,11 +11,11 @@ public import Vegas.Examples.OddsEvens.LedgerValue
 
 noncomputable section
 namespace Vegas.Examples.OddsEvensRaw
-open SourceProgram EventGraphRuntime Interaction GameTheory GameTheory.Protocol
-  GameTheory.Math.Probability OddsEvens OddsEvensService
+open SourceProgram Ledger Interaction GameTheory GameTheory.Protocol
+  GameTheory.Math.Probability OddsEvens OddsEvensLedger
 
-local notation "rt" => OddsEvensService.timeouts
-local notation "wire" => OddsEvensService.scheduler
+local notation "rt" => OddsEvensLedger.timeouts
+local notation "wire" => OddsEvensLedger.builder
 local notation "raw" => OddsEvens.bounds.rawMenu rt leaks
 local notation "ledgerModel" =>
   ReactiveApplication.ResponseMenu.information (raw) initial horizon wire
@@ -63,24 +63,24 @@ private theorem fairRaw_readout :
   let joint := fun s : app.ProtocolState => (read s, pay s)
   let record := fun result : Option (Config Player simpleExpr program.terminalCtx) =>
     (result, disqualificationReadoutUtility setup (fun _ => ()) sourceUtility (fun _ => 0) result)
-  have physical := (raw).run_restrict_eq_roundsFrom initial horizon wire fairOpeningClients
+  have onLedger := (raw).run_restrict_eq_roundsFrom initial horizon wire fairOpeningClients
     fairOpening_admissible
   change ((raw).run initial horizon wire fairRaw).map (fun h => h.state) =
-    (app.roundsFrom initial wire fairOpeningClients horizon).map app.finished at physical
-  have rawRead := congrArg (PMF.map read) physical
+    (app.roundsFrom initial wire fairOpeningClients horizon).map app.finished at onLedger
+  have rawRead := congrArg (PMF.map read) onLedger
   have rawObs : ((raw).run initial horizon wire fairRaw).map (fun h => read h.state) =
       (app.roundsFrom initial wire fairOpeningClients horizon).map
         (fun e => read (app.finished e)) := by
     simpa only [PMF.map_comp, Function.comp_def] using rawRead
   have graph := sourceReadout_distribution_of_config_distribution setup rt leaks _
-    (sourceServiceClientPolicy_canonicalGraph_config_distribution_eq (turns := horizon)
-      rt leaks wire (fun _ => 3) (fun _ => 2) (coins) contract specification.timely)
+    (compiledClient_canonicalGraph_config_distribution_eq (turns := horizon)
+      rt leaks wire (fun _ => 3) (fun _ => 2) (coins) timely specification.meets)
   have decoded := congrArg (PMF.map some) (canonical_setup_distribution setup (normalized))
   rw [PMF.map_comp] at decoded
   have equiv := rawObs.trans (graph.trans decoded)
   have amounts (s : app.ProtocolState) : joint s = record (read s) := by
     refine Prod.ext rfl (funext fun i => ?_)
-    exact physicalService.zeroExit_eq_readout (fun _ => ()) sourceUtility s i
+    exact unauditedLedger.zeroExit_eq_readout (fun _ => ()) sourceUtility s i
   change ((raw).run initial horizon wire fairRaw).map (fun h => joint h.state) = _
   calc
     _ = ((raw).run initial horizon wire fairRaw).map (record ∘ fun h => read h.state) :=

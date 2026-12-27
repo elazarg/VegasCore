@@ -34,7 +34,7 @@ private theorem SourceResidual.terminal_owed_of_replay_prefix
     (residual : SourceResidual setup profile rank before)
     (path : Relation.ReflTransGen EventGraph.Config.Step before final)
     (terminal : final.cut.Terminal) (who : Player) (point : ProtocolState setup.program)
-    (decoded : sourceServicePrefix? setup rank before = some point)
+    (decoded : orderedPrefix? setup rank before = some point)
     (owed : ProtocolState.OwesFailure who setup.program point) :
     ∃ finalPoint : ProtocolState setup.program,
       ProtocolState.OwesFailure who setup.program finalPoint ∧
@@ -56,7 +56,7 @@ private theorem SourceResidual.terminal_owed_of_replay_prefix
     (ProtocolState.entry lastResidual.program lastResidual.source)
   have finalOwed : ProtocolState.OwesFailure who setup.program finalPoint :=
     remains _ lastResidual.decode
-  have read := sourceServicePrefix?_terminal_readout setup final
+  have read := orderedPrefix?_terminal_readout setup final
   rw [lastResidual.decode, decodeConfig?_terminal setup.program ⟨final, terminal⟩] at read
   exact ⟨finalPoint, finalOwed, read⟩
 
@@ -68,7 +68,7 @@ theorem SourceResidual.failedReveals_of_owesFailure_path
     (residual : SourceResidual setup profile rank before)
     (path : Relation.ReflTransGen EventGraph.Config.Step before final)
     (terminal : final.cut.Terminal) (who : Player) (point : ProtocolState setup.program)
-    (decoded : sourceServicePrefix? setup rank before = some point)
+    (decoded : orderedPrefix? setup rank before = some point)
     (owed : ProtocolState.OwesFailure who setup.program point) :
     1 ≤ failedReveals setup.program who
       (publicOutcome setup.program (terminalConfig setup.program ⟨final, terminal⟩)) := by
@@ -170,7 +170,7 @@ theorem SourceResidual.failedReveals_of_matching_binding_records
     {profile : BehavioralProfile setup.program} {rank : Nat}
     {sourceGhost : setup.informationGraph.Config}
     (residual : SourceResidual setup profile rank sourceGhost)
-    (initial : State L setup.context) (focal : Player)
+    (initial : State L setup.context) (deviator : Player)
     (origin ghost final : (setup.dataflowGraph.withDependencies deps).Config) (start : Nat)
     (originReach : EventGraph.Config.Reachable (graph := setup.dataflowGraph.withDependencies deps)
       (setup.eventInputs initial) origin)
@@ -186,11 +186,11 @@ theorem SourceResidual.failedReveals_of_matching_binding_records
         .binding owner payload)
     (records : ∀ event : (setup.dataflowGraph.withDependencies deps).EventId,
       start ≤ event.val → event.val < rank →
-      (setup.dataflowGraph.withDependencies deps).actor? event = some focal →
+      (setup.dataflowGraph.withDependencies deps).actor? event = some deviator →
       completionOf ghost event = completionOf final event)
-    (owed : ProtocolState.OwesFailure focal setup.program
+    (owed : ProtocolState.OwesFailure deviator setup.program
       (residual.point.lift (ProtocolState.entry residual.program residual.source))) :
-    1 ≤ failedReveals setup.program focal
+    1 ≤ failedReveals setup.program deviator
       (publicOutcome setup.program (terminalConfig setup.program
         ⟨rankedConfig (graph := setup.dataflowGraph.withDependencies deps) final terminal,
           rankedConfig_terminal (graph := setup.dataflowGraph.withDependencies deps)
@@ -222,8 +222,8 @@ theorem SourceResidual.failedReveals_of_matching_binding_records
     Config.Step.path_prefix_at (graph := G) initialPath (EventOrder.Cut.empty_isPrefix _)
       orderedTerminal (Nat.zero_le rank) residual.reads.checkpoint.ordered.1
   have restrictedInfo := Config.restrictionOf_path replayOrdered suffixPath
-  let replayNative := G.fromSequentialConfig replay
-  have restricted : replayNative.RestrictionOf (fun event => event.val < rank) final := by
+  let replayLedger := G.fromSequentialConfig replay
+  have restricted : replayLedger.RestrictionOf (fun event => event.val < rank) final := by
     constructor
     · intro event
       have record := restrictedInfo.records event
@@ -237,17 +237,17 @@ theorem SourceResidual.failedReveals_of_matching_binding_records
     intro event
     have same := congrArg (fun key => event ∈ key.1.completed) ghostKey
     exact same ▸ residual.reads.checkpoint.ordered.2 event
-  have masked := playerStore_eq_of_binding_replay_prefix focal origin ghost final replayNative
+  have masked := playerStore_eq_of_binding_replay_prefix deviator origin ghost final replayLedger
     start rank originReach before ghostOrdered ghostPath finalPath restricted bindings records
   have ghostStore : ghost.store = sourceGhost.store := by
     funext field
     have same := congrArg (fun key => key.2.1 field) ghostKey
     cases field <;> exact same
-  have replayStore : replayNative.store = replay.store := by
+  have replayStore : replayLedger.store = replay.store := by
     funext field
     cases field <;> rfl
-  have maskedSource : setup.informationGraph.playerStore focal sourceGhost.store =
-      setup.informationGraph.playerStore focal replay.store := by
+  have maskedSource : setup.informationGraph.playerStore deviator sourceGhost.store =
+      setup.informationGraph.playerStore deviator replay.store := by
     rw [ghostStore, replayStore] at masked
     exact masked
   obtain ⟨nextRank, ⟨nextResidual⟩⟩ :=
@@ -255,7 +255,7 @@ theorem SourceResidual.failedReveals_of_matching_binding_records
   have sameRank : nextRank = rank := nextResidual.reads.checkpoint.ordered.unique replayOrdered
   subst nextRank
   have replayOwed := owesFailure_of_decoded_playerStore_eq (graph := setup.informationGraph)
-    focal setup.program
+    deviator setup.program
     (ContextRefs.initial setup.context (outputLayout setup.program)) []
     (Revelations.initial setup.context) (outputRef setup.program) rank
     sourceGhost.store replay.store
@@ -263,7 +263,7 @@ theorem SourceResidual.failedReveals_of_matching_binding_records
     sourceGhost.disqualifications replay.disqualifications _ _ residual.decode nextResidual.decode
       maskedSource owed
   exact nextResidual.failedReveals_of_owesFailure_path suffixPath
-    (rankedConfig_terminal (graph := G) final terminal) focal _ nextResidual.decode replayOwed
+    (rankedConfig_terminal (graph := G) final terminal) deviator _ nextResidual.decode replayOwed
 
 end
 

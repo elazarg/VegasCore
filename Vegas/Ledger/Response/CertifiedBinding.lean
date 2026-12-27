@@ -10,7 +10,7 @@ public import Vegas.Ledger.Response.ExecutionFacts
 
 noncomputable section
 
-namespace Vegas.EventGraphRuntime
+namespace Vegas.Ledger
 
 open EventGraph Interaction
 
@@ -78,4 +78,4 @@ theorem submission_of_fresh_binding_certificate (state : State graph) (owner : P
         rfl
     · cases certificate
 
-end Vegas.EventGraphRuntime
+end Vegas.Ledger

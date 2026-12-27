@@ -58,7 +58,7 @@ def PatchMap.afterSample {who : Player} {Γ : SourceCtx Player L} (patched : Pat
   fun selected view => match selected with
     | .there prior => patched prior (view.back false)
 
-/-- Restore an active original binding choice, distinguishing omission from no callback. -/
+/-- Restore an active original binding choice, distinguishing omission from no activation. -/
 def ViewMap.afterCommit {who : Player} {Γ : SourceCtx Player L} (unpatch : ViewMap who Γ)
     (ownStep : Bool) (name : VarId) (owner : Player) (payload : L.Ty)
     (original : DecisionView who Γ → Option (Option (PublicationResult (L.Val payload)))) :
@@ -101,7 +101,7 @@ def PatchMap.afterReveal {who : Player} {Γ : SourceCtx Player L} (patched : Pat
   match selected with
   | .there prior => patched prior (view.back ownStep)
 
-/-- Read a genuine active binding callback, with an outer option for no callback. -/
+/-- Read a genuine active binding activation, with an outer option for no activation. -/
 def PurePolicy.commitChoice {who : Player} {Γ : SourceCtx Player L} (unpatch : ViewMap who Γ)
     (owner : Player) (payload : L.Ty)
     (kernel : (owner = who) → (view : DecisionView who Γ) → who ∉ view.disqualified →
@@ -112,7 +112,7 @@ def PurePolicy.commitChoice {who : Player} {Γ : SourceCtx Player L} (unpatch : 
     else none
   else none
 
-/-- Read a genuine active disclosure callback. -/
+/-- Read a genuine active disclosure activation. -/
 def PurePolicy.revealChoice {who : Player} {Γ : SourceCtx Player L} (unpatch : ViewMap who Γ)
     (owner : Player)
     (kernel : (owner = who) → (view : DecisionView who Γ) → who ∉ view.disqualified → Bool) :
@@ -323,7 +323,7 @@ theorem Patched.commit_own {who : Player} {Γ : SourceCtx Player L}
     (valid : Patched unpatch patched left right) (name : VarId) (payload : L.Ty)
     (guard : SourceGuard L Γ who name payload) (choice : Option (PublicationResult (L.Val payload)))
     (original : DecisionView who Γ → Option (Option (PublicationResult (L.Val payload))))
-    (callback : original (right.view who) =
+    (activation : original (right.view who) =
       if who ∈ right.disqualified then none else some choice) :
     Patched (unpatch.afterCommit true name who payload original)
       (PatchMap.afterCommit patched true name who payload original)
@@ -341,7 +341,7 @@ theorem Patched.commit_own {who : Player} {Γ : SourceCtx Player L}
   replacedEq selected replaced := by
     cases selected with
     | here =>
-        simp only [PatchMap.afterCommit, back_own_commit_view, callback] at replaced
+        simp only [PatchMap.afterCommit, back_own_commit_view, activation] at replaced
         by_cases inactive : who ∈ right.disqualified
         · simp only [inactive, ite_true] at replaced
           contradiction
@@ -358,7 +358,7 @@ theorem Patched.commit_own {who : Player} {Γ : SourceCtx Player L}
   keptEq selected kept := by
     cases selected with
     | here =>
-        simp only [PatchMap.afterCommit, back_own_commit_view, callback] at kept
+        simp only [PatchMap.afterCommit, back_own_commit_view, activation] at kept
         by_cases inactive : who ∈ right.disqualified
         · have leftInactive : who ∈ left.disqualified := valid.disqualified ▸ inactive
           simp [commitSuccessor, inactive, leftInactive]
@@ -394,7 +394,7 @@ theorem Patched.commit_own {who : Player} {Γ : SourceCtx Player L}
       funext cellName cell selected
       cases selected with
       | here =>
-          rw [callback]
+          rw [activation]
           by_cases inactive : who ∈ right.disqualified
           · have leftInactive : who ∈ left.disqualified := valid.disqualified ▸ inactive
             simp [Config.view, sourceObserve, Env.get, Env.cons, commitSuccessor, inactive,
@@ -427,7 +427,7 @@ theorem Patched.commit_own {who : Player} {Γ : SourceCtx Player L}
       simp only [ViewMap.afterCommit, back_own_commit_view]
       have previous : (unpatch (right.view who)).2 = left.history who :=
         congrArg DecisionView.history valid.unpatchEq
-      rw [previous, callback]
+      rw [previous, activation]
       by_cases inactive : who ∈ right.disqualified
       · have leftInactive : who ∈ left.disqualified := valid.disqualified ▸ inactive
         simp [commitSuccessor, inactive, leftInactive]
@@ -563,7 +563,7 @@ theorem Patched.reveal {who : Player} {Γ : SourceCtx Player L}
     (resultEq : (revealSuccessor published selected right repaired).state.get .here =
       (revealSuccessor published selected left disclose).state.get .here)
     (original : DecisionView who Γ → Option Bool)
-    (callback : original (right.view who) =
+    (activation : original (right.view who) =
       if owner = who ∧ owner ∉ right.disqualified then some disclose else none) :
     Patched (unpatch.afterReveal (decide (owner = who)) published name owner payload original)
       (PatchMap.afterReveal patched (decide (owner = who)) published payload)
@@ -623,7 +623,7 @@ theorem Patched.reveal {who : Player} {Γ : SourceCtx Player L}
       simp only [ViewMap.afterReveal, back_reveal_view]
       have previous : (unpatch (right.view who)).2 = left.history who :=
         congrArg DecisionView.history valid.unpatchEq
-      rw [previous, callback]
+      rw [previous, activation]
       by_cases own : owner = who
       · subst owner
         by_cases inactive : who ∈ right.disqualified
@@ -655,11 +655,11 @@ theorem Patched.own_proposal {who : Player} {Γ : SourceCtx Player L}
     | false => simp [valid.keptEq selected replaced]
 
 omit [IExpr.ResultTypes L] in
-private theorem active_callback_congr {who : Player} {Γ : SourceCtx Player L} {α : Type}
-    (callback : (view : DecisionView who Γ) → who ∉ view.disqualified → α)
+private theorem active_activation_congr {who : Player} {Γ : SourceCtx Player L} {α : Type}
+    (activation : (view : DecisionView who Γ) → who ∉ view.disqualified → α)
     {left right : DecisionView who Γ} (same : left = right)
     (leftActive : who ∉ left.disqualified) (rightActive : who ∉ right.disqualified) :
-    callback left leftActive = callback right rightActive := by
+    activation left leftActive = activation right rightActive := by
   cases same
   rfl
 
@@ -722,7 +722,7 @@ theorem bindValues_publicProjection_eq {who : Player} {Γ : SourceCtx Player L}
                 (policy.1 rfl (left.view who) leftActive)) := by
             rw [commitKernel, normalized]
             simp only [PurePolicy.toBehavioral, PurePolicy.bindValuesFrom]
-            rw [active_callback_congr (policy.1 rfl) valid.unpatchEq inactive leftActive]
+            rw [active_activation_congr (policy.1 rfl) valid.unpatchEq inactive leftActive]
           have originalKernel : commitKernel profile (left.view who) leftActive =
               PMF.pure (policy.1 rfl (left.view who) leftActive) := by
             rw [commitKernel, original]
@@ -732,7 +732,8 @@ theorem bindValues_publicProjection_eq {who : Player} {Γ : SourceCtx Player L}
           apply ih _ _ policy.2 (afterCommit profile)
             (afterCommit translated) tailsAgree originalTail normalizedTail
           apply valid.commit_own name payload guard (policy.1 rfl (left.view who) leftActive)
-          have restored := active_callback_congr (policy.1 rfl) valid.unpatchEq inactive leftActive
+          have restored := active_activation_congr (policy.1 rfl) valid.unpatchEq inactive
+              leftActive
           simpa [PurePolicy.commitChoice, inactive] using congrArg some restored
       · have choices : PurePolicy.commitChoice unpatch owner payload policy.1 =
             fun _ => none := by funext view; simp only [PurePolicy.commitChoice, own, dite_false]
@@ -750,7 +751,7 @@ theorem bindValues_publicProjection_eq {who : Player} {Γ : SourceCtx Player L}
                 exact valid.disqualified ▸ active) := by
           intro active
           rw [commitKernel, commitKernel, agree owner own]
-          exact active_callback_congr ((profile owner).1 rfl)
+          exact active_activation_congr ((profile owner).1 rfl)
             (valid.foreignView owner own) _ _
         simp only [runFrom, PMF.map_bind]
         by_cases inactive : owner ∈ right.disqualified
@@ -802,7 +803,7 @@ theorem bindValues_publicProjection_eq {who : Player} {Γ : SourceCtx Player L}
               PMF.pure repaired := by
             rw [revealKernel, normalized]
             simp only [PurePolicy.toBehavioral, PurePolicy.bindValuesFrom]
-            rw [active_callback_congr (policy.1 rfl) valid.unpatchEq inactive leftActive]
+            rw [active_activation_congr (policy.1 rfl) valid.unpatchEq inactive leftActive]
           have originalKernel : revealKernel profile (left.view who) leftActive =
               PMF.pure disclose := by
             rw [revealKernel, original]
@@ -816,7 +817,7 @@ theorem bindValues_publicProjection_eq {who : Player} {Γ : SourceCtx Player L}
           simpa only [decide_true] using valid.reveal published name who payload selected disclose
             repaired (fun different => (different rfl).elim) resultEq
             (PurePolicy.revealChoice unpatch who policy.1) (by
-              have restored := active_callback_congr (policy.1 rfl) valid.unpatchEq
+              have restored := active_activation_congr (policy.1 rfl) valid.unpatchEq
                 inactive leftActive
               simpa [PurePolicy.revealChoice, inactive, disclose] using congrArg some restored)
       · have choices : PurePolicy.revealChoice unpatch owner policy.1 = fun _ => none := by
@@ -835,7 +836,7 @@ theorem bindValues_publicProjection_eq {who : Player} {Γ : SourceCtx Player L}
                 exact valid.disqualified ▸ active) := by
           intro active
           rw [revealKernel, revealKernel, agree owner own]
-          exact active_callback_congr ((profile owner).1 rfl)
+          exact active_activation_congr ((profile owner).1 rfl)
             (valid.foreignView owner own) _ _
         have nextValid : ∀ disclose,
             Patched (unpatch.afterReveal false published name owner payload (fun _ => none))

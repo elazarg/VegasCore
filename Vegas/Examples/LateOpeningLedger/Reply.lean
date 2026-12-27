@@ -6,15 +6,15 @@ public import Vegas.Examples.LateOpeningLedger.Expiry
 
 @[expose] public section
 
-/-! # The receiver's native response after the publication lottery -/
+/-! # The receiver's ledger response after the publication lottery -/
 
 noncomputable section
 namespace Vegas.Examples.LateOpeningLedger
-open SourceProgram EventGraph EventGraphRuntime Interaction
-open GameTheory.Math.Probability GameTheory.Protocol LateOpeningRuntimeSource
+open SourceProgram EventGraph Ledger Interaction
+open GameTheory.Math.Probability GameTheory.Protocol LateOpeningSource
 
-abbrev answerCandidate : Handle nativeGraph := (bob, .prepared 0)
-abbrev answerField : FieldRef nativeGraph.layout (.binding bob (.range 0 5)) :=
+abbrev answerCandidate : Handle ledgerGraph := (bob, .prepared 0)
+abbrev answerField : FieldRef ledgerGraph.layout (.binding bob (.range 0 5)) :=
   ⟨.inr bobBindEvent, rfl⟩
 
 def bindAnswer (answer : Answer) : app.Submission :=
@@ -24,19 +24,19 @@ def openAnswer (answer : Answer) : app.Submission :=
   disclosureSubmission (.opening bobRevealEvent answerCandidate ⟨.range 0 5, answer⟩)
 
 /-- The two lottery branches differ in the publication and in the time when the receiver's
-binding became ready. Both reach the answer callback at clock three. -/
+binding became ready. Both reach the answer activation at clock three. -/
 def postLotteryState (bit : Bool) (label : Fin 3) (published : Bool) : app.State :=
-  let before : app.State := { initialPhysical bit label with clock := if published then 2 else 3 }
+  let before : app.State := { initialLedger bit label with clock := if published then 2 else 3 }
   { before.complete aliceEvent (initial_opening_ready bit label) published
       (if published then .success bit else .failure) with clock := 3 }
 
-theorem expiry_physical (bit : Bool) (label : Fin 3) (slot : Fin 2) (published : Bool) :
+theorem expiry_ledger (bit : Bool) (label : Fin 3) (slot : Fin 2) (published : Bool) :
     (afterExpiry bit label slot published).application = postLotteryState bit label published := by
   cases published
   · rfl
   · change { (acceptedLottery bit label slot (slot == 0)).application with
       clock := (acceptedLottery bit label slot (slot == 0)).application.clock + 1 } = _
-    rw [acceptedLottery_physical]
+    rw [acceptedLottery_ledger]
     rfl
 
 def registeredAnswer (bit : Bool) (label : Fin 3) (published : Bool) (answer : Answer) :
@@ -45,8 +45,8 @@ def registeredAnswer (bit : Bool) (label : Fin 3) (published : Bool) (answer : A
 
 theorem answer_ready (bit : Bool) (label : Fin 3) (published : Bool) (answer : Answer) :
     (registeredAnswer bit label published answer).config.cut.Ready bobBindEvent := by
-  change bobBindEvent ∉ ({aliceEvent} : Finset nativeGraph.EventId) ∧
-    nativeGraph.order.predecessors bobBindEvent ⊆ {aliceEvent}
+  change bobBindEvent ∉ ({aliceEvent} : Finset ledgerGraph.EventId) ∧
+    ledgerGraph.order.predecessors bobBindEvent ⊆ {aliceEvent}
   decide
 
 def boundAnswer (bit : Bool) (label : Fin 3) (published : Bool) (answer : Answer) :
@@ -75,7 +75,7 @@ theorem answer_binding_accepts (bit : Bool) (label : Fin 3) (published : Bool)
   have unused : s.HandleUnused answerCandidate := by
     intro field
     let inputs := setup.eventInputs (sourceInitial bit label)
-    change (State.initial (graph := nativeGraph) inputs).accepted field ≠ some answerCandidate
+    change (State.initial (graph := ledgerGraph) inputs).accepted field ≠ some answerCandidate
     intro accepted
     obtain ⟨_, _, _, _, _, same⟩ := State.initial_accepted_eq_some _ _ _ accepted
     cases same
@@ -125,8 +125,8 @@ theorem answer_opening_packet (bit : Bool) (label : Fin 3) (published : Bool) (a
 
 theorem answer_open_ready (bit : Bool) (label : Fin 3) (published : Bool) (answer : Answer) :
     (boundAnswer bit label published answer).config.cut.Ready bobRevealEvent := by
-  change bobRevealEvent ∉ insert bobBindEvent ({aliceEvent} : Finset nativeGraph.EventId) ∧
-    nativeGraph.order.predecessors bobRevealEvent ⊆ insert bobBindEvent {aliceEvent}
+  change bobRevealEvent ∉ insert bobBindEvent ({aliceEvent} : Finset ledgerGraph.EventId) ∧
+    ledgerGraph.order.predecessors bobRevealEvent ⊆ insert bobBindEvent {aliceEvent}
   decide
 
 def settledAnswer (bit : Bool) (label : Fin 3) (published : Bool) (answer : Answer) :
@@ -148,8 +148,8 @@ theorem answer_opening_accepts (bit : Bool) (label : Fin 3) (published : Bool)
     cases published
     · exact (by decide : bob ∉ ({alice} : Finset Player))
     · exact Finset.notMem_empty bob
-  let checks := match (nativeGraph.nodes bobRevealEvent :
-      EventCode nativeGraph.layout (.publication (.range 0 5))) with
+  let checks := match (ledgerGraph.nodes bobRevealEvent :
+      EventCode ledgerGraph.layout (.publication (.range 0 5))) with
     | .resolve _ _ _ checks => checks
   rw [handle_opening_eq deadlines s (bob, 1) bobRevealEvent answerCandidate bob (.range 0 5)
     answerField checks rfl rfl (nodeView_eq_resolve rfl rfl)
@@ -169,14 +169,14 @@ theorem answer_opening_accepts (bit : Bool) (label : Fin 3) (published : Bool)
 
 theorem reply_readout {execution : app.Execution} (bit : Bool) (label : Fin 3) (published : Bool)
     (answer : Answer)
-    (physical : execution.application.config = (settledAnswer bit label published answer).config) :
+    (onLedger : execution.application.config = (settledAnswer bit label published answer).config) :
     sourceReadout setup deadlines leaks (app.finished execution) =
       some (finalConfig bit label published answer true) := by
-  change serviceSourceReadout _ _ _ _ (some _) = _
-  rw [serviceSourceReadout_eq_decode]
+  change ledgerReadout _ _ _ _ (some _) = _
+  rw [ledgerReadout_eq_decode]
   change decodeConfig? program program _ _ _ _ execution.application.config.store
     execution.application.config.history = _
-  rw [physical, decodeConfig?]
+  rw [onLedger, decodeConfig?]
   have read : decodeState? (terminalRefs program)
       (settledAnswer bit label published answer).config.store =
         some (finalState bit label published answer true) := by

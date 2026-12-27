@@ -20,21 +20,21 @@ namespace Vegas
 open SourceProgram
 
 open GameTheory GameTheory.Protocol GameTheory.Protocol.ExecutionProtocol
-  GameTheory.Math.Probability Interaction EventGraphRuntime
+  GameTheory.Math.Probability Interaction Ledger
 
 variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
   {setup : Setup (Player := Player) (L := L)}
   {timeouts : EventTimeouts setup.informationGraph}
   {leaks : MessageNetwork.ObservationRule Player (WitnessedPacket setup.informationGraph)}
-  {horizon : Nat} {scheduler : (application setup timeouts leaks).Scheduler}
+  {horizon : Nat} {builder : (application setup timeouts leaks).Builder}
 
-/-- **The transmitting disclosure.** Along every history of the supplied runtime,
+/-- **The transmitting disclosure.** Along every history of the supplied ledger,
 at a reveal owned by the player, a transmitting canonical disclosure opens the
 accepted handle of the revealed binding, owned by the player and openable to
 the binding's stored value. -/
 theorem disclosure_transmits_form {control : (application setup timeouts leaks).Control}
     (trace : ((application setup timeouts leaks).protocol (initialDistribution setup) horizon
-      scheduler).Trace
+      builder).Trace
       (some control))
     (who : Player) (event : setup.informationGraph.EventId)
     {payload : L.Ty} {binding : EventGraph.FieldRef setup.informationGraph.layout (.binding who
@@ -46,7 +46,7 @@ theorem disclosure_transmits_form {control : (application setup timeouts leaks).
     (node : nodeView setup.informationGraph event = .resolve who payload binding checks outputEq
       codeEq)
     (material : (application setup timeouts leaks).Submission)
-    (sends : (canonicalServiceDecision timeouts leaks who (control.execution.logs who)
+    (sends : (canonicalResponse timeouts leaks who (control.execution.logs who)
       (control.execution.observe (application setup timeouts leaks) who) event
       (cast (congrArg EventGraph.EventField.Action outputEq.symm) true)).transmission =
         some material) :
@@ -57,8 +57,8 @@ theorem disclosure_transmits_form {control : (application setup timeouts leaks).
         (cast (congrArg EventGraph.EventField.Action outputEq.symm) true)
         (control.execution.observe (application setup timeouts leaks) who).application =
           some (.opening event handle ⟨payload, value⟩) := by
-  have facts := legalFacts _ leaks _ horizon scheduler control trace
-  have active := canonicalServiceDecision_active timeouts leaks who
+  have facts := legalFacts _ leaks _ horizon builder control trace
+  have active := canonicalResponse_active timeouts leaks who
     (control.execution.logs who) (control.execution.observe (application setup timeouts leaks) who)
     event _ material sends
   rcases reactiveResolutionPacket_shape who event payload binding checks outputEq
@@ -79,8 +79,8 @@ theorem disclosure_transmits_form {control : (application setup timeouts leaks).
     subst same
     exact ⟨provenance, value, acceptedProvenance, owned, openable, packet⟩
   · exfalso
-    simp only [EventGraphRuntime.canonicalServiceDecision,
-      EventGraphRuntime.canonicalReactiveDecision, ite_eq_right active, node, silent,
+    simp only [Ledger.canonicalResponse,
+      Ledger.canonicalAction, ite_eq_right active, node, silent,
       Option.map_none, ReactiveApplication.SubmissionNormalization.action] at sends
     cases sends
 
@@ -89,7 +89,7 @@ player's own candidate, and a forwarded fact is sound evidence of the
 network. -/
 theorem resolved_fact_holds {control : (application setup timeouts leaks).Control}
     (trace : ((application setup timeouts leaks).protocol (initialDistribution setup) horizon
-      scheduler).Trace
+      builder).Trace
       (some control))
     (who : Player) (request : EvidenceRequest setup.informationGraph) (fact : OpeningFact
       setup.informationGraph)
@@ -99,7 +99,7 @@ theorem resolved_fact_holds {control : (application setup timeouts leaks).Contro
         (control.execution.observe (application setup timeouts leaks) who)) = some fact) :
     control.execution.application.candidates.lookup fact.handle = .openable fact.raw := by
   classical
-  have facts := legalFacts _ leaks _ horizon scheduler control trace
+  have facts := legalFacts _ leaks _ horizon builder control trace
   cases request with
   | none => cases resolved
   | owned owned =>
@@ -139,7 +139,7 @@ is the opening of its handle at its value, with the canonical certificate of
 that opening. -/
 theorem disclosure_normal_form {control : (application setup timeouts leaks).Control}
     (trace : ((application setup timeouts leaks).protocol (initialDistribution setup) horizon
-      scheduler).Trace
+      builder).Trace
       (some control))
     (who : Player) (event : setup.informationGraph.EventId)
     {payload : L.Ty} {binding : EventGraph.FieldRef setup.informationGraph.layout (.binding who
@@ -151,14 +151,14 @@ theorem disclosure_normal_form {control : (application setup timeouts leaks).Con
     (node : nodeView setup.informationGraph event = .resolve who payload binding checks outputEq
       codeEq)
     (material : (application setup timeouts leaks).Submission)
-    (sends : (canonicalServiceDecision timeouts leaks who (control.execution.logs who)
+    (sends : (canonicalResponse timeouts leaks who (control.execution.logs who)
       (control.execution.observe (application setup timeouts leaks) who) event
       (cast (congrArg EventGraph.EventField.Action outputEq.symm) true)).transmission =
         some material) :
     ∃ (handle : Handle setup.informationGraph) (value : L.Val payload),
       control.execution.application.accepted binding.field = some handle ∧ handle.1 = who ∧
       control.execution.application.candidates.lookup handle = .openable ⟨payload, value⟩ ∧
-      canonicalServiceDecision timeouts leaks who (control.execution.logs who)
+      canonicalResponse timeouts leaks who (control.execution.logs who)
           (control.execution.observe (application setup timeouts leaks) who) event
           (cast (congrArg EventGraph.EventField.Action outputEq.symm) true) =
         ⟨some ⟨⟨.opening event handle ⟨payload, value⟩, none⟩,
@@ -167,7 +167,7 @@ theorem disclosure_normal_form {control : (application setup timeouts leaks).Con
             (control.execution.observe (application setup timeouts leaks) who))
             (some ⟨handle, ⟨payload, value⟩⟩)⟩⟩ := by
   classical
-  have active := canonicalServiceDecision_active timeouts leaks who
+  have active := canonicalResponse_active timeouts leaks who
     (control.execution.logs who) (control.execution.observe (application setup timeouts leaks) who)
     event _ material sends
   obtain ⟨handle, value, accepted, owner, openable, packetEq⟩ :=
@@ -179,12 +179,12 @@ theorem disclosure_normal_form {control : (application setup timeouts leaks).Con
     change control.execution.application.candidates.lookup (who, handle.2) = _
     rw [show (who, handle.2) = handle from Prod.ext owner.symm rfl]
     exact openable
-  unfold EventGraphRuntime.canonicalServiceDecision
-  simp only [EventGraphRuntime.canonicalReactiveDecision, ite_eq_right active, node, packetEq,
+  unfold Ledger.canonicalResponse
+  simp only [Ledger.canonicalAction, ite_eq_right active, node, packetEq,
     Option.map_some]
   rw [disclosureSubmission_normalize_opening who _ event handle _ owner verified]
   simp only [ReactiveApplication.SubmissionNormalization.action,
-    EventGraphRuntime.reactiveNormalization, WitnessedSubmission.normalizeReactive,
+    Ledger.reactiveNormalization, WitnessedSubmission.normalizeReactive,
     disclosureSubmission, Submission.normalizeReactive_none, EvidenceRequest.normalize,
     EvidenceRequest.resolve, Submission.candidateAfter, owner, verified, and_self,
     ↓reduceIte]
@@ -200,7 +200,7 @@ the accepted handle, and the certificate opens that handle to its stored
 value. -/
 theorem onePacket_opening_eq_disclosure {control : (application setup timeouts leaks).Control}
     (trace : ((bounds.onePacketMenu timeouts leaks).protocol (initialDistribution setup) horizon
-      scheduler).Trace (some control))
+      builder).Trace (some control))
     (who : Player) (event : setup.informationGraph.EventId)
     {payload : L.Ty} {binding : EventGraph.FieldRef setup.informationGraph.layout (.binding who
       payload)}
@@ -211,7 +211,7 @@ theorem onePacket_opening_eq_disclosure {control : (application setup timeouts l
     (node : nodeView setup.informationGraph event = .resolve who payload binding checks outputEq
       codeEq)
     (disclosed : (application setup timeouts leaks).Submission)
-    (sendsDisclosure : (canonicalServiceDecision timeouts leaks who
+    (sendsDisclosure : (canonicalResponse timeouts leaks who
       (control.execution.logs who) (control.execution.observe (application setup timeouts leaks)
         who)
       event (cast (congrArg EventGraph.EventField.Action outputEq.symm) true)).transmission =
@@ -223,22 +223,22 @@ theorem onePacket_opening_eq_disclosure {control : (application setup timeouts l
     (material : (application setup timeouts leaks).Submission)
     (sends : response.transmission = some material)
     (named : material.call.packet.event? setup.informationGraph = some event) :
-    response = canonicalServiceDecision timeouts leaks who (control.execution.logs who)
+    response = canonicalResponse timeouts leaks who (control.execution.logs who)
       (control.execution.observe (application setup timeouts leaks) who) event
       (cast (congrArg EventGraph.EventField.Action outputEq.symm) true) := by
   classical
   have rawTrace : ((application setup timeouts leaks).protocol (initialDistribution setup) horizon
-    scheduler).Trace
+    builder).Trace
       (some control) :=
-    (bounds.onePacketMenu timeouts leaks).toRawTrace (initialDistribution setup) horizon scheduler
+    (bounds.onePacketMenu timeouts leaks).toRawTrace (initialDistribution setup) horizon builder
       trace
-  have facts := legalFacts _ leaks _ horizon scheduler control rawTrace
+  have facts := legalFacts _ leaks _ horizon builder control rawTrace
   have recalled := countRecall_history timeouts leaks rawTrace
-  have clean := (bounds.onePacketMenu_countClean timeouts leaks scheduler).history
+  have clean := (bounds.onePacketMenu_countClean timeouts leaks builder).history
     (initialDistribution setup) horizon (fun state _ => countClean_initial timeouts leaks state)
       trace
   have signed := signedCommitments_history timeouts leaks (initialDistribution setup)
-    (serviceInitialDistribution_initialized setup) horizon scheduler rawTrace
+    (ledgerInitialDistribution_initialized setup) horizon builder rawTrace
   obtain ⟨handle, value, accepted, owner, openable, disclosureEq⟩ :=
     disclosure_normal_form (timeouts := timeouts) rawTrace who event node disclosed sendsDisclosure
   rw [disclosureEq]

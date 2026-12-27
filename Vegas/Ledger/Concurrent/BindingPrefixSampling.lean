@@ -11,8 +11,8 @@ public import Vegas.Ledger.Client.FirstTurnMixture
 
 /-! # Predrawing a later private binding from its source prefix
 
-Earlier fixed records of the same owner determine the callback at a later binding.
-Its action can be sampled before the complete stopped native execution, while
+Earlier fixed records of the same owner determine the activation at a later binding.
+Its action can be sampled before the complete stopped ledger execution, while
 all other clients remain active and the stopping predicate stays unchanged.
 -/
 
@@ -20,7 +20,7 @@ noncomputable section
 
 namespace Vegas
 
-open Interaction EventGraphRuntime EventGraph GameTheory.Math.Probability
+open Interaction Ledger EventGraph GameTheory.Math.Probability
 
 variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
   {graph : Vegas.EventGraph Player L} {timeouts : EventTimeouts graph}
@@ -29,7 +29,7 @@ variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
 
 local notation "app" => reactiveApplication timeouts leaks
 
-theorem turnPolicy_callback_of_binding_paths
+theorem turnPolicy_activation_of_binding_paths
     (relaxed : graph.RevealRelaxedOrdered)
     (profile : graph.BehavioralProfile)
     {seed : graph.Inputs}
@@ -50,20 +50,20 @@ theorem turnPolicy_callback_of_binding_paths
       graph.actor? prior = some who →
       completionOf current.application.config prior = completionOf ghost prior)
     {horizon remaining : Nat} {acting : Option Player}
-    {scheduler : (app).Scheduler}
+    {builder : (app).Builder}
     (trace : ((app).protocol
-      (inputs.map State.initial) horizon scheduler).Trace
+      (inputs.map State.initial) horizon builder).Trace
         (some ⟨remaining, acting, current⟩)) :
     referencePolicy timeouts leaks
         (graph.prefixProfile profile) who (current.logs who)
         (current.observe (app) who) =
       (actionDistribution (graph.prefixProfile profile) ghost event).map
-        (canonicalServiceDecision timeouts leaks who
+        (canonicalResponse timeouts leaks who
           (current.logs who) (current.observe (app) who)
           event) := by
   have currentActive : who ∉ current.application.config.disqualified :=
     current.application.active_of_ready_owned
-      (legalFacts timeouts leaks inputs horizon scheduler _ trace).quiescent currentReady owned
+      (legalFacts timeouts leaks inputs horizon builder _ trace).quiescent currentReady owned
   have turn := current.application.ownTurn?_of_ready (relaxed.actorSerial event) currentReady owned
   have law := prefixProfile_actionDistribution_of_binding_paths relaxed profile origin
     current.application.config ghost start originReach ordered currentPath ghostPath who event
@@ -78,7 +78,7 @@ theorem turnPolicy_callback_of_binding_paths
 before the run starts. -/
 theorem turnPolicy_binding_prefix_mixture
     {horizon count remaining turns : Nat}
-    (scheduler : (app).Scheduler)
+    (builder : (app).Builder)
     (bound : graph.EventId → Nat)
     (relaxed : graph.RevealRelaxedOrdered)
     (profile : graph.BehavioralProfile)
@@ -117,11 +117,11 @@ theorem turnPolicy_binding_prefix_mixture
       start ≤ prior.val → prior.val ≤ event.val →
       graph.actor? prior = some owner → Untouched prior execution)
     (trace : ((app).protocol
-      (inputs.map State.initial) horizon scheduler).Trace
+      (inputs.map State.initial) horizon builder).Trace
         (some ⟨remaining + count, none, execution⟩)) :
-    (app).runUntil scheduler players stop count execution =
+    (app).runUntil builder players stop count execution =
       (actionDistribution (graph.prefixProfile profile) ghost event).bind fun action =>
-        (app).runUntil scheduler
+        (app).runUntil builder
           (Function.update players owner (turnPolicy timeouts leaks bound turns firstTurnTiming
             (fixAction (graph.prefixProfile profile) event action) owner)) stop count
           execution := by
@@ -132,9 +132,9 @@ theorem turnPolicy_binding_prefix_mixture
     have completed : event ∈ execution.application.config.cut.completed :=
       (ordered.2 event).mpr (by omega)
     exact ghostReady.1 (Config.Step.path_completed_mono ghostPath completed)
-  refine turnPolicy_mixture scheduler bound reference owner event players follows stop _
+  refine turnPolicy_mixture builder bound reference owner event players follows stop _
     (fun current =>
-      (∃ used, current ∈ ((app).runRounds scheduler players used execution).support) ∧
+      (∃ used, current ∈ ((app).runRounds builder players used execution).support) ∧
         Relation.ReflTransGen Config.Step execution.application.config current.application.config)
     ?_ ?_ execution trace ⟨⟨0, by
       simp only [ReactiveApplication.runRounds, PMF.mem_support_pure_iff]⟩, .refl⟩ ?_
@@ -148,7 +148,7 @@ theorem turnPolicy_binding_prefix_mixture
       rwa [sameApplication] at middleReady
     have currentActive : owner ∉ current.application.config.disqualified :=
       current.application.active_of_ready_owned
-        (legalFacts timeouts leaks inputs horizon scheduler _ currentTrace).quiescent currentReady
+        (legalFacts timeouts leaks inputs horizon builder _ currentTrace).quiescent currentReady
           owned
     have middlePath : Relation.ReflTransGen Config.Step execution.application.config
         middle.application.config := by
@@ -176,23 +176,23 @@ theorem turnPolicy_binding_prefix_mixture
           intro completed
           exact old ((ordered.2 prior).mp completed)
         obtain ⟨used, reached⟩ := valid.1
-        have records := fixed_reference_binding_record_runRounds scheduler bound turns reference
+        have records := fixed_reference_binding_record_runRounds builder bound turns reference
           owner prior actor payload binding result fixed players follows execution trace truthful
           (untouched prior lower earlier.le actor) pending used current reached priorCompleted
         have actualRecord := (records.resolve_left currentActive).1
         rw [sameApplication]
         exact actualRecord.trans recorded.symm
     obtain ⟨middleTrace⟩ := (app).raw_trace_environment (inputs.map State.initial) horizon
-      scheduler left current middle (.activate owner) currentTrace selected moved
-    exact turnPolicy_callback_of_binding_paths relaxed profile execution.application.config ghost
+      builder left current middle (.activate owner) currentTrace selected moved
+    exact turnPolicy_activation_of_binding_paths relaxed profile execution.application.config ghost
       start initialReach ordered middle middlePath ghostPath owner event owned notPublication
       middleReady ghostReady ghostActive bindings ownRecords middleTrace
   · intro left current _ valid _ next reached
     refine ⟨?_, valid.2.trans
-      (reactive_round_graph_steps timeouts leaks scheduler players current next reached)⟩
+      (reactive_round_graph_steps timeouts leaks builder players current next reached)⟩
     obtain ⟨used, before⟩ := valid.1
     refine ⟨used + 1, ?_⟩
-    rw [(app).runRounds_add scheduler players used 1, PMF.mem_support_bind_iff]
+    rw [(app).runRounds_add builder players used 1, PMF.mem_support_bind_iff]
     exact ⟨current, before, by
       simpa only [ReactiveApplication.runRounds, PMF.bind_pure] using reached⟩
   · intro entry member turn

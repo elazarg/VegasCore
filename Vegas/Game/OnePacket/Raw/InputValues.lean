@@ -10,7 +10,7 @@ public import Vegas.Ledger.Menu.BoundedValues
 /-! # The initial candidates are within the message bounds
 
 If the bounds cover the values of the initial bindings
-(`Vegas.EventGraphRuntime.MessageBounds.CoversInputValues`), then every candidate that can be
+(`Vegas.Ledger.MessageBounds.CoversInputValues`), then every candidate that can be
 opened at the start is within them (`Vegas.candidateValues_initial`).
 -/
 
@@ -21,7 +21,7 @@ namespace Vegas
 open SourceProgram
 
 open GameTheory GameTheory.Protocol GameTheory.Protocol.ExecutionProtocol Interaction
-  EventGraphRuntime
+  Ledger
 
 variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
   {setup : Setup (Player := Player) (L := L)}
@@ -29,7 +29,7 @@ variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
   {bounds : MessageBounds setup.informationGraph}
 
 /-- The message bounds cover every value of every initial binding input. -/
-def EventGraphRuntime.MessageBounds.CoversInputValues (bounds : MessageBounds
+def Ledger.MessageBounds.CoversInputValues (bounds : MessageBounds
   setup.informationGraph) :
     Prop :=
   ∀ input owner payload, setup.informationGraph.inputLayout input = .binding owner payload →
@@ -54,18 +54,18 @@ private theorem openable_of_candidateOfValue (owner : Player)
 variable {leaks : MessageNetwork.ObservationRule Player (WitnessedPacket setup.informationGraph)}
 
 variable {horizon : Nat}
-  {scheduler : (application setup timeouts leaks).Scheduler}
+  {builder : (application setup timeouts leaks).Builder}
 
-/-- Every initial state of the supplied runtime has its openable candidates
+/-- Every initial state of the supplied ledger has its openable candidates
 within the bounds when the bounds cover the initial binding inputs. -/
 theorem candidateValues_initial (covers : bounds.CoversInputValues)
-    (state : EventGraphRuntime.State setup.informationGraph) (member : state ∈ (initialDistribution
+    (state : Ledger.State setup.informationGraph) (member : state ∈ (initialDistribution
       setup).support) :
     bounds.CandidateValues state := by
-  rw [initialDistribution, serviceInitialDistribution, PMF.support_map] at member
+  rw [initialDistribution, ledgerInitialDistribution, PMF.support_map] at member
   obtain ⟨initial, _, rfl⟩ := member
   rintro ⟨owner, slot⟩ raw found
-  rw [EventGraphRuntime.State.initial_candidate] at found
+  rw [Ledger.State.initial_candidate] at found
   cases slot with
   | prepared serial => cases found
   | initial input =>

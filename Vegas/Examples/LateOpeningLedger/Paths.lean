@@ -8,27 +8,27 @@ public import Interaction.ReactiveMessageReadout
 
 @[expose] public section
 
-/-! # Certified late openings and the receiver's information in the native ledger -/
+/-! # Certified late openings and the receiver's information in the ledger -/
 
 noncomputable section
 namespace Vegas.Examples.LateOpeningLedger
-open SourceProgram EventGraph EventGraphRuntime Interaction
-open GameTheory.Math.Probability GameTheory.Protocol LateOpeningRuntimeSource
+open SourceProgram EventGraph Ledger Interaction
+open GameTheory.Math.Probability GameTheory.Protocol LateOpeningSource
 
-abbrev aliceInput : nativeGraph.InputId := ⟨0, by decide⟩
-abbrev aliceCandidate : Handle nativeGraph := (alice, .initial aliceInput)
-abbrev aliceBinding : FieldRef nativeGraph.layout (.binding alice .bool) := ⟨.inl aliceInput, rfl⟩
+abbrev aliceInput : ledgerGraph.InputId := ⟨0, by decide⟩
+abbrev aliceCandidate : Handle ledgerGraph := (alice, .initial aliceInput)
+abbrev aliceBinding : FieldRef ledgerGraph.layout (.binding alice .bool) := ⟨.inl aliceInput, rfl⟩
 
-def initialPhysical (bit : Bool) (label : Fin 3) : app.State :=
-  State.initial (graph := nativeGraph) (setup.eventInputs (sourceInitial bit label))
+def initialLedger (bit : Bool) (label : Fin 3) : app.State :=
+  State.initial (graph := ledgerGraph) (setup.eventInputs (sourceInitial bit label))
 
 def initialExecution (bit : Bool) (label : Fin 3) : app.Execution :=
-  ReactiveApplication.Execution.initial app (initialPhysical bit label)
+  ReactiveApplication.Execution.initial app (initialLedger bit label)
 
 def opening (bit : Bool) : app.Action :=
   windowOpening deadlines leaks aliceEvent aliceCandidate ⟨.bool, bit⟩
 
-def openingMessage (bit : Bool) : Message Player (WitnessedPacket nativeGraph) :=
+def openingMessage (bit : Bool) : Message Player (WitnessedPacket ledgerGraph) :=
   ⟨(alice, 0), ⟨.opening aliceEvent aliceCandidate ⟨.bool, bit⟩,
     some ⟨aliceCandidate, ⟨.bool, bit⟩⟩, some ⟨aliceEvent⟩⟩⟩
 
@@ -39,8 +39,8 @@ def latePlayers (bit : Bool) (slot : Fin 2) : Player → app.Policy :=
     (if who = alice ∧ past.length = 1 + slot.val then opening bit else ⟨none⟩)
 
 def recorded (execution : app.Execution) (command : app.Command)
-    (physical : app.State) : app.Execution :=
-  { execution with application := physical, environmentRecall := execution.environmentRecall ++
+    (onLedger : app.State) : app.Execution :=
+  { execution with application := onLedger, environmentRecall := execution.environmentRecall ++
       [⟨execution.observeEnvironment app, command⟩] }
 
 def protectedSilent (bit : Bool) (label : Fin 3) : app.Execution :=
@@ -93,9 +93,9 @@ theorem fixed_round (q : Chance)
     (selected : command q position (execution.observeEnvironment app) =
       PMF.pure cmd)
     (moved : execution.environmentStep app cmd = PMF.pure next) :
-    app.round (scheduler q) players execution =
+    app.round (builder q) players execution =
       app.resume players (cmd.actor? app) next := by
-  rw [ReactiveApplication.round, scheduler, cursor, selected,
+  rw [ReactiveApplication.round, builder, cursor, selected,
     PMF.pure_bind,
     ReactiveApplication.dispatch, moved, PMF.pure_bind]
 
@@ -103,7 +103,7 @@ theorem fixed_round (q : Chance)
 four-command run, before any Bob response or any discretionary inclusion. -/
 theorem beforeBob_run (q : Chance)
     (bit : Bool) (label : Fin 3) (slot : Fin 2) :
-    app.runRounds (scheduler q) (latePlayers bit slot) 4
+    app.runRounds (builder q) (latePlayers bit slot) 4
       (initialExecution bit label) = PMF.pure (beforeBob bit label slot) := by
   let e0 := initialExecution bit label
   let p0 := recorded e0 (.activate alice) e0.application
@@ -112,7 +112,7 @@ theorem beforeBob_run (q : Chance)
   let e3 := recorded e2 (.application .advanceClock)
     { e2.application with clock := e2.application.clock + 1 }
   let p3 := recorded e3 (.activate alice) e3.application
-  have s0 : app.round (scheduler q)
+  have s0 : app.round (builder q)
       (latePlayers bit slot) e0 =
       PMF.pure e1 := by
     rw [fixed_round q (latePlayers bit slot) e0 p0 0 (.activate alice)
@@ -121,19 +121,19 @@ theorem beforeBob_run (q : Chance)
     change (PMF.pure (if alice = alice ∧ 0 = 1 + slot.val then opening bit else ⟨none⟩)).map
       (p0.respond app alice) = _
     rw [ite_eq_right (by omega), PMF.pure_map]
-  have s1 : app.round (scheduler q)
+  have s1 : app.round (builder q)
       (latePlayers bit slot) e1 =
       PMF.pure e2 := by
     rw [fixed_round q (latePlayers bit slot) e1 e2 1 .wait
       rfl rfl (recorded_wait e1)]
     rfl
-  have s2 : app.round (scheduler q)
+  have s2 : app.round (builder q)
       (latePlayers bit slot) e2 =
       PMF.pure e3 := by
     rw [fixed_round q (latePlayers bit slot) e2 e3 2
       (.application .advanceClock) rfl rfl (recorded_clock e2 rfl)]
     rfl
-  have s3 : app.round (scheduler q)
+  have s3 : app.round (builder q)
       (latePlayers bit slot) e3 =
       PMF.pure (beforeBob bit label slot) := by
     rw [fixed_round q (latePlayers bit slot) e3 p3 3 (.activate alice)
@@ -149,7 +149,7 @@ theorem beforeBob_run (q : Chance)
     ReactiveApplication.runRounds, s3, PMF.pure_bind,
     ReactiveApplication.runRounds]
 
-/-- The owned initial candidate supplies a genuine certificate; the runtime's
+/-- The owned initial candidate supplies a genuine certificate; the ledger's
 readiness token carries no emission time. -/
 theorem firstLate_opening_packet (bit : Bool) (label : Fin 3) :
     app.packet (firstLateDecision bit label).application alice []
@@ -175,7 +175,7 @@ def bobObserved (bit : Bool) (label : Fin 3) (slot : Fin 2) (seen : Bool) : app.
     (if seen then {(alice, 0)} else ∅)).respond app bob ⟨none⟩
 
 theorem bob_round (q : Chance) (bit : Bool) (label : Fin 3) (slot : Fin 2) :
-    app.round (scheduler q) (latePlayers bit slot) (beforeBob bit label slot) =
+    app.round (builder q) (latePlayers bit slot) (beforeBob bit label slot) =
       PMF.pure (bobObserved bit label slot (slot == 0)) := by
   rw [ReactiveApplication.round]
   change (PMF.pure (.activate bob : app.Command)).bind _ = _
@@ -229,7 +229,7 @@ def beforeLottery (bit : Bool) (label : Fin 3) (slot : Fin 2) (seen : Bool) : ap
 
 theorem beforeLottery_run (q : Chance)
     (bit : Bool) (label : Fin 3) (slot : Fin 2) (seen : Bool) :
-    app.runRounds (scheduler q) (latePlayers bit slot) 3
+    app.runRounds (builder q) (latePlayers bit slot) 3
       (bobObserved bit label slot seen) = PMF.pure (beforeLottery bit label slot seen) := by
   let e5 := bobObserved bit label slot seen
   let e6 := recorded e5 .wait e5.application
@@ -238,18 +238,18 @@ theorem beforeLottery_run (q : Chance)
   let p7 := recorded e7 (.activate alice) e7.application
   have noBob : app.includeLatest bob (e5.observeEnvironment app) = .wait := by
     fin_cases slot <;> cases seen <;> rfl
-  have s5 : app.round (scheduler q)
+  have s5 : app.round (builder q)
       (latePlayers bit slot) e5 = PMF.pure e6 := by
     rw [fixed_round q (latePlayers bit slot) e5 e6 5 .wait rfl
       (by change PMF.pure (app.includeLatest bob _) = PMF.pure .wait; rw [noBob])
       (recorded_wait e5)]
     rfl
-  have s6 : app.round (scheduler q)
+  have s6 : app.round (builder q)
       (latePlayers bit slot) e6 = PMF.pure e7 := by
     rw [fixed_round q (latePlayers bit slot) e6 e7 6
       (.application .advanceClock) rfl rfl (recorded_clock e6 (by fin_cases slot <;> rfl))]
     rfl
-  have s7 : app.round (scheduler q)
+  have s7 : app.round (builder q)
       (latePlayers bit slot) e7 = PMF.pure (beforeLottery bit label slot seen) := by
     rw [fixed_round q (latePlayers bit slot) e7 p7 7 (.activate alice)
       rfl rfl (recorded_activation e7)]
@@ -283,9 +283,9 @@ theorem beforeLottery_pending (bit : Bool) (label : Fin 3) (slot : Fin 2) (seen 
     rw [secondLate_opening_packet]
     rfl
 
-theorem beforeLottery_physical (bit : Bool) (label : Fin 3) (slot : Fin 2) (seen : Bool) :
+theorem beforeLottery_ledger (bit : Bool) (label : Fin 3) (slot : Fin 2) (seen : Bool) :
     (beforeLottery bit label slot seen).application =
-      { initialPhysical bit label with clock := 2 } := by
+      { initialLedger bit label with clock := 2 } := by
   fin_cases slot <;> rfl
 
 theorem beforeLottery_bobRecall (bit : Bool) (label : Fin 3) (slot : Fin 2) (seen : Bool) :

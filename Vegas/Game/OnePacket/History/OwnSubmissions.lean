@@ -24,7 +24,7 @@ noncomputable section
 namespace Vegas
 
 open SourceProgram GameTheory GameTheory.Protocol GameTheory.Protocol.ExecutionProtocol
-  GameTheory.Math.Probability Interaction EventGraphRuntime
+  GameTheory.Math.Probability Interaction Ledger
 
 variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
 
@@ -50,10 +50,10 @@ open EventGraph in
 /-- A one-packet submission names the event at its sender's turn, or a completed
 event of the sender for which the sender has no packet on the ledger. -/
 theorem submission_atTurn_or_unsent {horizon remaining : Nat} {who : Player}
-    {scheduler : (application setup timeouts leaks).Scheduler}
+    {builder : (application setup timeouts leaks).Builder}
     {execution : (application setup timeouts leaks).Execution}
     (trace : ((application setup timeouts leaks).protocol (initialDistribution setup) horizon
-      scheduler).Trace
+      builder).Trace
       (some ⟨remaining, some who, execution⟩))
     (action : (application setup timeouts leaks).Action)
     (member : action ∈ bounds.onePacketActions timeouts leaks who (execution.logs who)
@@ -68,15 +68,15 @@ theorem submission_atTurn_or_unsent {horizon remaining : Nat} {who : Player}
   let app := application setup timeouts leaks
   rcases ((bounds.mem_onePacketActions timeouts leaks who _ _ action).mp member).2 with
     silent | ⟨material, transmits, permitted⟩
-  · unfold EventGraphRuntime.submittedEvent? at submitted
+  · unfold Ledger.submittedEvent? at submitted
     rw [silent] at submitted
     cases submitted
   have materialNamed : material.call.packet.event? setup.informationGraph = some event := by
-    unfold EventGraphRuntime.submittedEvent? at submitted
+    unfold Ledger.submittedEvent? at submitted
     rw [transmits] at submitted
     exact submitted
   obtain ⟨inputRecall, serialRecall, _⟩ := countRecall_history timeouts leaks trace
-  have facts := legalFacts _ leaks _ horizon scheduler ⟨remaining, some who, execution⟩ trace
+  have facts := legalFacts _ leaks _ horizon builder ⟨remaining, some who, execution⟩ trace
   set envelope := localEnvelope timeouts leaks who (execution.logs who)
     (execution.observe app who) material with envelopeEq
   obtain ⟨tokenValid, correct, first⟩ := (countPermits_eq_true_iff _ _).mp permitted
@@ -125,10 +125,10 @@ theorem submission_atTurn_or_unsent {horizon remaining : Nat} {who : Player}
 
 /-- **A one-packet submission is at its owner's turn**, unless the owner has failed. -/
 theorem onePacket_submission_atTurn {horizon : Nat}
-    {scheduler : (application setup timeouts leaks).Scheduler}
+    {builder : (application setup timeouts leaks).Builder}
     {remaining : Nat} {who : Player} {execution : (application setup timeouts leaks).Execution}
     (trace : ((application setup timeouts leaks).protocol (initialDistribution setup) horizon
-      scheduler).Trace
+      builder).Trace
       (some ⟨remaining, some who, execution⟩))
     (action : (application setup timeouts leaks).Action)
     (member : action ∈ bounds.onePacketActions timeouts leaks who (execution.logs who)
@@ -140,18 +140,18 @@ theorem onePacket_submission_atTurn {horizon : Nat}
   rcases submission_atTurn_or_unsent (timeouts := timeouts) trace action member event submitted with
     turn | ⟨completed, actor, unsent⟩
   · exact .inl turn
-  · refine .inr ((actorRecord_history horizon scheduler trace event completed who
+  · refine .inr ((actorRecord_history horizon builder trace event completed who
       actor).resolve_left ?_)
     rintro ⟨message, onLedger, named, sender⟩
     exact unsent message onLedger sender named
 
 /-- **The own-turn record holds along one-packet histories.** At every history of the one-packet
-game, under every scheduler, every own submission of a player was made at its turn at its event, or
+game, under every builder, every own submission of a player was made at its turn at its event, or
 the player has failed. -/
 theorem ownTurnRecord_history (horizon : Nat)
-    (scheduler : (application setup timeouts leaks).Scheduler) :
+    (builder : (application setup timeouts leaks).Builder) :
     ∀ {state} (_ : ((bounds.onePacketMenu timeouts leaks).protocol (initialDistribution setup)
-        horizon scheduler).Trace state) (control : (application setup timeouts leaks).Control),
+        horizon builder).Trace state) (control : (application setup timeouts leaks).Control),
       state = some control → OwnTurnRecord setup timeouts leaks control.execution := by
   let app := application setup timeouts leaks
   let menu := bounds.onePacketMenu timeouts leaks
@@ -171,7 +171,7 @@ theorem ownTurnRecord_history (horizon : Nat)
           exact fun _ _ member => (List.not_mem_nil member).elim
       | some previous =>
           have record := ih previous rfl
-          have rawPrior := menu.toRawTrace (initialDistribution setup) horizon scheduler prior
+          have rawPrior := menu.toRawTrace (initialDistribution setup) horizon builder prior
           rcases previous with ⟨remaining, actor, execution⟩
           cases actor with
           | some who =>
@@ -228,14 +228,14 @@ theorem ownTurnRecord_history (horizon : Nat)
 
 /-- **Until a player fails, it submits only at its turns.** -/
 theorem onePacket_ownSubmissionsAtTurn {horizon : Nat}
-    {scheduler : (application setup timeouts leaks).Scheduler}
+    {builder : (application setup timeouts leaks).Builder}
     {control : (application setup timeouts leaks).Control}
     (trace : ((bounds.onePacketMenu timeouts leaks).protocol (initialDistribution setup) horizon
-      scheduler).Trace (some control))
+      builder).Trace (some control))
     {who : Player} (active : who ∉ control.execution.application.config.disqualified) :
     OwnSubmissionsAtTurn timeouts leaks control.execution who :=
   fun entry member event submitted => (ownTurnRecord_history (timeouts := timeouts) bounds horizon
-    scheduler trace control rfl who entry member event submitted).resolve_right active
+    builder trace control rfl who entry member event submitted).resolve_right active
 
 end OwnTurn
 
@@ -246,13 +246,13 @@ variable {setup : Setup (Player := Player) (L := L)}
   {leaks : MessageNetwork.ObservationRule Player (WitnessedPacket setup.informationGraph)}
   [Fintype Player] {bounds : MessageBounds setup.informationGraph}
   {initial : PMF (application setup timeouts leaks).State} {horizon : Nat}
-  {scheduler : (application setup timeouts leaks).Scheduler}
+  {builder : (application setup timeouts leaks).Builder}
 
 /-- **No second packet.** Along every history of the one-packet game, the menu
 offers no packet naming an event the player's recall has submitted for. -/
 theorem onePacket_recorded_not_offered {control : (application setup timeouts leaks).Control}
     (trace : ((bounds.onePacketMenu timeouts leaks).protocol (initialDistribution setup) horizon
-      scheduler).Trace (some control))
+      builder).Trace (some control))
     (who : Player) (event : setup.informationGraph.EventId)
     (recorded : eventRecorded timeouts leaks (control.execution.logs who) event = true)
     (response : (application setup timeouts leaks).Action)
@@ -261,11 +261,11 @@ theorem onePacket_recorded_not_offered {control : (application setup timeouts le
       (control.execution.observe (application setup timeouts leaks) who) := by
   intro member
   have rawTrace : ((application setup timeouts leaks).protocol (initialDistribution setup) horizon
-    scheduler).Trace
+    builder).Trace
       (some control) :=
-    (bounds.onePacketMenu timeouts leaks).toRawTrace (initialDistribution setup) horizon scheduler
+    (bounds.onePacketMenu timeouts leaks).toRawTrace (initialDistribution setup) horizon builder
       trace
-  unfold EventGraphRuntime.submittedEvent? at named
+  unfold Ledger.submittedEvent? at named
   cases sends : response.transmission with
   | none =>
       rw [sends] at named
@@ -275,7 +275,7 @@ theorem onePacket_recorded_not_offered {control : (application setup timeouts le
       dsimp only at named
       obtain ⟨entry, entryMember, submitted⟩ := List.any_eq_true.mp recorded
       have submittedEq := of_decide_eq_true submitted
-      unfold EventGraphRuntime.submittedEvent? at submittedEq
+      unfold Ledger.submittedEvent? at submittedEq
       cases transmits : entry.action.transmission with
       | none =>
           rw [transmits] at submittedEq
@@ -283,8 +283,8 @@ theorem onePacket_recorded_not_offered {control : (application setup timeouts le
       | some earlier =>
           rw [transmits] at submittedEq
           dsimp only at submittedEq
-          obtain ⟨message, emits, call⟩ := (transmissionsEmitted_serviceInvariant (timeouts :=
-            timeouts) scheduler).history
+          obtain ⟨message, emits, call⟩ := (transmissionsEmitted_runInvariant (timeouts :=
+            timeouts) builder).history
             (initialDistribution setup) horizon (fun _ _ _ _ member =>
               (List.not_mem_nil member).elim)
             rawTrace who entry entryMember earlier transmits
@@ -328,15 +328,15 @@ variable [Fintype Player] {setup : Setup (Player := Player) (L := L)}
 
 local notation "Clear" => ReactiveApplication.stateInvariant
   (app := application setup timeouts leaks)
-    (fun native : EventGraphRuntime.State setup.informationGraph =>
-      EventGraph.Config.disqualified (EventGraphRuntime.State.config native) = ∅)
+    (fun next : Ledger.State setup.informationGraph =>
+      EventGraph.Config.disqualified (Ledger.State.config next) = ∅)
 
 /-- If a player has not failed and no event of its is pending, then the one-packet menu forces
 silence. This holds for every legal policy at the input. -/
 theorem onePacket_response_eq_silence_of_no_pending
-    {horizon : Nat} {scheduler : (application setup timeouts leaks).Scheduler}
+    {horizon : Nat} {builder : (application setup timeouts leaks).Builder}
     {remaining : Nat} {owner : Player} {execution : (application setup timeouts leaks).Execution}
-    (trace : (onePacketProtocol setup timeouts leaks bounds horizon scheduler).Trace
+    (trace : (onePacketProtocol setup timeouts leaks bounds horizon builder).Trace
       (some ⟨remaining, some owner, execution⟩))
     (active : owner ∉ execution.application.config.disqualified)
     (noPending : pendingEvent setup timeouts leaks owner (some (execution.logs owner,
@@ -346,7 +346,7 @@ theorem onePacket_response_eq_silence_of_no_pending
       (execution.logs owner) (execution.observe (application setup timeouts leaks) owner)) :
     response = ⟨none⟩ := by
   have rawTrace := (bounds.onePacketMenu timeouts leaks).toRawTrace (initialDistribution setup)
-    horizon scheduler trace
+    horizon builder trace
   have records : ∀ event, execution.application.publicView.ownTurn? owner = some event →
       eventRecorded timeouts leaks (execution.logs owner) event = true := by
     intro event turn
@@ -367,7 +367,7 @@ theorem onePacket_response_eq_silence_of_no_pending
       have valid := ((countPermits_eq_true_iff _ _).mp permitted).1
       obtain ⟨event, named, _⟩ := (WitnessedPacket.tokenValid_iff _).mp valid
       have submitted : (submittedEvent? timeouts) leaks response = some event := by
-        unfold EventGraphRuntime.submittedEvent?
+        unfold Ledger.submittedEvent?
         rw [transmits]
         exact named
       have turn := (onePacket_submission_atTurn (timeouts := timeouts) bounds rawTrace response
@@ -380,15 +380,15 @@ theorem onePacket_response_eq_silence_of_no_pending
 
 /-- Every legal response law is identical at an idle input of a player who has not failed. -/
 theorem onePacket_choice_subsingleton_of_no_pending
-    {horizon : Nat} {scheduler : (application setup timeouts leaks).Scheduler}
+    {horizon : Nat} {builder : (application setup timeouts leaks).Builder}
     {remaining : Nat} {owner : Player} {execution : (application setup timeouts leaks).Execution}
-    (trace : (onePacketProtocol setup timeouts leaks bounds horizon scheduler).Trace
+    (trace : (onePacketProtocol setup timeouts leaks bounds horizon builder).Trace
       (some ⟨remaining, some owner, execution⟩))
     (active : owner ∉ execution.application.config.disqualified)
     (noPending : pendingEvent setup timeouts leaks owner (some (execution.logs owner,
       execution.observe (application setup timeouts leaks) owner)) = none) :
     Subsingleton ((onePacketModel setup timeouts leaks bounds (initialDistribution setup) horizon
-      scheduler).Choice owner (some (execution.logs owner,
+      builder).Choice owner (some (execution.logs owner,
         execution.observe (application setup timeouts leaks) owner))) := by
   constructor
   intro first second

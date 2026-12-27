@@ -14,13 +14,13 @@ public import Interaction.ReactiveMonitoring
 
 @[expose] public section
 
-/-! # Receipts for every raw emission in the periodic service -/
+/-! # Receipts for every raw emission in the periodic ledger -/
 
 noncomputable section
 
-namespace Vegas.EventGraphRuntime.PeriodicService
+namespace Vegas.Ledger.Periodic
 
-open EventGraphRuntime Interaction GameTheory GameTheory.Protocol
+open Ledger Interaction GameTheory GameTheory.Protocol
   GameTheory.Math.Probability
 
 variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
@@ -32,7 +32,7 @@ variable {graph : EventGraph Player L} {roster : Bool ≃ Player}
 local notation "app" => (reactiveApplication (timeouts graph)) leaks
 local notation "deadlines" => timeouts graph
 local notation "startLaw" => initial graph leaks inputLaw
-local notation "schedule" => scheduler graph roster leaks
+local notation "schedule" => builder graph roster leaks
 local notation "selectedCommand" => command graph roster leaks
 
 private theorem old_response_mem_before (inputs : graph.Inputs)
@@ -96,7 +96,7 @@ theorem processing_segment_distribution (players : Player → (app).Policy)
       have small : slot < packetBudget := by omega
       have selected : schedule execution.environmentRecall (execution.observeEnvironment app) =
           PMF.pure ((app).pendingHeadCommand (execution.observeEnvironment app)) := by
-        simp only [scheduler, cursor, processing_command cycle slot _ small]
+        simp only [builder, cursor, processing_command cycle slot _ small]
       rw [ReactiveApplication.runRounds, ReactiveApplication.round, selected, PMF.pure_bind,
         (app).processPendingHead_dispatch, PMF.pure_bind]
       have nextCursor : ((app).processPendingHead execution).environmentRecall.length =
@@ -260,7 +260,7 @@ theorem idle_emission_receipt (remaining : Nat) (execution : (app).Execution)
   exact initialized_run_receipt inputs initialMember players used (Nat.sub_le _ _) execution
     reached owner entry recorded message emitted (recalledEq ▸ processed)
 
-/-- Responding silently to an active callback does not change its receipts or
+/-- Responding silently to an active activation does not change its receipts or
 clock, so the idle receipt bound also covers active raw controls. -/
 theorem emission_receipt_at_block (current : (app).Control)
     (trace : ((app).protocol startLaw horizon schedule).Trace (some current))
@@ -287,7 +287,7 @@ theorem emission_receipt_at_block (current : (app).Control)
           emitted quietProcessed
       exact ⟨accepted, by simpa only [(app).respond_receipts] using received⟩
 
-/-- The clock-only receipt bound used by the asynchronous contract. -/
+/-- The clock-only receipt bound that a timely builder needs. -/
 theorem emission_receipt (current : (app).Control)
     (trace : ((app).protocol startLaw horizon schedule).Trace (some current))
     (owner : Player) (entry : (app).PlayerEntry) (recorded : entry ∈ current.execution.logs owner)
@@ -301,7 +301,7 @@ theorem emission_receipt (current : (app).Control)
   change (_ + 1) * 71 + 64 ≤ current.execution.environmentRecall.length
   omega
 
-/-- The periodic forced-exit service supplies protected inclusion on every raw
+/-- The periodic builder supplies protected inclusion on every raw
 history; the bound does not require successful application acceptance. -/
 theorem protectedInclusion :
     ProtectedInclusion deadlines leaks startLaw horizon schedule (fun _ => 2) := by
@@ -312,4 +312,4 @@ theorem protectedInclusion :
     exact List.mem_append_right _ List.mem_cons_self
   exact emission_receipt current trace owner entry member message emitted elapsed
 
-end Vegas.EventGraphRuntime.PeriodicService
+end Vegas.Ledger.Periodic

@@ -21,7 +21,7 @@ noncomputable section
 
 namespace Vegas.Examples.GuessingGame
 
-open SourceProgram EventGraph EventGraphRuntime Interaction GameTheory GameTheory.Protocol
+open SourceProgram EventGraph Ledger Interaction GameTheory GameTheory.Protocol
   GameTheory.Math.Probability
 
 variable {risk : Set.Icc (0 : ℝ) 1} {leaks : Leaks}
@@ -38,15 +38,15 @@ variable (risk) in
 /-- The policies that a profile of the ledger stands for. -/
 abbrev decoded (profile : ∀ who, (model risk leaks).BehavioralPolicy who) :
     Player → (app leaks).Policy :=
-  (menu leaks).decodeProfile (initial leaks) horizon (scheduler risk leaks) profile
+  (menu leaks).decodeProfile (initial leaks) horizon (builder risk leaks) profile
 
 theorem decoded_admitted (profile : ∀ who, (model risk leaks).BehavioralPolicy who)
     (who : Player) : Admitted risk who (decoded risk profile who) :=
-  (menu leaks).decodeProfile_admissible (initial leaks) horizon (scheduler risk leaks) profile who
+  (menu leaks).decodeProfile_admissible (initial leaks) horizon (builder risk leaks) profile who
 
 theorem finish_none (players : Player → (app leaks).Policy) (count : ℕ)
     (e : (app leaks).Execution) (who : Player) :
-    expect ((app leaks).finish (initial leaks) horizon (scheduler risk leaks) players
+    expect ((app leaks).finish (initial leaks) horizon (builder risk leaks) players
       (some ⟨count, none, e⟩)) (payoff leaks · who) =
         expect (run risk players count e) (reward who) := by
   change expect (((PMF.pure e).bind _).map _) _ = _
@@ -55,7 +55,7 @@ theorem finish_none (players : Player → (app leaks).Policy) (count : ℕ)
 
 theorem finish_some (players : Player → (app leaks).Policy) (count : ℕ)
     (e : (app leaks).Execution) (actor who : Player) :
-    expect ((app leaks).finish (initial leaks) horizon (scheduler risk leaks) players
+    expect ((app leaks).finish (initial leaks) horizon (builder risk leaks) players
       (some ⟨count, some actor, e⟩)) (payoff leaks · who) =
         expect (players actor (e.logs actor) (e.observe (app leaks) actor)) fun action =>
           expect (run risk players count (e.respond (app leaks) actor action)) (reward who) := by
@@ -85,7 +85,7 @@ theorem used_response (equilibrium : IsEquilibrium risk leaks assessment) {count
         lower ≤ expect (run risk (Function.update (decoded risk assessment.strategy) who policy)
           count (f.respond (app leaks) who other)) (reward who)) : lower ≤ upper := by
   obtain ⟨trace⟩ := legal
-  refine (menu leaks).lower_le_upper_of_supported (initial leaks) horizon (scheduler risk leaks)
+  refine (menu leaks).lower_le_upper_of_supported (initial leaks) horizon (builder risk leaks)
     (utility := fun who state => payoff leaks state who) equilibrium.1 trace used policy new
     (fun state => payoff_bounded state who) (fun m f there logs view => ?_)
     fun m f there logs view => ?_

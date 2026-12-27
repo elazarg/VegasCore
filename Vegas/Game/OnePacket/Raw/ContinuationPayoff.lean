@@ -9,7 +9,7 @@ public import Vegas.Game.Ledger.DisqualificationPayoff
 
 /-! # Results and payoffs from a clean boundary
 
-From a clean service boundary, an assessment that realizes an intended one gives the source readout
+From a clean ledger boundary, an assessment that realizes an intended one gives the source readout
 and the payoff with disqualification the joint law that the program gives them
 (`Vegas.OnePacketAssessmentFidelity.continuation_jointDistribution`).
 -/
@@ -19,7 +19,7 @@ noncomputable section
 namespace Vegas
 
 open SourceProgram GameTheory GameTheory.Protocol GameTheory.Protocol.ExecutionProtocol
-  GameTheory.Math.Probability Interaction EventGraphRuntime
+  GameTheory.Math.Probability Interaction Ledger
 
 variable {Player : Type} [DecidableEq Player] [Fintype Player]
   {L : IExpr} [IExpr.ResultTypes L]
@@ -28,31 +28,31 @@ variable {Player : Type} [DecidableEq Player] [Fintype Player]
   (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket setup.informationGraph))
   (bounds : MessageBounds setup.informationGraph) (initial : PMF (application setup timeouts
     leaks).State)
-  (horizon : Nat) (scheduler : (application setup timeouts leaks).Scheduler)
+  (horizon : Nat) (builder : (application setup timeouts leaks).Builder)
 
 local notation "E" => ReactiveApplication.ResponseMenu.protocol
-  (bounds.onePacketMenu timeouts leaks) initial horizon scheduler
+  (bounds.onePacketMenu timeouts leaks) initial horizon builder
 
-/-- A full typed source readout law determines the joint native readout and base payoff law. -/
+/-- A full typed source readout law determines the joint ledger readout and base payoff law. -/
 theorem readoutDisqualification_distribution_of_full_readout
     {Parameter : Type} (parameter : State L setup.context → Parameter)
     (utility : Parameter × PublicOutcome setup.program → Player → ℝ)
     (disqualifiedPayoff : Player → ℝ)
-    (native : PMF (E).History) (source : PMF (Config Player L setup.program.terminalCtx))
-    (law : native.map (fun final => sourceReadout setup timeouts leaks final.state) =
+    (onePacket : PMF (E).History) (source : PMF (Config Player L setup.program.terminalCtx))
+    (law : onePacket.map (fun final => sourceReadout setup timeouts leaks final.state) =
       source.map some) :
-    native.map (readoutDisqualification setup timeouts leaks bounds initial horizon scheduler
+    onePacket.map (readoutDisqualification setup timeouts leaks bounds initial horizon builder
       parameter utility disqualifiedPayoff) =
       source.map (fun terminal => (some terminal,
         disqualificationTerminalUtility setup parameter utility disqualifiedPayoff terminal)) := by
   let attach := fun readout : Option (Config Player L setup.program.terminalCtx) =>
     (readout, disqualificationReadoutUtility setup parameter utility disqualifiedPayoff readout)
-  change native.map _ = source.map (attach ∘ some)
+  change onePacket.map _ = source.map (attach ∘ some)
   rw [← PMF.map_comp, ← law, PMF.map_comp]
   apply map_congr_on_support
   intro final supported
   have observed : sourceReadout setup timeouts leaks final.state ∈
-      (native.map (fun last => sourceReadout setup timeouts leaks last.state)).support :=
+      (onePacket.map (fun last => sourceReadout setup timeouts leaks last.state)).support :=
     (PMF.mem_support_map_iff _ _ _).mpr ⟨final, supported, rfl⟩
   rw [law] at observed
   obtain ⟨terminal, _reached, same⟩ := (PMF.mem_support_map_iff _ _ _).mp observed
@@ -63,32 +63,32 @@ theorem readoutDisqualification_distribution_of_full_readout
       disqualifiedPayoff leaks
       final.state terminal same.symm who
 
-variable {setup timeouts leaks bounds horizon scheduler}
+variable {setup timeouts leaks bounds horizon builder}
 
 /-- Clean-boundary fidelity retains the complete typed source configuration
-jointly with the actual native disqualification payoff vector. -/
+jointly with the actual ledger disqualification payoff vector. -/
 theorem OnePacketAssessmentFidelity.continuation_jointDistribution
     {intended : setup.intendedModel.BehavioralAssessment}
-    {native : (onePacketModel setup timeouts leaks bounds (initialDistribution setup) horizon
-      scheduler).BehavioralAssessment}
-    (fidelity : OnePacketAssessmentFidelity setup timeouts leaks bounds horizon scheduler
-      intended native)
+    {onePacket : (onePacketModel setup timeouts leaks bounds (initialDistribution setup) horizon
+      builder).BehavioralAssessment}
+    (fidelity : OnePacketAssessmentFidelity setup timeouts leaks bounds horizon builder
+      intended onePacket)
     {Parameter : Type} (parameter : State L setup.context → Parameter)
     (utility : Parameter × PublicOutcome setup.program → Player → ℝ)
     (disqualifiedPayoff : Player → ℝ)
     (rank : Nat)
     (start : ((bounds.onePacketMenu timeouts leaks).protocol (initialDistribution setup) horizon
-      scheduler).History)
+      builder).History)
     (anchor : (application setup timeouts leaks).Execution)
     (state : start.state = some ⟨horizon - anchor.environmentRecall.length, none, anchor⟩)
-    (boundary : ReachedBoundary setup timeouts leaks horizon scheduler rank anchor)
+    (boundary : ReachedBoundary setup timeouts leaks horizon builder rank anchor)
     (point : ProtocolState setup.program)
-    (decoded : sourceServicePrefix? setup rank anchor.application.config = some point)
+    (decoded : orderedPrefix? setup rank anchor.application.config = some point)
     (valid : ProtocolState.Intended setup.program point) :
-    ((bounds.onePacketMenu timeouts leaks).runFrom (initialDistribution setup) horizon scheduler
-        native.strategy start).map
+    ((bounds.onePacketMenu timeouts leaks).runFrom (initialDistribution setup) horizon builder
+        onePacket.strategy start).map
         (readoutDisqualification setup timeouts leaks bounds (initialDistribution setup) horizon
-          scheduler
+          builder
           parameter utility disqualifiedPayoff) =
       (setup.continuationDistribution (setup.intendedOpeningProfile intended.strategy)
         (some point)).map

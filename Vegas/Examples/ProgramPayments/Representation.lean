@@ -2,32 +2,32 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import Vegas.Examples.ProgramPayments.RuntimeService
+public import Vegas.Examples.ProgramPayments.Ledger
 
 @[expose] public section
 
-/-! # Accepted handles obstruct a Config-only native representation
+/-! # Accepted handles obstruct a Config-only ledger representation
 
 The experiment uses actual bounded raw actions of the two-activation payment
-service. It tests the proposed Config projection before any observable-space
-search: native accepted handles are additional operational state.
+ledger. It tests the proposed Config projection before any observable-space
+search: ledger accepted handles are additional operational state.
 -/
 
 noncomputable section
 
-namespace Vegas.Examples.ProgramPaymentsNativeRepresentation
+namespace Vegas.Examples.ProgramPaymentsLedgerRepresentation
 
-open ProgramPayments ProgramPaymentsRuntime
-open EventGraphRuntime Interaction GameTheory.Math.Probability
+open ProgramPayments ProgramPaymentsLedger
+open Ledger Interaction GameTheory.Math.Probability
 open GameTheory.Protocol
 
-abbrev nativeGraph := (setup 2).informationGraph
+abbrev ledgerGraph := (setup 2).informationGraph
 abbrev app := application (setup 2) (Vegas.timeouts (setup 2)) (leaks 2)
 
-instance : NeZero nativeGraph.order.eventCount := ⟨by decide⟩
+instance : NeZero ledgerGraph.order.eventCount := ⟨by decide⟩
 
 def initial : app.State :=
-  EventGraphRuntime.State.initial ((setup 2).eventInputs ProgramPayments.initial)
+  Ledger.State.initial ((setup 2).eventInputs ProgramPayments.initial)
 
 def start : app.Execution := .initial app initial
 
@@ -75,7 +75,7 @@ theorem submitted_ready (serial : Fin 2) :
   change initial.config.cut.Ready 0
   decide
 
-def boundConfig : nativeGraph.Config :=
+def boundConfig : ledgerGraph.Config :=
   initial.config.complete 0 (by decide) (some (.success true)) (.success true)
 
 def accepted (serial : Fin 2) : app.State :=
@@ -110,17 +110,17 @@ theorem commitment_handle (serial : Fin 2) :
 private theorem accepted_drain (serial : Fin 2) : (accepted serial).drain = accepted serial :=
   State.drain_eq_of_empty _ rfl
 
-def bindingCall (serial : Fin 2) : Submission nativeGraph :=
+def bindingCall (serial : Fin 2) : Submission ledgerGraph :=
   ⟨.commitment 0 (.alice, .prepared serial.val), some ⟨.bool, true⟩⟩
 
-def envelope (serial : Fin 2) : Message Player (WitnessedPacket nativeGraph) :=
+def envelope (serial : Fin 2) : Message Player (WitnessedPacket ledgerGraph) :=
   ⟨(.alice, 0), ⟨.commitment 0 (.alice, .prepared serial.val), none, some ⟨0⟩⟩⟩
 
 theorem initial_token (serial : Fin 2) :
     initial.publicView.tokenFor (.commitment 0 (.alice, .prepared serial.val)) = some ⟨0⟩ := by
   apply PublicView.tokenFor_eq_some _ _ 0 rfl
   intro predecessor member
-  exact False.elim (Nat.not_lt_zero _ (nativeGraph.order.predecessor_lt member))
+  exact False.elim (Nat.not_lt_zero _ (ledgerGraph.order.predecessor_lt member))
 
 theorem submitted_lookup (serial : Fin 2) :
     (submitted serial).network.lookup (.alice, 0) = some (envelope serial) := by
@@ -128,11 +128,11 @@ theorem submitted_lookup (serial : Fin 2) :
     ((reactiveApplication (timeouts (setup 2))) (leaks 2)).packet
       (((reactiveApplication (timeouts (setup 2))) (leaks 2)).submit initial .alice
         ⟨bindingCall serial, .none⟩) .alice [] ⟨bindingCall serial, .none⟩⟩ :
-      Message Player (WitnessedPacket nativeGraph)) = _
+      Message Player (WitnessedPacket ledgerGraph)) = _
   rw [reactiveApplication_packet_none]
   change some (⟨(.alice, 0), ⟨.commitment 0 (.alice, .prepared serial.val), none,
     initial.publicView.tokenFor (.commitment 0 (.alice, .prepared serial.val))⟩⟩ :
-      Message Player (WitnessedPacket nativeGraph)) = _
+      Message Player (WitnessedPacket ledgerGraph)) = _
   rw [initial_token]
   rfl
 
@@ -161,10 +161,10 @@ theorem included_handle (serial : Fin 2) :
   simp [accepted]
 
 abbrev menu := (bounds 2).rawMenu (timeouts (setup 2)) (leaks 2)
-abbrev protocol := menu.protocol (Vegas.initialDistribution (setup 2)) 9 (service 2).scheduler
+abbrev protocol := menu.protocol (Vegas.initialDistribution (setup 2)) 9 (ledger 2).builder
 
 theorem initial_distribution : Vegas.initialDistribution (setup 2) = PMF.pure initial := by
-  unfold Vegas.initialDistribution serviceInitialDistribution
+  unfold Vegas.initialDistribution ledgerInitialDistribution
   rw [show (setup 2).initialDistribution = PMF.pure ProgramPayments.initial from rfl]
   rw [PMF.pure_map, PMF.pure_map]
   rfl
@@ -181,7 +181,7 @@ def startTrace : protocol.Trace (some ⟨9, none, start⟩) :=
 
 def environmentTrace (remaining : Nat) (execution next : app.Execution)
     (command : app.Command) (trace : protocol.Trace (some ⟨remaining + 1, none, execution⟩))
-    (scheduled : (service 2).scheduler execution.environmentRecall
+    (scheduled : (ledger 2).builder execution.environmentRecall
       (execution.observeEnvironment app) = PMF.pure command)
     (realized : execution.environmentStep app command = PMF.pure next) :
     protocol.Trace (some ⟨remaining, command.actor? app, next⟩) :=
@@ -190,7 +190,7 @@ def environmentTrace (remaining : Nat) (execution next : app.Execution)
       ∀ who, ¬ ((none : Option Player) = some who)
     simp) (by
       change some ⟨remaining, command.actor? app, next⟩ ∈
-        (app.transition (Vegas.initialDistribution (setup 2)) 9 (service 2).scheduler
+        (app.transition (Vegas.initialDistribution (setup 2)) 9 (ledger 2).builder
           (some ⟨remaining + 1, none, execution⟩) (fun _ => none)).support
       simp only [ReactiveApplication.transition, scheduled, PMF.pure_bind, realized,
         PMF.pure_map]
@@ -218,12 +218,12 @@ def submittedTrace (serial : Fin 2) : protocol.Trace (some ⟨8, none, submitted
     cases who
     exact ⟨rfl, binding_legal serial _ _⟩) (by
       change some ⟨8, none, submitted serial⟩ ∈
-        (app.transition (Vegas.initialDistribution (setup 2)) 9 (service 2).scheduler
+        (app.transition (Vegas.initialDistribution (setup 2)) 9 (ledger 2).builder
           (some ⟨8, some .alice, activate start⟩) (fun _ => some (bindingAction serial))).support
       simp [ReactiveApplication.transition, submitted])
 
 theorem include_scheduled (serial : Fin 2) :
-    (service 2).scheduler (submitted serial).environmentRecall
+    (ledger 2).builder (submitted serial).environmentRecall
       ((submitted serial).observeEnvironment app) = PMF.pure (.include (.alice, 0)) := rfl
 
 def includedTrace (serial : Fin 2) : protocol.Trace (some ⟨7, none, included serial⟩) :=
@@ -305,9 +305,9 @@ theorem secondActivation_views_differ :
   rw [secondActivation_handle, secondActivation_handle] at handles
   cases handles
 
-/-- Failure of this particular quotient on two genuine second-callback histories. -/
+/-- Failure of this particular quotient on two genuine second-activation histories. -/
 theorem no_config_observation_factor :
-    ¬ ∃ decode : nativeGraph.Config → app.PlayerView,
+    ¬ ∃ decode : ledgerGraph.Config → app.PlayerView,
       ∀ serial : Fin 2, decode (secondActivation serial).application.config =
         (secondActivation serial).observe app .alice := by
   rintro ⟨decode, correct⟩
@@ -323,17 +323,17 @@ theorem second_timely (serial : Fin 2) :
     (secondActivation serial).application.WithinDeadline (timeouts (setup 2)) 1 := by
   have ready : boundConfig.cut.Ready 1 := by decide
   have unready : ¬ initial.config.cut.Ready 1 := by decide
-  have initialNotActivated : initial.activatedAt 1 = none := by
-    change EventGraphRuntime.State.refreshActivated initial.config 0 (fun _ => none) 1 = none
-    simp only [EventGraphRuntime.State.refreshActivated, dite_eq_right unready]
-  have entered : (accepted serial).activatedAt 1 = some 0 := by
-    change EventGraphRuntime.State.refreshActivated boundConfig 0
-      initial.activatedAt 1 = some 0
-    simp only [EventGraphRuntime.State.refreshActivated, dite_eq_left ready]
-    change (initial.activatedAt 1).orElse (fun _ => some 0) = _
-    rw [initialNotActivated]
+  have initialSinceNone : initial.readySince 1 = none := by
+    change Ledger.State.refreshReady initial.config 0 (fun _ => none) 1 = none
+    simp only [Ledger.State.refreshReady, dite_eq_right unready]
+  have entered : (accepted serial).readySince 1 = some 0 := by
+    change Ledger.State.refreshReady boundConfig 0
+      initial.readySince 1 = some 0
+    simp only [Ledger.State.refreshReady, dite_eq_left ready]
+    change (initial.readySince 1).orElse (fun _ => some 0) = _
+    rw [initialSinceNone]
     rfl
-  change (match (included serial).application.activatedAt 1 with
+  change (match (included serial).application.readySince 1 with
     | none => False
     | some entered => (included serial).application.clock + 1 - entered < 2)
   rw [included_application]
@@ -341,19 +341,19 @@ theorem second_timely (serial : Fin 2) :
   change 0 + 1 - 0 < 2
   decide
 
-def openingMessage : Message Player (Payload nativeGraph) :=
+def openingMessage : Message Player (Payload ledgerGraph) :=
   ⟨(.alice, 1), .opening 1 (.alice, .prepared 0) ⟨.bool, true⟩⟩
 
-def revealBinding : EventGraph.FieldRef nativeGraph.layout (.binding Player.alice .bool) :=
+def revealBinding : EventGraph.FieldRef ledgerGraph.layout (.binding Player.alice .bool) :=
   ⟨.inr 0, rfl⟩
 
-def revealChecks : List (EventGraph.GuardCheck nativeGraph.layout .bool) :=
-  match (nativeGraph.nodes 1 : EventGraph.EventCode nativeGraph.layout (.publication .bool)) with
+def revealChecks : List (EventGraph.GuardCheck ledgerGraph.layout .bool) :=
+  match (ledgerGraph.nodes 1 : EventGraph.EventCode ledgerGraph.layout (.publication .bool)) with
   | .resolve _ _ _ checks => checks
 
-theorem reveal_code : cast (congrArg (EventGraph.EventCode nativeGraph.layout)
-    (show nativeGraph.outputLayout 1 = .publication BaseTy.bool from rfl))
-      (nativeGraph.nodes 1) =
+theorem reveal_code : cast (congrArg (EventGraph.EventCode ledgerGraph.layout)
+    (show ledgerGraph.outputLayout 1 = .publication BaseTy.bool from rfl))
+      (ledgerGraph.nodes 1) =
         EventGraph.EventCode.resolve (L := simpleExpr) Player.alice BaseTy.bool
           revealBinding revealChecks := rfl
 
@@ -365,7 +365,7 @@ theorem opening_wrong_handle :
     decide
   simp only [handle, openingMessage, dite_eq_left (second_ready 1),
     dite_eq_left (second_timely 1),
-    nodeView_eq_resolve (graph := nativeGraph) (event := 1) rfl reveal_code]
+    nodeView_eq_resolve (graph := ledgerGraph) (event := 1) rfl reveal_code]
   simp only [revealBinding, notAssociated, ↓reduceDIte, ite_self]
 
 theorem second_candidate :
@@ -402,10 +402,10 @@ private theorem opened_drain : opened.drain = opened :=
 
 /-- The same admitted raw opening has different operational effects at equal Configs. -/
 theorem no_config_handle_factor :
-    ¬ ∃ execute : nativeGraph.Config → Option nativeGraph.Config,
+    ¬ ∃ execute : ledgerGraph.Config → Option ledgerGraph.Config,
       ∀ serial : Fin 2,
         (handle (timeouts (setup 2)) (secondActivation serial).application openingMessage).map
-          EventGraphRuntime.State.config =
+          Ledger.State.config =
             execute (secondActivation serial).application.config := by
   rintro ⟨execute, correct⟩
   have first := correct 0
@@ -415,7 +415,7 @@ theorem no_config_handle_factor :
   rw [opening_correct_handle, opening_wrong_handle] at equal
   cases equal
 
-def openingCall : Submission nativeGraph :=
+def openingCall : Submission ledgerGraph :=
   ⟨openingMessage.payload, none⟩
 
 def openingAction : app.Action := ⟨some ⟨openingCall, .none⟩⟩
@@ -423,7 +423,7 @@ def openingAction : app.Action := ⟨some ⟨openingCall, .none⟩⟩
 def openingSubmitted (serial : Fin 2) : app.Execution :=
   (secondActivation serial).respond app .alice openingAction
 
-def openingEnvelope : Message Player (WitnessedPacket nativeGraph) :=
+def openingEnvelope : Message Player (WitnessedPacket ledgerGraph) :=
   ⟨(.alice, 1), ⟨openingMessage.payload, none, some ⟨1⟩⟩⟩
 
 theorem second_token (serial : Fin 2) :
@@ -431,7 +431,7 @@ theorem second_token (serial : Fin 2) :
       some ⟨1⟩ := by
   apply PublicView.tokenFor_eq_some _ _ 1 rfl
   intro predecessor member
-  have earlier := nativeGraph.order.predecessor_lt member
+  have earlier := ledgerGraph.order.predecessor_lt member
   have same : predecessor = 0 := Fin.ext (by
     change predecessor.val < 1 at earlier
     change predecessor.val = 0
@@ -447,11 +447,11 @@ theorem openingSubmitted_lookup (serial : Fin 2) :
   change some (⟨(.alice, 1), app.packet
     (app.submit (secondActivation serial).application .alice ⟨openingCall, .none⟩)
       .alice ((secondActivation serial).network.known .alice) ⟨openingCall, .none⟩⟩ :
-        Message Player (WitnessedPacket nativeGraph)) = _
+        Message Player (WitnessedPacket ledgerGraph)) = _
   rw [reactiveApplication_packet_none]
   change some (⟨(.alice, 1), ⟨openingMessage.payload, none,
     (secondActivation serial).application.publicView.tokenFor openingMessage.payload⟩⟩ :
-      Message Player (WitnessedPacket nativeGraph)) = _
+      Message Player (WitnessedPacket ledgerGraph)) = _
   rw [second_token]
   rfl
 
@@ -488,12 +488,12 @@ def openingSubmittedTrace (serial : Fin 2) :
     cases who
     exact ⟨rfl, opening_legal _ _⟩) (by
       change some ⟨4, none, openingSubmitted serial⟩ ∈
-        (app.transition (Vegas.initialDistribution (setup 2)) 9 (service 2).scheduler
+        (app.transition (Vegas.initialDistribution (setup 2)) 9 (ledger 2).builder
           (some ⟨4, some .alice, secondActivation serial⟩) (fun _ => some openingAction)).support
       simp [ReactiveApplication.transition, openingSubmitted])
 
 theorem opening_include_scheduled :
-    (service 2).scheduler (openingSubmitted 0).environmentRecall
+    (ledger 2).builder (openingSubmitted 0).environmentRecall
       ((openingSubmitted 0).observeEnvironment app) = PMF.pure (.include (.alice, 1)) := rfl
 
 def completedTrace : protocol.Trace (some ⟨3, none, completed⟩) :=
@@ -509,4 +509,4 @@ theorem completed_config_terminal : completed.application.config.cut.Terminal :=
   change ({1, 0} : Finset (Fin 2)) = Finset.univ
   decide
 
-end Vegas.Examples.ProgramPaymentsNativeRepresentation
+end Vegas.Examples.ProgramPaymentsLedgerRepresentation

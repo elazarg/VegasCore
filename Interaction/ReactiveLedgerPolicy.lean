@@ -6,14 +6,14 @@ public import Interaction.ReactiveApplication
 
 @[expose] public section
 
-/-! # Policies on the ledger projection of callback views
+/-! # Policies on the ledger projection of activation views
 
 The ledger projection retains application observations, receipts, the player's
 own actions and emitted packets. It erases the leaked-message field from the current
 view and every recorded pre-response view. It does not erase information carried by
 retained own output: certificate materialization can depend on earlier passive
 delivery. For the event application the retained application view consists of
-contract state and the player's own private values. Physical realization of
+contract state and the player's own private values. Ledger realization of
 arbitrary decoded profiles additionally uses an empty pending-delivery kernel.
 -/
 

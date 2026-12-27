@@ -6,11 +6,11 @@ public import Interaction.ReactiveResponseMenu
 
 @[expose] public section
 
-/-! # Idle predecessors of reactive decision callbacks
+/-! # Idle predecessors of reactive decision activations
 
-A physical transition can enter a player callback only by activation. This
+A ledger transition can enter a player activation only by activation. This
 one-step fact supplies actual idle predecessor traces in both raw and finite
-response-menu games without repeating the physical command analysis.
+response-menu games without repeating the ledger command analysis.
 -/
 
 noncomputable section
@@ -21,14 +21,14 @@ open GameTheory.Protocol GameTheory.Protocol.ExecutionProtocol GameTheory.Math.P
 
 variable {Principal : Type} [DecidableEq Principal] (app : ReactiveApplication Principal)
 
-/-- A transition entering a decision callback came from an idle control with
-one more scheduler decision remaining and the same application and player recalls. -/
+/-- A transition entering a decision activation came from an idle control with
+one more builder decision remaining and the same application and player recalls. -/
 theorem transition_decision_predecessor
-    (initial : PMF app.State) (horizon : Nat) (scheduler : app.Scheduler)
+    (initial : PMF app.State) (horizon : Nat) (builder : app.Builder)
     {before : app.ProtocolState} (joint : Principal → Option app.Action)
     {remaining : Nat} {who : Principal} {execution : app.Execution}
     (realized : some ⟨remaining, some who, execution⟩ ∈
-      (app.transition initial horizon scheduler before joint).support) :
+      (app.transition initial horizon builder before joint).support) :
     ∃ previous : app.Execution, before = some ⟨remaining + 1, none, previous⟩ ∧
       previous.application = execution.application ∧ previous.logs = execution.logs := by
   cases before with
@@ -64,14 +64,14 @@ open GameTheory.Protocol GameTheory.Protocol.ExecutionProtocol GameTheory.Math.P
 variable {Principal : Type} [DecidableEq Principal] {app : ReactiveApplication Principal}
   (menu : app.ResponseMenu)
 
-/-- Every actual decision callback has a genuine idle predecessor in the same
+/-- Every actual decision activation has a genuine idle predecessor in the same
 finite response menu, with unchanged application and complete player recall. -/
-theorem decision_predecessor (initial : PMF app.State) (horizon : Nat) (scheduler : app.Scheduler)
-    {state : app.ProtocolState} (trace : (menu.protocol initial horizon scheduler).Trace state)
+theorem decision_predecessor (initial : PMF app.State) (horizon : Nat) (builder : app.Builder)
+    {state : app.ProtocolState} (trace : (menu.protocol initial horizon builder).Trace state)
     {remaining : Nat} {who : Principal} {execution : app.Execution}
     (current : state = some ⟨remaining, some who, execution⟩) :
     ∃ previous : app.Execution,
-      Nonempty ((menu.protocol initial horizon scheduler).Trace
+      Nonempty ((menu.protocol initial horizon builder).Trace
         (some ⟨remaining + 1, none, previous⟩)) ∧
       previous.application = execution.application ∧ previous.logs = execution.logs := by
   match state, trace, current with
@@ -79,7 +79,7 @@ theorem decision_predecessor (initial : PMF app.State) (horizon : Nat) (schedule
   | _, .extend (source := before) prior joint _ realized, current =>
       subst current
       obtain ⟨previous, source, applicationEq, recallEq⟩ :=
-        app.transition_decision_predecessor initial horizon scheduler joint realized
+        app.transition_decision_predecessor initial horizon builder joint realized
       exact ⟨previous, ⟨source ▸ prior⟩, applicationEq, recallEq⟩
 
 end Interaction.ReactiveApplication.ResponseMenu

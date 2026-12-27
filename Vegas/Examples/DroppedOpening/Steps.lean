@@ -12,10 +12,10 @@ public import Vegas.Game.OnePacket.Delivery.Lost
 
 /-! # Steps of the ledger game
 
-In the game in which every player sends at most one packet for every event, the scheduler's program
+In the game in which every player sends at most one packet for every event, the builder's program
 fixes who acts at which step (`Vegas.Examples.DroppedOpening.last_round`,
 `Vegas.Examples.DroppedOpening.last_answer`). A history stands at a history of the program
-(`Vegas.Examples.DroppedOpening.Placed`) as long as everybody has followed the rules. Scheduler
+(`Vegas.Examples.DroppedOpening.Placed`) as long as everybody has followed the rules. Builder
 rounds and silence keep it there.
 -/
 
@@ -23,17 +23,17 @@ noncomputable section
 
 namespace Vegas.Examples.DroppedOpening
 
-open SourceProgram EventGraph EventGraphRuntime Interaction GameTheory GameTheory.Protocol
-  GameTheory.Protocol.ExecutionProtocol GameTheory.Math.Probability LateOpeningRuntimeSource
+open SourceProgram EventGraph Ledger Interaction GameTheory GameTheory.Protocol
+  GameTheory.Protocol.ExecutionProtocol GameTheory.Math.Probability LateOpeningSource
   LateOpeningLedger
 
 /-- The game in which a player sends one packet for every event. -/
 abbrev ledger (q : Chance) :=
-  onePacketProtocol setup deadlines leaks bounds horizon (scheduler q)
+  onePacketProtocol setup deadlines leaks bounds horizon (builder q)
 
 /-- What the players know in this game. -/
 abbrev ledgerInformation (q : Chance) :=
-  onePacketInformation setup deadlines leaks bounds horizon (scheduler q)
+  onePacketInformation setup deadlines leaks bounds horizon (builder q)
 
 variable {q : Chance} {h : (ledger q).History} {control : app.Control}
 
@@ -41,7 +41,7 @@ theorem budget (ends : Ends h control) :
     control.remaining + control.execution.environmentRecall.length = 26 :=
   command_budget q control ends.rawTrace
 
-/-- At the start the scheduler has done nothing. -/
+/-- At the start the builder has done nothing. -/
 theorem prior_state_ne_none (ends : Ends h control)
     (begun : control.execution.environmentRecall ≠ []) : h.prior.state ≠ none := by
   obtain ⟨state, trace⟩ := h
@@ -53,7 +53,7 @@ theorem prior_state_ne_none (ends : Ends h control)
       cases Option.some.inj (same.trans ends.current)
       exact begun rfl
 
-/-- **The last step** was a scheduler round, or the answer of a player that was activated. -/
+/-- **The last step** was a builder round, or the answer of a player that was activated. -/
 theorem last_step (ends : Ends h control) (begun : h.prior.state ≠ none) :
     h ≠ (ledger q).initHistory ∧ ∃ before, Ends h.prior before ∧
       ((before.remaining = control.remaining + 1 ∧ before.actor = none ∧
@@ -86,7 +86,7 @@ theorem last_step (ends : Ends h control) (begun : h.prior.state ≠ none) :
 
 variable {n k : Nat} {actor : Option Player} {e : app.Execution}
 
-/-- Outside the slots in which a player answers, the last step was a scheduler round. -/
+/-- Outside the slots in which a player answers, the last step was a builder round. -/
 theorem last_round (ends : Ends h ⟨n, actor, e⟩) (slot : e.environmentRecall.length = k + 1)
     (quiet : actor ≠ none ∨ k + 1 ∈ ({2, 3, 6, 7, 9, 10, 11} : Finset Nat)) :
     h ≠ (ledger q).initHistory ∧ ∃ before, Ends h.prior ⟨n + 1, none, before⟩ ∧
@@ -174,7 +174,7 @@ abbrev leaving : ProgramOutline setup true :=
 /-- The history stands at a history of the program: so far everybody has followed the rules. -/
 def Placed (h : (ledger q).History) : Prop := ∃ x d, place leaving h = some (x, d)
 
-/-- A scheduler round does not take a history off the program. -/
+/-- A builder round does not take a history off the program. -/
 theorem placed_of_round (moved : h ≠ (ledger q).initHistory)
     (ends : Ends h.prior ⟨n + 1, none, e⟩) (before : Placed h.prior) : Placed h := by
   obtain ⟨y, d, placed⟩ := before
@@ -264,11 +264,11 @@ theorem placed_of_empty (ends : Ends h control) (empty : control.execution.netwo
 
 /-- While nothing has happened, the contract is at Alice's decision. -/
 theorem decoded_drawn (bit : Bool) (label : Fin 3) :
-    decodedPoint setup (initialPhysical bit label).config = drawnState bit label := by
+    decodedPoint setup (initialLedger bit label).config = drawnState bit label := by
   rw [decodedPoint_eq_of_isPrefix (rank := 0) (EventOrder.Cut.empty_isPrefix _)]
   exact decodeSourcePrefix?_zero_of_agrees program
     (ContextRefs.initial setup.context (outputLayout setup.program)) (outputRef setup.program)
-    (Config.initial (sourceInitial bit label)) (initialPhysical bit label).config.store (by
+    (Config.initial (sourceInitial bit label)) (initialLedger bit label).config.store (by
       intro name cell member
       cases member with
       | here => rfl
@@ -282,7 +282,7 @@ theorem decoded_bet (bit : Bool) (label : Fin 3) (published : Bool) :
       betState bit label published := by
   rw [decodedPoint_eq_of_isPrefix (rank := 1) (by
     refine ⟨by decide, fun event => ?_⟩
-    change event ∈ ({aliceEvent} : Finset nativeGraph.EventId) ↔ _
+    change event ∈ ({aliceEvent} : Finset ledgerGraph.EventId) ↔ _
     revert event
     decide)]
   have agreed := decodeSourcePrefix?_zero_of_agrees _

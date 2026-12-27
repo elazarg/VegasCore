@@ -41,7 +41,7 @@ structure Valid : Prop where
 
 instance : Decidable r.Valid := by rw [valid_iff]; infer_instance
 
-/-- Relabel a serialized row with the native action and history enumerations. -/
+/-- Relabel a serialized row with the ledger action and history enumerations. -/
 def reindex {B J : Type} (a : B ≃ A) (h : J ≃ H) : AssessmentRow B J where
   action := r.action ∘ a
   order := r.order ∘ a

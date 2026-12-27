@@ -9,14 +9,14 @@ public import Vegas.Ledger.Contract.CommitmentBinding
 
 /-! # Binding under arbitrary reactive continuations
 
-Every player response and scheduler step retains every fixed candidate meaning.
-The statements cover arbitrary policies and raw protocol states; no service,
+Every player response and builder step retains every fixed candidate meaning.
+The statements cover arbitrary policies and raw protocol states; no builder,
 honesty, or eventual inclusion assumption is needed.
 -/
 
 noncomputable section
 
-namespace Vegas.EventGraphRuntime
+namespace Vegas.Ledger
 
 open GameTheory.Math.Probability Interaction
 
@@ -44,4 +44,4 @@ theorem reactive_respond_candidate_fixed (timeouts : EventTimeouts graph)
       exact (submitStep_lookup_of_not_fresh _ who submission.call.packet candidate
         (by rwa [registered])).trans registered
 
-end Vegas.EventGraphRuntime
+end Vegas.Ledger

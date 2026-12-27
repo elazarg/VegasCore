@@ -8,12 +8,12 @@ public import GameTheory.Protocol.Backward
 
 @[expose] public section
 
-/-! # A scheduler that activates players explicitly
+/-! # A builder that activates players explicitly
 
-Each scheduler decision chooses one activation, inclusion, application operation,
+Each builder decision chooses one activation, inclusion, application operation,
 or wait. Activation privately samples pending-message observations and transfers
 control to one player; its single response transfers control back. The horizon
-bounds scheduler decisions. Application completion requires a service certificate.
+bounds builder decisions. Application completion requires a ledger certificate.
 -/
 
 noncomputable section
@@ -45,7 +45,7 @@ def rank (horizon : Nat) : app.ProtocolState → Nat
   | none => 2 * horizon + 1
   | some control => 2 * control.remaining + if control.actor.isSome then 1 else 0
 
-def transition (initial : PMF app.State) (horizon : Nat) (scheduler : app.Scheduler) :
+def transition (initial : PMF app.State) (horizon : Nat) (builder : app.Builder) :
     app.ProtocolState → (Principal → Option app.Action) → PMF app.ProtocolState
   | none, _ => initial.map fun state => some ⟨horizon, none, Execution.initial app state⟩
   | some control, joint => match control.actor with
@@ -55,7 +55,7 @@ def transition (initial : PMF app.State) (horizon : Nat) (scheduler : app.Schedu
     | none => match control.remaining with
       | 0 => PMF.pure (some control)
       | remaining + 1 =>
-          (scheduler control.execution.environmentRecall
+          (builder control.execution.environmentRecall
             (control.execution.observeEnvironment app)).bind fun command =>
             (control.execution.environmentStep app command).map fun execution =>
               some ⟨remaining, command.actor? app, execution⟩
@@ -67,11 +67,11 @@ class FiniteEnvironment : Prop where
   environment_finite : ∀ state command, (app.environment state command).support.Finite
 
 /-- All nature branches finitely: the application's own laws, the initial law
-and every scheduler decision have finite support. -/
-class FiniteNature (initial : PMF app.State) (scheduler : app.Scheduler) : Prop
+and every builder decision have finite support. -/
+class FiniteNature (initial : PMF app.State) (builder : app.Builder) : Prop
     extends app.FiniteEnvironment where
   initial_finite : initial.support.Finite
-  scheduler_finite : ∀ logs view, (scheduler logs view).support.Finite
+  builder_finite : ∀ logs view, (builder logs view).support.Finite
 
 theorem environmentStep_support_finite [app.FiniteEnvironment]
     (execution : app.Execution) (command : app.Command) :
@@ -90,21 +90,21 @@ theorem environmentStep_support_finite [app.FiniteEnvironment]
   | wait => simp
 
 theorem transition_support_finite (initial : PMF app.State) (horizon : Nat)
-    (scheduler : app.Scheduler) [app.FiniteNature initial scheduler]
+    (builder : app.Builder) [app.FiniteNature initial builder]
     (state : app.ProtocolState) (joint : Principal → Option app.Action) :
-    (app.transition initial horizon scheduler state joint).support.Finite := by
+    (app.transition initial horizon builder state joint).support.Finite := by
   rcases state with _ | ⟨remaining, actor, execution⟩
   · rw [transition, PMF.support_map]
-    exact (FiniteNature.initial_finite (app := app) scheduler).image _
+    exact (FiniteNature.initial_finite (app := app) builder).image _
   rcases actor with _ | who
   · rcases remaining with _ | remaining
     · simp [transition]
     · simp only [transition, PMF.support_bind, PMF.support_map]
-      exact (FiniteNature.scheduler_finite initial _ _).biUnion fun command _ =>
+      exact (FiniteNature.builder_finite initial _ _).biUnion fun command _ =>
         (app.environmentStep_support_finite _ command).image _
   · simp [transition]
 
-def protocol (initial : PMF app.State) (horizon : Nat) (scheduler : app.Scheduler) :
+def protocol (initial : PMF app.State) (horizon : Nat) (builder : app.Builder) :
     ExecutionProtocol Principal where
   State := app.ProtocolState
   Action _ := app.Action
@@ -112,7 +112,7 @@ def protocol (initial : PMF app.State) (horizon : Nat) (scheduler : app.Schedule
   active state who := app.actor state = some who
   available _ _ := Set.univ
   terminal := app.terminal
-  step state joint := app.transition initial horizon scheduler state joint.1
+  step state joint := app.transition initial horizon builder state joint.1
   progress state _ := by
     refine ⟨fun who => if app.actor state = some who then some ⟨none⟩ else none, ?_⟩
     intro who
@@ -133,8 +133,8 @@ theorem observe_isSome (who : Principal) (state : app.ProtocolState) :
   | some control =>
       by_cases active : control.actor = some who <;> simp [observe, actor, active]
 
-def signals (initial : PMF app.State) (horizon : Nat) (scheduler : app.Scheduler) :
-    InfoSignals (app.protocol initial horizon scheduler) where
+def signals (initial : PMF app.State) (horizon : Nat) (builder : app.Builder) :
+    InfoSignals (app.protocol initial horizon builder) where
   PublicSignal := Unit
   PrivateSignal _ := app.Info
   initialPublic := ()
@@ -145,21 +145,21 @@ def signals (initial : PMF app.State) (horizon : Nat) (scheduler : app.Scheduler
   initInfo _ view _ := view
   pushInfo _ _ _ view _ := view
 
-theorem info (initial : PMF app.State) (horizon : Nat) (scheduler : app.Scheduler)
-    (who : Principal) : ∀ {state} (trace : (app.protocol initial horizon scheduler).Trace state),
-    (app.signals initial horizon scheduler).infoOf who trace = app.observe who state
+theorem info (initial : PMF app.State) (horizon : Nat) (builder : app.Builder)
+    (who : Principal) : ∀ {state} (trace : (app.protocol initial horizon builder).Trace state),
+    (app.signals initial horizon builder).infoOf who trace = app.observe who state
   | _, .start => rfl
   | _, .extend _ _ _ _ => rfl
 
-/-- Every active player has the same one-response menu. No service position
+/-- Every active player has the same one-response menu. No position
 or response capacity is added to its observation. -/
-def information (initial : PMF app.State) (horizon : Nat) (scheduler : app.Scheduler) :
-    InformationModel (app.protocol initial horizon scheduler) where
-  toInfoSignals := app.signals initial horizon scheduler
+def information (initial : PMF app.State) (horizon : Nat) (builder : app.Builder) :
+    InformationModel (app.protocol initial horizon builder) where
+  toInfoSignals := app.signals initial horizon builder
   menu _ info := {choice | choice.isSome = info.isSome}
   menu_adequate := by
     intro who state trace choice
-    rw [app.info initial horizon scheduler who trace]
+    rw [app.info initial horizon builder who trace]
     have active := app.observe_isSome who state
     cases observed : app.observe who state <;> cases choice <;>
       simp_all [LegalOption, protocol]
@@ -171,10 +171,10 @@ theorem rank_zero (horizon : Nat) (state : app.ProtocolState) :
   | none => simp [rank, terminal]
   | some control => cases control.actor <;> simp [rank, terminal]
 
-theorem rank_step (initial : PMF app.State) (horizon : Nat) (scheduler : app.Scheduler)
+theorem rank_step (initial : PMF app.State) (horizon : Nat) (builder : app.Builder)
     (before after : app.ProtocolState) (joint : Principal → Option app.Action)
     (running : ¬ app.terminal before)
-    (reached : after ∈ (app.transition initial horizon scheduler before joint).support) :
+    (reached : after ∈ (app.transition initial horizon builder before joint).support) :
     app.rank horizon after < app.rank horizon before := by
   cases before with
   | none =>
@@ -196,27 +196,27 @@ theorem rank_step (initial : PMF app.State) (horizon : Nat) (scheduler : app.Sch
               cases command <;> simp [rank, Command.actor?]
               omega
 
-theorem terminates (initial : PMF app.State) (horizon : Nat) (scheduler : app.Scheduler) :
-    (app.protocol initial horizon scheduler).WellFoundedPlay := by
+theorem terminates (initial : PMF app.State) (horizon : Nat) (builder : app.Builder) :
+    (app.protocol initial horizon builder).WellFoundedPlay := by
   apply wellFoundedPlay_of_rank (app.rank horizon)
   intro before after transition
   obtain ⟨joint, legal, reached⟩ := transition
-  exact app.rank_step initial horizon scheduler before after joint legal.1 reached
+  exact app.rank_step initial horizon builder before after joint legal.1 reached
 
-theorem trace_bound (initial : PMF app.State) (horizon : Nat) (scheduler : app.Scheduler) :
-    ∀ {state} (trace : (app.protocol initial horizon scheduler).Trace state),
+theorem trace_bound (initial : PMF app.State) (horizon : Nat) (builder : app.Builder) :
+    ∀ {state} (trace : (app.protocol initial horizon builder).Trace state),
       trace.length + app.rank horizon state ≤ 2 * horizon + 1
   | _, .start => by simp [Trace.length, protocol, rank]
   | _, .extend prior joint legal reached => by
-      have earlier := trace_bound initial horizon scheduler prior
-      have decreases := app.rank_step initial horizon scheduler _ _ joint legal.1 reached
+      have earlier := trace_bound initial horizon builder prior
+      have decreases := app.rank_step initial horizon builder _ _ joint legal.1 reached
       simp only [Trace.length]
       omega
 
-theorem bounded (initial : PMF app.State) (horizon : Nat) (scheduler : app.Scheduler) :
-    (app.protocol initial horizon scheduler).BoundedHorizon (2 * horizon + 1) := by
+theorem bounded (initial : PMF app.State) (horizon : Nat) (builder : app.Builder) :
+    (app.protocol initial horizon builder).BoundedHorizon (2 * horizon + 1) := by
   intro state trace enough
-  have bound := app.trace_bound initial horizon scheduler trace
+  have bound := app.trace_bound initial horizon builder trace
   exact (app.rank_zero horizon state).mp (by omega)
 
 end Interaction.ReactiveApplication

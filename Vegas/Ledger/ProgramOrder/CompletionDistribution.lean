@@ -15,7 +15,7 @@ client proof needs at the next such stop.
 
 noncomputable section
 
-namespace Vegas.EventGraphRuntime
+namespace Vegas.Ledger
 
 open Interaction GameTheory.Math.Probability
 
@@ -23,7 +23,7 @@ variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
     {graph : Vegas.EventGraph Player L} {timeouts : EventTimeouts graph}
     {leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph)}
     {initial : PMF (State graph)} {horizon : Nat}
-    {scheduler : (reactiveApplication timeouts leaks).Scheduler}
+    {builder : (reactiveApplication timeouts leaks).Builder}
     {players : Player → (reactiveApplication timeouts leaks).Policy}
 
 local notation "app" => reactiveApplication timeouts leaks
@@ -33,12 +33,12 @@ stopped ledger is a boundary again, and finishing there with the graph plan give
 the same outcome distribution as running the graph plan from the original boundary. -/
 def EventCompletionPreservesReadout {Outcome : Type*} (plan : graph.EventPlan) (read :
     graph.Config → Outcome)
-    (scheduler : (app).Scheduler) (players : Player → (app).Policy) (horizon : Nat)
+    (builder : (app).Builder) (players : Player → (app).Policy) (horizon : Nat)
     (boundary : (app).Execution → Prop) : Prop :=
   ∀ before, boundary before → before.environmentRecall.length ≤ horizon →
     ¬ before.application.config.cut.Terminal →
       ∃ event : graph.EventId, event ∉ before.application.config.cut.completed ∧
-        let stopped := (app).runUntilHorizon scheduler players
+        let stopped := (app).runUntilHorizon builder players
           (fun final => event ∈ final.application.config.cut.completed) horizon before
         (∀ after ∈ stopped.support, event ∈ after.application.config.cut.completed →
           boundary after) ∧
@@ -51,13 +51,13 @@ def EventCompletionPreservesReadout {Outcome : Type*} (plan : graph.EventPlan) (
 determines the entire distribution of the selected terminal graph readout. -/
 theorem EventCompletionPreservesReadout.runToHorizon {Outcome : Type*} {plan : graph.EventPlan}
     {read : graph.Config → Outcome} {boundary : (app).Execution → Prop}
-    (localLaw : EventCompletionPreservesReadout plan read scheduler players horizon boundary)
-    (completes : CompletesPlay timeouts leaks initial horizon scheduler)
+    (localLaw : EventCompletionPreservesReadout plan read builder players horizon boundary)
+    (completes : CompletesPlay timeouts leaks initial horizon builder)
     (start : (app).Execution) (atBoundary : boundary start)
-    (supported : start ∈ ((app).roundsFrom initial scheduler players
+    (supported : start ∈ ((app).roundsFrom initial builder players
       start.environmentRecall.length).support)
     (bounded : start.environmentRecall.length ≤ horizon) :
-    ((app).runToHorizon scheduler players horizon start).map (fun final =>
+    ((app).runToHorizon builder players horizon start).map (fun final =>
       read final.application.config) =
       (graph.runPlan plan start.application.config.remaining
         start.application.config).map read := by
@@ -69,13 +69,13 @@ theorem EventCompletionPreservesReadout.runToHorizon {Outcome : Type*} {plan : g
     by_cases terminal : start.application.config.cut.Terminal
     · rw [start.application.config.terminal_iff_remaining_zero.mp terminal, EventGraph.runPlan,
         PMF.pure_map]
-      change ((app).runRounds scheduler players _ start).map _ = _
+      change ((app).runRounds builder players _ start).map _ = _
       rw [map_congr_on_support _ (g := fun _ => read start.application.config)
         (fun final reached => congrArg read (EventGraph.Config.Step.path_eq_of_terminal
-          (reactive_runRounds_graph_steps timeouts leaks scheduler players _ start final reached)
+          (reactive_runRounds_graph_steps timeouts leaks builder players _ start final reached)
           terminal)), pmf_map_fun_const]
     · obtain ⟨event, unfinished, closed, agrees⟩ := localLaw start atBoundary bounded terminal
-      rw [(app).runToHorizon_eq_runUntilHorizon_bind scheduler players
+      rw [(app).runToHorizon_eq_runUntilHorizon_bind builder players
         (fun final => event ∈ final.application.config.cut.completed), PMF.map_bind]
       refine Eq.trans (bind_congr_on_support _ ?_) agrees
       intro after reached
@@ -88,11 +88,11 @@ theorem EventCompletionPreservesReadout.runToHorizon {Outcome : Type*} {plan : g
 initializer. The initial distribution and graph reader can be supplied by any frontend. -/
 theorem EventCompletionPreservesReadout.roundsFrom {Outcome : Type*} {plan : graph.EventPlan}
     {read : graph.Config → Outcome} {boundary : (app).Execution → Prop}
-    (localLaw : EventCompletionPreservesReadout plan read scheduler players horizon boundary)
-    (completes : CompletesPlay timeouts leaks initial horizon scheduler)
+    (localLaw : EventCompletionPreservesReadout plan read builder players horizon boundary)
+    (completes : CompletesPlay timeouts leaks initial horizon builder)
     (starts : ∀ state ∈ initial.support,
       boundary (ReactiveApplication.Execution.initial (app) state)) :
-    ((app).roundsFrom initial scheduler players horizon).map
+    ((app).roundsFrom initial builder players horizon).map
         (fun final => read final.application.config) =
       initial.bind fun state =>
         (graph.runPlan plan state.config.remaining state.config).map read := by
@@ -100,9 +100,9 @@ theorem EventCompletionPreservesReadout.roundsFrom {Outcome : Type*} {plan : gra
   apply bind_congr_on_support _
   intro state present
   let start := ReactiveApplication.Execution.initial (app) state
-  have seen : start ∈ ((app).roundsFrom initial scheduler players 0).support := by
+  have seen : start ∈ ((app).roundsFrom initial builder players 0).support := by
     rw [ReactiveApplication.roundsFrom, PMF.support_bind]
     exact Set.mem_iUnion₂.mpr ⟨state, present, by simp [ReactiveApplication.runRounds, start]⟩
   exact localLaw.runToHorizon completes start (starts state present) seen (Nat.zero_le _)
 
-end Vegas.EventGraphRuntime
+end Vegas.Ledger

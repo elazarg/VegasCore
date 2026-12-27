@@ -66,7 +66,7 @@ structure Sampler (α : Type) where
   positive : 0 < bound
   sample : Fin bound → α
 
-/-- The semantic law of a callback using a fresh uniform ticket. -/
+/-- The semantic law of an activation using a fresh uniform ticket. -/
 noncomputable def Sampler.law (sampler : Sampler α) : PMF α :=
   letI : NeZero sampler.bound := ⟨sampler.positive.ne'⟩
   (uniformLaw (Fin sampler.bound)).map sampler.sample

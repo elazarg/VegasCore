@@ -383,7 +383,7 @@ end
 
 /-- A causal execution plan may randomize and adapt its next ready event and
 action to the entire current semantic configuration. It cannot select an unready event.
-Public/native schedulers later restrict which parts of this configuration are
+Public schedulers and the ledger later restrict which parts of this configuration are
 observable; this ideal runner does not assume such a projection. -/
 abbrev EventPlan (graph : Vegas.EventGraph Player L) :=
   (config : graph.Config) → ¬ config.cut.Terminal →

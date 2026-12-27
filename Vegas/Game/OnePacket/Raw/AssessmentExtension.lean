@@ -9,7 +9,7 @@ public import Vegas.Game.OnePacket.Raw.Extension
 /-! # What the extension to the raw ledger keeps
 
 A raw assessment that extends a one-packet assessment
-(`Vegas.EventGraphRuntime.MessageBounds.ExtendsOnePacketAssessment`) sends the same packets
+(`Vegas.Ledger.MessageBounds.ExtendsOnePacketAssessment`) sends the same packets
 (`decodeProfile_eq`), holds the same beliefs about normalized histories
 (`belief_history_map`), and continues in the same way from matching histories
 (`runFrom_history_map`).
@@ -17,7 +17,7 @@ A raw assessment that extends a one-packet assessment
 
 noncomputable section
 
-namespace Vegas.EventGraphRuntime.MessageBounds
+namespace Vegas.Ledger.MessageBounds
 
 open Interaction GameTheory GameTheory.Protocol GameTheory.Protocol.ExecutionProtocol
   GameTheory.Protocol.InformationModel GameTheory.Math.Probability
@@ -27,24 +27,24 @@ variable {Player : Type} [DecidableEq Player] [Fintype Player]
   (bounds : MessageBounds graph) (timeouts : EventTimeouts graph)
   (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
   (initial : PMF (State graph)) (horizon : Nat)
-  (scheduler : (reactiveApplication timeouts leaks).Scheduler)
+  (builder : (reactiveApplication timeouts leaks).Builder)
 
 /-- **The raw client sends what the one-packet strategy says**, at every information set of the
 one-packet game, reached or not. What the client recalls of its own submissions is normalized. -/
 theorem ExtendsOnePacketAssessment.decodeProfile_eq
     {source : ((bounds.onePacketMenu timeouts leaks).information initial horizon
-      scheduler).BehavioralAssessment}
+      builder).BehavioralAssessment}
     {target : ((bounds.rawMenu timeouts leaks).information initial horizon
-      scheduler).BehavioralAssessment}
-    (extension : bounds.ExtendsOnePacketAssessment timeouts leaks initial horizon scheduler
+      builder).BehavioralAssessment}
+    (extension : bounds.ExtendsOnePacketAssessment timeouts leaks initial horizon builder
       source target)
     (who : Player)
     (site : ((bounds.onePacketMenu timeouts leaks).information initial horizon
-      scheduler).InformationSite who)
+      builder).InformationSite who)
     {past : List (reactiveApplication timeouts leaks).PlayerEntry}
     {view : (reactiveApplication timeouts leaks).PlayerView}
     (same : site.1 = some ((reactiveNormalization timeouts leaks).logs who past, view)) :
-    (bounds.rawMenu timeouts leaks).decodeProfile initial horizon scheduler target.strategy who
+    (bounds.rawMenu timeouts leaks).decodeProfile initial horizon builder target.strategy who
         past view =
       (source.strategy who site.1).map fun choice => choice.1.getD ⟨none⟩ := by
   obtain ⟨effective, strategy, _, canonical, _⟩ := extension
@@ -52,7 +52,7 @@ theorem ExtendsOnePacketAssessment.decodeProfile_eq
   rw [canonical]
   refine ((reactiveNormalization timeouts leaks).decode_canonicalPolicy
     (bounds.rawMenu timeouts leaks) (bounds.rawMenu_recall timeouts leaks)
-    (bounds.rawMenu_closed timeouts leaks) initial horizon scheduler who (effective.strategy who)
+    (bounds.rawMenu_closed timeouts leaks) initial horizon builder who (effective.strategy who)
     past view).trans ?_
   obtain ⟨info, occurs⟩ := site
   cases same
@@ -60,28 +60,28 @@ theorem ExtendsOnePacketAssessment.decodeProfile_eq
   rw [PMF.map_comp] at mapped
   exact (PMF.map_comp _ _ _).trans mapped
 
-/-- At corresponding sites, normalizing the raw posterior gives exactly the native posterior
+/-- At corresponding sites, normalizing the raw posterior gives exactly the ledger posterior
 embedded as complete effective histories, retaining the whole normalized history. -/
 theorem ExtendsOnePacketAssessment.belief_history_map
     {source : ((bounds.onePacketMenu timeouts leaks).information initial horizon
-      scheduler).BehavioralAssessment}
+      builder).BehavioralAssessment}
     {target : ((bounds.rawMenu timeouts leaks).information initial horizon
-      scheduler).BehavioralAssessment}
-    (extension : bounds.ExtendsOnePacketAssessment timeouts leaks initial horizon scheduler
+      builder).BehavioralAssessment}
+    (extension : bounds.ExtendsOnePacketAssessment timeouts leaks initial horizon builder
       source target)
     (who : Player)
     (sourceSite : ((bounds.onePacketMenu timeouts leaks).information initial horizon
-      scheduler).InformationSite who)
+      builder).InformationSite who)
     (rawSite : ((bounds.rawMenu timeouts leaks).information initial horizon
-      scheduler).InformationSite who)
+      builder).InformationSite who)
     (same : (reactiveNormalization timeouts leaks).site (bounds.rawMenu timeouts leaks)
-      (bounds.rawMenu_recall timeouts leaks) initial horizon scheduler who rawSite =
-      (bounds.onePacketRestriction timeouts leaks initial horizon scheduler).site who sourceSite) :
+      (bounds.rawMenu_recall timeouts leaks) initial horizon builder who rawSite =
+      (bounds.onePacketRestriction timeouts leaks initial horizon builder).site who sourceSite) :
     (target.belief who rawSite).map (fun history =>
       (reactiveNormalization timeouts leaks).history (bounds.rawMenu timeouts leaks)
-        (bounds.rawMenu_recall timeouts leaks) initial horizon scheduler history.1) =
+        (bounds.rawMenu_recall timeouts leaks) initial horizon builder history.1) =
     (source.belief who sourceSite).map (fun history =>
-      (bounds.onePacketRestriction timeouts leaks initial horizon scheduler).history
+      (bounds.onePacketRestriction timeouts leaks initial horizon builder).history
         history.1) := by
   obtain ⟨effective, _strategy, beliefs, _canonical, normalized⟩ := extension
   have projected := congrArg (fun law => law.map (fun history => history.1))
@@ -89,7 +89,7 @@ theorem ExtendsOnePacketAssessment.belief_history_map
   have retained := congrArg (fun law => law.map (fun history => history.1))
     (beliefs who sourceSite)
   let whole := fun site : ((bounds.menu timeouts leaks).information initial horizon
-      scheduler).InformationSite who =>
+      builder).InformationSite who =>
     (effective.belief who site).map (fun history => history.1)
   have sameWhole := congrArg whole same
   simp only [PMF.map_comp] at projected retained
@@ -99,43 +99,43 @@ theorem ExtendsOnePacketAssessment.belief_history_map
 history laws. The evaluator's step budget is internal to complete menu evaluation. -/
 theorem ExtendsOnePacketAssessment.runFrom_history_map
     {source : ((bounds.onePacketMenu timeouts leaks).information initial horizon
-      scheduler).BehavioralAssessment}
+      builder).BehavioralAssessment}
     {target : ((bounds.rawMenu timeouts leaks).information initial horizon
-      scheduler).BehavioralAssessment}
-    (extension : bounds.ExtendsOnePacketAssessment timeouts leaks initial horizon scheduler
+      builder).BehavioralAssessment}
+    (extension : bounds.ExtendsOnePacketAssessment timeouts leaks initial horizon builder
       source target)
     (sourceHistory : ((bounds.onePacketMenu timeouts leaks).protocol initial horizon
-      scheduler).History)
-    (rawHistory : ((bounds.rawMenu timeouts leaks).protocol initial horizon scheduler).History)
+      builder).History)
+    (rawHistory : ((bounds.rawMenu timeouts leaks).protocol initial horizon builder).History)
     (same : (reactiveNormalization timeouts leaks).history (bounds.rawMenu timeouts leaks)
-      (bounds.rawMenu_recall timeouts leaks) initial horizon scheduler rawHistory =
-      (bounds.onePacketRestriction timeouts leaks initial horizon scheduler).history
+      (bounds.rawMenu_recall timeouts leaks) initial horizon builder rawHistory =
+      (bounds.onePacketRestriction timeouts leaks initial horizon builder).history
         sourceHistory) :
-    ((bounds.rawMenu timeouts leaks).runFrom initial horizon scheduler target.strategy
+    ((bounds.rawMenu timeouts leaks).runFrom initial horizon builder target.strategy
       rawHistory).map
         ((reactiveNormalization timeouts leaks).history (bounds.rawMenu timeouts leaks)
-          (bounds.rawMenu_recall timeouts leaks) initial horizon scheduler) =
-    ((bounds.onePacketMenu timeouts leaks).runFrom initial horizon scheduler source.strategy
+          (bounds.rawMenu_recall timeouts leaks) initial horizon builder) =
+    ((bounds.onePacketMenu timeouts leaks).runFrom initial horizon builder source.strategy
       sourceHistory).map
-        (bounds.onePacketRestriction timeouts leaks initial horizon scheduler).history := by
+        (bounds.onePacketRestriction timeouts leaks initial horizon builder).history := by
   obtain ⟨effective, strategy, _beliefs, canonical, _normalized⟩ := extension
   have projects (who : Player) (observed : (reactiveApplication timeouts leaks).Info) :
       (target.strategy who observed).map
           ((reactiveNormalization timeouts leaks).choice (bounds.rawMenu timeouts leaks)
-            (bounds.rawMenu_recall timeouts leaks) initial horizon scheduler who observed) =
+            (bounds.rawMenu_recall timeouts leaks) initial horizon builder who observed) =
         effective.strategy who ((reactiveNormalization timeouts leaks).info who observed) := by
     rw [canonical]
     exact (reactiveNormalization timeouts leaks).canonicalPolicy_project
       (bounds.rawMenu timeouts leaks) (bounds.rawMenu_recall timeouts leaks)
-      (bounds.rawMenu_closed timeouts leaks) initial horizon scheduler who (effective.strategy who)
+      (bounds.rawMenu_closed timeouts leaks) initial horizon builder who (effective.strategy who)
       observed
   have projected := (reactiveNormalization timeouts leaks).runBehavioral_projection
-    (bounds.rawMenu timeouts leaks) (bounds.rawMenu_recall timeouts leaks) initial horizon scheduler
+    (bounds.rawMenu timeouts leaks) (bounds.rawMenu_recall timeouts leaks) initial horizon builder
     target.strategy effective.strategy projects (2 * horizon + 1) rawHistory
   have retained :=
-    (bounds.onePacketRestriction timeouts leaks initial horizon scheduler).runFrom_law
+    (bounds.onePacketRestriction timeouts leaks initial horizon builder).runFrom_law
     source.strategy effective.strategy strategy (2 * horizon + 1) sourceHistory
   rw [same] at projected
   exact projected.trans retained.symm
 
-end Vegas.EventGraphRuntime.MessageBounds
+end Vegas.Ledger.MessageBounds

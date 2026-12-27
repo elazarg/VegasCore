@@ -3,7 +3,7 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import Interaction.ReactiveResponseMenu
-public import Interaction.ReactiveServiceInvariant
+public import Interaction.ReactiveRunInvariant
 
 @[expose] public section
 
@@ -11,7 +11,7 @@ public import Interaction.ReactiveServiceInvariant
 
 Player obligations cover every legal menu action, including off-path deviations.
 Environment obligations cover every supported command and transition of the
-fixed scheduler. No prescribed strategy enters the certificate.
+fixed builder. No prescribed strategy enters the certificate.
 -/
 
 noncomputable section
@@ -23,27 +23,27 @@ open GameTheory.Math.Probability
 variable {Principal : Type} [DecidableEq Principal] {app : ReactiveApplication Principal}
   (menu : app.ResponseMenu)
 
-structure ServiceInvariant (scheduler : app.Scheduler)
+structure RunInvariant (builder : app.Builder)
     (predicate : app.Execution → Prop) : Prop where
   respond : ∀ execution who action, predicate execution →
     action ∈ menu.actions who (execution.logs who) (execution.observe app who) →
     predicate (execution.respond app who action)
   environment : ∀ execution next command, predicate execution →
-    command ∈ (scheduler execution.environmentRecall
+    command ∈ (builder execution.environmentRecall
       (execution.observeEnvironment app)).support →
     next ∈ (execution.environmentStep app command).support → predicate next
 
-variable {menu} {scheduler : app.Scheduler} {predicate : app.Execution → Prop}
+variable {menu} {builder : app.Builder} {predicate : app.Execution → Prop}
 
 /-- A menu invariant may first become true after initialization. Once true it
 survives each realized step, including deviations outside the prescribed profile. -/
-theorem ServiceInvariant.transition_from_control
-    (invariant : menu.ServiceInvariant scheduler predicate)
+theorem RunInvariant.transition_from_control
+    (invariant : menu.RunInvariant builder predicate)
     (initial : PMF app.State) (horizon : Nat)
     (control : app.Control) (after : app.ProtocolState) (joint : Principal → Option app.Action)
     (valid : predicate control.execution)
-    (legal : (menu.protocol initial horizon scheduler).Legal (some control) joint)
-    (reached : after ∈ (app.transition initial horizon scheduler (some control) joint).support) :
+    (legal : (menu.protocol initial horizon builder).Legal (some control) joint)
+    (reached : after ∈ (app.transition initial horizon builder (some control) joint).support) :
     ∃ next, after = some next ∧ predicate next.execution := by
   rcases control with ⟨remaining, actor, execution⟩
   cases actor with
@@ -66,14 +66,14 @@ theorem ServiceInvariant.transition_from_control
           obtain ⟨next, supported, rfl⟩ := PMF.support_map .. ▸ moved
           exact ⟨_, rfl, invariant.environment execution next command valid selected supported⟩
 
-theorem ServiceInvariant.transition (invariant : menu.ServiceInvariant scheduler predicate)
+theorem RunInvariant.transition (invariant : menu.RunInvariant builder predicate)
     (initial : PMF app.State) (horizon : Nat)
     (setup : ∀ state ∈ initial.support, predicate (Execution.initial app state))
     (before after : app.ProtocolState) (joint : Principal → Option app.Action)
-    (valid : serviceInvariant predicate before)
-    (legal : (menu.protocol initial horizon scheduler).Legal before joint)
-    (reached : after ∈ (app.transition initial horizon scheduler before joint).support) :
-    serviceInvariant predicate after := by
+    (valid : runInvariant predicate before)
+    (legal : (menu.protocol initial horizon builder).Legal before joint)
+    (reached : after ∈ (app.transition initial horizon builder before joint).support) :
+    runInvariant predicate after := by
   cases before with
   | none =>
       obtain ⟨state, supported, rfl⟩ := PMF.support_map .. ▸ reached
@@ -83,11 +83,11 @@ theorem ServiceInvariant.transition (invariant : menu.ServiceInvariant scheduler
       valid legal reached
     exact good
 
-theorem ServiceInvariant.history (invariant : menu.ServiceInvariant scheduler predicate)
+theorem RunInvariant.history (invariant : menu.RunInvariant builder predicate)
     (initial : PMF app.State) (horizon : Nat)
     (setup : ∀ state ∈ initial.support, predicate (Execution.initial app state)) :
-    ∀ {state} (_trace : (menu.protocol initial horizon scheduler).Trace state),
-      serviceInvariant predicate state
+    ∀ {state} (_trace : (menu.protocol initial horizon builder).Trace state),
+      runInvariant predicate state
   | _, .start => trivial
   | _, .extend prior joint legal reached =>
       invariant.transition initial horizon setup _ _ joint

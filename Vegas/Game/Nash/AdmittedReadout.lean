@@ -8,47 +8,48 @@ public import Vegas.Game.Nash.Unrestricted
 
 @[expose] public section
 
-/-! # Public readout of physical deviations under value admission -/
+/-! # Public readout of ledger deviations under value admission -/
 
 noncomputable section
 
-namespace Vegas.AsyncServiceSpec
+namespace Vegas.LedgerSetup
 
-open SourceProgram GameTheory GameTheory.Math.Probability Interaction EventGraphRuntime
+open SourceProgram GameTheory GameTheory.Math.Probability Interaction Ledger
 
 variable {Player : Type} [Finite Player] [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
 
 /-- After projection to the initial parameter and the public outcome, every unilateral
-physical deviation against first-turn clients has the exact distribution of one behavioral
+ledger deviation against first-turn clients has the exact distribution of one behavioral
 deviation under the given admission rule, including the value-only rule. -/
-theorem physical_deviation_parameterOutcome_distribution
-    (service : AsyncServiceSpec Player L) (admission : CommitmentInterface service.setup.program)
-    {Parameter : Type} (parameter : State L service.setup.context → Parameter) (turns : Nat)
-    (source : Profile (service.sourceModel admission).behavioralSignature) (who : Player)
-    (deviation : service.physicalGame.sig.Strategy who) :
-    ∃ replacement : (service.sourceModel admission).BehavioralPolicy who,
-      ((service.physicalGame.play (Profile.update (service.physicalClients admission turns source)
+theorem deviation_parameterOutcome_distribution
+    (ledger : LedgerSetup Player L) (admission : CommitmentInterface ledger.setup.program)
+    {Parameter : Type} (parameter : State L ledger.setup.context → Parameter) (turns : Nat)
+    (source : Profile (ledger.sourceModel admission).behavioralSignature) (who : Player)
+    (deviation : ledger.unrestrictedGame.sig.Strategy who) :
+    ∃ replacement : (ledger.sourceModel admission).BehavioralPolicy who,
+      ((ledger.unrestrictedGame.play (Profile.update
+        (ledger.unrestrictedClients admission turns source)
         who deviation)).map fun state =>
-          (sourceReadout service.setup ⟨service.duration⟩ service.leaks state).map
-            (service.setup.parameterOutcome parameter)) =
-      (((service.sourceModel admission).runBehavioral (Profile.update source who replacement)
-        (instructionCount service.setup.program + 1)).map fun h =>
-          (service.setup.protocolReadout h.state).map
-            (service.setup.parameterOutcome parameter)) := by
+          (sourceReadout ledger.setup ⟨ledger.duration⟩ ledger.leaks state).map
+            (ledger.setup.parameterOutcome parameter)) =
+      (((ledger.sourceModel admission).runBehavioral (Profile.update source who replacement)
+        (instructionCount ledger.setup.program + 1)).map fun h =>
+          (ledger.setup.protocolReadout h.state).map
+            (ledger.setup.parameterOutcome parameter)) := by
   let := Fintype.ofFinite Player
-  let setup := service.setup
-  let model := service.sourceModel admission
+  let setup := ledger.setup
+  let model := ledger.sourceModel admission
   let fuel := instructionCount setup.program + 1
   let decoded := setup.decodeBehavioralProfile admission source
   let observe := setup.parameterOutcome parameter
   let project := fun pair : State L setup.program.terminalCtx × Disqualifications Player =>
     ((parameter (initialState setup.program pair.1), ⟨sourcePublicEnv pair.1, pair.2⟩) :
       Parameter × PublicOutcome setup.program)
-  obtain ⟨original, matched⟩ := asyncClientDeviation_readout_distribution setup service.leaks
-    service.contract service.timely turns decoded who deviation
-  have physical := congrArg (PMF.map (Option.map project)) matched
-  simp only [PMF.map_comp, Function.comp_def, Option.map_some, Option.map_map] at physical
-  have finite := sourceService_finiteBindingTypes setup service.bounds service.values
+  obtain ⟨original, matched⟩ := asyncClientDeviation_readout_distribution setup ledger.leaks
+    ledger.timely ledger.meets turns decoded who deviation
+  have onLedger := congrArg (PMF.map (Option.map project)) matched
+  simp only [PMF.map_comp, Function.comp_def, Option.map_some, Option.map_map] at onLedger
+  have finite := finiteBindingTypes_of_initialValues setup ledger.bounds ledger.values
   let : Finite (setup.executionProtocol admission).History := setup.finite_history finite admission
   obtain ⟨mix, _, lottery⟩ := exists_pureMixture_run setup decoded original
     (fun i => BehavioralPolicy.hasFiniteSupport_of_finiteBindingTypes _ finite _)
@@ -91,30 +92,30 @@ theorem physical_deviation_parameterOutcome_distribution
   rw [realized, PMF.map_bind]
   calc
     _ = (setup.run (Function.update decoded who original)).map (fun t => some (observe t)) := by
-      simp only [physicalGame, PMF.map_comp, Function.comp_def]
-      exact physical
+      simp only [unrestrictedGame, PMF.map_comp, Function.comp_def]
+      exact onLedger
     _ = _ := by
       rw [lottery, PMF.map_bind]
       exact congrArg mix.bind (funext fun plan => (one plan).symm)
 
-/-- The native and admitted unilateral deviation sets realize the same joint laws of the initial
+/-- The ledger and admitted unilateral deviation sets realize the same joint laws of the initial
 parameter, public cells and disqualifications against the other players' first-turn clients. -/
-theorem physical_deviation_parameterOutcome_range_eq
-    (service : AsyncServiceSpec Player L) (admission : CommitmentInterface service.setup.program)
-    {Parameter : Type} (parameter : State L service.setup.context → Parameter) (turns : Nat)
-    (source : Profile (service.sourceModel admission).behavioralSignature) (who : Player) :
-    let clients := service.physicalClients admission turns
-    let observe := service.setup.parameterOutcome parameter
-    Set.range (fun deviation => (service.physicalGame.play
+theorem deviation_parameterOutcome_range_eq
+    (ledger : LedgerSetup Player L) (admission : CommitmentInterface ledger.setup.program)
+    {Parameter : Type} (parameter : State L ledger.setup.context → Parameter) (turns : Nat)
+    (source : Profile (ledger.sourceModel admission).behavioralSignature) (who : Player) :
+    let clients := ledger.unrestrictedClients admission turns
+    let observe := ledger.setup.parameterOutcome parameter
+    Set.range (fun deviation => (ledger.unrestrictedGame.play
         (Profile.update (clients source) who deviation)).map fun state =>
-        (sourceReadout service.setup ⟨service.duration⟩ service.leaks state).map observe) =
-      Set.range (fun replacement => ((service.sourceModel admission).runBehavioral
-        (Profile.update source who replacement) (instructionCount service.setup.program + 1)).map
-          fun h => (service.setup.protocolReadout h.state).map observe) := by
+        (sourceReadout ledger.setup ⟨ledger.duration⟩ ledger.leaks state).map observe) =
+      Set.range (fun replacement => ((ledger.sourceModel admission).runBehavioral
+        (Profile.update source who replacement) (instructionCount ledger.setup.program + 1)).map
+          fun h => (ledger.setup.protocolReadout h.state).map observe) := by
   intro clients observe
   apply Set.Subset.antisymm
   · rintro _ ⟨deviation, rfl⟩
-    obtain ⟨replacement, matched⟩ := service.physical_deviation_parameterOutcome_distribution
+    obtain ⟨replacement, matched⟩ := ledger.deviation_parameterOutcome_distribution
       admission parameter turns source who deviation
     exact ⟨replacement, matched.symm⟩
   · rintro _ ⟨replacement, rfl⟩
@@ -126,23 +127,23 @@ theorem physical_deviation_parameterOutcome_range_eq
       · subst other
         exact Profile.update_same ..
       · rw [Profile.update_of_ne _ _ same]
-        apply service.clientPolicy_congr
+        apply ledger.clientPolicy_congr
         simp only [normalizeDisclosureProfile, normalizeDisclosureProfileFrom,
           Setup.decodeBehavioralProfile, changed, Profile.update_of_ne _ _ same]
     dsimp only
     rw [update]
-    let project := fun pair : State L service.setup.program.terminalCtx × Disqualifications Player
+    let project := fun pair : State L ledger.setup.program.terminalCtx × Disqualifications Player
         =>
-      ((parameter (initialState service.setup.program pair.1),
-        ⟨sourcePublicEnv pair.1, pair.2⟩) : Parameter × PublicOutcome service.setup.program)
-    have honest := sourceServiceClientPolicy_source_observation_distribution_eq (turns := turns)
-      ⟨service.duration⟩ service.leaks service.scheduler service.delay service.bound
-      (service.setup.decodeBehavioralProfile admission changed) service.contract service.timely
+      ((parameter (initialState ledger.setup.program pair.1),
+        ⟨sourcePublicEnv pair.1, pair.2⟩) : Parameter × PublicOutcome ledger.setup.program)
+    have honest := compiledClient_source_observation_distribution_eq (turns := turns)
+      ⟨ledger.duration⟩ ledger.leaks ledger.builder ledger.delay ledger.bound
+      (ledger.setup.decodeBehavioralProfile admission changed) ledger.timely ledger.meets
       project
     have projected := congrArg (PMF.map (Option.map observe))
-      ((service.setup.protocol_readout_distribution_eq admission).1 changed)
+      ((ledger.setup.protocol_readout_distribution_eq admission).1 changed)
     simp only [PMF.map_comp, Function.comp_def, Option.map_some] at projected
-    simp only [physicalGame, PMF.map_comp, Function.comp_def]
+    simp only [unrestrictedGame, PMF.map_comp, Function.comp_def]
     exact honest.trans projected.symm
 
-end Vegas.AsyncServiceSpec
+end Vegas.LedgerSetup

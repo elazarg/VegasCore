@@ -18,7 +18,7 @@ noncomputable section
 
 namespace Vegas
 
-open GameTheory.Math.Probability Interaction EventGraphRuntime EventGraph
+open GameTheory.Math.Probability Interaction Ledger EventGraph
 
 variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
   {graph : Vegas.EventGraph Player L} {timeouts : EventTimeouts graph}
@@ -30,11 +30,11 @@ local notation "app" => reactiveApplication timeouts leaks
 /-- Publication timeliness follows from the first-turn budget before the
 first opportunity and the inclusion guarantee after a fresh call. -/
 theorem publication_withinDeadline {horizon : Nat}
-    {scheduler : (app).Scheduler}
+    {builder : (app).Builder}
     {delay bound : graph.EventId → Nat}
-    (contract : AsyncContract timeouts leaks
-        (inputs.map State.initial) horizon scheduler delay bound)
-    (timely : AsyncTimely timeouts delay bound)
+    (timely : TimelyBuilder timeouts leaks
+        (inputs.map State.initial) horizon builder delay bound)
+    (meets : MeetsDeadlines timeouts delay bound)
     (players : Player → (app).Policy) (owner : Player)
     {turns : Nat} (reference : graph.BehavioralProfile)
     (rule : PublicationRule reference)
@@ -43,7 +43,7 @@ theorem publication_withinDeadline {horizon : Nat}
     (count : Nat) (within : count ≤ horizon)
     (execution : (app).Execution)
     (supported : execution ∈ ((app).roundsFrom
-      (inputs.map State.initial) scheduler players count).support)
+      (inputs.map State.initial) builder players count).support)
     (event : graph.EventId)
     (unique : graph.OwnerSolitary event)
     (owned : graph.actor? event = some owner)
@@ -53,13 +53,13 @@ theorem publication_withinDeadline {horizon : Nat}
     execution.application.WithinDeadline timeouts event := by
   obtain ⟨state, initial, reached⟩ := (PMF.mem_support_bind_iff _ _ _).mp supported
   let origin := ReactiveApplication.Execution.initial app state
-  have start : origin ∈ ((app).roundsFrom (inputs.map State.initial) scheduler players 0).support :=
+  have start : origin ∈ ((app).roundsFrom (inputs.map State.initial) builder players 0).support :=
     (PMF.mem_support_bind_iff _ _ _).mpr
       ⟨state, initial, (PMF.mem_support_pure_iff _ _).mpr rfl⟩
   obtain ⟨trace⟩ := (app).raw_trace_roundsFrom (inputs.map State.initial) horizon
-    scheduler players 0 (by omega) origin start
+    builder players 0 (by omega) origin start
   rw [show horizon - 0 = horizon - count + count by omega] at trace
-  refine firstTurn_withinDeadline_runRounds contract timely players owner reference event unique
+  refine firstTurn_withinDeadline_runRounds timely meets players owner reference event unique
     follows origin execution trace (by intro _ member; cases member)
     (roundsFrom_activationsAnswered 0 origin start) (by intro _ member; cases member)
     (by intro _ member; cases member) owned (by rintro ⟨_, member, _⟩; cases member)
@@ -77,13 +77,13 @@ theorem publication_withinDeadline {horizon : Nat}
     Bool.true_eq_false, not_false_eq_true]
 
 /-- A ready, accepted publication of a first-turn effective-opening client
-stays within its deadline at scheduler boundaries. -/
+stays within its deadline at builder boundaries. -/
 theorem effectivePublication_withinDeadline {horizon : Nat}
-    {scheduler : (app).Scheduler}
+    {builder : (app).Builder}
     {delay bound : graph.EventId → Nat}
-    (contract : AsyncContract timeouts leaks
-        (inputs.map State.initial) horizon scheduler delay bound)
-    (timely : AsyncTimely timeouts delay bound)
+    (timely : TimelyBuilder timeouts leaks
+        (inputs.map State.initial) horizon builder delay bound)
+    (meets : MeetsDeadlines timeouts delay bound)
     (players : Player → (app).Policy) (owner : Player)
     {turns : Nat} (reference : graph.BehavioralProfile)
     (decides : OpensAcceptedPublications reference)
@@ -92,7 +92,7 @@ theorem effectivePublication_withinDeadline {horizon : Nat}
     (count : Nat) (within : count ≤ horizon)
     (execution : (app).Execution)
     (supported : execution ∈ ((app).roundsFrom
-      (inputs.map State.initial) scheduler players count).support)
+      (inputs.map State.initial) builder players count).support)
     (event : graph.EventId)
     (unique : graph.OwnerSolitary event)
     (owned : graph.actor? event = some owner)
@@ -100,7 +100,7 @@ theorem effectivePublication_withinDeadline {horizon : Nat}
     (publication : (graph.outputLayout event).IsPublication)
     (accepted : openingAccepted event execution.application.config.store = true) :
     execution.application.WithinDeadline timeouts event := by
-  apply publication_withinDeadline contract timely players owner reference
+  apply publication_withinDeadline timely meets players owner reference
     decides.publicationRule follows count within execution supported event
     unique owned ready publication
   intro rejected

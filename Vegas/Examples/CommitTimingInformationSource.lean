@@ -26,7 +26,7 @@ noncomputable section
 
 namespace Vegas.Examples.CommitTimingInformation
 
-open SourceProgram EventGraph EventGraphRuntime Interaction GameTheory GameTheory.Protocol
+open SourceProgram EventGraph Ledger Interaction GameTheory GameTheory.Protocol
   GameTheory.Protocol.ExecutionProtocol GameTheory.Math.Probability
 
 abbrev Player := Fin 2
@@ -121,7 +121,7 @@ theorem wellFormed : setup.WellFormed where
 theorem finiteBindingTypes : program.FiniteBindingTypes :=
   ⟨inferInstance, inferInstance, trivial⟩
 
-abbrev graph := serviceGraph setup setup.revealDependencies
+abbrev graph := compiledGraph setup setup.revealDependencies
 
 def bindingEvent (owner : Player) : graph.EventId :=
   ⟨owner.val, by have bound := owner.isLt; change owner.val < 4; omega⟩

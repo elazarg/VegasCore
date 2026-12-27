@@ -54,7 +54,7 @@ variable {setup profile}
 /-- The residual decodes the configuration. -/
 theorem SourceResidual.decode {rank : Nat} {config : setup.informationGraph.Config}
     (residual : SourceResidual setup profile rank config) :
-    sourceServicePrefix? setup rank config =
+    orderedPrefix? setup rank config =
       some (residual.point.lift (ProtocolState.entry residual.program residual.source)) :=
   residual.reads.decode
 
@@ -83,7 +83,7 @@ private theorem SourceResidual.step_mass_and_distribution {rank : Nat}
           (fun _ => decodeEventAction setup.program event action))
         (next.point.lift (ProtocolState.entry next.program next.source)) =
           (before.step event ready action) after ∧
-      (before.step event ready action).map (sourceServicePrefix? setup (rank + 1)) =
+      (before.step event ready action).map (orderedPrefix? setup (rank + 1)) =
         (ProtocolState.step setup.program
           (residual.point.lift (ProtocolState.entry residual.program residual.source))
           (fun _ => decodeEventAction setup.program event action)).map some ∧
@@ -212,7 +212,7 @@ theorem SourceResidual.step_distribution {rank : Nat} {before : setup.informatio
     (residual : SourceResidual setup profile rank before)
     (event : setup.informationGraph.EventId) (ready : before.cut.Ready event)
     (action : setup.informationGraph.Action event) :
-    (before.step event ready action).map (sourceServicePrefix? setup (rank + 1)) =
+    (before.step event ready action).map (orderedPrefix? setup (rank + 1)) =
       (ProtocolState.step setup.program
         (residual.point.lift (ProtocolState.entry residual.program residual.source))
         (fun _ => decodeEventAction setup.program event action)).map some := by
@@ -284,7 +284,7 @@ theorem SourceResidual.eventStep_distribution [Fintype Player] {rank : Nat}
     {before : setup.informationGraph.Config} (residual : SourceResidual setup profile rank before)
     (event : setup.informationGraph.EventId) (ready : before.cut.Ready event) :
     (EventGraph.eventStep (compileEventProfile setup.program profile) before event ready).map
-        (sourceServicePrefix? setup (rank + 1)) =
+        (orderedPrefix? setup (rank + 1)) =
       (ProtocolState.behavioralStateStep setup.program profile
         (residual.point.lift (ProtocolState.entry residual.program residual.source))).map some := by
   let point := residual.point.lift (ProtocolState.entry residual.program residual.source)
@@ -359,7 +359,7 @@ theorem SourceResidual.runPlan_prefix_distribution [Fintype Player] {rank : Nat}
     (setup.informationGraph.runPlan
       (setup.informationGraph.policyPlan (compileEventProfile setup.program profile)
         setup.informationGraph.canonicalScheduler) count before).map
-          (sourceServicePrefix? setup (rank + count)) =
+          (orderedPrefix? setup (rank + count)) =
       ((fun law => law.bind (ProtocolState.behavioralStateStep setup.program profile))^[count]
         (PMF.pure (residual.point.lift (ProtocolState.entry residual.program residual.source)))).map
           some := by
@@ -378,9 +378,9 @@ theorem SourceResidual.runPlan_prefix_distribution [Fintype Player] {rank : Nat}
       let advance (decoded : Option (ProtocolState setup.program)) :=
         decoded.elim (PMF.pure none)
           (fun point => (ProtocolState.behavioralStateStep setup.program profile point).map some)
-      let decode := sourceServicePrefix? setup (rank + count)
+      let decode := orderedPrefix? setup (rank + count)
       change (graph.runPlan plan (count + 1) before).map
-        (sourceServicePrefix? setup (rank + (count + 1))) = _
+        (orderedPrefix? setup (rank + (count + 1))) = _
       calc
         _ = ((graph.runPlan plan count before).map decode).bind advance := by
           rw [EventGraph.runPlan_add, PMF.map_bind, PMF.bind_map]
@@ -404,7 +404,7 @@ theorem SourceResidual.runPlan_prefix_distribution [Fintype Player] {rank : Nat}
           exact next.eventStep_distribution event ready
         _ = _ := by
           change ((graph.runPlan plan count before).map
-            (sourceServicePrefix? setup (rank + count))).bind advance = _
+            (orderedPrefix? setup (rank + count))).bind advance = _
           rw [ih short, PMF.bind_map, Function.iterate_succ_apply', PMF.map_bind]
           rfl
 
@@ -417,7 +417,7 @@ theorem compileEventProfile_prefix_distribution [Fintype Player]
       (setup.informationGraph.policyPlan (compileEventProfile setup.program profile)
         setup.informationGraph.canonicalScheduler) count
       (EventGraph.Config.initial (setup.eventInputs initial))).map
-        (sourceServicePrefix? setup count) =
+        (orderedPrefix? setup count) =
       ((fun law => law.bind (ProtocolState.behavioralStateStep setup.program profile))^[count]
         (PMF.pure (ProtocolState.entry setup.program (Config.initial initial)))).map some := by
   simpa only [Nat.zero_add, SourceResidual.initial, ProgramPoint.whole, id_eq] using
@@ -433,7 +433,7 @@ theorem compileEventProfile_initial_prefix_distribution [Fintype Player]
       setup.informationGraph.runPlan
         (setup.informationGraph.policyPlan (compileEventProfile setup.program profile)
           setup.informationGraph.canonicalScheduler) count
-        (EventGraph.Config.initial inputs))).map (sourceServicePrefix? setup count) =
+        (EventGraph.Config.initial inputs))).map (orderedPrefix? setup count) =
       (setup.initialDistribution.bind fun initial =>
         (fun law => law.bind (ProtocolState.behavioralStateStep setup.program profile))^[count]
           (PMF.pure (ProtocolState.entry setup.program (Config.initial initial)))).map some := by

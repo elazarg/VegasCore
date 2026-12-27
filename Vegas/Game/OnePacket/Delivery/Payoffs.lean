@@ -21,15 +21,15 @@ noncomputable section
 namespace Vegas
 
 open SourceProgram GameTheory GameTheory.Protocol GameTheory.Protocol.ExecutionProtocol
-  GameTheory.Protocol.InformationModel Interaction EventGraphRuntime
+  GameTheory.Protocol.InformationModel Interaction Ledger
 
 variable {Player : Type} [DecidableEq Player] [Fintype Player] {L : IExpr} [IExpr.ResultTypes L]
   {setup : Setup (Player := Player) (L := L)} {omits : Bool} {O : ProgramOutline setup omits}
   {timeouts : EventTimeouts setup.informationGraph}
   {leaks : MessageNetwork.ObservationRule Player (WitnessedPacket setup.informationGraph)}
   {bounds : MessageBounds setup.informationGraph} {horizon : Nat}
-  {scheduler : (application setup timeouts leaks).Scheduler}
-  {h later : (onePacketProtocol setup timeouts leaks bounds horizon scheduler).History}
+  {builder : (application setup timeouts leaks).Builder}
+  {h later : (onePacketProtocol setup timeouts leaks bounds horizon builder).History}
   {control : (application setup timeouts leaks).Control}
   {x : (setup.offeredProtocol omits).History}
   {point : ProtocolState setup.program} {who : Player}
@@ -38,9 +38,9 @@ variable {Player : Type} [DecidableEq Player] [Fintype Player] {L : IExpr} [IExp
   (utility : Parameter × PublicOutcome setup.program → Player → ℝ)
   (disqualifiedPayoff : Player → ℝ)
 
-local notation "E" => onePacketProtocol setup timeouts leaks bounds horizon scheduler
-local notation "N" => onePacketInformation setup timeouts leaks bounds horizon scheduler
-local notation "D" => delivery O timeouts leaks bounds horizon scheduler
+local notation "E" => onePacketProtocol setup timeouts leaks bounds horizon builder
+local notation "N" => onePacketInformation setup timeouts leaks bounds horizon builder
+local notation "D" => delivery O timeouts leaks bounds horizon builder
 
 /-- What a history of the one-packet game pays when it is over. -/
 abbrev deliveredPayoff (who : Player) (final : (E).History) : ℝ :=
@@ -48,7 +48,7 @@ abbrev deliveredPayoff (who : Player) (final : (E).History) : ℝ :=
 
 /-- **A completed program pays what it pays without a ledger.** -/
 theorem delivery_pays
-    (completes : CompletesPlay timeouts leaks (initialDistribution setup) horizon scheduler)
+    (completes : CompletesPlay timeouts leaks (initialDistribution setup) horizon builder)
     (placed : (D).place h = some (x, d)) (over : (E).terminal h.state) :
     deliveredPayoff parameter utility disqualifiedPayoff who h =
       programPayoff parameter utility disqualifiedPayoff who x := by
@@ -130,7 +130,7 @@ theorem lost_of_left (gone : who ∈ Setup.out (setup.shown x.state)) :
 
 /-- **A player who has failed ends with its exit payoff.** -/
 theorem Failing.lost (failing : Failing omits who h) (wellFormed : setup.WellFormed)
-    (completes : CompletesPlay timeouts leaks (initialDistribution setup) horizon scheduler) :
+    (completes : CompletesPlay timeouts leaks (initialDistribution setup) horizon builder) :
     Delivery.Lost (deliveredPayoff parameter utility disqualifiedPayoff who)
       (disqualifiedPayoff who)
       h := by
@@ -158,7 +158,7 @@ theorem Failing.lost (failing : Failing omits who h) (wellFormed : setup.WellFor
 /-- **Breaking the rules costs the player who breaks them**: at its turn, or when its event
 expires. -/
 theorem delivery_forfeits
-    (completes : CompletesPlay timeouts leaks (initialDistribution setup) horizon scheduler)
+    (completes : CompletesPlay timeouts leaks (initialDistribution setup) horizon builder)
     (placed : (D).place h = some (x, d)) (moved : later ≠ (E).initHistory)
     (prior : later.prior = h) (lost : (D).place later = none)
     (blame : d.turn = some who ∨ ((D).Possible x d .fails ∧ d.late = some who)) :
@@ -189,14 +189,14 @@ theorem delivery_forfeits
       · rw [state] at there
         obtain ⟨_, event, other, opened, acts, failed⟩ := stands.disqualified_of_lost reached
           (there.symm.trans lost)
-        obtain ⟨_, _, opened', acts', _⟩ := (ServiceRecord.late_eq_some_iff _).mp late
+        obtain ⟨_, _, opened', acts', _⟩ := (RunRecord.late_eq_some_iff _).mp late
         obtain rfl := PublicView.eventReady_unique opened' opened
         obtain rfl := Option.some.inj (acts.symm.trans acts')
         exact .inl (owing_of_disqualified O.wellFormed state failed)
 
 /-- **Whoever could speak out of turn has failed.** -/
 theorem delivery_speaks
-    (completes : CompletesPlay timeouts leaks (initialDistribution setup) horizon scheduler)
+    (completes : CompletesPlay timeouts leaks (initialDistribution setup) horizon builder)
     (placed : (D).place h = some (x, d)) (active : (E).active h.state who) (idle : d.turn = none)
     (choice : (N).Choice who ((N).infoOf who h.trace))
     (loud : choice ≠ (D).silence who ((N).infoOf who h.trace))
@@ -223,7 +223,7 @@ theorem delivery_speaks
   cases current : later.state with
   | none =>
       have info := ((bounds.onePacketMenu timeouts leaks).info (initialDistribution setup) horizon
-        scheduler who later.trace).symm.trans same
+        builder who later.trace).symm.trans same
       rw [current] at info
       cases info
   | some control' =>
@@ -255,7 +255,7 @@ theorem lost_of_dropped
 then the program has to pay at least the exit payoff. If they may, then the inputs of players that
 have failed have to be irrelevant. -/
 theorem delivery_stakes
-    (completes : CompletesPlay timeouts leaks (initialDistribution setup) horizon scheduler)
+    (completes : CompletesPlay timeouts leaks (initialDistribution setup) horizon builder)
     (irrelevant : omits = true → setup.FailedInputsIrrelevant parameter utility)
     (below : omits = false → ∀ (final : (setup.offeredProtocol omits).History),
       (setup.offeredProtocol omits).terminal final.state → ∀ who,

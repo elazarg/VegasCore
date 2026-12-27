@@ -8,20 +8,20 @@ public import Interaction.ReactivePolicyInvariant
 
 @[expose] public section
 
-/-! # A forfeit leaves a native payoff externality after a single lawful omission -/
+/-! # A forfeit leaves a ledger payoff externality after a single lawful omission -/
 
 noncomputable section
 namespace Vegas.Examples.LateOpeningLedger
-open SourceProgram EventGraph EventGraphRuntime Interaction GameTheory.Enforcement
-open GameTheory.Math.Probability GameTheory.Protocol LateOpeningRuntimeSource
+open SourceProgram EventGraph Ledger Interaction GameTheory.Enforcement
+open GameTheory.Math.Probability GameTheory.Protocol LateOpeningSource
 
 theorem omitted_trace (q : Chance) (canDrop : q.1 < 1)
     (bit : Bool) (label : Fin 3) (slot : Fin 2) :
-    Nonempty ((menu.protocol initial horizon (scheduler q)).Trace
+    Nonempty ((menu.protocol initial horizon (builder q)).Trace
       (some ⟨15, none, afterExpiry bit label slot false⟩)) := by
-  obtain ⟨initialTrace⟩ := menu.trace_initial initial horizon (scheduler q)
-    (initialPhysical bit label) (initialPhysical_supported bit label)
-  apply menu.trace_runRounds_of_admissible initial horizon (scheduler q) (latePlayers bit slot)
+  obtain ⟨initialTrace⟩ := menu.trace_initial initial horizon (builder q)
+    (initialLedger bit label) (initialLedger_supported bit label)
+  apply menu.trace_runRounds_of_admissible initial horizon (builder q) (latePlayers bit slot)
     (latePlayers_admissible q bit slot) 15 11 (initialExecution bit label) _ initialTrace
   rw [initialized_expiry]
   exact mem_support_mix_right _ _ _ canDrop (by simp)
@@ -80,12 +80,12 @@ theorem permitted_opening (bit : Bool) (traffic : List (Message Player app.Paylo
   exact ⟨(certifiedOpening_iff _).mpr ⟨_, _, _, _, rfl⟩, rfl, rfl, rfl⟩
 
 theorem no_charge_of_single_opening (q : Chance) (bit : Bool) (final : app.Execution)
-    (last : (app.protocol initial horizon (scheduler q)).Trace (app.finished final))
+    (last : (app.protocol initial horizon (builder q)).Trace (app.finished final))
     (only : ∀ packet ∈ final.network.inputs, packet.sender = alice → packet = openingMessage bit) :
     TerminalAudit.charge app.stateTraffic
       ((countAudit deadlines) leaks (fun actual => PMF.pure actual))
       (app.finished final) alice = 0 := by
-  have inputs := app.stateTraffic_inputs initial horizon (scheduler q)
+  have inputs := app.stateTraffic_inputs initial horizon (builder q)
     last
   change (app.stateTraffic (app.finished final)).map ReactiveApplication.TrafficRecord.envelope =
     final.network.inputs at inputs
@@ -102,16 +102,16 @@ theorem no_charge_of_single_opening (q : Chance) (bit : Bool) (final : app.Execu
 
 theorem no_sender_charge (q : Chance) (canDrop : q.1 < 1)
     (bit : Bool) (label : Fin 3) (slot : Fin 2) (index : Fin 6) (final : app.Execution)
-    (reached : final ∈ (app.runRounds (scheduler q) (replyPlayers (answerValue index)) 15
+    (reached : final ∈ (app.runRounds (builder q) (replyPlayers (answerValue index)) 15
       (afterExpiry bit label slot false)).support) :
     TerminalAudit.charge app.stateTraffic
       ((countAudit deadlines) leaks (fun actual => PMF.pure actual))
       (app.finished final) alice = 0 := by
   obtain ⟨trace⟩ := omitted_trace q canDrop bit label slot
-  obtain ⟨last⟩ := menu.trace_runRounds_of_admissible initial horizon (scheduler q)
+  obtain ⟨last⟩ := menu.trace_runRounds_of_admissible initial horizon (builder q)
     (replyPlayers (answerValue index)) (replyPlayers_admissible q index) 0 15 _ _ trace reached
   exact no_charge_of_single_opening q bit final (menu.toRawTrace _ _ _ last)
-    ((singleOpening_preserved (answerValue index) bit).runRounds (scheduler q) 15
+    ((singleOpening_preserved (answerValue index) bit).runRounds (builder q) 15
       _ _ (one_input bit label slot) reached)
 
 /-- From the same reachable default, Bob has two admissible continuations.
@@ -120,20 +120,20 @@ theorem no_constant_disqualification_payoff (q : Chance) (canDrop : q.1 < 1)
     (reward forfeit : ℝ) (positive : 0 < reward) (deposit : Player → ℝ)
     (bit : Bool) (slot : Fin 2) :
     ¬ ∃ exit : ℝ, ∀ (index : Fin 6) (final : app.Execution),
-      final ∈ (app.runRounds (scheduler q) (replyPlayers (answerValue index)) 15
+      final ∈ (app.runRounds (builder q) (replyPlayers (answerValue index)) 15
         (afterExpiry bit 0 slot false)).support →
       payoff reward forfeit deposit (app.finished final) alice = exit := by
   rintro ⟨exit, constant⟩
   have value (index : Fin 6) (final : app.Execution)
-      (reached : final ∈ (app.runRounds (scheduler q) (replyPlayers (answerValue index)) 15
+      (reached : final ∈ (app.runRounds (builder q) (replyPlayers (answerValue index)) 15
         (afterExpiry bit 0 slot false)).support) :
       payoff reward forfeit (fun _ => 0) (app.finished final) alice = exit := by
     have equal := constant index final reached
     have clean := no_sender_charge q canDrop bit 0 slot index final reached
     simpa only [payoff, TerminalAudit.utility, clean, zero_mul, sub_zero] using equal
-  obtain ⟨one, sentOne⟩ := (app.runRounds (scheduler q) (replyPlayers (answerValue 5)) 15
+  obtain ⟨one, sentOne⟩ := (app.runRounds (builder q) (replyPlayers (answerValue 5)) 15
     (afterExpiry bit 0 slot false)).support_nonempty
-  obtain ⟨zero, sentZero⟩ := (app.runRounds (scheduler q) (replyPlayers (answerValue 4)) 15
+  obtain ⟨zero, sentZero⟩ := (app.runRounds (builder q) (replyPlayers (answerValue 4)) 15
     (afterExpiry bit 0 slot false)).support_nonempty
   have gap := reply_payoff_difference reward forfeit bit
     (realized_reply_config q bit 0 slot _ one sentOne)

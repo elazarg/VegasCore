@@ -27,15 +27,15 @@ variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
   {setup : Setup (Player := Player) (L := L)}
 
 /-- Decoding a genuine intended history forces the authoritative graph default
-set to be empty; no native source-prefix hypothesis is inferred from a view. -/
+set to be empty; no ledger source-prefix hypothesis is inferred from a view. -/
 theorem SourceResidual.clear_of_intended_history
     {profile : BehavioralProfile setup.program} {rank : Nat}
     {origin : setup.informationGraph.Config}
     (residual : SourceResidual setup profile rank origin)
     (wellFormed : setup.WellFormed) (history : setup.intendedProtocol.History)
-    (state : history.state = sourceServicePrefix? setup rank origin) : origin.disqualified = ∅ := by
+    (state : history.state = orderedPrefix? setup rank origin) : origin.disqualified = ∅ := by
   let point := residual.point.lift (ProtocolState.entry residual.program residual.source)
-  have decoded : sourceServicePrefix? setup rank origin = some point := residual.decode
+  have decoded : orderedPrefix? setup rank origin = some point := residual.decode
   have historyState : history.state = some point := state.trans decoded
   have intended := setup.intendedState_trace wellFormed history.trace
   rw [historyState] at intended
@@ -62,7 +62,7 @@ theorem SourceResidual.prescribed_readout_distribution_of_intended_history [Fini
     (residual : SourceResidual setup (setup.decodeBehavioralProfile admission target) rank origin)
     {inputs : setup.informationGraph.Inputs} (reachable : origin.Reachable inputs)
     (history : setup.intendedProtocol.History)
-    (state : history.state = sourceServicePrefix? setup rank origin) :
+    (state : history.state = orderedPrefix? setup rank origin) :
     (setup.informationGraph.runPlan
       (setup.informationGraph.policyPlan
         (compilePrescribedProfile setup.program setup.informationDependencies
@@ -110,8 +110,8 @@ theorem SourceResidual.prescribed_disqualificationDistribution_of_intended_histo
     (residual : SourceResidual setup (setup.decodeBehavioralProfile admission target) rank origin)
     {inputs : setup.informationGraph.Inputs} (reachable : origin.Reachable inputs)
     (history : setup.intendedProtocol.History)
-    (state : history.state = sourceServicePrefix? setup rank origin) :
-    EventGraphRuntime.outcomeDistribution
+    (state : history.state = orderedPrefix? setup rank origin) :
+    Ledger.outcomeDistribution
       (compilePrescribedProfile setup.program setup.informationDependencies
         (setup.decodeBehavioralProfile admission target)) EventGraph.Config.disqualified origin =
         PMF.pure ∅ := by
@@ -171,8 +171,8 @@ theorem SourceResidual.prescribed_disqualificationDistribution_fromSequential [F
     (residual : SourceResidual setup (setup.decodeBehavioralProfile admission target) rank origin)
     {inputs : setup.informationGraph.Inputs} (reachable : origin.Reachable inputs)
     (history : setup.intendedProtocol.History)
-    (state : history.state = sourceServicePrefix? setup rank origin) :
-    EventGraphRuntime.outcomeDistribution
+    (state : history.state = orderedPrefix? setup rank origin) :
+    Ledger.outcomeDistribution
       (compilePrescribedProfile setup.program deps
         (setup.decodeBehavioralProfile admission target)) EventGraph.Config.disqualified
       ((setup.dataflowGraph.withDependencies deps).fromSequentialConfig origin) = PMF.pure ∅ := by

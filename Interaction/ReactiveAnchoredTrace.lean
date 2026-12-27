@@ -11,10 +11,10 @@ public import Interaction.ReactiveRoundReachability
 
 Every legal raw history, under any responses, is reached by rounds of the
 anchored profile of any later execution whose recall extends its own: at a
-scheduler boundary its execution is in the support of those rounds, and at an
+builder boundary its execution is in the support of those rounds, and at an
 activation it is one environment step after such an execution
 (`Interaction.ReactiveApplication.anchored_of_trace`). In particular every
-execution at a scheduler boundary of a legal history is reached by its own
+execution at a builder boundary of a legal history is reached by its own
 anchored profile (`Interaction.ReactiveApplication.mem_roundsFrom_anchoredPolicy_of_trace`).
 -/
 
@@ -35,20 +35,20 @@ private theorem respond_recall_self' (execution : app.Execution) (who : Principa
 
 /-- **Legal histories are anchored rounds.** Along a legal raw history, every
 state whose recall is below the anchor's is reached by the anchored profile: at
-a scheduler boundary by its rounds, and at an activation one environment step
+a builder boundary by its rounds, and at an activation one environment step
 after them. -/
-theorem anchored_of_trace (initial : PMF app.State) (horizon : Nat) (scheduler : app.Scheduler)
+theorem anchored_of_trace (initial : PMF app.State) (horizon : Nat) (builder : app.Builder)
     (anchor : app.Execution) (players : Principal → app.Policy) :
-    ∀ {state} (_ : (app.protocol initial horizon scheduler).Trace state)
+    ∀ {state} (_ : (app.protocol initial horizon builder).Trace state)
       (control : app.Control), state = some control →
       (∀ who, control.execution.logs who <+: anchor.logs who) →
       control.remaining ≤ horizon ∧
       match control.actor with
-      | none => control.execution ∈ (app.roundsFrom initial scheduler
+      | none => control.execution ∈ (app.roundsFrom initial builder
           (anchoredPolicy anchor players) (horizon - control.remaining)).support
-      | some who => control.remaining < horizon ∧ ∃ prior ∈ (app.roundsFrom initial scheduler
+      | some who => control.remaining < horizon ∧ ∃ prior ∈ (app.roundsFrom initial builder
           (anchoredPolicy anchor players) (horizon - control.remaining - 1)).support,
-          ∃ command ∈ (scheduler prior.environmentRecall
+          ∃ command ∈ (builder prior.environmentRecall
             (prior.observeEnvironment app)).support,
           command.actor? app = some who ∧
             control.execution ∈ (prior.environmentStep app command).support := by
@@ -65,7 +65,7 @@ theorem anchored_of_trace (initial : PMF app.State) (horizon : Nat) (scheduler :
           obtain ⟨state, stateMem, same⟩ := PMF.support_map .. ▸ realized
           cases Option.some.inj same
           refine ⟨le_rfl, ?_⟩
-          change Execution.initial app state ∈ (app.roundsFrom initial scheduler _
+          change Execution.initial app state ∈ (app.roundsFrom initial builder _
             (horizon - horizon)).support
           rw [Nat.sub_self]
           exact (PMF.mem_support_bind_iff _ _ _).mpr ⟨state, stateMem,
@@ -94,7 +94,7 @@ theorem anchored_of_trace (initial : PMF app.State) (horizon : Nat) (scheduler :
                 ih _ rfl priorBelow
               have inside' : remaining < horizon := inside
               refine ⟨within, ?_⟩
-              change execution.respond app who _ ∈ (app.roundsFrom initial scheduler _
+              change execution.respond app who _ ∈ (app.roundsFrom initial builder _
                 (horizon - remaining)).support
               rw [show horizon - remaining = (horizon - remaining - 1) + 1 by omega,
                 roundsFrom_succ]
@@ -131,15 +131,15 @@ theorem anchored_of_trace (initial : PMF app.State) (horizon : Nat) (scheduler :
                       rwa [recallEq] at this
                   obtain ⟨within, reached⟩ := ih _ rfl priorBelow
                   change remaining + 1 ≤ horizon at within
-                  change execution ∈ (app.roundsFrom initial scheduler _
+                  change execution ∈ (app.roundsFrom initial builder _
                     (horizon - (remaining + 1))).support at reached
                   refine ⟨show remaining ≤ horizon by omega, ?_⟩
                   change match command.actor? app with
-                    | none => middle ∈ (app.roundsFrom initial scheduler _
+                    | none => middle ∈ (app.roundsFrom initial builder _
                         (horizon - remaining)).support
                     | some who => remaining < horizon ∧ ∃ prior ∈ (app.roundsFrom initial
-                        scheduler _ (horizon - remaining - 1)).support, ∃ command ∈
-                        (scheduler prior.environmentRecall
+                        builder _ (horizon - remaining - 1)).support, ∃ command ∈
+                        (builder prior.environmentRecall
                           (prior.observeEnvironment app)).support,
                         command.actor? app = some who ∧
                           middle ∈ (prior.environmentStep app command).support
@@ -158,15 +158,15 @@ theorem anchored_of_trace (initial : PMF app.State) (horizon : Nat) (scheduler :
                       exact reached
 
 /-- **Boundary executions of legal histories are anchored rounds.** At a
-scheduler boundary of a legal raw history, the execution is reached by the
+builder boundary of a legal raw history, the execution is reached by the
 rounds of its own anchored profile, whatever profile it continues with. -/
 theorem mem_roundsFrom_anchoredPolicy_of_trace (initial : PMF app.State) (horizon : Nat)
-    (scheduler : app.Scheduler) (players : Principal → app.Policy) {remaining : Nat}
+    (builder : app.Builder) (players : Principal → app.Policy) {remaining : Nat}
     {execution : app.Execution}
-    (trace : (app.protocol initial horizon scheduler).Trace (some ⟨remaining, none, execution⟩)) :
-    remaining ≤ horizon ∧ execution ∈ (app.roundsFrom initial scheduler
+    (trace : (app.protocol initial horizon builder).Trace (some ⟨remaining, none, execution⟩)) :
+    remaining ≤ horizon ∧ execution ∈ (app.roundsFrom initial builder
       (anchoredPolicy execution players) (horizon - remaining)).support :=
-  anchored_of_trace initial horizon scheduler execution players trace _ rfl
+  anchored_of_trace initial horizon builder execution players trace _ rfl
     (fun _ => List.prefix_refl _)
 
 end Interaction.ReactiveApplication

@@ -9,7 +9,7 @@ public import Vegas.Ledger.Response.ExecutionFacts
 
 /-! # The public roster calendar at every initialized history
 
-Supported scheduler commands preserve the native calendar certificate. Induction
+Supported builder commands preserve the ledger calendar certificate. Induction
 through initialization, responses and environment commands supplies the
 certificate for arbitrary raw player strategies and pending observations.
 -/
@@ -18,11 +18,11 @@ noncomputable section
 
 namespace Vegas
 
-open Interaction EventGraphRuntime GameTheory.Math.Probability GameTheory.Protocol
+open Interaction Ledger GameTheory.Math.Probability GameTheory.Protocol
 
 variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
 
-/-- Every supported tagged scheduler command preserves the native calendar. -/
+/-- Every supported tagged builder command preserves the ledger calendar. -/
 theorem RosterCalendarPhase.environment
     {graph : EventGraph Player L}
     {leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph.sequentialize)}
@@ -43,7 +43,7 @@ theorem RosterCalendarPhase.environment
       (fun _ => True))
     (remaining : Nat) (counted : control.remaining = remaining + 1)
     (command : (rosterApplication graph leaks).Command)
-    (selected : command ∈ (rosterScheduler graph leaks rosters network
+    (selected : command ∈ (rosterBuilder graph leaks rosters network
       control.execution.environmentRecall
       (control.execution.observeEnvironment
         (rosterApplication graph leaks))).support)
@@ -65,7 +65,7 @@ theorem RosterCalendarPhase.environment
       offset = (rosters event).length + event.val + 2) with
     early | atEnding | ⟨late, ticking⟩ | atExpiry
   · have roster := rosterBlock_roster graph rosters event offset early
-    simp only [rosterScheduler, found, roster, Option.map_some, interactionInstruction,
+    simp only [rosterBuilder, found, roster, Option.map_some, interactionInstruction,
       PMF.mem_support_pure_iff] at selected
     subst command
     exact Or.inl ⟨event, offset + 1, entryClock, obsolete,
@@ -74,13 +74,13 @@ theorem RosterCalendarPhase.environment
     rw [rosterPhaseEnding_first, Nat.add_zero, ← atEnding] at atEnd
     cases owned : graph.sequentialize.actor? event with
     | none =>
-        simp only [rosterScheduler, found, atEnd, owned, Option.map_some, interactionInstruction,
+        simp only [rosterBuilder, found, atEnd, owned, Option.map_some, interactionInstruction,
           PMF.mem_support_pure_iff] at selected
         subst command
         exact Or.inl ⟨event, offset + 1, entryClock, obsolete,
           phase.sample_step atEnding owned invariant remaining counted next reached⟩
     | some owner =>
-        simp only [rosterScheduler, found, atEnd, owned, Option.map_some, interactionInstruction,
+        simp only [rosterBuilder, found, atEnd, owned, Option.map_some, interactionInstruction,
           PMF.mem_support_pure_iff] at selected
         subst command
         have actorNone : ((reactiveLatest (rosterTimeouts graph)) leaks event owner
@@ -98,7 +98,7 @@ theorem RosterCalendarPhase.environment
     rw [rosterPhaseEnding_tick graph event _ (by omega),
       show (rosters event).length + (offset - (rosters event).length - 1 + 1) = offset by omega]
       at atTick
-    simp only [rosterScheduler, found, atTick, Option.map_some,
+    simp only [rosterBuilder, found, atTick, Option.map_some,
       PMF.mem_support_pure_iff] at selected
     let tickCommand : (rosterApplication graph leaks).Command :=
       if obsolete then .wait else .application .advanceClock
@@ -117,7 +117,7 @@ theorem RosterCalendarPhase.environment
   · have atEnd := rosterBlock_ending graph rosters event (event.val + 2)
     rw [rosterPhaseEnding_expire,
       show (rosters event).length + (event.val + 2) = offset by omega] at atEnd
-    simp only [rosterScheduler, found, atEnd, Option.map_some, interactionInstruction,
+    simp only [rosterBuilder, found, atEnd, Option.map_some, interactionInstruction,
       PMF.mem_support_pure_iff] at selected
     subst command
     exact phase.expire_step atExpiry invariant stable remaining counted next reached
@@ -129,12 +129,12 @@ theorem RosterCalendarInvariant.transition
     (network : (NetworkPolicy (rosterTimeouts graph)) leaks)
     (before after : (rosterApplication graph leaks).ProtocolState)
     (prior : ((rosterApplication graph leaks).protocol (rosterInitialDistribution graph inputs)
-      (rosterPlan graph rosters).length (rosterScheduler graph leaks rosters network)).Trace before)
+      (rosterPlan graph rosters).length (rosterBuilder graph leaks rosters network)).Trace before)
     (valid : RosterCalendarInvariant graph leaks rosters before)
     (joint : Player → Option (rosterApplication graph leaks).Action)
     (reached : after ∈ ((rosterApplication graph leaks).transition
       (rosterInitialDistribution graph inputs) (rosterPlan graph rosters).length
-      (rosterScheduler graph leaks rosters network)
+      (rosterBuilder graph leaks rosters network)
         before joint).support) :
     RosterCalendarInvariant graph leaks rosters after := by
   cases before with
@@ -144,9 +144,9 @@ theorem RosterCalendarInvariant.transition
   | some control =>
       obtain ⟨⟨_, invariant⟩, origins, recalled, retained, sound⟩ :=
         roster_trace_facts (rosterTimeouts graph) leaks inputs _ _ prior
-      have facts := EventGraphRuntime.legalFacts (rosterTimeouts graph) leaks inputs
+      have facts := Ledger.legalFacts (rosterTimeouts graph) leaks inputs
         (rosterPlan graph rosters).length
-        (rosterScheduler graph leaks rosters network) control prior
+        (rosterBuilder graph leaks rosters network) control prior
       rcases control with ⟨remaining, actor, execution⟩
       cases actor with
       | some who =>
@@ -177,7 +177,7 @@ theorem RosterCalendarInvariant.history
     (network : (NetworkPolicy (rosterTimeouts graph)) leaks) :
     ∀ {state} (_trace : ((rosterApplication graph leaks).protocol
       (rosterInitialDistribution graph inputs)
-      (rosterPlan graph rosters).length (rosterScheduler graph leaks rosters network)).Trace state),
+      (rosterPlan graph rosters).length (rosterBuilder graph leaks rosters network)).Trace state),
       RosterCalendarInvariant graph leaks rosters state
   | _, .start => trivial
   | _, .extend prior joint _ reached =>

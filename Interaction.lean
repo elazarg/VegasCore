@@ -93,8 +93,8 @@ public import Interaction.ReactiveSubgames
 public import Interaction.ReactiveSupportedResponse
 public import Interaction.ReactiveRounds
 public import Interaction.ReactiveRationalExecution
-public import Interaction.ReactiveServiceInvariant
-public import Interaction.ReactiveServiceRounds
+public import Interaction.ReactiveRunInvariant
+public import Interaction.ReactiveRoundInvariant
 public import Interaction.ReactiveStoppedRecovery
 public import Interaction.ReactiveStopping
 public import Interaction.ReactiveSubmissionSerial
@@ -107,5 +107,5 @@ public import Interaction.ReactiveObservedInvariant
 public import Interaction.ReactiveLegalContinuation
 public import Interaction.ReactiveTurnInvariant
 public import Interaction.ScheduledOpening
-public import Interaction.ThinnedEvidenceService
+public import Interaction.ThinnedEvidence
 public import Interaction.TimedDelivery

@@ -7,20 +7,20 @@ public import Vegas.Ledger.Builder.Reserved
 
 @[expose] public section
 
-/-! # Finite activation rosters in the native service
+/-! # Finite activation rosters in the ledger
 
 Each event has a public finite activation roster, then protected inclusion or
 public sampling, followed by clock ticks and expiry. The plan tags every
 instruction with its event. A block whose event was complete at entry retains
 its activations and inclusion check but contributes no clock ticks. The entry
-test uses the recorded public environment view, without private scheduler state.
+test uses the recorded public environment view, without private builder state.
 -/
 
 noncomputable section
 
 namespace Vegas
 
-open GameTheory.Math.Probability Interaction EventGraphRuntime
+open GameTheory.Math.Probability Interaction Ledger
 
 variable {Player : Type}
   {L : IExpr} [IExpr.ResultTypes L]
@@ -37,50 +37,50 @@ abbrev rosterApplication [DecidableEq Player] (graph : EventGraph Player L)
 /-- Initialize the sequential graph roster from a law on its typed inputs. -/
 abbrev rosterInitialDistribution [DecidableEq Player] (graph : EventGraph Player L)
     (inputs : PMF graph.Inputs) :
-    PMF (EventGraphRuntime.State graph.sequentialize) :=
-  inputs.map EventGraphRuntime.State.initial
+    PMF (Ledger.State graph.sequentialize) :=
+  inputs.map Ledger.State.initial
 
 def rosterBlock (graph : EventGraph Player L)
     (rosters : graph.EventId → List Player) (event :
       graph.EventId) :
-    List (ServiceInstruction graph.sequentialize) :=
-  let opening : List (ServiceInstruction graph.sequentialize) :=
+    List (BuilderInstruction graph.sequentialize) :=
+  let opening : List (BuilderInstruction graph.sequentialize) :=
     match graph.sequentialize.actor? event with
     | none => [.sample event]
     | some owner => [.includeLatest event owner]
-  (rosters event).map ServiceInstruction.player ++ opening ++
+  (rosters event).map BuilderInstruction.player ++ opening ++
     List.replicate (event.val + 1) .tick ++ [.expire event]
 
 theorem rosterBlock_no_wire (graph : EventGraph Player L)
     (rosters : graph.EventId → List Player) (event :
       graph.EventId) :
-    ServiceInstruction.wire ∉ rosterBlock graph rosters event := by
+    BuilderInstruction.wire ∉ rosterBlock graph rosters event := by
   unfold rosterBlock
   cases graph.sequentialize.actor? event <;> simp
 
 def rosterPlanPrefix (graph : EventGraph Player L)
     (rosters : graph.EventId → List Player) (rank : Nat) :
-    List (graph.EventId × ServiceInstruction graph.sequentialize) :=
+    List (graph.EventId × BuilderInstruction graph.sequentialize) :=
   ((List.finRange graph.order.eventCount).take rank).flatMap fun event =>
     (rosterBlock graph rosters event).map (Prod.mk event)
 
 def rosterPlan (graph : EventGraph Player L)
     (rosters : graph.EventId → List Player) :
-    List (graph.EventId × ServiceInstruction graph.sequentialize) :=
+    List (graph.EventId × BuilderInstruction graph.sequentialize) :=
   (List.finRange graph.order.eventCount).flatMap fun event =>
     (rosterBlock graph rosters event).map (Prod.mk event)
 
 theorem rosterPlan_no_wire (graph : EventGraph Player L)
     (rosters : graph.EventId → List Player) (target :
       graph.EventId) :
-    (target, ServiceInstruction.wire) ∉ rosterPlan graph rosters := by
+    (target, BuilderInstruction.wire) ∉ rosterPlan graph rosters := by
   intro member
   obtain ⟨event, _, inside⟩ := List.mem_flatMap.mp member
   obtain ⟨instruction, inside, same⟩ := List.mem_map.mp inside
   cases same
   exact rosterBlock_no_wire graph rosters _ inside
 
-section Scheduler
+section Builder
 
 variable [DecidableEq Player]
 
@@ -108,11 +108,11 @@ instance (graph : EventGraph Player L)
 
 /-- Execute the tagged calendar. Only ticks of blocks already completed at
 entry become waits; all actual roster responses remain available. -/
-def rosterScheduler (graph : EventGraph Player L)
+def rosterBuilder (graph : EventGraph Player L)
     (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph.sequentialize))
     (rosters : graph.EventId → List Player)
     (network : (NetworkPolicy (rosterTimeouts graph)) leaks) :
-    (rosterApplication graph leaks).Scheduler :=
+    (rosterApplication graph leaks).Builder :=
   fun past view => match (rosterPlan graph rosters)[past.length]? with
     | none => PMF.pure .wait
     | some (event, .tick) => PMF.pure
@@ -121,21 +121,21 @@ def rosterScheduler (graph : EventGraph Player L)
     | some (_, instruction) =>
         (interactionInstruction (rosterTimeouts graph)) leaks network past view instruction
 
-/-- A finitely supported prior and leak rule make all of the roster service's
+/-- A finitely supported prior and leak rule make all of the roster ledger's
 nature branch finitely. The roster never calls its network policy. -/
-instance rosterScheduler_finiteNature (graph : EventGraph Player L)
+instance rosterBuilder_finiteNature (graph : EventGraph Player L)
     (inputs : PMF graph.Inputs) [Fact inputs.support.Finite]
     (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph.sequentialize))
     [leaks.FiniteSupport] (rosters : graph.EventId → List Player)
     (network : (NetworkPolicy (rosterTimeouts graph)) leaks) :
     (rosterApplication graph leaks).FiniteNature (rosterInitialDistribution graph inputs)
-      (rosterScheduler graph leaks rosters network) where
+      (rosterBuilder graph leaks rosters network) where
   initial_finite := by
     rw [rosterInitialDistribution, PMF.support_map]
     exact (Fact.out : inputs.support.Finite).image _
-  scheduler_finite past view := by
+  builder_finite past view := by
     cases selected : (rosterPlan graph rosters)[past.length]? with
-    | none => simp [rosterScheduler, selected]
+    | none => simp [rosterBuilder, selected]
     | some pair =>
         rcases pair with ⟨target, instruction⟩
         have reserved : instruction ≠ .wire := by
@@ -143,13 +143,13 @@ instance rosterScheduler_finiteNature (graph : EventGraph Player L)
           have member := List.mem_of_getElem? selected
           rw [same] at member
           exact rosterPlan_no_wire graph rosters target member
-        cases instruction <;> simp_all [rosterScheduler, interactionInstruction]
+        cases instruction <;> simp_all [rosterBuilder, interactionInstruction]
 
-end Scheduler
+end Builder
 
 /-- Every event actor has an activation at its own event. The compiler theorems
 assume this coverage: without it an owner could never bind or open, so a source
-choice would be unavailable in the native game. -/
+choice would be unavailable in the ledger game. -/
 def ActorOpportunities (graph : EventGraph Player L)
     (rosters : graph.EventId → List Player) : Prop :=
   ∀ event owner, graph.sequentialize.actor? event = some owner → owner ∈ rosters event
@@ -190,7 +190,7 @@ theorem rosterPlanPrefix_succ (graph : EventGraph Player L)
 owner's latest response, or public sampling for an actorless event, then the
 clock ticks and expiry. -/
 def rosterPhaseEnding (graph : EventGraph Player L)
-    (event : graph.EventId) : List (ServiceInstruction graph.sequentialize) :=
+    (event : graph.EventId) : List (BuilderInstruction graph.sequentialize) :=
   (match graph.sequentialize.actor? event with
     | none => [.sample event]
     | some owner => [.includeLatest event owner]) ++
@@ -200,7 +200,7 @@ theorem rosterBlock_eq_ending (graph : EventGraph Player L)
     (rosters : graph.EventId → List Player) (event :
       graph.EventId) :
     rosterBlock graph rosters event =
-      (rosters event).map ServiceInstruction.player ++ rosterPhaseEnding graph event := by
+      (rosters event).map BuilderInstruction.player ++ rosterPhaseEnding graph event := by
   simp only [rosterBlock, rosterPhaseEnding, List.append_assoc]
 
 theorem rosterPlan_split (graph : EventGraph Player L)

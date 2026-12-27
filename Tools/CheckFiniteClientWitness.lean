@@ -15,6 +15,6 @@ def run (args : List String) : IO Unit := do
   let checked ← IO.ofExcept (Tools.IndexedClientWitness.check (← parse input) (← parse witness))
   let count (n : Nat) (noun : String) := s!"{n} {noun}{if n = 1 then "" else "s"}"
   IO.println s!"Accepted {count checked.games.size "game table"} and \
-    {count checked.clients.size "callback row"}."
+    {count checked.clients.size "activation row"}."
 
 end Tools.CheckFiniteClientWitness

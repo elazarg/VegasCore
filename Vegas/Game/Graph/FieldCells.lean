@@ -43,7 +43,7 @@ end Vegas.SourceProgram
 
 namespace Vegas
 
-open SourceProgram EventGraphRuntime
+open SourceProgram Ledger
 
 variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
 

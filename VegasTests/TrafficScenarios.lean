@@ -2,8 +2,8 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import Vegas.Examples.Coordination.Service
-public import Vegas.Examples.OddsEvens.Service
+public import Vegas.Examples.Coordination.Ledger
+public import Vegas.Examples.OddsEvens.Ledger
 public import Vegas.Examples.OddsEvens.LedgerClient
 public import Vegas.Ledger.Response.PacketConformance
 public import Vegas.Game.Ledger.DisqualificationPayoff
@@ -15,34 +15,34 @@ public import GameTheory.Math.Probability.FiniteUniform
 
 open GameTheory.Math.Probability
 
-/-! # Native client decisions after runtime irregularities
+/-! # Decisions of a client after irregular traffic
 
 The actual Odds–Evens application rejects a premature certified opening while
-retaining its evidence in the recipient's ledger view. Subsequent native
+retaining its evidence in the recipient's ledger view. Subsequent ledger
 commitment and opening handlers admit either response bit. Opposite-bit play
 earns 126 against successful disclosure, compared with the fair response's
 expected 100, and both of the recipient's packets satisfy the count verdict.
 
 Relative expiry is inert before six ticks and excludes the missing owner at
-six. The survivor can still open and collect 200; automatic service fails the
+six. The survivor can still open and collect 200; automatic completion fails the
 disqualified owner's later opening. The disqualified owner's base utility is fixed.
-These are checked operations and payoff comparisons. A scheduler realizing
-every prefix under an all-history service contract and a complete sequentially
+These are checked operations and payoff comparisons. A builder realizing
+every prefix under an all-history timeliness contract and a complete sequentially
 rational client require separate results.
 -/
 
 noncomputable section
 
-namespace VegasTests.RuntimeScenarios
+namespace VegasTests.TrafficScenarios
 
-open Vegas Vegas.EventGraphRuntime Vegas.Examples.OddsEvens Interaction
+open Vegas Vegas.Ledger Vegas.Examples.OddsEvens Interaction
   GameTheory.Math.Probability
 
-abbrev timeouts := Vegas.Examples.OddsEvensService.timeouts
-abbrev app := Vegas.Examples.OddsEvensService.app
+abbrev timeouts := Vegas.Examples.OddsEvensLedger.timeouts
+abbrev app := Vegas.Examples.OddsEvensLedger.app
 abbrev event (n : Fin 4) : compiled.EventId := n
 def initial : app.Execution :=
-  ReactiveApplication.Execution.initial (app := app) (EventGraphRuntime.State.initial
+  ReactiveApplication.Execution.initial (app := app) (Ledger.State.initial
     (setup.eventInputs (Env.empty _)))
 
 def candidate (who : Player) : Handle compiled := (who, .prepared 0)
@@ -69,16 +69,16 @@ private theorem firstUnused (bit : Bool) : (submitted bit).HandleUnused (candida
   | inl input => exact Fin.elim0 input
   | inr e => change none ≠ some (candidate even); simp
 
-def bound (bit : Bool) : EventGraphRuntime.State compiled :=
+def bound (bit : Bool) : Ledger.State compiled :=
   { ((submitted bit).complete (event 0) (firstReady bit) (some (.success bit)) (.success bit)) with
     accepted := Function.update (submitted bit).accepted (.inr (event 0)) (some (candidate even))
     candidates := (submitted bit).candidates.freeze (candidate even) }
 
 private theorem firstAccepted (bit : Bool) :
-    EventGraphRuntime.handle timeouts (submitted bit)
+    Ledger.handle timeouts (submitted bit)
       ⟨(even, 0), .commitment (event 0) (candidate even)⟩ =
       some (bound bit) := by
-  rw [EventGraphRuntime.handle_commitment_eq timeouts (submitted bit) (even, 0) (event 0)
+  rw [Ledger.handle_commitment_eq timeouts (submitted bit) (even, 0) (event 0)
     (candidate even) even .bool rfl rfl rfl (firstReady bit) (by change 0 < 6; decide) (by
       change even ∉ (∅ : Finset Player); simp)
     rfl rfl rfl (firstUnused bit)]
@@ -91,11 +91,11 @@ private theorem boundDrain (bit : Bool) : (bound bit).drain = bound bit := by
   have empty : (bound bit).config.disqualified = ∅ := by rfl
   simp [empty] at inactive
 
-private theorem firstNativeAccepted (bit : Bool) (evidence : Option (OpeningFact compiled)) :
+private theorem firstLedgerAccepted (bit : Bool) (evidence : Option (OpeningFact compiled)) :
     app.handle (initial.respond app even (commit even 0 bit)).application
       ⟨(even, 0), ⟨.commitment (event 0) (candidate even), evidence, some ⟨event 0⟩⟩⟩ =
         some (bound bit) := by
-  rw [EventGraphRuntime.reactiveApplication_handle]
+  rw [Ledger.reactiveApplication_handle]
   simp only [WitnessedPacket.tokenValid_commitment, ↓reduceIte, firstAccepted, Option.map_some]
   exact congrArg some (boundDrain bit)
 
@@ -103,14 +103,14 @@ private theorem first_receipts (bit : Bool) : (firstCommit bit).receipts = [((ev
   cases bit <;>
     change [((even, 0), (app.handle _
       ⟨(even, 0), ⟨.commitment (event 0) (candidate even), none, some ⟨event 0⟩⟩⟩).isSome)] = _
-  all_goals rw [firstNativeAccepted]; rfl
+  all_goals rw [firstLedgerAccepted]; rfl
 
 private theorem first_application (bit : Bool) :
     (firstCommit bit).application = bound bit := by
   cases bit <;>
     change (app.handle _
       ⟨(even, 0), ⟨.commitment (event 0) (candidate even), none, some ⟨event 0⟩⟩⟩).getD _ = _
-  all_goals rw [firstNativeAccepted]; rfl
+  all_goals rw [firstLedgerAccepted]; rfl
 
 def earlyOpening (bit : Bool) : app.Execution :=
   (firstCommit bit).respond app even (opening even 2 bit)
@@ -134,7 +134,7 @@ def rejectedOpening (bit : Bool) : app.Execution :=
 private theorem rejection (state : app.State) (call : Payload compiled)
     (fact : Option (OpeningFact compiled)) :
     app.handle state ⟨(even, 1), ⟨call, fact, none⟩⟩ = none := by
-  rw [EventGraphRuntime.reactiveApplication_handle]
+  rw [Ledger.reactiveApplication_handle]
   simp only [WitnessedPacket.tokenValid_none, Bool.false_eq_true, ↓reduceIte]
 
 example (bit : Bool) : (rejectedOpening bit).receipts =
@@ -169,7 +169,7 @@ example (bit : Bool) :
       first_application]
   all_goals decide
 
-def secondSubmitted (e o : Bool) : EventGraphRuntime.State compiled :=
+def secondSubmitted (e o : Bool) : Ledger.State compiled :=
   app.submit (bound e) odd
     ⟨⟨.commitment (event 1) (candidate odd), some (raw o)⟩, .none⟩
 
@@ -191,16 +191,16 @@ private theorem secondUnused (e o : Bool) :
   | inr named =>
       cases e <;> cases o <;> fin_cases named <;> decide
 
-def bothBound (e o : Bool) : EventGraphRuntime.State compiled :=
+def bothBound (e o : Bool) : Ledger.State compiled :=
   { ((secondSubmitted e o).complete (event 1) (secondReady e o) (some (.success o)) (.success
     o)) with
     accepted := Function.update (secondSubmitted e o).accepted (.inr (event 1))
       (some (candidate odd))
     candidates := (secondSubmitted e o).candidates.freeze (candidate odd) }
 
-example (e o : Bool) : EventGraphRuntime.handle timeouts (secondSubmitted e o)
+example (e o : Bool) : Ledger.handle timeouts (secondSubmitted e o)
     ⟨(odd, 0), .commitment (event 1) (candidate odd)⟩ = some (bothBound e o) := by
-  rw [EventGraphRuntime.handle_commitment_eq timeouts (secondSubmitted e o) (odd, 0) (event 1)
+  rw [Ledger.handle_commitment_eq timeouts (secondSubmitted e o) (odd, 0) (event 1)
     (candidate odd) odd .bool rfl rfl rfl (secondReady e o) (by change 0 < 6; decide)
     (by cases e <;> cases o <;> decide)
     rfl rfl rfl (secondUnused e o)]
@@ -210,13 +210,13 @@ theorem evenOpeningReady (e o : Bool) :
     (bothBound e o).config.cut.Ready (event 2) := by
   cases e <;> cases o <;> decide
 
-def evenOpened (e o : Bool) : EventGraphRuntime.State compiled :=
+def evenOpened (e o : Bool) : Ledger.State compiled :=
   (bothBound e o).complete (event 2) (evenOpeningReady e o) true (.success e)
 
-example (e o : Bool) : EventGraphRuntime.handle timeouts (bothBound e o)
+example (e o : Bool) : Ledger.handle timeouts (bothBound e o)
     ⟨(even, 2), .opening (event 2) (candidate even) (raw e)⟩ = some (evenOpened e o) := by
   unfold raw
-  rw [EventGraphRuntime.handle_opening_eq timeouts (bothBound e o) (even, 2) (event 2)
+  rw [Ledger.handle_opening_eq timeouts (bothBound e o) (even, 2) (event 2)
     (candidate even) even .bool _ _ rfl rfl rfl (evenOpeningReady e o)
     (by change 0 < 6; decide) (by cases e <;> cases o <;> decide)
     rfl rfl rfl e rfl rfl (.success e) rfl]
@@ -226,13 +226,13 @@ theorem oddOpeningReady (e o : Bool) :
     (evenOpened e o).config.cut.Ready (event 3) := by
   cases e <;> cases o <;> decide
 
-def finished (e o : Bool) : EventGraphRuntime.State compiled :=
+def finished (e o : Bool) : Ledger.State compiled :=
   (evenOpened e o).complete (event 3) (oddOpeningReady e o) true (.success o)
 
-example (e o : Bool) : EventGraphRuntime.handle timeouts (evenOpened e o)
+example (e o : Bool) : Ledger.handle timeouts (evenOpened e o)
     ⟨(odd, 1), .opening (event 3) (candidate odd) (raw o)⟩ = some (finished e o) := by
   unfold raw
-  rw [EventGraphRuntime.handle_opening_eq timeouts (evenOpened e o) (odd, 1) (event 3)
+  rw [Ledger.handle_opening_eq timeouts (evenOpened e o) (odd, 1) (event 3)
     (candidate odd) odd .bool _ _ rfl rfl rfl (oddOpeningReady e o)
     (by change 0 < 6; decide) (by cases e <;> cases o <;> decide)
     rfl rfl rfl o rfl rfl (.success o) rfl]
@@ -296,7 +296,7 @@ example (other : PublicationResult Bool) (own : Bool) :
   | failure => cases own <;> decide
   | success bit => cases bit <;> cases own <;> decide
 
-def beforeTimeout (e : Bool) (clock : Nat) : EventGraphRuntime.State compiled :=
+def beforeTimeout (e : Bool) (clock : Nat) : Ledger.State compiled :=
   { bound e with clock }
 
 private theorem beforeTimeoutDrain (e : Bool) (clock : Nat) :
@@ -327,7 +327,7 @@ example (e : Bool) (clock : Nat) (before : clock < 6) :
     (by change ¬ 6 ≤ clock - 0; omega), PMF.pure_map]
   exact congrArg PMF.pure (beforeTimeoutDrain e clock)
 
-def timedOut (e : Bool) : EventGraphRuntime.State compiled :=
+def timedOut (e : Bool) : Ledger.State compiled :=
   (beforeTimeout e 6).complete (event 1) (timeoutReady e) none .failure
 
 example (e : Bool) : app.environment (beforeTimeout e 6) (.expire (event 1)) =
@@ -344,13 +344,13 @@ example (e : Bool) : app.environment (beforeTimeout e 6) (.expire (event 1)) =
 theorem survivorReady (e : Bool) : (timedOut e).config.cut.Ready (event 2) := by
   cases e <;> decide
 
-def survivorOpened (e : Bool) : EventGraphRuntime.State compiled :=
+def survivorOpened (e : Bool) : Ledger.State compiled :=
   (timedOut e).complete (event 2) (survivorReady e) true (.success e)
 
 theorem automaticReady (e : Bool) : (survivorOpened e).AutomaticReady (event 3) := by
   cases e <;> decide
 
-def survivorFinished (e : Bool) : EventGraphRuntime.State compiled :=
+def survivorFinished (e : Bool) : Ledger.State compiled :=
   (survivorOpened e).completeAutomatic (event 3) (automaticReady e)
 
 private theorem survivorDrain (e : Bool) : (survivorOpened e).drain = survivorFinished e := by
@@ -366,10 +366,10 @@ private theorem survivorDrain (e : Bool) : (survivorOpened e).drain = survivorFi
 example (e : Bool) : app.handle (timedOut e)
     ⟨(even, 1), ⟨.opening (event 2) (candidate even) (raw e),
       some ⟨candidate even, raw e⟩, some ⟨event 2⟩⟩⟩ = some (survivorFinished e) := by
-  rw [EventGraphRuntime.reactiveApplication_handle]
+  rw [Ledger.reactiveApplication_handle]
   simp only [WitnessedPacket.tokenValid_opening, ↓reduceIte]
   unfold raw
-  rw [EventGraphRuntime.handle_opening_eq timeouts (timedOut e) (even, 1) (event 2)
+  rw [Ledger.handle_opening_eq timeouts (timedOut e) (even, 1) (event 2)
     (candidate even) even .bool _ _ rfl rfl rfl (survivorReady e)
     (by change 0 < 6; decide) (by cases e <;> decide)
     rfl rfl rfl e rfl rfl (.success e) rfl, Option.map_some]
@@ -386,7 +386,7 @@ example (e : Bool) :
 
 example (e : Bool) (remaining : Nat) (actor : Option Player) :
     disqualificationBase setup timeouts (fun _ => ()) sourceUtility (fun _ => 0)
-      Vegas.Examples.OddsEvensService.leaks
+      Vegas.Examples.OddsEvensLedger.leaks
       (some ⟨remaining, actor, {initial with application := timedOut e}⟩) odd = 0 := by
   apply disqualificationBase_of_disqualified
   change odd ∈ (timedOut e).config.disqualified
@@ -463,14 +463,14 @@ private theorem disclosed_application (bit : Bool) :
     change (app.handle (initial.respond app even (commit even 0 _)).application
       ⟨(even, 0), ⟨.commitment (event 0) (candidate even), some ⟨candidate even, raw _⟩,
         some ⟨event 0⟩⟩⟩).getD _ = _
-  all_goals rw [firstNativeAccepted]; rfl
+  all_goals rw [firstLedgerAccepted]; rfl
 
 example (bit : Bool) : (disclosedIncluded bit).receipts = [((even, 0), true)] := by
   cases bit <;>
     change [((even, 0), (app.handle (initial.respond app even (commit even 0 _)).application
       ⟨(even, 0), ⟨.commitment (event 0) (candidate even), some ⟨candidate even, raw _⟩,
         some ⟨event 0⟩⟩⟩).isSome)] = _
-  all_goals rw [firstNativeAccepted]; rfl
+  all_goals rw [firstLedgerAccepted]; rfl
 
 private theorem disclosed_known (bit : Bool) :
     Vegas.Examples.OddsEvensLedgerClient.acceptedBit?
@@ -500,7 +500,7 @@ private theorem rejected_known (bit : Bool) : Vegas.Examples.OddsEvensLedgerClie
 /-- Coordination payouts read from the two actual terminal publication cells. -/
 private def venueCash (e o who : Bool) : Option ℝ := do
   let state ← decodeState? (terminalRefs program) (finished e o).config.store
-  return Vegas.Examples.CoordinationService.publicationCash
+  return Vegas.Examples.CoordinationLedger.publicationCash
     (state.get (.there .here)) (state.get .here) who
 
 /-- After a credentialless rejected opening, Bob sees the binding before his
@@ -541,18 +541,18 @@ example (bit : Bool) : client odd [] ((disclosedIncluded bit).observe app odd) =
 example (bit choice : Bool) : Vegas.Examples.OddsEvensLedgerClient.ordinaryResponse odd []
     (((disclosedIncluded bit).observe app odd).ledgerOnly app)
     (event 1) (some (PublicationResult.success choice)) = commit odd 1 choice := by
-  let nativeView := (((disclosedIncluded bit).observe app odd).ledgerOnly app)
-  have selected : canonicalFreshSlot odd nativeView.application = some 0 := by
+  let ledgerView := (((disclosedIncluded bit).observe app odd).ledgerOnly app)
+  have selected : canonicalFreshSlot odd ledgerView.application = some 0 := by
     change canonicalFreshSlot odd
       ((disclosedIncluded bit).application.playerView odd) = some 0
     rw [disclosed_application]
     exact canonicalFreshSlot_canonical odd _ rfl
-  have active : odd ∉ nativeView.application.publicView.observation.disqualified := by
+  have active : odd ∉ ledgerView.application.publicView.observation.disqualified := by
     change odd ∉ (disclosedIncluded bit).application.config.disqualified
     rw [disclosed_application]
     cases bit <;> decide
-  have correct := (canonicalServiceDecision_binding timeouts)
-    Vegas.Examples.OddsEvensService.leaks odd [] nativeView (event 1) .bool
+  have correct := (canonicalResponse_binding timeouts)
+    Vegas.Examples.OddsEvensLedger.leaks odd [] ledgerView (event 1) .bool
     rfl rfl rfl active 0 selected (PublicationResult.success choice)
   exact correct
 
@@ -578,7 +578,7 @@ private theorem fixedTrueRequest_read (bit : Bool) :
   · have state : (fixedTrueRequestIncluded false).application = bound false := by
       change (app.handle (initial.respond app even (commit even 0 false)).application
         ⟨(even, 0), ⟨.commitment (event 0) (candidate even), none, some ⟨event 0⟩⟩⟩).getD _ = _
-      rw [firstNativeAccepted]
+      rw [firstLedgerAccepted]
       rfl
     simp only [fixedTrueRequestView, Vegas.Examples.OddsEvensLedgerClient.acceptedBit?,
       ReactiveApplication.Execution.observe, state]
@@ -601,4 +601,4 @@ theorem fixedTrueRequest_posterior :
     rw [fixedTrueRequest_read, fixedTrueRequest_read] at same
     contradiction
 
-end VegasTests.RuntimeScenarios
+end VegasTests.TrafficScenarios

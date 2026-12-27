@@ -23,7 +23,7 @@ noncomputable section
 
 namespace Vegas
 
-open SourceProgram SourceProgram.Setup EventGraph EventGraphRuntime Interaction
+open SourceProgram SourceProgram.Setup EventGraph Ledger Interaction
   GameTheory.Math.Probability GameTheory.Protocol
 
 variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
@@ -36,7 +36,7 @@ private theorem SourceResidual.intendedHistory_of_not_owes
     (atRank : event.val = rank) {ghost : setup.informationGraph.Config}
     (residual : SourceResidual setup profile rank ghost)
     (history : setup.intendedProtocol.History)
-    (historyAt : history.state = sourceServicePrefix? setup rank ghost)
+    (historyAt : history.state = orderedPrefix? setup rank ghost)
     (mover : Player) (owned : setup.informationGraph.actor? event = some mover)
     (active : mover ∉ ghost.disqualified) (action : setup.informationGraph.Action event)
     (choice : OwnAction Player L)
@@ -51,7 +51,7 @@ private theorem SourceResidual.intendedHistory_of_not_owes
   subst atRank
   let state := residual.point.lift (ProtocolState.entry residual.program residual.source)
   let joint := fun who => if who = mover then some choice else none
-  have decoded : sourceServicePrefix? setup event.val ghost = some state := residual.decode
+  have decoded : orderedPrefix? setup event.val ghost = some state := residual.decode
   have atHistory : history.state = some state := historyAt.trans decoded
   have actors (who : Player) :
       ProtocolView.actor who setup.program (ProtocolState.observe who setup.program state) =
@@ -176,13 +176,14 @@ section Other
 
 /-- What the table says that another player commits at the point. -/
 private def tabled (point : ProgramPoint setup D.profile (.commit name owner fresh guard next) rank)
-    (other : owner ≠ D.focal) (seen : setup.informationGraph.PublicObservation ×
-      ((who : {who : Player // who ≠ D.focal}) → setup.informationGraph.PlayerObservation who.1)) :
+    (other : owner ≠ D.deviator) (seen : setup.informationGraph.PublicObservation ×
+      ((who : {who : Player // who ≠ D.deviator}) → setup.informationGraph.PlayerObservation who.1))
+        :
     PublicationResult (L.Val payload) :=
   (cast (congrArg (fun field => Option field.Value) point.commit_layout)
     ((seen.2 ⟨owner, other⟩).store (.inr point.event))).getD .failure
 
-private theorem tabled_of_output (other : owner ≠ D.focal)
+private theorem tabled_of_output (other : owner ≠ D.deviator)
     (table : setup.informationGraph.Config) (result : PublicationResult (L.Val payload))
     (stored : table.outputs point.event = some (point.commitValue result)) :
     tabled point other (D.others table) = result := by
@@ -208,7 +209,7 @@ private theorem tabled_of_output (other : owner ≠ D.focal)
 /-- Drawing the table and then reading this commitment from it is the same as making the
 commitment and then drawing the rest of the table. -/
 private theorem Position.table_commit (position : D.Position point hidden)
-    (other : owner ≠ D.focal) (count : Nat) :
+    (other : owner ≠ D.deviator) (count : Nat) :
     (D.drawTable (count + 1) hidden.2).map (fun table =>
         (point.commitNext (some (tabled point other (D.others table))) hidden, D.others table)) =
       (commitKernel point.restProfile (hidden.1.view owner) (position.active_view owner)).bind
@@ -235,7 +236,7 @@ private theorem Position.table_commit (position : D.Position point hidden)
 
 /-- **A commitment of another player.** The comparison from the point after it gives the
 comparison from the point before it. -/
-theorem BoundedWithin.other [Finite Player] (other : owner ≠ D.focal) (upper : rank < finish)
+theorem BoundedWithin.other [Finite Player] (other : owner ≠ D.deviator) (upper : rank < finish)
     (continuation : D.BoundedWithin point.afterCommit start finish) :
     D.BoundedWithin point start finish := by
   classical
@@ -261,14 +262,14 @@ theorem BoundedWithin.other [Finite Player] (other : owner ≠ D.focal) (upper :
         ((advance run).hidden, D.others run.table, D.traffic run.execution)) =
       (prior.map fun run => run.hidden).bind fun hidden => (kernel hidden).bind fun choice =>
         (D.drawTable (finish - (rank + 1)) (point.commitNext choice hidden).2).bind fun table =>
-          (noise (hidden.1.view D.focal)).map fun observed =>
+          (noise (hidden.1.view D.deviator)).map fun observed =>
             (point.commitNext choice hidden, D.others table, observed) := by
     have mapped := congrArg (PMF.map fun seen =>
       (point.commitNext (some (tabled point other seen.2.1)) seen.1, seen.2)) factor
     rw [PMF.map_comp, PMF.map_bind] at mapped
     refine mapped.trans (bind_congr_on_support _ fun hidden member => ?_)
     have drawn := congrArg (fun law => law.bind fun pair =>
-      (noise (hidden.1.view D.focal)).map fun observed => (pair.1, pair.2, observed))
+      (noise (hidden.1.view D.deviator)).map fun observed => (pair.1, pair.2, observed))
         ((position member).table_commit other (finish - (rank + 1)))
     rw [show finish - (rank + 1) + 1 = finish - rank by omega] at drawn
     simp only [PMF.map_bind, PMF.map_comp, PMF.bind_map, PMF.bind_bind, Function.comp_def]
@@ -327,10 +328,10 @@ theorem BoundedWithin.other [Finite Player] (other : owner ≠ D.focal) (upper :
       pending := fun node later => here.pending node (Nat.le_of_succ_le later) }) (by
     refine ⟨fun view => noise (view.back false), ?_⟩
     have seen (choice) (hidden : Config Player L Γ × setup.informationGraph.Config) :
-        ((commitSuccessor name guard hidden.1 choice).view D.focal).back false =
-          hidden.1.view D.focal := by
+        ((commitSuccessor name guard hidden.1 choice).view D.deviator).back false =
+          hidden.1.view D.deviator := by
       simpa only [other, decide_false] using
-        back_commit_view D.focal name guard hidden.1 choice
+        back_commit_view D.deviator name guard hidden.1 choice
     rw [PMF.map_comp, PMF.map_comp]
     refine joint.trans ?_
     change _ = (prior.map fun run => (advance run).hidden).bind _
@@ -358,23 +359,23 @@ end Other
 
 section Own
 
-variable {fresh : name ∉ Γ.map Prod.fst} {guard : SourceGuard L Γ D.focal name payload}
-  {next : SourceProgram Player L ((name, .commitment D.focal payload) :: Γ) (insert name names)}
-  {point : ProgramPoint setup D.profile (.commit name D.focal fresh guard next) rank}
+variable {fresh : name ∉ Γ.map Prod.fst} {guard : SourceGuard L Γ D.deviator name payload}
+  {next : SourceProgram Player L ((name, .commitment D.deviator payload) :: Γ) (insert name names)}
+  {point : ProgramPoint setup D.profile (.commit name D.deviator fresh guard next) rank}
   {run : D.CommittingRun Γ} {final : D.app.Execution}
 
 /-- What the deviating client has committed at the point, if anything. -/
 private def committed
-    (point : ProgramPoint setup D.profile (.commit name D.focal fresh guard next) rank)
+    (point : ProgramPoint setup D.profile (.commit name D.deviator fresh guard next) rank)
     (final : D.app.Execution) : Option (PublicationResult (L.Val payload)) :=
-  OwnAction.binding D.focal name payload
+  OwnAction.binding D.deviator name payload
     (decodeActionAt setup.program point.event final.application.config.history)
 
 /-- The choice leaves the deviating client with something that it can open. -/
 private def Sound
-    (point : ProgramPoint setup D.profile (.commit name D.focal fresh guard next) rank)
+    (point : ProgramPoint setup D.profile (.commit name D.deviator fresh guard next) rank)
     (source : Config Player L Γ) (choice : Option (PublicationResult (L.Val payload))) : Prop :=
-  choice.isSome ∧ ¬ setup.OwesFailureState D.focal
+  choice.isSome ∧ ¬ setup.OwesFailureState D.deviator
     (some (point.lift (.inr (ProtocolState.entry next (commitSuccessor name guard source choice)))))
 
 private theorem Position.commit_sound (position : D.Position point hidden)
@@ -383,11 +384,11 @@ private theorem Position.commit_sound (position : D.Position point hidden)
   refine position.commit (some result) ?_
   obtain ⟨history, historyAt⟩ := position.history
   refine position.residual.intendedHistory_of_not_owes D.wellFormed point.event
-    (point.event_val _) history (historyAt.trans position.reads.decode.symm) D.focal
-    point.commit_actor (position.reads.disqualified_eq ▸ position.active D.focal)
+    (point.event_val _) history (historyAt.trans position.reads.decode.symm) D.deviator
+    point.commit_actor (position.reads.disqualified_eq ▸ position.active D.deviator)
     (point.commitAction (some result)) _ (point.commit_decode (some result)) _ ?_ sound.2
-  change _ ∈ (ProtocolState.step (.commit name D.focal fresh guard next)
-    (ProtocolState.entry (.commit name D.focal fresh guard next) hidden.1) _).support
+  change _ ∈ (ProtocolState.step (.commit name D.deviator fresh guard next)
+    (ProtocolState.entry (.commit name D.deviator fresh guard next) hidden.1) _).support
   simp only [ProtocolState.entry, ProtocolState.step, Sum.elim_inl, ↓reduceIte,
     OwnAction.binding_commit, PMF.mem_support_pure_iff]
 
@@ -398,28 +399,28 @@ private theorem Position.table_own (position : D.Position point hidden)
     (D.drawTable (finish - rank) hidden.2).map D.others =
       (D.drawTable (finish - (rank + 1)) (point.commitNext (some result) hidden).2).map
         D.others := by
-  have active : D.focal ∉ hidden.2.disqualified :=
-    position.reads.disqualified_eq ▸ position.active D.focal
+  have active : D.deviator ∉ hidden.2.disqualified :=
+    position.reads.disqualified_eq ▸ position.active D.deviator
   have chosen : actionDistribution D.passive hidden.2 point.event =
       (PMF.pure (some .failure)).map point.commitAction := by
     rw [actionDistribution_of_actor _ _ point.commit_actor, dite_eq_right active, PMF.pure_map]
-    change Function.update D.reference D.focal _ D.focal _ _ _ _ = _
+    change Function.update D.reference D.deviator _ D.deviator _ _ _ _ = _
     simp only [Function.update_self]
-    exact submittedFailurePolicy_binding D.focal point.event point.commit_actor payload
+    exact submittedFailurePolicy_binding D.deviator point.event point.commit_actor payload
       point.commit_layout _ _
   rw [show finish - rank = finish - (rank + 1) + 1 by omega,
     show D.drawTable (finish - (rank + 1) + 1) hidden.2 = _ from
       position.reads.run_commit D.passive _ chosen, PMF.pure_bind]
-  refine runPlan_bindingObservers_congr D.focal D.passive D.passive D.passive_submits
+  refine runPlan_bindingObservers_congr D.deviator D.passive D.passive D.passive_submits
     D.passive_submits (fun _ _ => rfl) _ (rank + 1) _ _ (position.reads_commit _).checkpoint.ordered
     (position.reads_commit _).checkpoint.ordered ?_ ?_ ?_
   · have := commits.bounded
     change rank + 1 + (finish - (rank + 1)) ≤ D.graph.order.eventCount
     omega
   · exact fun node after before => commits.bindings node (by omega) (by omega)
-  · rw [position.reads.commitNext_some (position.active D.focal),
-      position.reads.commitNext_some (position.active D.focal)]
-    exact bindingObservers_complete_submitted_focal hidden.2 point.event _ D.focal payload
+  · rw [position.reads.commitNext_some (position.active D.deviator),
+      position.reads.commitNext_some (position.active D.deviator)]
+    exact bindingObservers_complete_submitted_deviator hidden.2 point.event _ D.deviator payload
       point.commit_layout .failure result
 
 namespace CommittingRun.At
@@ -435,7 +436,7 @@ private theorem done (at_ : run.At point start finish)
 private theorem phasePath (reached : final ∈ (run.runUntil (D.Done point.event)).support) :
     Relation.ReflTransGen Config.Step run.execution.application.config
       final.application.config :=
-  reactive_runUntil_graph_steps D.timeouts D.leaks D.scheduler (D.players run.members) _ _
+  reactive_runUntil_graph_steps D.timeouts D.leaks D.builder (D.players run.members) _ _
     run.execution final reached
 
 /-- The deviating client's results from before the point persist on the ledger. -/
@@ -443,7 +444,7 @@ private theorem own_persists (at_ : run.At point start finish)
     (path : Relation.ReflTransGen Config.Step run.execution.application.config
       final.application.config)
     (node : D.graph.EventId) (before : node.val < rank)
-    (owned : D.graph.actor? node = some D.focal) :
+    (owned : D.graph.actor? node = some D.deviator) :
     completionOf final.application.config node =
       completionOf (D.graph.fromSequentialConfig run.ghost) node := by
   have completed : node ∈ (D.graph.fromSequentialConfig run.ghost).cut.completed :=
@@ -456,15 +457,15 @@ private theorem own_persists (at_ : run.At point start finish)
 /-- Unless it is disqualified, the ledger has recorded what the deviating client committed. -/
 private theorem recorded (at_ : run.At point start finish) (upper : rank < finish)
     (reached : final ∈ (run.runUntil (D.Done point.event)).support)
-    (active : D.focal ∉ final.application.config.disqualified) :
+    (active : D.deviator ∉ final.application.config.disqualified) :
     ∃ result, committed point final = some result ∧
-      ∀ node : D.graph.EventId, node.val < rank + 1 → D.graph.actor? node = some D.focal →
+      ∀ node : D.graph.EventId, node.val < rank + 1 → D.graph.actor? node = some D.deviator →
         completionOf final.application.config node = completionOf
           (D.graph.fromSequentialConfig (point.commitNext (some result) run.hidden).2) node := by
   have path := phasePath reached
   obtain ⟨result, played, record, _⟩ := completed_binding_source_record setup.program path
     point.event (at_.pending point.event (point.event_val _).ge
-      ((point.event_val _).trans_lt upper) point.commit_actor) (at_.done reached) D.focal name
+      ((point.event_val _).trans_lt upper) point.commit_actor) (at_.done reached) D.deviator name
     payload point.commit_layout active point.commit_decode
   refine ⟨result, played, fun node before owned => ?_⟩
   by_cases same : node = point.event
@@ -484,8 +485,8 @@ private theorem view_committed {left right : D.CommittingRun Γ} {leftFinal righ
     (leftReached : leftFinal ∈ (left.runUntil (D.Done point.event)).support)
     (rightReached : rightFinal ∈ (right.runUntil (D.Done point.event)).support)
     (same : D.traffic leftFinal = D.traffic rightFinal) :
-    (commitSuccessor name guard left.source (committed point leftFinal)).view D.focal =
-      (commitSuccessor name guard right.source (committed point rightFinal)).view D.focal := by
+    (commitSuccessor name guard left.source (committed point leftFinal)).view D.deviator =
+      (commitSuccessor name guard right.source (committed point rightFinal)).view D.deviator := by
   have eventRank := point.event_val (by simp [eventCount])
   have notPublication : ¬ (D.graph.outputLayout point.event).IsPublication := by
     rw [show D.graph.outputLayout point.event = _ from point.commit_layout]
@@ -494,33 +495,33 @@ private theorem view_committed {left right : D.CommittingRun Γ} {leftFinal righ
       (reached : final ∈ (run.runUntil (D.Done point.event)).support) :
       ∃ before : D.graph.Config, before.cut.Ready point.event ∧
         Relation.ReflTransGen Config.Step before final.application.config ∧
-        D.graph.prefixObservation D.focal point.event (D.graph.playerObserve D.focal before) =
-          setup.informationGraph.prefixObservation D.focal point.event
-            (setup.informationGraph.playerObserve D.focal run.ghost) := by
-    obtain ⟨native, path, key⟩ := at_.replay
+        D.graph.prefixObservation D.deviator point.event (D.graph.playerObserve D.deviator before) =
+          setup.informationGraph.prefixObservation D.deviator point.event
+            (setup.informationGraph.playerObserve D.deviator run.ghost) := by
+    obtain ⟨onLedger, path, key⟩ := at_.replay
     obtain ⟨_, originReach⟩ := at_.anchored.reachable
-    have ordered : native.cut.IsPrefix rank := by
-      rw [show native.cut = _ from congrArg Prod.fst key]
+    have ordered : onLedger.cut.IsPrefix rank := by
+      rw [show onLedger.cut = _ from congrArg Prod.fst key]
       exact at_.position.reads.checkpoint.ordered
     obtain ⟨before, ready, suffix, matching⟩ := exists_view_at_completion D.relaxed
-      run.anchor.application.config native final.application.config originReach at_.began.ordered
-      path (at_.path.trans (phasePath reached)) D.focal point.event (by omega)
+      run.anchor.application.config onLedger final.application.config originReach at_.began.ordered
+      path (at_.path.trans (phasePath reached)) D.deviator point.event (by omega)
       point.commit_actor notPublication ((eventRank ▸ ordered).ready point.event.isLt)
       (at_.done reached) (fun node first last => commits.bindings node first (by omega))
       (fun node earlier owned =>
         (at_.own_persists (phasePath reached) node (by omega) owned).trans
           (congrFun (congrArg (fun key => key.2.2) key) node).symm)
     refine ⟨before, ready, suffix, matching.trans ?_⟩
-    exact (D.graph.prefixObservation_playerObserve_congr D.focal point.event
+    exact (D.graph.prefixObservation_playerObserve_congr D.deviator point.event
       (congrArg Prod.snd key)).trans
-      (fromSequentialConfig_prefixObservation (graph := D.graph) D.focal point.event run.ghost)
+      (fromSequentialConfig_prefixObservation (graph := D.graph) D.deviator point.event run.ghost)
   obtain ⟨leftBefore, leftReady, leftPath, leftMatch⟩ := before atLeft leftReached
   obtain ⟨rightBefore, rightReady, rightPath, rightMatch⟩ := before atRight rightReached
   obtain ⟨_, leftReach⟩ := atLeft.position.reachable
   obtain ⟨_, rightReach⟩ := atRight.position.reachable
   have views := congrArg (fun traffic => traffic.2.2.2.2.1) same
-  have observations : D.graph.playerObserve D.focal leftFinal.application.config =
-      D.graph.playerObserve D.focal rightFinal.application.config := by
+  have observations : D.graph.playerObserve D.deviator leftFinal.application.config =
+      D.graph.playerObserve D.deviator rightFinal.application.config := by
     apply EventPlayerObservation.ext
     · exact congrArg (fun view => view.observation.completionOrder) views
     · exact congrArg (fun view => view.observation.store) views
@@ -542,24 +543,25 @@ private theorem unsound_charged (at_ : run.At point start finish)
     (commits : CommitRun D.graph start finish) (upper : rank < finish)
     (reached : final ∈ (run.runUntil (D.Done point.event)).support)
     (unsound : ¬ Sound point run.source (committed point final)) :
-    expect (D.app.runToHorizon D.scheduler (D.players run.members) D.horizon final)
-      D.ledgerPayoff ≤ D.disqualifiedPayoff D.focal := by
+    expect (D.app.runToHorizon D.builder (D.players run.members) D.horizon final)
+      D.ledgerPayoff ≤ D.disqualifiedPayoff D.deviator := by
   have later := at_.reached.runUntil reached
-  by_cases disqualified : D.focal ∈ final.application.config.disqualified
+  by_cases disqualified : D.deviator ∈ final.application.config.disqualified
   · exact later.charged disqualified
   obtain ⟨result, played, records⟩ := at_.recorded upper reached disqualified
-  have owes : setup.OwesFailureState D.focal (some (point.lift (.inr (ProtocolState.entry next
+  have owes : setup.OwesFailureState D.deviator (some (point.lift (.inr (ProtocolState.entry next
       (commitSuccessor name guard run.source (some result)))))) := by
     by_contra safe
     exact unsound (played ▸ ⟨rfl, safe⟩)
-  obtain ⟨native, path, key⟩ := at_.position.replay_commit result at_.replay
+  obtain ⟨onLedger, path, key⟩ := at_.position.replay_commit result at_.replay
   obtain ⟨initial, originReach⟩ := at_.anchored.reachable
   let residual : SourceResidual setup D.profile (rank + 1)
       (point.commitNext (some result) run.hidden).2 :=
     ⟨next, point.afterCommit, _, at_.position.reads_commit (some result)⟩
   exact residual.expect_runToHorizon_charged_le_of_matching_binding_records D.relaxed.actorSerial
-    initial D.focal run.anchor.application.config native start originReach at_.began.ordered path
-    key (fun node first last => commits.bindings node first (by omega)) owes D.scheduler D.contract
+    initial D.deviator run.anchor.application.config onLedger start originReach at_.began.ordered
+      path
+    key (fun node first last => commits.bindings node first (by omega)) owes D.builder D.timely
     (D.players run.members) D.parameter D.charge final later.supported later.within
     (at_.path.trans (phasePath reached)) fun node _ last owned =>
       (congrFun (congrArg (fun key => key.2.2) key) node).trans (records node last owned).symm
@@ -568,9 +570,9 @@ end CommittingRun.At
 
 /-- The run after the deviating client's commitment. -/
 private abbrev CommittingRun.commit (run : D.CommittingRun Γ)
-    (point : ProgramPoint setup D.profile (.commit name D.focal fresh guard next) rank)
+    (point : ProgramPoint setup D.profile (.commit name D.deviator fresh guard next) rank)
     (final : D.app.Execution) :
-    D.CommittingRun ((name, .commitment D.focal payload) :: Γ) :=
+    D.CommittingRun ((name, .commitment D.deviator payload) :: Γ) :=
   let hidden := point.commitNext (committed point final) run.hidden
   ⟨⟨hidden.1, hidden.2, run.members, final⟩, run.table, run.anchor⟩
 
@@ -587,20 +589,20 @@ private theorem CommittingRun.At.commit (at_ : run.At point start finish)
   have stops (current : D.app.Execution) (done : BlockDone finish current.application.config) :
       D.Done point.event current := done point.event late
   have pending := at_.pending point.event eventRank.ge late point.commit_actor
-  have active := runUntil_submitted_binding_active D.timeouts D.leaks D.scheduler
-    (D.players run.members) point.event D.focal name payload point.commit_layout
+  have active := runUntil_submitted_binding_active D.timeouts D.leaks D.builder
+    (D.players run.members) point.event D.deviator name payload point.commit_layout
     point.commit_decode _ run.execution final (by rw [at_.clear]; exact Finset.notMem_empty _)
     reached result played
   obtain ⟨used, enough, counted⟩ := at_.advanced
   have remaining : D.horizon - run.execution.environmentRecall.length =
       D.horizon - run.anchor.environmentRecall.length - used := by
-    have := D.app.runRounds_environmentRecall_length D.scheduler (D.players run.members) used
+    have := D.app.runRounds_environmentRecall_length D.builder (D.players run.members) used
       run.anchor run.execution counted
     omega
   obtain ⟨trace⟩ := at_.anchored.history.trace
   obtain ⟨clear, within, _, extra, extraEnough, extraCounted⟩ :=
-    fixedBinding_runUntil_clear_of_active D.scheduler D.bound D.relaxed.actorSerial D.contract
-      D.timely (effectiveOpening (D.graph.prefixProfile run.members)) D.focal
+    fixedBinding_runUntil_clear_of_active D.builder D.bound D.relaxed.actorSerial D.timely
+      D.meets (effectiveOpening (D.graph.prefixProfile run.members)) D.deviator
       (D.players run.members) (fun _ other => D.players_of_ne run.members other) run.anchor trace
       (fun _ other => (at_.anchored.history.honest _ other).1)
       (roundsFrom_activationsAnswered _ run.anchor at_.anchored.supported)
@@ -627,14 +629,15 @@ private theorem CommittingRun.At.commit (at_ : run.At point start finish)
     advanced := ⟨used + extra, budget, extraCounted⟩
     clear := clear
     inside := ⟨within.1, fun node after done => Nat.not_lt.mpr after (within.2 node done)⟩
-    untouched := blockRun_untouched shaped D.scheduler (D.players run.members) _ stops _
+    untouched := blockRun_untouched shaped D.builder (D.players run.members) _ stops _
       run.execution final at_.inside at_.untouched reached
     replay := at_.position.replay_commit _ at_.replay
     own := records
     pending := fun node after _ owned =>
-      reactive_runUntil_dependent_pending_of_clear D.timeouts D.leaks D.scheduler
+      reactive_runUntil_dependent_pending_of_clear D.timeouts D.leaks D.builder
         (D.players run.members) point.event node (D.relaxed.same_owner_predecessor point.event node
-          D.focal (lt_of_eq_of_lt eventRank after) point.commit_actor owned) _ run.execution final
+          D.deviator (lt_of_eq_of_lt eventRank after) point.commit_actor owned) _ run.execution
+            final
             pending reached clear }
 
 /-- **A commitment of the deviating client.** The comparison from the point after it gives the
@@ -656,24 +659,24 @@ theorem BoundedWithin.own (commits : CommitRun D.graph start finish) (lower : st
     exact PMF.bind_pure_comp _ _
   have stateFactor : prior.map (fun run => (state run, D.traffic run.execution)) =
       (prior.map state).bind fun state =>
-        (noise (state.1.1.view D.focal)).map fun observed => (state, observed) := by
+        (noise (state.1.1.view D.deviator)).map fun observed => (state, observed) := by
     have regrouped := congrArg (PMF.map fun seen => ((seen.1, seen.2.1), seen.2.2)) factor
     simp only [PMF.map_bind, PMF.map_comp, Function.comp_def] at regrouped
     rw [stateLaw]
     simp only [PMF.bind_bind, PMF.bind_map, Function.comp_def]
     exact regrouped.trans (by rw [PMF.bind_map]; rfl)
   have back (source : Config Player L Γ) (choice : Option (PublicationResult (L.Val payload))) :
-      ((commitSuccessor name guard source choice).view D.focal).back true =
-        source.view D.focal := by
-    simpa only [decide_true] using back_commit_view D.focal name guard source choice
-  have remembered (source : Config Player L Γ) (active : D.focal ∉ source.disqualified)
+      ((commitSuccessor name guard source choice).view D.deviator).back true =
+        source.view D.deviator := by
+    simpa only [decide_true] using back_commit_view D.deviator name guard source choice
+  have remembered (source : Config Player L Γ) (active : D.deviator ∉ source.disqualified)
       (choice : Option (PublicationResult (L.Val payload))) :
-      OwnAction.binding D.focal name payload
-        ((commitSuccessor name guard source choice).view D.focal).history.getLast? = choice := by
+      OwnAction.binding D.deviator name payload
+        ((commitSuccessor name guard source choice).view D.deviator).history.getLast? = choice := by
     simp only [Config.view, commitSuccessor, active, ite_false, Function.update_self,
       List.getLast?_append, List.getLast?_singleton, Option.some_or, OwnAction.binding_commit]
   obtain ⟨kernel, _, nextNoise, law⟩ := exists_observed_choice_factorization prior state
-    (fun run => D.traffic run.execution) (fun state => state.1.1.view D.focal) noise stateFactor
+    (fun run => D.traffic run.execution) (fun state => state.1.1.view D.deviator) noise stateFactor
     (fun run => run.runUntil (D.Done point.event)) D.traffic
     (fun left leftSupported right rightSupported same =>
       CommittingRun.runUntil_traffic_congr commits (at_ left leftSupported)
@@ -683,7 +686,7 @@ theorem BoundedWithin.own (commits : CommitRun D.graph start finish) (lower : st
             _ ∈ second.application.config.cut.completed
           rw [cuts]))
     (fun state choice => (state, choice))
-    (fun next => (commitSuccessor name guard next.1.1.1 next.2).view D.focal)
+    (fun next => (commitSuccessor name guard next.1.1.1 next.2).view D.deviator)
     (fun run final => (state run, committed point final)) id (fun _ _ final _ => ⟨_, rfl⟩)
     (fun left leftSupported leftFinal leftReached right rightSupported rightFinal rightReached
         leftChoice rightChoice leftEq rightEq same => by
@@ -695,7 +698,7 @@ theorem BoundedWithin.own (commits : CommitRun D.graph start finish) (lower : st
       refine ⟨?_, ?_⟩
       · have backed := congrArg (DecisionView.back true) same
         rwa [back, back] at backed
-      · have chosen := congrArg (fun view => OwnAction.binding D.focal name payload
+      · have chosen := congrArg (fun view => OwnAction.binding D.deviator name payload
           (DecisionView.history view).getLast?) same
         rwa [remembered _ ((at_ left leftSupported).position.active _),
           remembered _ ((at_ right rightSupported).position.active _)] at chosen)
@@ -713,12 +716,12 @@ theorem BoundedWithin.own (commits : CommitRun D.graph start finish) (lower : st
   let channel := fun next : (Config Player L Γ × setup.informationGraph.Config) ×
       Option (PublicationResult (L.Val payload)) =>
     ((D.drawTable (finish - rank) next.1.2).map D.others).bind fun table =>
-      (nextNoise ((commitSuccessor name guard next.1.1 next.2).view D.focal)).map
+      (nextNoise ((commitSuccessor name guard next.1.1 next.2).view D.deviator)).map
         fun observed => (table, observed)
   have joint : staged.map (fun seed =>
         (choice seed, (D.others seed.1.table, D.traffic seed.2))) =
       ((prior.map fun run => run.hidden).bind fun hidden =>
-        (kernel (hidden.1.view D.focal)).map fun chosen => (hidden, chosen)).bind fun next =>
+        (kernel (hidden.1.view D.deviator)).map fun chosen => (hidden, chosen)).bind fun next =>
           (channel next).map fun extra => (next, extra) := by
     have regrouped := congrArg (PMF.map fun seen =>
       ((seen.1.1.1, seen.1.2), (seen.1.1.2, seen.2))) law
@@ -728,7 +731,7 @@ theorem BoundedWithin.own (commits : CommitRun D.graph start finish) (lower : st
     refine regrouped.trans (bind_congr_on_support _ fun hidden _ => ?_)
     exact PMF.bind_comm _ _ _
   have choiceLaw : staged.map choice = (prior.map fun run => run.hidden).bind fun hidden =>
-      (kernel (hidden.1.view D.focal)).map fun chosen => (hidden, chosen) := by
+      (kernel (hidden.1.view D.deviator)).map fun chosen => (hidden, chosen) := by
     have projected := congrArg (PMF.map Prod.fst) joint
     simp only [PMF.map_bind, PMF.map_comp, Function.comp_def, pmf_map_fun_const,
       PMF.bind_pure] at projected
@@ -776,7 +779,7 @@ theorem BoundedWithin.own (commits : CommitRun D.graph start finish) (lower : st
   obtain ⟨head, headLaw⟩ :=
     point.exists_commit_policy kernel (setup.informationGraph.prefixProfile D.reference)
   obtain ⟨spliced, splice⟩ := exists_canonical_policy_splice
-    (setup.informationGraph.prefixProfile D.reference) D.focal head policy rank 1
+    (setup.informationGraph.prefixProfile D.reference) D.deviator head policy rank 1
     (eventCount next) (show rank + 1 ≤ D.graph.order.eventCount from
       upper.trans_le commits.bounded)
   refine ⟨spliced, ?_⟩

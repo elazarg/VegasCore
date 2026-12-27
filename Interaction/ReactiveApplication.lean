@@ -13,10 +13,10 @@ public import GameTheory.Math.Probability.Product
 An application supplies atomic submission and inclusion semantics. A player's
 response may submit one envelope. Implementation memory is private
 state of the strategy, not a field of the response or game history. Only the
-public envelope enters the network input history. The scheduler
+public envelope enters the network input history. The builder
 can activate a player again after observing that output.
 Before a response, the separate observation rule privately samples pending
-message identifiers. The scheduler sees public traffic and its own command
+message identifiers. The builder sees public traffic and its own command
 recall, with no access to the sample or any player's leaked-message knowledge.
 -/
 
@@ -109,7 +109,7 @@ theorem Execution.observationContext_congr {first second : app.Execution}
   congrArg₂ (app.observationContext) sameRecall view
 
 abbrev Policy := List app.PlayerEntry → app.PlayerView → PMF app.Action
-abbrev Scheduler := List app.EnvironmentEntry → app.EnvironmentView → PMF app.Command
+abbrev Builder := List app.EnvironmentEntry → app.EnvironmentView → PMF app.Command
 
 /-- Silence at every view: the prescribed response of a player with nothing to
 send. -/

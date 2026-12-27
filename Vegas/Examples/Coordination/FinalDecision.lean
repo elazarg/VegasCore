@@ -13,29 +13,29 @@ public import GameTheoryExtensions.Analysis.Protocol.SequentialSupportInvariant
 
 noncomputable section
 
-namespace Vegas.Examples.CoordinationService
+namespace Vegas.Examples.CoordinationLedger
 
-open Interaction EventGraphRuntime GameTheory GameTheory.Protocol GameTheory.Enforcement
-  GameTheory.Protocol.InformationModel OddsEvens OddsEvensService
+open Interaction Ledger GameTheory GameTheory.Protocol GameTheory.Enforcement
+  GameTheory.Protocol.InformationModel OddsEvens OddsEvensLedger
 
-local notation "rt" => OddsEvensService.timeouts
+local notation "rt" => OddsEvensLedger.timeouts
 local notation "raw" => OddsEvens.bounds.rawMenu rt leaks
 local notation "model" =>
-  ReactiveApplication.ResponseMenu.information (raw) initial horizon scheduler
-local notation "bound" => ReactiveApplication.ResponseMenu.bounded (raw) initial horizon scheduler
+  ReactiveApplication.ResponseMenu.information (raw) initial horizon builder
+local notation "bound" => ReactiveApplication.ResponseMenu.bounded (raw) initial horizon builder
 local notation "base" => disqualificationBase setup rt (fun _ => ()) utility (fun _ => 0) leaks
-local notation "audit" => (countAudit rt) leaks OddsEvensRaw.evidenceService.sample
+local notation "audit" => (countAudit rt) leaks OddsEvensRaw.evidenceCollector.sample
 
 /-- At this view the owner knows the opening, its associated handle, and that
-the current callback is the last one allowing timely inclusion. -/
+the current activation is the last one allowing timely inclusion. -/
 structure FinalOpening (who : Player) (candidate : Handle compiled) (bit : Bool)
     (view : app.PlayerView) : Prop where
   owned : candidate.1 = who
   ready : view.application.publicView.EventReady (publicationEvent who)
   associated : view.application.publicView.accepted (venueBinding who).field = some candidate
   known : view.application.candidates candidate.2 = .openable ⟨.bool, bit⟩
-  last : ∃ entered, view.application.publicView.activatedAt (publicationEvent who) = some entered ∧
-    view.application.publicView.clock = PeriodicService.lastTimelyCycle (entered + 6)
+  last : ∃ entered, view.application.publicView.readySince (publicationEvent who) = some entered ∧
+    view.application.publicView.clock = Periodic.lastTimelyCycle (entered + 6)
 
 def SendsOpening (who : Player) (candidate : Handle compiled) (bit : Bool) (x : app.Action) :
     Prop := ∃ material, x.transmission = some material ∧
@@ -50,18 +50,18 @@ theorem FinalOpening.after_choice {who : Player} {candidate : Handle compiled} {
     (past : List app.PlayerEntry) (observed : site.1 = some (past, view))
     (choice : (model).Choice who site.1) (x : app.Action) (acts : choice.1 = some x)
     (h : (model).InformationHistory who site.1) (final : ((raw).protocol initial horizon
-      scheduler).History)
+      builder).History)
     (supported : final ∈ ((model).runBehavioralTerminalFrom (bound).wellFoundedHistories
       (Profile.update (sig := (model).behavioralSignature) profile who
         ((profile who).commit site.1 choice)) h.1).support) :
     ∃ c, final.state = some c ∧ app.terminal (some c) ∧
       app.outputs past ⊆ c.execution.network.inputs ∧
       (who ∉ c.execution.application.config.disqualified ↔ SendsOpening who candidate bit x) := by
-  obtain ⟨n, e, current, logs, viewEq⟩ := (raw).information_control initial horizon scheduler
+  obtain ⟨n, e, current, logs, viewEq⟩ := (raw).information_control initial horizon builder
     who site past view observed h
-  obtain ⟨c, state, stopped, kept⟩ := (raw).committed_terminal_recall initial horizon scheduler
+  obtain ⟨c, state, stopped, kept⟩ := (raw).committed_terminal_recall initial horizon builder
     profile who site choice x acts h n e current final supported
-  have legal := state ▸ (raw).toRawTrace initial horizon scheduler final.trace
+  have legal := state ▸ (raw).toRawTrace initial horizon builder final.trace
   let entry := respondEntry rt leaks e who x
   have appended : (e.respond app who x).logs who = e.logs who ++ [entry] := by
     rw [respond_recall, ite_eq_left rfl]
@@ -73,7 +73,7 @@ theorem FinalOpening.after_choice {who : Player} {candidate : Handle compiled} {
     obtain ⟨old, inside, sent⟩ := List.mem_filterMap.mp earlier
     have later : msg ∈ app.outputs (c.execution.logs who) := List.mem_filterMap.mpr
       ⟨old, kept.subset (List.mem_append_left _ inside), sent⟩
-    rw [← app.history_inputRecall initial horizon scheduler legal who] at later
+    rw [← app.history_inputRecall initial horizon builder legal who] at later
     exact (List.mem_filter.mp later).1
   · rw [← viewEq] at opens
     obtain ⟨owned, ready, associated, known, entered, stamp, last⟩ := opens
@@ -108,21 +108,21 @@ theorem final_disclosure_choice {bit : Bool} {view : app.PlayerView}
   let good : (model).Choice even site.1 := ⟨some response, by
     rw [observed]
     exact ⟨response, permitted, rfl⟩⟩
-  let payoff := fun h : ((raw).protocol initial horizon scheduler).History =>
+  let payoff := fun h : ((raw).protocol initial horizon builder).History =>
     TerminalAudit.utility gross app.stateTraffic (audit) deposit h.state even
   let charge := deposit even / 4
-  have compare (action : (model).Choice even site.1) (physical : app.Action)
-      (chosen : action.1 = some physical) (h : (model).InformationHistory even site.1)
-      (final : ((raw).protocol initial horizon scheduler).History)
+  have compare (action : (model).Choice even site.1) (onLedger : app.Action)
+      (chosen : action.1 = some onLedger) (h : (model).InformationHistory even site.1)
+      (final : ((raw).protocol initial horizon builder).History)
       (played : final ∈ ((model).runBehavioralTerminalFrom (bound).wellFoundedHistories
         (Profile.update (sig := (model).behavioralSignature) assessment.strategy even
           ((assessment.strategy even).commit site.1 action)) h.1).support) :
-      (SendsOpening even candidate bit physical → opening.floor - charge ≤ payoff final) ∧
-      (¬ SendsOpening even candidate bit physical → payoff final = -charge) := by
+      (SendsOpening even candidate bit onLedger → opening.floor - charge ≤ payoff final) ∧
+      (¬ SendsOpening even candidate bit onLedger → payoff final = -charge) := by
     obtain ⟨c, state, terminal, kept, live⟩ :=
-      opens.after_choice assessment.strategy site past observed action physical chosen h final
+      opens.after_choice assessment.strategy site past observed action onLedger chosen h final
         played
-    have trace := state ▸ (raw).toRawTrace initial horizon scheduler final.trace
+    have trace := state ▸ (raw).toRawTrace initial horizon builder final.trace
     have billed := certified_binding_charge bit c trace (kept certified)
     have amount : payoff final = gross (some c) even - charge := by
       dsimp only [payoff, TerminalAudit.utility]
@@ -146,7 +146,7 @@ theorem final_disclosure_choice {bit : Bool} {view : app.PlayerView}
     alternative_ge := fun h final played =>
       (compare good response rfl h final played).1 ⟨material, rfl, rfl⟩ }
   exact gap.excludes assessment (bound).wellFoundedHistories payoff site choice
-    ((raw).decisionRecall initial horizon scheduler).actsOnceWhereItMatters
-    ((raw).informationSite_allNonterminal initial horizon scheduler even site) (rational even site)
+    ((raw).decisionRecall initial horizon builder).actsOnceWhereItMatters
+    ((raw).informationSite_allNonterminal initial horizon builder even site) (rational even site)
 
-end Vegas.Examples.CoordinationService
+end Vegas.Examples.CoordinationLedger

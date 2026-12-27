@@ -24,7 +24,7 @@ namespace Vegas
 variable {Player : Type} [DecidableEq Player] {L : IExpr}
 
 /-- Complete an observation to evaluate guards. Hidden cells receive arbitrary
-values; the completed state is never supplied to a strategic callback. -/
+values; the completed state is never supplied to a strategic activation. -/
 def SourceObservation.guardState {who : Player} {Γ : SourceCtx Player L}
     (view : SourceObservation L who Γ) : State L Γ := fun _ cell selected =>
   match cell with

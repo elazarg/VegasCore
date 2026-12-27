@@ -11,7 +11,7 @@ public import GameTheory.Math.Probability.ExpectationCommutation
 /-! # The intended sequential equilibria all induce the safe answer -/
 
 noncomputable section
-namespace Vegas.Examples.LateOpeningRuntimeSource
+namespace Vegas.Examples.LateOpeningSource
 open SourceProgram GameTheory GameTheory.Protocol GameTheory.Math.Probability
 
 private theorem parameter_final (bit : Bool) (label : Fin 3) (answer : Answer) :
@@ -114,4 +114,4 @@ theorem intended_safe_readout (reward : ℝ) (assessment : setup.intendedModel.B
   simp only [equilibrium_safe_answer reward assessment equilibrium, PMF.pure_map]
   rfl
 
-end Vegas.Examples.LateOpeningRuntimeSource
+end Vegas.Examples.LateOpeningSource

@@ -31,30 +31,30 @@ variable {Principal : Type} [Fintype Principal] [DecidableEq Principal]
     raw.actions who (normal.logs who past) view = raw.actions who past view)
   (closed : ∀ who past view response, response ∈ raw.actions who past view →
     normal.action who past view response ∈ raw.actions who past view)
-  (initial : PMF app.State) (horizon : Nat) (scheduler : app.Scheduler)
+  (initial : PMF app.State) (horizon : Nat) (builder : app.Builder)
 
 theorem splitBayes_projection
-    (source : ((normal.menu raw).information initial horizon scheduler).BehavioralAssessment)
+    (source : ((normal.menu raw).information initial horizon builder).BehavioralAssessment)
     (mixed : source.IsFullyMixed)
     (bayes : BehavioralAssessment.IsBayesConsistent
-      ((normal.menu raw).information initial horizon scheduler) source
-      ((normal.menu raw).decisionInformationAntichain initial horizon scheduler))
+      ((normal.menu raw).information initial horizon builder) source
+      ((normal.menu raw).decisionInformationAntichain initial horizon builder))
     (weight : ℝ) (positive : 0 < weight) (atMostOne : weight ≤ 1)
-    (who : Principal) (original : (raw.information initial horizon scheduler).InformationSite who) :
-    ((normal.splitBayes raw stable closed initial horizon scheduler source mixed weight positive
+    (who : Principal) (original : (raw.information initial horizon builder).InformationSite who) :
+    ((normal.splitBayes raw stable closed initial horizon builder source mixed weight positive
         atMostOne).belief who original).map
-      (normal.informationHistory raw stable initial horizon scheduler who original.1) =
-        source.belief who (normal.site raw stable initial horizon scheduler who original) := by
+      (normal.informationHistory raw stable initial horizon builder who original.1) =
+        source.belief who (normal.site raw stable initial horizon builder who original) := by
   classical
-  let M := raw.information initial horizon scheduler
-  let N := (normal.menu raw).information initial horizon scheduler
-  let native := (normal.splitBayes raw stable closed initial horizon scheduler
+  let M := raw.information initial horizon builder
+  let N := (normal.menu raw).information initial horizon builder
+  let onLedger := (normal.splitBayes raw stable closed initial horizon builder
     source mixed weight positive atMostOne).strategy
-  let target := normal.site raw stable initial horizon scheduler who original
-  have nativeMixed := normal.splitBayes_fullyMixed raw stable closed initial horizon scheduler
+  let target := normal.site raw stable initial horizon builder who original
+  have ledgerMixed := normal.splitBayes_fullyMixed raw stable closed initial horizon builder
     source mixed weight positive atMostOne
-  have nativePositive : 0 < M.informationMass native who original :=
-    M.informationMass_pos_of_fullSupport _ nativeMixed who original
+  have ledgerPositive : 0 < M.informationMass onLedger who original :=
+    M.informationMass_pos_of_fullSupport _ ledgerMixed who original
   have sourcePositive : 0 < N.informationMass source.strategy who target :=
     N.informationMass_pos_of_fullSupport _ mixed who target
   obtain ⟨reference, _running, response, member⟩ := original.2
@@ -66,37 +66,37 @@ theorem splitBayes_projection
         contradiction
     | some data => exact ⟨data.1, data.2, rfl⟩
   obtain ⟨past, view, infoEq⟩ := hasData
-  let selected := Profile.update (sig := M.behavioralSignature) native who
-    (normal.selectorPolicy raw stable closed initial horizon scheduler who past
+  let selected := Profile.update (sig := M.behavioralSignature) onLedger who
+    (normal.selectorPolicy raw stable closed initial horizon builder who past
       (source.strategy who))
   have selectedOwn : selected who =
-      normal.selectorPolicy raw stable closed initial horizon scheduler who past
+      normal.selectorPolicy raw stable closed initial horizon builder who past
         (source.strategy who) := Profile.update_same ..
   have projects : ∀ player observed,
       (selected player observed).map
-        (normal.choice raw stable initial horizon scheduler player observed) =
+        (normal.choice raw stable initial horizon builder player observed) =
           source.strategy player (normal.info player observed) := by
     intro player observed
     by_cases same : player = who
     · subst player
       rw [selectedOwn]
-      exact normal.selectorPolicy_project raw stable closed initial horizon scheduler
+      exact normal.selectorPolicy_project raw stable closed initial horizon builder
         who past (source.strategy who) observed
-    · rw [show selected player = native player from Profile.update_of_ne _ _ same]
-      exact normal.splitPolicy_project raw stable closed initial horizon scheduler player
+    · rw [show selected player = onLedger player from Profile.update_of_ne _ _ same]
+      exact normal.splitPolicy_project raw stable closed initial horizon builder player
         (source.strategy player) weight positive.le atMostOne observed
-  let project := normal.history raw stable initial horizon scheduler
+  let project := normal.history raw stable initial horizon builder
   have lengths : ∀ history, (project history).trace.length = history.trace.length :=
-    fun history => normal.trace_length raw stable initial horizon scheduler history.trace
+    fun history => normal.trace_length raw stable initial horizon builder history.trace
   have laws : ∀ fuel, (M.runBehavioral selected fuel).map project =
       N.runBehavioral source.strategy fuel := by
     intro fuel
-    exact normal.runBehavioral_projection raw stable initial horizon scheduler selected
-      source.strategy projects fuel (raw.protocol initial horizon scheduler).initHistory
+    exact normal.runBehavioral_projection raw stable initial horizon builder selected
+      source.strategy projects fuel (raw.protocol initial horizon builder).initHistory
   have maps : ∀ history, M.infoOf who history.trace = original.1 →
       N.infoOf who (project history).trace = target.1 := by
     intro history belongs
-    exact (normal.history_info raw stable initial horizon scheduler who history).trans
+    exact (normal.history_info raw stable initial horizon builder who history).trans
       (congrArg (normal.info who) belongs)
   have reflects : ∀ history, 0 < (M.historyReachWeight selected history).toReal →
       N.infoOf who (project history).trace = target.1 →
@@ -106,32 +106,32 @@ theorem splitBayes_projection
     change normal.info who (M.infoOf who history.trace) = normal.info who original.1 at belongs
     rw [infoEq] at belongs
     rw [infoEq]
-    exact normal.selector_information_fiber raw stable closed initial horizon scheduler who
+    exact normal.selector_information_fiber raw stable closed initial horizon builder who
       reference.1 past view (reference.2.trans infoEq) (source.strategy who) selected
       selectedOwn history reached belongs
   have masses := M.informationMass_projection N selected source.strategy project lengths laws
     who original target maps reflects
   have selectedPositive : 0 < M.informationMass selected who original :=
     masses.symm ▸ sourcePositive
-  have sameBeliefs := M.bayesBelief_eq_of_eq_off native selected who original
-    (raw.decisionInformationAntichain initial horizon scheduler who original)
+  have sameBeliefs := M.bayesBelief_eq_of_eq_off onLedger selected who original
+    (raw.decisionInformationAntichain initial horizon builder who original)
     (fun player different =>
-      (Profile.update_of_ne (sig := M.behavioralSignature) native _ different).symm)
-    (raw.commonPlayerReachAt initial horizon scheduler native who original)
-    (raw.commonPlayerReachAt initial horizon scheduler selected who original)
-    nativePositive selectedPositive
+      (Profile.update_of_ne (sig := M.behavioralSignature) onLedger _ different).symm)
+    (raw.commonPlayerReachAt initial horizon builder onLedger who original)
+    (raw.commonPlayerReachAt initial horizon builder selected who original)
+    ledgerPositive selectedPositive
   have projected := M.bayesBelief_projection N selected source.strategy project lengths laws
     who original target maps reflects
-    (raw.decisionInformationAntichain initial horizon scheduler who original)
-    ((normal.menu raw).decisionInformationAntichain initial horizon scheduler who target)
+    (raw.decisionInformationAntichain initial horizon builder who original)
+    ((normal.menu raw).decisionInformationAntichain initial horizon builder who target)
     selectedPositive sourcePositive
-  change (M.bayesBelief native who original
-    (raw.decisionInformationAntichain initial horizon scheduler who original)
-    nativePositive).map
-      (normal.informationHistory raw stable initial horizon scheduler who original.1) = _
+  change (M.bayesBelief onLedger who original
+    (raw.decisionInformationAntichain initial horizon builder who original)
+    ledgerPositive).map
+      (normal.informationHistory raw stable initial horizon builder who original.1) = _
   rw [sameBeliefs]
   change (M.bayesBelief selected who original
-    (raw.decisionInformationAntichain initial horizon scheduler who original)
+    (raw.decisionInformationAntichain initial horizon builder who original)
     selectedPositive).map
       (fun history => (⟨project history.1, maps history.1 history.2⟩ :
         N.InformationHistory who target.1)) = _
@@ -144,18 +144,18 @@ omit [Fintype Principal] in
 /-- Every consistent normalized assessment has consistent raw beliefs for the
 canonical response policy, with exactly the prescribed belief projection at
 every decision site. Sequential rationality is a separate obligation. -/
-theorem exists_canonical_consistent [Finite Principal] [app.FiniteNature initial scheduler]
-    (source : ((normal.menu raw).information initial horizon scheduler).BehavioralAssessment)
+theorem exists_canonical_consistent [Finite Principal] [app.FiniteNature initial builder]
+    (source : ((normal.menu raw).information initial horizon builder).BehavioralAssessment)
     (consistent : source.IsSequentiallyConsistent
-      ((normal.menu raw).decisionInformationAntichain initial horizon scheduler)) :
-    ∃ target : (raw.information initial horizon scheduler).BehavioralAssessment,
+      ((normal.menu raw).decisionInformationAntichain initial horizon builder)) :
+    ∃ target : (raw.information initial horizon builder).BehavioralAssessment,
       target.strategy = (fun who => normal.canonicalPolicy raw stable closed
-        initial horizon scheduler who (source.strategy who)) ∧
-      target.IsSequentiallyConsistent (raw.decisionInformationAntichain initial horizon scheduler) ∧
-      ∀ who (original : (raw.information initial horizon scheduler).InformationSite who),
+        initial horizon builder who (source.strategy who)) ∧
+      target.IsSequentiallyConsistent (raw.decisionInformationAntichain initial horizon builder) ∧
+      ∀ who (original : (raw.information initial horizon builder).InformationSite who),
         (target.belief who original).map
-          (normal.informationHistory raw stable initial horizon scheduler who original.1) =
-        source.belief who (normal.site raw stable initial horizon scheduler who original) := by
+          (normal.informationHistory raw stable initial horizon builder who original.1) =
+        source.belief who (normal.site raw stable initial horizon builder who original) := by
   let : Fintype Principal := Fintype.ofFinite Principal
   obtain ⟨sequence, admissible, converges⟩ := consistent
   let weight (n : Nat) : ℝ := 1 / ((n : ℝ) + 1)
@@ -166,10 +166,10 @@ theorem exists_canonical_consistent [Finite Principal] [app.FiniteNature initial
     linarith
   have vanishes : Filter.Tendsto weight Filter.atTop (nhds 0) :=
     tendsto_one_div_add_atTop_nhds_zero_nat
-  apply normal.consistent_of_splitBayes_projection raw stable closed initial horizon scheduler
+  apply normal.consistent_of_splitBayes_projection raw stable closed initial horizon builder
     sequence source (fun n => (admissible n).1) converges weight positive atMostOne vanishes
   intro n who original
-  exact normal.splitBayes_projection raw stable closed initial horizon scheduler
+  exact normal.splitBayes_projection raw stable closed initial horizon builder
     (sequence n) (admissible n).1 (admissible n).2
       (weight n) (positive n) (atMostOne n) who original
 

@@ -14,7 +14,7 @@ public import Vegas.Ledger.Execution.AssociationEvidence
 
 noncomputable section
 
-namespace Vegas.EventGraphRuntime
+namespace Vegas.Ledger
 
 open Interaction
 
@@ -25,24 +25,24 @@ variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
 
 /-- An effective non-silent graph action produces a concrete transmission at
 an actual initialized turn, including an authentic opening whose guards reject. -/
-theorem canonicalServiceDecision_transmits_of_effective {horizon : Nat}
-    {scheduler : (reactiveApplication timeouts leaks).Scheduler}
+theorem canonicalResponse_transmits_of_effective {horizon : Nat}
+    {builder : (reactiveApplication timeouts leaks).Builder}
     (control : (reactiveApplication timeouts leaks).Control)
     (trace : ((reactiveApplication timeouts leaks).protocol
-      (inputs.map State.initial) horizon scheduler).Trace
+      (inputs.map State.initial) horizon builder).Trace
       (some control))
     (owner : Player) (event : graph.EventId)
     (turn : control.execution.application.publicView.ownTurn? owner = some event)
     (action : graph.Action event)
     (effective : EffectiveAction control.execution.application.config event action)
     (loud : ¬ SilentAction event action) :
-    ∃ material, (canonicalServiceDecision timeouts leaks owner (control.execution.logs owner)
+    ∃ material, (canonicalResponse timeouts leaks owner (control.execution.logs owner)
       (control.execution.observe (reactiveApplication timeouts leaks) owner) event
         action).transmission =
         some material := by
   let app := reactiveApplication timeouts leaks
-  have quiescent := reactive_history_quiescent timeouts leaks inputs horizon scheduler trace
-  have bindingInvariant := reactiveBindingInvariant_history timeouts leaks inputs horizon scheduler
+  have quiescent := reactive_history_quiescent timeouts leaks inputs horizon builder trace
+  have bindingInvariant := reactiveBindingInvariant_history timeouts leaks inputs horizon builder
     trace
   obtain ⟨readyView, owned⟩ :=
     control.execution.application.publicView.ownTurn?_spec owner event turn
@@ -68,12 +68,12 @@ theorem canonicalServiceDecision_transmits_of_effective {horizon : Nat}
             have back := congrArg
               (cast (congrArg EventGraph.EventField.Action outputEq.symm)) choice
             simpa only [cast_cast, cast_eq] using back
-      have candidates := candidateRecall_history timeouts leaks inputs horizon scheduler trace
+      have candidates := candidateRecall_history timeouts leaks inputs horizon builder trace
       obtain ⟨serial, _, selected⟩ := reactiveFreshSlot_le_recall timeouts leaks control.execution
         owner candidates
       obtain ⟨chosen, chosenEq⟩ := canonicalFreshSlot_isSome owner
         (control.execution.observe app owner).application serial selected
-      rw [actionEq, canonicalServiceDecision_binding timeouts leaks owner
+      rw [actionEq, canonicalResponse_binding timeouts leaks owner
         (control.execution.logs owner) (control.execution.observe app owner) event payload
         outputEq
         codeEq node active chosen chosenEq result]
@@ -102,17 +102,17 @@ theorem canonicalServiceDecision_transmits_of_effective {horizon : Nat}
         change binding.get? (graph.playerStore owner
           control.execution.application.config.store) = _
         rw [binding.get?_playerStore owner _ rfl, stored]
-      have transmits := canonicalServiceDecision_openable timeouts leaks owner
+      have transmits := canonicalResponse_openable timeouts leaks owner
         (control.execution.logs owner) (control.execution.observe app owner) event owner payload
         binding checks outputEq codeEq node active value observedStored candidate accepted
         candidateOwner
       have back := congrArg (cast (congrArg EventGraph.EventField.Action outputEq.symm)) disclose
       simp only [cast_cast, cast_eq] at back
       rw [back]
-      cases sent : (canonicalServiceDecision timeouts leaks owner (control.execution.logs owner)
+      cases sent : (canonicalResponse timeouts leaks owner (control.execution.logs owner)
           (control.execution.observe app owner) event
           (cast (congrArg EventGraph.EventField.Action outputEq.symm) true)).transmission with
       | none => exact (transmits sent).elim
       | some material => exact ⟨material, rfl⟩
 
-end Vegas.EventGraphRuntime
+end Vegas.Ledger

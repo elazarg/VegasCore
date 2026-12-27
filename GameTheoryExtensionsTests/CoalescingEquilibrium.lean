@@ -19,8 +19,8 @@ first offers `x` or `y`, then offers `a` or `b` after `y`. Both utilities reward
 `x` by two; they reward opposite continuations after `y` by one.
 
 The same source assessment is sequentially optimal for both utilities. Each
-utility separately has a native sequential equilibrium with outcome `x`, but
-no single native strategy is sequentially rational for both, even with different
+utility separately has a ledger sequential equilibrium with outcome `x`, but
+no single ledger strategy is sequentially rational for both, even with different
 beliefs. This concerns a utility-independent compiler; a compiler allowed to
 inspect utilities can choose the appropriate off-path continuation.
 -/
@@ -416,7 +416,7 @@ theorem canonical_outcome (split goal : Bool) (assessment : (model split).Behavi
     Function.comp_def] using law
 
 /-- One source equilibrium works for both utilities. Its outcome is implementable
-as a native SE separately for each utility, but no utility-independent profile
+as a ledger SE separately for each utility, but no utility-independent profile
 translator preserves it for both. The translator may inspect the whole profile;
 this already rules out the more restrictive playerwise compiler. -/
 theorem outcome_implementation_without_uniform_compiler :

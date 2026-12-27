@@ -10,8 +10,8 @@ public import Vegas.Examples.LateOpeningLedger.Externality
 
 noncomputable section
 namespace Vegas.Examples.LateOpeningLedger
-open SourceProgram EventGraph EventGraphRuntime Interaction GameTheory.Enforcement
-open GameTheory.Math.Probability GameTheory.Protocol LateOpeningRuntimeSource
+open SourceProgram EventGraph Ledger Interaction GameTheory.Enforcement
+open GameTheory.Math.Probability GameTheory.Protocol LateOpeningSource
 
 private theorem receipt_inputs (e : app.Execution) (serial : Nat) :
     (receipt e serial).network.inputs = e.network.inputs := by
@@ -36,12 +36,12 @@ private theorem settlement_inputs (bit : Bool) (label : Fin 3) (slot : Fin 2) (a
       (openAnswer answer)⟩] = _
   rw [show bound.network.inputs = _ from (receipt_inputs _ 0).trans sent,
     show bound.network.nextSerial bob = 1 from (boundExecution_network ..).2,
-    show bound.application = _ from boundExecution_physical .., answer_opening_packet]
+    show bound.application = _ from boundExecution_ledger .., answer_opening_packet]
   rfl
 
 private theorem inputs_after_reply (q : Chance) (bit : Bool) (label : Fin 3) (slot : Fin 2)
     (answer : Answer) (final : app.Execution)
-    (reached : final ∈ (app.runRounds (scheduler q) (replyPlayers answer) 15
+    (reached : final ∈ (app.runRounds (builder q) (replyPlayers answer) 15
       (afterExpiry bit label slot false)).support) :
     final.network.inputs = [openingMessage bit, bindingMessage, answerMessage answer] := by
   let inputs := [openingMessage bit, bindingMessage, answerMessage answer]
@@ -63,7 +63,7 @@ private theorem inputs_after_reply (q : Chance) (bit : Bool) (label : Fin 3) (sl
         by rw [app.environmentStep_recall _ _ _ moved]; exact length⟩
   rw [show 15 = 4 + 11 from rfl, ReactiveApplication.runRounds_add, reply_rounds,
     PMF.pure_bind] at reached
-  apply (keep.runRounds (scheduler q) 11 _ final _ reached).1
+  apply (keep.runRounds (builder q) 11 _ final _ reached).1
   refine ⟨settlement_inputs .., ?_⟩
   change 3 ≤ (((sentOpening bit label slot answer).includePending app (bob, 1)).logs bob).length
   rw [ReactiveApplication.Execution.includePending_recall]
@@ -104,12 +104,12 @@ private theorem answer_permitted (bit : Bool) (answer : Answer) :
 
 /-- Arbitrary foreign traffic leaves the two legitimate receiver packets uncharged. -/
 theorem no_charge_of_lawful_reply (q : Chance) (answer : Answer) (final : app.Execution)
-    (trace : (app.protocol initial horizon (scheduler q)).Trace (app.finished final))
+    (trace : (app.protocol initial horizon (builder q)).Trace (app.finished final))
     (own : final.network.inputs.filter (fun m => m.sender == bob) =
       [bindingMessage, answerMessage answer]) :
     TerminalAudit.charge app.stateTraffic ((countAudit deadlines) leaks (fun x => PMF.pure x))
       (app.finished final) bob = 0 := by
-  have inputs := app.stateTraffic_inputs initial horizon (scheduler q)
+  have inputs := app.stateTraffic_inputs initial horizon (builder q)
     trace
   change (app.stateTraffic (app.finished final)).map ReactiveApplication.TrafficRecord.envelope =
     final.network.inputs at inputs
@@ -149,12 +149,12 @@ theorem no_charge_of_lawful_reply (q : Chance) (answer : Answer) (final : app.Ex
 
 theorem no_receiver_charge (q : Chance) (canDrop : q.1 < 1)
     (bit : Bool) (label : Fin 3) (slot : Fin 2) (index : Fin 6) (final : app.Execution)
-    (reached : final ∈ (app.runRounds (scheduler q) (replyPlayers (answerValue index)) 15
+    (reached : final ∈ (app.runRounds (builder q) (replyPlayers (answerValue index)) 15
       (afterExpiry bit label slot false)).support) :
     TerminalAudit.charge app.stateTraffic ((countAudit deadlines) leaks (fun x => PMF.pure x))
       (app.finished final) bob = 0 := by
   obtain ⟨trace⟩ := omitted_trace q canDrop bit label slot
-  obtain ⟨last⟩ := menu.trace_runRounds_of_admissible initial horizon (scheduler q)
+  obtain ⟨last⟩ := menu.trace_runRounds_of_admissible initial horizon (builder q)
     (replyPlayers (answerValue index)) (replyPlayers_admissible q index) 0 15 _ _ trace reached
   apply no_charge_of_lawful_reply q (answerValue index) final (menu.toRawTrace _ _ _ last)
   rw [inputs_after_reply q bit label slot _ final reached]
@@ -179,7 +179,7 @@ in the audited ledger for every forfeit and both deposits. -/
 theorem receiver_reply_payoff (q : Chance) (canDrop : q.1 < 1)
     (reward forfeit : ℝ) (deposit : Player → ℝ)
     (bit : Bool) (label : Fin 3) (slot : Fin 2) (index : Fin 6) (final : app.Execution)
-    (reached : final ∈ (app.runRounds (scheduler q) (replyPlayers (answerValue index)) 15
+    (reached : final ∈ (app.runRounds (builder q) (replyPlayers (answerValue index)) 15
       (afterExpiry bit label slot false)).support) :
     payoff reward forfeit deposit (app.finished final) bob =
       if index = (if bit then 5 else 4) then 1 else 0 := by
@@ -195,7 +195,7 @@ theorem receiver_reply_payoff (q : Chance) (canDrop : q.1 < 1)
 When the bit is known, one admissible reply attains the global payoff bound at every draw. -/
 theorem known_bit_reply_value (q : Chance) (canDrop : q.1 < 1)
     (reward forfeit : ℝ) (deposit : Player → ℝ) (bit : Bool) (belief : PMF (Fin 3 × Fin 2)) :
-    expect (belief.bind fun draw => app.runRounds (scheduler q)
+    expect (belief.bind fun draw => app.runRounds (builder q)
       (replyPlayers (answerValue (if bit then 5 else 4))) 15
       (afterExpiry bit draw.1 draw.2 false)) (fun final =>
         payoff reward forfeit deposit (app.finished final) bob) = 1 := by

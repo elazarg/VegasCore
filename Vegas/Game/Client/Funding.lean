@@ -18,25 +18,25 @@ noncomputable section
 
 namespace Vegas.ClientSpec
 
-open SourceProgram Interaction EventGraphRuntime GameTheory.Math.Probability
+open SourceProgram Interaction Ledger GameTheory.Math.Probability
 
 variable {Player : Type} [DecidableEq Player] [Fintype Player]
   {L : IExpr} [IExpr.ResultTypes L]
   {setup : Setup (Player := Player) (L := L)} {timeouts : EventTimeouts setup.informationGraph}
   {leaks : MessageNetwork.ObservationRule Player (WitnessedPacket setup.informationGraph)}
   {bounds : MessageBounds setup.informationGraph} {horizon : Nat}
-  {scheduler : (application setup timeouts leaks).Scheduler}
+  {builder : (application setup timeouts leaks).Builder}
   {Parameter : Type} {parameter : State L setup.context → Parameter}
   {utility : Parameter × PublicOutcome setup.program → Player → ℝ}
   {disqualifiedPayoff : Player → ℝ}
 
 /-- Any pointwise larger deposit gives another certified specification for the
-same source, runtime and evidence service. No sign assumption on the old observation-rate
+same source, ledger and evidence collector. No sign assumption on the old observation-rate
 lower bound is needed. The resulting completion may differ off path. -/
-def withDeposit (spec : ClientSpec setup timeouts leaks bounds horizon scheduler
+def withDeposit (spec : ClientSpec setup timeouts leaks bounds horizon builder
     parameter utility disqualifiedPayoff) (deposit : Player → ℝ)
     (larger : ∀ who, spec.game.deposit who ≤ deposit who) :
-    ClientSpec setup timeouts leaks bounds horizon scheduler
+    ClientSpec setup timeouts leaks bounds horizon builder
       parameter utility disqualifiedPayoff where
   __ := spec
   game := { spec.game with deposit := deposit }
@@ -82,11 +82,11 @@ omit [Fintype Player] in
 /-- Adding a player-specific constant to ordinary and exit utilities adds the
 same constant to the base payoff of every legal terminal history. -/
 theorem terminal_base_add_constant
-    (completes : CompletesPlay timeouts leaks (initialDistribution setup) horizon scheduler)
+    (completes : CompletesPlay timeouts leaks (initialDistribution setup) horizon builder)
     (constant : Player → ℝ)
     (menu : (application setup timeouts leaks).ResponseMenu)
-    (history : (menu.protocol (initialDistribution setup) horizon scheduler).History)
-    (terminal : (menu.protocol (initialDistribution setup) horizon scheduler).terminal
+    (history : (menu.protocol (initialDistribution setup) horizon builder).History)
+    (terminal : (menu.protocol (initialDistribution setup) horizon builder).terminal
       history.state) (who : Player) :
     disqualificationBase setup timeouts parameter (fun outcome i => utility outcome i + constant i)
       (fun i => disqualifiedPayoff i + constant i) leaks history.state who =
@@ -98,9 +98,9 @@ theorem terminal_base_add_constant
       rw [state] at terminal
       exact False.elim terminal
   | some control =>
-      have trace := menu.toRawTrace (initialDistribution setup) horizon scheduler history.trace
+      have trace := menu.toRawTrace (initialDistribution setup) horizon builder history.trace
       rw [state] at trace terminal
-      obtain ⟨source, read⟩ := serviceSourceReadout_exists_of_terminal setup
+      obtain ⟨source, read⟩ := ledgerReadout_exists_of_terminal setup
         setup.informationDependencies timeouts.duration leaks control
         (completes control trace terminal)
       change sourceReadout setup timeouts leaks (some control) = some source at read
@@ -118,13 +118,13 @@ theorem terminal_base_add_constant
 The ordinary utility and fixed exit utility receive the same shift, so their
 differences across terminal histories are preserved. -/
 def addUtilityConstant
-    (spec : ClientSpec setup timeouts leaks bounds horizon scheduler parameter utility
+    (spec : ClientSpec setup timeouts leaks bounds horizon builder parameter utility
       disqualifiedPayoff) (constant : Player → ℝ) :
-    ClientSpec setup timeouts leaks bounds horizon scheduler parameter
+    ClientSpec setup timeouts leaks bounds horizon builder parameter
       (fun outcome who => utility outcome who + constant who)
       (fun who => disqualifiedPayoff who + constant who) :=
   { spec with
-    game := ⟨spec.game.evidenceService, spec.game.deposit⟩
+    game := ⟨spec.game.evidenceCollector, spec.game.deposit⟩
     exitBelow := fun history source read who =>
       add_le_add_left (spec.exitBelow history source read who) _
     funded := by

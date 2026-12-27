@@ -71,7 +71,7 @@ def bindingSummary (final : Config Unit simpleExpr twoBindings.terminalCtx) :=
     final.state.get (.there (.there .here)), final.state.get (.there .here),
     final.state.get .here, final.disqualified, final.history ())
 
-/-- Binding omission suppresses every later own binding and opening callback. -/
+/-- Binding omission suppresses every later own binding and opening activation. -/
 private theorem omission_run :
     (twoBindings.run omitThenBind (Env.empty (CellVal simpleExpr))).map bindingSummary =
     PMF.pure (PublicationResult.failure, PublicationResult.failure,
@@ -270,7 +270,7 @@ private theorem source_bob_observes_omission :
     Disqualifications.disqualified, Disqualifications.record]
   simp [PMF.pure_map, bobChosenBinding]
 
-/-- Even the greatest-enabled scheduler preserves Bob's reaction to a foreign
+/-- Even the greatest-enabled builder preserves Bob's reaction to a foreign
 binding omission, because information dependencies retain its public observation. -/
 example :
     ((toInformationGraph foreignOmission).terminalOutcomes

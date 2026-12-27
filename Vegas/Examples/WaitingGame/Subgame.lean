@@ -19,7 +19,7 @@ noncomputable section
 
 namespace Vegas.Examples.WaitingGame
 
-open SourceProgram EventGraph EventGraphRuntime Interaction GameTheory GameTheory.Protocol
+open SourceProgram EventGraph Ledger Interaction GameTheory GameTheory.Protocol
   GameTheory.Protocol.ExecutionProtocol GameTheory.Math.Probability
 
 variable {leaks : Leaks}
@@ -90,7 +90,7 @@ theorem respond_more (e : (app leaks).Execution) (who other : Player)
   · exact ⟨[], by rw [Function.update_of_ne same, List.append_nil]⟩
 
 /-- **At each step the two players know whether Alice was silent at its first turn.** -/
-theorem told : (app leaks).TurnInvariant (scheduler leaks) (fun _ _ _ => True)
+theorem told : (app leaks).TurnInvariant (builder leaks) (fun _ _ _ => True)
     fun c => OnSchedule c ∧ Told c where
   respond remaining who e action valid _ := by
     refine ⟨onSchedule.respond remaining who e action valid.1 trivial, ?_⟩
@@ -217,11 +217,11 @@ theorem told : (app leaks).TurnInvariant (scheduler leaks) (fun _ _ _ => True)
 variable (leaks) in
 /-- The game of the ledger. -/
 abbrev tree : ExecutionProtocol Player :=
-  (menu leaks).protocol (initial leaks) horizon (scheduler leaks)
+  (menu leaks).protocol (initial leaks) horizon (builder leaks)
 
 theorem mem_initial (state : (app leaks).State) (supported : state ∈ (initial leaks).support) :
     state = opened := by
-  obtain ⟨source, drawn, rfl⟩ := mem_serviceInitialDistribution.mp supported
+  obtain ⟨source, drawn, rfl⟩ := mem_ledgerInitialDistribution.mp supported
   obtain rfl := (PMF.mem_support_pure_iff _ _).mp drawn
   rfl
 
@@ -276,14 +276,14 @@ def drawnHistory : (tree leaks).History :=
   (tree leaks).initHistory.extend (joint := fun _ => none)
     (target := some ⟨horizon, none, ReactiveApplication.Execution.initial (app leaks) opened⟩)
     (legal_none rfl id)
-    ((PMF.mem_support_map_iff ..).mpr ⟨opened, mem_serviceInitialDistribution.mpr
+    ((PMF.mem_support_map_iff ..).mpr ⟨opened, mem_ledgerInitialDistribution.mpr
       ⟨start, (PMF.mem_support_pure_iff _ _).mpr rfl, rfl⟩, rfl⟩)
 
 theorem asked_reached (sample) (drawn : sample ∈ ((app leaks).observePending alice
     ((ReactiveApplication.Execution.initial (app leaks) opened).observationContext
       (app leaks))).support) :
     some (⟨10, some alice, asked leaks⟩ : (app leaks).Control) ∈
-      ((app leaks).transition (initial leaks) horizon (scheduler leaks)
+      ((app leaks).transition (initial leaks) horizon (builder leaks)
         (drawnHistory leaks).state fun _ => none).support := by
   refine (PMF.mem_support_bind_iff ..).mpr ⟨.activate alice,
     (PMF.mem_support_pure_iff _ _).mpr rfl, (PMF.mem_support_map_iff ..).mpr
@@ -551,7 +551,7 @@ theorem silentHistory_silent : SilentAt (silentHistory leaks) :=
 
 /-- **Alice's silence starts a subgame**, for every observation rule of the network. -/
 theorem silence_subgame :
-    ((menu leaks).information (initial leaks) horizon (scheduler leaks)).IsSubgameRoot
+    ((menu leaks).information (initial leaks) horizon (builder leaks)).IsSubgameRoot
       (silentHistory leaks) := by
   rintro who inside outside ⟨_, path⟩ _ active _ active' same
   refine reaches_of_silent outside ?_

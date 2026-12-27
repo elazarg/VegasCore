@@ -3,7 +3,7 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import Interaction.ReactiveProvenance
-public import Interaction.ReactiveServiceInvariant
+public import Interaction.ReactiveRunInvariant
 public import Vegas.Ledger.Response.Decision
 
 @[expose] public section
@@ -17,7 +17,7 @@ owner's own responses bounds the least fresh serial, including after deviations.
 
 noncomputable section
 
-namespace Vegas.EventGraphRuntime
+namespace Vegas.Ledger
 
 open Interaction GameTheory.Math.Probability
 
@@ -193,9 +193,9 @@ theorem candidateRecall_environment (timeouts : EventTimeouts graph)
         | none => exact valid who serial absent
         | some state =>
             change state.candidates.lookup (who, .prepared serial) = .fresh
-            obtain ⟨native, handled, drained⟩ := reactiveHandle_call accepted
-            rw [← drained, native.drain_tables.2.1]
-            exact candidateRecall_handle timeouts leaks execution native message valid
+            obtain ⟨onLedger, handled, drained⟩ := reactiveHandle_call accepted
+            rw [← drained, onLedger.drain_tables.2.1]
+            exact candidateRecall_handle timeouts leaks execution onLedger message valid
               (provenance.pending message (List.mem_of_find?_eq_some found))
               handled who serial absent
   · intro command state changed
@@ -206,11 +206,11 @@ theorem candidateRecall_environment (timeouts : EventTimeouts graph)
 theorem candidateRecall_history (timeouts : EventTimeouts graph)
     (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
     (inputs : PMF graph.Inputs) (horizon : Nat)
-    (scheduler : (reactiveApplication timeouts leaks).Scheduler) :
+    (builder : (reactiveApplication timeouts leaks).Builder) :
     ∀ {state} (_trace : ((reactiveApplication timeouts leaks).protocol
-      (inputs.map State.initial) horizon scheduler).Trace state),
-      ReactiveApplication.serviceInvariant (CandidateRecall timeouts leaks) state := by
-  have invariant : (reactiveApplication timeouts leaks).ServiceInvariant scheduler
+      (inputs.map State.initial) horizon builder).Trace state),
+      ReactiveApplication.runInvariant (CandidateRecall timeouts leaks) state := by
+  have invariant : (reactiveApplication timeouts leaks).RunInvariant builder
       (fun execution => CandidateRecall timeouts leaks execution ∧
         execution.Provenance (reactiveApplication timeouts leaks)) := {
     respond := fun execution who action valid =>
@@ -258,4 +258,4 @@ theorem reactiveFreshSlot_le_recall (timeouts : EventTimeouts graph)
   · rename_i impossible
     exact (impossible ⟨unused, fresh⟩).elim
 
-end Vegas.EventGraphRuntime
+end Vegas.Ledger

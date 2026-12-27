@@ -20,7 +20,7 @@ and changes no application or network effect. It uses only the sender's view.
 
 noncomputable section
 
-namespace Vegas.EventGraphRuntime
+namespace Vegas.Ledger
 
 open Interaction
 
@@ -171,4 +171,4 @@ def reactiveNormalization (timeouts : EventTimeouts graph)
     dsimp only [WitnessedSubmission.normalizeReactive]
     rw [Submission.normalizeReactive_register, Submission.normalizeReactive_packet]
 
-end Vegas.EventGraphRuntime
+end Vegas.Ledger

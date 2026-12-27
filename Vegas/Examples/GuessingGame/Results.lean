@@ -22,7 +22,7 @@ noncomputable section
 
 namespace Vegas.Examples.GuessingGame
 
-open SourceProgram EventGraph EventGraphRuntime Interaction GameTheory GameTheory.Protocol
+open SourceProgram EventGraph Ledger Interaction GameTheory GameTheory.Protocol
   GameTheory.Math.Probability
 
 /-! ## Results -/
@@ -78,14 +78,14 @@ theorem actor_event (event : graph.EventId) : ∃ who, graph.actor? event = some
 /-! ## What always holds -/
 
 /-- What holds of the state of the contract at any time. -/
-structure Kept (state : EventGraphRuntime.State graph) : Prop where
+structure Kept (state : Ledger.State graph) : Prop where
   /-- The time for a commitment runs from the start. -/
   started : ∀ who, result state.config (commit who) = none →
-    state.activatedAt (commit who) = some 0
+    state.readySince (commit who) = some 0
   /-- The contract knows since when an event is ready. -/
-  live : ∀ event, state.config.cut.Ready event → (state.activatedAt event).isSome
+  live : ∀ event, state.config.cut.Ready event → (state.readySince event).isSome
   /-- After two ticks no event becomes ready any more. -/
-  timed : ∀ event time, state.activatedAt event = some time → time ≤ 2
+  timed : ∀ event time, state.readySince event = some time → time ≤ 2
   settled : 2 < state.clock → ∀ who, result state.config (commit who) ≠ none
   /-- A player is disqualified only after a failure. -/
   disqualified : ∀ who ∈ state.config.disqualified, result state.config (commit who) = some .failure
@@ -95,7 +95,7 @@ structure Kept (state : EventGraphRuntime.State graph) : Prop where
   faithful : ∀ who value, result state.config (reveal who) = some (.success value) →
     result state.config (commit who) = some (.success value)
 
-theorem Kept.complete {state : EventGraphRuntime.State graph} (kept : Kept state)
+theorem Kept.complete {state : Ledger.State graph} (kept : Kept state)
     (event : graph.EventId) (ready : state.config.cut.Ready event) (action : graph.Action event)
     (value : (graph.outputLayout event).Value)
     (honest : ∀ who bit, event = reveal who → cast (value_eq event) value = .success bit →
@@ -128,26 +128,26 @@ theorem Kept.complete {state : EventGraphRuntime.State graph} (kept : Kept state
     fun late who open_ => kept.settled late who (before open_).2,
     fun who disqualified => ?_, fun who bit known => ?_⟩
   · have after := commit_ready (result_eq_none.mp open_)
-    change State.refreshActivated _ state.clock state.activatedAt (commit who) = some 0
-    unfold State.refreshActivated
+    change State.refreshReady _ state.clock state.readySince (commit who) = some 0
+    unfold State.refreshReady
     split
     · rw [actor_commit, kept.started who (before open_).2]
       rfl
     · next closed => exact absurd after closed
-  · change (State.refreshActivated _ state.clock state.activatedAt other).isSome
-    unfold State.refreshActivated
+  · change (State.refreshReady _ state.clock state.readySince other).isSome
+    unfold State.refreshReady
     split
     · obtain ⟨who, acting⟩ := actor_event other
       rw [acting]
-      cases state.activatedAt other <;> rfl
+      cases state.readySince other <;> rfl
     · next closed => exact absurd otherReady closed
-  · change State.refreshActivated _ state.clock state.activatedAt other = some time at activated
-    unfold State.refreshActivated at activated
+  · change State.refreshReady _ state.clock state.readySince other = some time at activated
+    unfold State.refreshReady at activated
     split at activated
     · next otherReady =>
       split at activated
       · cases activated
-      · cases prior : state.activatedAt other with
+      · cases prior : state.readySince other with
         | none =>
             rw [prior] at activated
             obtain rfl : state.clock = time := Option.some.inj activated
@@ -182,7 +182,7 @@ theorem Kept.complete {state : EventGraphRuntime.State graph} (kept : Kept state
 
 /-! ## Failures -/
 
-theorem completeFailure_result (state : EventGraphRuntime.State graph) (event : graph.EventId)
+theorem completeFailure_result (state : Ledger.State graph) (event : graph.EventId)
     (ready : state.config.cut.Ready event) :
     ∃ action value, state.completeFailure event ready = state.complete event ready action value ∧
       cast (value_eq event) value = .failure := by
@@ -204,7 +204,7 @@ theorem completeFailure_result (state : EventGraphRuntime.State graph) (event : 
       rfl
 
 /-- An event whose time is over, or whose owner is disqualified, gets a failure. -/
-theorem Kept.completeFailure {state : EventGraphRuntime.State graph} (kept : Kept state)
+theorem Kept.completeFailure {state : Ledger.State graph} (kept : Kept state)
     (event : graph.EventId) (ready : state.config.cut.Ready event) :
     Kept (state.completeFailure event ready) ∧
       (state.completeFailure event ready).clock = state.clock ∧
@@ -246,13 +246,13 @@ theorem Drained.keeps {before after : graph.EventId → Option (PublicationResul
     · cases open_.symm.trans known
 
 /-- No player that is disqualified has an event left. -/
-def Quiet (state : EventGraphRuntime.State graph) : Prop := ∀ event, ¬ state.AutomaticReady event
+def Quiet (state : Ledger.State graph) : Prop := ∀ event, ¬ state.AutomaticReady event
 
 /-- When a player is disqualified, the contract closes its reveal. -/
-theorem Kept.drain {state : EventGraphRuntime.State graph} (kept : Kept state) :
+theorem Kept.drain {state : Ledger.State graph} (kept : Kept state) :
     Kept state.drain ∧ Quiet state.drain ∧ state.drain.clock = state.clock ∧
       Drained (result state.config) (result state.drain.config) := by
-  have both := State.drainFuel_induction (fun current : EventGraphRuntime.State graph =>
+  have both := State.drainFuel_induction (fun current : Ledger.State graph =>
       Kept current ∧ current.clock = state.clock ∧
         Drained (result state.config) (result current.config))
     (fun before event eligible valid => by
@@ -308,7 +308,7 @@ theorem stored_eq (config : graph.Config) (who : Player) :
   cases who <;> cases value <;> rfl
 
 /-- What an accepted packet of a player does: it commits, or it publishes the committed value. -/
-inductive Effect (state : EventGraphRuntime.State graph) (who : Player) :
+inductive Effect (state : Ledger.State graph) (who : Player) :
     Payload graph → graph.EventId → PublicationResult Bool → Prop
   | commit (handle : Handle graph) :
       Effect state who (.commitment (commit who) handle) (commit who)
@@ -317,7 +317,7 @@ inductive Effect (state : EventGraphRuntime.State graph) (who : Player) :
       (committed : result state.config (GuessingGame.commit who) = some (.success value)) :
       Effect state who (.opening (reveal who) handle ⟨.bool, value⟩) (reveal who) (.success value)
 
-theorem Effect.cases {state : EventGraphRuntime.State graph} {who : Player}
+theorem Effect.cases {state : Ledger.State graph} {who : Player}
     {payload : Payload graph} {event : graph.EventId} {value : PublicationResult Bool}
     (effect : Effect state who payload event value) :
     (event = GuessingGame.commit who ∧ ∃ handle, payload = .commitment event handle ∧
@@ -329,15 +329,15 @@ theorem Effect.cases {state : EventGraphRuntime.State graph} {who : Player}
   | commit handle => exact .inl ⟨rfl, handle, rfl, rfl⟩
   | reveal handle bit committed => exact .inr ⟨rfl, handle, bit, rfl, rfl, committed⟩
 
-theorem native_handle {state next : EventGraphRuntime.State graph} (kept : Kept state)
+theorem ledger_handle {state next : Ledger.State graph} (kept : Kept state)
     {message : Message Player (Payload graph)}
-    (accepted : EventGraphRuntime.handle deadlines state message = some next) :
+    (accepted : Ledger.handle deadlines state message = some next) :
     ∃ event value, Effect state message.sender message.payload event value ∧
       result state.config event = none ∧ Kept next ∧ next.clock = state.clock ∧
       result next.config = Function.update (result state.config) event (some value) := by
   rcases message with ⟨id, call⟩
   cases call with
-  | malformed raw => simp [EventGraphRuntime.handle] at accepted
+  | malformed raw => simp [Ledger.handle] at accepted
   | commitment event candidate =>
       obtain ⟨active, ready, _, owner, payload, outputEq, codeEq, node, sender, _, _, _, same⟩ :=
         (handle_commitment_iff deadlines state next id event candidate).mp accepted
@@ -418,16 +418,16 @@ theorem handle_result {state next : (app leaks).State} (kept : Kept state)
       result state.config event = none ∧ Kept next ∧ Quiet next ∧ next.clock = state.clock ∧
       Drained (Function.update (result state.config) event (some value))
         (result next.config) := by
-  obtain ⟨_, native, handled, rfl⟩ :=
+  obtain ⟨_, onLedger, handled, rfl⟩ :=
     reactiveApplication_handle_eq_some deadlines leaks state next message accepted
-  obtain ⟨event, value, effect, open_, after, clock, update⟩ := native_handle kept handled
+  obtain ⟨event, value, effect, open_, after, clock, update⟩ := ledger_handle kept handled
   obtain ⟨last, quiet, still, drained⟩ := after.drain
   exact ⟨event, value, effect, open_, last, quiet, still.trans clock, update ▸ drained⟩
 
 /-- **When the time of an open event is over, it gets a failure.** -/
 theorem expire_result {state : (app leaks).State} (kept : Kept state) (event : graph.EventId)
     (ready : state.config.cut.Ready event)
-    (late : ∀ time, state.activatedAt event = some time →
+    (late : ∀ time, state.readySince event = some time →
       deadlines.duration event ≤ state.clock - time) :
     ∃ next, (app leaks).environment state (.expire event) = PMF.pure next ∧ Kept next ∧
       Quiet next ∧ next.clock = state.clock ∧
@@ -437,10 +437,10 @@ theorem expire_result {state : (app leaks).State} (kept : Kept state) (event : g
   obtain ⟨after, clock, update⟩ := kept.completeFailure event ready
   obtain ⟨last, quiet, still, drained⟩ := after.drain
   refine ⟨_, ?_, last, quiet, still.trans clock, update ▸ drained⟩
-  change (PMF.pure (EventGraphRuntime.expire deadlines state event)).map State.drain = _
+  change (PMF.pure (Ledger.expire deadlines state event)).map State.drain = _
   rw [PMF.pure_map]
   refine congrArg (fun next => PMF.pure (State.drain next)) ?_
-  unfold EventGraphRuntime.expire
+  unfold Ledger.expire
   rw [dite_eq_left ready]
   split
   · next missing => cases missing.symm.trans activated
@@ -453,7 +453,7 @@ theorem expire_over {state : (app leaks).State} (quiet : Quiet state) (event : g
     (app leaks).environment state (.expire event) = PMF.pure state := by
   have done : ¬ state.config.cut.Ready event := fun ready => over (result_eq_none.mpr ready.1)
   change (environmentStep deadlines state (.expire event)).map State.drain = _
-  rw [environmentStep, EventGraphRuntime.expire, dite_eq_right done, PMF.pure_map,
+  rw [environmentStep, Ledger.expire, dite_eq_right done, PMF.pure_map,
     state.drain_eq_of_clear quiet]
 
 theorem tick_result {state : (app leaks).State} (quiet : Quiet state) :
@@ -474,8 +474,8 @@ theorem submit_result {state : (app leaks).State} (kept : Kept state) (quiet : Q
   have view : ((app leaks).submit state who material).publicView = state.publicView :=
     (submitStep_publicView _ who material.call.packet).trans
       (material.call.register_facts who state).2
-  have timers : ((app leaks).submit state who material).activatedAt = state.activatedAt :=
-    congrArg PublicView.activatedAt view
+  have timers : ((app leaks).submit state who material).readySince = state.readySince :=
+    congrArg PublicView.readySince view
   have clock : ((app leaks).submit state who material).clock = state.clock :=
     congrArg PublicView.clock view
   refine ⟨⟨?_, ?_, ?_, ?_, ?_, ?_⟩, ?_, config, view⟩

@@ -11,12 +11,12 @@ public import Vegas.Ledger.Periodic.ExpiryRecall
 
 noncomputable section
 
-namespace Vegas.Examples.CoordinationService
+namespace Vegas.Examples.CoordinationLedger
 
-open Interaction EventGraphRuntime EventGraph GameTheory GameTheory.Protocol GameTheory.Enforcement
-  OddsEvens OddsEvensService
+open Interaction Ledger EventGraph GameTheory GameTheory.Protocol GameTheory.Enforcement
+  OddsEvens OddsEvensLedger
 
-local notation "rt" => OddsEvensService.timeouts
+local notation "rt" => OddsEvensLedger.timeouts
 theorem venue_checks_succeed : SuccessfulOpeningChecks compiled := by
   intro event who payload ref checks kind code value store stored
   have node := nodeView_eq_resolve kind code
@@ -38,11 +38,11 @@ theorem venue_checks_succeed : SuccessfulOpeningChecks compiled := by
 
 def LastReady (who : Player) (view : app.PlayerView) : Prop :=
   view.application.publicView.EventReady (publicationEvent who) ∧
-  ∃ entered, view.application.publicView.activatedAt (publicationEvent who) = some entered ∧
-    view.application.publicView.clock = PeriodicService.lastTimelyCycle (entered + 6)
+  ∃ entered, view.application.publicView.readySince (publicationEvent who) = some entered ∧
+    view.application.publicView.clock = Periodic.lastTimelyCycle (entered + 6)
 
 /-- The recorded last useful replies opened the identified venue with the
-correct native packet whenever that publication was still ready. -/
+correct ledger packet whenever that publication was still ready. -/
 def OpenedAtLast (who : Player) (handle : Handle compiled) (bit : Bool)
     (e : app.Execution) : Prop :=
   ∀ entry ∈ e.logs who, LastReady who entry.beforeView →
@@ -51,11 +51,11 @@ def OpenedAtLast (who : Player) (handle : Handle compiled) (bit : Bool)
         msg.payload.call = .opening (publicationEvent who) handle ⟨.bool, bit⟩ ∧
         msg.payload.token = some ⟨publicationEvent who⟩
 
-/-- At another callback with the reveal still ready, no successful final
+/-- At another activation with the reveal still ready, no successful final
 response can already appear in the owner's recall. The prior packet would
-have settled before this callback. -/
+have settled before this activation. -/
 theorem OpenedAtLast.no_prior (who : Player) (handle : Handle compiled) (bit : Bool)
-    (c : app.Control) (trace : (app.protocol initial horizon scheduler).Trace (some c))
+    (c : app.Control) (trace : (app.protocol initial horizon builder).Trace (some c))
     (acting : c.actor = some who) (opened : OpenedAtLast who handle bit c.execution)
     (ready : c.execution.application.publicView.EventReady (publicationEvent who))
     (entry : app.PlayerEntry) (member : entry ∈ c.execution.logs who)
@@ -63,20 +63,20 @@ theorem OpenedAtLast.no_prior (who : Player) (handle : Handle compiled) (bit : B
   obtain ⟨origin, msg, sent, packet, tag⟩ := opened entry member last
   have input : msg ∈ app.outputs (c.execution.logs who) :=
     List.mem_filterMap.mpr ⟨entry, member, sent⟩
-  rw [← app.history_inputRecall initial horizon scheduler trace who] at input
+  rw [← app.history_inputRecall initial horizon builder trace who] at input
   have authored : msg.sender = who := by simpa using (List.mem_filter.mp input).2
   obtain ⟨entered, stamp, clock⟩ := last.2
   have fits : entry.beforeView.application.publicView.InclusionFitsDeadline rt
       (fun _ => 1) (publicationEvent who) := by
     unfold PublicView.InclusionFitsDeadline
     rw [stamp, clock]
-    change PeriodicService.lastTimelyCycle (entered + 6) - entered + 1 < 6
-    unfold PeriodicService.lastTimelyCycle
+    change Periodic.lastTimelyCycle (entered + 6) - entered + 1 < 6
+    unfold Periodic.lastTimelyCycle
     omega
   have call := TimelyCall.of_opening (timeouts := rt) (leaks := leaks) sent authored last.1 fits
     handle .bool bit (venueBinding who) (venueChecks who) (publicationLayout who)
     (publicationCode who) packet tag origin.owned origin.associated origin.known
-  have settled := PeriodicService.accepted_call_at_owner_callback (roster := Equiv.refl Bool)
+  have settled := Periodic.accepted_call_at_owner_activation (roster := Equiv.refl Bool)
     c trace who acting (publicationEvent who) (sequentialize_solitary _ _)
     (by cases who <;> rfl) entry member msg call
   exact ((c.execution.application.publicView_eventReady _).mp ready).1 settled.2
@@ -84,15 +84,15 @@ theorem OpenedAtLast.no_prior (who : Player) (handle : Handle compiled) (bit : B
 /-- The paired binding and the last useful opening rule preclude disqualification,
 including when the opponent was disqualified earlier. -/
 theorem active_of_last_responses (c : app.Control)
-    (trace : (app.protocol initial horizon scheduler).Trace (some c))
-    (terminal : (app.protocol initial horizon scheduler).terminal (some c))
+    (trace : (app.protocol initial horizon builder).Trace (some c))
+    (terminal : (app.protocol initial horizon builder).terminal (some c))
     (who : Player) (handle : Handle compiled) (bit : Bool)
     (associated : c.execution.application.accepted (venueBinding who).field = some handle)
     (opened : OpenedAtLast who handle bit c.execution) :
     who ∉ c.execution.application.config.disqualified := by
   intro inactive
   obtain ⟨event, owned, failed, entry, member, ready, entered, stamp, time⟩ :=
-    PeriodicService.expiry_response_of_disqualified (roster := Equiv.refl Bool) venue_checks_succeed
+    Periodic.expiry_response_of_disqualified (roster := Equiv.refl Bool) venue_checks_succeed
       c trace who inactive
   have events : event = bindingEvent who ∨ event = publicationEvent who := by
     cases who <;> fin_cases event <;> first | exact Or.inl rfl | exact Or.inr rfl | cases owned
@@ -107,10 +107,10 @@ theorem active_of_last_responses (c : app.Control)
       ready opens.associated opens.known entered stamp time).mpr sent inactive
 
 /-- If a player binds the indicated openable candidate and sends its last
-useful reveal, the native publication at completion has that exact value. -/
+useful reveal, the ledger publication at completion has that exact value. -/
 theorem publication_of_last_responses (c : app.Control)
-    (trace : (app.protocol initial horizon scheduler).Trace (some c))
-    (terminal : (app.protocol initial horizon scheduler).terminal (some c))
+    (trace : (app.protocol initial horizon builder).Trace (some c))
+    (terminal : (app.protocol initial horizon builder).terminal (some c))
     (who : Player) (handle : Handle compiled) (bit : Bool)
     (associated : c.execution.application.accepted (venueBinding who).field = some handle)
     (authentic : c.execution.application.candidates.lookup handle = .openable ⟨.bool, bit⟩)
@@ -118,11 +118,11 @@ theorem publication_of_last_responses (c : app.Control)
     c.execution.application.config.outputs (publicationEvent who) =
       some (cast (congrArg EventField.Value (publicationLayout who).symm) (.success bit)) := by
   have active := active_of_last_responses c trace terminal who handle bit associated opened
-  have done := Finset.eq_univ_iff_forall.mp (contract.completes c trace terminal)
+  have done := Finset.eq_univ_iff_forall.mp (timely.completes c trace terminal)
     (publicationEvent who)
   have available := (c.execution.application.config.output_available _).mpr done
-  obtain ⟨_, _, valid⟩ := reactive_history_invariant rt leaks _ horizon scheduler trace
-  have facts := legalFacts _ leaks _ horizon scheduler c trace
+  obtain ⟨_, _, valid⟩ := reactive_history_invariant rt leaks _ horizon builder trace
+  have facts := legalFacts _ leaks _ horizon builder c trace
   obtain ⟨output, stored⟩ := Option.isSome_iff_exists.mp available
   let kind := publicationLayout who
   generalize eq : cast (congrArg EventField.Value kind) output = value
@@ -133,7 +133,7 @@ theorem publication_of_last_responses (c : app.Control)
   | failure =>
     exfalso
     apply active
-    apply (DisqualificationEvidence.history_disqualified_iff rt leaks _ horizon scheduler trace
+    apply (DisqualificationEvidence.history_disqualified_iff rt leaks _ horizon builder trace
       who).mpr
     refine ⟨publicationEvent who, by cases who <;> rfl, Or.inr ?_⟩
     rw [State.publicationFailed, nodeView_eq_resolve kind (publicationCode who), stored]
@@ -146,4 +146,4 @@ theorem publication_of_last_responses (c : app.Control)
     cases PublicationResult.success.inj (Option.some.inj (actual.symm.trans fixed))
     exact stored
 
-end Vegas.Examples.CoordinationService
+end Vegas.Examples.CoordinationLedger

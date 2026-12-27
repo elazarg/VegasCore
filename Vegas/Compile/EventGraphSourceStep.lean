@@ -25,15 +25,15 @@ variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
 value while keeping every earlier typed cell unchanged. -/
 theorem complete_sample_agrees {Γ : SourceCtx Player L} {payload : L.Ty}
     (name : VarId) (source : Config Player L Γ) (refs : ContextRefs graph.layout Γ)
-    (native : graph.Config)
-    (agree : refs.Agrees source.state native.store)
-    (event : graph.EventId) (ready : native.cut.Ready event)
+    (onLedger : graph.Config)
+    (agree : refs.Agrees source.state onLedger.store)
+    (event : graph.EventId) (ready : onLedger.cut.Ready event)
     (outputEq : graph.outputLayout event = .publicData payload)
     (before : ∀ {readName cell} (ref : HasVar Γ readName cell),
       FieldBefore event (refs.get ref).field) (value : L.Val payload) :
     (refs.cons (name := name) ⟨.inr event, outputEq⟩).Agrees
       (sampleSuccessor name source value).state
-      (native.complete event ready
+      (onLedger.complete event ready
         (cast (congrArg EventGraph.EventField.Action outputEq.symm) PUnit.unit)
         (cast (congrArg EventGraph.EventField.Value outputEq.symm) value)).store := by
   apply ContextRefs.Agrees.cons
@@ -57,15 +57,15 @@ theorem complete_commit_agrees
     {Γ : SourceCtx Player L} {owner : Player} {payload : L.Ty}
     (name : VarId) (guard : SourceGuard L Γ owner name payload)
     (source : Config Player L Γ) (refs : ContextRefs graph.layout Γ)
-    (native : graph.Config) (agree : refs.Agrees source.state native.store)
-    (event : graph.EventId) (ready : native.cut.Ready event)
+    (onLedger : graph.Config) (agree : refs.Agrees source.state onLedger.store)
+    (event : graph.EventId) (ready : onLedger.cut.Ready event)
     (outputEq : graph.outputLayout event = .binding owner payload)
     (before : ∀ {readName cell} (ref : HasVar Γ readName cell),
       FieldBefore event (refs.get ref).field)
     (choice : Option (PublicationResult (L.Val payload))) :
     (refs.cons (name := name) ⟨.inr event, outputEq⟩).Agrees
       (commitSuccessor name guard source choice).state
-      (native.complete event ready
+      (onLedger.complete event ready
         (cast (congrArg EventGraph.EventField.Action outputEq.symm) choice)
         (cast (congrArg EventGraph.EventField.Value outputEq.symm)
           ((commitSuccessor name guard source choice).state.get .here))).store := by
@@ -91,15 +91,15 @@ theorem complete_guarded_reveal_agrees
     {Γ : SourceCtx Player L} {name : VarId} {owner : Player} {payload : L.Ty}
     (published : VarId) (selected : HasVar Γ name (.commitment owner payload))
     (source : Config Player L Γ) (refs : ContextRefs graph.layout Γ)
-    (native : graph.Config)
-    (agree : refs.Agrees source.state native.store)
-    (event : graph.EventId) (ready : native.cut.Ready event)
+    (onLedger : graph.Config)
+    (agree : refs.Agrees source.state onLedger.store)
+    (event : graph.EventId) (ready : onLedger.cut.Ready event)
     (outputEq : graph.outputLayout event = .publication payload)
     (before : ∀ {readName cell} (ref : HasVar Γ readName cell),
       FieldBefore event (refs.get ref).field) (disclose : Bool) :
     (refs.cons (name := published) ⟨.inr event, outputEq⟩).Agrees
       (revealSuccessor published selected source disclose).state
-      (native.complete event ready
+      (onLedger.complete event ready
         (cast (congrArg EventGraph.EventField.Action outputEq.symm) disclose)
         (cast (congrArg EventGraph.EventField.Value outputEq.symm)
           (disclosureResult published selected source disclose))).store := by

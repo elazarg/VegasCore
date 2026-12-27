@@ -11,7 +11,7 @@ public import GameTheoryExtensions.Analysis.ObservableEnforcement
 /-! # Sequential equilibrium under a terminal audit
 
 A fixed audit observes a terminal transcript and samples a vector of collected
-charges. The audit is a settlement service, with no intervening player decision
+charges. The audit is a rule for settlement, with no intervening player decision
 or strategic reporting player. Its verdicts may be correlated across players.
 
 The enforcement theorem already derives incentive comparisons from payoff
@@ -48,7 +48,7 @@ theorem payoffIntegrable_charge (law : PMF Outcome) (observe : Outcome → Obser
     rw [abs_of_nonneg (charge_mem_Icc observe audit outcome who).1]
     exact (charge_mem_Icc observe audit outcome who).2
 
-/-- The terminal service's joint realized payoff vector. -/
+/-- The joint realized payoff vector. -/
 def settlement (base : Outcome → Player → ℝ) (observe : Outcome → Observation)
     (audit : Observation → PMF (Player → Bool)) (deposit : Player → ℝ)
     (outcome : Outcome) : PMF (Player → ℝ) :=

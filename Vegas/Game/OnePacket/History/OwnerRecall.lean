@@ -30,26 +30,26 @@ namespace Vegas
 
 open SourceProgram
 
-open GameTheory GameTheory.Protocol Interaction EventGraphRuntime
+open GameTheory GameTheory.Protocol Interaction Ledger
 
 variable {Player : Type} [DecidableEq Player] [Fintype Player] {L : IExpr}
   [IExpr.ResultTypes L] {setup : Setup (Player := Player) (L := L)}
   {timeouts : EventTimeouts setup.informationGraph}
   {leaks : MessageNetwork.ObservationRule Player (WitnessedPacket setup.informationGraph)}
   {bounds : MessageBounds setup.informationGraph} {horizon : Nat}
-  {scheduler : (application setup timeouts leaks).Scheduler}
+  {builder : (application setup timeouts leaks).Builder}
 
 section Transitions
 
 /-- **A one-packet transition** is a one-packet response of the actor, a
-scheduler command, or a stutter. -/
+builder command, or a stutter. -/
 theorem onePacket_transition_cases {current next : (application setup timeouts leaks).Control}
     {joint : Player → Option (application setup timeouts leaks).Action}
-    (legal : (onePacketProtocol setup timeouts leaks bounds horizon scheduler).Legal (some current)
+    (legal : (onePacketProtocol setup timeouts leaks bounds horizon builder).Legal (some current)
       joint)
     (reached : some next ∈ ((application setup timeouts leaks).transition
       (initialDistribution setup) horizon
-      scheduler (some current) joint).support) :
+      builder (some current) joint).support) :
     (∃ who action, action ∈ bounds.onePacketActions timeouts leaks who
         (current.execution.logs who) (current.execution.observe (application setup timeouts
           leaks) who) ∧
@@ -115,7 +115,7 @@ section Initial
 omit [Fintype Player] in
 /-- Registering a submission keeps every initial handle. -/
 private theorem register_lookup_initial (submission : Submission setup.informationGraph)
-    (state : EventGraphRuntime.State setup.informationGraph) (who player : Player)
+    (state : Ledger.State setup.informationGraph) (who player : Player)
     (input : setup.informationGraph.InputId) :
     (submission.register state who).candidates.lookup (player, .initial input) =
       state.candidates.lookup (player, .initial input) := by
@@ -157,7 +157,7 @@ theorem respond_lookup_initial (execution : (application setup timeouts leaks).E
           cases congrArg Prod.snd same
 
 omit [Fintype Player] in
-/-- A scheduler command of the one-packet game keeps every initial handle. -/
+/-- A builder command of the one-packet game keeps every initial handle. -/
 theorem environment_lookup_initial (execution next : (application setup timeouts leaks).Execution)
     (command : (application setup timeouts leaks).Command)
     (reached : next ∈ (execution.environmentStep (application setup timeouts leaks)
@@ -182,7 +182,7 @@ theorem environment_lookup_initial (execution next : (application setup timeouts
 /-- **Initial handles carry their inputs** along every history of the one-packet
 game. -/
 theorem initialCandidates_of_trace {state}
-    (trace : (onePacketProtocol setup timeouts leaks bounds horizon scheduler).Trace state) :
+    (trace : (onePacketProtocol setup timeouts leaks bounds horizon builder).Trace state) :
     ∀ control : (application setup timeouts leaks).Control, state = some control →
       InitialCandidates setup control.execution.application := by
   induction trace with
@@ -194,21 +194,21 @@ theorem initialCandidates_of_trace {state}
       | none =>
           change some control ∈ ((application setup timeouts leaks).transition
             (initialDistribution setup)
-            horizon scheduler none joint).support at realized
+            horizon builder none joint).support at realized
           rw [ReactiveApplication.transition, PMF.support_map] at realized
           obtain ⟨drawn, drawnMember, drawnEq⟩ := realized
           cases Option.some.inj drawnEq
           have drawnSupport : drawn ∈ (initialDistribution setup).support := drawnMember
-          rw [initialDistribution, serviceInitialDistribution, PMF.support_map] at drawnSupport
+          rw [initialDistribution, ledgerInitialDistribution, PMF.support_map] at drawnSupport
           obtain ⟨initial, _, rfl⟩ := drawnSupport
           intro player input
           exact State.initial_candidate _ player (.initial input)
       | some current =>
           have previous := ih current rfl
           have rawTrace := (bounds.onePacketMenu timeouts leaks).toRawTrace
-            (initialDistribution setup) horizon scheduler prior
+            (initialDistribution setup) horizon builder prior
           have path := reactive_protocol_graph_steps timeouts leaks (initialDistribution setup)
-            horizon scheduler current control joint realized
+            horizon builder current control joint realized
           have sameInputs := EventGraph.Config.Step.path_inputs_eq path
           intro player input
           rw [sameInputs, ← previous player input]
@@ -221,8 +221,8 @@ theorem initialCandidates_of_trace {state}
               moved
               (settledFacts_history ((toInformationGraph_barrierOrdered
                 setup.program).revealRelaxedOrdered.actorSerial) (initialDistribution setup) horizon
-                  scheduler rawTrace)
-              ((bounds.onePacketMenu_countClean timeouts leaks scheduler).history
+                  builder rawTrace)
+              ((bounds.onePacketMenu_countClean timeouts leaks builder).history
                 (initialDistribution setup) horizon
                 (fun state _ => countClean_initial timeouts leaks state) prior)
               player input
@@ -233,24 +233,24 @@ end Initial
 section Grows
 
 omit [Fintype Player] in
-/-- Every transition of the supplied runtime grows the application state. -/
+/-- Every transition of the supplied ledger grows the application state. -/
 theorem stateGrows_transition {current next : (application setup timeouts leaks).Control}
     {joint : Player → Option (application setup timeouts leaks).Action}
     (reached : some next ∈ ((application setup timeouts leaks).transition
       (initialDistribution setup) horizon
-      scheduler (some current) joint).support) :
+      builder (some current) joint).support) :
     StateGrows setup current.execution.application next.execution.application := by
-  refine ⟨(keepsStore_step timeouts leaks).transition (initialDistribution setup) horizon scheduler
+  refine ⟨(keepsStore_step timeouts leaks).transition (initialDistribution setup) horizon builder
       current next joint reached,
     (keepsFixedCandidates_step timeouts leaks).transition (initialDistribution setup) horizon
-      scheduler current next joint reached, ?_⟩
+      builder current next joint reached, ?_⟩
   exact EventGraph.Config.Step.path_history_prefix
-    (reactive_protocol_graph_steps timeouts leaks (initialDistribution setup) horizon scheduler
+    (reactive_protocol_graph_steps timeouts leaks (initialDistribution setup) horizon builder
       current next joint reached)
 
 omit [Fintype Player] in
 /-- A recorded response stays recorded as the state grows. -/
-theorem RecordedResponse.grow {who : Player} {before after : EventGraphRuntime.State
+theorem RecordedResponse.grow {who : Player} {before after : Ledger.State
   setup.informationGraph}
     {known : List (Message Player (WitnessedPacket setup.informationGraph))}
     {entry : (application setup timeouts leaks).PlayerEntry}
@@ -279,16 +279,16 @@ section Record
 /-- Along every history, a player's prepared handles are fresh exactly when
 unnamed by its own packets. -/
 theorem freshExact_of_trace {control : (application setup timeouts leaks).Control}
-    (trace : (onePacketProtocol setup timeouts leaks bounds horizon scheduler).Trace (some control))
+    (trace : (onePacketProtocol setup timeouts leaks bounds horizon builder).Trace (some control))
     (player : Player) (serial : Nat) :
     control.execution.application.candidates.lookup (player, .prepared serial) = .fresh ↔
       ¬ NamedSlot player ((application setup timeouts leaks).outputs (control.execution.logs
         player))
         serial := by
   have rawTrace := (bounds.onePacketMenu timeouts leaks).toRawTrace (initialDistribution setup)
-    horizon scheduler trace
+    horizon builder trace
   have recalled := countRecall_history timeouts leaks rawTrace
-  rw [preparedFresh_history (timeouts := timeouts) horizon scheduler rawTrace player serial]
+  rw [preparedFresh_history (timeouts := timeouts) horizon builder rawTrace player serial]
   apply not_congr
   rw [← recalled.1 player]
   constructor
@@ -301,7 +301,7 @@ theorem freshExact_of_trace {control : (application setup timeouts leaks).Contro
 /-- **A response is recorded.** The entry a one-packet response appends to the
 responder's recall is recorded at the state after the response. -/
 theorem recordedResponse_respond {control : (application setup timeouts leaks).Control}
-    (trace : (onePacketProtocol setup timeouts leaks bounds horizon scheduler).Trace (some control))
+    (trace : (onePacketProtocol setup timeouts leaks bounds horizon builder).Trace (some control))
     (who : Player) (action : (application setup timeouts leaks).Action)
     (member : action ∈ bounds.onePacketActions timeouts leaks who
       (control.execution.logs who) (control.execution.observe (application setup timeouts leaks)
@@ -319,7 +319,7 @@ theorem recordedResponse_respond {control : (application setup timeouts leaks).C
               who
               (control.execution.network.known who) material⟩⟩ := by
   have rawTrace := (bounds.onePacketMenu timeouts leaks).toRawTrace (initialDistribution setup)
-    horizon scheduler trace
+    horizon builder trace
   have recalled := countRecall_history timeouts leaks rawTrace
   obtain ⟨effective, _⟩ := (bounds.mem_onePacketActions timeouts leaks who _ _
     action).mp member
@@ -391,7 +391,7 @@ theorem recordedResponse_respond {control : (application setup timeouts leaks).C
 
 /-- **The current state is the last of the earlier ones.** -/
 theorem OwnerEarlier.now {control : (application setup timeouts leaks).Control}
-    (trace : (onePacketProtocol setup timeouts leaks bounds horizon scheduler).Trace (some control))
+    (trace : (onePacketProtocol setup timeouts leaks bounds horizon builder).Trace (some control))
     (who : Player) :
     OwnerEarlier who ((application setup timeouts leaks).outputs (control.execution.logs who))
       control.execution.application control.execution.application :=
@@ -403,8 +403,8 @@ earlier state, by which it had sent the packets of the entries before, and its r
 recorded. -/
 def RecalledAt (player : Player) (past : List (application setup timeouts leaks).PlayerEntry)
     (entry : (application setup timeouts leaks).PlayerEntry)
-    (current : EventGraphRuntime.State setup.informationGraph) : Prop :=
-  ∃ before : EventGraphRuntime.State setup.informationGraph,
+    (current : Ledger.State setup.informationGraph) : Prop :=
+  ∃ before : Ledger.State setup.informationGraph,
     entry.beforeView.application = before.playerView player ∧
     OwnerEarlier player ((application setup timeouts leaks).outputs past) before current ∧
     RecordedResponse (timeouts := timeouts) player current
@@ -414,7 +414,7 @@ omit [Fintype Player] in
 theorem RecalledAt.grow {player : Player}
     {past : List (application setup timeouts leaks).PlayerEntry}
     {entry : (application setup timeouts leaks).PlayerEntry}
-    {current next : EventGraphRuntime.State setup.informationGraph}
+    {current next : Ledger.State setup.informationGraph}
     (recalled : RecalledAt setup timeouts leaks player past entry current)
     (grows : StateGrows setup current next) :
     RecalledAt setup timeouts leaks player past entry next := by
@@ -442,7 +442,7 @@ private theorem forall_take_append {α : Type} {property : List α → α → Pr
 /-- **Every recall entry is recorded** along every history of the one-packet
 game. -/
 theorem recallRecord_of_trace {state}
-    (trace : (onePacketProtocol setup timeouts leaks bounds horizon scheduler).Trace state) :
+    (trace : (onePacketProtocol setup timeouts leaks bounds horizon builder).Trace state) :
     ∀ control : (application setup timeouts leaks).Control, state = some control →
       ∀ player k (inside : k < (control.execution.logs player).length),
         RecalledAt setup timeouts leaks player ((control.execution.logs player).take k)
@@ -456,7 +456,7 @@ theorem recallRecord_of_trace {state}
       | none =>
           change some control ∈ ((application setup timeouts leaks).transition
             (initialDistribution setup)
-            horizon scheduler none joint).support at realized
+            horizon builder none joint).support at realized
           rw [ReactiveApplication.transition, PMF.support_map] at realized
           obtain ⟨drawn, _, drawnEq⟩ := realized
           cases Option.some.inj drawnEq

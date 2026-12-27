@@ -17,7 +17,7 @@ noncomputable section
 
 namespace Vegas.Examples.TwoGuests
 
-open SourceProgram EventGraph EventGraphRuntime Interaction GameTheory GameTheory.Protocol
+open SourceProgram EventGraph Ledger Interaction GameTheory GameTheory.Protocol
   GameTheory.Math.Probability
 
 instance : Finite (setup 3).intendedProtocol.History :=
@@ -32,12 +32,12 @@ theorem failures_unprofitable : (setup 3).FailuresUnprofitable (fun _ => ()) uti
 
 /-- The clients compiled from an intended profile, for a choice of dependencies. -/
 abbrev clients (deps : (setup 3).dataflowGraph.Dependencies)
-    (duration : (serviceGraph (setup 3) deps).EventId → Nat)
-    (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket (serviceGraph (setup 3) deps)))
-    (bound : (serviceGraph (setup 3) deps).EventId → Nat)
+    (duration : (compiledGraph (setup 3) deps).EventId → Nat)
+    (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket (compiledGraph (setup 3) deps)))
+    (bound : (compiledGraph (setup 3) deps).EventId → Nat)
     (intended : Profile (setup 3).intendedModel.behavioralSignature) :
-    Player → (serviceApplication (setup 3) deps duration leaks).Policy :=
-  turnPolicy (serviceTimeouts (setup 3) deps duration) leaks bound 0
+    Player → (ledgerApplication (setup 3) deps duration leaks).Policy :=
+  turnPolicy (ledgerTimeouts (setup 3) deps duration) leaks bound 0
     firstTurnTiming
     (effectiveOpening (compilePrescribedProfile (setup 3).program deps
       ((setup 3).decodeBehavioralProfile (CommitmentInterface.forfeiture (setup 3).program)
@@ -47,20 +47,21 @@ abbrev clients (deps : (setup 3).dataflowGraph.Dependencies)
 /-- The compiled clients of `intended` are a Nash equilibrium of the ledger for the money received,
 nobody is disqualified when all of them play, and outcomes and payoffs have their intended law. -/
 def Preserved (deps : (setup 3).dataflowGraph.Dependencies)
-    (duration : (serviceGraph (setup 3) deps).EventId → Nat)
-    (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket (serviceGraph (setup 3) deps)))
-    (horizon : Nat) (scheduler : (serviceApplication (setup 3) deps duration leaks).Scheduler)
-    (bound : (serviceGraph (setup 3) deps).EventId → Nat)
+    (duration : (compiledGraph (setup 3) deps).EventId → Nat)
+    (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket (compiledGraph (setup 3) deps)))
+    (horizon : Nat) (builder : (ledgerApplication (setup 3) deps duration leaks).Builder)
+    (bound : (compiledGraph (setup 3) deps).EventId → Nat)
     (intended : Profile (setup 3).intendedModel.behavioralSignature) : Prop :=
-  let app := serviceApplication (setup 3) deps duration leaks
+  let app := ledgerApplication (setup 3) deps duration leaks
   let players := clients deps duration leaks bound intended
-  let native := app.roundsFrom (serviceInitialDistribution (setup 3) deps) scheduler players horizon
+  let onLedger := app.roundsFrom (ledgerInitialDistribution (setup 3) deps) builder players
+      horizon
   let payoff := (setup 3).graphConfigPayoff deps (fun _ => ()) utility
-  IsεNash (serviceGame (setup 3) deps duration leaks scheduler horizon) payoff 0 players ∧
-    (∀ final ∈ native.support, final.application.config.cut.Terminal ∧
+  IsεNash (ledgerGame (setup 3) deps duration leaks builder horizon) payoff 0 players ∧
+    (∀ final ∈ onLedger.support, final.application.config.cut.Terminal ∧
       final.application.config.disqualified = ∅) ∧
-    native.map (fun final =>
-      (serviceRankedReadout (setup 3) deps duration leaks (app.finished final),
+    onLedger.map (fun final =>
+      (rankedReadout (setup 3) deps duration leaks (app.finished final),
         payoff final.application.config)) =
       ((setup 3).intendedModel.runBehavioral intended
         (instructionCount (setup 3).program + 1)).map (fun final =>
@@ -68,26 +69,26 @@ def Preserved (deps : (setup 3).dataflowGraph.Dependencies)
             ((setup 3).protocolReadout final.state).elim 0 (fun state =>
               utility ((setup 3).parameterOutcome (fun _ => ()) state) who)))
 
-theorem preserved_of_contract (deps : (setup 3).dataflowGraph.Dependencies)
-    (relaxed : (serviceGraph (setup 3) deps).RevealRelaxedOrdered)
-    (duration : (serviceGraph (setup 3) deps).EventId → Nat)
-    (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket (serviceGraph (setup 3) deps)))
-    {horizon : Nat} {scheduler : (serviceApplication (setup 3) deps duration leaks).Scheduler}
-    {delay bound : (serviceGraph (setup 3) deps).EventId → Nat}
-    (contract : AsyncContract (serviceTimeouts (setup 3) deps duration) leaks
-      (serviceInitialDistribution (setup 3) deps) horizon scheduler delay bound)
-    (timely : AsyncTimely (serviceTimeouts (setup 3) deps duration) delay bound)
+theorem preserved_of_timely (deps : (setup 3).dataflowGraph.Dependencies)
+    (relaxed : (compiledGraph (setup 3) deps).RevealRelaxedOrdered)
+    (duration : (compiledGraph (setup 3) deps).EventId → Nat)
+    (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket (compiledGraph (setup 3) deps)))
+    {horizon : Nat} {builder : (ledgerApplication (setup 3) deps duration leaks).Builder}
+    {delay bound : (compiledGraph (setup 3) deps).EventId → Nat}
+    (timely : TimelyBuilder (ledgerTimeouts (setup 3) deps duration) leaks
+      (ledgerInitialDistribution (setup 3) deps) horizon builder delay bound)
+    (meets : MeetsDeadlines (ledgerTimeouts (setup 3) deps duration) delay bound)
     {intended : (setup 3).intendedModel.BehavioralAssessment}
     (equilibrium : (setup 3).IntendedSequentialEquilibrium (fun _ => ()) utility intended) :
-    Preserved deps duration leaks horizon scheduler bound intended.strategy := by
+    Preserved deps duration leaks horizon builder bound intended.strategy := by
   have nash := isNash_iff_isεNash_zero _ _ |>.mp equilibrium.isNash
   have agrees := (setup 3).intendedSourceProfile_extends
     (CommitmentInterface.forfeiture (setup 3).program) intended.strategy
-  obtain ⟨clean, law⟩ := native_compileIntendedExtension_payoff_distribution (setup 3) deps
-    duration leaks scheduler bound contract relaxed wellFormed timely (fun _ => ()) utility
+  obtain ⟨clean, law⟩ := ledger_compileIntendedExtension_payoff_distribution (setup 3) deps
+    duration leaks builder bound timely relaxed wellFormed meets (fun _ => ()) utility
     intended.strategy _ agrees 0
-  have preserved := (native_compileIntendedExtension_isεNash_iff (setup 3) deps duration leaks
-    scheduler bound contract relaxed wellFormed timely (fun _ => ()) utility intended.strategy _
+  have preserved := (ledger_compileIntendedExtension_isεNash_iff (setup 3) deps duration leaks
+    builder bound timely relaxed wellFormed meets (fun _ => ()) utility intended.strategy _
     agrees (finiteBindingTypes 3) utility_bounded failures_unprofitable 0 0).mp nash
   exact ⟨preserved, fun final reached => ⟨(clean final reached).1, (clean final reached).2.1⟩, law⟩
 
@@ -96,9 +97,9 @@ its packet and moves on. -/
 def rosterBuilder (leaks : MessageNetwork.ObservationRule Player
       (WitnessedPacket (setup 3).informationGraph))
     (network : (NetworkPolicy (rosterTimeouts (setup 3).dataflowGraph)) leaks) :
-    (serviceApplication (setup 3) (setup 3).informationDependencies
-      (fun event => event.val + 1) leaks).Scheduler :=
-  readyRosterScheduler (setup 3).dataflowGraph leaks (ownerRoster (setup 3).dataflowGraph) network
+    (ledgerApplication (setup 3) (setup 3).informationDependencies
+      (fun event => event.val + 1) leaks).Builder :=
+  readyRosterBuilder (setup 3).dataflowGraph leaks (ownerRoster (setup 3).dataflowGraph) network
 
 abbrev rosterHorizon :=
   (rosterPlan (setup 3).dataflowGraph (ownerRoster (setup 3).dataflowGraph)).length
@@ -111,10 +112,10 @@ theorem preserved_by_roster (leaks : MessageNetwork.ObservationRule Player
     Preserved (setup 3).informationDependencies (fun event => event.val + 1) leaks rosterHorizon
       (rosterBuilder leaks network) (fun _ => 0) intended.strategy := by
   let inputs := (setup 3).initialDistribution.map (setup 3).eventInputs
-  refine preserved_of_contract (setup 3).informationDependencies
+  refine preserved_of_timely (setup 3).informationDependencies
     (toInformationGraph_barrierOrdered (setup 3).program).revealRelaxedOrdered _ leaks
     (delay := fun event => event.val) ?_ ?_ equilibrium
-  · exact readyRoster_owner_contract (setup 3).dataflowGraph leaks inputs network
+  · exact readyRoster_owner_timely (setup 3).dataflowGraph leaks inputs network
   · intro event _
     change event.val + 0 < event.val + 1
     omega

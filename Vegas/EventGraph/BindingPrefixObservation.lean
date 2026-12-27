@@ -333,7 +333,7 @@ theorem store_eq_of_binding_paths
 /-- A private source prefix and the corresponding crop of any later actual path
 have the same visible store once the player's own binding records agree. -/
 theorem playerStore_eq_of_binding_replay_prefix
-    {inputs : graph.Inputs} (focal : Player) (origin ghost final replay : graph.Config)
+    {inputs : graph.Inputs} (deviator : Player) (origin ghost final replay : graph.Config)
     (start rank : Nat) (originReach : origin.Reachable inputs)
     (before : origin.cut.IsPrefix start) (ghostOrdered : ghost.cut.IsPrefix rank)
     (ghostPath : Relation.ReflTransGen Config.Step origin ghost)
@@ -342,8 +342,8 @@ theorem playerStore_eq_of_binding_replay_prefix
     (bindings : ∀ event : graph.EventId, start ≤ event.val → event.val < rank →
       ∃ owner payload, graph.outputLayout event = .binding owner payload)
     (records : ∀ event : graph.EventId, start ≤ event.val → event.val < rank →
-      graph.actor? event = some focal → completionOf ghost event = completionOf final event) :
-    graph.playerStore focal ghost.store = graph.playerStore focal replay.store := by
+      graph.actor? event = some deviator → completionOf ghost event = completionOf final event) :
+    graph.playerStore deviator ghost.store = graph.playerStore deviator replay.store := by
   apply graph.playerStore_congr
   intro field visible
   rw [restricted.store]
@@ -362,15 +362,15 @@ theorem playerStore_eq_of_binding_replay_prefix
           exact (Config.Step.path_store_of_some ghostPath (.inr event) value found).trans
             (Config.Step.path_store_of_some finalPath (.inr event) value found).symm
         · obtain ⟨owner, payload, binding⟩ := bindings event (by omega) earlier
-          have ownerEq : owner = focal := by
-            change (graph.outputLayout event).VisibleTo focal at visible
+          have ownerEq : owner = deviator := by
+            change (graph.outputLayout event).VisibleTo deviator at visible
             simpa only [binding, EventField.VisibleTo] using visible
           subst owner
-          have owned : graph.actor? event = some focal :=
+          have owned : graph.actor? event = some deviator :=
             EventCode.actor_eq_of_binding (graph.nodes event) binding
           exact Config.Reachable.binding_outputs_eq_of_completionOf
             (Config.Step.path_reachable ghostPath originReach)
-            (Config.Step.path_reachable finalPath originReach) event focal payload binding
+            (Config.Step.path_reachable finalPath originReach) event deviator payload binding
             (records event (by omega) earlier owned)
       · rw [ite_eq_right earlier]
         exact Option.not_isSome_iff_eq_none.mp fun available => earlier

@@ -26,3 +26,9 @@ public import Vegas.Examples.LateLeak.SettleLatePreservation
 public import Vegas.Examples.LateLeak.SettleLateRecall
 public import Vegas.Examples.LateLeak.SettleLateTurns
 public import Vegas.Examples.LateLeak.SettleLateValues
+
+/-! # A late opening as a small game
+
+The question of the late opening, asked of a finite game that can be solved exactly: when does a
+sequential equilibrium of the program survive, and when is every one lost?
+-/

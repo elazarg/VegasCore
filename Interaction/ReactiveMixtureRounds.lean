@@ -8,12 +8,12 @@ public import Interaction.ReactiveRawRoundTrace
 
 @[expose] public section
 
-/-! # Policy mixtures and profile agreement through scheduler rounds
+/-! # Policy mixtures and profile agreement through builder rounds
 
 A behavioral mixture of response policies, realized from actual own recall,
 runs as the mixture of the runs of its members, drawn from the posterior on the
 current recall. This holds for complete rounds and for rounds stopped at a
-predicate, under every scheduler. Two profiles that agree at every input
+predicate, under every builder. Two profiles that agree at every input
 actually queried before stopping give the same stopped run.
 -/
 
@@ -61,7 +61,7 @@ private theorem resume_policyMixture {Result : Type} (initial : PMF Index)
         rw [← app.respond_recall_other current owner who (Ne.symm same) action]
         exact restMixture _
 
-private theorem round_policyMixture {Result : Type} (scheduler : app.Scheduler)
+private theorem round_policyMixture {Result : Type} (builder : app.Builder)
     (initial : PMF Index) (policies : Index → app.Policy) (who : Principal)
     (players : Principal → app.Policy)
     (rest : (Principal → app.Policy) → app.Execution → PMF Result)
@@ -71,9 +71,9 @@ private theorem round_policyMixture {Result : Type} (scheduler : app.Scheduler)
         rest (Function.update players who (app.policyMixture initial policies).policy) current)
     (execution : app.Execution) :
     ((app.policyMixture initial policies).posterior (execution.logs who)).bind (fun index =>
-      (app.round scheduler (Function.update players who (policies index)) execution).bind
+      (app.round builder (Function.update players who (policies index)) execution).bind
         (rest (Function.update players who (policies index)))) =
-      (app.round scheduler (Function.update players who (app.policyMixture initial policies).policy)
+      (app.round builder (Function.update players who (app.policyMixture initial policies).policy)
         execution).bind
           (rest (Function.update players who (app.policyMixture initial policies).policy)) := by
   simp only [round, dispatch, PMF.bind_bind]
@@ -89,14 +89,14 @@ private theorem round_policyMixture {Result : Type} (scheduler : app.Scheduler)
 
 /-- A behavioral mixture runs as the posterior mixture of its members' runs,
 stopped at a predicate. -/
-theorem runUntil_policyMixture (scheduler : app.Scheduler) (initial : PMF Index)
+theorem runUntil_policyMixture (builder : app.Builder) (initial : PMF Index)
     (policies : Index → app.Policy) (who : Principal) (players : Principal → app.Policy)
     (stop : app.Execution → Prop) [DecidablePred stop] (count : Nat)
     (execution : app.Execution) :
     ((app.policyMixture initial policies).posterior (execution.logs who)).bind
-        (fun index => app.runUntil scheduler (Function.update players who (policies index))
+        (fun index => app.runUntil builder (Function.update players who (policies index))
           stop count execution) =
-      app.runUntil scheduler
+      app.runUntil builder
         (Function.update players who (app.policyMixture initial policies).policy) stop count
           execution := by
   induction count generalizing execution with
@@ -105,40 +105,40 @@ theorem runUntil_policyMixture (scheduler : app.Scheduler) (initial : PMF Index)
       by_cases halt : stop execution
       · simp only [runUntil, halt, ↓reduceIte, PMF.bind_const]
       · simp only [runUntil, halt, ↓reduceIte]
-        exact app.round_policyMixture scheduler initial policies who players
-          (fun profile => app.runUntil scheduler profile stop count) ih execution
+        exact app.round_policyMixture builder initial policies who players
+          (fun profile => app.runUntil builder profile stop count) ih execution
 
 /-- A behavioral mixture runs as the posterior mixture of its members' runs. -/
-theorem runRounds_policyMixture (scheduler : app.Scheduler) (initial : PMF Index)
+theorem runRounds_policyMixture (builder : app.Builder) (initial : PMF Index)
     (policies : Index → app.Policy) (who : Principal) (players : Principal → app.Policy)
     (count : Nat) (execution : app.Execution) :
     ((app.policyMixture initial policies).posterior (execution.logs who)).bind
-        (fun index => app.runRounds scheduler (Function.update players who (policies index))
+        (fun index => app.runRounds builder (Function.update players who (policies index))
           count execution) =
-      app.runRounds scheduler
+      app.runRounds builder
         (Function.update players who (app.policyMixture initial policies).policy) count
           execution := by
   simpa only [runUntil_false_eq_runRounds] using
-    app.runUntil_policyMixture scheduler initial policies who players (fun _ => False) count
+    app.runUntil_policyMixture builder initial policies who players (fun _ => False) count
       execution
 
 /-- Two profiles that agree at every input queried before stopping, along runs
 that keep an invariant, give the same stopped run. -/
-theorem runUntil_congr_of_agree (scheduler : app.Scheduler)
+theorem runUntil_congr_of_agree (builder : app.Builder)
     (first second : Principal → app.Policy) (stop : app.Execution → Prop) [DecidablePred stop]
     (invariant : app.Execution → Prop)
     (agree : ∀ execution, invariant execution → ¬ stop execution →
-      ∀ command ∈ (scheduler execution.environmentRecall
+      ∀ command ∈ (builder execution.environmentRecall
         (execution.observeEnvironment app)).support,
       ∀ middle ∈ (execution.environmentStep app command).support, ∀ who,
         command.actor? app = some who →
           first who (middle.logs who) (middle.observe app who) =
             second who (middle.logs who) (middle.observe app who))
     (preserved : ∀ execution, invariant execution → ¬ stop execution →
-      ∀ next ∈ (app.round scheduler first execution).support, invariant next)
+      ∀ next ∈ (app.round builder first execution).support, invariant next)
     (count : Nat) (execution : app.Execution) (holds : invariant execution) :
-    app.runUntil scheduler first stop count execution =
-      app.runUntil scheduler second stop count execution := by
+    app.runUntil builder first stop count execution =
+      app.runUntil builder second stop count execution := by
   induction count generalizing execution with
   | zero => rfl
   | succ count ih =>
@@ -166,29 +166,29 @@ theorem runUntil_congr_of_agree (scheduler : app.Scheduler)
 
 /-- Two profiles that agree at every input queried before stopping along legal
 raw histories, where an invariant holds, give the same stopped run from a legal
-raw history with enough remaining scheduler decisions. -/
+raw history with enough remaining builder decisions. -/
 theorem runUntil_congr_of_agree_on_traces (initial : PMF app.State) (horizon : Nat)
-    (scheduler : app.Scheduler) (first second : Principal → app.Policy)
+    (builder : app.Builder) (first second : Principal → app.Policy)
     (stop : app.Execution → Prop) [DecidablePred stop] (invariant : app.Execution → Prop)
     (agree : ∀ remaining execution,
-      (app.protocol initial horizon scheduler).Trace (some ⟨remaining + 1, none, execution⟩) →
+      (app.protocol initial horizon builder).Trace (some ⟨remaining + 1, none, execution⟩) →
       invariant execution → ¬ stop execution →
-      ∀ command ∈ (scheduler execution.environmentRecall
+      ∀ command ∈ (builder execution.environmentRecall
         (execution.observeEnvironment app)).support,
       ∀ middle ∈ (execution.environmentStep app command).support, ∀ who,
         command.actor? app = some who →
           first who (middle.logs who) (middle.observe app who) =
             second who (middle.logs who) (middle.observe app who))
     (preserved : ∀ remaining execution,
-      (app.protocol initial horizon scheduler).Trace (some ⟨remaining + 1, none, execution⟩) →
+      (app.protocol initial horizon builder).Trace (some ⟨remaining + 1, none, execution⟩) →
       invariant execution → ¬ stop execution →
-      ∀ next ∈ (app.round scheduler first execution).support, invariant next) :
+      ∀ next ∈ (app.round builder first execution).support, invariant next) :
     ∀ (count remaining : Nat) (execution : app.Execution),
-      (app.protocol initial horizon scheduler).Trace
+      (app.protocol initial horizon builder).Trace
         (some ⟨remaining + count, none, execution⟩) →
       invariant execution →
-      app.runUntil scheduler first stop count execution =
-        app.runUntil scheduler second stop count execution := by
+      app.runUntil builder first stop count execution =
+        app.runUntil builder second stop count execution := by
   intro count
   induction count with
   | zero => intro _ _ _ _; rfl
@@ -196,7 +196,7 @@ theorem runUntil_congr_of_agree_on_traces (initial : PMF app.State) (horizon : N
       intro remaining execution trace holds
       by_cases halt : stop execution
       · simp only [runUntil, halt, ↓reduceIte]
-      · have trace' : (app.protocol initial horizon scheduler).Trace
+      · have trace' : (app.protocol initial horizon builder).Trace
             (some ⟨(remaining + count) + 1, none, execution⟩) := by
           simpa only [Nat.add_assoc] using trace
         simp only [runUntil, halt, ↓reduceIte, round, dispatch, PMF.bind_bind]
@@ -215,10 +215,10 @@ theorem runUntil_congr_of_agree_on_traces (initial : PMF app.State) (horizon : N
         rw [← sameResponse]
         apply bind_congr_on_support _
         intro next resumed
-        have reached : next ∈ (app.round scheduler first execution).support := by
+        have reached : next ∈ (app.round builder first execution).support := by
           simp only [round, dispatch, PMF.support_bind, Set.mem_iUnion]
           exact ⟨command, selected, middle, moved, resumed⟩
-        obtain ⟨nextTrace⟩ := app.raw_trace_round initial horizon scheduler first
+        obtain ⟨nextTrace⟩ := app.raw_trace_round initial horizon builder first
           (remaining + count) execution next trace' reached
         exact ih remaining next nextTrace
           (preserved (remaining + count) execution trace' holds halt next reached)
@@ -230,7 +230,7 @@ every member does, runs as the `law`-mixture of the runs of the members, from a
 legal raw history whose own recall has no such input yet. The invariant carries
 whatever the caller needs to identify the response at the first input. -/
 theorem runUntil_mixture_at_first (initial : PMF app.State) (horizon : Nat)
-    (scheduler : app.Scheduler) (others : Principal → app.Policy) (owner : Principal)
+    (builder : app.Builder) (others : Principal → app.Policy) (owner : Principal)
     (client : app.Policy) (law : PMF Index) (member : Index → app.Policy)
     (first : List app.PlayerEntry → app.PlayerView → Prop)
     (once : ∀ past view, first past view → ∀ before entry, before ++ [entry] <+: past →
@@ -238,9 +238,9 @@ theorem runUntil_mixture_at_first (initial : PMF app.State) (horizon : Nat)
     (away : ∀ index past view, ¬ first past view → member index past view = client past view)
     (stop : app.Execution → Prop) [DecidablePred stop] (invariant : app.Execution → Prop)
     (atFirst : ∀ remaining execution,
-      (app.protocol initial horizon scheduler).Trace (some ⟨remaining + 1, none, execution⟩) →
+      (app.protocol initial horizon builder).Trace (some ⟨remaining + 1, none, execution⟩) →
       invariant execution → ¬ stop execution →
-      ∀ command ∈ (scheduler execution.environmentRecall
+      ∀ command ∈ (builder execution.environmentRecall
         (execution.observeEnvironment app)).support,
       ∀ middle ∈ (execution.environmentStep app command).support,
         command.actor? app = some owner →
@@ -248,19 +248,19 @@ theorem runUntil_mixture_at_first (initial : PMF app.State) (horizon : Nat)
         client (middle.logs owner) (middle.observe app owner) =
           law.bind fun index => member index (middle.logs owner) (middle.observe app owner))
     (preserved : ∀ remaining execution,
-      (app.protocol initial horizon scheduler).Trace (some ⟨remaining + 1, none, execution⟩) →
+      (app.protocol initial horizon builder).Trace (some ⟨remaining + 1, none, execution⟩) →
       invariant execution → ¬ stop execution →
-      ∀ next ∈ (app.round scheduler (Function.update others owner client) execution).support,
+      ∀ next ∈ (app.round builder (Function.update others owner client) execution).support,
         invariant next)
     (count remaining : Nat) (execution : app.Execution)
-    (trace : (app.protocol initial horizon scheduler).Trace
+    (trace : (app.protocol initial horizon builder).Trace
       (some ⟨remaining + count, none, execution⟩))
     (holds : invariant execution)
     (clean : ∀ before entry, before ++ [entry] <+: execution.logs owner →
       ¬ first before entry.beforeView) :
-    app.runUntil scheduler (Function.update others owner client) stop count execution =
+    app.runUntil builder (Function.update others owner client) stop count execution =
       law.bind fun index =>
-        app.runUntil scheduler (Function.update others owner (member index)) stop count
+        app.runUntil builder (Function.update others owner (member index)) stop count
           execution := by
   classical
   let mixture := app.policyMixture law member
@@ -270,7 +270,7 @@ theorem runUntil_mixture_at_first (initial : PMF app.State) (horizon : Nat)
     app.policyMixture_posterior_of_agree law member client past
       fun before entry prefixed index => away index before entry.beforeView
         (fresh before entry prefixed)
-  have congruent := app.runUntil_congr_of_agree_on_traces initial horizon scheduler
+  have congruent := app.runUntil_congr_of_agree_on_traces initial horizon builder
     (Function.update others owner client) (Function.update others owner mixture.policy) stop
     invariant (by
       intro remaining current currentTrace currentHolds running command selected middle moved
@@ -286,7 +286,7 @@ theorem runUntil_mixture_at_first (initial : PMF app.State) (horizon : Nat)
         · simp only [away _ _ _ firstNow, PMF.bind_const]
       · simp only [Function.update_of_ne isOwner]) preserved count remaining execution trace
     holds
-  rw [congruent, ← app.runUntil_policyMixture scheduler law member owner others stop count
+  rw [congruent, ← app.runUntil_policyMixture builder law member owner others stop count
     execution]
   change (mixture.posterior (execution.logs owner)).bind _ = _
   rw [prior _ clean]

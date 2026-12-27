@@ -20,7 +20,7 @@ noncomputable section
 namespace Vegas
 
 open SourceProgram GameTheory GameTheory.Protocol GameTheory.Protocol.ExecutionProtocol
-  GameTheory.Math.Probability GameTheory.Protocol.InformationModel Interaction EventGraphRuntime
+  GameTheory.Math.Probability GameTheory.Protocol.InformationModel Interaction Ledger
 open scoped ENNReal
 
 variable {Player : Type} [DecidableEq Player] [Fintype Player] {L : IExpr} [IExpr.ResultTypes L]
@@ -28,15 +28,15 @@ variable {Player : Type} [DecidableEq Player] [Fintype Player] {L : IExpr} [IExp
   {timeouts : EventTimeouts setup.informationGraph}
   {leaks : MessageNetwork.ObservationRule Player (WitnessedPacket setup.informationGraph)}
   {bounds : MessageBounds setup.informationGraph} {horizon : Nat}
-  {scheduler : (application setup timeouts leaks).Scheduler}
-  {h : (onePacketProtocol setup timeouts leaks bounds horizon scheduler).History}
+  {builder : (application setup timeouts leaks).Builder}
+  {h : (onePacketProtocol setup timeouts leaks bounds horizon builder).History}
   {x x' y : (setup.offeredProtocol omits).History} {who : Player}
   {d : DeliveryRecord setup timeouts leaks}
   {p : Passage (setup.offeredProtocol omits) (DeliveryRecord setup timeouts leaks)}
   {back : (setup.offeredProtocol omits).History → (setup.offeredProtocol omits).History}
   {next : (setup.offeredProtocol omits).History → DeliveryRecord setup timeouts leaks}
 
-local notation "D" => delivery O timeouts leaks bounds horizon scheduler
+local notation "D" => delivery O timeouts leaks bounds horizon builder
 local notation "M" => setup.offeredModel omits
 
 section Weights

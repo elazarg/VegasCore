@@ -4,7 +4,7 @@ module
 
 public import Interaction.MessageNetworkInvariant
 public import Interaction.ReactiveRecall
-public import Interaction.ReactiveServiceInvariant
+public import Interaction.ReactiveRunInvariant
 
 @[expose] public section
 
@@ -105,9 +105,9 @@ theorem environment_provenance (execution next : app.Execution) (command : app.C
       exact valid
 
 /-- Actual submission provenance is preserved by unrestricted responses and
-every supported command of an arbitrary observation-local scheduler. -/
-theorem provenanceInvariant (scheduler : app.Scheduler) :
-    app.ServiceInvariant scheduler (fun execution => execution.Provenance app) where
+every supported command of an arbitrary observation-local builder. -/
+theorem provenanceInvariant (builder : app.Builder) :
+    app.RunInvariant builder (fun execution => execution.Provenance app) where
   respond := app.respond_provenance
   environment execution next command valid _ reached :=
     app.environment_provenance execution next command valid reached
@@ -115,10 +115,10 @@ theorem provenanceInvariant (scheduler : app.Scheduler) :
 /-- Every legal initialized history authenticates every retained envelope
 against an actual submission in its author's recall. -/
 theorem history_provenance (initial : PMF app.State) (horizon : Nat)
-    (scheduler : app.Scheduler) {state : app.ProtocolState}
-    (trace : (app.protocol initial horizon scheduler).Trace state) :
-    serviceInvariant (fun execution => execution.Provenance app) state :=
-  (app.provenanceInvariant scheduler).history initial horizon
+    (builder : app.Builder) {state : app.ProtocolState}
+    (trace : (app.protocol initial horizon builder).Trace state) :
+    runInvariant (fun execution => execution.Provenance app) state :=
+  (app.provenanceInvariant builder).history initial horizon
     (fun _ _ => MessageNetwork.Satisfies.empty) trace
 
 end Interaction.ReactiveApplication

@@ -68,7 +68,7 @@ such memory, so in Lean it draws from the conditional distribution instead
 A client of the one-packet game follows its behaviour: it sends at most one packet for each of its
 own actions. The raw ledger allows every client. The audit punishes exactly the difference: a
 response that the raw ledger offers and the one-packet game does not, up to renamed handles, sends a
-packet that the count audit forbids (`Vegas.EventGraphRuntime.MessageBounds.onePacket_extra`). So the
+packet that the count audit forbids (`Vegas.Ledger.MessageBounds.onePacket_extra`). So the
 last step goes from typed to untyped clients, and the audit is a type check at run time.
 
 ## The clients we have
@@ -81,14 +81,14 @@ The three kinds of client in the paper are this client with different fillings.
 | deferring | a lottery | a lottery | go on with the program | anything |
 | for sequential equilibrium | now | some filling exists | some filling exists | some filling exists |
 
-Two details of the present definition (`Vegas.EventGraphRuntime.clientPolicy`) do not fit the
+Two details of the present definition (`Vegas.Ledger.clientPolicy`) do not fit the
 table, and neither matters for play.
 
 * The client is silent after it has itself done something that it would not do. The results are the
-  same without this clause (`Vegas.EventGraphRuntime.clientPolicy_roundsFrom`), also if another
-  player deviates (`Vegas.sourceServiceClientPolicy_deviation_roundsFrom`).
+  same without this clause (`Vegas.Ledger.clientPolicy_roundsFrom`), also if another
+  player deviates (`Vegas.compiledClient_deviation_roundsFrom`).
 * The client is silent if its packet could miss the deadline. At a first turn under a timely builder
-  this never happens (`Vegas.EventGraphRuntime.inclusionFitsDeadline_of_unrecalled_turn`).
+  this never happens (`Vegas.Ledger.inclusionFitsDeadline_of_unrecalled_turn`).
 
 ## Theorems to aim for
 
@@ -126,7 +126,7 @@ Everything outside the holes can be executed if the rules of the given strategy 
 
 A client definition that stands next to the present ones is not worth having. Done means:
 
-* `Vegas.EventGraphRuntime.turnPolicy` and `Vegas.EventGraphRuntime.clientPolicy` are instances of the
+* `Vegas.Ledger.turnPolicy` and `Vegas.Ledger.clientPolicy` are instances of the
   one client, or are gone;
 * `Vegas.honestChoice` is the client at a first chance;
 * the speech clause of `Vegas.AssessmentFidelity` follows from the client's definition;

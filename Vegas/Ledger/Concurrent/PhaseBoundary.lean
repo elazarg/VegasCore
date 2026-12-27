@@ -25,7 +25,7 @@ noncomputable section
 
 namespace Vegas
 
-open GameTheory.Math.Probability Interaction EventGraphRuntime EventGraph
+open GameTheory.Math.Probability Interaction Ledger EventGraph
 
 variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
   {graph : Vegas.EventGraph Player L} {timeouts : EventTimeouts graph}
@@ -35,12 +35,12 @@ variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
 local notation "app" => reactiveApplication timeouts leaks
 
 /-- **A phase boundary at a rank.** -/
-structure PhaseBoundary (inputs : PMF graph.Inputs) (scheduler : (app).Scheduler)
+structure PhaseBoundary (inputs : PMF graph.Inputs) (builder : (app).Builder)
     (players : Player → (app).Policy) (horizon : Nat)
     (rank : Nat) (execution : (app).Execution) :
     Prop where
   supported : execution ∈ ((app).roundsFrom
-    (inputs.map State.initial) scheduler players
+    (inputs.map State.initial) builder players
       execution.environmentRecall.length).support
   bounded : execution.environmentRecall.length ≤ horizon
   earlier : ∀ event : graph.EventId, event.val < rank →

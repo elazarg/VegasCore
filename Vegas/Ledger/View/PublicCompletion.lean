@@ -11,14 +11,14 @@ public import Vegas.Ledger.Execution.FailureEvidence
 
 Just after an event completes, the public view of the contract is a function of what the
 public observes of the graph, the accepted handles and the clock
-(`Vegas.EventGraphRuntime.State.Renewed.publicView`). The hidden value of a binding has no
+(`Vegas.Ledger.State.Renewed.publicView`). The hidden value of a binding has no
 influence. This stays so while the contract completes the events of players who have failed
-(`Vegas.EventGraphRuntime.State.Renewed.drain`).
+(`Vegas.Ledger.State.Renewed.drain`).
 -/
 
 noncomputable section
 
-namespace Vegas.EventGraphRuntime
+namespace Vegas.Ledger
 
 open EventGraph
 
@@ -53,13 +53,13 @@ theorem openEvent?_eq_some {view : PublicView graph} {event : graph.EventId}
 /-- There is time to include a packet for the event. -/
 def Timely (timeouts : EventTimeouts graph) (view : PublicView graph) (event : graph.EventId) :
     Prop :=
-  ∃ entered, view.activatedAt event = some entered ∧
+  ∃ entered, view.readySince event = some entered ∧
     view.clock - entered < timeouts.duration event
 
 /-- The event has been open for its whole duration. -/
 def Due (timeouts : EventTimeouts graph) (view : PublicView graph) (event : graph.EventId) :
     Prop :=
-  ∃ entered, view.activatedAt event = some entered ∧
+  ∃ entered, view.readySince event = some entered ∧
     timeouts.duration event ≤ view.clock - entered
 
 /-- The public view just after an event completes, or at the start: whatever is open has
@@ -69,7 +69,7 @@ def justOpened (observation : graph.PublicObservation) (accepted : AcceptedHandl
   observation
   accepted
   clock
-  activatedAt event :=
+  readySince event :=
     if event ∉ observation.completionOrder ∧ ∀ predecessor ∈ graph.order.predecessors event,
         predecessor ∈ observation.completionOrder then
       (graph.actor? event).map fun _ => clock
@@ -89,8 +89,8 @@ theorem timely_iff (timeouts : EventTimeouts graph) (state : State graph)
     (event : graph.EventId) :
     state.publicView.Timely timeouts event ↔ state.WithinDeadline timeouts event := by
   unfold PublicView.Timely WithinDeadline
-  change (∃ entered, state.activatedAt event = some entered ∧ _) ↔ _
-  cases state.activatedAt event with
+  change (∃ entered, state.readySince event = some entered ∧ _) ↔ _
+  cases state.readySince event with
   | none => simp
   | some entered => simp [publicView]
 
@@ -107,7 +107,7 @@ theorem expire_failed [DecidableEq Player] (timeouts : EventTimeouts graph)
   rw [dite_eq_left ready]
   split
   · rename_i absent
-    rw [show state.activatedAt event = some entered from activated] at absent
+    rw [show state.readySince event = some entered from activated] at absent
     cases absent
   · rename_i other found
     obtain rfl := Option.some.inj (activated.symm.trans found)
@@ -158,7 +158,7 @@ theorem executeSample_step [DecidableEq Player] (state : State graph) (event : g
     ∃ action, executeSample state event = (state.config.step event ready action).map fun config =>
       { state with
         config
-        activatedAt := refreshActivated config state.clock state.activatedAt } := by
+        readySince := refreshReady config state.clock state.readySince } := by
   unfold executeSample
   rw [dite_eq_left ready]
   cases view : nodeView graph event with
@@ -172,7 +172,7 @@ theorem executeSample_step [DecidableEq Player] (state : State graph) (event : g
 
 /-- Whatever is open has been open since now. -/
 def Renewed (state : State graph) : Prop :=
-  ∃ prior, state.activatedAt = refreshActivated state.config state.clock prior ∧
+  ∃ prior, state.readySince = refreshReady state.config state.clock prior ∧
     ∀ event, state.config.cut.Ready event → prior event = none
 
 /-- **The public view after a completion** depends on what the public observes then, on the
@@ -184,7 +184,7 @@ theorem Renewed.publicView {state : State graph} (renewed : state.Renewed) :
   obtain ⟨prior, activated, new⟩ := renewed
   refine (PublicView.mk.injEq ..).mpr ⟨rfl, rfl, rfl, funext fun event => ?_⟩
   rw [activated]
-  unfold refreshActivated
+  unfold refreshReady
   by_cases ready : state.config.cut.Ready event
   · rw [dite_eq_left ready]
     refine Eq.trans ?_ (ite_eq_left ((state.publicView_eventReady event).mpr ready)).symm
@@ -201,10 +201,10 @@ theorem renewed_of_step (alone : ∀ (config : graph.Config) {event other : grap
     {before after : State graph} {inputs : graph.Inputs} (invariant : before.Invariant inputs)
     {event : graph.EventId} (ready : before.config.cut.Ready event) {action : graph.Action event}
     (member : after.config ∈ (before.config.step event ready action).support)
-    (activated : after.activatedAt = refreshActivated after.config after.clock before.activatedAt) :
+    (activated : after.readySince = refreshReady after.config after.clock before.readySince) :
     after.Renewed := by
   refine ⟨_, activated, fun other opened => Option.not_isSome_iff_eq_none.mp fun earlier => ?_⟩
-  obtain rfl := alone _ ((invariant.activated_iff other).mp earlier).1 ready
+  obtain rfl := alone _ ((invariant.readySince_iff other).mp earlier).1 ready
   refine opened.1 ?_
   rw [before.config.step_cut other ready action _ member]
   exact (EventOrder.Cut.mem_complete _ _ ready other).mpr (Or.inl rfl)
@@ -222,9 +222,9 @@ theorem Renewed.drain (alone : ∀ (config : graph.Config) {event other : graph.
         invariant.completeAutomatic event eligible⟩
       rw [show (before.completeAutomatic event eligible).clock = before.clock from
         (before.completeFailure_tables event eligible.1).2.2]
-      exact before.completeFailure_activated event eligible.1 acting)
+      exact before.completeFailure_readySince event eligible.1 acting)
     _ state ⟨renewed, invariant⟩).1
 
 end State
 
-end Vegas.EventGraphRuntime
+end Vegas.Ledger

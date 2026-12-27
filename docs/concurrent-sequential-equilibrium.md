@@ -69,7 +69,7 @@ equilibrium (`Vegas.Examples.WaitingGame.perfect_disqualifies`), so beliefs play
 failure: it is enough that late play is rational.
 
 The builder is timely after every history, whatever the players sent
-(`Vegas.Examples.WaitingGame.contract`), so the Nash theorem applies to this very ledger. For the
+(`Vegas.Examples.WaitingGame.timely`), so the Nash theorem applies to this very ledger. For the
 same payoffs, without deposits, the compiled clients are a Nash equilibrium in which nobody is
 disqualified, while every sequential equilibrium disqualifies a player
 (`Vegas.Examples.WaitingGame.nash_but_not_sequential`).
@@ -141,7 +141,7 @@ checked.
   are at least $\tfrac12$ apart (`Vegas.Examples.GuessingGame.equilibrium_apart`).
 * For fixed clients, which may send anything, the law of the executions is within $e$ of the one with
   $e=0$ (`Vegas.Examples.GuessingGame.lottery_close`).
-* The builder is timely after every history (`Vegas.Examples.GuessingGame.contract`). The compiled clients
+* The builder is timely after every history (`Vegas.Examples.GuessingGame.timely`). The compiled clients
   of every profile are a Nash equilibrium (`Vegas.Examples.GuessingGame.clients_nash`), and their guess
   has the law that it has in the program (`Vegas.Examples.GuessingGame.clients_report`).
 

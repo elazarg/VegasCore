@@ -4,7 +4,7 @@ module
 
 public import Interaction.ReactiveRecall
 public import Interaction.ReactiveInvariant
-public import Interaction.ReactiveServiceInvariant
+public import Interaction.ReactiveRunInvariant
 
 @[expose] public section
 
@@ -44,25 +44,25 @@ theorem respond_entry_origin (execution : app.Execution) (who observer : Princip
   · exact Or.inl (app.respond_recall_other execution who observer same action ▸ member)
 
 /-- Every retained own response originates at a genuine earlier legal active
-callback, with its exact original private before-view. -/
+activation, with its exact original private before-view. -/
 theorem recorded_response_prefix
-    (initial : PMF app.State) (horizon : Nat) (scheduler : app.Scheduler)
+    (initial : PMF app.State) (horizon : Nat) (builder : app.Builder)
     (control : app.Control)
-    (trace : (app.protocol initial horizon scheduler).Trace (some control))
+    (trace : (app.protocol initial horizon builder).Trace (some control))
     (who : Principal) (entry : app.PlayerEntry) (recorded : entry ∈ control.execution.logs who) :
     ∃ before : app.Control,
-      Nonempty ((app.protocol initial horizon scheduler).Trace (some before)) ∧
+      Nonempty ((app.protocol initial horizon builder).Trace (some before)) ∧
       before.actor = some who ∧ entry.beforeView = before.execution.observe app who := by
-  have origin : ∀ {state} (_history : (app.protocol initial horizon scheduler).Trace state),
+  have origin : ∀ {state} (_history : (app.protocol initial horizon builder).Trace state),
       state.elim True (fun current => ∀ who entry, entry ∈ current.execution.logs who →
         ∃ before : app.Control,
-          Nonempty ((app.protocol initial horizon scheduler).Trace (some before)) ∧
+          Nonempty ((app.protocol initial horizon builder).Trace (some before)) ∧
           before.actor = some who ∧ entry.beforeView = before.execution.observe app who) := by
     intro state history
     induction history with
     | start => trivial
     | @extend source target prior joint legal reached ih =>
-        change target ∈ (app.transition initial horizon scheduler source joint).support at reached
+        change target ∈ (app.transition initial horizon builder source joint).support at reached
         cases source with
         | none =>
             obtain ⟨state, _, rfl⟩ := PMF.support_map .. ▸ reached

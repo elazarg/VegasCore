@@ -12,10 +12,10 @@ public import Interaction.ReactiveSupportedResponse
 
 noncomputable section
 namespace Vegas.Examples.LateOpeningLedger
-open SourceProgram EventGraph EventGraphRuntime Interaction GameTheory.Protocol
-  GameTheory.Math.Probability LateOpeningRuntimeSource
+open SourceProgram EventGraph Ledger Interaction GameTheory.Protocol
+  GameTheory.Math.Probability LateOpeningSource
 
-local notation "model" q => menu.information initial horizon (scheduler q)
+local notation "model" q => menu.information initial horizon (builder q)
 
 theorem submitted_opening (e : app.Execution) (material : app.Submission) (bit : Bool)
     (call : material.call.packet = .opening aliceEvent aliceCandidate ⟨.bool, bit⟩) :
@@ -30,15 +30,15 @@ theorem first_late_submission_rounds (q : Chance) (reward forfeit : ℝ) (deposi
     (positive : 0 ≤ reward) (penalty : 0 ≤ forfeit) (strict : reward + 2 * forfeit < deposit alice)
     (a : (model q).BehavioralAssessment)
     (equilibrium : a.IsSequentialEquilibrium (menu.decisionInformationAntichain initial horizon
-      (scheduler q)) (menu.bounded initial horizon (scheduler q)).wellFoundedHistories
+      (builder q)) (menu.bounded initial horizon (builder q)).wellFoundedHistories
       (fun who h => payoff reward forfeit deposit h.state who))
     (bit : Bool) (label : Fin 3) (material : app.Submission) (count : Nat) (fits : count ≤ 22) :
     let e := firstLateDecision bit label
-    let p := menu.decodeProfile initial horizon (scheduler q) a.strategy
+    let p := menu.decodeProfile initial horizon (builder q) a.strategy
     ⟨some material⟩ ∈ (p alice (e.logs alice) (e.observe app alice)).support →
-      ((app.runRounds (scheduler q) p count (e.respond app alice ⟨some material⟩)).map
+      ((app.runRounds (builder q) p count (e.respond app alice ⟨some material⟩)).map
         (ReactiveApplication.Execution.hideRecall app alice)) =
-      ((app.runRounds (scheduler q) (Function.update p alice app.silentPolicy) count
+      ((app.runRounds (builder q) (Function.update p alice app.silentPolicy) count
         (beforeBob bit label 0)).map (ReactiveApplication.Execution.hideRecall app alice)) := by
   intro e p chosen
   let canonical := disclosureSubmission (.opening aliceEvent aliceCandidate ⟨.bool, bit⟩)
@@ -47,10 +47,10 @@ theorem first_late_submission_rounds (q : Chance) (reward forfeit : ℝ) (deposi
   obtain ⟨site, info⟩ := first_late_site q bit label
   obtain ⟨hist, _⟩ := (a.belief alice site).support_nonempty
   have control := first_late_history_state q bit label site info hist
-  have trace : (menu.protocol initial horizon (scheduler q)).Trace (some ⟨22, some alice, e⟩) :=
+  have trace : (menu.protocol initial horizon (builder q)).Trace (some ⟨22, some alice, e⟩) :=
     control ▸ hist.1.trace
-  obtain ⟨after⟩ := menu.trace_respond initial horizon (scheduler q) 22 e alice
-    ⟨some material⟩ trace (menu.decodeProfile_admissible initial horizon (scheduler q)
+  obtain ⟨after⟩ := menu.trace_respond initial horizon (builder q) 22 e alice
+    ⟨some material⟩ trace (menu.decodeProfile_admissible initial horizon (builder q)
       a.strategy alice _ trace rfl _ chosen)
   have recalled :=  countRecall_history deadlines leaks (menu.toRawTrace _ _ _ trace)
   have packet := first_late_equilibrium_packet q reward forfeit deposit positive penalty strict a
@@ -74,7 +74,7 @@ theorem first_late_submission_rounds (q : Chance) (reward forfeit : ℝ) (deposi
     change app.packet (app.submit e.application alice material) alice (e.network.known alice)
       material = app.packet e.application alice [] canonical
     exact payload.trans (firstLate_opening_packet bit label).symm
-  exact app.runRounds_congr_of_unused_recall (scheduler q) quiet alice
+  exact app.runRounds_congr_of_unused_recall (builder q) quiet alice
     (by intro past view; simp [quiet]) count _ _ eq
 
 /-- Every supported first late send, even with a different private raw representation,
@@ -83,13 +83,13 @@ theorem first_late_submission_value (q : Chance) (reward forfeit : ℝ) (deposit
     (positive : 0 ≤ reward) (penalty : 0 ≤ forfeit) (strict : reward + 2 * forfeit < deposit alice)
     (a : (model q).BehavioralAssessment)
     (equilibrium : a.IsSequentialEquilibrium (menu.decisionInformationAntichain initial horizon
-      (scheduler q)) (menu.bounded initial horizon (scheduler q)).wellFoundedHistories
+      (builder q)) (menu.bounded initial horizon (builder q)).wellFoundedHistories
       (fun who h => payoff reward forfeit deposit h.state who))
     (bit : Bool) (label : Fin 3) (material : app.Submission) :
     let e := firstLateDecision bit label
-    let p := menu.decodeProfile initial horizon (scheduler q) a.strategy
+    let p := menu.decodeProfile initial horizon (builder q) a.strategy
     ⟨some material⟩ ∈ (p alice (e.logs alice) (e.observe app alice)).support →
-      expect (app.runRounds (scheduler q) p 22 (e.respond app alice ⟨some material⟩))
+      expect (app.runRounds (builder q) p 22 (e.respond app alice ⟨some material⟩))
         (fun final => payoff reward forfeit deposit (app.finished final) alice) =
       timingValue q p reward forfeit deposit bit label 0 := by
   intro e p chosen
@@ -102,20 +102,20 @@ theorem first_late_submission_value (q : Chance) (reward forfeit : ℝ) (deposit
   let val := fun z : app.Execution => payoff reward forfeit deposit (app.finished z) alice
   have means := congrArg (fun law => expect law val) same
   have paid (z : app.Execution) : val (hide z) = val z := rfl
-  change expect ((app.runRounds (scheduler q) p 22 next).map hide) val =
-    expect ((app.runRounds (scheduler q) quiet 22 (beforeBob bit label 0)).map hide) val at means
+  change expect ((app.runRounds (builder q) p 22 next).map hide) val =
+    expect ((app.runRounds (builder q) quiet 22 (beforeBob bit label 0)).map hide) val at means
   simpa only [expect_map, Function.comp_def, paid] using means
 
 /-- A type that strictly prefers the second late send waits with probability one at
-her actual first late callback. All admissible private aliases of a send are covered. -/
+her actual first late activation. All admissible private aliases of a send are covered. -/
 theorem waits_of_late_preference (q : Chance) (reward forfeit : ℝ) (deposit : Player → ℝ)
     (positive : 0 ≤ reward) (penalty : 0 ≤ forfeit) (strict : reward + 2 * forfeit < deposit alice)
     (a : (model q).BehavioralAssessment)
     (equilibrium : a.IsSequentialEquilibrium (menu.decisionInformationAntichain initial horizon
-      (scheduler q)) (menu.bounded initial horizon (scheduler q)).wellFoundedHistories
+      (builder q)) (menu.bounded initial horizon (builder q)).wellFoundedHistories
       (fun who h => payoff reward forfeit deposit h.state who)) (bit : Bool) (label : Fin 3) :
     let e := firstLateDecision bit label
-    let p := menu.decodeProfile initial horizon (scheduler q) a.strategy
+    let p := menu.decodeProfile initial horizon (builder q) a.strategy
     timingValue q p reward forfeit deposit bit label 0 < timingValue q p reward forfeit deposit
       bit label 1 → p alice (e.logs alice) (e.observe app alice) = PMF.pure ⟨none⟩ := by
   intro e p prefers
@@ -123,7 +123,7 @@ theorem waits_of_late_preference (q : Chance) (reward forfeit : ℝ) (deposit : 
   apply pmf_eq_pure_of_support_subset_singleton
   rintro ⟨_ | m⟩ chosen
   · rfl
-  · have score := menu.supported_response_value initial horizon (scheduler q)
+  · have score := menu.supported_response_value initial horizon (builder q)
       (utility := fun i s => payoff reward forfeit deposit s i) (site := site) equilibrium.1 22 e
       info
       (first_late_history_state q bit label site info) ⟨some m⟩ chosen

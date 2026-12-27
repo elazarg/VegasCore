@@ -257,51 +257,51 @@ theorem zero_true_not_isNash :
 
 /-- The ideal compiled game values the decoded publication and the actual
 compiled payment instructions under an arbitrary public scheduler. -/
-def compiledGame (bonus : Int) (scheduler : (setup bonus).informationGraph.PublicScheduler) :
+def compiledGame (bonus : Int) (builder : (setup bonus).informationGraph.PublicScheduler) :
     UtilityGame Player where
-  form := (setup bonus).eventGame scheduler
+  form := (setup bonus).eventGame builder
   utility outcome who := valuation bonus ((setup bonus).eventPublicOutcome outcome) who +
     (transferAmount (terminalPayouts (program bonus) outcome) who : ℝ)
 
 /-- Compilation preserves and reflects full-policy Nash for this concrete
 payment game; compiled deviations are not restricted to compiled source policies. -/
 theorem compiled_isNash_iff (bonus : Int)
-    (scheduler : (setup bonus).informationGraph.PublicScheduler)
+    (builder : (setup bonus).informationGraph.PublicScheduler)
     (sourceProfile : BehavioralProfile (program bonus)) :
-    IsNash (compiledGame bonus scheduler).form
-        (euPreference (compiledGame bonus scheduler).utility)
+    IsNash (compiledGame bonus builder).form
+        (euPreference (compiledGame bonus builder).utility)
         (compileEventProfile (program bonus) sourceProfile) ↔
       IsNash (game bonus).form (euPreference (game bonus).utility) sourceProfile := by
   have correspondence := (setup bonus).eventGame_paymentSum_approximate_nash_iff
-    (finiteBindingTypes bonus) scheduler (valuation bonus) 0 sourceProfile
+    (finiteBindingTypes bonus) builder (valuation bonus) 0 sourceProfile
   rw [← isNash_iff_isεNash_zero, ← isNash_iff_isεNash_zero] at correspondence
   rw [isNash_iff, isNash_iff] at correspondence ⊢
   simpa only [compiledGame, game, Setup.gameForm, Setup.publicRun, Setup.run, setup,
     SourceProgram.gameForm, PMF.pure_bind] using correspondence
 
-theorem compiled_bonus_true_isNash (scheduler : (setup 2).informationGraph.PublicScheduler) :
-    IsNash (compiledGame 2 scheduler).form
-      (euPreference (compiledGame 2 scheduler).utility)
+theorem compiled_bonus_true_isNash (builder : (setup 2).informationGraph.PublicScheduler) :
+    IsNash (compiledGame 2 builder).form
+      (euPreference (compiledGame 2 builder).utility)
       (compileEventProfile (program 2) (profile 2 true)) :=
-  (compiled_isNash_iff 2 scheduler _).mpr bonus_true_isNash
+  (compiled_isNash_iff 2 builder _).mpr bonus_true_isNash
 
-theorem compiled_zero_false_isNash (scheduler : (setup 0).informationGraph.PublicScheduler) :
-    IsNash (compiledGame 0 scheduler).form
-      (euPreference (compiledGame 0 scheduler).utility)
+theorem compiled_zero_false_isNash (builder : (setup 0).informationGraph.PublicScheduler) :
+    IsNash (compiledGame 0 builder).form
+      (euPreference (compiledGame 0 builder).utility)
       (compileEventProfile (program 0) (profile 0 false)) :=
-  (compiled_isNash_iff 0 scheduler _).mpr zero_false_isNash
+  (compiled_isNash_iff 0 builder _).mpr zero_false_isNash
 
-theorem compiled_bonus_false_not_isNash (scheduler : (setup 2).informationGraph.PublicScheduler) :
-    ¬ IsNash (compiledGame 2 scheduler).form
-      (euPreference (compiledGame 2 scheduler).utility)
+theorem compiled_bonus_false_not_isNash (builder : (setup 2).informationGraph.PublicScheduler) :
+    ¬ IsNash (compiledGame 2 builder).form
+      (euPreference (compiledGame 2 builder).utility)
       (compileEventProfile (program 2) (profile 2 false)) :=
-  fun equilibrium => bonus_false_not_isNash ((compiled_isNash_iff 2 scheduler _).mp equilibrium)
+  fun equilibrium => bonus_false_not_isNash ((compiled_isNash_iff 2 builder _).mp equilibrium)
 
-theorem compiled_zero_true_not_isNash (scheduler : (setup 0).informationGraph.PublicScheduler) :
-    ¬ IsNash (compiledGame 0 scheduler).form
-      (euPreference (compiledGame 0 scheduler).utility)
+theorem compiled_zero_true_not_isNash (builder : (setup 0).informationGraph.PublicScheduler) :
+    ¬ IsNash (compiledGame 0 builder).form
+      (euPreference (compiledGame 0 builder).utility)
       (compileEventProfile (program 0) (profile 0 true)) :=
-  fun equilibrium => zero_true_not_isNash ((compiled_isNash_iff 0 scheduler _).mp equilibrium)
+  fun equilibrium => zero_true_not_isNash ((compiled_isNash_iff 0 builder _).mp equilibrium)
 
 /-- The same program-derived transfer is settled by an arbitrary terminal
 audit; expected utility subtracts its actual marginal collection charge. -/

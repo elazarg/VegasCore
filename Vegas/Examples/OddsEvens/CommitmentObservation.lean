@@ -6,20 +6,20 @@ public import Vegas.Examples.OddsEvens.ClientPosterior
 
 @[expose] public section
 
-/-! # Odd's first ready commitment callback in the periodic service -/
+/-! # Odd's first ready commitment activation in the periodic ledger -/
 
 noncomputable section
 
 namespace Vegas.Examples.OddsEvensLedgerClient
 
-open OddsEvens EventGraphRuntime Interaction GameTheory.Math.Probability
+open OddsEvens Ledger Interaction GameTheory.Math.Probability
 
-local notation "schedule" => OddsEvensService.scheduler
-local notation "leaks" => OddsEvensService.leaks
-local notation "horizon" => OddsEvensService.horizon
+local notation "schedule" => OddsEvensLedger.builder
+local notation "leaks" => OddsEvensLedger.leaks
+local notation "horizon" => OddsEvensLedger.horizon
 local notation "oddEvent" => eventId 1
 
-/-- Find the first ready commitment observation in Odd's recorded callbacks. -/
+/-- Find the first ready commitment observation in Odd's recorded activations. -/
 def firstReadyOddObservationOfRecall (entries : List app.PlayerEntry) :
     Option (List app.PlayerEntry × app.PlayerView) :=
   let index := entries.findIdx fun entry =>
@@ -53,14 +53,14 @@ private theorem history (bit : Bool) (start : app.Execution)
     (reached : start ∈ (fixedFirstCommitmentRun bit).support) :
     HonestHistory (PMF.pure initialInputs) horizon schedule odd start := by
   have initial : initialExecution ∈ (app.roundsFrom
-      ((PMF.pure initialInputs).map EventGraphRuntime.State.initial) schedule (fixedPlayers bit)
+      ((PMF.pure initialInputs).map Ledger.State.initial) schedule (fixedPlayers bit)
         initialExecution.environmentRecall.length).support :=
     (PrefixBoundary.initial _ _ _ _ (by simp) (EventOrder.Cut.empty_isPrefix _)).supported
   obtain ⟨supported, within⟩ := app.roundsFrom_runUntilHorizon _ _ initial (by decide) reached
   exact .of_roundsFrom serial (fun _ other => Function.update_of_ne other _ _) supported within
 
-/-- The two fixed-bit branches of the periodic service have identical laws
-of Odd's preceding recall and view at its first ready commitment callback. -/
+/-- The two fixed-bit branches of the periodic ledger have identical laws
+of Odd's preceding recall and view at its first ready commitment activation. -/
 theorem oddCommitmentWindow_firstReadyOddObservation :
     (oddCommitmentWindow false).map firstReadyOddObservation =
       (oddCommitmentWindow true).map firstReadyOddObservation := by
@@ -95,7 +95,7 @@ private theorem oddCommitmentWindow_stored (bit : Bool) (final : app.Execution)
     (fun field value => EventGraph.Config.Step.path_store_of_some path field value)
     (.success bit) stored
 
-/-- Conditioning on a supported first ready Odd callback preserves the fair
+/-- Conditioning on a supported first ready Odd activation preserves the fair
 law of Even's bit from the ordinary commitment lottery. -/
 theorem firstReadyOddCommitment_posterior
     (observed : List app.PlayerEntry × app.PlayerView)

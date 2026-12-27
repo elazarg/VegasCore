@@ -9,7 +9,7 @@ public import Vegas.Ledger.Response.CanonicalDecision
 
 /-! # Computing the canonical prepared slot from finite recall -/
 
-namespace Vegas.EventGraphRuntime
+namespace Vegas.Ledger
 
 open Interaction
 
@@ -65,19 +65,19 @@ theorem boundedCanonicalSlot_eq (who : Player) (view : PlayerView graph) (recall
       Nat.find_min existsFresh earlier ((preparedSlotFresh_spec _ _).mp found))
   · contradiction
 
-/-- At every initialized service history, finite slot selection implements the
+/-- At every initialized ledger history, finite slot selection implements the
 canonical packet client's choice, including after arbitrary player deviations. -/
 theorem boundedCanonicalSlot_history (timeouts : EventTimeouts graph)
     (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
     (inputs : PMF graph.Inputs) (horizon : Nat)
-    (scheduler : (reactiveApplication timeouts leaks).Scheduler)
+    (builder : (reactiveApplication timeouts leaks).Builder)
     (control : (reactiveApplication timeouts leaks).Control)
     (trace : ((reactiveApplication timeouts leaks).protocol (inputs.map State.initial)
-      horizon scheduler).Trace (some control)) (who : Player) :
+      horizon builder).Trace (some control)) (who : Player) :
     let view := (control.execution.observe (reactiveApplication timeouts leaks) who).application
     boundedCanonicalSlot (view.publicView.bindingCount who) (control.execution.logs who).length
       (preparedSlotFresh view) = canonicalFreshSlot who view := by
   exact boundedCanonicalSlot_eq who _ _ (reactiveFreshSlot_le_recall timeouts leaks
-    control.execution who (candidateRecall_history timeouts leaks inputs horizon scheduler trace))
+    control.execution who (candidateRecall_history timeouts leaks inputs horizon builder trace))
 
-end Vegas.EventGraphRuntime
+end Vegas.Ledger

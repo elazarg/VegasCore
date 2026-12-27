@@ -12,24 +12,24 @@ public import Vegas.Ledger.View.PublicCompletion
 /-! # The delivery record of a one-packet run
 
 A run of the one-packet game delivers the choices of a program through a network, a
-scheduler and a contract. The *service record* (`Vegas.ServiceRecord`) is everything
-about a run except the hidden values: what the scheduler sees and remembers, the
+builder and a contract. The *run record* (`Vegas.RunRecord`) is everything
+about a run except the hidden values: what the builder sees and remembers, the
 packets that leaked to each player, and what each player saw and sent at its turns.
 The *delivery record* (`Vegas.DeliveryRecord`) adds one hidden value: the one that the open
 event opens. Its owner knows it, and may choose when to send by it.
 
 The rest of the file reads the record: whether the choice for the open event has been
-sent (`Vegas.ServiceRecord.Sent`), whose turn it is (`Vegas.DeliveryRecord.turn`),
+sent (`Vegas.RunRecord.Sent`), whose turn it is (`Vegas.DeliveryRecord.turn`),
 whose packet is late (`Vegas.DeliveryRecord.late`), and what the player at its turn
 knows (`Vegas.DeliveryRecord.key`). It also gives the effect of a response
-(`Vegas.ServiceRecord.respond`) and of a scheduler round (`Vegas.ServiceRecord.round`).
+(`Vegas.RunRecord.respond`) and of a builder round (`Vegas.RunRecord.round`).
 -/
 
 noncomputable section
 
 namespace Vegas
 
-open SourceProgram GameTheory GameTheory.Math.Probability Interaction EventGraphRuntime
+open SourceProgram GameTheory GameTheory.Math.Probability Interaction Ledger
 
 variable {Player : Type} {L : IExpr} [IExpr.ResultTypes L]
 
@@ -91,23 +91,23 @@ abbrev TurnRecord :=
     setup.informationGraph))
 
 /-- **Everything about a run except the hidden values.** -/
-@[ext] structure ServiceRecord where
-  /-- Scheduler rounds left. -/
+@[ext] structure RunRecord where
+  /-- Builder rounds left. -/
   remaining : Nat
   /-- The player being activated, if any. -/
   actor : Option Player
-  /-- The scheduler's earlier views and commands. -/
+  /-- The builder's earlier views and commands. -/
   rounds : List (application setup timeouts leaks).EnvironmentEntry
-  /-- What the scheduler sees now: the public network, the contract, the receipts. -/
+  /-- What the builder sees now: the public network, the contract, the receipts. -/
   outside : (application setup timeouts leaks).EnvironmentView
   /-- The pending packets leaked to each player. -/
   leaked : Player → List (Message Player (WitnessedPacket setup.informationGraph))
   /-- The earlier turns of each player. -/
   turns : Player → List (TurnRecord setup timeouts leaks)
 
-/-- The service record of a state of the one-packet game. -/
-def serviceRecord (control : (application setup timeouts leaks).Control) :
-    ServiceRecord setup timeouts leaks where
+/-- The run record of a state of the one-packet game. -/
+def runRecord (control : (application setup timeouts leaks).Control) :
+    RunRecord setup timeouts leaks where
   remaining := control.remaining
   actor := control.actor
   rounds := control.execution.environmentRecall
@@ -118,9 +118,9 @@ def serviceRecord (control : (application setup timeouts leaks).Control) :
 
 variable {setup timeouts leaks}
 
-namespace ServiceRecord
+namespace RunRecord
 
-variable (r : ServiceRecord setup timeouts leaks)
+variable (r : RunRecord setup timeouts leaks)
 
 /-- The public view of the contract. -/
 def contract : PublicView setup.informationGraph := r.outside.application
@@ -144,7 +144,7 @@ def late : Option Player :=
 
 /-- The effect of a response that submits the given packet, or none. -/
 def respond (who : Player) (packet : Option (WitnessedPacket setup.informationGraph)) :
-    ServiceRecord setup timeouts leaks :=
+    RunRecord setup timeouts leaks :=
   { r with
     actor := none
     outside := { r.outside with
@@ -154,12 +154,12 @@ def respond (who : Player) (packet : Option (WitnessedPacket setup.informationGr
         r.turns who ++ [(r.seen who, packet.map fun packet => (r.network.submit who packet).1)]
       else r.turns observer }
 
-/-- The effect of a scheduler round that leaves the given public view and leaked
+/-- The effect of a builder round that leaves the given public view and leaked
 packets. -/
 def round (command : (application setup timeouts leaks).Command)
     (outside : (application setup timeouts leaks).EnvironmentView)
     (leaked : Player → List (Message Player (WitnessedPacket setup.informationGraph))) :
-    ServiceRecord setup timeouts leaks where
+    RunRecord setup timeouts leaks where
   remaining := r.remaining - 1
   actor := command.actor? (application setup timeouts leaks)
   rounds := r.rounds ++ [⟨r.outside, command⟩]
@@ -167,10 +167,10 @@ def round (command : (application setup timeouts leaks).Command)
   leaked := leaked
   turns := r.turns
 
-end ServiceRecord
+end RunRecord
 
-@[simp] theorem serviceRecord_network (control : (application setup timeouts leaks).Control) :
-    (serviceRecord setup timeouts leaks control).network = control.execution.network := rfl
+@[simp] theorem runRecord_network (control : (application setup timeouts leaks).Control) :
+    (runRecord setup timeouts leaks control).network = control.execution.network := rfl
 
 /-- The packet that a response emits. -/
 def emitted (execution : (application setup timeouts leaks).Execution) (who : Player)
@@ -181,13 +181,13 @@ def emitted (execution : (application setup timeouts leaks).Execution) (who : Pl
       ((application setup timeouts leaks).submit execution.application who submission) who
       (execution.network.known who) submission
 
-/-- **A response on the service record.** Only the emitted packet matters. -/
-theorem serviceRecord_respond (control : (application setup timeouts leaks).Control)
+/-- **A response on the run record.** Only the emitted packet matters. -/
+theorem runRecord_respond (control : (application setup timeouts leaks).Control)
     (who : Player) (action : (application setup timeouts leaks).Action) :
-    serviceRecord setup timeouts leaks { control with
+    runRecord setup timeouts leaks { control with
       actor := none
       execution := control.execution.respond (application setup timeouts leaks) who action } =
-      (serviceRecord setup timeouts leaks control).respond who
+      (runRecord setup timeouts leaks control).respond who
         (emitted control.execution who action) := by
   have turns : ∀ (packet : Option (Message Player (WitnessedPacket setup.informationGraph))),
       (control.execution.respond (application setup timeouts leaks) who action).logs who =
@@ -196,9 +196,9 @@ theorem serviceRecord_respond (control : (application setup timeouts leaks).Cont
       ∀ observer, ((control.execution.respond (application setup timeouts leaks) who
           action).logs observer).map (fun entry =>
             (operationalView setup timeouts leaks entry.beforeView, entry.emitted)) =
-        if observer = who then (serviceRecord setup timeouts leaks control).turns who ++
-            [((serviceRecord setup timeouts leaks control).seen who, packet)]
-          else (serviceRecord setup timeouts leaks control).turns observer := by
+        if observer = who then (runRecord setup timeouts leaks control).turns who ++
+            [((runRecord setup timeouts leaks control).seen who, packet)]
+          else (runRecord setup timeouts leaks control).turns observer := by
     intro packet logs observer
     split
     · rename_i same
@@ -210,9 +210,9 @@ theorem serviceRecord_respond (control : (application setup timeouts leaks).Cont
         different]
       rfl
   rcases action with ⟨_ | submission⟩
-  · refine ServiceRecord.ext rfl rfl rfl rfl rfl (funext (turns none ?_))
+  · refine RunRecord.ext rfl rfl rfl rfl rfl (funext (turns none ?_))
     simp [ReactiveApplication.Execution.respond]
-  · refine ServiceRecord.ext rfl rfl rfl ?_ rfl (funext (turns (some _) ?_))
+  · refine RunRecord.ext rfl rfl rfl ?_ rfl (funext (turns (some _) ?_))
     · change ReactiveApplication.EnvironmentView.mk _ _ _ = _
       congr 1
       exact (reactive_respond_application timeouts leaks control.execution who
@@ -220,17 +220,17 @@ theorem serviceRecord_respond (control : (application setup timeouts leaks).Cont
     · simp only [ReactiveApplication.Execution.respond, ↓reduceIte]
       rfl
 
-/-- **A scheduler round on the service record.** -/
-theorem serviceRecord_round {remaining : Nat} {actor : Option Player}
+/-- **A builder round on the run record.** -/
+theorem runRecord_round {remaining : Nat} {actor : Option Player}
     {execution next : (application setup timeouts leaks).Execution}
     {command : (application setup timeouts leaks).Command}
     (reached : next ∈ (execution.environmentStep (application setup timeouts leaks)
       command).support) :
-    serviceRecord setup timeouts leaks
+    runRecord setup timeouts leaks
         ⟨remaining, command.actor? (application setup timeouts leaks), next⟩ =
-      (serviceRecord setup timeouts leaks ⟨remaining + 1, actor, execution⟩).round command
+      (runRecord setup timeouts leaks ⟨remaining + 1, actor, execution⟩).round command
         (next.observeEnvironment (application setup timeouts leaks)) next.network.leaked := by
-  refine ServiceRecord.ext rfl rfl ?_ rfl rfl (funext fun who => ?_)
+  refine RunRecord.ext rfl rfl ?_ rfl rfl (funext fun who => ?_)
   · obtain ⟨next, _, rfl⟩ := PMF.support_map .. ▸ reached
     rfl
   · change (next.logs who).map _ = (execution.logs who).map _
@@ -308,37 +308,37 @@ def before : List (Option (TurnKey setup timeouts leaks)) :=
 end TurnKey
 
 variable (setup timeouts leaks) in
-/-- **The delivery record**: the service record, and the value that the open event opens, if it
-opens one. There is no service record before the initial draw. -/
+/-- **The delivery record**: the run record, and the value that the open event opens, if it
+opens one. There is no run record before the initial draw. -/
 @[ext] structure DeliveryRecord where
-  service : Option (ServiceRecord setup timeouts leaks)
+  run : Option (RunRecord setup timeouts leaks)
   toOpen : Option (Raw L)
 
 namespace DeliveryRecord
 
 /-- The choice for the open event has been sent. -/
-def Sent (d : DeliveryRecord setup timeouts leaks) : Prop := ∃ r ∈ d.service, r.Sent
+def Sent (d : DeliveryRecord setup timeouts leaks) : Prop := ∃ r ∈ d.run, r.Sent
 
 /-- What the program shows at the point that the contract has reached. -/
 def shown (d : DeliveryRecord setup timeouts leaks) : Option (Shown setup) :=
-  d.service.map fun r => ⟨r.contract.observation, d.toOpen⟩
+  d.run.map fun r => ⟨r.contract.observation, d.toOpen⟩
 
 open Classical in
 /-- The player whose turn it is to act for the program. -/
 def turn (d : DeliveryRecord setup timeouts leaks) : Option Player :=
-  d.service.bind fun r => if r.Sent then none else
+  d.run.bind fun r => if r.Sent then none else
     r.actor.filter fun who => (r.contract.ownTurn? who).isSome
 
 /-- The player whose delivery is late. -/
 def late (d : DeliveryRecord setup timeouts leaks) : Option Player :=
-  d.service.bind ServiceRecord.late
+  d.run.bind RunRecord.late
 
 open Classical in
 /-- The chances at which the player who is late has kept silent, as long as it has sent
 nothing. -/
 def waited (d : DeliveryRecord setup timeouts leaks) :
     List (Option (TurnKey setup timeouts leaks)) :=
-  d.service.elim [] fun r => if r.Sent then [] else r.late.elim [] fun who =>
+  d.run.elim [] fun r => if r.Sent then [] else r.late.elim [] fun who =>
     TurnKey.chances who d.toOpen r.contract.openEvent? (r.turns who).reverse
 
 end DeliveryRecord
@@ -347,7 +347,7 @@ variable (setup timeouts leaks) in
 /-- The delivery record of a state of the one-packet game. -/
 def deliveryRecord (state : (application setup timeouts leaks).ProtocolState) :
     DeliveryRecord setup timeouts leaks where
-  service := state.map (serviceRecord setup timeouts leaks)
-  toOpen := (nativeDecodedState setup timeouts leaks state).bind (toOpen setup)
+  run := state.map (runRecord setup timeouts leaks)
+  toOpen := (ledgerDecodedState setup timeouts leaks state).bind (toOpen setup)
 
 end Vegas

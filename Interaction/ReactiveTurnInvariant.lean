@@ -26,13 +26,13 @@ variable {Principal : Type} [DecidableEq Principal] (app : ReactiveApplication P
 
 /-- Every step of the builder preserves the property, and so does every response that is
 `allowed`. -/
-structure TurnInvariant (scheduler : app.Scheduler)
+structure TurnInvariant (builder : app.Builder)
     (allowed : Principal → app.Execution → app.Action → Prop) (property : app.Control → Prop) :
     Prop where
   respond : ∀ remaining who execution action, property ⟨remaining, some who, execution⟩ →
     allowed who execution action → property ⟨remaining, none, execution.respond app who action⟩
   environment : ∀ remaining execution next command, property ⟨remaining + 1, none, execution⟩ →
-    command ∈ (scheduler execution.environmentRecall (execution.observeEnvironment app)).support →
+    command ∈ (builder execution.environmentRecall (execution.observeEnvironment app)).support →
     next ∈ (execution.environmentStep app command).support →
       property ⟨remaining, command.actor? app, next⟩
 
@@ -41,18 +41,18 @@ def Follows (players : Principal → app.Policy) (who : Principal) (execution : 
     (action : app.Action) : Prop :=
   action ∈ (players who (execution.logs who) (execution.observe app who)).support
 
-variable {app} {scheduler : app.Scheduler}
+variable {app} {builder : app.Builder}
   {allowed : Principal → app.Execution → app.Action → Prop} {property : app.Control → Prop}
 
 namespace TurnInvariant
 
-theorem dispatch (invariant : app.TurnInvariant scheduler allowed property)
+theorem dispatch (invariant : app.TurnInvariant builder allowed property)
     (players : Principal → app.Policy)
     (within : ∀ who execution action, app.Follows players who execution action →
       allowed who execution action)
     (remaining : ℕ) (command : app.Command) (execution next : app.Execution)
     (valid : property ⟨remaining + 1, none, execution⟩)
-    (chosen : command ∈ (scheduler execution.environmentRecall
+    (chosen : command ∈ (builder execution.environmentRecall
       (execution.observeEnvironment app)).support)
     (reached : next ∈ (app.dispatch players command execution).support) :
     property ⟨remaining, none, next⟩ := by
@@ -68,13 +68,13 @@ theorem dispatch (invariant : app.TurnInvariant scheduler allowed property)
       obtain ⟨action, played, rfl⟩ := (PMF.mem_support_map_iff ..).mp resumed
       exact invariant.respond remaining who middle action between (within who middle action played)
 
-theorem runRounds (invariant : app.TurnInvariant scheduler allowed property)
+theorem runRounds (invariant : app.TurnInvariant builder allowed property)
     (players : Principal → app.Policy)
     (within : ∀ who execution action, app.Follows players who execution action →
       allowed who execution action)
     (remaining count : ℕ) (execution next : app.Execution)
     (valid : property ⟨remaining + count, none, execution⟩)
-    (reached : next ∈ (app.runRounds scheduler players count execution).support) :
+    (reached : next ∈ (app.runRounds builder players count execution).support) :
     property ⟨remaining, none, next⟩ := by
   induction count generalizing execution with
   | zero =>
@@ -87,10 +87,10 @@ theorem runRounds (invariant : app.TurnInvariant scheduler allowed property)
         middle valid chosen dispatched) continued
 
 /-- The property holds in every history if the players may respond as they like. -/
-theorem history (invariant : app.TurnInvariant scheduler (fun _ _ _ => True) property)
+theorem history (invariant : app.TurnInvariant builder (fun _ _ _ => True) property)
     (initial : PMF app.State) (horizon : ℕ)
     (start : ∀ state ∈ initial.support, property ⟨horizon, none, Execution.initial app state⟩) :
-    ∀ {state} (_ : (app.protocol initial horizon scheduler).Trace state) (control : app.Control),
+    ∀ {state} (_ : (app.protocol initial horizon builder).Trace state) (control : app.Control),
       state = some control → property control := by
   intro state trace
   induction trace with
@@ -122,7 +122,7 @@ theorem history (invariant : app.TurnInvariant scheduler (fun _ _ _ => True) pro
 
 /-- Two profiles give the same law of the next `count` rounds if they agree on all turns in these
 rounds. -/
-theorem runRounds_congr (invariant : app.TurnInvariant scheduler allowed property)
+theorem runRounds_congr (invariant : app.TurnInvariant builder allowed property)
     (players others : Principal → app.Policy)
     (within : ∀ who execution action, app.Follows players who execution action →
       allowed who execution action)
@@ -131,13 +131,13 @@ theorem runRounds_congr (invariant : app.TurnInvariant scheduler allowed propert
     (same : ∀ left who execution, remaining ≤ left → property ⟨left, some who, execution⟩ →
       players who (execution.logs who) (execution.observe app who) =
         others who (execution.logs who) (execution.observe app who)) :
-    app.runRounds scheduler players count execution =
-      app.runRounds scheduler others count execution := by
+    app.runRounds builder players count execution =
+      app.runRounds builder others count execution := by
   induction count generalizing execution with
   | zero => rfl
   | succ count ih =>
-      have first : app.round scheduler players execution =
-          app.round scheduler others execution := by
+      have first : app.round builder players execution =
+          app.round builder others execution := by
         refine bind_congr_on_support _ fun command chosen => ?_
         refine bind_congr_on_support _ fun middle moved => ?_
         cases actor : command.actor? app with
@@ -148,8 +148,8 @@ theorem runRounds_congr (invariant : app.TurnInvariant scheduler allowed propert
             rw [actor] at between
             change (players who _ _).map _ = (others who _ _).map _
             rw [same _ who middle (Nat.le_add_right ..) between]
-      change (app.round scheduler players execution).bind _ =
-        (app.round scheduler others execution).bind _
+      change (app.round builder players execution).bind _ =
+        (app.round builder others execution).bind _
       rw [← first]
       refine bind_congr_on_support _ fun middle moved => ?_
       obtain ⟨command, chosen, dispatched⟩ := (PMF.mem_support_bind_iff ..).mp moved

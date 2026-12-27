@@ -4,19 +4,19 @@ module
 
 public import Vegas.Ledger.Execution.Application
 public import Interaction.ReactiveInvariant
-public import Interaction.ReactiveServiceInvariant
+public import Interaction.ReactiveRunInvariant
 public import Interaction.ReactiveProvenance
 
 @[expose] public section
 
 /-! # Own signed data behind commitments and accepted handles
 
-Every operation of the reactive runtime keeps a fixed candidate fixed
-(`Vegas.EventGraphRuntime.fixesCandidates_step`) and keeps the accepted handle
-of every initial binding input (`Vegas.EventGraphRuntime.keepsInputHandles_step`).
+Every operation of the ledger keeps a fixed candidate fixed
+(`Vegas.Ledger.fixesCandidates_step`) and keeps the accepted handle
+of every initial binding input (`Vegas.Ledger.keepsInputHandles_step`).
 
-Along every history, under arbitrary responses and scheduler choices, the
-following hold together (`Vegas.EventGraphRuntime.SignedCommitments`):
+Along every history, under arbitrary responses and builder choices, the
+following hold together (`Vegas.Ledger.SignedCommitments`):
 
 * every envelope a player recalls emitting is signed by it and carries the
   packet of the submission it recalls making;
@@ -32,7 +32,7 @@ a fresh commitment handle, and the signed binding behind an opened handle.
 
 noncomputable section
 
-namespace Vegas.EventGraphRuntime
+namespace Vegas.Ledger
 
 open Interaction EventGraph GameTheory.Math.Probability
 
@@ -92,7 +92,7 @@ theorem handle_tables_cases (state next : State graph) (message : Message Player
       exact Or.inr (handle_resolution_tables timeouts state next _
         (fun _ _ same => by cases same) accepted)
 
-/-- Inclusion with automatic service has the native admission table effect. -/
+/-- Inclusion with automatic completion has the ledger admission table effect. -/
 theorem reactiveHandle_tables_cases (state next : State graph)
     (message : Message Player (WitnessedPacket graph))
     (accepted : (reactiveApplication timeouts leaks).handle state message = some next) :
@@ -101,14 +101,14 @@ theorem reactiveHandle_tables_cases (state next : State graph)
       next.accepted = Function.update state.accepted (.inr event) (some candidate) ∧
       candidate.1 = message.id.1) ∨
     (next.accepted = state.accepted ∧ next.candidates = state.candidates) := by
-  obtain ⟨native, handled, nextEq⟩ := reactiveHandle_call accepted
+  obtain ⟨onLedger, handled, nextEq⟩ := reactiveHandle_call accepted
   rw [← nextEq]
-  rcases handle_tables_cases timeouts state native ⟨message.id, message.payload.call⟩ handled with
+  rcases handle_tables_cases timeouts state onLedger ⟨message.id, message.payload.call⟩ handled with
     ⟨event, candidate, call, candidates, handles, owner⟩ | ⟨handles, candidates⟩
-  · exact Or.inl ⟨event, candidate, call, native.drain_tables.2.1.trans candidates,
-      native.drain_tables.1.trans handles, owner⟩
-  · exact Or.inr ⟨native.drain_tables.1.trans handles,
-      native.drain_tables.2.1.trans candidates⟩
+  · exact Or.inl ⟨event, candidate, call, onLedger.drain_tables.2.1.trans candidates,
+      onLedger.drain_tables.1.trans handles, owner⟩
+  · exact Or.inr ⟨onLedger.drain_tables.1.trans handles,
+      onLedger.drain_tables.2.1.trans candidates⟩
 
 /-- Environment steps preserve a candidate lookup when each pending
 commitment's freeze preserves that lookup. -/
@@ -174,7 +174,7 @@ theorem environment_lookup_of_freeze
                 exact keep message present event handle packet handleOwner
               · rw [same]
 
-/-- **Fixed candidates stay fixed** under every runtime operation. -/
+/-- **Fixed candidates stay fixed** under every ledger operation. -/
 theorem fixesCandidates_step :
     (reactiveApplication timeouts leaks).StepRelation FixesCandidates where
   refl _ _ fixed := fixed
@@ -195,7 +195,7 @@ theorem fixesCandidates_step :
     rw [(reactiveApplication_environment_tables timeouts leaks state next command reached).2]
     exact fixed
 
-/-- **Initial input handles stay accepted** under every runtime operation. -/
+/-- **Initial input handles stay accepted** under every ledger operation. -/
 theorem keepsInputHandles_step :
     (reactiveApplication timeouts leaks).StepRelation KeepsInputHandles where
   refl _ _ := rfl
@@ -428,26 +428,26 @@ theorem SignedCommitments.environmentStep
     rw [inputs input] at accepted
     exact valid.inputHandles input candidate accepted
 
-/-- The invariant is a service invariant under every scheduler. -/
-theorem signedCommitments_invariant (scheduler : (reactiveApplication timeouts leaks).Scheduler) :
-    (reactiveApplication timeouts leaks).ServiceInvariant scheduler
+/-- The invariant is a ledger invariant under every builder. -/
+theorem signedCommitments_invariant (builder : (reactiveApplication timeouts leaks).Builder) :
+    (reactiveApplication timeouts leaks).RunInvariant builder
       (SignedCommitments timeouts leaks) where
   respond _ who action valid := valid.respond timeouts leaks who action
   environment _ _ command valid _ reached := valid.environmentStep timeouts leaks command reached
 
 /-- **Signed commitments along every history.** Under an initial law of
-initial runtime states, every history of the runtime, under arbitrary responses
-and scheduler choices, satisfies the invariant. -/
+initial ledger states, every history of the ledger, under arbitrary responses
+and builder choices, satisfies the invariant. -/
 theorem signedCommitments_history (initial : PMF (reactiveApplication timeouts leaks).State)
     (initialized : ∀ state ∈ initial.support, ∃ inputs, state = State.initial inputs)
-    (horizon : Nat) (scheduler : (reactiveApplication timeouts leaks).Scheduler)
+    (horizon : Nat) (builder : (reactiveApplication timeouts leaks).Builder)
     {control : (reactiveApplication timeouts leaks).Control}
-    (trace : ((reactiveApplication timeouts leaks).protocol initial horizon scheduler).Trace
+    (trace : ((reactiveApplication timeouts leaks).protocol initial horizon builder).Trace
       (some control)) :
     SignedCommitments timeouts leaks control.execution :=
-  (signedCommitments_invariant timeouts leaks scheduler).history initial horizon
+  (signedCommitments_invariant timeouts leaks builder).history initial horizon
     (fun state supported => by
       obtain ⟨inputs, rfl⟩ := initialized state supported
       exact signedCommitments_initial timeouts leaks inputs) trace
 
-end Vegas.EventGraphRuntime
+end Vegas.Ledger

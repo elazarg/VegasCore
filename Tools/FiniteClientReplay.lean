@@ -7,7 +7,7 @@ public import GameTheoryExtensions.Math.Probability.FiniteObservation
 
 @[expose] public section
 
-/-! # Checking a complete rational finite-client witness and its callback projection -/
+/-! # Checking a complete rational finite-client witness and its activation projection -/
 
 namespace Tools.IndexedClientWitness
 
@@ -44,24 +44,25 @@ def imageMatches (name : String) (source target : Array ℚ) (map : Json) : Coll
 def fidelityComparisons (constants : Array ℚ) (games : Array Game) (f : Json) :
     Collection Unit := do
   let game (key : String) := do atIndex games (← (← f.getObjVal? key).getNat?)
-  let native ← game "onePacket"
+  let onLedger ← game "onePacket"
   let effective ← game "effective"
   let raw ← game "raw"
-  unless native.equilibrium && raw.equilibrium do throw "missing native or raw equilibrium test"
+  unless onLedger.equilibrium && raw.equilibrium do throw "missing onLedger or raw equilibrium test"
   let rows (key : String) := do (← f.getObjVal? key).getArr?
   let masses (j : Json) : Check (Array ℚ) := do (← j.getArr?).mapM (scalar constants)
   for query in ← rows "prescribed" do
     let q ← items query 2
-    let site ← atIndex native.sites (← q[0]!.getNat?)
+    let site ← atIndex onLedger.sites (← q[0]!.getNat?)
     emit "prescribed source action" (.equal site.input.action (← masses q[1]!))
   for query in ← rows "replay" do
     let q ← items query 3
-    let site ← atIndex native.sites (← q[0]!.getNat?)
+    let site ← atIndex onLedger.sites (← q[0]!.getNat?)
     imageMatches "replay" site.input.belief (← masses q[2]!) q[1]!
   for query in ← rows "boundaries" do
     let q ← items query 3
-    imageMatches "boundary" (← native.runRow (← q[0]!.getNat?)) (← masses q[2]!) q[1]!
-  for (site, query) in native.sites.zip (← items (← f.getObjVal? "inclusion") native.sites.size) do
+    imageMatches "boundary" (← onLedger.runRow (← q[0]!.getNat?)) (← masses q[2]!) q[1]!
+  for (site, query) in onLedger.sites.zip (← items (← f.getObjVal? "inclusion") onLedger.sites.size)
+    do
     let q ← items query 3
     let other ← atIndex effective.sites (← q[0]!.getNat?)
     unless site.player == other.player do throw "inclusion changes the row owner"
@@ -146,7 +147,7 @@ def parsePresentation (input witness : Json) : Check (Array ℚ × Array Game) :
 def claimedRows (witness : Json) : Check (Array (Array ℚ)) := do
   (← (← witness.getObjVal? "clients").getArr?).mapM fun row => do (← row.getArr?).mapM rational
 
-/-- Acceptance ties every finite comparison and returned callback to the submitted files. -/
+/-- Acceptance ties every finite comparison and returned activation to the submitted files. -/
 structure CheckedWitness (input witness : Json) where
   constants : Array ℚ
   games : Array Game
@@ -165,7 +166,7 @@ def checkedValue {A : Type} (x : Check A) : Check {a // x = .ok a} :=
   | .ok a => .ok ⟨a, rfl⟩
 
 /-- Recompute equilibrium rows, source fidelity, additional constraints and the
-requested callback projection from the original indexed presentation. -/
+requested activation projection from the original indexed presentation. -/
 def check (input witness : Json) : Check (CheckedWitness input witness) := do
   let ⟨(constants, games), hp⟩ ← checkedValue (parsePresentation input witness)
   if hg : ∀ i : Fin games.size, games[i].Valid then
@@ -175,7 +176,7 @@ def check (input witness : Json) : Check (CheckedWitness input witness) := do
       let ⟨claimed, hc⟩ ← checkedValue (claimedRows witness)
       if same : claimed = clients then
         return ⟨constants, games, hp, hg, tests, hx, ht, clients, hr, same ▸ hc⟩
-      throw "callback thresholds differ from the accepted action rows"
+      throw "activation thresholds differ from the accepted action rows"
     let failed := tests.findSome? fun (name, test) => if test.Holds then none else some name
     throw s!"failed {failed.getD "finite comparison"}"
   throw "failed normalization, decision recall, common tremble beliefs, or a pure deviation test"

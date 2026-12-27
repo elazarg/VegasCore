@@ -53,8 +53,10 @@ shared part, and no fact about one event is proved apart from the fact about a r
 ## 3. Names and folders
 
 Use the words of the paper: a player is *disqualified*, the *ledger* and its
-*clients*, the *program* and its *game*. The code still says default, exclusion,
-service, native, physical, source and intended.
+*clients*, the *builder*, the *program* and its *game*. Two words of the code differ
+from the paper's. A *source* program is the program, and an *intended* strategy is a
+strategy of its game; the *source* game also lets players omit actions, which the
+paper calls the game with disqualification.
 
 The files of the [ledger](../Vegas/Ledger.lean) and of the [games](../Vegas/Game.lean)
 are in folders by subject. Each of the two entry files lists its folders, and a folder

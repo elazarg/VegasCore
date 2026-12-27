@@ -11,7 +11,7 @@ public import Vegas.Source.CellLookup
 
 /-! # The cells of a decoded point are the stored fields
 
-The decoded point of a native configuration holds a value for the cell of a field exactly if the
+The decoded point of a ledger configuration holds a value for the cell of a field exactly if the
 store holds one at the field, and the two are the same (`Vegas.decodedPoint_store`). Inputs are
 stored from the start. An event before the completed prefix ends is stored, and its cell is in the
 decoded context (`Vegas.decodeSourcePrefix?_cell_of_lt`). A later event has no output, and the
@@ -22,7 +22,7 @@ noncomputable section
 
 namespace Vegas
 
-open SourceProgram EventGraphRuntime
+open SourceProgram Ledger
 
 variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
 

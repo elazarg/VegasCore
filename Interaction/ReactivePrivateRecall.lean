@@ -14,8 +14,8 @@ open GameTheory.Math.Probability
 
 variable {Principal : Type} [DecidableEq Principal] (app : ReactiveApplication Principal)
 
-/-- Hide one player's private log while retaining physical state, every packet, every
-receipt, scheduler recall, and all other players' complete decision records. -/
+/-- Hide one player's private log while retaining ledger state, every packet, every
+receipt, builder recall, and all other players' complete decision records. -/
 def Execution.hideRecall (who : Principal) (e : app.Execution) : app.Execution :=
   {e with logs := Function.update e.logs who []}
 
@@ -32,10 +32,10 @@ theorem Execution.hideRecall_respond_eq (e : app.Execution) (who : Principal)
   simp only [state, packet]
   congr 1
   funext i
-  by_cases focal : i = who
+  by_cases viewer : i = who
   · subst i
     simp
-  · simp [focal]
+  · simp [viewer]
 
 private theorem hide_environment (who : Principal) (e : app.Execution) (cmd : app.Command) :
     (e.environmentStep app cmd).map (Execution.hideRecall app who) =
@@ -54,23 +54,23 @@ private theorem hide_respond (who actor : Principal) (e : app.Execution) (x : ap
   rcases x with ⟨_ | m⟩ <;> unfold Execution.hideRecall Execution.respond <;> congr 1
   all_goals
     funext i
-    by_cases focal : i = who
+    by_cases viewer : i = who
     · subst i
       simp
     · by_cases called : i = actor
       · subst i
-        simp [Execution.observe, Function.update_of_ne focal]
-      · simp [Function.update_of_ne focal, called]
+        simp [Execution.observe, Function.update_of_ne viewer]
+      · simp [Function.update_of_ne viewer, called]
 
 /-- If a player uses only the present view, changing that player's past private log
-leaves all future physical observations and all other players' records identical in law. -/
-theorem runRounds_congr_of_unused_recall (scheduler : app.Scheduler)
+leaves all future ledger observations and all other players' records identical in law. -/
+theorem runRounds_congr_of_unused_recall (builder : app.Builder)
     (players : Principal → app.Policy) (who : Principal)
     (ignores : ∀ past view, players who past view = players who [] view)
     (count : Nat) (left right : app.Execution)
     (same : Execution.hideRecall app who left = Execution.hideRecall app who right) :
-    (app.runRounds scheduler players count left).map (Execution.hideRecall app who) =
-      (app.runRounds scheduler players count right).map (Execution.hideRecall app who) := by
+    (app.runRounds builder players count left).map (Execution.hideRecall app who) =
+      (app.runRounds builder players count right).map (Execution.hideRecall app who) := by
   let read := Execution.hideRecall app who
   have resumeEq (actor : Option Principal) (x y : app.Execution) (eq : read x = read y) :
       (app.resume players actor x).map read = (app.resume players actor y).map read := by
@@ -81,10 +81,10 @@ theorem runRounds_congr_of_unused_recall (scheduler : app.Scheduler)
       change x.observe app i = y.observe app i at view
       have law (e : app.Execution) : players i (e.logs i) (e.observe app i) =
           players i ((read e).logs i) (e.observe app i) := by
-        by_cases focal : i = who
+        by_cases viewer : i = who
         · subst i
           simpa [read, Execution.hideRecall] using ignores (e.logs who) (e.observe app who)
-        · simp [read, Execution.hideRecall, Function.update_of_ne focal]
+        · simp [read, Execution.hideRecall, Function.update_of_ne viewer]
       simp only [resume, invoke, PMF.map_comp]
       rw [law x, law y, eq, view]
       congr 1
@@ -93,7 +93,7 @@ theorem runRounds_congr_of_unused_recall (scheduler : app.Scheduler)
         ((congrArg (fun e : app.Execution => read (e.respond app i a)) eq).trans
           (hide_respond app who i y a).symm)
   have step (x y : app.Execution) (eq : read x = read y) :
-      (app.round scheduler players x).map read = (app.round scheduler players y).map read := by
+      (app.round builder players x).map read = (app.round builder players y).map read := by
     have env := congrArg (fun e : app.Execution => e.observeEnvironment app) eq
     change x.observeEnvironment app = y.observeEnvironment app at env
     have logs := congrArg Execution.environmentRecall eq

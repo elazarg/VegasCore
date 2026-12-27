@@ -9,15 +9,15 @@ public import Vegas.Game.Client.Compiler
 /-! # Observable laws and equilibrium outcome coverage of compiled clients
 
 Stochastic observations preserve the certified joint source-configuration and payoff
-law. Every intended equilibrium law belongs to the clean runtime equilibrium
-laws; no reflection claim about additional runtime equilibria is required.
+law. Every intended equilibrium law belongs to the clean ledger equilibrium
+laws; no reflection claim about additional ledger equilibria is required.
 -/
 
 noncomputable section
 
 namespace Vegas
 
-open SourceProgram Interaction EventGraphRuntime GameTheory GameTheory.Protocol
+open SourceProgram Interaction Ledger GameTheory GameTheory.Protocol
   GameTheory.Protocol.ExecutionProtocol GameTheory.Math.Probability GameTheory.Enforcement
 
 variable {Player : Type} [DecidableEq Player] [Fintype Player]
@@ -25,18 +25,18 @@ variable {Player : Type} [DecidableEq Player] [Fintype Player]
   {setup : Setup (Player := Player) (L := L)} {timeouts : EventTimeouts setup.informationGraph}
   {leaks : MessageNetwork.ObservationRule Player (WitnessedPacket setup.informationGraph)}
   {bounds : MessageBounds setup.informationGraph} {horizon : Nat}
-  {scheduler : (application setup timeouts leaks).Scheduler}
+  {builder : (application setup timeouts leaks).Builder}
   {Parameter : Type} {parameter : State L setup.context → Parameter}
   {utility : Parameter × PublicOutcome setup.program → Player → ℝ}
   {disqualifiedPayoff : Player → ℝ}
-  {spec : ClientSpec setup timeouts leaks bounds horizon scheduler
+  {spec : ClientSpec setup timeouts leaks bounds horizon builder
     parameter utility disqualifiedPayoff}
 
 local notation "Initial" => initialDistribution setup
 local notation "app" => application setup timeouts leaks
 local notation "raw" => bounds.rawMenu timeouts leaks
 local notation "model" => ReactiveApplication.ResponseMenu.information
-  (bounds.rawMenu timeouts leaks) Initial horizon scheduler
+  (bounds.rawMenu timeouts leaks) Initial horizon builder
 
 namespace ClientCompilation
 
@@ -47,7 +47,7 @@ variable {intended : setup.intendedModel.BehavioralAssessment}
 payoff has its intended law; the observation needs no finite-support premise. -/
 theorem clients_postprocessDistribution {Result : Type}
     (read : Option (Config Player L setup.program.terminalCtx) × (Player → ℝ) → PMF Result) :
-    ((app).finish Initial horizon scheduler compiled.clients none).bind
+    ((app).finish Initial horizon builder compiled.clients none).bind
         (fun state => (spec.game.observation state).bind read) =
       (setup.intendedModel.runBehavioral intended.strategy
         (instructionCount setup.program + 1)).bind
@@ -60,7 +60,7 @@ theorem clients_postprocessDistribution {Result : Type}
 /-- Ledger clients preserve every stochastic observation of the same certified joint law. -/
 theorem ledgerClients_postprocessDistribution (unobserved : leaks.DeliversNothing) {Result : Type}
     (read : Option (Config Player L setup.program.terminalCtx) × (Player → ℝ) → PMF Result) :
-    ((app).finish Initial horizon scheduler compiled.ledgerClients none).bind
+    ((app).finish Initial horizon builder compiled.ledgerClients none).bind
         (fun state => (spec.game.observation state).bind read) =
       (setup.intendedModel.runBehavioral intended.strategy
         (instructionCount setup.program + 1)).bind
@@ -74,10 +74,10 @@ end ClientCompilation
 
 namespace ClientSpec
 
-/-- Every intended sequential-equilibrium joint law has a runtime equilibrium
+/-- Every intended sequential-equilibrium joint law has a ledger equilibrium
 implementation with no disqualifications or audit charges on its supported paths. -/
 theorem intended_outcomeDistributions_subset (spec : ClientSpec setup timeouts leaks bounds
-    horizon scheduler parameter utility disqualifiedPayoff) :
+    horizon builder parameter utility disqualifiedPayoff) :
     {law | ∃ intended : setup.intendedModel.BehavioralAssessment,
       setup.IntendedSequentialEquilibrium parameter utility intended ∧
         (setup.intendedModel.runBehavioral intended.strategy
@@ -85,16 +85,16 @@ theorem intended_outcomeDistributions_subset (spec : ClientSpec setup timeouts l
           (programReadoutDisqualification setup parameter utility disqualifiedPayoff) = law} ⊆
     {law | ∃ target : (model).BehavioralAssessment,
       target.IsSequentialEquilibrium
-      ((raw).decisionInformationAntichain Initial horizon scheduler)
-      ((raw).bounded Initial horizon scheduler).wellFoundedHistories
+      ((raw).decisionInformationAntichain Initial horizon builder)
+      ((raw).bounded Initial horizon builder).wellFoundedHistories
       (fun who final => spec.game.payoff who final.state) ∧
-      (∀ final ∈ ((raw).run Initial horizon scheduler target.strategy).support,
+      (∀ final ∈ ((raw).run Initial horizon builder target.strategy).support,
         ∀ control, final.state = some control →
           control.execution.application.config.disqualified = ∅) ∧
-      (∀ final ∈ ((raw).run Initial horizon scheduler target.strategy).support,
+      (∀ final ∈ ((raw).run Initial horizon builder target.strategy).support,
         ∀ who, TerminalAudit.charge (app).stateTraffic
-          (countAudit timeouts leaks spec.game.evidenceService.sample) final.state who = 0) ∧
-      ((raw).run Initial horizon scheduler target.strategy).bind
+          (countAudit timeouts leaks spec.game.evidenceCollector.sample) final.state who = 0) ∧
+      ((raw).run Initial horizon builder target.strategy).bind
         (fun final => spec.game.observation final.state) = law} := by
   rintro law ⟨intended, equilibrium, rfl⟩
   let compiled := spec.compile intended equilibrium

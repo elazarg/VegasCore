@@ -14,7 +14,7 @@ noncomputable section
 
 namespace VegasTests.GraphReadyRoster
 
-open Vegas EventGraph EventGraphRuntime GameTheory.Math.Probability Interaction
+open Vegas EventGraph Ledger GameTheory.Math.Probability Interaction
 
 abbrev order : EventOrder where
   eventCount := 6
@@ -72,12 +72,12 @@ example : ((rosterBlock graph (ownerRoster graph) 1)[0]?) =
 
 theorem calendarLength : (rosterPlan graph (ownerRoster graph)).length = 38 := by decide
 
-theorem contract (input : PMF graph.Inputs) :
-    AsyncContract (rosterTimeouts graph) leaks
+theorem timely (input : PMF graph.Inputs) :
+    TimelyBuilder (rosterTimeouts graph) leaks
       (rosterInitialDistribution graph input) 38
-      (readyRosterScheduler graph leaks (ownerRoster graph) network)
+      (readyRosterBuilder graph leaks (ownerRoster graph) network)
       (fun event => event.val) (fun _ => 0) := by
   rw [← calendarLength]
-  exact readyRoster_owner_contract graph leaks input network
+  exact readyRoster_owner_timely graph leaks input network
 
 end VegasTests.GraphReadyRoster

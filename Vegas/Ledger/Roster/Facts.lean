@@ -2,7 +2,7 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import Vegas.Ledger.Builder.Async
+public import Vegas.Ledger.Builder.Timely
 public import Vegas.Ledger.Execution.StateInvariant
 public import Interaction.ReactiveOwnerSelection
 public import Interaction.ReactiveRecallInvariant
@@ -10,19 +10,19 @@ public import Interaction.ReactiveReceipts
 
 @[expose] public section
 
-/-! # Packet selection and receipts in initialized services
+/-! # Packet selection and receipts in initialized runs
 
 An authored packet with a sole event identifier remains pending until publication,
 and the reserved inclusion selects that identifier. Initialized raw histories
 supply graph reachability, provenance, recall, packet retention and sound receipts
-under arbitrary player responses and schedulers.
+under arbitrary player responses and builders.
 -/
 
 noncomputable section
 
 namespace Vegas
 
-open GameTheory.Math.Probability Interaction EventGraphRuntime
+open GameTheory.Math.Probability Interaction Ledger
 
 variable {Player : Type} [DecidableEq Player]
   {L : IExpr} [IExpr.ResultTypes L]
@@ -130,23 +130,23 @@ end Selection
 
 /-! ## Facts at every legal history -/
 
-/-- Scheduler-independent facts at every legal roster-service history: the
-runtime invariant, envelope provenance, input recall, retention of known
+/-- Builder-independent facts at every legal roster-ledger history: the
+ledger invariant, envelope provenance, input recall, retention of known
 envelopes, and receipts for published envelopes. -/
 theorem roster_trace_facts {graph : EventGraph Player L} (timeouts : EventTimeouts graph)
     (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
     (inputs : PMF graph.Inputs)
-    (horizon : Nat) (scheduler : (reactiveApplication timeouts leaks).Scheduler)
+    (horizon : Nat) (builder : (reactiveApplication timeouts leaks).Builder)
     {control : (reactiveApplication timeouts leaks).Control}
     (trace : ((reactiveApplication timeouts leaks).protocol (inputs.map State.initial)
-      horizon scheduler).Trace (some control)) :
+      horizon builder).Trace (some control)) :
     (∃ inputs, control.execution.application.Invariant inputs) ∧
       control.execution.Provenance (reactiveApplication timeouts leaks) ∧
       control.execution.InputRecall (reactiveApplication timeouts leaks) ∧
       control.execution.network.PendingOrPublished ∧
       control.execution.ReceiptsSound (reactiveApplication timeouts leaks) (fun _ => True) := by
-  have valid := reactive_history_invariant timeouts leaks inputs horizon scheduler trace
-  have receipts : (reactiveApplication timeouts leaks).ServiceInvariant scheduler
+  have valid := reactive_history_invariant timeouts leaks inputs horizon builder trace
+  have receipts : (reactiveApplication timeouts leaks).RunInvariant builder
       (fun execution => execution.ReceiptsSound (reactiveApplication timeouts leaks)
           (fun _ => True)) :=
     { respond := fun execution who action valid =>
@@ -159,10 +159,10 @@ theorem roster_trace_facts {graph : EventGraph Player L} (timeouts : EventTimeou
   · obtain ⟨inputs, _supported, invariant⟩ := valid
     exact ⟨inputs, invariant⟩
   · exact (reactiveApplication timeouts leaks).history_provenance
-        (inputs.map State.initial) horizon scheduler trace
+        (inputs.map State.initial) horizon builder trace
   · exact (reactiveApplication timeouts leaks).history_inputRecall
-        (inputs.map State.initial) horizon scheduler trace
-  · exact (reactiveApplication timeouts leaks).pendingOrPublished_history scheduler
+        (inputs.map State.initial) horizon builder trace
+  · exact (reactiveApplication timeouts leaks).pendingOrPublished_history builder
         (inputs.map State.initial) horizon trace
   · exact receipts.history (inputs.map State.initial) horizon
       (fun state _ => (reactiveApplication timeouts leaks).receiptsSound_initial _

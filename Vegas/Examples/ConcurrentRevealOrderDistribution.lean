@@ -167,7 +167,7 @@ private theorem bobFirst_plan_eq_canonical (config : graph.Config)
   dsimp only
   rw [dite_eq_right unavailable]
 
-/-- Serving Bob first executes the actual two raw policy callbacks. -/
+/-- Serving Bob first executes the actual two raw policy activations. -/
 theorem bob_first_policy_distribution :
     graph.runPlan (graph.policyPlan compiled bobFirstScheduler) 2 bound =
       PMF.pure bobFirst_terminal := by
@@ -186,7 +186,7 @@ theorem bob_first_policy_distribution :
     bob_first_alice_step, PMF.pure_bind]
   rfl
 
-/-- Serving Alice first executes Bob's resulting withholding callback. -/
+/-- Serving Alice first executes Bob's resulting withholding activation. -/
 theorem alice_first_policy_distribution :
     graph.runPlan (graph.policyPlan compiled graph.canonicalScheduler) 2 bound =
       PMF.pure bobSecond := by

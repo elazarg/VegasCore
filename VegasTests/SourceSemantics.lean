@@ -12,7 +12,7 @@ public import GameTheoryExtensions.Math.Probability.Support
 
 The program deliberately uses every source constructor and begins with both
 public and private initial data. It supplies heterogeneous, guarded, sampled,
-and forced-failure programs to compiler and runtime tests.
+and forced-failure programs to compiler and ledger tests.
 -/
 
 namespace VegasTests.SourceSemantics

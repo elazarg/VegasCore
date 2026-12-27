@@ -14,7 +14,7 @@ public import Vegas.Game.Ledger.ClientPolicy
 
 The first-turn Nash correspondence accepts the source disqualification utility.
 A complete ledger readout preserves the record of disqualifications, so this utility
-coincides with the native fixed-exit payoff on terminal play.
+coincides with the ledger fixed-exit payoff on terminal play.
 -/
 
 noncomputable section
@@ -22,7 +22,7 @@ noncomputable section
 namespace Vegas
 
 open SourceProgram GameTheory GameTheory.Protocol GameTheory.Math.Probability
-  Interaction EventGraphRuntime
+  Interaction Ledger
 
 /-- The very strategy carried by the intended assessment is Nash from the
 root for the intended terminal payoff. -/
@@ -53,7 +53,7 @@ variable {Player : Type} [DecidableEq Player] [Fintype Player]
   {timeouts : EventTimeouts setup.informationGraph}
   {leaks : MessageNetwork.ObservationRule Player (WitnessedPacket setup.informationGraph)}
   {bounds : MessageBounds setup.informationGraph} {horizon : Nat}
-  {scheduler : (application setup timeouts leaks).Scheduler}
+  {builder : (application setup timeouts leaks).Builder}
 
 local notation "Initial" => initialDistribution setup
 local notation "OnePacket" => bounds.onePacketMenu timeouts leaks
@@ -63,13 +63,13 @@ one-packet menu. -/
 def firstTurnOnePacketProfile
     (bound : setup.informationGraph.EventId → Nat) (turns : Nat)
     (intended : Profile setup.intendedModel.behavioralSignature) :
-    Profile ((OnePacket).information Initial horizon scheduler).behavioralSignature :=
+    Profile ((OnePacket).information Initial horizon builder).behavioralSignature :=
   let admission := CommitmentInterface.values setup.program
   let source := setup.intendedSourceProfile admission intended
-  let players := serviceClientPolicy setup setup.informationDependencies timeouts.duration
+  let players := compiledClient setup setup.informationDependencies timeouts.duration
     leaks bound turns firstTurnTiming
     (normalizeDisclosureProfile setup.program (setup.decodeBehavioralProfile admission source))
-  fun who => (OnePacket).restrictPolicy Initial horizon scheduler who (players who)
+  fun who => (OnePacket).restrictPolicy Initial horizon builder who (players who)
 
 /-- Even on a raw history with arbitrary foreign messages, a first-turn or deferred
 client uses only one-packet responses if its own candidate budget covers its bindings. -/
@@ -78,19 +78,19 @@ theorem client_response_onePacket_of_raw_history
     (initialCovered : ∀ state ∈ (Initial).support, bounds.CandidateValues state)
     (capacity : ∀ who, bindingEventCount setup.informationGraph who < bounds.candidateCount)
     {bound : setup.informationGraph.EventId → Nat} {turns : Nat}
-    (timing : TurnTiming (serviceGraph setup setup.informationDependencies) turns)
+    (timing : TurnTiming (compiledGraph setup setup.informationDependencies) turns)
     (profile : BehavioralProfile setup.program) (who : Player)
     (control : (application setup timeouts leaks).Control)
-    (rawTrace : ((bounds.rawMenu timeouts leaks).protocol Initial horizon scheduler).Trace
+    (rawTrace : ((bounds.rawMenu timeouts leaks).protocol Initial horizon builder).Trace
       (some control)) (active : control.actor = some who)
     (response : (application setup timeouts leaks).Action)
-    (supported : response ∈ (serviceClientPolicy setup setup.informationDependencies
+    (supported : response ∈ (compiledClient setup setup.informationDependencies
       timeouts.duration leaks bound turns timing profile who (control.execution.logs who)
       (control.execution.observe (application setup timeouts leaks) who)).support) :
     response ∈ (OnePacket).actions who (control.execution.logs who)
       (control.execution.observe (application setup timeouts leaks) who) := by
   let app := application setup timeouts leaks
-  let policy := serviceTurnPolicy setup setup.informationDependencies
+  let policy := compiledTurnPolicy setup setup.informationDependencies
     timeouts.duration leaks bound turns timing profile who
   by_cases consistent : policy.Consistent (control.execution.logs who)
   · change response ∈ ((policy.recover (app.silentPolicy))
@@ -103,28 +103,28 @@ theorem client_response_onePacket_of_raw_history
         exact bounds.silence_onePacket timeouts leaks who _ _
     | some material =>
         obtain ⟨event, choice, turn, unsent, fits, rfl⟩ :=
-          sourceServiceTurnPolicy_submission (show response ∈ (policy _ _).support from supported)
+          compiledTurnPolicy_submission (show response ∈ (policy _ _).support from supported)
             sent
         have serial :=
           (toInformationGraph_barrierOrdered setup.program).revealRelaxedOrdered.actorSerial
-        obtain ⟨atTurn, slots⟩ := sourceServiceTurnPolicy_consistent_slots bounds serial
+        obtain ⟨atTurn, slots⟩ := compiledTurnPolicy_consistent_slots bounds serial
           bound turns timing profile rawTrace who consistent
-        have actorTrace : ((bounds.rawMenu timeouts leaks).protocol Initial horizon scheduler).Trace
+        have actorTrace : ((bounds.rawMenu timeouts leaks).protocol Initial horizon builder).Trace
             (some ⟨control.remaining, some who, control.execution⟩) := by
           simpa only [← active] using rawTrace
-        have physical := (bounds.rawMenu timeouts leaks).toRawTrace Initial horizon scheduler
+        have onLedger := (bounds.rawMenu timeouts leaks).toRawTrace Initial horizon builder
           rawTrace
-        have fresh := canonicalSlot_fresh_of_used _ _ physical who atTurn slots event (serial event)
+        have fresh := canonicalSlot_fresh_of_used _ _ onLedger who atTurn slots event (serial event)
           turn unsent
         have selected :=
           canonicalFreshSlot_canonical who (control.execution.application.playerView who) fresh
         have counted := (bindingCount_le_bindingEventCount control.execution.application
           who).trans_lt (capacity who)
-        have canonical := canonicalServiceDecision_of_counted_slot bounds covered
+        have canonical := canonicalResponse_of_counted_slot bounds covered
           initialCovered who control.execution actorTrace counted selected event turn
           fits.withinDeadline unsent choice
         exact bounds.canonical_mem_onePacket timeouts leaks who _ _ _ canonical
-          fun material sent => canonicalServiceDecision_countPermits physical who event
+          fun material sent => canonicalResponse_countPermits onLedger who event
             turn unsent choice material sent
   · change response ∈ ((policy.recover (app.silentPolicy))
       (control.execution.logs who) (control.execution.observe app who)).support at supported
@@ -141,14 +141,14 @@ theorem onePacketMenu_admits_client
     (initialCovered : ∀ state ∈ (Initial).support, bounds.CandidateValues state)
     (capacity : ∀ who, bindingEventCount setup.informationGraph who < bounds.candidateCount)
     {bound : setup.informationGraph.EventId → Nat} {turns : Nat}
-    (timing : TurnTiming (serviceGraph setup setup.informationDependencies) turns)
+    (timing : TurnTiming (compiledGraph setup setup.informationDependencies) turns)
     (profile : BehavioralProfile setup.program) (who : Player) :
-    (OnePacket).Admissible Initial horizon scheduler who
-      (serviceClientPolicy setup setup.informationDependencies timeouts.duration leaks bound
+    (OnePacket).Admissible Initial horizon builder who
+      (compiledClient setup setup.informationDependencies timeouts.duration leaks bound
         turns timing profile who) := by
   intro control trace active response supported
   exact client_response_onePacket_of_raw_history covered initialCovered capacity timing profile
-    who control ((bounds.onePacketMenu_in_raw timeouts leaks).trace Initial horizon scheduler
+    who control ((bounds.onePacketMenu_in_raw timeouts leaks).trace Initial horizon builder
       trace) active response supported
 
 /-- The original raw menu also admits the client under a per-owner binding count. -/
@@ -157,10 +157,10 @@ theorem rawMenu_admits_client_of_bindingCount
     (initialCovered : ∀ state ∈ (Initial).support, bounds.CandidateValues state)
     (capacity : ∀ who, bindingEventCount setup.informationGraph who < bounds.candidateCount)
     {bound : setup.informationGraph.EventId → Nat} {turns : Nat}
-    (timing : TurnTiming (serviceGraph setup setup.informationDependencies) turns)
+    (timing : TurnTiming (compiledGraph setup setup.informationDependencies) turns)
     (profile : BehavioralProfile setup.program) (who : Player) :
-    (bounds.rawMenu timeouts leaks).Admissible Initial horizon scheduler who
-      (serviceClientPolicy setup setup.informationDependencies timeouts.duration leaks bound
+    (bounds.rawMenu timeouts leaks).Admissible Initial horizon builder who
+      (compiledClient setup setup.informationDependencies timeouts.duration leaks bound
         turns timing profile who) := by
   intro control trace active response supported
   exact bounds.onePacketMenu_in_raw timeouts leaks who _ _

@@ -125,7 +125,7 @@ theorem no_uniform_elision_certificate :
   exact ⟨compile, fun prefer => proof prefer trivial sourceProfile⟩
 
 /-- Keeping the full semantic interface needs no elision claim. This is only
-the identity edge; the full-interface-to-runtime edge remains a separate duty. -/
+the identity edge; the edge from the full interface to the ledger remains a separate duty. -/
 theorem explicit_interface_certificate :
     PreservesOn id targetSPE targetSPE (fun _ => True) :=
   identity targetSPE (fun _ => True)

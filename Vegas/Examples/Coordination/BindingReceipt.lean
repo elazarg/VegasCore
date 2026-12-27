@@ -13,19 +13,19 @@ public import Vegas.Ledger.Execution.Safety
 /-! # Public inclusion of the certified venue before the receiver can bind -/
 
 noncomputable section
-namespace Vegas.Examples.CoordinationService
-open SourceProgram EventGraph EventGraphRuntime Interaction GameTheory.Math.Probability
-  OddsEvens OddsEvensService
+namespace Vegas.Examples.CoordinationLedger
+open SourceProgram EventGraph Ledger Interaction GameTheory.Math.Probability
+  OddsEvens OddsEvensLedger
 open OddsEvensLedgerClient (eventId pending_bookkeeping first_handle)
 
-local notation "rt" => OddsEvensService.timeouts
+local notation "rt" => OddsEvensLedger.timeouts
 local notation "opera" => ((even, Slot.prepared 0) : Handle compiled)
 
-/-- Public service state and the receiver's outstanding traffic immediately
+/-- Public ledger state and the receiver's outstanding traffic immediately
 after inclusion of the first binding. -/
 structure BindingReceipt (bit : Bool) (e : app.Execution) : Prop where
   stored : e.application.config.outputs (eventId 0) = some (.success bit)
-  activated : e.application.activatedAt (eventId 1) = some 2
+  activated : e.application.readySince (eventId 1) = some 2
   ledger : e.network.ledger = [bindingMessage bit]
   receipted : ((even, 0), true) ∈ e.receipts
   handle : e.application.accepted (.inr (eventId 0)) = some opera
@@ -35,30 +35,30 @@ structure BindingReceipt (bit : Bool) (e : app.Execution) : Prop where
   early : e.network.pending = [] ∨ ∃ msg, e.network.pending = [msg] ∧
     (∀ later, app.handle later msg = none) ∧ ∀ traffic, countPermits traffic msg = false
 
-/-- For every receiver policy, even one that sends a packet at the callback
+/-- For every receiver policy, even one that sends a packet at the activation
 immediately after the sender, the first processing slot fixes the disclosed
 venue and makes its authentic certificate and successful receipt public. -/
 theorem disclosed_binding_receipt (bit : Bool) (p : Player → app.Policy) (e : app.Execution)
-    (reached : e ∈ (app.roundsFrom initial scheduler (discloseAtFirst bit p) 143).support) :
+    (reached : e ∈ (app.roundsFrom initial builder (discloseAtFirst bit p) 143).support) :
     BindingReceipt bit e := by
   let plays := discloseAtFirst bit p
   obtain ⟨sent, first, queued, _, length, clear, config, publicView, locked, oddLog, _⟩ :=
     certified_first_rounds bit
   specialize first plays (by simp [plays, discloseAtFirst])
-  change e ∈ (app.roundsFrom initial scheduler plays (136 + 7)).support at reached
+  change e ∈ (app.roundsFrom initial builder plays (136 + 7)).support at reached
   unfold ReactiveApplication.roundsFrom at reached first
-  rw [show (initial.bind fun s => app.runRounds scheduler plays (136 + 7)
+  rw [show (initial.bind fun s => app.runRounds builder plays (136 + 7)
       (ReactiveApplication.Execution.initial app s)) =
-      (initial.bind fun s => app.runRounds scheduler plays 136
-        (ReactiveApplication.Execution.initial app s)).bind (app.runRounds scheduler plays 7)
+      (initial.bind fun s => app.runRounds builder plays 136
+        (ReactiveApplication.Execution.initial app s)).bind (app.runRounds builder plays 7)
         from by simp only [ReactiveApplication.runRounds_add, PMF.bind_bind]] at reached
   rw [first, PMF.pure_bind] at reached
   obtain ⟨origin, turn, tail⟩ := (PMF.mem_support_bind_iff ..).1 reached
   let active := ({sent with environmentRecall := sent.environmentRecall ++
     [⟨sent.observeEnvironment app, .activate odd⟩]} : app.Execution)
-  have selected : scheduler sent.environmentRecall (sent.observeEnvironment app) =
+  have selected : builder sent.environmentRecall (sent.observeEnvironment app) =
       PMF.pure (.activate odd) := by
-    change PMF.pure (PeriodicService.command compiled (Equiv.refl Bool) leaks
+    change PMF.pure (Periodic.command compiled (Equiv.refl Bool) leaks
       sent.environmentRecall.length _) = _
     rw [length]; rfl
   have activation : sent.environmentStep app (.activate odd) = PMF.pure active := by
@@ -66,7 +66,7 @@ theorem disclosed_binding_receipt (bit : Bool) (p : Player → app.Policy) (e : 
     change (PMF.pure (∅ : Finset (MessageId Player))).map _ = _
     rw [PMF.pure_map]
     simp only [ReactiveApplication.Execution.sampledActivation, MessageNetwork.learn_empty]; rfl
-  change origin ∈ (app.round scheduler plays sent).support at turn
+  change origin ∈ (app.round builder plays sent).support at turn
   rw [ReactiveApplication.round, selected, PMF.pure_bind, ReactiveApplication.dispatch,
     activation, PMF.pure_bind] at turn
   obtain ⟨x, _, rfl⟩ := (PMF.mem_support_map_iff ..).1 turn
@@ -79,13 +79,13 @@ theorem disclosed_binding_receipt (bit : Bool) (p : Player → app.Policy) (e : 
     change (sent.environmentRecall ++ [_]).length = _
     simp [length]
   obtain ⟨current, run, cursor, application, network, priorLogs⟩ := pending_bookkeeping origin
-    originLength (state.1.trans config) (congrArg PublicView.activatedAt publicEq)
+    originLength (state.1.trans config) (congrArg PublicView.readySince publicEq)
     (congrArg PublicView.clock publicEq) 5 (by decide)
-  change e ∈ (app.runRounds scheduler plays (5 + 1) origin).support at tail
+  change e ∈ (app.runRounds builder plays (5 + 1) origin).support at tail
   rw [ReactiveApplication.runRounds_add, run plays, PMF.pure_bind] at tail
-  have takeHead := PeriodicService.processing_segment_distribution (graph := compiled)
+  have takeHead := Periodic.processing_segment_distribution (graph := compiled)
     (roster := Equiv.refl Bool) (leaks := leaks) plays 2 0 1 current (by decide) cursor
-  change app.runRounds scheduler plays 1 current = PMF.pure (app.processPendingHead current)
+  change app.runRounds builder plays 1 current = PMF.pure (app.processPendingHead current)
     at takeHead
   rw [takeHead] at tail
   obtain rfl := (PMF.mem_support_pure_iff ..).1 tail
@@ -103,14 +103,14 @@ theorem disclosed_binding_receipt (bit : Bool) (p : Player → app.Policy) (e : 
   have result : current.application.bindingResult opera BaseTy.bool = .success bit := by
     rw [application]
     change origin.application.bindingResult opera BaseTy.bool = _
-    unfold EventGraphRuntime.State.bindingResult
+    unfold Ledger.State.bindingResult
     rw [show origin.application.candidates.lookup opera = .openable ⟨.bool, bit⟩ from
       fixed.trans locked]
     rfl
   obtain ⟨next, accepted, stored, now, ready, handle, postConfig⟩ := first_handle current
     (by rw [application]; exact state.1.trans config)
     (by rw [application]; exact congrArg PublicView.accepted publicEq)
-    (by rw [application]; exact congrArg PublicView.activatedAt publicEq)
+    (by rw [application]; exact congrArg PublicView.readySince publicEq)
     (by rw [application]; rfl) bit result (some ⟨opera, ⟨.bool, bit⟩⟩)
   change app.handle current.application (bindingMessage bit) = some next at accepted
   have processed := app.processPendingBatch_result current [] (bindingMessage bit) suffix
@@ -163,7 +163,7 @@ theorem disclosed_binding_receipt (bit : Bool) (p : Player → app.Policy) (e : 
 handle determines the immutable binding. This includes histories that have zero
 probability under the receiver's assessment. -/
 theorem known_certified_venue (c : app.Control)
-    (trace : (app.protocol initial horizon scheduler).Trace (some c)) (bit : Bool)
+    (trace : (app.protocol initial horizon builder).Trace (some c)) (bit : Bool)
     (published : bindingMessage bit ∈ (c.execution.observe app odd).messages.ledger)
     (handle : (c.execution.observe app odd).application.publicView.accepted
       (.inr (eventId 0)) = some opera) :
@@ -172,34 +172,34 @@ theorem known_certified_venue (c : app.Control)
     (bindingMessage bit) published rfl
 
 private theorem reached_config (plays : Player → app.Policy) (count : Nat)
-    (e : app.Execution) (member : e ∈ (app.roundsFrom initial scheduler plays count).support) :
+    (e : app.Execution) (member : e ∈ (app.roundsFrom initial builder plays count).support) :
     ∃ inputs, e.application.config.Reachable inputs := by
-  obtain ⟨trace⟩ := app.raw_trace_roundsFrom initial count scheduler plays count le_rfl e member
-  obtain ⟨inputs, _, inv⟩ := reactive_history_invariant rt leaks _ count scheduler trace
+  obtain ⟨trace⟩ := app.raw_trace_roundsFrom initial count builder plays count le_rfl e member
+  obtain ⟨inputs, _, inv⟩ := reactive_history_invariant rt leaks _ count builder trace
   exact ⟨inputs, inv.reachable⟩
 
 private theorem later_binding (plays : Player → app.Policy) (count : Nat)
     (origin e : app.Execution) (bit : Bool)
     (stored : origin.application.config.outputs (eventId 0) = some (.success bit))
-    (reached : e ∈ (app.runRounds scheduler plays count origin).support) :
+    (reached : e ∈ (app.runRounds builder plays count origin).support) :
     e.application.config.outputs (eventId 0) = some (.success bit) :=
   EventGraph.Config.Step.path_store_of_some
-    (reactive_runRounds_graph_steps rt leaks scheduler plays count origin e reached)
+    (reactive_runRounds_graph_steps rt leaks builder plays count origin e reached)
     (.inr (eventId 0)) (.success bit) stored
 
-/-- Later native traffic and disqualification can leave a failed opening, but every
+/-- Later ledger traffic and disqualification can leave a failed opening, but every
 successful publication by the disclosing sender equals her certified venue. -/
 theorem disclosed_publication (bit : Bool) (p : Player → app.Policy) (e : app.Execution)
-    (reached : e ∈ (app.roundsFrom initial scheduler (discloseAtFirst bit p) horizon).support)
+    (reached : e ∈ (app.roundsFrom initial builder (discloseAtFirst bit p) horizon).support)
     (other : Bool) (opened : e.application.config.outputs (eventId 2) = some (.success other)) :
     other = bit := by
   obtain ⟨_, legal⟩ := reached_config (discloseAtFirst bit p) horizon e reached
-  have law : app.roundsFrom initial scheduler (discloseAtFirst bit p) horizon =
-      (app.roundsFrom initial scheduler (discloseAtFirst bit p) 143).bind
-        (app.runRounds scheduler (discloseAtFirst bit p) 2129) := by
+  have law : app.roundsFrom initial builder (discloseAtFirst bit p) horizon =
+      (app.roundsFrom initial builder (discloseAtFirst bit p) 143).bind
+        (app.runRounds builder (discloseAtFirst bit p) 2129) := by
     unfold ReactiveApplication.roundsFrom
     change initial.bind (fun s =>
-      app.runRounds scheduler (discloseAtFirst bit p) (143 + 2129) _) = _
+      app.runRounds builder (discloseAtFirst bit p) (143 + 2129) _) = _
     simp only [ReactiveApplication.runRounds_add, PMF.bind_bind]
   rw [law] at reached
   obtain ⟨atReceipt, visited, tail⟩ := (PMF.mem_support_bind_iff ..).1 reached
@@ -212,4 +212,4 @@ theorem disclosed_publication (bit : Bool) (p : Player → app.Policy) (e : app.
   have fixed := legal.publication_binding (eventId 2) even .bool ref checks rfl rfl other opened
   exact PublicationResult.success.inj (Option.some.inj (fixed.symm.trans kept))
 
-end Vegas.Examples.CoordinationService
+end Vegas.Examples.CoordinationLedger

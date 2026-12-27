@@ -11,7 +11,7 @@ public import GameTheoryExtensions.Protocol.ContinuationHorizon
 
 noncomputable section
 
-namespace Vegas.Examples.LateOpeningRuntimeSource
+namespace Vegas.Examples.LateOpeningSource
 
 open SourceProgram GameTheory.Protocol GameTheory.Protocol.ExecutionProtocol
   GameTheory.Math.Probability
@@ -303,4 +303,4 @@ theorem intendedTerminal_readout
   rw [intendedTerminal_histories, PMF.map_bind]
   simp only [PMF.map_comp, Function.comp_def, finishedHistory_readout]
 
-end Vegas.Examples.LateOpeningRuntimeSource
+end Vegas.Examples.LateOpeningSource

@@ -12,7 +12,7 @@ public import Vegas.Examples.OddsEvens.ClientRecall
 public import Vegas.Examples.OddsEvens.CommitmentObservation
 public import Vegas.Examples.OddsEvens.CommitmentPayoff
 public import Vegas.Examples.OddsEvens.ConcurrentGraph
-public import Vegas.Examples.OddsEvens.ConcurrentNative
+public import Vegas.Examples.OddsEvens.ConcurrentLedger
 public import Vegas.Examples.OddsEvens.Equilibrium
 public import Vegas.Examples.OddsEvens.ExecutableClient
 public import Vegas.Examples.OddsEvens.FairDecode
@@ -31,7 +31,7 @@ public import Vegas.Examples.OddsEvens.RawEquilibrium
 public import Vegas.Examples.OddsEvens.ReadyCommitment
 public import Vegas.Examples.OddsEvens.Rounds
 public import Vegas.Examples.OddsEvens.Security
-public import Vegas.Examples.OddsEvens.Service
+public import Vegas.Examples.OddsEvens.Ledger
 public import Vegas.Examples.OddsEvens.SettlementSelection
 public import Vegas.Examples.OddsEvens.Setup
 public import Vegas.Examples.OddsEvens.SilentDefault
@@ -39,3 +39,10 @@ public import Vegas.Examples.OddsEvens.TimedDelivery
 public import Vegas.Examples.OddsEvens.Unaudited
 public import Vegas.Examples.OddsEvens.UnauditedNash
 public import Vegas.Examples.OddsEvens.ZeroDeposit
+
+/-! # Odds and evens
+
+Two players commit to a bit each and then open it. Even is paid more if the bits agree, and Odd if
+they differ. The example runs in program order on the raw ledger and with concurrent events, and
+it has an executable client.
+-/

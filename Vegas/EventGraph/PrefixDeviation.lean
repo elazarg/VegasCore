@@ -134,7 +134,7 @@ private theorem policy_congr {who : Player} (policy : graph.BehavioralPolicy who
   rfl
 
 /-- Under an assigned scheduler, prefix replay changes no actual configuration law for a
-submitting profile whose focal player ignores the observation at publications. -/
+submitting profile whose deviating player ignores the observation at publications. -/
 theorem runPolicies_prefixReplay (relaxed : graph.RevealRelaxedOrdered)
     (profile : graph.BehavioralProfile) (submits : graph.SubmitsBindings profile)
     (assignment : graph.ScheduleSite → Option graph.EventId) (who : Player)

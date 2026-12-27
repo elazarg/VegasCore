@@ -8,7 +8,7 @@ public import Lean.Data.Json.Parser
 
 @[expose] public section
 
-/-! # Loading standalone algebraic callback rows emitted by finite synthesis -/
+/-! # Loading standalone algebraic activation rows emitted by finite synthesis -/
 
 namespace Tools.FiniteClientRows
 
@@ -76,7 +76,7 @@ theorem wordLaw_of_load {text : String} {depth : Nat} {rows : Array (Array Cut)}
   exact ofCumulative_wordLaw _ law fun j =>
     (Cut.represents_iff_matches (checked.1 j.val j.isLt) _).mpr (coordinates j)
 
-/-- Evaluate one indexed callback on its fair-bit prefix. The index of a
+/-- Evaluate one indexed activation on its fair-bit prefix. The index of a
 completed response is in the action enumeration used by the exporter. -/
 def read (rows : Array (Array Cut)) (site : Fin rows.size) (bits : List Bool) : Option Nat :=
   ((Row.ofCumulative rows[site]).readBits bits).map Fin.val
@@ -96,7 +96,7 @@ def readSite (rows : Array (Array Cut)) (s : Site M) (bits : List Bool) :
     return ((Row.ofCumulative cuts).readBits bits).map fun c => FinEnum.equiv.symm (Fin.cast size c)
   else throw "wrong number of action cuts"
 
-/-- Look up a callback using its observed information. All genuine sites have
+/-- Look up an activation using its observed information. All genuine sites have
 table entries. Other observations receive the supplied legal default choice. -/
 def readPolicy [DecidableEq ι] [∀ i, DecidableEq (M.InfoState i)]
     (rows : Array (Array Cut)) (fallback : ∀ i info, M.Choice i info)

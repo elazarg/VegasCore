@@ -11,8 +11,8 @@ public import GameTheory.Math.Probability.ExpectationComposition
 
 noncomputable section
 namespace Vegas.Examples.LateOpeningLedger
-open SourceProgram EventGraph EventGraphRuntime Interaction GameTheory.Enforcement
-open GameTheory.Math.Probability GameTheory.Protocol LateOpeningRuntimeSource
+open SourceProgram EventGraph Ledger Interaction GameTheory.Enforcement
+open GameTheory.Math.Probability GameTheory.Protocol LateOpeningSource
 
 private theorem sender_payoff_bounds {reward forfeit : ℝ} (positive : 0 ≤ reward)
     (penalty : 0 ≤ forfeit) (deposit : Player → ℝ) (funded : 0 ≤ deposit alice)
@@ -58,8 +58,8 @@ theorem sender_failed_count (final : app.Execution)
     (stored : final.application.config.store (.inr aliceEvent) = some publication) :
     failedReveals program alice (publicOutcome program source) =
       if publication.isSuccess then 0 else 1 := by
-  change serviceSourceReadout _ _ _ _ (some _) = _ at read
-  rw [serviceSourceReadout_eq_decode, decodeConfig?] at read
+  change ledgerReadout _ _ _ _ (some _) = _ at read
+  rw [ledgerReadout_eq_decode, decodeConfig?] at read
   obtain ⟨cells, decoded, rfl⟩ := Option.map_eq_some_iff.mp read
   have image := decodeState?_agrees (terminalRefs program) final.application.config.store _
     decoded alicePublication
@@ -80,7 +80,7 @@ theorem sender_failure_payoff {reward forfeit : ℝ} (positive : 0 ≤ reward)
     payoff reward forfeit deposit (app.finished final) alice ≤ reward - forfeit := by
   unfold payoff TerminalAudit.utility
   apply le_trans (sub_le_self _ (mul_nonneg (TerminalAudit.charge_mem_Icc _ _ _ _).1 funded))
-  obtain ⟨source, read⟩ := serviceSourceReadout_exists_of_terminal setup
+  obtain ⟨source, read⟩ := ledgerReadout_exists_of_terminal setup
     setup.informationDependencies deadlines.duration leaks ⟨0, none, final⟩ complete
   change sourceReadout setup deadlines leaks (app.finished final) = some source at read
   change (sourceReadout setup deadlines leaks (app.finished final)).elim 0 _ ≤ _
@@ -98,17 +98,17 @@ theorem pending_lottery_payoff_le (q : Chance) (canDrop : q.1 < 1)
     {reward forfeit : ℝ} (positive : 0 ≤ reward) (penalty : 0 ≤ forfeit)
     (deposit : Player → ℝ) (funded : 0 ≤ deposit alice)
     (players : Player → app.Policy)
-    (allowed : ∀ who, menu.Admissible initial horizon (scheduler q) who (players who))
+    (allowed : ∀ who, menu.Admissible initial horizon (builder q) who (players who))
     (e : app.Execution)
-    (trace : (menu.protocol initial horizon (scheduler q)).Trace (some ⟨18, none, e⟩))
+    (trace : (menu.protocol initial horizon (builder q)).Trace (some ⟨18, none, e⟩))
     (cursor : e.environmentRecall.length = 8)
     (pending : aliceEvent ∉ e.application.config.cut.completed) :
-    expect (app.runRounds (scheduler q) players 18 e)
+    expect (app.runRounds (builder q) players 18 e)
       (fun final => payoff reward forfeit deposit (app.finished final) alice) ≤
       reward - (1 - q.1) * forfeit := by
   obtain ⟨offered, omitted, law, fails⟩ := pending_lottery_decomposition q _
     (menu.toRawTrace _ _ _ trace) cursor pending players
-  change app.runRounds (scheduler q) players 18 e = _ at law
+  change app.runRounds (builder q) players 18 e = _ at law
   let value := fun final => payoff reward forfeit deposit (app.finished final) alice
   have integrable (p : PMF app.Execution) : PayoffIntegrable p value :=
     payoffIntegrable_of_bounded _ _ fun final =>
@@ -117,9 +117,9 @@ theorem pending_lottery_payoff_le (q : Chance) (canDrop : q.1 < 1)
     (sender_payoff_bounds positive penalty deposit funded (app.finished final)).2
   have right := expect_le_const omitted value (integrable omitted) (reward - forfeit)
     fun final reached => by
-      have support : final ∈ (app.runRounds (scheduler q) players 18 e).support :=
+      have support : final ∈ (app.runRounds (builder q) players 18 e).support :=
         law ▸ mem_support_mix_right _ _ _ canDrop reached
-      obtain ⟨last⟩ := menu.trace_runRounds_of_admissible initial horizon (scheduler q)
+      obtain ⟨last⟩ := menu.trace_runRounds_of_admissible initial horizon (builder q)
         players allowed 0 18 e final trace support
       have complete := completes q _ (menu.toRawTrace _ _ _ last) ⟨rfl, rfl⟩
       exact sender_failure_payoff positive deposit funded final complete (fails final reached)
@@ -131,17 +131,17 @@ theorem pending_lottery_payoff_le (q : Chance) (canDrop : q.1 < 1)
         (mul_le_mul_of_nonneg_left right (sub_nonneg.mpr q.2.2))
     _ = _ := by ring
 
-/-- Missing the protected service exposes the sender to the same quantitative bound,
+/-- Missing the protected turn exposes the sender to the same quantitative bound,
 before either late transmission and under arbitrary responses at both opportunities. -/
 theorem missed_protected_payoff_le (q : Chance) (canDrop : q.1 < 1)
     {reward forfeit : ℝ} (positive : 0 ≤ reward) (penalty : 0 ≤ forfeit)
     (deposit : Player → ℝ) (funded : 0 ≤ deposit alice)
     (players : Player → app.Policy)
-    (allowed : ∀ who, menu.Admissible initial horizon (scheduler q) who (players who))
+    (allowed : ∀ who, menu.Admissible initial horizon (builder q) who (players who))
     (early : app.Execution)
-    (trace : (menu.protocol initial horizon (scheduler q)).Trace (some ⟨24, none, early⟩))
+    (trace : (menu.protocol initial horizon (builder q)).Trace (some ⟨24, none, early⟩))
     (pending : aliceEvent ∉ early.application.config.cut.completed) :
-    expect (app.runRounds (scheduler q) players 24 early)
+    expect (app.runRounds (builder q) players 24 early)
       (fun final => payoff reward forfeit deposit (app.finished final) alice) ≤
       reward - (1 - q.1) * forfeit := by
   let value := fun final => payoff reward forfeit deposit (app.finished final) alice
@@ -158,9 +158,9 @@ theorem missed_protected_payoff_le (q : Chance) (canDrop : q.1 < 1)
   apply expect_le_const _ _ (payoffIntegrable_of_bounded _ _ (C := C) fun _ =>
     expect_abs_le_of_bounded (show 0 ≤ C by dsimp [C]; linarith) bound) _
   intro later supported
-  obtain ⟨raw⟩ := menu.trace_runRounds_of_admissible initial horizon (scheduler q) players allowed
+  obtain ⟨raw⟩ := menu.trace_runRounds_of_admissible initial horizon (builder q) players allowed
     18 6 early later trace supported
-  have length := app.runRounds_environmentRecall_length (scheduler q) players 6 early later
+  have length := app.runRounds_environmentRecall_length (builder q) players 6 early later
     supported
   apply pending_lottery_payoff_le q canDrop positive penalty deposit funded players allowed later
     raw (by omega)
@@ -172,11 +172,11 @@ theorem fixed_rate_deterrent (q : Chance) (canDrop : q.1 < 1) {reward : ℝ}
     (positive : 0 ≤ reward) :
     ∃ forfeit : ℝ, 0 ≤ forfeit ∧ ∀ deposit : Player → ℝ, 0 ≤ deposit alice →
       ∀ players : Player → app.Policy,
-      (∀ who, menu.Admissible initial horizon (scheduler q) who (players who)) →
+      (∀ who, menu.Admissible initial horizon (builder q) who (players who)) →
       ∀ early : app.Execution,
-      (menu.protocol initial horizon (scheduler q)).Trace (some ⟨24, none, early⟩) →
+      (menu.protocol initial horizon (builder q)).Trace (some ⟨24, none, early⟩) →
       aliceEvent ∉ early.application.config.cut.completed →
-      expect (app.runRounds (scheduler q) players 24 early)
+      expect (app.runRounds (builder q) players 24 early)
         (fun final => payoff reward forfeit deposit (app.finished final) alice) < 0 := by
   have drop : 0 < 1 - q.1 := sub_pos.mpr canDrop
   let forfeit := reward / (1 - q.1) + 1

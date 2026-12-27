@@ -26,24 +26,24 @@ automatic completions caused by the expiry.
 noncomputable section
 
 namespace Vegas
-open EventGraphRuntime EventGraph GameTheory.Math.Probability Interaction
+open Ledger EventGraph GameTheory.Math.Probability Interaction
 
 variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
   {graph : Vegas.EventGraph Player L}
 
-namespace EventGraphRuntime
+namespace Ledger
 
 /-- At an initialized execution where `event` is untouched, a player whose
 prior submissions were at its turn has no pending call for it. -/
 theorem untouched_no_pending_of_ownSubmissions (timeouts : EventTimeouts
     graph)
     (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
-    {initial : PMF (State graph)} (scheduler : (reactiveApplication timeouts leaks).Scheduler)
+    {initial : PMF (State graph)} (builder : (reactiveApplication timeouts leaks).Builder)
     (players : Player → (reactiveApplication timeouts leaks).Policy)
     (event : graph.EventId) (execution :
       (reactiveApplication timeouts leaks).Execution)
     (supported : execution ∈ ((reactiveApplication timeouts leaks).roundsFrom
-      initial scheduler players execution.environmentRecall.length).support)
+      initial builder players execution.environmentRecall.length).support)
     (untouched : ∀ who, ∀ entry ∈ execution.logs who,
       ¬ entry.beforeView.application.publicView.EventReady event)
     (owner : Player) (truthful : ∀ entry ∈ execution.logs owner, ∀ query,
@@ -54,8 +54,8 @@ theorem untouched_no_pending_of_ownSubmissions (timeouts : EventTimeouts
   let app := reactiveApplication timeouts leaks
   obtain ⟨trace⟩ := app.raw_trace_roundsFrom
     initial execution.environmentRecall.length
-    scheduler players execution.environmentRecall.length le_rfl execution supported
-  have provenance := app.history_provenance initial execution.environmentRecall.length scheduler
+    builder players execution.environmentRecall.length le_rfl execution supported
+  have provenance := app.history_provenance initial execution.environmentRecall.length builder
     trace
   intro message pending sender named
   obtain ⟨entry, entryPresent, material, transmitted, _emitted, state, known, packet⟩ :=
@@ -64,14 +64,14 @@ theorem untouched_no_pending_of_ownSubmissions (timeouts : EventTimeouts
   have call : material.call.packet = message.payload.call :=
     congrArg (fun value => value.call) packet
   have submitted : (submittedEvent? timeouts) leaks entry.action = some event := by
-    simp only [EventGraphRuntime.submittedEvent?, transmitted]
+    simp only [Ledger.submittedEvent?, transmitted]
     rw [call]
     exact named
   have turn := truthful entry old event submitted
   exact untouched owner entry old
     (entry.beforeView.application.publicView.ownTurn?_spec owner event turn).1
 
-private theorem silent_step_eq_failure (state : EventGraphRuntime.State graph)
+private theorem silent_step_eq_failure (state : Ledger.State graph)
     (event : graph.EventId) (ready : state.config.cut.Ready event)
     (action : graph.Action event) (silent : SilentAction event action) :
     state.config.step event ready action = PMF.pure (state.completeFailure event ready).config := by
@@ -87,7 +87,7 @@ private theorem silent_step_eq_failure (state : EventGraphRuntime.State graph)
       rw [state.config.step_eq_map_of_code event ready outputEq (.bind owner payload) codeEq
         none (PMF.pure PublicationResult.failure)
         (by simp [EventCode.effectiveAction, EventCode.actor, EventCode.failureAction])]
-      simp [EventGraphRuntime.State.completeFailure, node, EventGraphRuntime.State.complete,
+      simp [Ledger.State.completeFailure, node, Ledger.State.complete,
         PMF.pure_map]
   | resolve owner payload binding checks outputEq codeEq =>
       have chosen : cast (congrArg EventField.Action outputEq) action = false := by
@@ -97,7 +97,7 @@ private theorem silent_step_eq_failure (state : EventGraphRuntime.State graph)
       rw [castBack]
       rw [state.config.step_eq_map_of_code event ready outputEq
         (.resolve owner payload binding checks) codeEq false (PMF.pure PublicationResult.failure)]
-      · simp [EventGraphRuntime.State.completeFailure, node, EventGraphRuntime.State.complete,
+      · simp [Ledger.State.completeFailure, node, Ledger.State.complete,
           PMF.pure_map]
       · simp only [EventCode.effectiveAction, EventCode.actor, EventCode.failureAction, ite_self]
         have absent := EventCode.resolveOutput?_false_eq_failure binding checks state.config.store
@@ -110,11 +110,11 @@ private theorem silent_step_eq_failure (state : EventGraphRuntime.State graph)
         rfl
 
 private theorem expire_silent_eq (timeouts : EventTimeouts graph)
-    (state : EventGraphRuntime.State graph) (event :
+    (state : Ledger.State graph) (event :
       graph.EventId)
     (ready : state.config.cut.Ready event) (action : graph.Action event)
     (silent : SilentAction event action) (entered : Nat)
-    (activated : state.activatedAt event = some entered)
+    (activated : state.readySince event = some entered)
     (due : timeouts.duration event ≤ state.clock - entered) :
     environmentStep timeouts state (.expire event) =
       PMF.pure (state.completeFailure event ready) := by
@@ -124,11 +124,11 @@ private theorem expire_silent_eq (timeouts : EventTimeouts graph)
   | bind owner payload outputEq codeEq =>
       rw [environmentStep_expire_bind_eq timeouts state event ready entered activated due
         owner payload outputEq codeEq node]
-      simp only [EventGraphRuntime.State.completeFailure, node]
+      simp only [Ledger.State.completeFailure, node]
   | resolve owner payload binding checks outputEq codeEq =>
       rw [environmentStep_expire_resolve_eq timeouts state event ready entered activated due
         owner payload binding checks outputEq codeEq node]
-      simp only [EventGraphRuntime.State.completeFailure, node]
+      simp only [Ledger.State.completeFailure, node]
 
 private theorem environment_pending_subset (app : ReactiveApplication Player)
     (execution next : app.Execution) (command : app.Command)
@@ -214,9 +214,9 @@ private theorem pending_call_rejected (timeouts : EventTimeouts graph)
 
 private theorem environment_silent_result (timeouts : EventTimeouts graph)
     {Result : Type*} (continuation : graph.Config → PMF Result)
-    (drained : ∀ state : EventGraphRuntime.State graph,
+    (drained : ∀ state : Ledger.State graph,
       continuation state.drain.config = continuation state.config)
-    (state next : EventGraphRuntime.State graph)
+    (state next : Ledger.State graph)
     (operation : EnvironmentCommand graph)
     (event : graph.EventId) (solitary :
       graph.Solitary event) (ready : state.config.cut.Ready event)
@@ -232,8 +232,8 @@ private theorem environment_silent_result (timeouts : EventTimeouts graph)
   rcases completionStep_environmentStep timeouts state next operation moved with
     ⟨same, _⟩ | ⟨query, queryReady, queryAction, queryMoved, _⟩
   · have cleared : ∀ query, ¬ next.AutomaticReady query := by
-      simpa only [EventGraphRuntime.State.AutomaticReady, same] using quiescent
-    exact Or.inl ((congrArg EventGraphRuntime.State.config
+      simpa only [Ledger.State.AutomaticReady, same] using quiescent
+    exact Or.inl ((congrArg Ledger.State.config
       (next.drain_eq_of_clear cleared)).trans same)
   · have same := solitary _ queryReady ready
     subst query
@@ -249,19 +249,19 @@ private theorem environment_silent_result (timeouts : EventTimeouts graph)
       exact ready.1 ((environmentStep_owned_completed_iff timeouts state next operation event owner
         owned other moved).mp done)
     subst operation
-    obtain ⟨entered, activated, due⟩ : ∃ entered, state.activatedAt event = some entered ∧
+    obtain ⟨entered, activated, due⟩ : ∃ entered, state.readySince event = some entered ∧
         timeouts.duration event ≤ state.clock - entered := by
-      cases activated : state.activatedAt event with
+      cases activated : state.readySince event with
       | none =>
-          rw [environmentStep_expire_of_not_activated timeouts state event ready activated,
+          rw [environmentStep_expire_of_readySince_none timeouts state event ready activated,
             PMF.mem_support_pure_iff] at moved
-          exact (advancing (congrArg EventGraphRuntime.State.config moved)).elim
+          exact (advancing (congrArg Ledger.State.config moved)).elim
       | some entered =>
           by_cases due : timeouts.duration event ≤ state.clock - entered
           · exact ⟨entered, rfl, due⟩
           · rw [environmentStep_expire_of_not_due timeouts state event ready entered activated due,
               PMF.mem_support_pure_iff] at moved
-            exact (advancing (congrArg EventGraphRuntime.State.config moved)).elim
+            exact (advancing (congrArg Ledger.State.config moved)).elim
     have expired := expire_silent_eq timeouts state event ready action silent entered activated due
     rw [expired, PMF.mem_support_pure_iff] at moved
     subst next
@@ -294,9 +294,9 @@ private theorem include_silent_config (timeouts : EventTimeouts graph)
 private theorem round_silent_result (timeouts : EventTimeouts graph)
     (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
     {Result : Type*} (continuation : graph.Config → PMF Result)
-    (drained : ∀ state : EventGraphRuntime.State graph,
+    (drained : ∀ state : Ledger.State graph,
       continuation state.drain.config = continuation state.config)
-    (scheduler : (reactiveApplication timeouts leaks).Scheduler)
+    (builder : (reactiveApplication timeouts leaks).Builder)
     (players : Player → (reactiveApplication timeouts leaks).Policy)
     (execution next : (reactiveApplication timeouts leaks).Execution)
     (event : graph.EventId) (solitary :
@@ -310,7 +310,7 @@ private theorem round_silent_result (timeouts : EventTimeouts graph)
     (quiet : ∀ past view, view.application.publicView.ownTurn? owner = some event →
       players owner past view = PMF.pure ⟨none⟩)
     (reached : next ∈
-      ((reactiveApplication timeouts leaks).round scheduler players execution).support) :
+      ((reactiveApplication timeouts leaks).round builder players execution).support) :
     (next.application.config = execution.application.config ∧
       ∀ message ∈ next.network.pending, message.sender = owner →
         message.payload.call.event? graph ≠ some event) ∨
@@ -351,11 +351,11 @@ private theorem round_silent_result (timeouts : EventTimeouts graph)
       obtain ⟨updated, supported, rfl⟩ := PMF.support_map .. ▸ moved
       obtain ⟨state, changed, rfl⟩ := PMF.support_map .. ▸ supported
       change state ∈ ((environmentStep timeouts execution.application operation).map
-        EventGraphRuntime.State.drain).support at changed
-      obtain ⟨native, nativeMoved, rfl⟩ := PMF.support_map .. ▸ changed
-      rcases environment_silent_result timeouts continuation drained execution.application native
+        Ledger.State.drain).support at changed
+      obtain ⟨onLedger, ledgerMoved, rfl⟩ := PMF.support_map .. ▸ changed
+      rcases environment_silent_result timeouts continuation drained execution.application onLedger
         operation
-          event solitary ready owner owned action silent quiescent nativeMoved with same | done
+          event solitary ready owner owned action silent quiescent ledgerMoved with same | done
       · exact Or.inl ⟨same, safe⟩
       · exact Or.inr done
   | activate actor =>
@@ -375,9 +375,9 @@ private theorem round_silent_result (timeouts : EventTimeouts graph)
 private theorem runUntil_silent_result (timeouts : EventTimeouts graph)
     (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
     {Result : Type*} (continuation : graph.Config → PMF Result)
-    (drained : ∀ state : EventGraphRuntime.State graph,
+    (drained : ∀ state : Ledger.State graph,
       continuation state.drain.config = continuation state.config)
-    (scheduler : (reactiveApplication timeouts leaks).Scheduler)
+    (builder : (reactiveApplication timeouts leaks).Builder)
     (players : Player → (reactiveApplication timeouts leaks).Policy)
     (event : graph.EventId) (solitary :
       graph.Solitary event) (owner : Player)
@@ -390,7 +390,7 @@ private theorem runUntil_silent_result (timeouts : EventTimeouts graph)
       (∀ query, ¬ execution.application.AutomaticReady query) →
       (∀ message ∈ execution.network.pending, message.sender = owner →
         message.payload.call.event? graph ≠ some event) →
-      stopped ∈ ((reactiveApplication timeouts leaks).runUntil scheduler players
+      stopped ∈ ((reactiveApplication timeouts leaks).runUntil builder players
         (fun final => event ∈ final.application.config.cut.completed) count execution).support →
       event ∈ stopped.application.config.cut.completed →
       continuation stopped.application.config =
@@ -409,7 +409,7 @@ private theorem runUntil_silent_result (timeouts : EventTimeouts graph)
       simp only [ReactiveApplication.runUntil, running, ↓reduceIte] at reached
       obtain ⟨middle, moved, rest⟩ :=
         Set.mem_iUnion₂.mp (PMF.support_bind .. ▸ reached)
-      rcases round_silent_result timeouts leaks continuation drained scheduler players execution
+      rcases round_silent_result timeouts leaks continuation drained builder players execution
         middle event
           solitary ready owner owned action silent quiescent safe quiet moved with
         ⟨same, safeMiddle⟩ | ⟨completed, continuation⟩
@@ -417,9 +417,9 @@ private theorem runUntil_silent_result (timeouts : EventTimeouts graph)
           rw [same]
           exact ready
         have quietMiddle : ∀ query, ¬ middle.application.AutomaticReady query := by
-          simpa only [EventGraphRuntime.State.AutomaticReady, same] using quiescent
+          simpa only [Ledger.State.AutomaticReady, same] using quiescent
         simpa only [same] using ih middle stopped readyMiddle quietMiddle safeMiddle rest done
-      · rw [app.runUntil_of_stop scheduler players _ count middle completed,
+      · rw [app.runUntil_of_stop builder players _ count middle completed,
           PMF.mem_support_pure_iff] at rest
         subst stopped
         exact continuation
@@ -431,12 +431,12 @@ theorem silent_runUntil_bind_continuation
     (timeouts : EventTimeouts graph)
     (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
     {Result : Type*} (continuation : graph.Config → PMF Result)
-    (drained : ∀ state : EventGraphRuntime.State graph,
+    (drained : ∀ state : Ledger.State graph,
       continuation state.drain.config = continuation state.config)
-    (scheduler : (reactiveApplication timeouts leaks).Scheduler)
+    (builder : (reactiveApplication timeouts leaks).Builder)
     (players : Player → (reactiveApplication timeouts leaks).Policy)
     {initial : PMF (State graph)} (horizon : Nat)
-    (complete : CompletesPlay timeouts leaks initial horizon scheduler)
+    (complete : CompletesPlay timeouts leaks initial horizon builder)
     (event : graph.EventId) (solitary :
       graph.Solitary event) (owner : Player)
     (owned : graph.actor? event = some owner)
@@ -446,13 +446,13 @@ theorem silent_runUntil_bind_continuation
     (quiescent : ∀ query, ¬ execution.application.AutomaticReady query)
     {remaining : Nat}
     (trace : ((reactiveApplication timeouts leaks).protocol
-      initial horizon scheduler).Trace
+      initial horizon builder).Trace
       (some ⟨remaining, none, execution⟩))
     (safe : ∀ message ∈ execution.network.pending, message.sender = owner →
       message.payload.call.event? graph ≠ some event)
     (quiet : ∀ past view, view.application.publicView.ownTurn? owner = some event →
       players owner past view = PMF.pure ⟨none⟩) :
-    (((reactiveApplication timeouts leaks).runUntilHorizon scheduler players
+    (((reactiveApplication timeouts leaks).runUntilHorizon builder players
         (fun final => event ∈ final.application.config.cut.completed) horizon execution).bind
       fun stopped =>
         continuation stopped.application.config) =
@@ -460,25 +460,25 @@ theorem silent_runUntil_bind_continuation
         continuation after := by
   let app := reactiveApplication timeouts leaks
   have accounted : execution.environmentRecall.length + remaining = horizon :=
-    app.raw_trace_horizon initial horizon scheduler trace
+    app.raw_trace_horizon initial horizon builder trace
   have countEq : horizon - execution.environmentRecall.length = remaining := by omega
   apply (bind_congr_on_support _ fun stopped reached => ?_).trans (PMF.bind_const _ _)
   have reachedRemaining := reached
-  change stopped ∈ (app.runUntil scheduler players
+  change stopped ∈ (app.runUntil builder players
     (fun final => event ∈ final.application.config.cut.completed)
       (horizon - execution.environmentRecall.length) execution).support at reachedRemaining
   rw [countEq] at reachedRemaining
-  apply runUntil_silent_result timeouts leaks continuation drained scheduler players event solitary
+  apply runUntil_silent_result timeouts leaks continuation drained builder players event solitary
     owner owned
     action
     silent quiet remaining execution stopped ready quiescent safe reachedRemaining
-  rcases app.runUntil_stopped scheduler players _ remaining execution stopped reachedRemaining with
+  rcases app.runUntil_stopped builder players _ remaining execution stopped reachedRemaining with
     done | spent
   · exact done
-  · obtain ⟨used, enough, rounds, lengthEq⟩ := app.runUntil_runRounds scheduler players _
+  · obtain ⟨used, enough, rounds, lengthEq⟩ := app.runUntil_runRounds builder players _
       remaining execution stopped reachedRemaining
     obtain ⟨stoppedTrace⟩ := app.raw_trace_runRounds
-      initial horizon scheduler players
+      initial horizon builder players
       (remaining - used) used execution stopped
       (by simpa only [Nat.sub_add_cancel enough] using trace) rounds
     have terminal := complete _ stoppedTrace (by
@@ -488,5 +488,5 @@ theorem silent_runUntil_bind_continuation
     rw [terminal]
     exact Finset.mem_univ _
 
-end EventGraphRuntime
+end Ledger
 end Vegas

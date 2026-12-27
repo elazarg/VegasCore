@@ -24,15 +24,15 @@ noncomputable section
 namespace Vegas
 
 open SourceProgram GameTheory GameTheory.Protocol GameTheory.Protocol.ExecutionProtocol
-  GameTheory.Protocol.InformationModel Interaction EventGraphRuntime
+  GameTheory.Protocol.InformationModel Interaction Ledger
 
 variable {Player : Type} [DecidableEq Player] [Fintype Player] {L : IExpr} [IExpr.ResultTypes L]
   {setup : Setup (Player := Player) (L := L)} {omits : Bool} {O : ProgramOutline setup omits}
   {timeouts : EventTimeouts setup.informationGraph}
   {leaks : MessageNetwork.ObservationRule Player (WitnessedPacket setup.informationGraph)}
   {bounds : MessageBounds setup.informationGraph} {horizon : Nat}
-  {scheduler : (application setup timeouts leaks).Scheduler}
-  {h : (onePacketProtocol setup timeouts leaks bounds horizon scheduler).History}
+  {builder : (application setup timeouts leaks).Builder}
+  {h : (onePacketProtocol setup timeouts leaks bounds horizon builder).History}
   {control : (application setup timeouts leaks).Control}
   {x y : (setup.offeredProtocol omits).History}
   {point : ProtocolState setup.program} {who : Player}
@@ -40,9 +40,9 @@ variable {Player : Type} [DecidableEq Player] [Fintype Player] {L : IExpr} [IExp
   {p : Passage (setup.offeredProtocol omits) (DeliveryRecord setup timeouts leaks)}
   {delay bound : setup.informationGraph.EventId → Nat}
 
-local notation "E" => onePacketProtocol setup timeouts leaks bounds horizon scheduler
-local notation "N" => onePacketInformation setup timeouts leaks bounds horizon scheduler
-local notation "D" => delivery O timeouts leaks bounds horizon scheduler
+local notation "E" => onePacketProtocol setup timeouts leaks bounds horizon builder
+local notation "N" => onePacketInformation setup timeouts leaks bounds horizon builder
+local notation "D" => delivery O timeouts leaks bounds horizon builder
 
 /-- **Where a response was made.** Every entry of a player's log was written at an earlier
 regular history, at which the player was activated and its log ended just before. -/
@@ -103,9 +103,9 @@ theorem acceptable {message : Message Player (WitnessedPacket setup.informationG
     {event : setup.informationGraph.EventId}
     (named : message.payload.call.event? setup.informationGraph = some event)
     (ready : control.execution.application.config.cut.Ready event)
-    (timely : control.execution.application.WithinDeadline timeouts event) :
-    freshServiceAcceptable timeouts control.execution.application.publicView message := by
-  obtain ⟨native, handled⟩ := stands.handle_isSome input named ready timely
+    (meets : control.execution.application.WithinDeadline timeouts event) :
+    freshPacketAcceptable timeouts control.execution.application.publicView message := by
+  obtain ⟨onLedger, handled⟩ := stands.handle_isSome input named ready meets
   obtain ⟨valid, correct, _⟩ := (countPermits_eq_true_iff _ _).mp (stands.clean.2 message input)
   obtain ⟨other, named', token⟩ := (WitnessedPacket.tokenValid_iff _).mp valid
   obtain rfl := Option.some.inj (named'.symm.trans named)
@@ -116,15 +116,15 @@ theorem acceptable {message : Message Player (WitnessedPacket setup.informationG
   | commitment event candidate =>
       cases named
       exact ⟨(State.publicView_bindingIncludable timeouts _ id _ candidate).mpr
-        (Option.isSome_iff_exists.mpr ⟨native, handled⟩), rfl⟩
+        (Option.isSome_iff_exists.mpr ⟨onLedger, handled⟩), rfl⟩
   | opening event candidate raw =>
       cases named
       obtain ⟨_, _, _, owner, payload, binding, checks, outputEq, codeEq, value, _, node, sender,
         handleOwner, accepted, rfl, _⟩ := (handle_opening_iff timeouts _ _ id _ candidate _).mp
           handled
-      exact (freshServiceAcceptable_opening_iff timeouts _ id _ owner payload binding checks
+      exact (freshPacketAcceptable_opening_iff timeouts _ id _ owner payload binding checks
         outputEq codeEq node candidate _ evidence _).mpr
-          ⟨(State.publicView_eventReady _ _).mpr ready, timely, correct.1, sender, handleOwner,
+          ⟨(State.publicView_eventReady _ _).mpr ready, meets, correct.1, sender, handleOwner,
             accepted, rfl, rfl⟩
 
 end Replayed
@@ -132,10 +132,10 @@ end Replayed
 /-- **What is sent at the first turn arrives in time.** While the event is open, its
 deadline has not passed. -/
 theorem Stands.withinDeadline
-    (opportunity : Opportunity timeouts leaks (initialDistribution setup) horizon scheduler delay)
-    (inclusion : ProtectedInclusion timeouts leaks (initialDistribution setup) horizon scheduler
+    (opportunity : Opportunity timeouts leaks (initialDistribution setup) horizon builder delay)
+    (inclusion : ProtectedInclusion timeouts leaks (initialDistribution setup) horizon builder
       bound)
-    (timely : AsyncTimely timeouts delay bound) (stands : Stands O h control x point y)
+    (meets : MeetsDeadlines timeouts delay bound) (stands : Stands O h control x point y)
     {event : setup.informationGraph.EventId}
     (ready : control.execution.application.config.cut.Ready event)
     {earlier later : List (application setup timeouts leaks).PlayerEntry}
@@ -160,8 +160,8 @@ theorem Stands.withinDeadline
     have view : entry.beforeView.application.publicView = before.application.publicView :=
       congrArg (fun entry => entry.beforeView.application.publicView) same
     have fits : before.application.publicView.InclusionFitsDeadline timeouts bound event :=
-      firstActivation_inclusionFits setup timeouts leaks bounds horizon scheduler delay bound
-        opportunity timely there.trace rfl event (view ▸ turn)
+      firstActivation_inclusionFits setup timeouts leaks bounds horizon builder delay bound
+        opportunity meets there.trace rfl event (view ▸ turn)
         (fun entry member => first entry (log ▸ member))
     have contract := (reactive_respond_application timeouts leaks before who entry.action).2
     have member : entry ∈ (answered setup timeouts leaks ⟨remaining, some who, before⟩ who
@@ -182,7 +182,7 @@ theorem Stands.withinDeadline
         emitted, authored := sender, addressed := named, ready := opened
         fits := view ▸ fits
         conforming := by
-          change freshServiceAcceptable timeouts entry.beforeView.application.publicView message
+          change freshPacketAcceptable timeouts entry.beforeView.application.publicView message
           exact (view.trans contract.symm) ▸ accepted }
   have sole : ∀ other ∈ earlier ++ later,
       ¬ EmitsOtherFor timeouts leaks other event message.id := by
@@ -195,18 +195,18 @@ theorem Stands.withinDeadline
     exact different (congrArg Message.id (stands.input_unique
       (stands.emitted_at_turn member emitted').1 input named' named))
   have trace := stands.rawTrace
-  exact EventGraphRuntime.FreshCall.withinDeadline timeouts leaks who event owned trace
+  exact Ledger.FreshCall.withinDeadline timeouts leaks who event owned trace
     (inclusion control trace) earlier entry later message split call sole
-    (EventGraphRuntime.settlesFreshCalls_history timeouts leaks inclusion who event
+    (Ledger.settlesFreshCalls_history timeouts leaks inclusion who event
       (setup.informationGraph.sequentialize_solitary event).ownerSolitary owned trace earlier entry
         later message split call sole) ready.1
 
 /-- **An event expires only if its owner is late.** -/
 theorem Stands.late_of_due
-    (opportunity : Opportunity timeouts leaks (initialDistribution setup) horizon scheduler delay)
-    (inclusion : ProtectedInclusion timeouts leaks (initialDistribution setup) horizon scheduler
+    (opportunity : Opportunity timeouts leaks (initialDistribution setup) horizon builder delay)
+    (inclusion : ProtectedInclusion timeouts leaks (initialDistribution setup) horizon builder
       bound)
-    (timely : AsyncTimely timeouts delay bound) (stands : Stands O h control x point y)
+    (meets : MeetsDeadlines timeouts delay bound) (stands : Stands O h control x point y)
     (waiting : control.actor = none) {event : setup.informationGraph.EventId}
     (opened : control.execution.application.publicView.EventReady event)
     (due : control.execution.application.publicView.Due timeouts event)
@@ -214,9 +214,9 @@ theorem Stands.late_of_due
     (deliveryRecord setup timeouts leaks (some control)).late = some who := by
   obtain ⟨entered, activated, due⟩ := due
   have ready := (State.publicView_eventReady _ _).mp opened
-  have margin := timely event (Option.isSome_iff_exists.mpr ⟨who, acts⟩)
+  have margin := meets event (Option.isSome_iff_exists.mpr ⟨who, acts⟩)
   obtain ⟨entry, recorded, own⟩ := recalled_turn_of_ownerActivatedSince timeouts leaks
-    (initialDistribution setup) horizon scheduler control stands.rawTrace waiting event
+    (initialDistribution setup) horizon builder control stands.rawTrace waiting event
     (setup.informationGraph.sequentialize_solitary event).ownerSolitary who entered acts
     (opportunity control stands.rawTrace event who entered acts opened activated (by
       change timeouts.duration event ≤ control.execution.application.clock - entered at due
@@ -228,12 +228,12 @@ theorem Stands.late_of_due
   obtain ⟨first, found⟩ := Option.isSome_iff_exists.mp (List.find?_isSome
     (p := there ∘ read) |>.mpr ⟨entry, recorded, decide_eq_true own⟩)
   obtain ⟨own, earlier, later, split, before⟩ := List.find?_eq_some_iff_append.mp found
-  refine (ServiceRecord.late_eq_some_iff _).mpr ⟨event, _, opened, acts,
+  refine (RunRecord.late_eq_some_iff _).mpr ⟨event, _, opened, acts,
     List.find?_map.trans (congrArg (Option.map read) found), ?_⟩
   cases emitted : first.emitted with
   | none => exact emitted
   | some message =>
-      have within := stands.withinDeadline opportunity inclusion timely ready split
+      have within := stands.withinDeadline opportunity inclusion meets ready split
         (of_decide_eq_true own) (fun entry member => of_decide_eq_false
           (Bool.not_eq_eq_eq_not.mp (before entry member))) emitted
       obtain ⟨_, activated', early⟩ := (State.timely_iff timeouts _ _).mpr within
@@ -242,10 +242,10 @@ theorem Stands.late_of_due
 
 /-- The passages that end a delivery happen when the open event expires. -/
 private theorem late_of_ends
-    (opportunity : Opportunity timeouts leaks (initialDistribution setup) horizon scheduler delay)
-    (inclusion : ProtectedInclusion timeouts leaks (initialDistribution setup) horizon scheduler
+    (opportunity : Opportunity timeouts leaks (initialDistribution setup) horizon builder delay)
+    (inclusion : ProtectedInclusion timeouts leaks (initialDistribution setup) horizon builder
       bound)
-    (timely : AsyncTimely timeouts delay bound) (possible : (D).Possible x d p)
+    (meets : MeetsDeadlines timeouts delay bound) (possible : (D).Possible x d p)
     (stops : ∀ next, p ≠ .stays next ∧ p ≠ .moves next) : ∃ i, (D).late d = some i := by
   classical
   rcases possible_cases possible with ⟨_, _, rfl⟩ | ⟨h, control, before, point,
@@ -257,19 +257,19 @@ private theorem late_of_ends
   · exact ((stops _).1 rfl).elim
   · rcases stands.passage_cases member with ⟨_, who, _, opened, due, acts, _⟩ |
       ⟨_, _, _, rfl⟩ | ⟨_, _, ⟨_, rfl⟩ | ⟨_, rfl, _⟩⟩
-    · exact ⟨who, stands.late_of_due opportunity inclusion timely waiting opened due acts⟩
+    · exact ⟨who, stands.late_of_due opportunity inclusion meets waiting opened due acts⟩
     · exact ((stops _).1 rfl).elim
     · exact ((stops _).1 rfl).elim
     · exact ((stops _).2 rfl).elim
 
 /-- **A failure is due to a late player**, and happens only if players may not omit actions. -/
 theorem delivery_fails
-    (opportunity : Opportunity timeouts leaks (initialDistribution setup) horizon scheduler delay)
-    (inclusion : ProtectedInclusion timeouts leaks (initialDistribution setup) horizon scheduler
+    (opportunity : Opportunity timeouts leaks (initialDistribution setup) horizon builder delay)
+    (inclusion : ProtectedInclusion timeouts leaks (initialDistribution setup) horizon builder
       bound)
-    (timely : AsyncTimely timeouts delay bound) (possible : (D).Possible x d .fails) :
+    (meets : MeetsDeadlines timeouts delay bound) (possible : (D).Possible x d .fails) :
     (∃ i, (D).late d = some i) ∧ ∀ i info, (D).omission i info = none := by
-  refine ⟨late_of_ends opportunity inclusion timely possible fun _ => ⟨nofun, nofun⟩, ?_⟩
+  refine ⟨late_of_ends opportunity inclusion meets possible fun _ => ⟨nofun, nofun⟩, ?_⟩
   rcases possible_shape possible with ⟨never, _⟩ | ⟨_, _, _, same⟩ | ⟨_, _, _, same⟩ |
     ⟨_, _, _, _, same⟩ | ⟨_, _, _, _, _, same⟩
   · exact O.omission_eq_none never
@@ -280,15 +280,15 @@ theorem delivery_fails
 
 /-- **What is dropped is late**, and afterwards nothing is. -/
 theorem delivery_drops
-    (opportunity : Opportunity timeouts leaks (initialDistribution setup) horizon scheduler delay)
-    (inclusion : ProtectedInclusion timeouts leaks (initialDistribution setup) horizon scheduler
+    (opportunity : Opportunity timeouts leaks (initialDistribution setup) horizon builder delay)
+    (inclusion : ProtectedInclusion timeouts leaks (initialDistribution setup) horizon builder
       bound)
-    (timely : AsyncTimely timeouts delay bound)
+    (meets : MeetsDeadlines timeouts delay bound)
     {back : (setup.offeredProtocol omits).History → (setup.offeredProtocol omits).History}
     {next : (setup.offeredProtocol omits).History → DeliveryRecord setup timeouts leaks}
     (possible : (D).Possible x d (.drops back next)) :
     (∃ i, (D).late d = some i) ∧ (D).late (next (back x)) = none := by
   obtain ⟨_, _, _, _, _, _, _, _, _, _, punctual⟩ := delivery_leaves possible
-  exact ⟨late_of_ends opportunity inclusion timely possible fun _ => ⟨nofun, nofun⟩, punctual⟩
+  exact ⟨late_of_ends opportunity inclusion meets possible fun _ => ⟨nofun, nofun⟩, punctual⟩
 
 end Vegas

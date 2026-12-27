@@ -3,19 +3,19 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import Vegas.Examples.Coordination.Opening
-public import Vegas.Examples.Coordination.Service
+public import Vegas.Examples.Coordination.Ledger
 
 @[expose] public section
 
-/-! # The actual venue payoff on every terminal native history -/
+/-! # The actual venue payoff on every terminal ledger history -/
 
 noncomputable section
 
-namespace Vegas.Examples.CoordinationService
+namespace Vegas.Examples.CoordinationLedger
 
-open SourceProgram EventGraphRuntime Interaction OddsEvens OddsEvensService
+open SourceProgram Ledger Interaction OddsEvens OddsEvensLedger
 
-local notation "rt" => OddsEvensService.timeouts
+local notation "rt" => OddsEvensLedger.timeouts
 local notation "base" => disqualificationBase setup rt (fun _ => ()) utility (fun _ => 0) leaks
 
 /-- Every completed raw venue history pays the entries of the matrix on its two
@@ -24,17 +24,17 @@ theorem publication_settlement
     (cash : PublicationResult Bool → PublicationResult Bool → Player → ℝ)
     (noPay : ∀ a b i, (if i then b else a) = .failure → cash a b i = 0)
     (c : app.Control)
-    (trace : (app.protocol initial horizon scheduler).Trace (some c))
-    (terminal : (app.protocol initial horizon scheduler).terminal (some c)) :
+    (trace : (app.protocol initial horizon builder).Trace (some c))
+    (terminal : (app.protocol initial horizon builder).terminal (some c)) :
     ∃ alice bob : PublicationResult Bool,
       c.execution.application.config.outputs (publicationEvent false) = some alice ∧
       c.execution.application.config.outputs (publicationEvent true) = some bob ∧
       ∀ who, disqualificationBase setup rt (fun _ => ()) (publicationUtility cash)
         (fun _ => 0) leaks (some c) who = cash alice bob who := by
-  obtain ⟨s, read⟩ := serviceSourceReadout_exists_of_terminal setup setup.informationDependencies
-    (rt).duration leaks c (contract.completes c trace terminal)
+  obtain ⟨s, read⟩ := ledgerReadout_exists_of_terminal setup setup.informationDependencies
+    (rt).duration leaks c (timely.completes c trace terminal)
   have decoding := read
-  rw [serviceSourceReadout_eq_decode, decodeConfig?] at decoding
+  rw [ledgerReadout_eq_decode, decodeConfig?] at decoding
   obtain ⟨cells, decoded, eq⟩ := Option.map_eq_some_iff.mp decoding
   cases eq
   have agrees : (terminalRefs program).Agrees cells c.execution.application.config.store :=
@@ -79,9 +79,9 @@ theorem publicationCash_default (a b : PublicationResult Bool) (i : Player)
   | false => change a = .failure at failed; subst a; cases b <;> rfl
   | true => change b = .failure at failed; subst b; cases a <;> rfl
 
-theorem native_settlement (c : app.Control)
-    (trace : (app.protocol initial horizon scheduler).Trace (some c))
-    (terminal : (app.protocol initial horizon scheduler).terminal (some c)) :
+theorem ledger_settlement (c : app.Control)
+    (trace : (app.protocol initial horizon builder).Trace (some c))
+    (terminal : (app.protocol initial horizon builder).terminal (some c)) :
     ∃ alice bob : PublicationResult Bool,
       c.execution.application.config.outputs (publicationEvent false) = some alice ∧
       c.execution.application.config.outputs (publicationEvent true) = some bob ∧
@@ -90,13 +90,13 @@ theorem native_settlement (c : app.Control)
 
 /-- An active player at settlement has a successful own publication. -/
 theorem publication_ne_failure_of_active (c : app.Control)
-    (trace : (app.protocol initial horizon scheduler).Trace (some c))
+    (trace : (app.protocol initial horizon builder).Trace (some c))
     (who : Player) (active : who ∉ c.execution.application.config.disqualified)
     (a b : PublicationResult Bool)
     (alice : c.execution.application.config.outputs (publicationEvent false) = some a)
     (bob : c.execution.application.config.outputs (publicationEvent true) = some b) :
     (if who then b else a) ≠ .failure := by
-  have exclude := (DisqualificationEvidence.history_disqualified_iff rt leaks _ horizon scheduler
+  have exclude := (DisqualificationEvidence.history_disqualified_iff rt leaks _ horizon builder
     trace who).mpr
   have noFailure : ¬ c.execution.application.PublicFailure (publicationEvent who) :=
     fun failed => active (exclude ⟨_, by cases who <;> rfl, failed⟩)
@@ -120,10 +120,10 @@ theorem publication_ne_failure_of_active (c : app.Control)
 /-- Surviving the last venue decision guarantees a strictly positive gross
 payment against every continuation of the other player. -/
 theorem positive_payment_of_active (c : app.Control)
-    (trace : (app.protocol initial horizon scheduler).Trace (some c))
-    (terminal : (app.protocol initial horizon scheduler).terminal (some c)) (who : Player)
+    (trace : (app.protocol initial horizon builder).Trace (some c))
+    (terminal : (app.protocol initial horizon builder).terminal (some c)) (who : Player)
     (active : who ∉ c.execution.application.config.disqualified) : 1 ≤ base (some c) who := by
-  obtain ⟨a, b, alice, bob, pay⟩ := native_settlement c trace terminal
+  obtain ⟨a, b, alice, bob, pay⟩ := ledger_settlement c trace terminal
   have succeeds := publication_ne_failure_of_active c trace who active a b alice bob
   rw [pay]
   cases who <;> rcases a with _ | (_ | _) <;> rcases b with _ | (_ | _) <;>
@@ -134,8 +134,8 @@ disqualification gives her zero. These are precisely the comparisons needed at h
 structure SenderOpeningPayoff (gross : app.ProtocolState → Player → ℝ) where
   floor : ℝ
   positive : 0 < floor
-  active : ∀ c : app.Control, (app.protocol initial horizon scheduler).Trace (some c) →
-    (app.protocol initial horizon scheduler).terminal (some c) →
+  active : ∀ c : app.Control, (app.protocol initial horizon builder).Trace (some c) →
+    (app.protocol initial horizon builder).terminal (some c) →
     even ∉ c.execution.application.config.disqualified → floor ≤ gross (some c) even
   disqualified : ∀ c : app.Control, even ∈ c.execution.application.config.disqualified →
     gross (some c) even = 0
@@ -147,4 +147,4 @@ def venueOpeningPayoff : SenderOpeningPayoff (base) where
   disqualified c := disqualificationBase_of_disqualified setup rt (fun _ => ()) utility (fun _ => 0)
     leaks c even
 
-end Vegas.Examples.CoordinationService
+end Vegas.Examples.CoordinationLedger

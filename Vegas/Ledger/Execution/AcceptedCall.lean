@@ -11,7 +11,7 @@ public import Vegas.EventGraph.PrefixRestriction
 
 noncomputable section
 
-namespace Vegas.EventGraphRuntime
+namespace Vegas.Ledger
 
 open Interaction EventGraph
 
@@ -21,21 +21,21 @@ variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
 
 local notation "app" => reactiveApplication timeouts leaks
 
-/-- The receipt and the particular native handler update that produced it.
+/-- The receipt and the particular ledger handler update that produced it.
 Subsequent graph steps can only extend that update's configuration. -/
 def AcceptedCall (message : Message Player (app).Payload)
     (execution : (app).Execution) : Prop :=
   (message.id, true) ∈ execution.receipts ∧
-  ∃ state native, handle timeouts state ⟨message.id, message.payload.call⟩ = some native ∧
-    Relation.ReflTransGen CompletionStep native execution.application
+  ∃ state onLedger, handle timeouts state ⟨message.id, message.payload.call⟩ = some onLedger ∧
+    Relation.ReflTransGen CompletionStep onLedger execution.application
 
 theorem AcceptedCall.mono {message : Message Player (app).Payload}
     {before after : (app).Execution} (applied : AcceptedCall timeouts message before)
     (receipts : before.receipts ⊆ after.receipts)
     (path : Relation.ReflTransGen CompletionStep before.application after.application) :
     AcceptedCall timeouts message after := by
-  obtain ⟨seen, state, native, handled, earlier⟩ := applied
-  exact ⟨receipts seen, state, native, handled, earlier.trans path⟩
+  obtain ⟨seen, state, onLedger, handled, earlier⟩ := applied
+  exact ⟨receipts seen, state, onLedger, handled, earlier.trans path⟩
 
 private theorem graphPath {before after : State graph}
     (path : Relation.ReflTransGen CompletionStep before after) :
@@ -66,10 +66,10 @@ theorem AcceptedCall.binding_handle {message : Message Player (app).Payload}
     (event : graph.EventId) (candidate : Handle graph)
     (call : message.payload.call = .commitment event candidate) :
     execution.application.accepted (.inr event) = some candidate := by
-  obtain ⟨_, state, native, handled, later⟩ := applied
+  obtain ⟨_, state, onLedger, handled, later⟩ := applied
   rw [call] at handled
   obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, installed⟩ :=
-    (handle_commitment_iff timeouts state native message.id event candidate).mp handled
+    (handle_commitment_iff timeouts state onLedger message.id event candidate).mp handled
   apply CompletionStep.accepted_of_path later
   rw [installed]
   exact Function.update_self ..
@@ -90,10 +90,10 @@ theorem AcceptedCall.opening_output {message : Message Player (app).Payload}
       EventCode.resolveOutput? binding checks true store = some (.success value)) :
     execution.application.config.outputs event =
       some (cast (congrArg EventField.Value layout.symm) (.success value)) := by
-  obtain ⟨_, state, native, handled, later⟩ := applied
+  obtain ⟨_, state, onLedger, handled, later⟩ := applied
   rw [call] at handled
   obtain ⟨_, ready, _, _, _, _, _, _, _, raw, _, node, _, _, _, typed, _, stored, result, eq⟩ :=
-    (handle_opening_iff timeouts state native message.id event candidate ⟨payload, value⟩).mp
+    (handle_opening_iff timeouts state onLedger message.id event candidate ⟨payload, value⟩).mp
       handled
   rw [nodeView_eq_resolve layout code] at node
   cases node
@@ -117,7 +117,7 @@ theorem AcceptedCall.opening_of_resolve {message : Message Player (app).Payload}
     ∃ candidate value, message.payload.call = .opening event candidate ⟨payload, value⟩ ∧
       execution.application.accepted binding.field = some candidate ∧
       binding.get? execution.application.config.store = some (.success value) := by
-  obtain ⟨_, state, native, handled, later⟩ := applied
+  obtain ⟨_, state, onLedger, handled, later⟩ := applied
   cases packet : message.payload.call with
   | malformed bits => simp [packet, Payload.event?] at named
   | commitment actual candidate =>
@@ -134,9 +134,9 @@ theorem AcceptedCall.opening_of_resolve {message : Message Player (app).Payload}
     cases node
     refine ⟨candidate, value, typed ▸ rfl, ?_, ?_⟩
     · apply CompletionStep.accepted_of_path later
-      rw [(handle_resolution_tables timeouts state native _ (by intros; simp) handled).1]
+      rw [(handle_resolution_tables timeouts state onLedger _ (by intros; simp) handled).1]
       exact installed
-    · have steps := graphPath (later.head (completionStep_handle timeouts state native _ handled))
+    · have steps := graphPath (later.head (completionStep_handle timeouts state onLedger _ handled))
       exact binding.get?_preserved _ _ (Config.Step.path_store_of_some steps) _ stored
 
-end Vegas.EventGraphRuntime
+end Vegas.Ledger

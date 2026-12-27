@@ -11,7 +11,7 @@ public import Vegas.Source.ProtocolTermination
 
 @[expose] public section
 
-/-! # Compiled source service configurations
+/-! # Compiled source ledger configurations
 
 The constructors share the existing event graph and reactive application.
 A dependency choice selects the graph order; a configured deadline counts from
@@ -40,12 +40,12 @@ namespace Vegas
 
 open SourceProgram
 
-open GameTheory.Math.Probability Interaction EventGraphRuntime
+open GameTheory.Math.Probability Interaction Ledger
 
 variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
 
 /-- The compiled event graph under a dependency choice. -/
-abbrev serviceGraph (setup : Setup (Player := Player) (L := L))
+abbrev compiledGraph (setup : Setup (Player := Player) (L := L))
     (deps : setup.dataflowGraph.Dependencies) : EventGraph Player L :=
   setup.dataflowGraph.withDependencies deps
 
@@ -53,72 +53,72 @@ abbrev serviceGraph (setup : Setup (Player := Player) (L := L))
 clock ticks. -/
 abbrev rankDuration (setup : Setup (Player := Player) (L := L))
     (deps : setup.dataflowGraph.Dependencies)
-    (event : (serviceGraph setup deps).EventId) : Nat :=
+    (event : (compiledGraph setup deps).EventId) : Nat :=
   event.val + 1
 
-/-- Timeout durations for the service graph of a dependency choice. Each duration
+/-- Timeout durations for the compiled graph of a dependency choice. Each duration
 is counted from the clock at which the event became ready
-(`EventGraphRuntime.State.WithinDeadline`). -/
-abbrev serviceTimeouts (setup : Setup (Player := Player) (L := L))
+(`Ledger.State.WithinDeadline`). -/
+abbrev ledgerTimeouts (setup : Setup (Player := Player) (L := L))
     (deps : setup.dataflowGraph.Dependencies)
-    (duration : (serviceGraph setup deps).EventId → Nat) :
-    EventTimeouts (serviceGraph setup deps) where
+    (duration : (compiledGraph setup deps).EventId → Nat) :
+    EventTimeouts (compiledGraph setup deps) where
   duration := duration
 
-@[simp] theorem serviceTimeouts_duration (setup : Setup (Player := Player) (L := L))
+@[simp] theorem ledgerTimeouts_duration (setup : Setup (Player := Player) (L := L))
     (deps : setup.dataflowGraph.Dependencies)
-    (duration : (serviceGraph setup deps).EventId → Nat) :
-    (serviceTimeouts setup deps duration).duration = duration := rfl
+    (duration : (compiledGraph setup deps).EventId → Nat) :
+    (ledgerTimeouts setup deps duration).duration = duration := rfl
 
 /-- The timeout durations in program order, with `rankDuration`. -/
 abbrev timeouts (setup : Setup (Player := Player) (L := L)) :
     EventTimeouts setup.informationGraph :=
-  serviceTimeouts setup setup.informationDependencies
+  ledgerTimeouts setup setup.informationDependencies
     (rankDuration setup setup.informationDependencies)
 
 section Configured
 
 variable (setup : Setup (Player := Player) (L := L))
   (deps : setup.dataflowGraph.Dependencies)
-  (duration : (serviceGraph setup deps).EventId → Nat)
+  (duration : (compiledGraph setup deps).EventId → Nat)
   (leaks : MessageNetwork.ObservationRule Player
-    (WitnessedPacket (serviceGraph setup deps)))
+    (WitnessedPacket (compiledGraph setup deps)))
 
-/-- The reactive application of a service graph and its timeout durations,
+/-- The reactive application of a compiled graph and its timeout durations,
 under an observation rule for pending packets. -/
-abbrev serviceApplication :=
-  (reactiveApplication (serviceTimeouts setup deps duration)) leaks
+abbrev ledgerApplication :=
+  (reactiveApplication (ledgerTimeouts setup deps duration)) leaks
 
-/-- The prior over initial values, compiled to initial states of the service
+/-- The prior over initial values, compiled to initial states of the ledger
 graph of a dependency choice. -/
-def serviceInitialDistribution : PMF (EventGraphRuntime.State (serviceGraph setup deps)) :=
-  (setup.initialDistribution.map setup.eventInputs).map EventGraphRuntime.State.initial
+def ledgerInitialDistribution : PMF (Ledger.State (compiledGraph setup deps)) :=
+  (setup.initialDistribution.map setup.eventInputs).map Ledger.State.initial
 
-theorem mem_serviceInitialDistribution {setup : Setup (Player := Player) (L := L)}
+theorem mem_ledgerInitialDistribution {setup : Setup (Player := Player) (L := L)}
     {deps : setup.dataflowGraph.Dependencies}
-    {state : EventGraphRuntime.State (serviceGraph setup deps)} :
-    state ∈ (serviceInitialDistribution setup deps).support ↔
+    {state : Ledger.State (compiledGraph setup deps)} :
+    state ∈ (ledgerInitialDistribution setup deps).support ↔
       ∃ initial ∈ setup.initialDistribution.support,
-        EventGraphRuntime.State.initial (graph := serviceGraph setup deps)
+        Ledger.State.initial (graph := compiledGraph setup deps)
           (setup.eventInputs initial) = state := by
-  rw [serviceInitialDistribution, PMF.map_comp, PMF.mem_support_map_iff]
+  rw [ledgerInitialDistribution, PMF.map_comp, PMF.mem_support_map_iff]
   rfl
 
-/-- Each player selects an unrestricted native policy; the outcome is the
-configuration of the existing service application at the supplied horizon. -/
-def serviceGame
-    (scheduler : (serviceApplication setup deps duration leaks).Scheduler)
+/-- Each player selects an unrestricted ledger policy; the outcome is the
+configuration of the existing ledger application at the supplied horizon. -/
+def ledgerGame
+    (builder : (ledgerApplication setup deps duration leaks).Builder)
     (horizon : Nat) : GameTheory.GameForm Player where
-  sig := { Strategy := fun _ => (serviceApplication setup deps duration leaks).Policy
-           Outcome := (serviceGraph setup deps).Config }
-  play players := ((serviceApplication setup deps duration leaks).roundsFrom
-    (serviceInitialDistribution setup deps) scheduler players horizon).map
+  sig := { Strategy := fun _ => (ledgerApplication setup deps duration leaks).Policy
+           Outcome := (compiledGraph setup deps).Config }
+  play players := ((ledgerApplication setup deps duration leaks).roundsFrom
+    (ledgerInitialDistribution setup deps) builder players horizon).map
       fun final => final.application.config
 
 /-- A finitely supported prior compiles to finitely many initial states. -/
-theorem serviceInitialDistribution_support_finite [setup.FiniteInitialSupport] :
-    (serviceInitialDistribution setup deps).support.Finite := by
-  simp only [serviceInitialDistribution, PMF.support_map]
+theorem ledgerInitialDistribution_support_finite [setup.FiniteInitialSupport] :
+    (ledgerInitialDistribution setup deps).support.Finite := by
+  simp only [ledgerInitialDistribution, PMF.support_map]
   exact (setup.initialDistribution_support_finite.image _).image _
 
 end Configured
@@ -131,8 +131,8 @@ abbrev application (timeouts : EventTimeouts setup.informationGraph)
   reactiveApplication timeouts leaks
 
 /-- The initial law of the graph in program order. -/
-abbrev initialDistribution : PMF (EventGraphRuntime.State setup.informationGraph) :=
-  serviceInitialDistribution setup setup.informationDependencies
+abbrev initialDistribution : PMF (Ledger.State setup.informationGraph) :=
+  ledgerInitialDistribution setup setup.informationDependencies
 
 variable {setup}
 

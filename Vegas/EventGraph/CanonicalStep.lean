@@ -127,7 +127,7 @@ private theorem canonicalScheduler_eq_pure (config : graph.Config) (event : grap
   apply Subtype.ext
   exact canonical_selected_eq config event ready least
 
-/-- A canonical owned event uses the active callback or mechanical failure,
+/-- A canonical owned event uses the active activation or mechanical failure,
 according to the disqualification status of its owner. -/
 theorem runPlan_canonical_actor_cases (profile : graph.BehavioralProfile)
     (fuel : Nat) (config : graph.Config) (event : graph.EventId)
@@ -145,7 +145,7 @@ theorem runPlan_canonical_actor_cases (profile : graph.BehavioralProfile)
     actionDistribution_of_actor profile config actor, PMF.bind_bind]
 
 /-- At an active canonical owned event, the shared executor runs the actual
-observation-local callback and then that event's semantic step. -/
+observation-local activation and then that event's semantic step. -/
 theorem runPlan_canonical_actor (profile : graph.BehavioralProfile)
     (fuel : Nat) (config : graph.Config) (event : graph.EventId)
     (ready : config.cut.Ready event)

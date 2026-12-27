@@ -7,14 +7,14 @@ public import Vegas.Examples.LateLeak.Impossibility
 
 @[expose] public section
 
-/-! # Private labels with opposite strict preferences over native send times -/
+/-! # Private labels with opposite strict preferences over ledger send times -/
 
 noncomputable section
 namespace Vegas.Examples.LateOpeningLedger
-open SourceProgram EventGraphRuntime Interaction GameTheory GameTheory.Math.Probability
-  GameTheory.Protocol LateOpeningRuntimeSource
+open SourceProgram Ledger Interaction GameTheory GameTheory.Math.Probability
+  GameTheory.Protocol LateOpeningSource
 
-local notation "model" q => menu.information initial horizon (scheduler q)
+local notation "model" q => menu.information initial horizon (builder q)
 
 private def marker (published : Bool) : PublicationResult Answer :=
   .success (answerValue (if published then 0 else 5))
@@ -34,11 +34,11 @@ private theorem branch_mean (q : Chance) (offers : 0 < q.1) (drops : q.1 < 1)
     (reward forfeit : ℝ) (deposit : Player → ℝ) (penalty : 0 ≤ forfeit) (funded : 0 ≤ deposit bob)
     (a : (model q).BehavioralAssessment)
     (equilibrium : a.IsSequentialEquilibrium (menu.decisionInformationAntichain initial horizon
-      (scheduler q)) (menu.bounded initial horizon (scheduler q)).wellFoundedHistories
+      (builder q)) (menu.bounded initial horizon (builder q)).wellFoundedHistories
       (fun who h => payoff reward forfeit deposit h.state who))
     (bit : Bool) (label : Fin 3) (slot : Fin 2) (published : Bool) :
-    let p := menu.decodeProfile initial horizon (scheduler q) a.strategy
-    let law := app.runRounds (scheduler q) p 15 (afterExpiry bit label slot published)
+    let p := menu.decodeProfile initial horizon (builder q) a.strategy
+    let law := app.runRounds (builder q) p 15 (afterExpiry bit label slot published)
     expect law (fun e => payoff reward forfeit deposit (app.finished e) alice) =
       branchValue reward forfeit label published
         ((receiptAnswers q p bit 0 slot published (marker published)).toReal) := by
@@ -65,7 +65,7 @@ private theorem branch_mean (q : Chance) (offers : 0 < q.1) (drops : q.1 < 1)
     rw [eq] at optimal
     obtain ⟨x, named, shape⟩ := best_reply_shape _ published reply optimal
     obtain ⟨src, read, hidden, outcome, paid⟩ := canonical_settlement q offers drops bit label slot
-      published p (menu.decodeProfile_admissible initial horizon (scheduler q) a.strategy)
+      published p (menu.decodeProfile_admissible initial horizon (builder q) a.strategy)
       reward forfeit deposit z visited
     have answer := (publicAnswer_of_decode z src read).symm.trans named
     change bobResult (setup.parameterOutcome parameter src).2 = _ at answer
@@ -86,7 +86,7 @@ private theorem branch_mean (q : Chance) (offers : 0 < q.1) (drops : q.1 < 1)
 /-- Alice's conditional settled payoff when she alone chooses a specified late turn. -/
 def timingValue (q : Chance) (p : Player → app.Policy) (reward forfeit : ℝ)
     (deposit : Player → ℝ) (bit : Bool) (label : Fin 3) (slot : Fin 2) : ℝ :=
-  expect (app.runRounds (scheduler q) (Function.update p alice (latePlayers bit slot alice))
+  expect (app.runRounds (builder q) (Function.update p alice (latePlayers bit slot alice))
     horizon (initialExecution bit label))
     (fun e => payoff reward forfeit deposit (app.finished e) alice)
 
@@ -95,10 +95,10 @@ private theorem timing_value_eq (q : Chance) (offers : 0 < q.1) (drops : q.1 < 1
     (funded : 0 ≤ deposit alice) (strict : 1 + forfeit < deposit bob)
     (a : (model q).BehavioralAssessment)
     (equilibrium : a.IsSequentialEquilibrium (menu.decisionInformationAntichain initial horizon
-      (scheduler q)) (menu.bounded initial horizon (scheduler q)).wellFoundedHistories
+      (builder q)) (menu.bounded initial horizon (builder q)).wellFoundedHistories
       (fun who h => payoff reward forfeit deposit h.state who))
     (bit : Bool) (label : Fin 3) (slot : Fin 2) :
-    let p := menu.decodeProfile initial horizon (scheduler q) a.strategy
+    let p := menu.decodeProfile initial horizon (builder q) a.strategy
     timingValue q p reward forfeit deposit bit label slot =
       q.1 * branchValue reward forfeit label true
         ((receiptAnswers q p bit 0 slot true (marker true)).toReal) +
@@ -108,15 +108,15 @@ private theorem timing_value_eq (q : Chance) (offers : 0 < q.1) (drops : q.1 < 1
   let updated := Function.update p alice (latePlayers bit slot alice)
   let start := initialExecution bit label
   let value := fun e => payoff reward forfeit deposit (app.finished e) alice
-  let law := fun ok => app.runRounds (scheduler q) updated 15 (afterExpiry bit label slot ok)
+  let law := fun ok => app.runRounds (builder q) updated 15 (afterExpiry bit label slot ok)
   have same (ok : Bool) :
-      law ok = app.runRounds (scheduler q) p 15 (afterExpiry bit label slot ok) :=
+      law ok = app.runRounds (builder q) p 15 (afterExpiry bit label slot ok) :=
     receiver_only_rounds q updated p (Function.update_of_ne (by decide : bob ≠ alice) _ _) 15
       (afterExpiry bit label slot ok) (by cases ok <;> fin_cases slot <;> change 7 < 11 <;> decide)
   have integrable (mu : PMF app.Execution) : PayoffIntegrable mu value :=
     payoffIntegrable_of_bounded _ _ (fun z =>
       sender_payoff_abs_bound positive penalty deposit funded (app.finished z))
-  change expect (app.runRounds (scheduler q) updated (11 + 15) start) value = _
+  change expect (app.runRounds (builder q) updated (11 + 15) start) value = _
   rw [ReactiveApplication.runRounds_add, unilateral_late_lottery q bit label slot reward forfeit
     deposit penalty strict a equilibrium, mix_bind, PMF.pure_bind, PMF.pure_bind]
   change expect (mix q.1 q.2.1 q.2.2 (law true) (law false)) value = _
@@ -127,17 +127,17 @@ private theorem timing_value_eq (q : Chance) (offers : 0 < q.1) (drops : q.1 < 1
     (congrArg ((1 - q.1) * ·) (branch_mean q offers drops reward forfeit deposit penalty
       (by linarith) a equilibrium bit label slot false))
 
-/-- In every native sequential equilibrium two private labels of the same bit strictly
-prefer opposite unilateral timing deviations. Both values include the physical service
+/-- In every ledger sequential equilibrium two private labels of the same bit strictly
+prefer opposite unilateral timing deviations. Both values include the ledger
 lottery, the receiver's equilibrium continuation, the audit and the fixed forfeit. -/
 theorem opposite_timing_preferences (q : Chance) (offers : 0 < q.1) (drops : q.1 < 1)
     (reward forfeit : ℝ) (positive : 0 < reward) (deposit : Player → ℝ) (penalty : 0 ≤ forfeit)
     (funded : 0 ≤ deposit alice) (strict : 1 + forfeit < deposit bob)
     (a : (model q).BehavioralAssessment)
     (equilibrium : a.IsSequentialEquilibrium (menu.decisionInformationAntichain initial horizon
-      (scheduler q)) (menu.bounded initial horizon (scheduler q)).wellFoundedHistories
+      (builder q)) (menu.bounded initial horizon (builder q)).wellFoundedHistories
       (fun who h => payoff reward forfeit deposit h.state who)) :
-    let p := menu.decodeProfile initial horizon (scheduler q) a.strategy
+    let p := menu.decodeProfile initial horizon (builder q) a.strategy
     let value := timingValue q p reward forfeit deposit
     ∃ bit early late, value bit early 1 < value bit early 0 ∧
       value bit late 0 < value bit late 1 := by
@@ -174,7 +174,7 @@ theorem opposite_timing_preferences (q : Chance) (offers : 0 < q.1) (drops : q.1
   obtain ⟨early, late, hi, lo⟩ := lateLeak_opposite_label_preferences pull leak separates
   exact ⟨bit, label early, label late, by linarith [delta early], by linarith [delta late]⟩
 
-/-- A forfeit below half the reward fails in the native game at every nondegenerate
+/-- A forfeit below half the reward fails in the ledger game at every nondegenerate
 inclusion rate. On the true-bit, label-zero draw Alice can disclose at the first late
 turn. She receives at least half the reward on acceptance and the full reward less the
 forfeit on expiry, since Bob saw her pending bit. -/
@@ -183,14 +183,14 @@ theorem no_preserving_equilibrium_of_small_forfeit (q : Chance) (offers : 0 < q.
     (deposit : Player → ℝ) (funded : 0 ≤ deposit alice) (strict : 1 + forfeit < deposit bob)
     (a : (model q).BehavioralAssessment)
     (equilibrium : a.IsSequentialEquilibrium (menu.decisionInformationAntichain initial horizon
-      (scheduler q)) (menu.bounded initial horizon (scheduler q)).wellFoundedHistories
+      (builder q)) (menu.bounded initial horizon (builder q)).wellFoundedHistories
       (fun who h => payoff reward forfeit deposit h.state who)) :
-    (app.roundsFrom initial (scheduler q)
-      (menu.decodeProfile initial horizon (scheduler q) a.strategy) horizon).map
+    (app.roundsFrom initial (builder q)
+      (menu.decodeProfile initial horizon (builder q) a.strategy) horizon).map
       (fun e => sourceReadout setup deadlines leaks (app.finished e)) ≠
         prior.map fun d => some (finalConfig d.1 d.2 true safe true) := by
   intro preserves
-  let p := menu.decodeProfile initial horizon (scheduler q) a.strategy
+  let p := menu.decodeProfile initial horizon (builder q) a.strategy
   have positive : 0 ≤ reward := by linarith
   let safeMass := (receiptAnswers q p true 0 0 true (marker true)).toReal
   have cap : safeMass ≤ 1 := pmf_toReal_apply_le_one _ _

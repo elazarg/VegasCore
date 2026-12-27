@@ -18,8 +18,8 @@ open GameTheory.Math.Probability
 
 variable {Principal : Type} [DecidableEq Principal] (app : ReactiveApplication Principal)
 
-theorem serialsBeforeNextInvariant (scheduler : app.Scheduler) :
-    app.ServiceInvariant scheduler (fun execution => execution.network.SerialsBeforeNext) where
+theorem serialsBeforeNextInvariant (builder : app.Builder) :
+    app.RunInvariant builder (fun execution => execution.network.SerialsBeforeNext) where
   respond execution who action valid := by
     rcases action with ⟨transmission⟩
     cases transmission with
@@ -39,11 +39,11 @@ theorem serialsBeforeNextInvariant (scheduler : app.Scheduler) :
       exact valid.includePending id
     · exact fun _ _ _ => valid
 
-theorem serialsBeforeNext_history (scheduler : app.Scheduler)
+theorem serialsBeforeNext_history (builder : app.Builder)
     (initial : PMF app.State) (horizon : Nat) {state : app.ProtocolState}
-    (trace : (app.protocol initial horizon scheduler).Trace state) :
-    serviceInvariant (fun execution => execution.network.SerialsBeforeNext) state :=
-  (app.serialsBeforeNextInvariant scheduler).history initial horizon
+    (trace : (app.protocol initial horizon builder).Trace state) :
+    runInvariant (fun execution => execution.network.SerialsBeforeNext) state :=
+  (app.serialsBeforeNextInvariant builder).history initial horizon
     (fun _ _ => MessageNetwork.SerialsBeforeNext.empty) trace
 
 end Interaction.ReactiveApplication

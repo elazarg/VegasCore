@@ -11,7 +11,7 @@ public import Vegas.Ledger.Response.CandidateBudget
 
 noncomputable section
 
-namespace Vegas.EventGraphRuntime.PeriodicService
+namespace Vegas.Ledger.Periodic
 
 open Interaction EventGraph
 
@@ -23,9 +23,9 @@ variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
 local notation "rt" => timeouts graph
 local notation "app" => reactiveApplication rt leaks
 local notation "startLaw" => initial graph leaks inputLaw
-local notation "schedule" => scheduler graph roster leaks
+local notation "schedule" => builder graph roster leaks
 
-/-- The previous responses of a player at a callback fit in the strictly
+/-- The previous responses of a player at an activation fit in the strictly
 earlier odd cycles, even when every response was an arbitrary raw deviation. -/
 theorem recall_length_le_half_clock (control : (app).Control)
     (trace : ((app).protocol startLaw horizon schedule).Trace (some control))
@@ -40,9 +40,9 @@ theorem recall_length_le_half_clock (control : (app).Control)
     obtain ⟨entry, logged, rfl⟩ := List.mem_map.mp (List.mem_toFinset.mp member)
     obtain ⟨origin, ⟨legal⟩, acting, viewed⟩ :=
       (app).recorded_response_prefix startLaw horizon schedule control trace who entry logged
-    obtain ⟨cycle, odd, clock, _⟩ := active_callback origin legal who acting
+    obtain ⟨cycle, odd, clock, _⟩ := active_activation origin legal who acting
     have eq : entry.beforeView.application.publicView.clock = cycle := viewed ▸ clock
-    have before := recalled_clock_lt_at_callback control trace who active entry logged
+    have before := recalled_clock_lt_at_activation control trace who active entry logged
     rw [eq] at before ⊢
     exact Finset.mem_image.mpr ⟨cycle / 2, Finset.mem_range.mpr (by omega), by omega⟩
   have bound := (Finset.card_le_card subset).trans Finset.card_image_le
@@ -50,7 +50,7 @@ theorem recall_length_le_half_clock (control : (app).Control)
     List.length_map, Finset.card_range] at bound
 
 /-- A finite menu containing serials through half the current clock always
-contains a fresh candidate at the owner's callback. -/
+contains a fresh candidate at the owner's activation. -/
 theorem fresh_slot_le_half_clock (control : (app).Control)
     (trace : ((app).protocol startLaw horizon schedule).Trace (some control))
     (who : Player) (active : control.actor = some who) :
@@ -60,4 +60,4 @@ theorem fresh_slot_le_half_clock (control : (app).Control)
     (candidateRecall_history rt leaks inputLaw horizon schedule trace)
   exact ⟨serial, bound.trans (recall_length_le_half_clock control trace who active), fresh⟩
 
-end Vegas.EventGraphRuntime.PeriodicService
+end Vegas.Ledger.Periodic

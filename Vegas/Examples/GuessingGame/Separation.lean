@@ -24,7 +24,7 @@ noncomputable section
 
 namespace Vegas.Examples.GuessingGame
 
-open SourceProgram EventGraph EventGraphRuntime Interaction GameTheory GameTheory.Protocol
+open SourceProgram EventGraph Ledger Interaction GameTheory GameTheory.Protocol
   GameTheory.Math.Probability
 
 variable {risk : Set.Icc (0 : ℝ) 1} {leaks : Leaks} {players : Player → (app leaks).Policy}
@@ -128,8 +128,8 @@ theorem run_close {count : ℕ} {e : (app leaks).Execution}
 /-- **For fixed clients the lottery changes the law of the executions by at most its risk.** -/
 theorem lottery_close (players : Player → (app leaks).Policy) :
     PMF.WithinTV risk.1
-      ((app leaks).roundsFrom (initial leaks) (scheduler risk leaks) players horizon)
-      ((app leaks).roundsFrom (initial leaks) (scheduler safe leaks) players horizon) := by
+      ((app leaks).roundsFrom (initial leaks) (builder risk leaks) players horizon)
+      ((app leaks).roundsFrom (initial leaks) (builder safe leaks) players horizon) := by
   rw [roundsFrom_eq, roundsFrom_eq]
   exact (PMF.WithinTV.bind_right_expect _ (fun _ => risk.1) (payoffIntegrable_constant _ _)
     fun bit _ => run_close (onSchedule_begin bit)).mono (expect_constant _ _).le
@@ -172,7 +172,7 @@ theorem small_risk [leaks.FiniteSupport] (positive : 0 < risk.1) (half : risk.1 
     (profile : Profile setup.intendedModel.behavioralSignature) :
     (IsεNash (game risk leaks) (setup.graphConfigPayoff dependencies secret utility) 0
         (clients leaks profile) ∧
-      ((app leaks).roundsFrom (initial leaks) (scheduler risk leaks) (clients leaks profile)
+      ((app leaks).roundsFrom (initial leaks) (builder risk leaks) (clients leaks profile)
         horizon).map ledgerReport = (programRun profile).map programReport) ∧
     (∃ assessment, IsEquilibrium risk leaks assessment) ∧
     ∀ assessment, IsEquilibrium risk leaks assessment → ∀ error,

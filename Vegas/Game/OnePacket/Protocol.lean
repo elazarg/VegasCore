@@ -11,9 +11,9 @@ public import Vegas.Ledger.Audit.OnePacketMenu
 
 The protocol of the one-packet game of a program from its initial law
 (`Vegas.onePacketProtocol`), and its information model (`Vegas.onePacketInformation`, and
-`Vegas.onePacketModel` for any initial law). A player is informed of what it natively observes
+`Vegas.onePacketModel` for any initial law). A player is informed of what it observes
 (`Vegas.onePacket_infoOf`). A response is a deterministic step (`Vegas.transition_respond`), and
-a scheduler round leaves the recalls as they are (`Vegas.transition_environment`).
+a builder round leaves the recalls as they are (`Vegas.transition_environment`).
 -/
 
 noncomputable section
@@ -23,7 +23,7 @@ namespace Vegas
 open SourceProgram
 
 open GameTheory GameTheory.Protocol GameTheory.Protocol.ExecutionProtocol
-  GameTheory.Math.Probability Interaction EventGraphRuntime Filter
+  GameTheory.Math.Probability Interaction Ledger Filter
 
 variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
   (setup : Setup (Player := Player) (L := L))
@@ -34,37 +34,37 @@ section Definitions
 
 variable [Fintype Player] (bounds : MessageBounds setup.informationGraph)
   (initial : PMF (application setup timeouts leaks).State) (horizon : Nat)
-  (scheduler : (application setup timeouts leaks).Scheduler)
+  (builder : (application setup timeouts leaks).Builder)
 
 /-- The information model of the one-packet game from an initial law. -/
 abbrev onePacketModel :=
-  (bounds.onePacketMenu timeouts leaks).information initial horizon scheduler
+  (bounds.onePacketMenu timeouts leaks).information initial horizon builder
 
-/-- The native protocol of the one-packet game from the initial law of the program. -/
+/-- The ledger protocol of the one-packet game from the initial law of the program. -/
 abbrev onePacketProtocol :=
-  (bounds.onePacketMenu timeouts leaks).protocol (initialDistribution setup) horizon scheduler
+  (bounds.onePacketMenu timeouts leaks).protocol (initialDistribution setup) horizon builder
 
 /-- The information model of the one-packet game from the initial
 law. -/
 abbrev onePacketInformation :=
-  onePacketModel setup timeouts leaks bounds (initialDistribution setup) horizon scheduler
+  onePacketModel setup timeouts leaks bounds (initialDistribution setup) horizon builder
 
 end Definitions
 
 section Steps
 
 variable [Fintype Player] (bounds : MessageBounds setup.informationGraph) (horizon : Nat)
-  (scheduler : (application setup timeouts leaks).Scheduler)
+  (builder : (application setup timeouts leaks).Builder)
 
-variable {setup timeouts leaks bounds horizon scheduler}
+variable {setup timeouts leaks bounds horizon builder}
 
-/-- The one-packet information of a player is its native observation. -/
+/-- The one-packet information of a player is its ledger observation. -/
 theorem onePacket_infoOf (player : Player) {state : (application setup timeouts
   leaks).ProtocolState}
-    (trace : (onePacketProtocol setup timeouts leaks bounds horizon scheduler).Trace state) :
-    (onePacketInformation setup timeouts leaks bounds horizon scheduler).infoOf player trace =
+    (trace : (onePacketProtocol setup timeouts leaks bounds horizon builder).Trace state) :
+    (onePacketInformation setup timeouts leaks bounds horizon builder).infoOf player trace =
       (application setup timeouts leaks).observe player state :=
-  (bounds.onePacketMenu timeouts leaks).info (initialDistribution setup) horizon scheduler player
+  (bounds.onePacketMenu timeouts leaks).info (initialDistribution setup) horizon builder player
     trace
 
 omit [Fintype Player] in
@@ -72,7 +72,7 @@ omit [Fintype Player] in
 theorem transition_respond (control : (application setup timeouts leaks).Control) {actor : Player}
     (acting : control.actor = some actor)
     (joint : Player → Option (application setup timeouts leaks).Action) :
-    (application setup timeouts leaks).transition (initialDistribution setup) horizon scheduler
+    (application setup timeouts leaks).transition (initialDistribution setup) horizon builder
       (some
       control)
         joint =
@@ -85,7 +85,7 @@ theorem transition_respond (control : (application setup timeouts leaks).Control
   rfl
 
 omit [Fintype Player] in
-/-- A scheduler round from an initialized state reaches an initialized state
+/-- A builder round from an initialized state reaches an initialized state
 with the same recalls. -/
 theorem transition_environment (control : (application setup timeouts leaks).Control)
     (idle : control.actor = none) (joint : Player → Option (application setup timeouts
@@ -93,7 +93,7 @@ theorem transition_environment (control : (application setup timeouts leaks).Con
     {after : (application setup timeouts leaks).ProtocolState}
     (reached : after ∈ ((application setup timeouts leaks).transition
       (initialDistribution setup) horizon
-      scheduler
+      builder
       (some control) joint).support) :
     ∃ next : (application setup timeouts leaks).Control, after = some next ∧
       next.execution.logs = control.execution.logs := by

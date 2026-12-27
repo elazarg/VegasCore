@@ -110,7 +110,7 @@ def Game.score (g : Game) (s : Site) (action : Action → ℚ) : ℚ :=
     s.input.belief[j] * (edges.toList.map fun (h, p) =>
       evalFactors id action p * (payoff[h]?.getD 0)).sum
 
-/-- Use the same finite predicate as the native checker, with the exported ordering. -/
+/-- Use the same finite predicate as the ledger checker, with the exported ordering. -/
 def Game.row (g : Game) (r : Fin g.sites.size) :
     AssessmentRow (Fin g.sites[r].input.action.size) (Fin g.sites[r].input.belief.size) :=
   let s := g.sites[r]
@@ -144,9 +144,9 @@ def Game.Valid (g : Game) : Prop := ∀ r : Fin g.sites.size,
 
 instance (g : Game) : Decidable g.Valid := by unfold Game.Valid; infer_instance
 
-/-- A certified row comparison for every native site discharges all equilibrium
-tests on the native witness. The enumerations may order actions and histories differently. -/
-theorem Game.Valid.nativeValid {ι K : Type} {E : GameTheory.Protocol.ExecutionProtocol ι}
+/-- A certified row comparison for every ledger site discharges all equilibrium
+tests on the ledger witness. The enumerations may order actions and histories differently. -/
+theorem Game.Valid.ledgerValid {ι K : Type} {E : GameTheory.Protocol.ExecutionProtocol ι}
     (M : GameTheory.Protocol.InformationModel E)
     [DecidableEq ((i : ι) × M.InformationSite i)] [DecidableEq M.ActionCoordinate]
     [Fintype E.History] [DecidableEq E.History] [DecidablePred E.terminal]

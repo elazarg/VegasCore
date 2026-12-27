@@ -4,20 +4,20 @@ module
 
 public import Vegas.Ledger.Response.FreshCallAcceptance
 public import Vegas.Ledger.Response.CanonicalDecision
-public import Vegas.Ledger.Builder.Async
+public import Vegas.Ledger.Builder.Timely
 
 @[expose] public section
 
 /-! # Acceptable protected calls
 
-A fresh call records the actual native packet, the public readiness and inclusion window
+A fresh call records the actual ledger packet, the public readiness and inclusion window
 at its submission, and the handler's acceptance predicate. Authentic openings may publish
 failure when deferred guards reject them.
 -/
 
 noncomputable section
 
-namespace Vegas.EventGraphRuntime
+namespace Vegas.Ledger
 
 open GameTheory.Math.Probability Interaction
 
@@ -59,7 +59,7 @@ of the audit's public conformance rule, evaluated on the view its author saw
 when emitting it. -/
 def AcceptableFreshCall (entry : (reactiveApplication timeouts leaks).PlayerEntry)
     (message : Message Player (WitnessedPacket graph)) : Prop :=
-  (freshServiceAcceptable timeouts)
+  (freshPacketAcceptable timeouts)
   entry.beforeView.application.publicView message
 
 /-- One recorded fresh call of `owner` for `event`: a fresh submission, sent
@@ -99,4 +99,4 @@ def SettlesFreshCalls (owner : Player) (event : graph.EventId)
         event message.id) →
     Settled timeouts leaks event message.id execution
 
-end Vegas.EventGraphRuntime
+end Vegas.Ledger

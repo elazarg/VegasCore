@@ -31,8 +31,8 @@ def noPendingKnowledge (execution : app.Execution) : Prop :=
 
 include unobserved
 
-private theorem noPendingKnowledgeInvariant (scheduler : app.Scheduler) :
-    app.ServiceInvariant scheduler (noPendingKnowledge app) where
+private theorem noPendingKnowledgeInvariant (builder : app.Builder) :
+    app.RunInvariant builder (noPendingKnowledge app) where
   respond execution who action valid := by
     rcases action with ⟨transmission⟩
     cases transmission <;> exact valid
@@ -52,10 +52,10 @@ private theorem noPendingKnowledgeInvariant (scheduler : app.Scheduler) :
 
 /-- Empty observation kernels leave pending knowledge empty at every raw history. -/
 theorem pendingKnowledge_empty (initial : PMF app.State) (horizon : Nat)
-    (scheduler : app.Scheduler) (control : app.Control)
-    (trace : (app.protocol initial horizon scheduler).Trace (some control))
+    (builder : app.Builder) (control : app.Control)
+    (trace : (app.protocol initial horizon builder).Trace (some control))
     (who : Principal) : control.execution.network.leaked who = [] :=
-  (noPendingKnowledgeInvariant app unobserved scheduler).history initial horizon
+  (noPendingKnowledgeInvariant app unobserved builder).history initial horizon
     (fun _ _ _ => rfl) trace who
 
 omit unobserved [DecidableEq Principal] in
@@ -67,17 +67,17 @@ theorem PlayerView.ledgerOnly_eq_self (view : app.PlayerView)
       cases messages with
       | mk leaked ledger => cases empty; rfl
 
-/-- Erasure preserves every policy's callback law at every initialized raw history. -/
+/-- Erasure preserves every policy's activation law at every initialized raw history. -/
 theorem ledgerPolicy_eq_at_history (initial : PMF app.State) (horizon : Nat)
-    (scheduler : app.Scheduler) (control : app.Control)
-    (trace : (app.protocol initial horizon scheduler).Trace (some control))
+    (builder : app.Builder) (control : app.Control)
+    (trace : (app.protocol initial horizon builder).Trace (some control))
     (who : Principal) (policy : app.Policy) :
     app.ledgerPolicy policy (control.execution.logs who) (control.execution.observe app who) =
       policy (control.execution.logs who) (control.execution.observe app who) := by
   have current : (control.execution.observe app who).ledgerOnly app =
       control.execution.observe app who :=
     PlayerView.ledgerOnly_eq_self app _
-      (app.pendingKnowledge_empty unobserved initial horizon scheduler control trace who)
+      (app.pendingKnowledge_empty unobserved initial horizon builder control trace who)
   have past : (control.execution.logs who).map (PlayerEntry.ledgerOnly app) =
       control.execution.logs who := by
     calc
@@ -85,10 +85,10 @@ theorem ledgerPolicy_eq_at_history (initial : PMF app.State) (horizon : Nat)
         apply List.map_congr_left
         intro entry member
         obtain ⟨before, ⟨earlier⟩, _active, seen⟩ :=
-          app.recorded_response_prefix initial horizon scheduler control trace who entry member
+          app.recorded_response_prefix initial horizon builder control trace who entry member
         have empty : entry.beforeView.messages.leaked = [] := by
           rw [seen]
-          exact app.pendingKnowledge_empty unobserved initial horizon scheduler before earlier who
+          exact app.pendingKnowledge_empty unobserved initial horizon builder before earlier who
         have beforeView := PlayerView.ledgerOnly_eq_self app entry.beforeView empty
         cases entry
         exact congrArg (fun view => (⟨view, _, _⟩ : app.PlayerEntry)) beforeView

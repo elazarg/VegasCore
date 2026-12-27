@@ -2,7 +2,7 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import Vegas.Examples.Coordination.Service
+public import Vegas.Examples.Coordination.Ledger
 public import Vegas.Examples.OddsEvens.SilentDefault
 
 @[expose] public section
@@ -11,11 +11,11 @@ public import Vegas.Examples.OddsEvens.SilentDefault
 
 noncomputable section
 namespace Vegas.Examples.OddsEvensRaw
-open SourceProgram EventGraphRuntime Interaction GameTheory GameTheory.Protocol
-  GameTheory.Math.Probability OddsEvens OddsEvensService
+open SourceProgram Ledger Interaction GameTheory GameTheory.Protocol
+  GameTheory.Math.Probability OddsEvens OddsEvensLedger
 
-local notation "rt" => OddsEvensService.timeouts
-local notation "wire" => OddsEvensService.scheduler
+local notation "rt" => OddsEvensLedger.timeouts
+local notation "wire" => OddsEvensLedger.builder
 local notation "one" => OddsEvens.bounds.onePacketMenu rt leaks
 local notation "raw" => OddsEvens.bounds.rawMenu rt leaks
 
@@ -69,7 +69,7 @@ private theorem raw_sole_publisher (who : Bool) :
     ∃ h : ((raw).protocol initial horizon wire).TerminalHistory,
       sourceReadout setup rt leaks h.1.state = some (aloneConfig who) := by
   let p := openAlone who
-  let clients := serviceClientPolicy setup setup.informationDependencies (rt).duration leaks
+  let clients := compiledClient setup setup.informationDependencies (rt).duration leaks
     (fun _ => 2) horizon firstTurnTiming (normalizeDisclosureProfile program p)
   have admissible (i) : (raw).Admissible initial horizon wire i (clients i) := by
     have covered : OddsEvens.bounds.CoversBindingValues := by
@@ -81,8 +81,8 @@ private theorem raw_sole_publisher (who : Bool) :
       (bound := fun _ => 2) covered (candidateValues_initial (setup := setup) inputValues)
       candidateCapacity firstTurnTiming _ i
   have graph := sourceReadout_distribution_of_config_distribution setup rt leaks _
-    (sourceServiceClientPolicy_canonicalGraph_config_distribution_eq (turns := horizon)
-      rt leaks wire (fun _ => 3) (fun _ => 2) p contract specification.timely)
+    (compiledClient_canonicalGraph_config_distribution_eq (turns := horizon)
+      rt leaks wire (fun _ => 3) (fun _ => 2) p timely specification.meets)
   have decoded := congrArg (PMF.map some) (canonical_setup_distribution setup
     (normalizeDisclosureProfile program p))
   rw [PMF.map_comp] at decoded
@@ -138,7 +138,7 @@ private theorem funded_survivor (u : Unit × PublicOutcome program → Bool → 
 /-- The venue game's uniform history comparison requires an expected charge of twenty.
 With quarter coverage the least deposit passing this comparison is eighty. -/
 theorem coordination_funding_floor (spec : ClientSpec setup rt leaks bounds horizon wire
-    (fun _ => ()) CoordinationService.utility (fun _ => 0)) (who : Bool) :
+    (fun _ => ()) CoordinationLedger.utility (fun _ => 0)) (who : Bool) :
     20 ≤ spec.observationRate who * spec.deliveryRate who * spec.game.deposit who := by
   have floor := funded_survivor _ spec who
   cases who <;> exact floor
@@ -156,8 +156,8 @@ def quarterDeposits (u : Unit × PublicOutcome program → Bool → ℝ) (who : 
     spec.observationRate who * spec.deliveryRate who = 1 / 4 ∧ spec.game.deposit who = d}
 
 theorem least_coordination_deposit (who : Bool) :
-    IsLeast (quarterDeposits CoordinationService.utility who) 80 := by
-  refine ⟨⟨CoordinationService.specification, ?_, rfl⟩, ?_⟩
+    IsLeast (quarterDeposits CoordinationLedger.utility who) 80 := by
+  refine ⟨⟨CoordinationLedger.specification, ?_, rfl⟩, ?_⟩
   · change (1 / 2 : ℝ) * (1 / 2) = 1 / 4
     norm_num
   · rintro d ⟨spec, covered, rfl⟩

@@ -6,16 +6,16 @@ public import Vegas.Ledger.Contract.Invariant
 
 @[expose] public section
 
-/-! # Application progress independent of the service driver
+/-! # Progress of the contract, whatever the builder does
 
 Completion is monotone, the logical clock has an explicit tick count, and
-unfinished events retain their activation time. These facts compose across
+unfinished events retain their ready time. These facts compose across
 command-based and reactive message protocols.
 -/
 
 noncomputable section
 
-namespace Vegas.EventGraphRuntime
+namespace Vegas.Ledger
 
 open GameTheory.Math.Probability Interaction
 
@@ -26,23 +26,23 @@ namespace State
 
 /-- Proved transition facts: completed events persist, time advances by the
 specified number of ticks, and a live event never loses its original deadline. -/
-structure ServiceProgress (inputs : graph.Inputs) (ticks : Nat)
+structure RunProgress (inputs : graph.Inputs) (ticks : Nat)
     (before after : State graph) : Prop where
   invariant : after.Invariant inputs
   completed : before.config.cut.completed ⊆ after.config.cut.completed
   clock : after.clock = before.clock + ticks
-  activated : ∀ event entered, before.activatedAt event = some entered →
-    event ∉ after.config.cut.completed → after.activatedAt event = some entered
+  activated : ∀ event entered, before.readySince event = some entered →
+    event ∉ after.config.cut.completed → after.readySince event = some entered
 
-theorem ServiceProgress.refl {inputs : graph.Inputs} {state : State graph}
-    (invariant : state.Invariant inputs) : ServiceProgress inputs 0 state state :=
+theorem RunProgress.refl {inputs : graph.Inputs} {state : State graph}
+    (invariant : state.Invariant inputs) : RunProgress inputs 0 state state :=
   ⟨invariant, Finset.Subset.refl _, by omega, fun _ _ same _ => same⟩
 
-theorem ServiceProgress.trans {inputs : graph.Inputs} {first second : Nat}
+theorem RunProgress.trans {inputs : graph.Inputs} {first second : Nat}
     {before middle after : State graph}
-    (left : ServiceProgress inputs first before middle)
-    (right : ServiceProgress inputs second middle after) :
-    ServiceProgress inputs (first + second) before after := by
+    (left : RunProgress inputs first before middle)
+    (right : RunProgress inputs second middle after) :
+    RunProgress inputs (first + second) before after := by
   refine ⟨right.invariant, left.completed.trans right.completed, ?_, ?_⟩
   · rw [right.clock, left.clock, Nat.add_assoc]
   · intro event entered activated unfinished
@@ -50,8 +50,8 @@ theorem ServiceProgress.trans {inputs : graph.Inputs} {first second : Nat}
       (left.activated event entered activated (fun done => unfinished (right.completed done)))
       unfinished
 
-theorem ServiceProgress.ready_or_completed {inputs : graph.Inputs} {ticks : Nat}
-    {before after : State graph} (progress : ServiceProgress inputs ticks before after)
+theorem RunProgress.ready_or_completed {inputs : graph.Inputs} {ticks : Nat}
+    {before after : State graph} (progress : RunProgress inputs ticks before after)
     (event : graph.EventId) (ready : before.config.cut.Ready event) :
     event ∈ after.config.cut.completed ∨ after.config.cut.Ready event := by
   by_cases done : event ∈ after.config.cut.completed
@@ -64,13 +64,13 @@ theorem handle_progress (timeouts : EventTimeouts graph)
     (inputs : graph.Inputs) (state next : State graph)
     (message : Message Player (Payload graph)) (invariant : state.Invariant inputs)
     (accepted : handle timeouts state message = some next) :
-    State.ServiceProgress inputs 0 state next := by
+    State.RunProgress inputs 0 state next := by
   refine ⟨handle_invariant timeouts state next message invariant accepted,
     handle_completed_subset timeouts state next message accepted, ?_, ?_⟩
-  · simpa using (handle_clock_activated timeouts state next message accepted).1
-  · exact handle_activatedAt_of_not_completed timeouts state next message invariant accepted
+  · simpa using (handle_clock_readySince timeouts state next message accepted).1
+  · exact handle_readySince_of_not_completed timeouts state next message invariant accepted
 
-/-- Sampling completes any ready chance event, independently of the service driver. -/
+/-- Sampling completes any ready chance event, independently of the builder. -/
 theorem environmentStep_sample_complete (timeouts : EventTimeouts graph)
     (state next : State graph) (event : graph.EventId)
     (ready : state.config.cut.Ready event) (chance : graph.actor? event = none)
@@ -95,7 +95,7 @@ theorem environmentStep_sample_complete (timeouts : EventTimeouts graph)
 theorem environmentStep_expire_complete (timeouts : EventTimeouts graph)
     (state next : State graph) (event : graph.EventId)
     (ready : state.config.cut.Ready event) (strategic : (graph.actor? event).isSome = true)
-    (entered : Nat) (activated : state.activatedAt event = some entered)
+    (entered : Nat) (activated : state.readySince event = some entered)
     (due : timeouts.duration event ≤ state.clock - entered)
     (supported : next ∈ (environmentStep timeouts state (.expire event)).support) :
     event ∈ next.config.cut.completed := by
@@ -118,4 +118,4 @@ theorem environmentStep_expire_complete (timeouts : EventTimeouts graph)
       rw [supported]
       exact Finset.mem_insert_self _ _
 
-end Vegas.EventGraphRuntime
+end Vegas.Ledger

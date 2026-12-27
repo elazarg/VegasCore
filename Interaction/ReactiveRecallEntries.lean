@@ -44,36 +44,36 @@ namespace ResponseMenu
 variable [DecidableEq Principal] {app} (menu : app.ResponseMenu)
 
 theorem recall_entry_legal (initial : PMF app.State) (horizon : Nat)
-    (scheduler : app.Scheduler) (who : Principal)
-    (history : (menu.protocol initial horizon scheduler).History)
+    (builder : app.Builder) (who : Principal)
+    (history : (menu.protocol initial horizon builder).History)
     (past : List app.PlayerEntry) (view : app.PlayerView)
-    (observed : (menu.information initial horizon scheduler).infoOf who history.trace =
+    (observed : (menu.information initial horizon builder).infoOf who history.trace =
       some (past, view)) (index : Nat) (inside : index < past.length) :
     past[index].action ∈ menu.actions who (past.take index) past[index].beforeView := by
   have member := app.recallOwnPlay_entry_mem past index inside
-  rw [← menu.ownPlay_of_info_some initial horizon scheduler who history past view observed]
+  rw [← menu.ownPlay_of_info_some initial horizon builder who history past view observed]
     at member
-  have legal := (menu.information initial horizon scheduler).ownPlay_mem_menu who history.trace
+  have legal := (menu.information initial horizon builder).ownPlay_mem_menu who history.trace
     member
   obtain ⟨action, legal, same⟩ := legal
   cases Option.some.inj same
   exact legal
 
 theorem recall_entry_supported [Finite Principal]
-    (initial : PMF app.State) (horizon : Nat) (scheduler : app.Scheduler)
-    (profile : ∀ who, (menu.information initial horizon scheduler).BehavioralPolicy who)
-    (who : Principal) (history : (menu.protocol initial horizon scheduler).History)
+    (initial : PMF app.State) (horizon : Nat) (builder : app.Builder)
+    (profile : ∀ who, (menu.information initial horizon builder).BehavioralPolicy who)
+    (who : Principal) (history : (menu.protocol initial horizon builder).History)
     (positive :
-      0 < ((menu.information initial horizon scheduler).historyReachWeight profile history).toReal)
+      0 < ((menu.information initial horizon builder).historyReachWeight profile history).toReal)
     (past : List app.PlayerEntry) (view : app.PlayerView)
-    (observed : (menu.information initial horizon scheduler).infoOf who history.trace =
+    (observed : (menu.information initial horizon builder).infoOf who history.trace =
       some (past, view)) (index : Nat) (inside : index < past.length) :
     some past[index].action ∈
       ((profile who (some (past.take index, past[index].beforeView))).map Subtype.val).support := by
   have member := app.recallOwnPlay_entry_mem past index inside
-  rw [← menu.ownPlay_of_info_some initial horizon scheduler who history past view observed]
+  rw [← menu.ownPlay_of_info_some initial horizon builder who history past view observed]
     at member
-  exact (menu.information initial horizon scheduler).ownPlay_supported_of_historyReach_pos
+  exact (menu.information initial horizon builder).ownPlay_supported_of_historyReach_pos
     profile who history.trace positive member
 
 end ResponseMenu

@@ -11,7 +11,7 @@ public import GameTheory.Math.Probability.ExpectationConditioning
 /-! # Behavioral realization of a finite family of response policies
 
 A latent choice selects an existing response policy. Its behavioral realization
-conditions that choice on actual own recall. This adds no state to the runtime;
+conditions that choice on actual own recall. This adds no state to the ledger;
 the implementation is the existing private-strategy construction.
 -/
 

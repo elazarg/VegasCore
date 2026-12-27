@@ -44,19 +44,19 @@ obstructions directly negate `Implements`.
 
 | Target | Equilibrium and fidelity | Checked result |
 | --- | --- | --- |
-| [Native forfeit game](../Vegas/Game/Concurrent/Nash.lean) | ε-Nash against arbitrary raw policies, prescribed first-turn clients, clean completion | [`native_compileIntendedExtension_implements`](../Vegas/Game/Concurrent/Correspondence.lean) preserves the joint configuration and forfeited-payoff law. |
-| [Concurrent ledger](../Vegas/Game/Concurrent/Correspondence.lean) | ε-Nash in both directions against arbitrary raw policies, for any bounded payoffs under which failed reveals are unprofitable | `Vegas.native_compileIntendedExtension_isεNash_iff`, and up to 2δW for deferring clients in `Vegas.native_compileIntendedExtension_isεNash_approximate`. |
-| Same native game with deferral | Prescribed clients, payoff width W and deferral error δ | [`native_compileIntendedExtension_approximates`](../Vegas/Game/Concurrent/Deferral.lean) gives observation error δ and Nash tolerance ε + 2δW. |
-| [Program-order ledger](../Vegas/Game/Nash/Intended.lean) | ε-Nash in both directions, for any payoffs under which disqualification is unprofitable | `Vegas.AsyncServiceSpec.intended_firstTurnClientProfile_isεNash_iff`, against every physical policy with or without an audit, and up to 2δW for deferring clients. |
-| [Audited ledger](../Vegas/Game/Client/Implementation.lean) | Bounded raw-menu SE, native assessment refinement, native SE, settled continuation correctness and clean supported play | `ClientSpec.preserves` implements every intended SE with `AssessmentFaithful`. |
+| [Ledger forfeit game](../Vegas/Game/Concurrent/Nash.lean) | ε-Nash against arbitrary raw policies, prescribed first-turn clients, clean completion | [`ledger_compileIntendedExtension_implements`](../Vegas/Game/Concurrent/Correspondence.lean) preserves the joint configuration and forfeited-payoff law. |
+| [Concurrent ledger](../Vegas/Game/Concurrent/Correspondence.lean) | ε-Nash in both directions against arbitrary raw policies, for any bounded payoffs under which failed reveals are unprofitable | `Vegas.ledger_compileIntendedExtension_isεNash_iff`, and up to 2δW for deferring clients in `Vegas.ledger_compileIntendedExtension_isεNash_approximate`. |
+| Same ledger game with deferral | Prescribed clients, payoff width W and deferral error δ | [`ledger_compileIntendedExtension_approximates`](../Vegas/Game/Concurrent/Deferral.lean) gives observation error δ and Nash tolerance ε + 2δW. |
+| [Program-order ledger](../Vegas/Game/Nash/Intended.lean) | ε-Nash in both directions, for any payoffs under which disqualification is unprofitable | `Vegas.LedgerSetup.intended_firstTurnClientProfile_isεNash_iff`, against every ledger policy with or without an audit, and up to 2δW for deferring clients. |
+| [Audited ledger](../Vegas/Game/Client/Implementation.lean) | Bounded raw-menu SE, ledger assessment refinement, ledger SE, settled continuation correctness and clean supported play | `ClientSpec.preserves` implements every intended SE with `AssessmentFaithful`. |
 
 A [ClientGame](../Vegas/Game/Client/Specification.lean) fixes evidence and
-deposits for the given runtime. Its observation samples settlement jointly
+deposits for the given ledger. Its observation samples settlement jointly
 with the source configuration. Its incentive calculation uses expected
 audited utility. One can therefore state an obstruction for a particular
-game before proving anything about service or funding.
+game before proving anything about the builder or funding.
 
-A `ClientSpec` contains this game and certifies its service and funding
+A `ClientSpec` contains this game and certifies its ledger and funding
 conditions. `ClientSpec.implements_with_iff` turns faithful implementation with any
 additional predicate on the assessment into existence of a
 `ClientCompilation` whose assessment satisfies that predicate. This is how
@@ -80,12 +80,12 @@ observation kernel may have an arbitrary discrete output type.
 with finite nature. A restriction such as rationality needs its own analysis
 because limits of rational rows can be irrational.
 
-The [physical readout theorem](../Interaction/ReactiveImplementationDistance.lean)
+The [ledger readout theorem](../Interaction/ReactiveImplementationDistance.lean)
 uses the decoded clients' actual execution. In the
 [late-opening ledger](../Vegas/Examples/LateOpeningLedger/ReadoutDistance.lean),
 for every fixed nonnegative forfeit there is a reward in {2, 1/2} and a
 builder probability strictly between zero and one that work for **all**
-strictly funded deposits. For each such deposit a nearest physical SE exists
+strictly funded deposits. For each such deposit a nearest ledger SE exists
 and has strictly positive distance from the intended typed readout. The
 distance may depend on the deposit.
 

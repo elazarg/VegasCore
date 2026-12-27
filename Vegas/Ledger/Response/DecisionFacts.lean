@@ -10,7 +10,7 @@ public import Vegas.Ledger.Response.Decision
 
 noncomputable section
 
-namespace Vegas.EventGraphRuntime
+namespace Vegas.Ledger
 
 open GameTheory.Math.Probability Interaction EventGraph
 
@@ -117,4 +117,4 @@ theorem reactiveResolutionPacket_opening_spec {owner : Player} (who : Player)
       · cases opened
     · cases opened
 
-end Vegas.EventGraphRuntime
+end Vegas.Ledger

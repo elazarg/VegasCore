@@ -9,7 +9,7 @@ public import GameTheoryExtensions.Protocol.MenuRestriction
 
 /-! # Action restrictions from nested reactive response menus
 
-Both games use the same application, initial law, scheduler and horizon. The
+Both games use the same application, initial law, builder and horizon. The
 smaller menu's protocol is the larger one's with fewer available responses, and
 its information model is the larger one's with a smaller local menu, so the
 generic menu restriction
@@ -34,7 +34,7 @@ namespace IncludedIn
 
 variable {smaller larger : app.ResponseMenu} (included : smaller.IncludedIn larger)
   [DecidableEq Principal]
-  (initial : PMF app.State) (horizon : Nat) (scheduler : app.Scheduler)
+  (initial : PMF app.State) (horizon : Nat) (builder : app.Builder)
 
 omit [DecidableEq Principal] in
 include included in
@@ -46,8 +46,8 @@ theorem available_subset (state : app.ProtocolState) (who : Principal) :
 
 include included in
 theorem menu_subset (who : Principal) (info : app.Info) :
-    (smaller.information initial horizon scheduler).menu who info ⊆
-      (larger.information initial horizon scheduler).menu who info := by
+    (smaller.information initial horizon builder).menu who info ⊆
+      (larger.information initial horizon builder).menu who info := by
   intro choice member
   cases info with
   | none => exact member
@@ -58,57 +58,57 @@ theorem menu_subset (who : Principal) (info : app.Info) :
 /-- Nested finite menus give the structural restriction used by the general SE
 theorem: the smaller game is the larger one with a restricted menu. -/
 def actionRestriction :
-    (smaller.information initial horizon scheduler).ActionRestriction
-      (larger.information initial horizon scheduler) :=
-  (larger.information initial horizon scheduler).menuRestriction
+    (smaller.information initial horizon builder).ActionRestriction
+      (larger.information initial horizon builder) :=
+  (larger.information initial horizon builder).menuRestriction
     (available := smaller.available) (included := included.available_subset)
-    (progress := (smaller.protocol initial horizon scheduler).progress)
-    (smaller.information initial horizon scheduler).menu
+    (progress := (smaller.protocol initial horizon builder).progress)
+    (smaller.information initial horizon builder).menu
     (fun who state trace choice => by
-      change choice ∈ (smaller.information initial horizon scheduler).menu who
-        ((larger.signals initial horizon scheduler).infoOf who
+      change choice ∈ (smaller.information initial horizon builder).menu who
+        ((larger.signals initial horizon builder).infoOf who
           (restrictAvailable.trace trace)) ↔ _
       rw [larger.info]
-      have adequate := (smaller.information initial horizon scheduler).menu_adequate who
+      have adequate := (smaller.information initial horizon builder).menu_adequate who
         (state := state) trace choice
-      change choice ∈ (smaller.information initial horizon scheduler).menu who
-        ((smaller.signals initial horizon scheduler).infoOf who trace) ↔ _ at adequate
+      change choice ∈ (smaller.information initial horizon builder).menu who
+        ((smaller.signals initial horizon builder).infoOf who trace) ↔ _ at adequate
       rwa [smaller.info] at adequate)
-    (included.menu_subset initial horizon scheduler)
+    (included.menu_subset initial horizon builder)
 
 /-- The trace embedding: the same transitions. -/
-def trace {state} (original : (smaller.protocol initial horizon scheduler).Trace state) :
-    (larger.protocol initial horizon scheduler).Trace state :=
-  restrictAvailable.trace (E := larger.protocol initial horizon scheduler)
+def trace {state} (original : (smaller.protocol initial horizon builder).Trace state) :
+    (larger.protocol initial horizon builder).Trace state :=
+  restrictAvailable.trace (E := larger.protocol initial horizon builder)
     (available := smaller.available) (included := included.available_subset)
-    (progress := (smaller.protocol initial horizon scheduler).progress) original
+    (progress := (smaller.protocol initial horizon builder).progress) original
 
 /-- The history embedding: the same state and the same transitions. -/
-def history (original : (smaller.protocol initial horizon scheduler).History) :
-    (larger.protocol initial horizon scheduler).History :=
-  (included.actionRestriction initial horizon scheduler).history original
+def history (original : (smaller.protocol initial horizon builder).History) :
+    (larger.protocol initial horizon builder).History :=
+  (included.actionRestriction initial horizon builder).history original
 
-@[simp] theorem history_state (original : (smaller.protocol initial horizon scheduler).History) :
-    (included.history initial horizon scheduler original).state = original.state := rfl
+@[simp] theorem history_state (original : (smaller.protocol initial horizon builder).History) :
+    (included.history initial horizon builder original).state = original.state := rfl
 
-/-- The choice embedding: the same physical response. -/
+/-- The choice embedding: the same ledger response. -/
 def choice (who : Principal) (info : app.Info)
-    (original : (smaller.information initial horizon scheduler).Choice who info) :
-    (larger.information initial horizon scheduler).Choice who info :=
-  (included.actionRestriction initial horizon scheduler).choice who info original
+    (original : (smaller.information initial horizon builder).Choice who info) :
+    (larger.information initial horizon builder).Choice who info :=
+  (included.actionRestriction initial horizon builder).choice who info original
 
-/-- An additional local choice is exactly a physical response absent from the
+/-- An additional local choice is exactly a ledger response absent from the
 smaller menu. The result applies to every input, not only reached histories. -/
 theorem extra_choice_response (who : Principal)
     (past : List app.PlayerEntry) (view : app.PlayerView)
-    (action : (larger.information initial horizon scheduler).Choice who (some (past, view)))
+    (action : (larger.information initial horizon builder).Choice who (some (past, view)))
     (extra : action ∉ Set.range
-      ((included.actionRestriction initial horizon scheduler).choice who (some (past, view)))) :
+      ((included.actionRestriction initial horizon builder).choice who (some (past, view)))) :
     ∃ response, action.1 = some response ∧ response ∈ larger.actions who past view ∧
       response ∉ smaller.actions who past view := by
   obtain ⟨response, allowed, same⟩ := action.2
   refine ⟨response, same, allowed, fun permitted => ?_⟩
-  exact (larger.information initial horizon scheduler).menuRestriction_extra_choice _ _ _ who _
+  exact (larger.information initial horizon builder).menuRestriction_extra_choice _ _ _ who _
     action extra ⟨response, permitted, same⟩
 
 end IncludedIn

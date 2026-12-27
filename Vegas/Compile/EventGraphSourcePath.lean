@@ -28,7 +28,7 @@ theorem SourceResidual.runPlan_path_distribution {Obs : Type*} {rank : Nat}
     (setup.informationGraph.runPlan (setup.informationGraph.policyPlan
       (compileEventProfile setup.program profile) setup.informationGraph.canonicalScheduler)
       (count + extra) before).map (fun final => (List.range' rank (count + 1)).map fun i =>
-        read i (sourceServicePrefix? setup i (EventGraph.Config.rankPrefix i final))) =
+        read i (orderedPrefix? setup i (EventGraph.Config.rankPrefix i final))) =
       observedPath (fun _ => ProtocolState.behavioralStateStep setup.program profile)
         (fun i p => read i (some p)) rank count
         (residual.point.lift (ProtocolState.entry residual.program residual.source)) := by
@@ -56,9 +56,9 @@ theorem SourceResidual.runPlan_path_distribution {Obs : Type*} {rank : Nat}
         (fun i p => read i (some p)) (rank + 1) count
       let resumePath := fun p : Option (ProtocolState setup.program) => p.elim (PMF.pure []) rest
       let tail := fun final : graph.Config => (List.range' (rank + 1) (count + 1)).map fun i =>
-        read i (sourceServicePrefix? setup i (EventGraph.Config.rankPrefix i final))
+        read i (orderedPrefix? setup i (EventGraph.Config.rankPrefix i final))
       have keep : ∀ final ∈ (graph.runPlan plan ((count + extra) + 1) before).support,
-          sourceServicePrefix? setup rank (EventGraph.Config.rankPrefix rank final) = some point :=
+          orderedPrefix? setup rank (EventGraph.Config.rankPrefix rank final) = some point :=
         fun final member => (EventGraph.Config.rankPrefix_of_path ordered
           (runPlan_graph_steps plan _ before final member)) ▸ residual.decode
       rw [show (count + 1) + extra = count + extra + 1 by omega]
@@ -76,7 +76,7 @@ theorem SourceResidual.runPlan_path_distribution {Obs : Type*} {rank : Nat}
         PMF.map_bind]
       calc
         _ = ((eventStep policy before event ready).map
-            (sourceServicePrefix? setup (rank + 1))).bind resumePath := by
+            (orderedPrefix? setup (rank + 1))).bind resumePath := by
           rw [PMF.bind_map]
           apply bind_congr_on_support _
           intro middle reached

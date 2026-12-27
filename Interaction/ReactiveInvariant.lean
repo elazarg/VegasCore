@@ -23,7 +23,7 @@ open GameTheory.Math.Probability
 
 variable {Principal : Type} (app : ReactiveApplication Principal)
 
-/-- Local application obligations suffice for every player and scheduler.
+/-- Local application obligations suffice for every player and builder.
 Passive observation and silence do not change application state. -/
 structure Invariant (predicate : app.State → Prop) : Prop where
   submit : ∀ state who material, predicate state → predicate (app.submit state who material)
@@ -33,7 +33,7 @@ structure Invariant (predicate : app.State → Prop) : Prop where
     next ∈ (app.environment state command).support → predicate next
 
 /-- A relation between an application state and its successor that every
-application operation establishes. Passive observation, silence and scheduler
+application operation establishes. Passive observation, silence and builder
 bookkeeping leave the state unchanged, so the relation must be reflexive. -/
 structure StepRelation (relation : app.State → app.State → Prop) : Prop where
   refl : ∀ state, relation state state
@@ -84,11 +84,11 @@ def stateInvariant (predicate : app.State → Prop) : app.ProtocolState → Prop
   | some control => predicate control.execution.application
 
 theorem Invariant.transition (invariant : app.Invariant predicate)
-    (initial : PMF app.State) (horizon : Nat) (scheduler : app.Scheduler)
+    (initial : PMF app.State) (horizon : Nat) (builder : app.Builder)
     (setup : ∀ state ∈ initial.support, predicate state)
     (before after : app.ProtocolState) (joint : Principal → Option app.Action)
     (valid : stateInvariant predicate before)
-    (reached : after ∈ (app.transition initial horizon scheduler before joint).support) :
+    (reached : after ∈ (app.transition initial horizon builder before joint).support) :
     stateInvariant predicate after := by
   cases before with
   | none =>
@@ -109,16 +109,16 @@ theorem Invariant.transition (invariant : app.Invariant predicate)
               exact invariant.environmentStep execution next command valid supported
 
 /-- Covers every legal initialized history, including arbitrary deviations,
-off-path prefixes, and scheduler choices outside a reserved service. -/
+off-path prefixes, and builder choices outside a reserved ledger. -/
 theorem Invariant.history (invariant : app.Invariant predicate)
-    (initial : PMF app.State) (horizon : Nat) (scheduler : app.Scheduler)
+    (initial : PMF app.State) (horizon : Nat) (builder : app.Builder)
     (setup : ∀ state ∈ initial.support, predicate state) :
-    ∀ {state} (_trace : (app.protocol initial horizon scheduler).Trace state),
+    ∀ {state} (_trace : (app.protocol initial horizon builder).Trace state),
       stateInvariant predicate state
   | _, .start => trivial
   | _, .extend prior joint _ reached =>
-      invariant.transition initial horizon scheduler setup _ _ joint
-        (invariant.history initial horizon scheduler setup prior) reached
+      invariant.transition initial horizon builder setup _ _ joint
+        (invariant.history initial horizon builder setup prior) reached
 
 variable {relation : app.State → app.State → Prop}
 
@@ -156,11 +156,11 @@ theorem StepRelation.environmentStep (step : app.StepRelation relation)
       step.environment execution.application command state changed
 
 /-- Every protocol transition between initialized states relates the
-application states, under arbitrary responses and scheduler choices. -/
+application states, under arbitrary responses and builder choices. -/
 theorem StepRelation.transition (step : app.StepRelation relation)
-    (initial : PMF app.State) (horizon : Nat) (scheduler : app.Scheduler)
+    (initial : PMF app.State) (horizon : Nat) (builder : app.Builder)
     (before after : app.Control) (joint : Principal → Option app.Action)
-    (reached : some after ∈ (app.transition initial horizon scheduler (some before)
+    (reached : some after ∈ (app.transition initial horizon builder (some before)
       joint).support) :
     relation before.execution.application after.execution.application := by
   rcases before with ⟨remaining, current, execution⟩

@@ -34,7 +34,7 @@ public import Vegas.Examples.LateOpeningLedger.ReceiverDecision
 public import Vegas.Examples.LateOpeningLedger.ReceiverInformation
 public import Vegas.Examples.LateOpeningLedger.ReceiverPrivacy
 public import Vegas.Examples.LateOpeningLedger.ReceiverRationality
-public import Vegas.Examples.LateOpeningLedger.ReceiverService
+public import Vegas.Examples.LateOpeningLedger.ReceiverRounds
 public import Vegas.Examples.LateOpeningLedger.ReceiverSignals
 public import Vegas.Examples.LateOpeningLedger.Reply
 public import Vegas.Examples.LateOpeningLedger.SenderContinuation
@@ -49,3 +49,9 @@ public import Vegas.Examples.LateOpeningLedger.TimingPreference
 public import Vegas.Examples.LateOpeningLedger.Source
 public import Vegas.Examples.LateOpeningLedger.SourceContinuation
 public import Vegas.Examples.LateOpeningLedger.SafeEquilibrium
+
+/-! # A late opening
+
+A player opens late. The other player sees the opening while it is still pending, and it may or
+may not be included. The files compute what this is worth and which deposit prevents it.
+-/

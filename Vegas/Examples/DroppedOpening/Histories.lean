@@ -10,7 +10,7 @@ public import Vegas.Examples.DroppedOpening.Steps
 /-! # The histories in which Bob has seen a late opening
 
 Alice misses her first turn, and opens her bit at the second. Bob sees the opening while it is
-pending. Then the scheduler includes it with probability `q`. If it does not, then Alice's time
+pending. Then the builder includes it with probability `q`. If it does not, then Alice's time
 is up. Bob's next turn is his turn to bet.
 
 Every history with this record is one of these. So whatever Bob believes about Alice's label, he
@@ -22,8 +22,8 @@ noncomputable section
 
 namespace Vegas.Examples.DroppedOpening
 
-open SourceProgram EventGraph EventGraphRuntime Interaction GameTheory GameTheory.Protocol
-  GameTheory.Protocol.ExecutionProtocol GameTheory.Math.Probability LateOpeningRuntimeSource
+open SourceProgram EventGraph Ledger Interaction GameTheory GameTheory.Protocol
+  GameTheory.Protocol.ExecutionProtocol GameTheory.Math.Probability LateOpeningSource
   LateOpeningLedger
 
 variable {q : Chance} {h : (ledger q).History} {n k : Nat} {actor : Option Player}
@@ -37,8 +37,8 @@ local notation "Logs" => ReactiveApplication.Execution.logs (firstLateDecision b
 local notation "Sees" => ReactiveApplication.Execution.observe app (firstLateDecision b l) alice
 
 private theorem opening_eq : opening b =
-    canonicalServiceDecision deadlines leaks alice Logs Sees aliceEvent true := by
-  have node := nodeView_eq_resolve (graph := nativeGraph) (event := aliceEvent) (owner := alice)
+    canonicalResponse deadlines leaks alice Logs Sees aliceEvent true := by
+  have node := nodeView_eq_resolve (graph := ledgerGraph) (event := aliceEvent) (owner := alice)
     (payload := .bool) (binding := aliceBinding) (checks := []) rfl rfl
   have active : alice ∉ (Sees).application.publicView.observation.disqualified :=
     (by decide : alice ∉ (∅ : Finset Player))
@@ -47,7 +47,7 @@ private theorem opening_eq : opening b =
   have known : ReactiveApplication.ResponseMenu.knownPackets Logs Sees = [] := rfl
   have normal := disclosureSubmission_normalize_opening alice (Sees).application aliceEvent
     aliceCandidate ⟨.bool, b⟩ rfl rfl
-  unfold canonicalServiceDecision canonicalReactiveDecision
+  unfold canonicalResponse canonicalAction
   rw [ite_eq_right active, node]
   dsimp only
   change _ = ReactiveApplication.SubmissionNormalization.action _ _ _ _
@@ -69,10 +69,10 @@ theorem opening_offered (ends : Ends h ⟨n, some alice, firstLateDecision b l�
     opening b ∈ bounds.onePacketActions deadlines leaks alice Logs Sees ∧
       ∀ response ∈ bounds.onePacketActions deadlines leaks alice Logs Sees,
         ∀ material, response.transmission = some material →
-          material.call.packet.event? nativeGraph = some aliceEvent → response = opening b := by
+          material.call.packet.event? ledgerGraph = some aliceEvent → response = opening b := by
   have trace : (ledger q).Trace (some ⟨n, some alice, firstLateDecision b l⟩) :=
     ends.current ▸ h.trace
-  have node := nodeView_eq_resolve (graph := nativeGraph) (event := aliceEvent) (owner := alice)
+  have node := nodeView_eq_resolve (graph := ledgerGraph) (event := aliceEvent) (owner := alice)
     (payload := .bool) (binding := aliceBinding) (checks := []) rfl rfl
   constructor
   · rw [opening_eq (l := l)]
@@ -298,18 +298,18 @@ def betControl (bit : Bool) (label : Fin 3) (published : Bool) : app.Control :=
 private theorem lottery_ne {bit : Bool} {label : Fin 3} :
     acceptedLottery bit label 0 true ≠ omittedLottery bit label 0 true := by
   intro same
-  have physical : openedPhysical bit label = { initialPhysical bit label with clock := 2 } := by
-    rw [← acceptedLottery_physical bit label 0 true, same]
-    exact beforeLottery_physical bit label 0 true
-  have done := openedPhysical_done bit label
-  rw [physical] at done
+  have onLedger : openedLedger bit label = { initialLedger bit label with clock := 2 } := by
+    rw [← acceptedLottery_ledger bit label 0 true, same]
+    exact beforeLottery_ledger bit label 0 true
+  have done := openedLedger_done bit label
+  rw [onLedger] at done
   exact (initial_opening_ready bit label).1 done
 
 section Rounds
 
 variable (p : (who : Player) → (ledgerInformation q).BehavioralPolicy who)
 
-/-- One scheduler round, whatever the players plan to do. -/
+/-- One builder round, whatever the players plan to do. -/
 private theorem idle_law (ends : Ends h ⟨n + 1, none, e⟩) :
     ((ledgerInformation q).runBehavioralFrom p 1 h).map History.state =
       (command q e.environmentRecall.length (e.observeEnvironment app)).bind fun round =>
@@ -322,7 +322,7 @@ private theorem idle_law (ends : Ends h ⟨n + 1, none, e⟩) :
     h.follow_map_state ((ledger q).noop_isLegal running idle)]
   have moves : ∀ (state : app.ProtocolState) (joint : Player → Option app.Action),
       state = some ⟨n + 1, none, e⟩ →
-      app.transition initial horizon (scheduler q) state joint =
+      app.transition initial horizon (builder q) state joint =
         (command q e.environmentRecall.length (e.observeEnvironment app)).bind fun round =>
           (e.environmentStep app round).map fun next => some ⟨n, round.actor? app, next⟩ := by
     rintro _ _ rfl
@@ -351,7 +351,7 @@ private theorem deadline_law {bit : Bool} {label : Fin 3} (published : Bool)
       PMF.pure (some (betControl bit label published)) := by
   obtain ⟨tick, expire⟩ := deadline_steps bit label 0 published
   have late : (afterExpiry bit label 0 published).application.clock ≠ 1 := by
-    rw [expiry_physical]
+    rw [expiry_ledger]
     change 3 ≠ 1
     decide
   exact idle_sure p (m := 2) ends (k := 9) (by cases published <;> rfl) rfl tick fun ends =>
@@ -429,7 +429,7 @@ theorem bet_root {bit published : Bool} {rep : Fin 3}
     cases current : h.state with
     | some control => exact ⟨control, ⟨current⟩⟩
     | none =>
-        have blank := (bounds.onePacketMenu deadlines leaks).info initial horizon (scheduler q) bob
+        have blank := (bounds.onePacketMenu deadlines leaks).info initial horizon (builder q) bob
           h.trace
         cases (blank.trans (congrArg (app.observe bob) current)).symm.trans info
   have acting : turn = some bob := by
@@ -442,14 +442,14 @@ theorem bet_root {bit published : Bool} {rep : Fin 3}
   have viewed : e.observe app bob = (afterExpiry bit rep 0 published).observe app bob :=
     congrArg Prod.snd known
   have shows : e.application.publicView = (postLotteryState bit rep published).publicView := by
-    rw [← expiry_physical bit rep 0 published]
+    rw [← expiry_ledger bit rep 0 published]
     exact congrArg (fun view : app.PlayerView => view.application.publicView) viewed
   have total := budget ends
   change remaining + e.environmentRecall.length = 26 at total
   have at_ : e.environmentRecall.length = 12 := by
     have time := clock_history q _ ends.rawTrace
     change e.application.publicView.clock = clockAt e.environmentRecall.length at time
-    have order := congrArg (fun view : PublicView nativeGraph =>
+    have order := congrArg (fun view : PublicView ledgerGraph =>
       view.observation.completionOrder) shows
     rw [shows] at time
     rcases active_cursor q _ ends.rawTrace bob rfl with ⟨impossible, _⟩ | ⟨_, at_ | ⟨_, done⟩⟩
@@ -496,15 +496,15 @@ theorem bet_root {bit published : Bool} {rep : Fin 3}
   rw [same2] at step2
   have same3 := (PMF.mem_support_pure_iff _ _).mp (expire ▸ step2)
   rw [same3, bob_activation_no_sample _ (by
-    rw [expiry_physical]
+    rw [expiry_ledger]
     change 3 ≠ 1
     decide)] at step3
   have same := (PMF.mem_support_pure_iff _ _).mp step3
   obtain rfl : included = published := by
     have there : e.application.publicView = (postLotteryState bit label included).publicView := by
-      rw [same, ← expiry_physical bit label 0 included]
+      rw [same, ← expiry_ledger bit label 0 included]
       rfl
-    have failed := congrArg (fun view : PublicView nativeGraph => view.observation.disqualified)
+    have failed := congrArg (fun view : PublicView ledgerGraph => view.observation.disqualified)
       (there.symm.trans shows)
     rw [failed_eq, failed_eq] at failed
     revert failed

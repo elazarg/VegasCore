@@ -7,11 +7,11 @@ public import Interaction.ReactiveRecallInvariant
 
 @[expose] public section
 
-/-! # Answered activations in completed graph service rounds -/
+/-! # Answered activations in completed graph rounds -/
 
 noncomputable section
 
-namespace Vegas.EventGraphRuntime
+namespace Vegas.Ledger
 
 open Interaction GameTheory.Math.Probability
 
@@ -21,15 +21,15 @@ variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
 
 local notation "app" => reactiveApplication timeouts leaks
 
-/-- One round: a scheduler command, its environment step, and the response of
+/-- One round: a builder command, its environment step, and the response of
 the activated player, if any. -/
-theorem round_cases {scheduler : (app).Scheduler}
+theorem round_cases {builder : (app).Builder}
     {players : Player → (app).Policy}
     {execution next : (app).Execution}
     (reached : next ∈
-        ((app).round scheduler players
+        ((app).round builder players
         execution).support) :
-    ∃ command ∈ (scheduler execution.environmentRecall
+    ∃ command ∈ (builder execution.environmentRecall
         (execution.observeEnvironment (app))).support,
       ∃ middle ∈
           (execution.environmentStep (app)
@@ -71,19 +71,19 @@ theorem activation_application
   rfl
 
 /-- Every recorded activation was answered by its player at the public view
-the scheduler saw. -/
+the builder saw. -/
 def ActivationsAnswered (execution : (app).Execution) :
     Prop := ∀ entry ∈ execution.environmentRecall, ∀ who, entry.command = .activate who → ∃ answer ∈
     execution.logs who, answer.beforeView.application.publicView = entry.beforeView.application
 
-/-- Every round answers its activation at the scheduler's public view. -/
+/-- Every round answers its activation at the builder's public view. -/
 theorem round_activationsAnswered
-    {scheduler : (app).Scheduler}
+    {builder : (app).Builder}
     {players : Player → (app).Policy}
     {execution next : (app).Execution}
     (valid : ActivationsAnswered timeouts leaks execution)
     (reached : next ∈
-        ((app).round scheduler players
+        ((app).round builder players
         execution).support) :
     ActivationsAnswered timeouts leaks next := by
   obtain ⟨command, selected, dispatched⟩ := Set.mem_iUnion₂.mp (PMF.support_bind .. ▸ reached)
@@ -131,12 +131,12 @@ variable {timeouts leaks} {initial : PMF (State graph)} in
 /-- Every activation in completed rounds has an actual response in own recall,
 even if that response was silent or sent a packet for a different event. -/
 theorem roundsFrom_activationsAnswered
-    {scheduler : (app).Scheduler}
+    {builder : (app).Builder}
     {players : Player → (app).Policy} (count : Nat)
     (execution : (app).Execution)
     (supported : execution ∈
         ((app).roundsFrom initial
-        scheduler players count).support) :
+        builder players count).support) :
     ActivationsAnswered timeouts leaks execution := by
   induction count generalizing execution with
   | zero =>
@@ -145,8 +145,8 @@ theorem roundsFrom_activationsAnswered
       intro entry member
       cases member
   | succ count ih =>
-      rw [(app).roundsFrom_succ initial scheduler players count] at supported
+      rw [(app).roundsFrom_succ initial builder players count] at supported
       obtain ⟨prior, priorMem, moved⟩ := Set.mem_iUnion₂.mp (PMF.support_bind .. ▸ supported)
       exact round_activationsAnswered timeouts leaks (ih prior priorMem) moved
 
-end Vegas.EventGraphRuntime
+end Vegas.Ledger

@@ -10,7 +10,7 @@ public import Vegas.Examples.OddsEvens.LedgerClient
 
 namespace Vegas.Examples.OddsEvensExecutableClient
 
-open OddsEvens OddsEvensLedgerClient EventGraphRuntime Interaction
+open OddsEvens OddsEvensLedgerClient Ledger Interaction
 open GameTheory.Math.Probability
 
 /-- The event still awaiting an own submission and the authenticated first bit,
@@ -38,7 +38,7 @@ def decideResponse (observation : Observation) (coin : Bool) : Decision :=
   | some ⟨2, _⟩ => .firstOpen
   | some ⟨3, _⟩ => .secondOpen
 
-/-- Decode the established callback view and own submission recall. -/
+/-- Decode the established activation view and own submission recall. -/
 noncomputable def decodeObservation (who : Player) (past : List app.PlayerEntry)
     (view : app.PlayerView) : Observation where
   pendingTurn :=
@@ -46,7 +46,7 @@ noncomputable def decodeObservation (who : Player) (past : List app.PlayerEntry)
     else match view.application.publicView.ownTurn? who with
       | none => none
       | some event =>
-        if eventRecorded OddsEvensLedgerClient.timeouts OddsEvensService.leaks past event then
+        if eventRecorded OddsEvensLedgerClient.timeouts OddsEvensLedger.leaks past event then
           none
         else some event
   acceptedBit := acceptedBit? view
@@ -76,7 +76,7 @@ private theorem encode_decideResponse_distribution (who : Player) (past : List a
         turn]
       exact PMF.map_const _ _
     | some event =>
-      cases recorded : eventRecorded OddsEvensLedgerClient.timeouts OddsEvensService.leaks past
+      cases recorded : eventRecorded OddsEvensLedgerClient.timeouts OddsEvensLedger.leaks past
           event with
       | true =>
         simp only [decodeObservation, decideResponse, encodeResponse, respond,
@@ -98,7 +98,7 @@ private theorem encode_decideResponse_distribution (who : Player) (past : List a
         · exact PMF.map_const _ _
 
 /-- The encoded executable decisions driven by a fair coin have exactly the
-existing ledger client's packet law at every callback view and own recall. -/
+existing ledger client's packet law at every activation view and own recall. -/
 theorem decideResponse_distribution (who : Player) (past : List app.PlayerEntry)
     (view : app.PlayerView) :
     let ledgerPast := past.map (ReactiveApplication.PlayerEntry.ledgerOnly app)

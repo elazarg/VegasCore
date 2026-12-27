@@ -8,7 +8,7 @@ public import Interaction.ReactiveEnvironmentStep
 
 @[expose] public section
 
-/-! # Envelope identity at every raw runtime history -/
+/-! # Envelope identity at every raw ledger history -/
 
 noncomputable section
 
@@ -18,11 +18,11 @@ open GameTheory.Math.Probability
 
 variable {Principal : Type} [DecidableEq Principal] (app : ReactiveApplication Principal)
 
-theorem messageIdentityInvariant (scheduler : app.Scheduler) :
-    app.ServiceInvariant scheduler (fun execution =>
+theorem messageIdentityInvariant (builder : app.Builder) :
+    app.RunInvariant builder (fun execution =>
       execution.network.SerialsBeforeNext ∧ execution.network.UniqueIds) where
   respond execution who action valid := by
-    refine ⟨(app.serialsBeforeNextInvariant scheduler).respond execution who action valid.1, ?_⟩
+    refine ⟨(app.serialsBeforeNextInvariant builder).respond execution who action valid.1, ?_⟩
     rcases action with ⟨transmission⟩
     cases transmission with
     | none => exact valid.2
@@ -31,7 +31,7 @@ theorem messageIdentityInvariant (scheduler : app.Scheduler) :
           (app.packet (app.submit execution.application who material) who
             (execution.network.known who) material)
   environment execution next command valid selected reached := by
-    refine ⟨(app.serialsBeforeNextInvariant scheduler).environment execution next command
+    refine ⟨(app.serialsBeforeNextInvariant builder).environment execution next command
       valid.1 selected reached, ?_⟩
     apply app.environmentStep_cases execution next command reached
       (predicate := fun _ next => next.network.UniqueIds)
@@ -43,20 +43,20 @@ theorem messageIdentityInvariant (scheduler : app.Scheduler) :
       exact valid.2.includePending id
     · exact fun _ _ _ => valid.2
 
-/-- Arbitrary submissions, passive samples and scheduler choices all preserve
+/-- Arbitrary submissions, passive samples and builder choices all preserve
 the full message under its identifier. -/
-theorem uniqueIds_history (scheduler : app.Scheduler) (initial : PMF app.State)
+theorem uniqueIds_history (builder : app.Builder) (initial : PMF app.State)
     (horizon : Nat) (control : app.Control)
-    (trace : (app.protocol initial horizon scheduler).Trace (some control)) :
+    (trace : (app.protocol initial horizon builder).Trace (some control)) :
     control.execution.network.UniqueIds :=
-  ((app.messageIdentityInvariant scheduler).history initial horizon
+  ((app.messageIdentityInvariant builder).history initial horizon
     (fun _ _ => ⟨MessageNetwork.SerialsBeforeNext.empty, MessageNetwork.UniqueIds.empty⟩) trace).2
 
-theorem idsDistinctInvariant (scheduler : app.Scheduler) :
-    app.ServiceInvariant scheduler (fun execution =>
+theorem idsDistinctInvariant (builder : app.Builder) :
+    app.RunInvariant builder (fun execution =>
       execution.network.SerialsBeforeNext ∧ execution.network.IdsDistinct) where
   respond execution who action valid := by
-    refine ⟨(app.serialsBeforeNextInvariant scheduler).respond execution who action valid.1, ?_⟩
+    refine ⟨(app.serialsBeforeNextInvariant builder).respond execution who action valid.1, ?_⟩
     rcases action with ⟨transmission⟩
     cases transmission with
     | none => exact valid.2
@@ -65,7 +65,7 @@ theorem idsDistinctInvariant (scheduler : app.Scheduler) :
           (app.packet (app.submit execution.application who material) who
             (execution.network.known who) material)
   environment execution next command valid selected reached := by
-    refine ⟨(app.serialsBeforeNextInvariant scheduler).environment execution next command
+    refine ⟨(app.serialsBeforeNextInvariant builder).environment execution next command
       valid.1 selected reached, ?_⟩
     apply app.environmentStep_cases execution next command reached
       (predicate := fun _ next => next.network.IdsDistinct)
@@ -77,13 +77,13 @@ theorem idsDistinctInvariant (scheduler : app.Scheduler) :
       exact valid.2.includePending id
     · exact fun _ _ _ => valid.2
 
-/-- At every reachable history, under every scheduler and arbitrary player
+/-- At every reachable history, under every builder and arbitrary player
 responses, no identifier is pending twice, published twice, or both. -/
-theorem idsDistinct_history (scheduler : app.Scheduler) (initial : PMF app.State)
+theorem idsDistinct_history (builder : app.Builder) (initial : PMF app.State)
     (horizon : Nat) {state : app.ProtocolState}
-    (trace : (app.protocol initial horizon scheduler).Trace state) :
-    serviceInvariant (fun execution => execution.network.IdsDistinct) state := by
-  have both := (app.idsDistinctInvariant scheduler).history initial horizon
+    (trace : (app.protocol initial horizon builder).Trace state) :
+    runInvariant (fun execution => execution.network.IdsDistinct) state := by
+  have both := (app.idsDistinctInvariant builder).history initial horizon
     (fun _ _ => ⟨MessageNetwork.SerialsBeforeNext.empty, MessageNetwork.IdsDistinct.empty⟩) trace
   cases state with
   | none => trivial

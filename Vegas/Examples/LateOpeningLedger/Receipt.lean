@@ -13,11 +13,11 @@ public import Interaction.ReactiveRecallInvariant
 
 @[expose] public section
 
-/-! # Physical receipt guarantees for the late-opening service
+/-! # Ledger receipt guarantees for the late-opening ledger
 
 Protected author turns consume the newly emitted authenticated envelope even
 when its application call is rejected. These facts concern arbitrary raw
-submissions and the actual native scheduler, rather than an assumed delivery
+submissions and the actual ledger builder, rather than an assumed delivery
 law or a restricted client policy.
 -/
 
@@ -25,11 +25,11 @@ noncomputable section
 
 namespace Vegas.Examples.LateOpeningLedger
 
-open SourceProgram EventGraph EventGraphRuntime Interaction
+open SourceProgram EventGraph Ledger Interaction
   GameTheory.Protocol GameTheory.Math.Probability
-open LateOpeningRuntimeSource
+open LateOpeningSource
 
-def inclusionBound (event : nativeGraph.EventId) : Nat := if event = aliceEvent then 2 else 0
+def inclusionBound (event : ledgerGraph.EventId) : Nat := if event = aliceEvent then 2 else 0
 
 private def ReceiptAccounted (q : Chance) :
     app.ProtocolState → Prop
@@ -42,14 +42,14 @@ private def ReceiptAccounted (q : Chance) :
           control.execution = before.respond app who ⟨some submission⟩ ∧
           before.network.SerialsBeforeNext ∧ message.id = (who, before.network.nextSerial who) ∧
           entry.beforeView.application.publicView.clock = control.execution.application.clock ∧
-          scheduler q control.execution.environmentRecall
+          builder q control.execution.environmentRecall
             (control.execution.observeEnvironment app) =
               PMF.pure (app.includeLatest who (control.execution.observeEnvironment app)))
 
 private theorem accounted_environment (q : Chance)
     (remaining : Nat) (execution next : app.Execution) (command : app.Command)
     (accounted : ReceiptAccounted q (some ⟨remaining + 1, none, execution⟩))
-    (selected : command ∈ (scheduler q execution.environmentRecall
+    (selected : command ∈ (builder q execution.environmentRecall
       (execution.observeEnvironment app)).support)
     (reached : next ∈ (execution.environmentStep app command).support) :
     ReceiptAccounted q (some ⟨remaining, command.actor? app, next⟩) := by
@@ -73,7 +73,7 @@ private theorem accounted_response (q : Chance)
     (accounted : ReceiptAccounted q (some ⟨remaining, some actor, execution⟩))
     (serials : execution.network.SerialsBeforeNext)
     (served : actor = bob ∨ execution.application.clock = 0 →
-      scheduler q (execution.respond app actor action).environmentRecall
+      builder q (execution.respond app actor action).environmentRecall
         ((execution.respond app actor action).observeEnvironment app) =
           PMF.pure (app.includeLatest actor
             ((execution.respond app actor action).observeEnvironment app))) :
@@ -111,12 +111,12 @@ private theorem accounted_response (q : Chance)
             served condition⟩
 
 private theorem receipt_accounted_history (q : Chance) :
-    ∀ {state} (_trace : (app.protocol initial horizon (scheduler q)).Trace state),
+    ∀ {state} (_trace : (app.protocol initial horizon (builder q)).Trace state),
       ReceiptAccounted q state
   | _, .start => trivial
   | _, @ExecutionProtocol.Trace.extend _ _ source target prior joint legal reached => by
       have inherited := receipt_accounted_history q prior
-      change target ∈ (app.transition initial horizon (scheduler q)
+      change target ∈ (app.transition initial horizon (builder q)
         source joint).support at reached
       cases source with
       | none =>
@@ -129,8 +129,8 @@ private theorem receipt_accounted_history (q : Chance) :
           | some who =>
               cases (PMF.mem_support_pure_iff _ _).mp reached
               exact accounted_response q remaining execution who _ inherited
-                (app.serialsBeforeNext_history (scheduler q) initial horizon prior)
-                (fun tracked => protected_response_scheduler q
+                (app.serialsBeforeNext_history (builder q) initial horizon prior)
+                (fun tracked => protected_response_builder q
                   ⟨remaining, some who, execution⟩ prior who rfl _ tracked)
           | none =>
               cases remaining with
@@ -146,7 +146,7 @@ private theorem receipt_accounted_history (q : Chance) :
 has an inclusion receipt once the public clock passes its send clock. -/
 theorem protected_submission_receipt (q : Chance)
     (control : app.Control)
-    (trace : (app.protocol initial horizon (scheduler q)).Trace (some control))
+    (trace : (app.protocol initial horizon (builder q)).Trace (some control))
     (who : Player) (entry : app.PlayerEntry) (member : entry ∈ control.execution.logs who)
     (message : Message Player app.Payload) (emitted : entry.emitted = some message)
     (tracked : who = bob ∨ entry.beforeView.application.publicView.clock = 0)
@@ -159,7 +159,7 @@ theorem protected_submission_receipt (q : Chance)
     omega
 
 theorem inclusion (q : Chance) :
-    (ProtectedInclusion deadlines) leaks initial horizon (scheduler q) inclusionBound := by
+    (ProtectedInclusion deadlines) leaks initial horizon (builder q) inclusionBound := by
   intro control trace event owner owned earlier later entry message splitRecall emitted
     _authored _addressed _ready _sole unfinished late
   have member : entry ∈ control.execution.logs owner := by rw [splitRecall]; simp
@@ -193,12 +193,12 @@ theorem inclusion (q : Chance) :
     exact protected_submission_receipt q control trace bob entry member message
       emitted (Or.inl rfl) late
 
-/-- The public builder meets all three service obligations on every unrestricted trace. -/
-theorem service_contract (q : Chance) :
-    AsyncContract deadlines leaks initial horizon (scheduler q) delay inclusionBound :=
+/-- The public builder meets all three obligations on every unrestricted trace. -/
+theorem builder_timely (q : Chance) :
+    TimelyBuilder deadlines leaks initial horizon (builder q) delay inclusionBound :=
   ⟨opportunity q, inclusion q, completes q⟩
 
-theorem service_timely : AsyncTimely deadlines delay inclusionBound := by
+theorem meets_deadlines : MeetsDeadlines deadlines delay inclusionBound := by
   intro event _
   change Fin 3 at event
   fin_cases event <;> decide

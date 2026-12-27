@@ -28,7 +28,7 @@ noncomputable section
 
 namespace Vegas
 
-open EventGraph EventGraphRuntime Interaction GameTheory.Math.Probability
+open EventGraph Ledger Interaction GameTheory.Math.Probability
 
 variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
   {graph : Vegas.EventGraph Player L}
@@ -276,18 +276,18 @@ private theorem opening_packet (execution : (app).Execution) (owner : Player)
       exact fixed)
 
 /-- An action that shows nothing sends nothing. -/
-theorem canonicalServiceDecision_of_shown_none (execution : (app).Execution) (owner : Player)
+theorem canonicalResponse_of_shown_none (execution : (app).Execution) (owner : Player)
     (event : graph.EventId) (owned : graph.actor? event = some owner)
     (action : graph.Action event)
     (shown : shownAction execution.application.config.store event action = none) :
-    canonicalServiceDecision timeouts leaks owner (execution.logs owner)
+    canonicalResponse timeouts leaks owner (execution.logs owner)
       (execution.observe (app) owner) event action = ⟨none⟩ := by
   have quiet (silent : SilentAction event action) :
-      canonicalServiceDecision timeouts leaks owner (execution.logs owner)
+      canonicalResponse timeouts leaks owner (execution.logs owner)
         (execution.observe (app) owner) event action = ⟨none⟩ := by
-    have sent := canonicalServiceDecision_silent owner (execution.logs owner)
+    have sent := canonicalResponse_silent owner (execution.logs owner)
       (execution.observe (app) owner) event action silent
-    generalize canonicalServiceDecision timeouts leaks owner (execution.logs owner)
+    generalize canonicalResponse timeouts leaks owner (execution.logs owner)
       (execution.observe (app) owner) event action = response at sent ⊢
     cases response
     cases sent
@@ -309,7 +309,7 @@ theorem canonicalServiceDecision_of_shown_none (execution : (app).Execution) (ow
           obtain rfl : action = cast (congrArg EventField.Action outputEq.symm) true := by
             rw [← disclosed]
             simp
-          apply canonicalServiceDecision_resolution_unavailable timeouts leaks actor _ _ event
+          apply canonicalResponse_resolution_unavailable timeouts leaks actor _ _ event
             actor payload binding checks outputEq codeEq node
           intro value _ observed _ _
           have stored : binding.get? execution.application.config.store = some (.success value) :=
@@ -319,7 +319,7 @@ theorem canonicalServiceDecision_of_shown_none (execution : (app).Execution) (ow
 
 /-- Two actions of another player that show the same send the same. The slot counted for a
 commitment has to be fresh, so that the commitment can be made. -/
-theorem canonicalServiceDecision_traffic_congr {who actor : Player} (different : who ≠ actor)
+theorem canonicalResponse_traffic_congr {who actor : Player} (different : who ≠ actor)
     {left right : (app).Execution}
     (same : bindingTraffic timeouts leaks who left = bindingTraffic timeouts leaks who right)
     (leftFacts : LegalFacts timeouts leaks left) (rightFacts : LegalFacts timeouts leaks right)
@@ -334,10 +334,10 @@ theorem canonicalServiceDecision_traffic_congr {who actor : Player} (different :
     (shown : shownAction left.application.config.store event leftAction =
       shownAction right.application.config.store event rightAction) :
     bindingTraffic timeouts leaks who (left.respond (app) actor
-        (canonicalServiceDecision timeouts leaks actor (left.logs actor)
+        (canonicalResponse timeouts leaks actor (left.logs actor)
           (left.observe (app) actor) event leftAction)) =
       bindingTraffic timeouts leaks who (right.respond (app) actor
-        (canonicalServiceDecision timeouts leaks actor (right.logs actor)
+        (canonicalResponse timeouts leaks actor (right.logs actor)
           (right.observe (app) actor) event rightAction)) := by
   have publics : left.application.publicView = right.application.publicView :=
     congrArg (fun value => value.2.2.2.2.2) same
@@ -349,8 +349,8 @@ theorem canonicalServiceDecision_traffic_congr {who actor : Player} (different :
   cases seen : shownAction left.application.config.store event leftAction with
   | none =>
       left
-      rw [canonicalServiceDecision_of_shown_none left actor event owned leftAction seen,
-        canonicalServiceDecision_of_shown_none right actor event owned rightAction
+      rw [canonicalResponse_of_shown_none left actor event owned leftAction seen,
+        canonicalResponse_of_shown_none right actor event owned rightAction
           (shown.symm.trans seen)]
       exact ⟨rfl, rfl⟩
   | some value =>
@@ -374,11 +374,11 @@ theorem canonicalServiceDecision_traffic_congr {who actor : Player} (different :
             exact ⟨result, rfl⟩
           obtain ⟨leftResult, rfl⟩ := chosen _ _ seen
           obtain ⟨rightResult, rfl⟩ := chosen _ _ rightSeen
-          rw [canonicalServiceDecision_binding timeouts leaks owner _ (left.observe app owner) event
+          rw [canonicalResponse_binding timeouts leaks owner _ (left.observe app owner) event
               payload outputEq codeEq node leftActive _
               (canonicalFreshSlot_canonical owner (left.observe app owner).application leftFresh)
               leftResult,
-            canonicalServiceDecision_binding timeouts leaks owner _ (right.observe app owner) event
+            canonicalResponse_binding timeouts leaks owner _ (right.observe app owner) event
               payload outputEq codeEq node rightActive _
               (canonicalFreshSlot_canonical owner (right.observe app owner).application rightFresh)
               rightResult]
@@ -428,11 +428,11 @@ theorem canonicalServiceDecision_traffic_congr {who actor : Player} (different :
               (fixed : current.application.candidates.lookup rightCandidate =
                 .openable ⟨payload, result⟩)
               (stored : binding.get? current.application.config.store = some (.success result)) :=
-            (canonicalServiceDecision_eq_of_not_bind timeouts leaks owner (current.logs owner)
+            (canonicalResponse_eq_of_not_bind timeouts leaks owner (current.logs owner)
               (current.observe app owner) event
               (cast (congrArg EventField.Action outputEq.symm) true)
               (fun _ _ _ _ bind => by rw [node] at bind; cases bind)).trans
-              (serviceDecision_authentic_opening timeouts leaks current facts.inputs owner event
+              (clientResponse_authentic_opening timeouts leaks current facts.inputs owner event
                 payload binding checks outputEq codeEq node rightCandidate result accepted
                 candidateOwner fixed active stored)
           refine ⟨_, _, decision left leftFacts leftActive leftAccepted leftFixed leftStored,
@@ -446,13 +446,13 @@ theorem canonicalServiceDecision_traffic_congr {who actor : Player} (different :
 owner of the current event shows the same with the same probabilities in both, then they still
 look the same after its response. -/
 theorem turnPolicy_traffic_congr {horizon leftRemaining rightRemaining : Nat}
-    {scheduler : (app).Scheduler} (serial : graph.ActorSerial)
+    {builder : (app).Builder} (serial : graph.ActorSerial)
     (bound : graph.EventId → Nat) (turns : Nat) (leftReference rightReference :
       graph.BehavioralProfile)
     {who actor : Player} (different : who ≠ actor) {left right : (app).Execution}
-    (leftTrace : ((app).protocol (inputs.map State.initial) horizon scheduler).Trace
+    (leftTrace : ((app).protocol (inputs.map State.initial) horizon builder).Trace
       (some ⟨leftRemaining, some actor, left⟩))
-    (rightTrace : ((app).protocol (inputs.map State.initial) horizon scheduler).Trace
+    (rightTrace : ((app).protocol (inputs.map State.initial) horizon builder).Trace
       (some ⟨rightRemaining, some actor, right⟩))
     (same : bindingTraffic timeouts leaks who left = bindingTraffic timeouts leaks who right)
     (leftAtTurn : OwnSubmissionsAtTurn timeouts leaks left actor)
@@ -535,15 +535,15 @@ theorem turnPolicy_traffic_congr {horizon leftRemaining rightRemaining : Nat}
           event rightFirst owned rightUnrecorded (publics ▸ fits)]
       have responses := bind_eq_of_map_eq _ _ _ _ (shown event owned leftReady)
         (fun action => PMF.pure (bindingTraffic timeouts leaks who (left.respond (app) actor
-          (canonicalServiceDecision timeouts leaks actor (left.logs actor)
+          (canonicalResponse timeouts leaks actor (left.logs actor)
             (left.observe (app) actor) event action))))
         (fun action => PMF.pure (bindingTraffic timeouts leaks who (right.respond (app) actor
-          (canonicalServiceDecision timeouts leaks actor (right.logs actor)
+          (canonicalResponse timeouts leaks actor (right.logs actor)
             (right.observe (app) actor) event action))))
         (fun leftAction _ rightAction _ equal => congrArg PMF.pure
-          (canonicalServiceDecision_traffic_congr different same
-            (legalFacts timeouts leaks inputs horizon scheduler _ leftTrace)
-            (legalFacts timeouts leaks inputs horizon scheduler _ rightTrace) owned leftReady
+          (canonicalResponse_traffic_congr different same
+            (legalFacts timeouts leaks inputs horizon builder _ leftTrace)
+            (legalFacts timeouts leaks inputs horizon builder _ rightTrace) owned leftReady
             rightReady
             (canonicalSlot_fresh_of_used timeouts leaks leftTrace actor leftAtTurn leftSlots event
               (serial event) serving unrecorded)

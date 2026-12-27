@@ -2,12 +2,12 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import Interaction.ReactiveServiceInvariant
+public import Interaction.ReactiveRunInvariant
 public import Interaction.ReactiveRounds
 
 @[expose] public section
 
-/-! # Service invariants along actual reactive rounds -/
+/-! # Invariants of a run along its rounds -/
 
 noncomputable section
 
@@ -16,11 +16,11 @@ namespace Interaction.ReactiveApplication
 open GameTheory.Math.Probability
 
 variable {Principal : Type} [DecidableEq Principal] {app : ReactiveApplication Principal}
-  {scheduler : app.Scheduler} {predicate : app.Execution → Prop}
+  {builder : app.Builder} {predicate : app.Execution → Prop}
 
-namespace ServiceInvariant
+namespace RunInvariant
 
-theorem resume (invariant : app.ServiceInvariant scheduler predicate)
+theorem resume (invariant : app.RunInvariant builder predicate)
     (players : Principal → app.Policy) (actor : Option Principal) (execution next : app.Execution)
     (valid : predicate execution) (reached : next ∈ (app.resume players actor execution).support) :
     predicate next := by
@@ -32,28 +32,28 @@ theorem resume (invariant : app.ServiceInvariant scheduler predicate)
       obtain ⟨action, _, rfl⟩ := PMF.support_map .. ▸ reached
       exact invariant.respond execution who action valid
 
-theorem dispatch (invariant : app.ServiceInvariant scheduler predicate)
+theorem dispatch (invariant : app.RunInvariant builder predicate)
     (players : Principal → app.Policy) (command : app.Command) (execution next : app.Execution)
     (valid : predicate execution)
-    (selected : command ∈ (scheduler execution.environmentRecall
+    (selected : command ∈ (builder execution.environmentRecall
       (execution.observeEnvironment app)).support)
     (reached : next ∈ (app.dispatch players command execution).support) : predicate next := by
   obtain ⟨middle, moved, continued⟩ := Set.mem_iUnion₂.mp (PMF.support_bind .. ▸ reached)
   exact invariant.resume players _ middle next
     (invariant.environment execution middle command valid selected moved) continued
 
-theorem round (invariant : app.ServiceInvariant scheduler predicate)
+theorem round (invariant : app.RunInvariant builder predicate)
     (players : Principal → app.Policy) (execution next : app.Execution)
     (valid : predicate execution)
-    (reached : next ∈ (app.round scheduler players execution).support) :
+    (reached : next ∈ (app.round builder players execution).support) :
     predicate next := by
   obtain ⟨command, selected, moved⟩ := Set.mem_iUnion₂.mp (PMF.support_bind .. ▸ reached)
   exact invariant.dispatch players command execution next valid selected moved
 
-theorem runRounds (invariant : app.ServiceInvariant scheduler predicate)
+theorem runRounds (invariant : app.RunInvariant builder predicate)
     (players : Principal → app.Policy) (count : Nat) (execution next : app.Execution)
     (valid : predicate execution)
-    (reached : next ∈ (app.runRounds scheduler players count execution).support) :
+    (reached : next ∈ (app.runRounds builder players count execution).support) :
     predicate next := by
   induction count generalizing execution next with
   | zero =>
@@ -63,5 +63,5 @@ theorem runRounds (invariant : app.ServiceInvariant scheduler predicate)
       obtain ⟨middle, moved, continued⟩ := Set.mem_iUnion₂.mp (PMF.support_bind .. ▸ reached)
       exact ih middle next (invariant.round players execution middle valid moved) continued
 
-end ServiceInvariant
+end RunInvariant
 end Interaction.ReactiveApplication

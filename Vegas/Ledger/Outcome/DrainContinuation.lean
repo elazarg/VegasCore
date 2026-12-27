@@ -12,14 +12,14 @@ public import Vegas.Ledger.Execution.AcceptedOutput
 
 /-! # Policy continuation through automatic completion
 
-On the sequential graph, automatic service executes precisely the next
+On the sequential graph, automatic completion executes precisely the next
 mechanical instruction of the ordinary policy runner. It retains every typed
-cell, actual decision and disqualification event, without querying a callback.
+cell, actual decision and disqualification event, without querying an activation.
 -/
 
 noncomputable section
 
-namespace Vegas.EventGraphRuntime.State
+namespace Vegas.Ledger.State
 
 open EventGraph GameTheory.Math.Probability
 
@@ -59,7 +59,7 @@ theorem completeAutomatic_runPlan_canonical (graph : Vegas.EventGraph Player L)
         least owner acting inactive action, exactLaw, PMF.pure_bind]
 
 /-- Bounded automatic draining preserves the complete remaining execution law.
-The profile is arbitrary and the native state need not be initialized. -/
+The profile is arbitrary and the ledger state need not be initialized. -/
 theorem drain_runPlan_canonical (graph : Vegas.EventGraph Player L)
     (profile : graph.sequentialize.BehavioralProfile) (state : State graph.sequentialize) :
     graph.sequentialize.runPlan
@@ -78,9 +78,9 @@ theorem drain_runPlan_canonical (graph : Vegas.EventGraph Player L)
       (completeAutomatic_runPlan_canonical graph profile before event eligible).symm.trans previous)
     state.config.remaining state rfl
 
-end Vegas.EventGraphRuntime.State
+end Vegas.Ledger.State
 
-namespace Vegas.EventGraphRuntime
+namespace Vegas.Ledger
 
 open EventGraph Interaction GameTheory.Math.Probability
 
@@ -101,10 +101,10 @@ theorem AcceptanceWitness.reactive_continuation {graph : Vegas.EventGraph Player
     (accepted : (reactiveApplication timeouts leaks).handle state message = some next) :
     ∃ ready : sent.cut.Ready event, sent.actualDecision event action = some action ∧
       continuation next.config = continuation (sent.complete event ready action output) := by
-  obtain ⟨native, handled, nextEq⟩ := reactiveHandle_call accepted
+  obtain ⟨onLedger, handled, nextEq⟩ := reactiveHandle_call accepted
   obtain ⟨ready, recorded, completed⟩ := witness.complete timeouts sameConfig handled
   refine ⟨ready, recorded, ?_⟩
   rw [← nextEq]
-  simpa only [completed] using drained native
+  simpa only [completed] using drained onLedger
 
-end Vegas.EventGraphRuntime
+end Vegas.Ledger

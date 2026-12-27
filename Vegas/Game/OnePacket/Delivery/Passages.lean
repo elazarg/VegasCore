@@ -13,7 +13,7 @@ One step of the one-packet game is a passage of the delivery record
 (`GameTheory.Protocol.InformationModel.Passage`): the program stays where it is or moves
 by one step, or the delivery fails or is dropped.
 
-* A scheduler round (`Vegas.ServiceRecord.passage`) moves the program only if it
+* A builder round (`Vegas.RunRecord.passage`) moves the program only if it
   executes a sample. Including the packet for the open event completes the event, but
   the program has already moved, when the packet was sent. When an event completes, the
   record takes from the program what the public observes then and what is opened next
@@ -30,30 +30,30 @@ noncomputable section
 namespace Vegas
 
 open SourceProgram GameTheory GameTheory.Math.Probability GameTheory.Protocol.InformationModel
-  Interaction EventGraphRuntime
+  Interaction Ledger
 
 variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
   {setup : Setup (Player := Player) (L := L)} {omits : Bool} (O : ProgramOutline setup omits)
   {timeouts : EventTimeouts setup.informationGraph}
   {leaks : MessageNetwork.ObservationRule Player (WitnessedPacket setup.informationGraph)}
 
-/-- The program stays, and the service record becomes `r`. -/
-def stayAt (r : ServiceRecord setup timeouts leaks) (toOpen : Option (Raw L)) :
+/-- The program stays, and the run record becomes `r`. -/
+def stayAt (r : RunRecord setup timeouts leaks) (toOpen : Option (Raw L)) :
     Passage (setup.offeredProtocol omits) (DeliveryRecord setup timeouts leaks) :=
   .stays fun _ => ⟨some r, toOpen⟩
 
-/-- The record when the contract reaches the program. The service record depends on what the
+/-- The record when the contract reaches the program. The run record depends on what the
 public observes then. -/
-def reaching (r : setup.informationGraph.PublicObservation → ServiceRecord setup timeouts leaks)
+def reaching (r : setup.informationGraph.PublicObservation → RunRecord setup timeouts leaks)
     (x : (setup.offeredProtocol omits).History) : DeliveryRecord setup timeouts leaks where
-  service := (shown setup x.state).map fun shown => r shown.observation
+  run := (shown setup x.state).map fun shown => r shown.observation
   toOpen := (shown setup x.state).bind Shown.toOpen
 
-namespace ServiceRecord
+namespace RunRecord
 
-/-- The service record after the initial draw. -/
+/-- The run record after the initial draw. -/
 def start (horizon : Nat) (observation : setup.informationGraph.PublicObservation) :
-    ServiceRecord setup timeouts leaks where
+    RunRecord setup timeouts leaks where
   remaining := horizon
   actor := none
   rounds := []
@@ -61,14 +61,14 @@ def start (horizon : Nat) (observation : setup.informationGraph.PublicObservatio
   leaked := fun _ => []
   turns := fun _ => []
 
-variable (r : ServiceRecord setup timeouts leaks)
+variable (r : RunRecord setup timeouts leaks)
 
-/-- The effect of a scheduler round in which the contract completes an event. -/
+/-- The effect of a builder round in which the contract completes an event. -/
 def completing (command : (application setup timeouts leaks).Command)
     (network : MessageNetwork.PublicView Player (WitnessedPacket setup.informationGraph))
     (accepted : AcceptedHandles setup.informationGraph)
     (receipts : List (MessageId Player × Bool))
-    (observation : setup.informationGraph.PublicObservation) : ServiceRecord setup timeouts leaks :=
+    (observation : setup.informationGraph.PublicObservation) : RunRecord setup timeouts leaks :=
   r.round command ⟨network, .justOpened observation accepted r.contract.clock, receipts⟩ r.leaked
 
 open Classical in
@@ -99,7 +99,7 @@ def expiring (event : setup.informationGraph.EventId) :
   else .fails
 
 open Classical in
-/-- **The passage of a scheduler round.** -/
+/-- **The passage of a builder round.** -/
 def passage (toOpen : Option (Raw L)) : (application setup timeouts leaks).Command →
       PMF (Passage (setup.offeredProtocol omits) (DeliveryRecord setup timeouts leaks))
   | .activate who =>
@@ -122,7 +122,7 @@ def passage (toOpen : Option (Raw L)) : (application setup timeouts leaks).Comma
             r.contract.accepted r.outside.receipts))
         else stayAt (r.round (.application (.executeSample event)) r.outside r.leaked) toOpen)
 
-end ServiceRecord
+end RunRecord
 
 /-- How a player sends its choice: the way an honest player does, or with another candidate. -/
 inductive TurnAct (count : Nat) where
@@ -145,28 +145,28 @@ theorem TurnAct.number_within {count : Nat} (way : TurnAct count)
 
 namespace DeliveryRecord
 
-variable (horizon : Nat) (scheduler : (application setup timeouts leaks).Scheduler)
+variable (horizon : Nat) (builder : (application setup timeouts leaks).Builder)
 
 /-- **The passage of an automatic step.** An activation of a player who has nothing to
 send is automatic too. -/
 def passage (d : DeliveryRecord setup timeouts leaks) :
     PMF (Passage (setup.offeredProtocol omits) (DeliveryRecord setup timeouts leaks)) :=
-  match d.service with
-  | none => PMF.pure (.moves (reaching (ServiceRecord.start horizon)))
+  match d.run with
+  | none => PMF.pure (.moves (reaching (RunRecord.start horizon)))
   | some r =>
       match r.actor with
       | some who => PMF.pure (stayAt (r.respond who none) d.toOpen)
-      | none => (scheduler r.rounds r.outside).bind (r.passage O d.toOpen)
+      | none => (builder r.rounds r.outside).bind (r.passage O d.toOpen)
 
 /-- What the player who is being activated knows. -/
 def key (d : DeliveryRecord setup timeouts leaks) : Option (TurnKey setup timeouts leaks) :=
-  d.service.bind fun r => r.actor.map fun who => ⟨who, r.seen who, r.turns who, d.toOpen⟩
+  d.run.bind fun r => r.actor.map fun who => ⟨who, r.seen who, r.turns who, d.toOpen⟩
 
 /-- The record after the player at its turn sent a packet, or none. -/
 def respond (d : DeliveryRecord setup timeouts leaks)
     (packet : TurnKey setup timeouts leaks → Option (WitnessedPacket setup.informationGraph)) :
     DeliveryRecord setup timeouts leaks :=
-  { d with service := d.service.bind fun r => d.key.map fun key =>
+  { d with run := d.run.bind fun r => d.key.map fun key =>
       r.respond key.owner (packet key) }
 
 /-- **The effect of silence.** -/

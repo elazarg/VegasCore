@@ -10,7 +10,7 @@ public import Vegas.Ledger.Audit.ThinnedCollection
 
 noncomputable section
 
-namespace Vegas.EventGraphRuntime
+namespace Vegas.Ledger
 
 open Interaction GameTheory.Math.Probability
 
@@ -80,78 +80,78 @@ theorem firstCountReports_violation_iff (seen : List (CountEvidence graph)) (who
 
 /-- Submit the first witnessed violation per sender to the supplied report
 channel, using its original observation law and challenge window. -/
-def firstCountReportService (service : EvidenceReportService (CountEvidence graph)) :
-    EvidenceReportService (CountEvidence graph) :=
-  { service with
-    reports := fun seen => service.reports (firstCountReports seen)
+def firstCountCollector (collector : EvidenceCollector (CountEvidence graph)) :
+    EvidenceCollector (CountEvidence graph) :=
+  { collector with
+    reports := fun seen => collector.reports (firstCountReports seen)
     reports_authentic := fun seen reports supported report member =>
-      firstCountReports_subset seen (service.reports_authentic _ reports supported report member)
+      firstCountReports_subset seen (collector.reports_authentic _ reports supported report member)
     reports_timelySubmitted := fun seen =>
-      service.reports_timelySubmitted (firstCountReports seen) }
+      collector.reports_timelySubmitted (firstCountReports seen) }
 
 /-- Partial observations may be arbitrarily correlated. It suffices to
 capture a violation by the player and deliver its selected witness from
 the resulting queue by the deadline, conditional on that observation. -/
-theorem countEvidenceCoverage_of_firstReport (service : EvidenceReportService (CountEvidence graph))
+theorem countEvidenceCoverage_of_firstReport (collector : EvidenceCollector (CountEvidence graph))
     (observationRate deliveryRate : Player → ℝ)
     (capture : ∀ actual who, actual ∈ countViolation who → observationRate who ≤
-      ((service.observations actual).toOuterMeasure (countViolation who)).toReal)
-    (timely : ∀ actual who, actual ∈ countViolation who →
-      ∀ seen ∈ (service.observations actual).support, ∀ item ∈ firstCountReports seen,
+      ((collector.observations actual).toOuterMeasure (countViolation who)).toReal)
+    (meets : ∀ actual who, actual ∈ countViolation who →
+      ∀ seen ∈ (collector.observations actual).support, ∀ item ∈ firstCountReports seen,
         item.2.sender = who → deliveryRate who ≤
-          ((service.reports seen).toOuterMeasure {reports |
+          ((collector.reports seen).toOuterMeasure {reports |
             item ∈ EvidenceReport.deliveredEvidence
-              (service.window.reportCutoff + service.window.inclusionBound) reports}).toReal) :
-    CountEvidenceCoverage service observationRate deliveryRate := by
+              (collector.window.reportCutoff + collector.window.inclusionBound) reports}).toReal) :
+    CountEvidenceCoverage collector observationRate deliveryRate := by
   intro actual who witnessed
   refine ⟨capture actual who witnessed, ?_⟩
   intro seen supported observed
   obtain ⟨item, member, owner, bad⟩ := (firstCountReports_violation_iff seen who).2 observed
-  refine (timely actual who witnessed seen supported item member owner).trans
+  refine (meets actual who witnessed seen supported item member owner).trans
     (ENNReal.toReal_mono (outerMeasure_ne_top _ _) ?_)
-  apply (service.reports seen).toOuterMeasure_mono
+  apply (collector.reports seen).toOuterMeasure_mono
   intro reports delivered
   exact ⟨item, delivered.1, owner, bad⟩
 
 /-- Protecting each selected report for one inclusion bound after submission
 gives conditional delivery rate one. The cutoff reserves this time before settlement. -/
 theorem countEvidenceCoverage_of_bounded_report_delay
-    (service : EvidenceReportService (CountEvidence graph)) (observationRate : Player → ℝ)
+    (collector : EvidenceCollector (CountEvidence graph)) (observationRate : Player → ℝ)
     (capture : ∀ actual who, actual ∈ countViolation who → observationRate who ≤
-      ((service.observations actual).toOuterMeasure (countViolation who)).toReal)
-    (inclusion : ∀ actual, ∀ seen ∈ (service.observations actual).support,
-      ∀ reports ∈ (service.reports seen).support, ∀ item ∈ firstCountReports seen,
+      ((collector.observations actual).toOuterMeasure (countViolation who)).toReal)
+    (inclusion : ∀ actual, ∀ seen ∈ (collector.observations actual).support,
+      ∀ reports ∈ (collector.reports seen).support, ∀ item ∈ firstCountReports seen,
       ∃ report ∈ reports, report.evidence = item ∧
-        report.includedAt ≤ report.submittedAt + service.window.inclusionBound) :
-    CountEvidenceCoverage service observationRate (fun _ => 1) := by
-  apply countEvidenceCoverage_of_firstReport service observationRate _ capture
+        report.includedAt ≤ report.submittedAt + collector.window.inclusionBound) :
+    CountEvidenceCoverage collector observationRate (fun _ => 1) := by
+  apply countEvidenceCoverage_of_firstReport collector observationRate _ capture
   intro actual who _ seen observed item selected _
-  have allTimely : (service.reports seen).support ⊆ {reports |
+  have allTimely : (collector.reports seen).support ⊆ {reports |
       item ∈ EvidenceReport.deliveredEvidence
-        (service.window.reportCutoff + service.window.inclusionBound) reports} := by
+        (collector.window.reportCutoff + collector.window.inclusionBound) reports} := by
     intro reports supported
     obtain ⟨report, present, same, bounded⟩ := inclusion actual seen observed reports supported
       item selected
-    have early := (service.reports_timelySubmitted seen reports supported report present).1
+    have early := (collector.reports_timelySubmitted seen reports supported report present).1
     exact (EvidenceReport.mem_deliveredEvidence ..).mpr
       ⟨report, present, same, bounded.trans (Nat.add_le_add_right early _)⟩
-  rw [((service.reports seen).toOuterMeasure_apply_eq_one_iff _).mpr allTimely]
+  rw [((collector.reports seen).toOuterMeasure_apply_eq_one_iff _).mpr allTimely]
   simp
 
-/-- The one-witness service with whole-batch capture and delivery coins. -/
+/-- The collector with one witness, with whole-batch capture and delivery coins. -/
 abbrev thinnedFirstCountReports (capture delivery : Set.Icc (0 : ℝ) 1) :
-    EvidenceReportService (CountEvidence graph) :=
-  firstCountReportService (EvidenceReportService.thinned capture delivery)
+    EvidenceCollector (CountEvidence graph) :=
+  firstCountCollector (EvidenceCollector.thinned capture delivery)
 
 /-- With whole-batch capture, the delivered evidence has the batch-channel law
 on the witnesses selected from the actual list. -/
 theorem thinnedFirstCountReports_sample (capture delivery : Set.Icc (0 : ℝ) 1)
     (actual : List (CountEvidence graph)) :
     (thinnedFirstCountReports capture delivery).sample actual =
-      (EvidenceReportService.thinned capture delivery).sample (firstCountReports actual) := by
-  simp only [thinnedFirstCountReports, firstCountReportService, EvidenceReportService.sample,
-    EvidenceReportService.thinned,
-    EvidenceReportService.erase, mix_bind, PMF.pure_bind, firstCountReports]
+      (EvidenceCollector.thinned capture delivery).sample (firstCountReports actual) := by
+  simp only [thinnedFirstCountReports, firstCountCollector, EvidenceCollector.sample,
+    EvidenceCollector.thinned,
+    EvidenceCollector.erase, mix_bind, PMF.pure_bind, firstCountReports]
 
 /-- For each role with a violation, capture covers a witness and the selected
 queue delivers a witness with the stated conditional probability. -/
@@ -163,7 +163,7 @@ theorem thinnedFirstCountReports_coverage (capture delivery : Set.Icc (0 : ℝ) 
   · intro actual who witnessed
     exact (thinnedCountEvidence_coverage capture delivery actual who witnessed).1
   · intro _ _ _ seen _ item member _
-    exact (EvidenceReportService.thinned_delivery_mass capture delivery
+    exact (EvidenceCollector.thinned_delivery_mass capture delivery
       (firstCountReports seen) item member).symm.le
 
 /-- With the same capture and batch delivery rates, sending only one report
@@ -173,16 +173,16 @@ theorem thinnedFirstCountReports_audit (timeouts : EventTimeouts graph)
     (capture delivery : Set.Icc (0 : ℝ) 1)
     (traffic : List (reactiveApplication timeouts leaks).TrafficRecord) :
     countAudit timeouts leaks (thinnedFirstCountReports capture delivery).sample traffic =
-      countAudit timeouts leaks (EvidenceReportService.thinned capture delivery).sample
+      countAudit timeouts leaks (EvidenceCollector.thinned capture delivery).sample
         traffic := by
   classical
   let actual := traffic.map (countEvidence timeouts leaks traffic)
   let charge := fun (items : List (CountEvidence graph)) (who : Player) =>
     decide (∃ item ∈ items, item.2.sender = who ∧ countPermits item.1 item.2 = false)
-  let batch := EvidenceReportService.thinned (Evidence := CountEvidence graph) capture delivery
+  let batch := EvidenceCollector.thinned (Evidence := CountEvidence graph) capture delivery
   change ((thinnedFirstCountReports capture delivery).sample actual).map charge =
     (batch.sample actual).map charge
-  unfold EvidenceReportService.sample
+  unfold EvidenceCollector.sample
   rw [PMF.map_bind, PMF.map_bind]
   apply bind_congr_on_support _
   intro seen _
@@ -190,12 +190,12 @@ theorem thinnedFirstCountReports_audit (timeouts : EventTimeouts graph)
     (EvidenceReport.deliveredEvidence batch.window.settlementTime)).map charge =
     ((batch.reports seen).map (EvidenceReport.deliveredEvidence batch.window.settlementTime)).map
       charge
-  simp only [batch, EvidenceReportService.thinned_delivered_distribution,
-    EvidenceReportService.erase,
+  simp only [batch, EvidenceCollector.thinned_delivered_distribution,
+    EvidenceCollector.erase,
     mix_map, PMF.pure_map]
   have same : charge (firstCountReports seen) = charge seen := by
     funext who
     exact decide_eq_decide.mpr (firstCountReports_violation_iff seen who)
   rw [same]
 
-end Vegas.EventGraphRuntime
+end Vegas.Ledger

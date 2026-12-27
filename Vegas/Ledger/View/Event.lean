@@ -23,11 +23,11 @@ event belongs to another player, on what the action of that player shows.
 
 noncomputable section
 
-namespace Vegas.EventGraphRuntime
+namespace Vegas.Ledger
 
 /-! ## Traffic factors across graph checkpoints
 
-At an automatic rank the native execution may already be ahead of the graph
+At an automatic rank the ledger execution may already be ahead of the graph
 checkpoint. Its traffic can be carried unchanged across the graph completion
 while retaining the observation-local factorization.
 -/
@@ -38,19 +38,19 @@ variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
   {graph : Vegas.EventGraph Player L}
 
 /-- A solitary automatic checkpoint changes the graph rank while keeping
-the full native execution. Its advanced graph configuration drains to the
-same physical configuration, even if the ledger consumed several events. -/
-theorem automatic_checkpoint_native_stutter
+the full ledger execution. Its advanced graph configuration drains to the
+same ledger configuration, even if the ledger consumed several events. -/
+theorem automatic_checkpoint_ledger_stutter
     (timeouts : EventTimeouts graph)
     (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
-    (scheduler : (reactiveApplication timeouts leaks).Scheduler)
+    (builder : (reactiveApplication timeouts leaks).Builder)
     (players : Player → (reactiveApplication timeouts leaks).Policy)
     (horizon : Nat) (execution : (reactiveApplication timeouts leaks).Execution)
     (config : graph.Config) (aligned : execution.application.config = State.drainConfig config)
     (event : graph.EventId) (eligible : (State.ofConfig config).AutomaticReady event)
     (unique : ∀ other, config.cut.Ready other → other = event) :
     let next := ((State.ofConfig config).completeAutomatic event eligible).config
-    (reactiveApplication timeouts leaks).runUntilHorizon scheduler players
+    (reactiveApplication timeouts leaks).runUntilHorizon builder players
       (fun final => event ∈ final.application.config.cut.completed) horizon execution =
       PMF.pure execution ∧
     execution.application.config = State.drainConfig next := by
@@ -60,18 +60,18 @@ theorem automatic_checkpoint_native_stutter
     exact State.drainConfig_completed_of_disqualified config event eligible.1 unique owner owned
       inactive
   refine ⟨?_, ?_⟩
-  · exact (reactiveApplication timeouts leaks).runUntil_of_stop scheduler players _ _ execution
+  · exact (reactiveApplication timeouts leaks).runUntil_of_stop builder players _ _ execution
       completed
   · rw [aligned, ← State.drain_config_eq ((State.ofConfig config).completeAutomatic event eligible)]
     change (State.ofConfig config).drain.config =
       ((State.ofConfig config).completeAutomatic event eligible).drain.config
     rw [State.drain_eq_completeAutomatic_of_unique _ event eligible unique]
 
-end Vegas.EventGraphRuntime
+end Vegas.Ledger
 
 namespace Vegas
 
-open EventGraph EventGraphRuntime Interaction GameTheory.Math.Probability
+open EventGraph Ledger Interaction GameTheory.Math.Probability
 
 variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
   {graph : Vegas.EventGraph Player L} {timeouts : EventTimeouts graph}
@@ -94,7 +94,7 @@ private theorem turnPolicy_of_shown_none (bound : graph.EventId → Nat) (turns 
       (current.observe (app) owner) = some 0
   · have silent := referencePolicy_actionDistribution timeouts leaks reference owner current event
       turn owned
-    rw [chosen, PMF.pure_map, canonicalServiceDecision_of_shown_none current owner event owned
+    rw [chosen, PMF.pure_map, canonicalResponse_of_shown_none current owner event owned
       action shown] at silent
     rw [turnPolicy_first owned first]
     unfold referenceOpportunity
@@ -102,7 +102,7 @@ private theorem turnPolicy_of_shown_none (bound : graph.EventId → Nat) (turns 
   · exact turnPolicy_later owned turn first
 
 /-- One round adds no submission for the event if the action of its owner shows nothing. -/
-private theorem eventRecorded_round_of_shown_none {scheduler : (app).Scheduler}
+private theorem eventRecorded_round_of_shown_none {builder : (app).Builder}
     {players : Player → (app).Policy} {bound : graph.EventId → Nat} {turns : Nat}
     {reference : graph.BehavioralProfile} {owner : Player}
     (follows : players owner = turnPolicy timeouts leaks bound turns firstTurnTiming reference
@@ -111,7 +111,7 @@ private theorem eventRecorded_round_of_shown_none {scheduler : (app).Scheduler}
     (chosen : actionDistribution reference before.application.config event = PMF.pure action)
     (shown : shownAction before.application.config.store event action = none)
     (unsent : eventRecorded timeouts leaks (before.logs owner) event = false)
-    (reached : after ∈ ((app).round scheduler players before).support) :
+    (reached : after ∈ ((app).round builder players before).support) :
     eventRecorded timeouts leaks (after.logs owner) event = false := by
   obtain ⟨command, _, middle, moved, cases⟩ := round_cases timeouts leaks reached
   have recalled := (app).environmentStep_recall before middle command moved
@@ -147,12 +147,12 @@ private theorem eventRecorded_round_of_shown_none {scheduler : (app).Scheduler}
 is ready. If it belongs to another player, then the action of that player is determined on each
 side, and the two actions show the same. Then `who` sees the same until the event is complete. -/
 theorem event_traffic_congr (serial : graph.ActorSerial) {horizon : Nat}
-    (scheduler : (app).Scheduler) (bound : graph.EventId → Nat) (turns : Nat)
+    (builder : (app).Builder) (bound : graph.EventId → Nat) (turns : Nat)
     (leftReference rightReference : graph.BehavioralProfile) (who : Player)
     (deviation : (app).Policy) (event : graph.EventId) (solitary : graph.Solitary event)
     {left right : (app).Execution}
-    (leftHistory : HonestHistory inputs horizon scheduler who left)
-    (rightHistory : HonestHistory inputs horizon scheduler who right)
+    (leftHistory : HonestHistory inputs horizon builder who left)
+    (rightHistory : HonestHistory inputs horizon builder who right)
     (ready : event ∉ left.application.config.cut.completed →
       left.application.config.cut.Ready event)
     (determined : ∀ owner, graph.actor? event = some owner → owner ≠ who →
@@ -167,9 +167,9 @@ theorem event_traffic_congr (serial : graph.ActorSerial) {horizon : Nat}
       (turnPolicy timeouts leaks bound turns firstTurnTiming reference) who deviation
     let complete := fun current : (app).Execution =>
       event ∈ current.application.config.cut.completed
-    ((app).runUntilHorizon scheduler (players leftReference) complete horizon left).map
+    ((app).runUntilHorizon builder (players leftReference) complete horizon left).map
         (bindingTraffic timeouts leaks who) =
-      ((app).runUntilHorizon scheduler (players rightReference) complete horizon right).map
+      ((app).runUntilHorizon builder (players rightReference) complete horizon right).map
         (bindingTraffic timeouts leaks who) := by
   intro players complete
   have cuts {first second : (app).Execution}
@@ -190,21 +190,21 @@ theorem event_traffic_congr (serial : graph.ActorSerial) {horizon : Nat}
       (available : ¬ complete start → start.application.config.cut.Ready event)
       (current : (app).Execution) (valid : holds reference start current)
       (running : ¬ complete current) (next : (app).Execution)
-      (reached : next ∈ ((app).round scheduler (players reference) current).support) :
+      (reached : next ∈ ((app).round builder (players reference) current).support) :
       holds reference start next := by
     have config := valid.1 running
     have atStart : start.application.config.cut.Ready event :=
       available fun done => running (by
         change event ∈ current.application.config.cut.completed
         rwa [config])
-    refine ⟨fun pending => (reactive_round_config_eq_of_pending timeouts leaks scheduler _ event
+    refine ⟨fun pending => (reactive_round_config_eq_of_pending timeouts leaks builder _ event
         current next (fun other otherReady => solitary _ (config ▸ otherReady) atStart) pending
         reached).trans config, ?_⟩
     intro owner owned other action chosen shown
     exact eventRecorded_round_of_shown_none (Function.update_of_ne other _ _)
       (by rw [config]; exact chosen) (by rw [config]; exact shown)
       (valid.2 owner owned other action chosen shown) reached
-  refine runUntilHorizon_traffic_congr serial scheduler bound turns leftReference rightReference who
+  refine runUntilHorizon_traffic_congr serial builder bound turns leftReference rightReference who
     deviation complete (fun first second equal => by
       change event ∈ first.application.config.cut.completed ↔
         event ∈ second.application.config.cut.completed

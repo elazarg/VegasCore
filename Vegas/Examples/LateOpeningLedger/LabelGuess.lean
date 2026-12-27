@@ -10,12 +10,12 @@ public import Vegas.Examples.LateOpeningLedger.ReceiverRationality
 
 noncomputable section
 namespace Vegas.Examples.LateOpeningLedger
-open SourceProgram EventGraph EventGraphRuntime Interaction GameTheory GameTheory.Enforcement
-open GameTheory.Math.Probability GameTheory.Protocol LateOpeningRuntimeSource
+open SourceProgram EventGraph Ledger Interaction GameTheory GameTheory.Enforcement
+open GameTheory.Math.Probability GameTheory.Protocol LateOpeningSource
 
-local notation "model" q => menu.information initial horizon (scheduler q)
+local notation "model" q => menu.information initial horizon (builder q)
 
-abbrev labelInput : nativeGraph.InputId := ⟨1, by decide⟩
+abbrev labelInput : ledgerGraph.InputId := ⟨1, by decide⟩
 
 def executionLabel (e : app.Execution) : Fin 3 :=
   let value : Label := e.application.config.inputs labelInput
@@ -26,15 +26,15 @@ def stateLabel (state : app.ProtocolState) : Fin 3 :=
 
 theorem terminal_label (q : Chance) (players : Player → app.Policy)
     (count : Nat) (e final : app.Execution)
-    (reached : final ∈ (app.runRounds (scheduler q) players count e).support)
+    (reached : final ∈ (app.runRounds (builder q) players count e).support)
     (source : SourceProgram.Config Player simpleExpr program.terminalCtx)
     (decoded : sourceReadout setup deadlines leaks (app.finished final) = some source) :
     (setup.parameterOutcome parameter source).1.2 = executionLabel e := by
   have input := Config.Step.path_store_of_some
-    (reactive_runRounds_graph_steps deadlines leaks (scheduler q) players count e final reached)
+    (reactive_runRounds_graph_steps deadlines leaks (builder q) players count e final reached)
     (.inl labelInput) (e.application.config.inputs labelInput) rfl
-  change serviceSourceReadout _ _ _ _ (some _) = _ at decoded
-  rw [serviceSourceReadout_eq_decode, decodeConfig?] at decoded
+  change ledgerReadout _ _ _ _ (some _) = _ at decoded
+  rw [ledgerReadout_eq_decode, decodeConfig?] at decoded
   obtain ⟨cells, read, rfl⟩ := Option.map_eq_some_iff.mp decoded
   have cell := decodeState?_agrees (terminalRefs program) final.application.config.store _
     read (.there (.there (.there (.there .here))))
@@ -48,22 +48,22 @@ private def labelGuess (label : Fin 3) : Fin 6 :=
 
 private theorem guess_score (q : Chance) (bit : Bool) (representative : Fin 3)
     (slot : Fin 2) (guess : Fin 3) (e : app.Execution)
-    (trace : (menu.protocol initial horizon (scheduler q)).Trace (some ⟨15, none, e⟩))
+    (trace : (menu.protocol initial horizon (builder q)).Trace (some ⟨15, none, e⟩))
     (view : e.observe app bob = (afterExpiry bit representative slot true).observe app bob)
     (recalled : e.logs bob = [bobObservationRecord bit representative (slot == 0)])
     (players : Player → app.Policy)
     (reply : players bob = replyPlayers (answerValue (labelGuess guess)) bob)
-    (allowed : ∀ who, menu.Admissible initial horizon (scheduler q) who (players who))
+    (allowed : ∀ who, menu.Admissible initial horizon (builder q) who (players who))
     (reward forfeit : ℝ) (deposit : Player → ℝ) (final : app.Execution)
-    (reached : final ∈ (app.runRounds (scheduler q) players 15 e).support) :
+    (reached : final ∈ (app.runRounds (builder q) players 15 e).support) :
     payoff reward forfeit deposit (app.finished final) bob =
       if guess = executionLabel e then 1 else 0 := by
-  have physical := congrArg ReactiveApplication.PlayerView.application view
+  have onLedger := congrArg ReactiveApplication.PlayerView.application view
   change e.application.playerView bob =
-    (afterExpiry bit representative slot true).application.playerView bob at physical
-  rw [expiry_physical] at physical
+    (afterExpiry bit representative slot true).application.playerView bob at onLedger
+  rw [expiry_ledger] at onLedger
   obtain ⟨source, decoded, opened, answered, paid⟩ := receiver_settles_from_view q e trace bit
-    representative true (slot == 0) _ physical recalled players reply allowed reward forfeit
+    representative true (slot == 0) _ onLedger recalled players reply allowed reward forfeit
     deposit final reached
   have known := terminal_label q players 15 e final reached source decoded
   change aliceResult (setup.parameterOutcome parameter source).2 = .success bit at opened
@@ -86,15 +86,15 @@ theorem equilibrium_success_value_ge_label (q : Chance) (bit : Bool) (representa
     (slot : Fin 2) (reward forfeit : ℝ) (deposit : Player → ℝ)
     (assessment : (model q).BehavioralAssessment)
     (equilibrium : assessment.IsSequentialEquilibrium (menu.decisionInformationAntichain initial
-      horizon (scheduler q)) (menu.bounded initial horizon (scheduler q)).wellFoundedHistories
+      horizon (builder q)) (menu.bounded initial horizon (builder q)).wellFoundedHistories
       (fun who final => payoff reward forfeit deposit final.state who))
     (site : (model q).InformationSite bob)
     (observed : site.1 = some ([bobObservationRecord bit representative (slot == 0)],
       (afterExpiry bit representative slot true).observe app bob)) (guess : Fin 3) :
-    let players := menu.decodeProfile initial horizon (scheduler q) assessment.strategy
+    let players := menu.decodeProfile initial horizon (builder q) assessment.strategy
     let belief := assessment.belief bob site
     ((belief.map (fun h => stateLabel h.1.state)) guess).toReal ≤
-      expect (belief.bind fun h => app.finish initial horizon (scheduler q) players h.1.state)
+      expect (belief.bind fun h => app.finish initial horizon (builder q) players h.1.state)
         (fun state => payoff reward forfeit deposit state bob) := by
   intro players belief
   let value := fun state => payoff reward forfeit deposit state bob
@@ -102,11 +102,11 @@ theorem equilibrium_success_value_ge_label (q : Chance) (bit : Bool) (representa
   let alternative := replyPlayers (answerValue (labelGuess guess)) bob
   let updated := Function.update players bob alternative
   let run := fun h : (model q).InformationHistory bob site.1 =>
-    app.finish initial horizon (scheduler q) updated h.1.state
-  have admissible := menu.decodeProfile_admissible initial horizon (scheduler q)
+    app.finish initial horizon (builder q) updated h.1.state
+  have admissible := menu.decodeProfile_admissible initial horizon (builder q)
     assessment.strategy
   have covered (who : Player) :
-      menu.Admissible initial horizon (scheduler q) who (updated who) := by
+      menu.Admissible initial horizon (builder q) who (updated who) := by
     by_cases same : who = bob
     · subst who
       simpa only [updated, Function.update_self] using
@@ -125,7 +125,7 @@ theorem equilibrium_success_value_ge_label (q : Chance) (bit : Bool) (representa
       (run h).map value = (run h).map (fun _ => score (executionLabel before)) := by
         apply map_congr_on_support
         intro state supported
-        change state ∈ (app.finish initial horizon (scheduler q) updated h.1.state).support
+        change state ∈ (app.finish initial horizon (builder q) updated h.1.state).support
           at supported
         rw [finish] at supported
         obtain ⟨final, continued, rfl⟩ := (PMF.mem_support_map_iff ..).mp supported
@@ -141,11 +141,11 @@ theorem equilibrium_success_value_ge_label (q : Chance) (bit : Bool) (representa
       _ = expect labels score := expected
       _ = _ := (expect_ite_eq labels guess 1).trans (mul_one _)
   have rational := ((assessment.isSequentialEquilibrium_iff_truncated_of_bounded _ _
-    (menu.bounded initial horizon (scheduler q)).wellFoundedHistories
-    (menu.bounded initial horizon (scheduler q)) _).mp equilibrium).1
-  have best := menu.sequentiallyRational_finish initial horizon (scheduler q) assessment players
+    (menu.bounded initial horizon (builder q)).wellFoundedHistories
+    (menu.bounded initial horizon (builder q)) _).mp equilibrium).1
+  have best := menu.sequentiallyRational_finish initial horizon (builder q) assessment players
     admissible (fun h who => congrFun (menu.restrict_decode_embedPolicy initial horizon
-      (scheduler q) who (assessment.strategy who)) _)
+      (builder q) who (assessment.strategy who)) _)
     (fun who s => payoff reward forfeit deposit s who)
     rational bob site alternative (replyPlayers_admissible q (labelGuess guess) bob)
   exact exactValue ▸ best
@@ -173,7 +173,7 @@ theorem equilibrium_missing_label_excludes_sure_safe (q : Chance) (bit : Bool)
     (penalty : 0 ≤ forfeit) (funded : 0 ≤ deposit bob)
     (assessment : (model q).BehavioralAssessment)
     (equilibrium : assessment.IsSequentialEquilibrium (menu.decisionInformationAntichain initial
-      horizon (scheduler q)) (menu.bounded initial horizon (scheduler q)).wellFoundedHistories
+      horizon (builder q)) (menu.bounded initial horizon (builder q)).wellFoundedHistories
       (fun who final => payoff reward forfeit deposit final.state who))
     (site : (model q).InformationSite bob)
     (observed : site.1 = some ([bobObservationRecord bit representative (slot == 0)],
@@ -181,9 +181,9 @@ theorem equilibrium_missing_label_excludes_sure_safe (q : Chance) (bit : Bool)
     (missing : Fin 3)
     (absent : missing ∉
       ((assessment.belief bob site).map (fun h => stateLabel h.1.state)).support) :
-    let players := menu.decodeProfile initial horizon (scheduler q) assessment.strategy
+    let players := menu.decodeProfile initial horizon (builder q) assessment.strategy
     let law := (assessment.belief bob site).bind fun h =>
-      app.finish initial horizon (scheduler q) players h.1.state
+      app.finish initial horizon (builder q) players h.1.state
     1 / 2 ≤ expect law (fun s => payoff reward forfeit deposit s bob) ∧
       ∃ s ∈ law.support, ∃ source, sourceReadout setup deadlines leaks s = some source ∧
         bobResult (publicOutcome program source) ≠ .success safe := by

@@ -309,8 +309,8 @@ theorem fiberPosterior_observation_channel
 
 /-- Conditioning on a property of the hidden state does not change how the readout depends on
 the hidden state. -/
-theorem fiberPosterior_channel {Native Source Readout Flag : Type*} (law : PMF Native)
-    (source : Native → Source) (read : Native → Readout) (channel : Source → PMF Readout)
+theorem fiberPosterior_channel {Ledger Source Readout Flag : Type*} (law : PMF Ledger)
+    (source : Ledger → Source) (read : Ledger → Readout) (channel : Source → PMF Readout)
     (flag : Source → Flag) (selected : Flag)
     (joint : law.map (fun point => (source point, read point)) =
       (law.map source).bind fun hidden => (channel hidden).map fun extra => (hidden, extra))
@@ -334,8 +334,8 @@ theorem fiberPosterior_channel {Native Source Readout Flag : Type*} (law : PMF N
 /-- A surviving optional readout remains ancillary after conditioning on survival.
 The hidden source coordinate is retained jointly, including correlated latent data. -/
 theorem surviving_channel_posterior
-    {Native Source View Traffic : Type} (law : PMF Native) (reference : PMF Source)
-    (source : Native → Source) (traffic : Native → Traffic) (good : Native → Bool)
+    {Ledger Source View Traffic : Type} (law : PMF Ledger) (reference : PMF Source)
+    (source : Ledger → Source) (traffic : Ledger → Traffic) (good : Ledger → Bool)
     (view : Source → View) (noise : View → PMF (Option Traffic)) (fallback : Traffic)
     (joint : law.map (fun point =>
       (source point, if good point then some (traffic point) else none)) =

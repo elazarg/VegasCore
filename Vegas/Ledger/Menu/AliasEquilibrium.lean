@@ -8,26 +8,26 @@ public import Vegas.Ledger.Menu.FiniteResponses
 
 @[expose] public section
 
-/-! # Sequential equilibrium with private native response aliases
+/-! # Sequential equilibrium with private ledger response aliases
 
-The bounded native menus satisfy the recall and closure premises of generic
+The bounded ledger menus satisfy the recall and closure premises of generic
 private-alias splitting. Every normalized policy has a canonical raw policy;
 one positive noise weight covers all raw responses at every information set.
 Vanishing noise preserves strategy convergence and lifts consistent beliefs
 with exact projection at every decision site.
 
-The source here is the normalized native game. Sequential equilibrium,
+The source here is the normalized ledger game. Sequential equilibrium,
 projected beliefs and initialized state laws are preserved by adding private
 aliases. Correspondence with the source language is a separate theorem.
 -/
 
 noncomputable section
 
-namespace Vegas.EventGraphRuntime.MessageBounds
+namespace Vegas.Ledger.MessageBounds
 
 section
 
-/-! ## The finite native menus ignore private response aliases
+/-! ## The finite ledger menus ignore private response aliases
 
 The raw menu depends on remembered outputs, leaked packets and the ledger.
 Replacing earlier responses by their normal forms therefore changes neither
@@ -86,56 +86,56 @@ variable {Player : Type} [Fintype Player] [DecidableEq Player]
   (bounds : MessageBounds graph) (timeouts : EventTimeouts graph)
   (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
   (initial : PMF (State graph)) (horizon : Nat)
-  (scheduler : (reactiveApplication timeouts leaks).Scheduler)
+  (builder : (reactiveApplication timeouts leaks).Builder)
 
 def canonicalRawPolicy (who : Player)
     (source : BehavioralPolicy
-      ((bounds.menu timeouts leaks).information initial horizon scheduler) who) :
-    ((bounds.rawMenu timeouts leaks).information initial horizon scheduler).BehavioralPolicy who :=
+      ((bounds.menu timeouts leaks).information initial horizon builder) who) :
+    ((bounds.rawMenu timeouts leaks).information initial horizon builder).BehavioralPolicy who :=
   (reactiveNormalization timeouts leaks).canonicalPolicy (bounds.rawMenu timeouts leaks)
     (bounds.rawMenu_recall timeouts leaks) (bounds.rawMenu_closed timeouts leaks)
-    initial horizon scheduler who source
+    initial horizon builder who source
 
-/-- An SE of the complete normalized native menu remains an SE when every
+/-- An SE of the complete normalized ledger menu remains an SE when every
 bounded raw response alias is available. The source-language interpretation
-of this native game is a separate obligation. -/
+of this ledger game is a separate obligation. -/
 theorem exists_canonicalRaw_sequentialEquilibrium
-    [(reactiveApplication timeouts leaks).FiniteNature initial scheduler]
+    [(reactiveApplication timeouts leaks).FiniteNature initial builder]
     (source : BehavioralAssessment
-      ((bounds.menu timeouts leaks).information initial horizon scheduler))
+      ((bounds.menu timeouts leaks).information initial horizon builder))
     (payoff : Player → (reactiveApplication timeouts leaks).ProtocolState → ℝ)
     (equilibrium : source.IsSequentialEquilibriumFor
-      ((bounds.menu timeouts leaks).decisionInformationAntichain initial horizon scheduler)
+      ((bounds.menu timeouts leaks).decisionInformationAntichain initial horizon builder)
       (fun who site => source.truncatedContinuationContext site
         (fun history => payoff who history.state) (2 * horizon + 1))) :
     ∃ target : BehavioralAssessment
-        ((bounds.rawMenu timeouts leaks).information initial horizon scheduler),
+        ((bounds.rawMenu timeouts leaks).information initial horizon builder),
       target.strategy = (fun who => bounds.canonicalRawPolicy timeouts leaks
-        initial horizon scheduler who (source.strategy who)) ∧
+        initial horizon builder who (source.strategy who)) ∧
       target.IsSequentialEquilibriumFor
-        ((bounds.rawMenu timeouts leaks).decisionInformationAntichain initial horizon scheduler)
+        ((bounds.rawMenu timeouts leaks).decisionInformationAntichain initial horizon builder)
         (fun who site => target.truncatedContinuationContext site
           (fun history => payoff who ((reactiveNormalization timeouts leaks).state history.state))
           (2 * horizon + 1)) ∧
       (∀ who (site : InformationSite
-          ((bounds.rawMenu timeouts leaks).information initial horizon scheduler) who),
+          ((bounds.rawMenu timeouts leaks).information initial horizon builder) who),
         (target.belief who site).map
             ((reactiveNormalization timeouts leaks).informationHistory (bounds.rawMenu timeouts
               leaks)
-              (bounds.rawMenu_recall timeouts leaks) initial horizon scheduler who site.1) =
+              (bounds.rawMenu_recall timeouts leaks) initial horizon builder who site.1) =
           source.belief who ((reactiveNormalization timeouts leaks).site
             (bounds.rawMenu timeouts leaks) (bounds.rawMenu_recall timeouts leaks)
-              initial horizon scheduler who site)) ∧
-      (((bounds.rawMenu timeouts leaks).information initial horizon scheduler).runBehavioral
+              initial horizon builder who site)) ∧
+      (((bounds.rawMenu timeouts leaks).information initial horizon builder).runBehavioral
           target.strategy (2 * horizon + 1)).map
             (fun history => (reactiveNormalization timeouts leaks).state history.state) =
-        (((bounds.menu timeouts leaks).information initial horizon scheduler).runBehavioral
+        (((bounds.menu timeouts leaks).information initial horizon builder).runBehavioral
           source.strategy (2 * horizon + 1)).map
             GameTheory.Protocol.ExecutionProtocol.History.state :=
   (reactiveNormalization timeouts leaks).exists_canonical_sequentialEquilibrium
     (bounds.rawMenu timeouts leaks) (bounds.rawMenu_recall timeouts leaks)
-    (bounds.rawMenu_closed timeouts leaks) initial horizon scheduler source payoff equilibrium
+    (bounds.rawMenu_closed timeouts leaks) initial horizon builder source payoff equilibrium
 
 end
 
-end Vegas.EventGraphRuntime.MessageBounds
+end Vegas.Ledger.MessageBounds

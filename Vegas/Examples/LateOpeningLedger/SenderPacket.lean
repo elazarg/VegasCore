@@ -11,17 +11,17 @@ public import Interaction.ReactiveContinuationCongruence
 
 noncomputable section
 namespace Vegas.Examples.LateOpeningLedger
-open SourceProgram EventGraph EventGraphRuntime Interaction GameTheory.Protocol
-  GameTheory.Math.Probability LateOpeningRuntimeSource
+open SourceProgram EventGraph Ledger Interaction GameTheory.Protocol
+  GameTheory.Math.Probability LateOpeningSource
 
-private theorem sender_names_event {traffic : List (Message Player (WitnessedPacket nativeGraph))}
-    {msg : Message Player (WitnessedPacket nativeGraph)} (sender : msg.sender = alice)
+private theorem sender_names_event {traffic : List (Message Player (WitnessedPacket ledgerGraph))}
+    {msg : Message Player (WitnessedPacket ledgerGraph)} (sender : msg.sender = alice)
     (allowed : CountPermits traffic msg) :
-    msg.payload.call.event? nativeGraph = some aliceEvent ∧
+    msg.payload.call.event? ledgerGraph = some aliceEvent ∧
       msg.payload.token = some ⟨aliceEvent⟩ := by
   obtain ⟨event, named, token⟩ := (WitnessedPacket.tokenValid_iff _).1 allowed.1
   have own := (allowed.2.1.actor named).trans (congrArg some sender)
-  have only : ∀ e : nativeGraph.EventId, nativeGraph.actor? e = some alice → e = aliceEvent := by
+  have only : ∀ e : ledgerGraph.EventId, ledgerGraph.actor? e = some alice → e = aliceEvent := by
     decide
   obtain rfl := only event own
   exact ⟨named, token⟩
@@ -42,7 +42,7 @@ theorem sender_packet_of_empty_recall (past : List app.PlayerEntry) (view : app.
   obtain ⟨named, token⟩ := sender_names_event rfl allowed
   have lawful := allowed.2.1
   obtain ⟨⟨packet, privateValue⟩, request⟩ := material
-  change packet.event? nativeGraph = some aliceEvent at named
+  change packet.event? ledgerGraph = some aliceEvent at named
   unfold CountCallCorrect at lawful
   cases packet with
   | malformed => cases named
@@ -86,7 +86,7 @@ theorem sender_duplicate_forbidden (past : List app.PlayerEntry) (view : app.Pla
   have named := (sender_names_event rfl allowed).1
   exact allowed.2.2 (openingMessage bit) ⟨sent, rfl, later⟩ (by rw [named]; rfl)
 
-local notation "model" q => menu.information initial horizon (scheduler q)
+local notation "model" q => menu.information initial horizon (builder q)
 
 /-- After protected silence, every supported transmission at the actual first late
 turn has exactly the canonical envelope. In particular Alice cannot also signal her
@@ -95,11 +95,11 @@ theorem first_late_equilibrium_packet (q : Chance) (reward forfeit : ℝ) (depos
     (positive : 0 ≤ reward) (penalty : 0 ≤ forfeit) (strict : reward + 2 * forfeit < deposit alice)
     (a : (model q).BehavioralAssessment)
     (equilibrium : a.IsSequentialEquilibrium (menu.decisionInformationAntichain initial horizon
-      (scheduler q)) (menu.bounded initial horizon (scheduler q)).wellFoundedHistories
+      (builder q)) (menu.bounded initial horizon (builder q)).wellFoundedHistories
       (fun who h => payoff reward forfeit deposit h.state who))
     (bit : Bool) (label : Fin 3) (material : app.Submission) :
     let e := firstLateDecision bit label
-    let p := menu.decodeProfile initial horizon (scheduler q) a.strategy
+    let p := menu.decodeProfile initial horizon (builder q) a.strategy
     ⟨some material⟩ ∈ (p alice (e.logs alice) (e.observe app alice)).support →
       localEnvelope deadlines leaks alice (e.logs alice) (e.observe app alice) material =
         openingMessage bit := by
@@ -117,14 +117,14 @@ theorem equilibrium_silence_after_packet (q : Chance) (reward forfeit : ℝ)
     (deposit : Player → ℝ) (positive : 0 ≤ reward) (penalty : 0 ≤ forfeit)
     (strict : reward + 2 * forfeit < deposit alice) (a : (model q).BehavioralAssessment)
     (equilibrium : a.IsSequentialEquilibrium (menu.decisionInformationAntichain initial horizon
-      (scheduler q)) (menu.bounded initial horizon (scheduler q)).wellFoundedHistories
+      (builder q)) (menu.bounded initial horizon (builder q)).wellFoundedHistories
       (fun who h => payoff reward forfeit deposit h.state who))
     (site : (model q).InformationSite alice) (past : List app.PlayerEntry) (view : app.PlayerView)
     (info : site.1 = some (past, view))
     (clean : ∀ m ∈ app.outputs past, countPermits (app.outputs past) m = true)
     (bit : Bool) (sent : openingMessage bit ∈ app.outputs past)
     (later : 0 < app.submissionCount past) :
-    menu.decodeProfile initial horizon (scheduler q) a.strategy alice past view =
+    menu.decodeProfile initial horizon (builder q) a.strategy alice past view =
       PMF.pure ⟨none⟩ := by
   apply pmf_eq_pure_of_support_subset_singleton
   rintro ⟨_ | m⟩ chosen
@@ -141,19 +141,19 @@ theorem equilibrium_rounds_after_packet (q : Chance) (reward forfeit : ℝ)
     (deposit : Player → ℝ) (positive : 0 ≤ reward) (penalty : 0 ≤ forfeit)
     (strict : reward + 2 * forfeit < deposit alice) (a : (model q).BehavioralAssessment)
     (equilibrium : a.IsSequentialEquilibrium (menu.decisionInformationAntichain initial horizon
-      (scheduler q)) (menu.bounded initial horizon (scheduler q)).wellFoundedHistories
+      (builder q)) (menu.bounded initial horizon (builder q)).wellFoundedHistories
       (fun who h => payoff reward forfeit deposit h.state who))
     (bit : Bool) (reserve count : Nat) (e : app.Execution)
-    (history : (menu.protocol initial horizon (scheduler q)).Trace
+    (history : (menu.protocol initial horizon (builder q)).Trace
       (some ⟨reserve + count, none, e⟩))
     (sent : e.network.inputs.filter (fun m => decide (m.sender = alice)) = [openingMessage bit]) :
-    let p := menu.decodeProfile initial horizon (scheduler q) a.strategy
-    app.runRounds (scheduler q) p count e =
-      app.runRounds (scheduler q) (Function.update p alice app.silentPolicy) count e := by
+    let p := menu.decodeProfile initial horizon (builder q) a.strategy
+    app.runRounds (builder q) p count e =
+      app.runRounds (builder q) (Function.update p alice app.silentPolicy) count e := by
   intro p
   let other := Function.update p alice app.silentPolicy
   have quiet : other alice = app.silentPolicy := Function.update_self ..
-  have adm (i) : menu.Admissible initial horizon (scheduler q) i (other i) := by
+  have adm (i) : menu.Admissible initial horizon (builder q) i (other i) := by
     by_cases same : i = alice
     · subst i
       rw [quiet]
@@ -162,15 +162,15 @@ theorem equilibrium_rounds_after_packet (q : Chance) (reward forfeit : ℝ)
       rw [menu, MessageBounds.rawMenu, ReactiveApplication.ResponseMenu.fromSubmissions_mem]
       trivial
     · rw [show other i = p i from Function.update_of_ne same ..]
-      exact menu.decodeProfile_admissible initial horizon (scheduler q) a.strategy i
+      exact menu.decodeProfile_admissible initial horizon (builder q) a.strategy i
   symm
-  apply menu.runRounds_congr_of_trace initial horizon (scheduler q) other p adm
+  apply menu.runRounds_congr_of_trace initial horizon (builder q) other p adm
     (silent_policy_own_inputs other alice quiet [openingMessage bit]) _ reserve count e history sent
   intro n current who trace own
   by_cases same : who = alice
   · subst who
     rw [quiet]
-    let h : (menu.protocol initial horizon (scheduler q)).History := ⟨_, trace⟩
+    let h : (menu.protocol initial horizon (builder q)).History := ⟨_, trace⟩
     obtain ⟨site, seen⟩ := (model q).exists_informationSite_of_active alice h
       (by change ¬ (n = 0 ∧ (some alice : Option Player) = none); simp) rfl
     have recalled :=  countRecall_history deadlines leaks (menu.toRawTrace _ _ _ trace)

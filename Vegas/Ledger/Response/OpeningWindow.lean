@@ -19,7 +19,7 @@ starts can be coupled without assuming the sampler ignores message identity.
 
 noncomputable section
 
-namespace Vegas.EventGraphRuntime
+namespace Vegas.Ledger
 
 open GameTheory.Math.Probability Interaction
 
@@ -46,4 +46,4 @@ theorem windowOpening_packet (timeouts : EventTimeouts graph)
   simp only [reactiveApplication, disclosureSubmission, WitnessedSubmission.emit,
     owned, verified, and_self, ↓reduceIte]
 
-end Vegas.EventGraphRuntime
+end Vegas.Ledger

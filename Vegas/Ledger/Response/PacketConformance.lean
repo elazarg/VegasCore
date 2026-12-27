@@ -12,12 +12,12 @@ public import Vegas.Ledger.Response.Decision
 The check reads the public view and a signed envelope. It admits, for a ready event within its
 deadline, the first commitment at the expected slot, whatever it hides, and an authentic opening
 with its certificate. It uses public readiness and ledger metadata only, so it does not depend on
-how the service orders ready events. Every conforming packet names a ready event of its sender.
+how the ledger orders ready events. Every conforming packet names a ready event of its sender.
 -/
 
 noncomputable section
 
-namespace Vegas.EventGraphRuntime
+namespace Vegas.Ledger
 
 section
 
@@ -72,7 +72,7 @@ variable {Player : Type} [DecidableEq Player]
   (timeouts : EventTimeouts graph)
 
 /-- Packet conformance uses no private candidate value or source strategy. -/
-def freshServiceEnvelope (view : PublicView graph)
+def freshEnvelope (view : PublicView graph)
     (message : Message Player (WitnessedPacket graph)) : Prop :=
   match message.payload.call with
   | .commitment event candidate =>
@@ -81,7 +81,7 @@ def freshServiceEnvelope (view : PublicView graph)
       message.payload.evidence = none ∧ message.payload.token = some ⟨event⟩
   | .opening event candidate raw =>
       view.EventReady event ∧
-      (match view.activatedAt event with
+      (match view.readySince event with
         | none => False
         | some entered => view.clock - entered < timeouts.duration event) ∧
       certifiedOpening message.payload = true ∧
@@ -93,38 +93,38 @@ def freshServiceEnvelope (view : PublicView graph)
         | .bind .. | .sample .. => False)
   | .malformed .. => False
 
-theorem freshServiceEnvelope_binding_iff (view : PublicView graph)
+theorem freshEnvelope_binding_iff (view : PublicView graph)
     (id : MessageId Player) (event : graph.EventId) (candidate : Handle graph)
     (evidence : Option (OpeningFact graph)) (token : Option (ReadinessToken graph)) :
-    (freshServiceEnvelope timeouts) view ⟨id, ⟨.commitment event candidate, evidence, token⟩⟩ ↔
+    (freshEnvelope timeouts) view ⟨id, ⟨.commitment event candidate, evidence, token⟩⟩ ↔
       view.BindingIncludable timeouts ⟨id, .commitment event candidate⟩ ∧
       candidate = (id.1, .prepared (view.bindingCount id.1)) ∧ evidence = none ∧
         token = some ⟨event⟩ := Iff.rfl
 
 /-- Every conforming fresh call names a publicly ready event. -/
-theorem freshServiceEnvelope_ready (view : PublicView graph)
+theorem freshEnvelope_ready (view : PublicView graph)
     (message : Message Player (WitnessedPacket graph))
-    (permitted : (freshServiceEnvelope timeouts) view message) :
+    (permitted : (freshEnvelope timeouts) view message) :
     ∃ event, message.payload.call.event? graph = some event ∧ view.EventReady event := by
   cases call : message.payload.call with
   | commitment event candidate =>
-      simp only [freshServiceEnvelope, call, PublicView.BindingIncludable] at permitted
+      simp only [freshEnvelope, call, PublicView.BindingIncludable] at permitted
       exact ⟨event, rfl, permitted.1.2.1⟩
   | opening event candidate raw =>
-      simp only [freshServiceEnvelope, call] at permitted
+      simp only [freshEnvelope, call] at permitted
       exact ⟨event, rfl, permitted.1⟩
   | malformed =>
-      simp only [freshServiceEnvelope, call] at permitted
+      simp only [freshEnvelope, call] at permitted
 
 /-- Every conforming fresh call names a ready event whose actor is its sender. -/
-theorem freshServiceEnvelope_owned (view : PublicView graph)
+theorem freshEnvelope_owned (view : PublicView graph)
     (message : Message Player (WitnessedPacket graph))
-    (permitted : (freshServiceEnvelope timeouts) view message) :
+    (permitted : (freshEnvelope timeouts) view message) :
     ∃ event, message.payload.call.event? graph = some event ∧ view.EventReady event ∧
       graph.actor? event = some message.sender := by
   cases call : message.payload.call with
   | commitment event candidate =>
-      simp only [freshServiceEnvelope, call] at permitted
+      simp only [freshEnvelope, call] at permitted
       have bound := permitted.1
       simp only [PublicView.BindingIncludable] at bound
       cases node : nodeView graph event with
@@ -139,7 +139,7 @@ theorem freshServiceEnvelope_owned (view : PublicView graph)
       | resolve owner payload binding checks outputEq codeEq =>
           simp only [node, and_false] at bound
   | opening event candidate raw =>
-      simp only [freshServiceEnvelope, call] at permitted
+      simp only [freshEnvelope, call] at permitted
       cases node : nodeView graph event with
       | bind owner payload outputEq codeEq =>
           simp only [node, and_false] at permitted
@@ -152,8 +152,8 @@ theorem freshServiceEnvelope_owned (view : PublicView graph)
           rw [EventCode.actor_cast outputEq (graph.nodes event)] at actor
           exact ⟨event, rfl, permitted.1, authored ▸ actor⟩
   | malformed =>
-      simp only [freshServiceEnvelope, call] at permitted
+      simp only [freshEnvelope, call] at permitted
 
 end
 
-end Vegas.EventGraphRuntime
+end Vegas.Ledger

@@ -32,7 +32,7 @@ noncomputable section
 namespace Vegas
 
 open SourceProgram GameTheory.Protocol GameTheory.Protocol.ExecutionProtocol
-  GameTheory.Protocol.InformationModel EventGraphRuntime
+  GameTheory.Protocol.InformationModel Ledger
 
 variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
 

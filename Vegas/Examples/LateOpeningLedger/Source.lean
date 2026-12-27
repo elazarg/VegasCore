@@ -27,7 +27,7 @@ has no publication obligation.
 
 noncomputable section
 
-namespace Vegas.Examples.LateOpeningRuntimeSource
+namespace Vegas.Examples.LateOpeningSource
 
 open SourceProgram GameTheory.Math.Probability GameTheory.Protocol
 
@@ -82,14 +82,14 @@ def setup : Setup (Player := Player) (L := simpleExpr) where
   accounts := rfl
   exitTransfers := fun _ => 0
 
-abbrev nativeGraph := setup.informationGraph
-abbrev aliceEvent : nativeGraph.EventId := ⟨0, by decide⟩
-abbrev bobBindEvent : nativeGraph.EventId := ⟨1, by decide⟩
-abbrev bobRevealEvent : nativeGraph.EventId := ⟨2, by decide⟩
+abbrev ledgerGraph := setup.informationGraph
+abbrev aliceEvent : ledgerGraph.EventId := ⟨0, by decide⟩
+abbrev bobBindEvent : ledgerGraph.EventId := ⟨1, by decide⟩
+abbrev bobRevealEvent : ledgerGraph.EventId := ⟨2, by decide⟩
 
-theorem native_actors : nativeGraph.actor? aliceEvent = some alice ∧
-    nativeGraph.actor? bobBindEvent = some bob ∧
-    nativeGraph.actor? bobRevealEvent = some bob := by
+theorem ledger_actors : ledgerGraph.actor? aliceEvent = some alice ∧
+    ledgerGraph.actor? bobBindEvent = some bob ∧
+    ledgerGraph.actor? bobRevealEvent = some bob := by
   exact ⟨rfl, rfl, rfl⟩
 
 theorem sourceInitial_injective : Function.Injective
@@ -716,4 +716,4 @@ def bobBindingSite (bit : Bool) : setup.intendedModel.InformationSite bob :=
       exact not_false
     · exact ⟨rfl, some safe, fun _ _ _ => rfl, nofun, rfl⟩⟩
 
-end Vegas.Examples.LateOpeningRuntimeSource
+end Vegas.Examples.LateOpeningSource

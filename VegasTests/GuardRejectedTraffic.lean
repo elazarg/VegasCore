@@ -22,7 +22,7 @@ noncomputable section
 
 namespace VegasTests.GuardRejectedTraffic
 
-open Vegas Vegas.EventGraph Vegas.EventGraphRuntime Interaction
+open Vegas Vegas.EventGraph Vegas.Ledger Interaction
 
 abbrev order : EventOrder where
   eventCount := 2
@@ -74,7 +74,7 @@ abbrev values (bit : Bool) : graph.Inputs := fun _ => .success bit
 abbrev timeouts : EventTimeouts graph := ⟨fun _ => 5⟩
 abbrev app := (reactiveApplication timeouts) (fun _ _ => PMF.pure ∅)
 abbrev start (bit : Bool) : app.Execution := ReactiveApplication.Execution.initial app
-  (Vegas.EventGraphRuntime.State.initial (graph := graph) (values bit))
+  (Vegas.Ledger.State.initial (graph := graph) (values bit))
 
 abbrev choice : graph.Action publication := true
 
@@ -91,7 +91,7 @@ def rawOfCall (call : Payload graph) : Option Bool :=
 
 abbrev sent (bit : Bool) : app.Execution :=
   (start bit).respond app false
-    (canonicalServiceDecision timeouts _ false [] ((start bit).observe app false)
+    (canonicalResponse timeouts _ false [] ((start bit).observe app false)
       publication choice)
 
 abbrev delivered (bit : Bool) : app.Execution :=
@@ -105,7 +105,7 @@ theorem observed_bit (bit : Bool) :
 theorem ready (bit : Bool) : (start bit).application.config.cut.Ready publication := by
   cases bit <;> decide
 
-abbrev advanced (bit : Bool) : Vegas.EventGraphRuntime.State graph :=
+abbrev advanced (bit : Bool) : Vegas.Ledger.State graph :=
   (start bit).application.complete publication (ready bit) choice .failure
 
 theorem resolves_to_failure (bit : Bool) :
@@ -131,21 +131,21 @@ theorem graph_observation_equal :
 abbrev acceptedHandle : Handle graph := (false, .initial (0 : Fin 1))
 
 theorem delivered_application (bit : Bool) : (delivered bit).application = advanced bit := by
-  have timely : (start bit).application.WithinDeadline timeouts publication := by
+  have meets : (start bit).application.WithinDeadline timeouts publication := by
     change 0 < 5
     decide
   have active : false ∉ (start bit).application.config.disqualified := by
     cases bit <;> decide
   have handled := handle_opening_eq timeouts (start bit).application (false, 0) publication
     acceptedHandle false BaseTy.bool binding [rejects] rfl rfl (nodeView_eq_resolve rfl rfl)
-    (ready bit) timely active rfl rfl rfl bit rfl rfl .failure rfl
+    (ready bit) meets active rfl rfl rfl bit rfl rfl .failure rfl
   have clear : ∀ event, ¬ (advanced bit).AutomaticReady event := by
     cases bit <;> decide
   change ((handle timeouts (start bit).application
     ⟨(false, 0), .opening publication acceptedHandle ⟨BaseTy.bool, bit⟩⟩).map
-      Vegas.EventGraphRuntime.State.drain).getD (start bit).application = _
+      Vegas.Ledger.State.drain).getD (start bit).application = _
   rw [handled, Option.map_some, Option.getD_some]
-  exact Vegas.EventGraphRuntime.State.drain_eq_of_clear _ clear
+  exact Vegas.Ledger.State.drain_eq_of_clear _ clear
 
 theorem answer_ready (bit : Bool) : (delivered bit).application.config.cut.Ready answer := by
   rw [delivered_application]

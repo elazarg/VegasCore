@@ -136,7 +136,7 @@ theorem compilePolicyTable_forceDisclose_of_not_publication {Field : Type}
           exact compilePolicyTable_forceDisclose_of_not_publication next _ _ who policy.2 tail plain
             store disqualifications history
 
-/-- Forcing source disclosure does not change an owned nonpublication callback. -/
+/-- Forcing source disclosure does not change an owned nonpublication activation. -/
 theorem compileEventPolicy_forceDisclose_of_not_publication
     {Γ : SourceCtx Player L} {names : Finset VarId}
     (program : SourceProgram Player L Γ names) (who : Player)

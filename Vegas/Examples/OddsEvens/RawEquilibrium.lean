@@ -2,7 +2,7 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import Vegas.Examples.OddsEvens.Service
+public import Vegas.Examples.OddsEvens.Ledger
 public import Vegas.Examples.OddsEvens.FairDistribution
 public import Vegas.Examples.OddsEvens.Equilibrium
 public import Vegas.Game.RecordForm.Withholding
@@ -18,52 +18,52 @@ noncomputable section
 
 namespace Vegas.Examples.OddsEvensRaw
 
-open SourceProgram EventGraphRuntime Interaction GameTheory GameTheory.Protocol
+open SourceProgram Ledger Interaction GameTheory GameTheory.Protocol
   GameTheory.Math.Probability GameTheory.Enforcement
 
-open OddsEvensService
+open OddsEvensLedger
 
-local notation "rt" => OddsEvensService.timeouts
-local notation "steps" => OddsEvensService.horizon
-local notation "serviceScheduler" => OddsEvensService.scheduler
+local notation "rt" => OddsEvensLedger.timeouts
+local notation "steps" => OddsEvensLedger.horizon
+local notation "ledgerBuilder" => OddsEvensLedger.builder
 
 def halfRate : Set.Icc (0 : ℝ) 1 := ⟨1 / 2, by norm_num⟩
 
-abbrev evidenceService :=
-  EvidenceReportService.thinned (Evidence := CountEvidence OddsEvens.compiled) halfRate halfRate
+abbrev evidenceCollector :=
+  EvidenceCollector.thinned (Evidence := CountEvidence OddsEvens.compiled) halfRate halfRate
 
 /-- Each actual evidence item is collected with probability exactly one quarter. -/
 theorem collection_probability (actual : List (CountEvidence OddsEvens.compiled))
     (evidence : CountEvidence OddsEvens.compiled) (member : evidence ∈ actual) :
-    ((evidenceService.sample actual).toOuterMeasure
+    ((evidenceCollector.sample actual).toOuterMeasure
       {collected | evidence ∈ collected}).toReal = 1 / 4 := by
-  have mass := EvidenceReportService.thinned_collection_mass halfRate halfRate
+  have mass := EvidenceCollector.thinned_collection_mass halfRate halfRate
     actual evidence member
   norm_num [halfRate] at mass
   exact mass
 
-/-- The two-binding service with zero exit payoff. The deposit covers the
+/-- The two-binding ledger with zero exit payoff. The deposit covers the
 ordinary payoff range at quarter evidence coverage. -/
 def boundedSpecification
     (utility : Unit × PublicOutcome OddsEvens.program → OddsEvens.Player → ℝ)
     (upper stake : ℝ) (nonneg : 0 ≤ upper) (margin : upper ≤ stake / 4)
     (bounded : ∀ o i, 0 ≤ utility o i ∧ utility o i ≤ upper) :
-    ClientSpec OddsEvens.setup rt leaks OddsEvens.bounds steps serviceScheduler
+    ClientSpec OddsEvens.setup rt leaks OddsEvens.bounds steps ledgerBuilder
       (fun _ => ()) utility (fun _ => 0) where
-  finiteNature := by change app.FiniteNature initial serviceScheduler; infer_instance
+  finiteNature := by change app.FiniteNature initial ledgerBuilder; infer_instance
   wellFormed := Vegas.Examples.OddsEvens.wellFormed
   delay := fun _ => 3
   bound := fun _ => 2
-  opportunity := OddsEvensService.contract.opportunity
-  inclusion := OddsEvensService.contract.inclusion
-  completes := OddsEvensService.contract.completes
-  timely := PeriodicService.timely (graph := OddsEvens.compiled)
+  opportunity := OddsEvensLedger.timely.opportunity
+  inclusion := OddsEvensLedger.timely.inclusion
+  completes := OddsEvensLedger.timely.completes
+  meets := Periodic.meets (graph := OddsEvens.compiled)
   exitBelow := fun _ terminal _ who =>
     (bounded (OddsEvens.setup.parameterOutcome (fun _ => ()) terminal) who).1
   outputValues := Vegas.Examples.OddsEvens.outputValues
   inputValues := Vegas.Examples.OddsEvens.inputValues
   capacity := Vegas.Examples.OddsEvens.candidateCapacity
-  game := ⟨evidenceService, fun _ => stake⟩
+  game := ⟨evidenceCollector, fun _ => stake⟩
   observationRate := fun _ => halfRate.val
   deliveryRate := fun _ => halfRate.val
   delivery_nonnegative := fun _ => by norm_num [halfRate]
@@ -81,13 +81,13 @@ def boundedSpecification
     linarith
 
 /-- The Odds–Evens payoff range is two hundred. -/
-def specification : ClientSpec OddsEvens.setup rt leaks OddsEvens.bounds steps serviceScheduler
+def specification : ClientSpec OddsEvens.setup rt leaks OddsEvens.bounds steps ledgerBuilder
     (fun _ => ()) OddsEvens.sourceUtility (fun _ => 0) :=
   boundedSpecification OddsEvens.sourceUtility 200 800 (by norm_num) (by norm_num)
     OddsEvens.sourceUtility_bounds
 
-/-- Every intended source equilibrium has a clean raw-runtime realization under
-the concrete two-player service and imperfect audit. -/
+/-- Every intended source equilibrium has a clean realization on the raw ledger under
+the concrete two-player ledger and imperfect audit. -/
 theorem intended_equilibrium_preserved
     (intended : OddsEvens.setup.intendedModel.BehavioralAssessment)
     (equilibrium :
@@ -96,19 +96,19 @@ theorem intended_equilibrium_preserved
     let raw := OddsEvens.bounds.rawMenu rt leaks
     let observe := app.stateTraffic
     let audit := countAudit rt leaks
-      evidenceService.sample
+      evidenceCollector.sample
     let settle := specification.game.settlement
-    ∃ target : (raw.information initial steps serviceScheduler).BehavioralAssessment,
+    ∃ target : (raw.information initial steps ledgerBuilder).BehavioralAssessment,
       target.IsSequentialEquilibrium
-        (raw.decisionInformationAntichain initial steps serviceScheduler)
-        (raw.bounded initial steps serviceScheduler).wellFoundedHistories
+        (raw.decisionInformationAntichain initial steps ledgerBuilder)
+        (raw.bounded initial steps ledgerBuilder).wellFoundedHistories
         (fun who final => specification.game.payoff who final.state) ∧
-      (∀ final ∈ (raw.run initial steps serviceScheduler target.strategy).support,
+      (∀ final ∈ (raw.run initial steps ledgerBuilder target.strategy).support,
         ∀ control, final.state = some control →
           control.execution.application.config.disqualified = ∅) ∧
-      (∀ final ∈ (raw.run initial steps serviceScheduler target.strategy).support,
+      (∀ final ∈ (raw.run initial steps ledgerBuilder target.strategy).support,
         ∀ who, TerminalAudit.charge observe audit final.state who = 0) ∧
-      (raw.run initial steps serviceScheduler target.strategy).bind
+      (raw.run initial steps ledgerBuilder target.strategy).bind
         (fun final => (settle final.state).map fun payoffs =>
           (sourceReadout OddsEvens.setup rt leaks final.state, payoffs)) =
         (OddsEvens.setup.intendedModel.runBehavioral intended.strategy
@@ -116,8 +116,8 @@ theorem intended_equilibrium_preserved
           (programReadoutDisqualification OddsEvens.setup (fun _ => ()) OddsEvens.sourceUtility
             (fun _ => 0)) := by
   intro raw observe audit settle
-  let : app.FiniteNature (Vegas.initialDistribution OddsEvens.setup) serviceScheduler :=
-    (inferInstance : app.FiniteNature initial serviceScheduler)
+  let : app.FiniteNature (Vegas.initialDistribution OddsEvens.setup) ledgerBuilder :=
+    (inferInstance : app.FiniteNature initial ledgerBuilder)
   obtain ⟨compiled⟩ := Vegas.intended_raw_sequentialEquilibrium_preserved
     specification intended equilibrium
   let target := compiled.assessment
@@ -138,15 +138,15 @@ theorem withholding_equilibrium_preserved
       (OddsEvens.setup.offered_bounded true).wellFoundedHistories
       (programPayoff (fun _ => ()) OddsEvens.sourceUtility (fun _ => 0))) :
     let raw := OddsEvens.bounds.rawMenu rt leaks
-    ∃ target : (raw.information initial steps serviceScheduler).BehavioralAssessment,
+    ∃ target : (raw.information initial steps ledgerBuilder).BehavioralAssessment,
       AssessmentFidelity (.exits (SourceProgram.Setup.independentInputs_of_eq_pure rfl)
         specification.finiteBindingTypes specification.wellFormed) rt leaks OddsEvens.bounds steps
-        serviceScheduler raw assessment target ∧
+        ledgerBuilder raw assessment target ∧
       target.IsSequentialEquilibrium
-        (raw.decisionInformationAntichain initial steps serviceScheduler)
-        (raw.bounded initial steps serviceScheduler).wellFoundedHistories
+        (raw.decisionInformationAntichain initial steps ledgerBuilder)
+        (raw.bounded initial steps ledgerBuilder).wellFoundedHistories
         (fun who final => specification.game.payoff who final.state) ∧
-      (raw.run initial steps serviceScheduler target.strategy).bind
+      (raw.run initial steps ledgerBuilder target.strategy).bind
           (fun final => specification.game.observation final.state) =
         ((OddsEvens.setup.offeredModel true).runBehavioral assessment.strategy
           (instructionCount OddsEvens.setup.program + 1)).map
@@ -171,12 +171,12 @@ theorem fair_withholding_equilibrium_exists :
           (assessment.strategy who site.1).map Subtype.val =
             (OddsEvens.uniformProfile who site.1).map Subtype.val) ∧
       let raw := OddsEvens.bounds.rawMenu rt leaks
-      ∃ target : (raw.information initial steps serviceScheduler).BehavioralAssessment,
+      ∃ target : (raw.information initial steps ledgerBuilder).BehavioralAssessment,
         target.IsSequentialEquilibrium
-          (raw.decisionInformationAntichain initial steps serviceScheduler)
-          (raw.bounded initial steps serviceScheduler).wellFoundedHistories
+          (raw.decisionInformationAntichain initial steps ledgerBuilder)
+          (raw.bounded initial steps ledgerBuilder).wellFoundedHistories
           (fun who final => specification.game.payoff who final.state) ∧
-        (raw.run initial steps serviceScheduler target.strategy).bind
+        (raw.run initial steps ledgerBuilder target.strategy).bind
           (fun final => specification.game.observation final.state) =
             OddsEvens.uniformJointDistribution := by
   obtain ⟨assessment, rational, decisions, law⟩ :=
@@ -188,30 +188,30 @@ theorem fair_withholding_equilibrium_exists :
   exact ⟨assessment, rational, fun who site nobody => (decisions who site nobody).1, target,
     optimal, same.trans (law.trans OddsEvens.uniform_source_joint_distribution)⟩
 
-/-- The actual forced-exit runtime realizes the fair independent-bit source
+/-- The actual forced-exit ledger realizes the fair independent-bit source
 assessment, with its complete typed/payoff law and expected payoff one hundred. -/
 theorem fair_equilibrium_exists :
     let raw := OddsEvens.bounds.rawMenu rt leaks
     let observe := app.stateTraffic
     let audit := countAudit rt leaks
-      evidenceService.sample
+      evidenceCollector.sample
     let settle := specification.game.settlement
-    ∃ target : (raw.information initial steps serviceScheduler).BehavioralAssessment,
+    ∃ target : (raw.information initial steps ledgerBuilder).BehavioralAssessment,
       target.IsSequentialEquilibrium
-        (raw.decisionInformationAntichain initial steps serviceScheduler)
-        (raw.bounded initial steps serviceScheduler).wellFoundedHistories
+        (raw.decisionInformationAntichain initial steps ledgerBuilder)
+        (raw.bounded initial steps ledgerBuilder).wellFoundedHistories
         (fun who final => specification.game.payoff who final.state) ∧
-      (∀ final ∈ (raw.run initial steps serviceScheduler target.strategy).support,
+      (∀ final ∈ (raw.run initial steps ledgerBuilder target.strategy).support,
         ∀ control, final.state = some control →
           control.execution.application.config.disqualified = ∅) ∧
-      (∀ final ∈ (raw.run initial steps serviceScheduler target.strategy).support,
+      (∀ final ∈ (raw.run initial steps ledgerBuilder target.strategy).support,
         ∀ who, TerminalAudit.charge observe audit final.state who = 0) ∧
-      (raw.run initial steps serviceScheduler target.strategy).bind
+      (raw.run initial steps ledgerBuilder target.strategy).bind
         (fun final => (settle final.state).map fun payoffs =>
           (sourceReadout OddsEvens.setup rt leaks final.state, payoffs)) =
               OddsEvens.uniformJointDistribution ∧
       ∀ who, expect (
-        (raw.run initial steps serviceScheduler target.strategy).bind
+        (raw.run initial steps ledgerBuilder target.strategy).bind
         (fun final => (settle final.state).map fun payoffs =>
           (sourceReadout OddsEvens.setup rt leaks final.state, payoffs)))
           (fun realized => realized.2 who) = 100 := by

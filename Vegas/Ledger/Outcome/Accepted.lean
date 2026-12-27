@@ -18,7 +18,7 @@ checked.
 
 noncomputable section
 
-namespace Vegas.EventGraphRuntime
+namespace Vegas.Ledger
 
 open EventGraph GameTheory.Math.Probability Interaction
 
@@ -81,7 +81,7 @@ theorem reactive_round_outcome_iff {Outcome : Type*} {profile : graph.Behavioral
     (execution : (reactiveApplication timeouts leaks).Execution)
     (publications : ∀ event, execution.application.config.cut.Ready event →
       (graph.outputLayout event).IsPublication) :
-    (∀ scheduler next, next ∈ ((reactiveApplication timeouts leaks).round scheduler players
+    (∀ builder next, next ∈ ((reactiveApplication timeouts leaks).round builder players
       execution).support → outcomeDistribution profile read next.application.config =
         outcomeDistribution profile read execution.application.config) ↔
     ∀ event owner (due : execution.application.Due timeouts event),
@@ -106,4 +106,4 @@ theorem reactive_round_outcome_iff {Outcome : Type*} {profile : graph.Behavioral
       event due.ready node accepted active _
         (execution.application.completeFailure_step event due.ready actor)
 
-end Vegas.EventGraphRuntime
+end Vegas.Ledger

@@ -128,7 +128,7 @@ def utility (result : Bool × PublicOutcome program) (who : Player) : ℝ :=
 def secret (initial : State simpleExpr initialCtx) : Bool := initial.get .here
 
 abbrev dependencies := setup.dataflowGraph.bindingDependencies setup.revealDependencies
-abbrev graph := serviceGraph setup dependencies
+abbrev graph := compiledGraph setup dependencies
 
 theorem relaxed : graph.RevealRelaxedOrdered :=
   setup.informationGraph.relaxReveals.relaxBindings_revealRelaxedOrdered

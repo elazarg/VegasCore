@@ -4,14 +4,14 @@ module
 
 public import Vegas.Game.Client.Correctness
 public import Vegas.Game.Program.ProtocolNash
-public import Vegas.Examples.ProgramPayments.RuntimeService
+public import Vegas.Examples.ProgramPayments.Ledger
 
 @[expose] public section
 
-/-! # Failed binding and withholding on the actual bounded runtime
+/-! # Failed binding and withholding on the actual bounded ledger
 
 The clients execute omission, opaque admission, Boolean value bindings and
-disclosure choices in the same checked payment service. The exact readout
+disclosure choices in the same checked payment ledger. The exact readout
 retains typed cells, public disqualification timing and executable payouts jointly.
 -/
 
@@ -19,10 +19,10 @@ noncomputable section
 
 namespace VegasTests.CompilerCorrectness
 
-open Vegas Vegas.SourceProgram Vegas.EventGraphRuntime Interaction
+open Vegas Vegas.SourceProgram Vegas.Ledger Interaction
   GameTheory GameTheory.Protocol GameTheory.Math.Probability
 open Vegas.Examples.ProgramPayments
-open Vegas.Examples.ProgramPaymentsRuntime
+open Vegas.Examples.ProgramPaymentsLedger
 
 def chosenProfile (bonus : Int) (binding : Option (PublicationResult Bool))
     (disclose : Bool) :
@@ -56,20 +56,20 @@ with their full typed output and executable payout on the bounded raw interface.
 example (bonus : Int) (binding : Option (PublicationResult Bool)) (disclose : Bool) :
     let source := (setup bonus).encodeBehavioralProfile (fullAdmission bonus)
       (chosenProfile bonus binding disclose) (permitted bonus binding disclose)
-    ((service bonus).rawMenu.information (serviceInitialDistribution (setup bonus) (setup
+    ((ledger bonus).rawMenu.information (ledgerInitialDistribution (setup bonus) (setup
       bonus).informationDependencies)
-      (service bonus).horizon (service bonus).scheduler).runBehavioral
-      ((service bonus).clientProfile (fullAdmission bonus) (service bonus).rawMenu
+      (ledger bonus).horizon (ledger bonus).builder).runBehavioral
+      ((ledger bonus).clientProfile (fullAdmission bonus) (ledger bonus).rawMenu
         (firstTurnTiming (turns := 1)) source)
-      (2 * (service bonus).horizon + 1) |>.map
-        (fun history => (serviceSourceReadout (setup bonus) (setup bonus).informationDependencies
-          (service bonus).duration (leaks bonus) history.state).map fun output =>
+      (2 * (ledger bonus).horizon + 1) |>.map
+        (fun history => (ledgerReadout (setup bonus) (setup bonus).informationDependencies
+          (ledger bonus).duration (leaks bonus) history.state).map fun output =>
             ((output.state, output.disqualifications),
               (program bonus).evaluatePayoffs output.state)) =
       PMF.pure (some (terminal bonus binding disclose,
         (program bonus).evaluatePayoffs (terminal bonus binding disclose).1)) := by
   dsimp only
-  have law := (service bonus).firstTurnClientProfile_outcome_distribution (fullAdmission bonus)
+  have law := (ledger bonus).firstTurnClientProfile_outcome_distribution (fullAdmission bonus)
     1
     ((setup bonus).encodeBehavioralProfile (fullAdmission bonus)
       (chosenProfile bonus binding disclose) (permitted bonus binding disclose))

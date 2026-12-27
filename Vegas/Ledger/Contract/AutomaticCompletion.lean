@@ -6,15 +6,15 @@ public import Vegas.Ledger.Contract.Basic
 
 @[expose] public section
 
-/-! # Native automatic completion after disqualification
+/-! # Ledger automatic completion after disqualification
 
-Automatic service uses the record of disqualifications retained by the graph configuration.
+Automatic completion uses the record of disqualifications retained by the graph configuration.
 Each completion is an actual graph step and preserves disqualification membership.
 -/
 
 noncomputable section
 
-namespace Vegas.EventGraphRuntime
+namespace Vegas.Ledger
 
 section
 
@@ -25,7 +25,7 @@ variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
 
 namespace State
 
-/-- Structural readiness of a disqualified owner is serviced automatically. -/
+/-- Structural readiness of a disqualified owner is completed automatically. -/
 def AutomaticReady (state : State graph) (event : graph.EventId) : Prop :=
   state.config.cut.Ready event ∧
     match graph.actor? event with
@@ -131,7 +131,7 @@ theorem completeAutomatic_disqualifications (state : State graph) (event : graph
   exact state.completeFailure_disqualifications_of_disqualified event eligible.1 owner acting
     inactive
 
-/-- Automatic service cannot add or remove disqualified owners. -/
+/-- Automatic completion cannot add or remove disqualified owners. -/
 theorem completeAutomatic_disqualified (state : State graph) (event : graph.EventId)
     (eligible : state.AutomaticReady event) :
     (state.completeAutomatic event eligible).config.disqualified = state.config.disqualified := by
@@ -140,7 +140,7 @@ theorem completeAutomatic_disqualified (state : State graph) (event : graph.Even
   rw [state.completeAutomatic_disqualifications event eligible]
   exact Disqualifications.disqualified_record_none _
 
-/-- Every automatic service is a supported graph completion of a disqualified owner. -/
+/-- Every automatic completion is a supported graph completion of a disqualified owner. -/
 theorem completeAutomatic_step (state : State graph) (event : graph.EventId)
     (eligible : state.AutomaticReady event) :
     ∃ action : graph.Action event,
@@ -157,7 +157,7 @@ theorem completeAutomatic_progress (state : State graph) (event : graph.EventId)
   exact state.config.remaining_step event eligible.1 action _ realized
 
 open Classical in
-/-- Bounded deterministic automatic service; no scheduler or owner is queried. -/
+/-- Bounded deterministic automatic completion; no builder or owner is queried. -/
 def drainFuel : Nat → State graph → State graph
   | 0, state => state
   | fuel + 1, state =>
@@ -166,7 +166,7 @@ def drainFuel : Nat → State graph → State graph
           (Classical.choose_spec pending))
       else state
 
-/-- Automatic completions form an actual native graph-step path. -/
+/-- Automatic completions form an actual ledger graph-step path. -/
 def AutomaticStep (before after : State graph) : Prop :=
   ∃ event, ∃ eligible : before.AutomaticReady event,
     after = before.completeAutomatic event eligible
@@ -194,7 +194,7 @@ theorem drainFuel_trace (fuel : Nat) (state : State graph) :
       · exact .refl
 
 /-- Every predicate preserved by a single automatic completion is preserved
-by the bounded drain's existing native step trace. -/
+by the bounded drain's existing ledger step trace. -/
 theorem drainFuel_induction (predicate : State graph → Prop)
     (preserves : ∀ (before : State graph) (event : graph.EventId)
       (eligible : before.AutomaticReady event), predicate before →
@@ -275,7 +275,7 @@ theorem drain_tables (state : State graph) :
       state.drain.candidates = state.candidates ∧
       state.drain.clock = state.clock := drainFuel_tables _ _
 
-/-- Without a disqualification, automatic service changes nothing. -/
+/-- Without a disqualification, automatic completion changes nothing. -/
 theorem drain_eq_of_empty (state : State graph) (empty : state.config.disqualified = ∅) :
     state.drain = state := by
   apply state.drain_eq_of_clear
@@ -283,7 +283,7 @@ theorem drain_eq_of_empty (state : State graph) (empty : state.config.disqualifi
   obtain ⟨owner, _, member⟩ := eligible.owned
   simp only [empty, Finset.notMem_empty] at member
 
-/-- Draining native automatic completions follows a finite supported graph path. -/
+/-- Draining ledger automatic completions follows a finite supported graph path. -/
 theorem drain_graph_steps (state : State graph) :
     Relation.ReflTransGen EventGraph.Config.Step state.config state.drain.config :=
   automatic_path_graph_steps state.drain_trace
@@ -316,4 +316,4 @@ def failureOutput (event : graph.EventId) : Option (graph.outputLayout event).Va
 
 end
 
-end Vegas.EventGraphRuntime
+end Vegas.Ledger

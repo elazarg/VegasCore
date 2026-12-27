@@ -2,18 +2,18 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import Vegas.Examples.OffPathAudit.Service
+public import Vegas.Examples.OffPathAudit.Ledger
 public import GameTheory.Math.Probability.FiniteUniform
 
 @[expose] public section
 
-/-! # A rational count-evidence service that implements the continuation scores -/
+/-! # A rational count-evidence collector that implements the continuation scores -/
 
 noncomputable section
 
 namespace Vegas.Examples.OffPathAudit
 
-open EventGraphRuntime Interaction GameTheory.Math.Probability
+open Ledger Interaction GameTheory.Math.Probability
 
 /-- A second packet of any kind sets its author's bit. -/
 def trafficBits (actual : List (CountEvidence graph)) (who : Player) : Bool :=
@@ -26,8 +26,8 @@ def retain (s : Int) (ticket : Fin 4) : Bool :=
 def selected (actual : List (CountEvidence graph)) (ticket : Fin 4) :=
   actual.filter fun e => retain (score (trafficBits actual) e.2.sender) ticket
 
-def reports : EvidenceReportService (CountEvidence graph) where
-  __ := EvidenceReportService.thinned 1 1
+def reports : EvidenceCollector (CountEvidence graph) where
+  __ := EvidenceCollector.thinned 1 1
   observations actual := (uniformLaw (Fin 4)).map (selected actual)
   observations_authentic := by
     rintro actual seen supported
@@ -37,11 +37,11 @@ def reports : EvidenceReportService (CountEvidence graph) where
 
 private theorem delivery (seen : List (CountEvidence graph)) :
     (reports.reports seen).map (EvidenceReport.deliveredEvidence 1) = PMF.pure seen := by
-  exact (EvidenceReportService.thinned_delivered_distribution 1 1 seen).trans (mix_one ..)
+  exact (EvidenceCollector.thinned_delivered_distribution 1 1 seen).trans (mix_one ..)
 
 theorem sampled (actual : List (CountEvidence graph)) :
     reports.sample actual = (uniformLaw (Fin 4)).map (selected actual) := by
-  unfold EvidenceReportService.sample
+  unfold EvidenceCollector.sample
   change (reports.observations actual).bind (fun seen =>
     (reports.reports seen).map (EvidenceReport.deliveredEvidence 1)) = _
   simp only [delivery, PMF.bind_pure]

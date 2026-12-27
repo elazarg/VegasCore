@@ -6,13 +6,13 @@ public import Vegas.Ledger.Contract.Basic
 
 @[expose] public section
 
-/-! # Reachability and activation invariants for event applications
+/-! # Reachability and ready times in the contract
 
-The event-addressed pending runtime carries an ideal `EventGraph.Config` beside
-its public message state.  This module records the small invariant needed by a
-service proof: the configuration is graph-reachable, activation timestamps are
+The contract carries an ideal `EventGraph.Config` beside
+its public message state.  This module records the small invariant that a proof
+about a builder needs: the configuration is graph-reachable, ready times are
 present exactly for ready strategic events, and no timestamp lies in the
-future.  Candidate provenance and service policy obligations deliberately do
+future.  Candidate provenance and obligations of the builder deliberately do
 not belong to this invariant.
 -/
 
@@ -26,19 +26,19 @@ variable {Player : Type} [DecidableEq Player]
 variable {L : IExpr} [R : IExpr.ResultTypes L]
 variable {graph : Vegas.EventGraph Player L}
 
-namespace EventGraphRuntime
+namespace Ledger
 
 namespace State
 
-/-- The runtime facts shared by message inclusion, chance execution, and
+/-- The ledger facts shared by message inclusion, chance execution, and
 deadline expiry.  `inputs` fixes the separately supplied setup.informationGraph. -/
 structure Invariant (inputs : graph.Inputs) (state : State graph) : Prop where
   reachable : state.config.Reachable inputs
-  activated_iff : ∀ event,
-    (state.activatedAt event).isSome = true ↔
+  readySince_iff : ∀ event,
+    (state.readySince event).isSome = true ↔
       state.config.cut.Ready event ∧ (graph.actor? event).isSome = true
-  activated_le : ∀ event entered,
-    state.activatedAt event = some entered → entered ≤ state.clock
+  readySince_le : ∀ event entered,
+    state.readySince event = some entered → entered ≤ state.clock
 
 /-- Fields outside the graph configuration, clock, and activation table are
 irrelevant to this invariant. -/
@@ -46,39 +46,39 @@ theorem Invariant.copy {inputs : graph.Inputs} {before after : State graph}
     (invariant : before.Invariant inputs)
     (configEq : after.config = before.config)
     (clockEq : after.clock = before.clock)
-    (activatedEq : after.activatedAt = before.activatedAt) :
+    (readySinceEq : after.readySince = before.readySince) :
     after.Invariant inputs := by
   refine ⟨?_, ?_, ?_⟩
   · rw [configEq]
     exact invariant.reachable
   · intro event
-    rw [activatedEq, configEq]
-    exact invariant.activated_iff event
+    rw [readySinceEq, configEq]
+    exact invariant.readySince_iff event
   · intro event entered activated
-    rw [activatedEq] at activated
+    rw [readySinceEq] at activated
     rw [clockEq]
-    exact invariant.activated_le event entered activated
+    exact invariant.readySince_le event entered activated
 
 omit [DecidableEq Player] in
-@[simp] theorem refreshActivated_isSome (config : graph.Config) (clock : Nat)
+@[simp] theorem refreshReady_isSome (config : graph.Config) (clock : Nat)
     (prior : graph.EventId → Option Nat) (event : graph.EventId) :
-    (refreshActivated config clock prior event).isSome = true ↔
+    (refreshReady config clock prior event).isSome = true ↔
       config.cut.Ready event ∧ (graph.actor? event).isSome = true := by
-  unfold refreshActivated
+  unfold refreshReady
   split
   · rename_i ready
     cases actor : graph.actor? event <;> simp_all
   · simp_all
 
 omit [DecidableEq Player] in
-theorem refreshActivated_le (config : graph.Config) (clock : Nat)
+theorem refreshReady_le (config : graph.Config) (clock : Nat)
     (prior : graph.EventId → Option Nat)
     (priorLe : ∀ event entered, prior event = some entered → entered ≤ clock)
     (event : graph.EventId) (entered : Nat)
-    (activated : refreshActivated config clock prior event = some entered) :
+    (activated : refreshReady config clock prior event = some entered) :
     entered ≤ clock := by
   by_cases ready : config.cut.Ready event
-  · rw [refreshActivated, dite_eq_left ready] at activated
+  · rw [refreshReady, dite_eq_left ready] at activated
     cases actor : graph.actor? event with
     | none => simp [actor] at activated
     | some owner =>
@@ -91,7 +91,7 @@ theorem refreshActivated_le (config : graph.Config) (clock : Nat)
             have same : previousEntered = entered := by simpa [previous] using activated
             subst previousEntered
             exact priorLe event entered previous
-  · simp [refreshActivated, ready] at activated
+  · simp [refreshReady, ready] at activated
 
 /-- Refreshing activation metadata around one supported graph step preserves
 the invariant.  This is the common semantic core of accepted packets, samples,
@@ -104,13 +104,13 @@ theorem Invariant.refreshStep {inputs : graph.Inputs} {state : State graph}
     Invariant inputs
       { state with
         config
-        activatedAt := refreshActivated config state.clock state.activatedAt } := by
+        readySince := refreshReady config state.clock state.readySince } := by
   refine ⟨EventGraph.Config.Reachable.step invariant.reachable
     event ready action config member, ?_, ?_⟩
-  · exact refreshActivated_isSome config state.clock state.activatedAt
+  · exact refreshReady_isSome config state.clock state.readySince
   · intro query entered activated
-    exact refreshActivated_le config state.clock state.activatedAt
-      invariant.activated_le query entered activated
+    exact refreshReady_le config state.clock state.readySince
+      invariant.readySince_le query entered activated
 
 /-- A supported graph step can only enlarge the completed frontier. -/
 theorem completed_subset_of_mem_step
@@ -124,12 +124,12 @@ theorem completed_subset_of_mem_step
 omit [DecidableEq Player] in
 /-- Refreshing retains an existing timestamp whenever the event remains ready
 and strategic. -/
-theorem refreshActivated_eq_of_ready (config : graph.Config) (clock : Nat)
+theorem refreshReady_eq_of_ready (config : graph.Config) (clock : Nat)
     (prior : graph.EventId → Option Nat) (event : graph.EventId) (entered : Nat)
     (ready : config.cut.Ready event) (actor : (graph.actor? event).isSome = true)
     (activated : prior event = some entered) :
-    refreshActivated config clock prior event = some entered := by
-  unfold refreshActivated
+    refreshReady config clock prior event = some entered := by
+  unfold refreshReady
   rw [dite_eq_left ready]
   cases actorEq : graph.actor? event with
   | none => simp [actorEq] at actor
@@ -137,17 +137,17 @@ theorem refreshActivated_eq_of_ready (config : graph.Config) (clock : Nat)
 
 /-- A different completion cannot reset the timestamp of an event that was
 ready before the step and is still unfinished afterwards. -/
-theorem Invariant.refreshStep_activatedAt_of_not_completed
+theorem Invariant.refreshStep_readySince_of_not_completed
     {inputs : graph.Inputs} {state : State graph}
     (invariant : state.Invariant inputs) (completed query : graph.EventId)
     (ready : state.config.cut.Ready completed) (action : graph.Action completed)
     (config : graph.Config)
     (member : config ∈ (state.config.step completed ready action).support)
-    (entered : Nat) (activated : state.activatedAt query = some entered)
+    (entered : Nat) (activated : state.readySince query = some entered)
     (unfinished : query ∉ config.cut.completed) :
-    refreshActivated config state.clock state.activatedAt query = some entered := by
-  have queryReady := (invariant.activated_iff query).mp (by simp [activated]) |>.1
-  have actor := (invariant.activated_iff query).mp (by simp [activated]) |>.2
+    refreshReady config state.clock state.readySince query = some entered := by
+  have queryReady := (invariant.readySince_iff query).mp (by simp [activated]) |>.1
+  have actor := (invariant.readySince_iff query).mp (by simp [activated]) |>.2
   have cutEq := state.config.step_cut completed ready action config member
   have different : query ≠ completed := by
     intro same
@@ -158,35 +158,35 @@ theorem Invariant.refreshStep_activatedAt_of_not_completed
   have readyAfter : config.cut.Ready query := by
     rw [cutEq]
     exact queryReady.after_complete ready different
-  exact refreshActivated_eq_of_ready config state.clock state.activatedAt
+  exact refreshReady_eq_of_ready config state.clock state.readySince
     query entered readyAfter actor activated
 
-/-- The initial runtime state satisfies reachability and initializes precisely
+/-- The initial ledger state satisfies reachability and initializes precisely
 the strategic events ready at the empty cut. -/
 theorem initial_invariant (inputs : graph.Inputs) :
     (initial inputs).Invariant inputs := by
   refine ⟨EventGraph.Config.Reachable.initial, ?_, ?_⟩
   · intro event
-    change (refreshActivated (EventGraph.Config.initial inputs) 0
+    change (refreshReady (EventGraph.Config.initial inputs) 0
       (fun _ => none) event).isSome = true ↔ _
-    exact refreshActivated_isSome _ _ _ _
+    exact refreshReady_isSome _ _ _ _
   · intro event entered activated
-    change refreshActivated (EventGraph.Config.initial inputs) 0
+    change refreshReady (EventGraph.Config.initial inputs) 0
       (fun _ => none) event = some entered at activated
-    exact refreshActivated_le _ _ _ (by simp) event entered activated
+    exact refreshReady_le _ _ _ (by simp) event entered activated
 
 end State
 
-/-- Private commands leave every graph/service timing field unchanged. -/
+/-- Private commands leave every timing field of the graph and the ledger unchanged. -/
 theorem privateStep_facts (state : State graph) (who : Player)
     (command : PrivateCommand graph) :
     (privateStep state who command).config = state.config ∧
       (privateStep state who command).clock = state.clock ∧
-      (privateStep state who command).activatedAt = state.activatedAt := by
+      (privateStep state who command).readySince = state.readySince := by
   cases command with
   | prepare serial raw => exact ⟨rfl, rfl, rfl⟩
 
-/-- Accepted pending packets preserve the runtime invariant. -/
+/-- Accepted pending packets preserve the ledger invariant. -/
 theorem handle_invariant {inputs : graph.Inputs} (timeouts : EventTimeouts graph)
     (state next : State graph) (message : Message Player (Payload graph))
     (invariant : state.Invariant inputs)
@@ -194,18 +194,18 @@ theorem handle_invariant {inputs : graph.Inputs} (timeouts : EventTimeouts graph
     next.Invariant inputs := by
   obtain ⟨event, _, ready, action, member⟩ :=
     handle_config_mem_step timeouts state next message accepted
-  obtain ⟨clockEq, activatedEq⟩ :=
-    handle_clock_activated timeouts state next message accepted
+  obtain ⟨clockEq, readySinceEq⟩ :=
+    handle_clock_readySince timeouts state next message accepted
   let refreshed : State graph :=
     { state with
       config := next.config
-      activatedAt := State.refreshActivated next.config state.clock state.activatedAt }
+      readySince := State.refreshReady next.config state.clock state.readySince }
   have refreshedInvariant : refreshed.Invariant inputs :=
     invariant.refreshStep event ready action next.config member
   apply refreshedInvariant.copy
   · rfl
   · exact clockEq
-  · exact activatedEq
+  · exact readySinceEq
 
 /-- Accepted pending packets can only enlarge the completed frontier. -/
 theorem handle_completed_subset (timeouts : EventTimeouts graph)
@@ -218,20 +218,20 @@ theorem handle_completed_subset (timeouts : EventTimeouts graph)
 
 /-- An accepted packet preserves the timestamp of any event that remains
 unfinished. -/
-theorem handle_activatedAt_of_not_completed {inputs : graph.Inputs}
+theorem handle_readySince_of_not_completed {inputs : graph.Inputs}
     (timeouts : EventTimeouts graph) (state next : State graph)
     (message : Message Player (Payload graph)) (invariant : state.Invariant inputs)
     (accepted : handle timeouts state message = some next)
     (query : graph.EventId) (entered : Nat)
-    (activated : state.activatedAt query = some entered)
+    (activated : state.readySince query = some entered)
     (unfinished : query ∉ next.config.cut.completed) :
-    next.activatedAt query = some entered := by
+    next.readySince query = some entered := by
   obtain ⟨completed, _, ready, action, member⟩ :=
     handle_config_mem_step timeouts state next message accepted
-  obtain ⟨_, activatedEq⟩ :=
-    handle_clock_activated timeouts state next message accepted
-  rw [activatedEq]
-  exact invariant.refreshStep_activatedAt_of_not_completed completed query ready action
+  obtain ⟨_, readySinceEq⟩ :=
+    handle_clock_readySince timeouts state next message accepted
+  rw [readySinceEq]
+  exact invariant.refreshStep_readySince_of_not_completed completed query ready action
     next.config member entered activated unfinished
 
 /-- Environment commands advance the clock by exactly their declared tick
@@ -247,11 +247,11 @@ theorem environmentStep_clock (timeouts : EventTimeouts graph)
       rfl
   | executeSample event =>
       obtain ⟨clockEq, _⟩ :=
-        environmentStep_executeSample_config_activated timeouts state next event member
+        environmentStep_executeSample_config_readySince timeouts state next event member
       simpa [EnvironmentCommand.clockTicks] using clockEq
   | expire event =>
       obtain ⟨clockEq, _⟩ :=
-        environmentStep_expire_config_activated timeouts state next event member
+        environmentStep_expire_config_readySince timeouts state next event member
       simpa [EnvironmentCommand.clockTicks] using clockEq
 
 /-- Every supported environment command preserves graph reachability and exact
@@ -265,35 +265,35 @@ theorem environmentStep_invariant {inputs : graph.Inputs}
   | advanceClock =>
       simp only [environmentStep, PMF.mem_support_pure_iff _ _] at member
       subst next
-      refine ⟨invariant.reachable, invariant.activated_iff, ?_⟩
+      refine ⟨invariant.reachable, invariant.readySince_iff, ?_⟩
       intro event entered activated
-      have := invariant.activated_le event entered activated
+      have := invariant.readySince_le event entered activated
       change entered ≤ state.clock + 1
       omega
   | executeSample event =>
       obtain ⟨clockEq, effect⟩ :=
-        environmentStep_executeSample_config_activated timeouts state next event member
-      rcases effect with ⟨configEq, activatedEq⟩ | ⟨ready, action, configMem, activatedEq⟩
-      · exact invariant.copy configEq clockEq activatedEq
+        environmentStep_executeSample_config_readySince timeouts state next event member
+      rcases effect with ⟨configEq, readySinceEq⟩ | ⟨ready, action, configMem, readySinceEq⟩
+      · exact invariant.copy configEq clockEq readySinceEq
       · let refreshed : State graph :=
         { state with
             config := next.config
-            activatedAt := State.refreshActivated next.config state.clock state.activatedAt }
+            readySince := State.refreshReady next.config state.clock state.readySince }
         have refreshedInvariant : refreshed.Invariant inputs :=
           invariant.refreshStep event ready action next.config configMem
-        exact refreshedInvariant.copy rfl clockEq activatedEq
+        exact refreshedInvariant.copy rfl clockEq readySinceEq
   | expire event =>
       obtain ⟨clockEq, effect⟩ :=
-        environmentStep_expire_config_activated timeouts state next event member
-      rcases effect with ⟨configEq, activatedEq⟩ | ⟨ready, action, configMem, activatedEq⟩
-      · exact invariant.copy configEq clockEq activatedEq
+        environmentStep_expire_config_readySince timeouts state next event member
+      rcases effect with ⟨configEq, readySinceEq⟩ | ⟨ready, action, configMem, readySinceEq⟩
+      · exact invariant.copy configEq clockEq readySinceEq
       · let refreshed : State graph :=
         { state with
             config := next.config
-            activatedAt := State.refreshActivated next.config state.clock state.activatedAt }
+            readySince := State.refreshReady next.config state.clock state.readySince }
         have refreshedInvariant : refreshed.Invariant inputs :=
           invariant.refreshStep event ready action next.config configMem
-        exact refreshedInvariant.copy rfl clockEq activatedEq
+        exact refreshedInvariant.copy rfl clockEq readySinceEq
 
 /-- Environment commands cannot undo completed events. -/
 theorem environmentStep_completed_subset (timeouts : EventTimeouts graph)
@@ -307,14 +307,14 @@ theorem environmentStep_completed_subset (timeouts : EventTimeouts graph)
       exact Finset.Subset.rfl
   | executeSample event =>
       obtain ⟨_, effect⟩ :=
-        environmentStep_executeSample_config_activated timeouts state next event member
+        environmentStep_executeSample_config_readySince timeouts state next event member
       rcases effect with ⟨configEq, _⟩ | ⟨ready, action, configMem, _⟩
       · rw [configEq]
       · exact State.completed_subset_of_mem_step state.config event ready action
           next.config configMem
   | expire event =>
       obtain ⟨_, effect⟩ :=
-        environmentStep_expire_config_activated timeouts state next event member
+        environmentStep_expire_config_readySince timeouts state next event member
       rcases effect with ⟨configEq, _⟩ | ⟨ready, action, configMem, _⟩
       · rw [configEq]
       · exact State.completed_subset_of_mem_step state.config event ready action
@@ -322,14 +322,14 @@ theorem environmentStep_completed_subset (timeouts : EventTimeouts graph)
 
 /-- An environment command preserves the timestamp of every event that stays
 unfinished. -/
-theorem environmentStep_activatedAt_of_not_completed {inputs : graph.Inputs}
+theorem environmentStep_readySince_of_not_completed {inputs : graph.Inputs}
     (timeouts : EventTimeouts graph) (state next : State graph)
     (command : EnvironmentCommand graph) (invariant : state.Invariant inputs)
     (member : next ∈ (environmentStep timeouts state command).support)
     (query : graph.EventId) (entered : Nat)
-    (activated : state.activatedAt query = some entered)
+    (activated : state.readySince query = some entered)
     (unfinished : query ∉ next.config.cut.completed) :
-    next.activatedAt query = some entered := by
+    next.readySince query = some entered := by
   cases command with
   | advanceClock =>
       simp only [environmentStep, PMF.mem_support_pure_iff _ _] at member
@@ -337,33 +337,33 @@ theorem environmentStep_activatedAt_of_not_completed {inputs : graph.Inputs}
       exact activated
   | executeSample event =>
       obtain ⟨_, effect⟩ :=
-        environmentStep_executeSample_config_activated timeouts state next event member
-      rcases effect with ⟨_, activatedEq⟩ | ⟨ready, action, configMem, activatedEq⟩
-      · rw [activatedEq]
+        environmentStep_executeSample_config_readySince timeouts state next event member
+      rcases effect with ⟨_, readySinceEq⟩ | ⟨ready, action, configMem, readySinceEq⟩
+      · rw [readySinceEq]
         exact activated
-      · rw [activatedEq]
-        exact invariant.refreshStep_activatedAt_of_not_completed event query ready action
+      · rw [readySinceEq]
+        exact invariant.refreshStep_readySince_of_not_completed event query ready action
           next.config configMem entered activated unfinished
   | expire event =>
       obtain ⟨_, effect⟩ :=
-        environmentStep_expire_config_activated timeouts state next event member
-      rcases effect with ⟨_, activatedEq⟩ | ⟨ready, action, configMem, activatedEq⟩
-      · rw [activatedEq]
+        environmentStep_expire_config_readySince timeouts state next event member
+      rcases effect with ⟨_, readySinceEq⟩ | ⟨ready, action, configMem, readySinceEq⟩
+      · rw [readySinceEq]
         exact activated
-      · rw [activatedEq]
-        exact invariant.refreshStep_activatedAt_of_not_completed event query ready action
+      · rw [readySinceEq]
+        exact invariant.refreshStep_readySince_of_not_completed event query ready action
           next.config configMem entered activated unfinished
 
-/-- A ready strategic event has a concrete activation timestamp. -/
-theorem State.Invariant.activatedAt_eq_some_of_ready_actor
+/-- A ready strategic event has a concrete ready time. -/
+theorem State.Invariant.readySince_eq_some_of_ready_actor
     {inputs : graph.Inputs} {state : State graph}
     (invariant : state.Invariant inputs) (event : graph.EventId)
     (ready : state.config.cut.Ready event)
     (strategic : (graph.actor? event).isSome = true) :
-    ∃ entered, state.activatedAt event = some entered := by
-  have present : (state.activatedAt event).isSome = true :=
-    (invariant.activated_iff event).2 ⟨ready, strategic⟩
-  cases activated : state.activatedAt event with
+    ∃ entered, state.readySince event = some entered := by
+  have present : (state.readySince event).isSome = true :=
+    (invariant.readySince_iff event).2 ⟨ready, strategic⟩
+  cases activated : state.readySince event with
   | none => simp [activated] at present
   | some entered => exact ⟨entered, rfl⟩
 
@@ -375,5 +375,5 @@ already accepted call again, and the contract rejects it, because acceptance
 completes the addressed event and every handler branch requires that event to
 be ready. -/
 
-end EventGraphRuntime
+end Ledger
 end Vegas

@@ -3,7 +3,7 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import Vegas.Ledger.Response.ExecutionFacts
-public import Vegas.Ledger.Builder.Async
+public import Vegas.Ledger.Builder.Timely
 public import Vegas.Ledger.Execution.GraphSteps
 public import Vegas.Ledger.Contract.CommandFrame
 public import Vegas.Ledger.Contract.AutomaticInvariant
@@ -16,7 +16,7 @@ public import Interaction.ReactiveReceipts
 
 noncomputable section
 
-namespace Vegas.EventGraphRuntime
+namespace Vegas.Ledger
 
 open GameTheory.Math.Probability Interaction EventGraph
 
@@ -34,13 +34,13 @@ event of a recorded settled fresh call is unfinished, protected inclusion has
 not yet run out, so the event has not passed its deadline. -/
 theorem FreshCall.withinDeadline
     {horizon : Nat}
-    {scheduler : (app).Scheduler}
+    {builder : (app).Builder}
     {bound : graph.EventId → Nat}
     (owner : Player) (event : graph.EventId)
     (owned : graph.actor? event = some owner)
     {control : (app).Control}
     (trace : ((app).protocol
-      (inputs.map State.initial) horizon scheduler).Trace (some control))
+      (inputs.map State.initial) horizon builder).Trace (some control))
     (inclusion : ProtectedInclusionAt timeouts
       leaks control.execution bound)
     (earlier : List (app).PlayerEntry)
@@ -54,7 +54,7 @@ theorem FreshCall.withinDeadline
     (settled : Settled timeouts leaks event message.id control.execution)
     (unfinished : event ∉ control.execution.application.config.cut.completed) :
     control.execution.application.WithinDeadline timeouts event := by
-  have facts := legalFacts timeouts leaks inputs horizon scheduler _ trace
+  have facts := legalFacts timeouts leaks inputs horizon builder _ trace
   have member : entry ∈ control.execution.logs owner := by rw [split]; simp
   obtain ⟨entered, activated, early⟩ := call.fits.exists
   change entry.beforeView.application.publicView.clock - entered + bound event <
@@ -67,17 +67,17 @@ theorem FreshCall.withinDeadline
       (by omega)
     exact unfinished (settled.2.2 (settled.2.1 accepted receipt))
   obtain ⟨_, _, _, kept, _⟩ := facts.eventStable owner entry member event call.ready unfinished
-  have activatedNow : control.execution.application.activatedAt event = some entered :=
+  have readySinceNow : control.execution.application.readySince event = some entered :=
     kept owner owned entered activated
   unfold State.WithinDeadline
-  rw [activatedNow]
+  rw [readySinceNow]
   change control.execution.application.clock - entered < timeouts.duration event
   omega
 
-/-- A native command preserves protected fresh-call settlement. -/
+/-- A ledger command preserves protected fresh-call settlement. -/
 theorem SettlesFreshCalls.environment
     {horizon : Nat}
-    {scheduler : (app).Scheduler}
+    {builder : (app).Builder}
     {bound : graph.EventId → Nat}
     (owner : Player) (event : graph.EventId)
     (ownerSolitary : graph.OwnerSolitary event)
@@ -87,7 +87,7 @@ theorem SettlesFreshCalls.environment
     (inclusion : ProtectedInclusionAt timeouts
       leaks execution bound)
     (prior : ((app).protocol
-      (inputs.map State.initial) horizon scheduler).Trace
+      (inputs.map State.initial) horizon builder).Trace
         (some ⟨remaining + 1, none, execution⟩))
     (valid : SettlesFreshCalls timeouts leaks owner event bound execution)
     (command : (app).Command)
@@ -96,7 +96,7 @@ theorem SettlesFreshCalls.environment
       (app) command).support) :
     SettlesFreshCalls timeouts leaks owner event bound next := by
   let timeouts := timeouts
-  have facts := legalFacts timeouts leaks inputs horizon scheduler _ prior
+  have facts := legalFacts timeouts leaks inputs horizon builder _ prior
   have recallEq := (app).environmentStep_recall execution next command reached
   have mono := CompletionStep.completed_mono_path
     (completionPath_reactive_environmentStep timeouts leaks execution next command reached)
@@ -117,15 +117,15 @@ theorem SettlesFreshCalls.environment
     exact unfinished (before.2.2 (before.2.1 accepted receipt))
   have stableAt (unfinished : event ∉ execution.application.config.cut.completed) :=
     facts.eventStable owner entry member event call.ready unfinished
-  have activatedNow (unfinished : event ∉ execution.application.config.cut.completed) :
-      execution.application.activatedAt event = some entered := by
+  have readySinceNow (unfinished : event ∉ execution.application.config.cut.completed) :
+      execution.application.readySince event = some entered := by
     obtain ⟨_, _, _, kept, _⟩ := stableAt unfinished
     exact kept owner owned entered activated
   have withinDeadline (unfinished : event ∉ execution.application.config.cut.completed) :
       execution.application.WithinDeadline timeouts event := by
     have clockBound := notLate unfinished
     unfold State.WithinDeadline
-    rw [activatedNow unfinished]
+    rw [readySinceNow unfinished]
     change execution.application.clock - entered < timeouts.duration event
     omega
   by_cases finished : event ∈ execution.application.config.cut.completed
@@ -136,16 +136,16 @@ theorem SettlesFreshCalls.environment
   · obtain ⟨extra, order, together, _, acceptedChanged⟩ := stableAt finished
     have readyNow := ready_of_eventReady_extends order call.ready finished
     have readyActive := execution.application.active_of_ready_owned facts.quiescent readyNow owned
-    have afterActive (native : EventGraphRuntime.State graph)
-        (unfinished : event ∉ native.config.cut.completed)
-        (footprint : CompletionStep execution.application native) :
-        owner ∉ native.config.disqualified := by
+    have afterActive (onLedger : Ledger.State graph)
+        (unfinished : event ∉ onLedger.config.cut.completed)
+        (footprint : CompletionStep execution.application onLedger) :
+        owner ∉ onLedger.config.disqualified := by
       intro disqualified
       rcases footprint with ⟨same, _accepted, _activated⟩ |
           ⟨named, ready, action, moved, _activated, _accepted⟩
       · exact readyActive (same ▸ disqualified)
       · have acting := EventGraph.Config.step_newlyDisqualified_actor
-          execution.application.config native.config named ready action moved owner readyActive
+          execution.application.config onLedger.config named ready action moved owner readyActive
           disqualified
         have same := ownerSolitary.ready_actor_unique
           execution.application.config.cut readyNow ready owned acting
@@ -187,7 +187,7 @@ theorem SettlesFreshCalls.environment
                 (facts.unique.inputs message inputMember).pending envelope pending
                   (envelopeId.trans sameId)
               subst envelopeEq
-              obtain ⟨accepted, handled⟩ := freshServiceAcceptable_accepted_of_extends timeouts
+              obtain ⟨accepted, handled⟩ := freshPacketAcceptable_accepted_of_extends timeouts
                 execution.application entry.beforeView.application.publicView envelope
                 call.conforming event ownerSolitary call.addressed order together acceptedChanged
                 finished (withinDeadline finished)
@@ -196,7 +196,7 @@ theorem SettlesFreshCalls.environment
               have reactiveHandled : (app).handle execution.application envelope =
                   some accepted.drain := by
                 rw [reactiveApplication_handle_of_tokenValid timeouts leaks _ envelope
-                  (freshServiceAcceptable.tokenValid timeouts call.conforming), handled]
+                  (freshPacketAcceptable.tokenValid timeouts call.conforming), handled]
                 rfl
               rw [reactiveHandled]
               obtain ⟨named, namedEq, ready, action, stepped⟩ :=
@@ -224,7 +224,7 @@ theorem SettlesFreshCalls.environment
                 cases handled : (app).handle execution.application envelope with
                 | none => exact finished
                 | some accepted =>
-                    obtain ⟨native, rawHandled, drained⟩ := reactiveHandle_call handled
+                    obtain ⟨onLedger, rawHandled, drained⟩ := reactiveHandle_call handled
                     obtain ⟨named, namedEq, ready, action, moved⟩ :=
                       handle_config_mem_step timeouts _ _ _ rawHandled
                     have different : named ≠ event := by
@@ -249,16 +249,16 @@ theorem SettlesFreshCalls.environment
                       exact sole issuer elsewhere ⟨envelope, issued,
                         senderEq.trans call.authored.symm, namedEq,
                         fun equal => sameId (envelopeId.symm.trans equal)⟩
-                    have unfinished : event ∉ native.config.cut.completed := by
+                    have unfinished : event ∉ onLedger.config.cut.completed := by
                       rw [execution.application.config.step_cut named ready action _ moved,
                         EventOrder.Cut.mem_complete]
                       exact not_or_intro (Ne.symm different) finished
-                    have active := afterActive native unfinished
+                    have active := afterActive onLedger unfinished
                       (completionStep_handle timeouts _ _ _ rawHandled)
                     change event ∉ accepted.config.cut.completed
                     rw [← drained]
                     exact fun completed => unfinished
-                      ((native.drain_completed_iff_of_active event owner owned active).mp
+                      ((onLedger.drain_completed_iff_of_active event owner owned active).mp
                         completed)
               exact ⟨fun completedNow => (notCompleted completedNow).elim,
                 fun accepted receipt => List.mem_append_left _
@@ -269,8 +269,8 @@ theorem SettlesFreshCalls.environment
         obtain ⟨state, changed, rfl⟩ := supported
         change state ∈ ((environmentStep timeouts execution.application command).map
           State.drain).support at changed
-        obtain ⟨native, rawChanged, rfl⟩ := PMF.support_map .. ▸ changed
-        have unfinished : event ∉ native.config.cut.completed := by
+        obtain ⟨onLedger, rawChanged, rfl⟩ := PMF.support_map .. ▸ changed
+        have unfinished : event ∉ onLedger.config.cut.completed := by
           intro completedNow
           cases command with
           | advanceClock =>
@@ -279,7 +279,7 @@ theorem SettlesFreshCalls.environment
               exact finished completedNow
           | executeSample sampled =>
               rcases
-                  (environmentStep_executeSample_config_activated
+                  (environmentStep_executeSample_config_readySince
                       timeouts _ _ sampled rawChanged).2 with
                   ⟨configEq, _⟩ | ⟨ready, action, stepped, _⟩
               · rw [configEq] at completedNow
@@ -298,7 +298,7 @@ theorem SettlesFreshCalls.environment
                 · exact finished old
           | expire expired =>
               rcases
-                  (environmentStep_expire_config_activated timeouts _ _
+                  (environmentStep_expire_config_readySince timeouts _ _
                       expired rawChanged).2 with ⟨configEq, _⟩ | ⟨ready, action, stepped, _⟩
               · rw [configEq] at completedNow
                 exact finished completedNow
@@ -312,18 +312,18 @@ theorem SettlesFreshCalls.environment
                   · change timeouts.duration event ≤ execution.application.clock - entered at due
                     omega
                   · rw [environmentStep_expire_of_not_due timeouts _
-                            event ready entered (activatedNow finished) due] at rawChanged
+                            event ready entered (readySinceNow finished) due] at rawChanged
                     cases (PMF.mem_support_pure_iff _ _).mp rawChanged
                     exact finished completedAfter
                 · exact finished old
-        have active := afterActive native unfinished
+        have active := afterActive onLedger unfinished
           (completionStep_environmentStep timeouts _ _ command rawChanged)
-        have notCompleted : event ∉ native.drain.config.cut.completed := fun completed =>
-          unfinished ((native.drain_completed_iff_of_active event owner owned active).mp
+        have notCompleted : event ∉ onLedger.drain.config.cut.completed := fun completed =>
+          unfinished ((onLedger.drain_completed_iff_of_active event owner owned active).mp
             completed)
         change Settled timeouts leaks event message.id
           { execution with
-            application := native.drain
+            application := onLedger.drain
             environmentRecall := execution.environmentRecall ++
               [⟨execution.observeEnvironment app, .application command⟩] }
         exact ⟨fun completedNow => (notCompleted completedNow).elim, before.2.1,
@@ -331,17 +331,17 @@ theorem SettlesFreshCalls.environment
 
 /-- The settlement invariant holds at every legal history. -/
 theorem settlesFreshCalls_history {horizon : Nat}
-    {scheduler : (app).Scheduler}
+    {builder : (app).Builder}
     {bound : graph.EventId → Nat}
     (inclusion : ProtectedInclusion timeouts leaks
-        (inputs.map State.initial) horizon scheduler bound)
+        (inputs.map State.initial) horizon builder bound)
     (owner : Player) (event : graph.EventId)
     (ownerSolitary : graph.OwnerSolitary event)
     (owned : graph.actor? event = some owner) :
     ∀ {state}
         (_trace :
             ((app).protocol (inputs.map State.initial)
-            horizon scheduler).Trace state), ReactiveApplication.serviceInvariant
+            horizon builder).Trace state), ReactiveApplication.runInvariant
         (SettlesFreshCalls timeouts leaks owner event bound) state
   | _, .start => trivial
   | _, .extend (source := before) prior joint _ reached => by
@@ -357,7 +357,7 @@ theorem settlesFreshCalls_history {horizon : Nat}
           | some who =>
               cases (PMF.mem_support_pure_iff _ _).mp reached
               exact settlesFreshCalls_respond timeouts leaks owner event bound execution
-                (legalFacts timeouts leaks inputs horizon scheduler _ prior) who _ valid
+                (legalFacts timeouts leaks inputs horizon builder _ prior) who _ valid
           | none =>
               cases remaining with
               | zero => cases (PMF.mem_support_pure_iff _ _).mp reached; exact valid
@@ -370,4 +370,4 @@ theorem settlesFreshCalls_history {horizon : Nat}
                     (inclusion ⟨remaining + 1, none, execution⟩ prior) prior valid command next
                     supported
 
-end Vegas.EventGraphRuntime
+end Vegas.Ledger

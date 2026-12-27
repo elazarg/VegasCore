@@ -9,7 +9,7 @@ public import Interaction.ReactiveHistory
 
 /-! # Rounds of arbitrary players are legal raw histories
 
-The raw protocol offers every response, so any players' scheduler rounds from
+The raw protocol offers every response, so any players' builder rounds from
 initialization trace a legal raw history with the horizon accounted by the
 environment recall. No admissibility condition on the players is needed.
 -/
@@ -21,23 +21,23 @@ namespace Interaction.ReactiveApplication
 open GameTheory.Protocol GameTheory.Protocol.ExecutionProtocol GameTheory.Math.Probability
 
 variable {Principal : Type} [DecidableEq Principal] (app : ReactiveApplication Principal)
-  (initial : PMF app.State) (horizon : Nat) (scheduler : app.Scheduler)
+  (initial : PMF app.State) (horizon : Nat) (builder : app.Builder)
 
-/-- Every initialized raw history accounts for the scheduler horizon by its
+/-- Every initialized raw history accounts for the builder horizon by its
 completed environment recall and remaining rounds. Player responses consume
-no scheduler rounds. -/
+no builder rounds. -/
 theorem raw_trace_horizon {control : app.Control}
-    (trace : (app.protocol initial horizon scheduler).Trace (some control)) :
+    (trace : (app.protocol initial horizon builder).Trace (some control)) :
     control.execution.environmentRecall.length + control.remaining = horizon := by
   have accounted : ∀ {state}
-      (_trace : (app.protocol initial horizon scheduler).Trace state),
+      (_trace : (app.protocol initial horizon builder).Trace state),
       state.elim True (fun current =>
         current.execution.environmentRecall.length + current.remaining = horizon) := by
     intro state history
     induction history with
     | start => trivial
     | @extend source target prior joint legal reached ih =>
-        change target ∈ (app.transition initial horizon scheduler source joint).support at reached
+        change target ∈ (app.transition initial horizon builder source joint).support at reached
         cases source with
         | none =>
             obtain ⟨state, _, rfl⟩ := PMF.support_map .. ▸ reached
@@ -68,9 +68,9 @@ theorem raw_trace_horizon {control : app.Control}
 
 theorem raw_trace_respond (remaining : Nat) (execution : app.Execution) (who : Principal)
     (response : app.Action)
-    (trace : (app.protocol initial horizon scheduler).Trace
+    (trace : (app.protocol initial horizon builder).Trace
       (some ⟨remaining, some who, execution⟩)) :
-    Nonempty ((app.protocol initial horizon scheduler).Trace
+    Nonempty ((app.protocol initial horizon builder).Trace
       (some ⟨remaining, none, execution.respond app who response⟩)) := by
   refine ⟨trace.extend (fun actor => if actor = who then some response else none) ?_ ?_⟩
   · constructor
@@ -85,19 +85,19 @@ theorem raw_trace_respond (remaining : Nat) (execution : app.Execution) (who : P
 
 theorem raw_trace_environment (remaining : Nat) (execution next : app.Execution)
     (command : app.Command)
-    (trace : (app.protocol initial horizon scheduler).Trace
+    (trace : (app.protocol initial horizon builder).Trace
       (some ⟨remaining + 1, none, execution⟩))
-    (selected : command ∈ (scheduler execution.environmentRecall
+    (selected : command ∈ (builder execution.environmentRecall
       (execution.observeEnvironment app)).support)
     (moved : next ∈ (execution.environmentStep app command).support) :
-    Nonempty ((app.protocol initial horizon scheduler).Trace
+    Nonempty ((app.protocol initial horizon builder).Trace
       (some ⟨remaining, command.actor? app, next⟩)) := by
   refine ⟨trace.extend (fun _ => none) ?_ ?_⟩
   · constructor
     · simp [protocol, terminal]
     · intro who
       simp [protocol, actor]
-  · change _ ∈ ((scheduler execution.environmentRecall
+  · change _ ∈ ((builder execution.environmentRecall
       (execution.observeEnvironment app)).bind _).support
     rw [PMF.support_bind]
     apply Set.mem_iUnion₂.mpr
@@ -107,15 +107,15 @@ theorem raw_trace_environment (remaining : Nat) (execution next : app.Execution)
 
 theorem raw_trace_round (players : Principal → app.Policy) (remaining : Nat)
     (execution next : app.Execution)
-    (trace : (app.protocol initial horizon scheduler).Trace
+    (trace : (app.protocol initial horizon builder).Trace
       (some ⟨remaining + 1, none, execution⟩))
-    (supported : next ∈ (app.round scheduler players execution).support) :
-    Nonempty ((app.protocol initial horizon scheduler).Trace (some ⟨remaining, none, next⟩)) := by
+    (supported : next ∈ (app.round builder players execution).support) :
+    Nonempty ((app.protocol initial horizon builder).Trace (some ⟨remaining, none, next⟩)) := by
   obtain ⟨command, selected, dispatched⟩ :=
     Set.mem_iUnion₂.mp (PMF.support_bind .. ▸ supported)
   obtain ⟨observed, moved, resumed⟩ :=
     Set.mem_iUnion₂.mp (PMF.support_bind .. ▸ dispatched)
-  obtain ⟨pending⟩ := app.raw_trace_environment initial horizon scheduler remaining execution
+  obtain ⟨pending⟩ := app.raw_trace_environment initial horizon builder remaining execution
     observed command trace selected moved
   cases active : command.actor? app with
   | none =>
@@ -129,15 +129,15 @@ theorem raw_trace_round (players : Principal → app.Policy) (remaining : Nat)
       change next ∈ (app.resume players (command.actor? app) observed).support at resumed
       rw [active] at resumed
       obtain ⟨response, _, rfl⟩ := PMF.support_map .. ▸ resumed
-      exact app.raw_trace_respond initial horizon scheduler remaining observed who response
+      exact app.raw_trace_respond initial horizon builder remaining observed who response
         pending
 
 theorem raw_trace_runRounds (players : Principal → app.Policy) (remaining count : Nat)
     (execution next : app.Execution)
-    (trace : (app.protocol initial horizon scheduler).Trace
+    (trace : (app.protocol initial horizon builder).Trace
       (some ⟨remaining + count, none, execution⟩))
-    (supported : next ∈ (app.runRounds scheduler players count execution).support) :
-    Nonempty ((app.protocol initial horizon scheduler).Trace (some ⟨remaining, none, next⟩)) := by
+    (supported : next ∈ (app.runRounds builder players count execution).support) :
+    Nonempty ((app.protocol initial horizon builder).Trace (some ⟨remaining, none, next⟩)) := by
   induction count generalizing execution with
   | zero =>
       cases (PMF.mem_support_pure_iff _ _).mp supported
@@ -145,18 +145,18 @@ theorem raw_trace_runRounds (players : Principal → app.Policy) (remaining coun
   | succ count ih =>
       obtain ⟨middle, moved, finished⟩ :=
         Set.mem_iUnion₂.mp (PMF.support_bind .. ▸ supported)
-      obtain ⟨middleTrace⟩ := app.raw_trace_round initial horizon scheduler players
+      obtain ⟨middleTrace⟩ := app.raw_trace_round initial horizon builder players
         (remaining + count) execution middle trace moved
       exact ih middle middleTrace finished
 
 /-- Any players' rounds from initialization trace a legal raw history. -/
 theorem raw_trace_roundsFrom (players : Principal → app.Policy) (count : Nat)
     (bounded : count ≤ horizon) (execution : app.Execution)
-    (supported : execution ∈ (app.roundsFrom initial scheduler players count).support) :
-    Nonempty ((app.protocol initial horizon scheduler).Trace
+    (supported : execution ∈ (app.roundsFrom initial builder players count).support) :
+    Nonempty ((app.protocol initial horizon builder).Trace
       (some ⟨horizon - count, none, execution⟩)) := by
   obtain ⟨state, stateMem, reached⟩ := Set.mem_iUnion₂.mp (PMF.support_bind .. ▸ supported)
-  have start : Nonempty ((app.protocol initial horizon scheduler).Trace
+  have start : Nonempty ((app.protocol initial horizon builder).Trace
       (some ⟨horizon, none, Execution.initial app state⟩)) := by
     refine ⟨.extend .start (fun _ => none) ?_ ?_⟩
     · constructor
@@ -168,7 +168,7 @@ theorem raw_trace_roundsFrom (players : Principal → app.Policy) (count : Nat)
       rw [PMF.support_map]
       exact ⟨state, stateMem, rfl⟩
   obtain ⟨trace⟩ := start
-  exact app.raw_trace_runRounds initial horizon scheduler players (horizon - count) count
+  exact app.raw_trace_runRounds initial horizon builder players (horizon - count) count
     (Execution.initial app state) execution (by simpa only [Nat.sub_add_cancel bounded] using trace)
     reached
 

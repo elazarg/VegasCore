@@ -14,7 +14,7 @@ public import Interaction.ReactiveStopping
 
 noncomputable section
 
-namespace Vegas.EventGraphRuntime
+namespace Vegas.Ledger
 
 open GameTheory.Math.Probability Interaction EventGraph
 
@@ -25,10 +25,10 @@ variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
 private theorem recorded_fresh_call
     (timeouts : EventTimeouts graph)
     (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
-    {horizon : Nat} {scheduler : (reactiveApplication timeouts leaks).Scheduler}
+    {horizon : Nat} {builder : (reactiveApplication timeouts leaks).Builder}
     {control : (reactiveApplication timeouts leaks).Control}
     (trace : ((reactiveApplication timeouts leaks).protocol (inputs.map State.initial)
-      horizon scheduler).Trace (some control))
+      horizon builder).Trace (some control))
     (owner : Player) (event : graph.EventId) (bound :
       graph.EventId → Nat)
     (entry : (reactiveApplication timeouts leaks).PlayerEntry)
@@ -39,10 +39,10 @@ private theorem recorded_fresh_call
   have signed := signedCommitments_history timeouts leaks (inputs.map State.initial)
     (fun state supported => by
       obtain ⟨initial, _, rfl⟩ := PMF.support_map .. ▸ supported
-      exact ⟨_, rfl⟩) horizon scheduler trace
+      exact ⟨_, rfl⟩) horizon builder trace
   obtain ⟨_sender, material, transmitted, packet⟩ :=
     signed.emissions owner entry recorded message call.emitted
-  simp only [EventGraphRuntime.submittedEvent?, transmitted]
+  simp only [Ledger.submittedEvent?, transmitted]
   rw [← packet]
   exact call.addressed
 
@@ -114,13 +114,13 @@ private theorem round_accepted_result
     (timeouts : EventTimeouts graph)
     (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
     {Result : Type*} (continuation : graph.Config → PMF Result)
-    (drained : ∀ state : EventGraphRuntime.State graph,
+    (drained : ∀ state : Ledger.State graph,
       continuation state.drain.config = continuation state.config)
-    {horizon remaining : Nat} (scheduler : (reactiveApplication timeouts leaks).Scheduler)
+    {horizon remaining : Nat} (builder : (reactiveApplication timeouts leaks).Builder)
     (players : Player → (reactiveApplication timeouts leaks).Policy)
     (bound : graph.EventId → Nat)
     (inclusion : ProtectedInclusion timeouts leaks
-      (inputs.map State.initial) horizon scheduler bound)
+      (inputs.map State.initial) horizon builder bound)
     (event : graph.EventId) (solitary :
       graph.Solitary event) (owner : Player)
     (owned : graph.actor? event = some owner)
@@ -137,14 +137,14 @@ private theorem round_accepted_result
       (submittedEvent? timeouts) leaks response ≠ some event)
     (execution next : (reactiveApplication timeouts leaks).Execution)
     (trace : ((reactiveApplication timeouts leaks).protocol (inputs.map State.initial) horizon
-      scheduler).Trace (some ⟨remaining + 1, none, execution⟩))
+      builder).Trace (some ⟨remaining + 1, none, execution⟩))
     (sameConfig : execution.application.config = sent)
     (recorded : entry ∈ execution.logs owner)
     (sole : ∀ other ∈ execution.logs owner,
       ¬ EmitsOtherFor timeouts leaks other event message.id)
     (witness : AcceptanceWitness event message sent action output execution.application)
     (reached : next ∈
-      ((reactiveApplication timeouts leaks).round scheduler players execution).support) :
+      ((reactiveApplication timeouts leaks).round builder players execution).support) :
     (next.application.config = sent ∧ entry ∈ next.logs owner ∧
       (∀ other ∈ next.logs owner, ¬ EmitsOtherFor timeouts leaks other event message.id) ∧
       AcceptanceWitness event message sent action output next.application) ∨
@@ -153,7 +153,7 @@ private theorem round_accepted_result
         (sent.step event ready action).bind fun after =>
           continuation after) := by
   let app := reactiveApplication timeouts leaks
-  have facts := legalFacts timeouts leaks inputs horizon scheduler _ trace
+  have facts := legalFacts timeouts leaks inputs horizon builder _ trace
   have readyBefore : execution.application.config.cut.Ready event := sameConfig ▸ ready
   have settledBefore := settled_of_recorded timeouts leaks owner event bound execution
     (settlesFreshCalls_history timeouts leaks 
@@ -171,7 +171,7 @@ private theorem round_accepted_result
   obtain ⟨middle, moved, resumed⟩ :=
     Set.mem_iUnion₂.mp (PMF.support_bind .. ▸ dispatched)
   obtain ⟨middleTrace⟩ := app.raw_trace_environment (inputs.map State.initial) horizon
-    scheduler remaining execution middle command trace selected moved
+    builder remaining execution middle command trace selected moved
   have recallEq := app.environmentStep_recall execution middle command moved
   have recordedMiddle : entry ∈ middle.logs owner := by rw [recallEq]; exact recorded
   have soleMiddle : ∀ other ∈ middle.logs owner,
@@ -233,13 +233,13 @@ private theorem runUntil_accepted_result
     (timeouts : EventTimeouts graph)
     (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
     {Result : Type*} (continuation : graph.Config → PMF Result)
-    (drained : ∀ state : EventGraphRuntime.State graph,
+    (drained : ∀ state : Ledger.State graph,
       continuation state.drain.config = continuation state.config)
-    {horizon : Nat} (scheduler : (reactiveApplication timeouts leaks).Scheduler)
+    {horizon : Nat} (builder : (reactiveApplication timeouts leaks).Builder)
     (players : Player → (reactiveApplication timeouts leaks).Policy)
     (bound : graph.EventId → Nat)
     (inclusion : ProtectedInclusion timeouts leaks
-      (inputs.map State.initial) horizon scheduler bound)
+      (inputs.map State.initial) horizon builder bound)
     (event : graph.EventId) (solitary :
       graph.Solitary event) (owner : Player)
     (owned : graph.actor? event = some owner)
@@ -258,14 +258,14 @@ private theorem runUntil_accepted_result
       leaks).Execution),
       count ≤ remaining →
       ((reactiveApplication timeouts leaks).protocol
-        (inputs.map State.initial) horizon scheduler).Trace
+        (inputs.map State.initial) horizon builder).Trace
         (some ⟨remaining, none, execution⟩) →
       execution.application.config = sent →
       entry ∈ execution.logs owner →
       (∀ other ∈ execution.logs owner,
         ¬ EmitsOtherFor timeouts leaks other event message.id) →
       AcceptanceWitness event message sent action output execution.application →
-      stopped ∈ ((reactiveApplication timeouts leaks).runUntil scheduler players
+      stopped ∈ ((reactiveApplication timeouts leaks).runUntil builder players
         (fun final => event ∈ final.application.config.cut.completed) count execution).support →
       event ∈ stopped.application.config.cut.completed →
       continuation stopped.application.config =
@@ -289,7 +289,7 @@ private theorem runUntil_accepted_result
           simp only [ReactiveApplication.runUntil, pending, ↓reduceIte] at reached
           obtain ⟨middle, moved, rest⟩ :=
             Set.mem_iUnion₂.mp (PMF.support_bind .. ▸ reached)
-          rcases round_accepted_result timeouts leaks continuation drained scheduler
+          rcases round_accepted_result timeouts leaks continuation drained builder
               players bound
               inclusion event solitary owner owned sent ready action output entry message call
                 submitted noRepeat
@@ -297,10 +297,10 @@ private theorem runUntil_accepted_result
             ⟨sameMiddle, recordedMiddle, soleMiddle, witnessMiddle⟩ |
               ⟨completed, continuation⟩
           · obtain ⟨middleTrace⟩ := app.raw_trace_round (inputs.map State.initial) horizon
-              scheduler players remaining execution middle trace moved
+              builder players remaining execution middle trace moved
             exact ih remaining middle stopped (by omega) middleTrace sameMiddle recordedMiddle
               soleMiddle witnessMiddle rest done
-          · rw [app.runUntil_of_stop scheduler players _ count middle completed,
+          · rw [app.runUntil_of_stop builder players _ count middle completed,
               PMF.mem_support_pure_iff] at rest
             subst stopped
             exact continuation
@@ -312,20 +312,20 @@ theorem FreshCall.accepted_continuation
     (timeouts : EventTimeouts graph)
     (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
     {Result : Type*} (continuation : graph.Config → PMF Result)
-    (drained : ∀ state : EventGraphRuntime.State graph,
+    (drained : ∀ state : Ledger.State graph,
       continuation state.drain.config = continuation state.config)
-    {horizon remaining : Nat} (scheduler : (reactiveApplication timeouts leaks).Scheduler)
+    {horizon remaining : Nat} (builder : (reactiveApplication timeouts leaks).Builder)
     (players : Player → (reactiveApplication timeouts leaks).Policy)
     (bound : graph.EventId → Nat)
     (inclusion : ProtectedInclusion timeouts leaks
-      (inputs.map State.initial) horizon scheduler bound)
-    (complete : CompletesPlay timeouts leaks (inputs.map State.initial) horizon scheduler)
+      (inputs.map State.initial) horizon builder bound)
+    (complete : CompletesPlay timeouts leaks (inputs.map State.initial) horizon builder)
     (event : graph.EventId) (solitary :
       graph.Solitary event) (owner : Player)
     (owned : graph.actor? event = some owner)
     (execution : (reactiveApplication timeouts leaks).Execution)
     (trace : ((reactiveApplication timeouts leaks).protocol (inputs.map State.initial) horizon
-      scheduler).Trace (some ⟨remaining, none, execution⟩))
+      builder).Trace (some ⟨remaining, none, execution⟩))
     (ready : execution.application.config.cut.Ready event)
     (action : graph.Action event)
     (output : (graph.outputLayout event).Value)
@@ -341,7 +341,7 @@ theorem FreshCall.accepted_continuation
       response ∈ (players owner past view).support →
       eventRecorded timeouts leaks past event = true →
       (submittedEvent? timeouts) leaks response ≠ some event) :
-    (((reactiveApplication timeouts leaks).runUntilHorizon scheduler players
+    (((reactiveApplication timeouts leaks).runUntilHorizon builder players
         (fun final => event ∈ final.application.config.cut.completed) horizon execution).bind
       fun stopped =>
         continuation stopped.application.config) =
@@ -349,26 +349,26 @@ theorem FreshCall.accepted_continuation
         continuation after := by
   let app := reactiveApplication timeouts leaks
   have accounted : execution.environmentRecall.length + remaining = horizon :=
-    app.raw_trace_horizon (inputs.map State.initial) horizon scheduler trace
+    app.raw_trace_horizon (inputs.map State.initial) horizon builder trace
   have countEq : horizon - execution.environmentRecall.length = remaining := by omega
   have submitted := recorded_fresh_call timeouts leaks trace owner event bound entry message
     recorded call
   apply (bind_congr_on_support _ fun stopped reached => ?_).trans (PMF.bind_const _ _)
-  change stopped ∈ (app.runUntil scheduler players
+  change stopped ∈ (app.runUntil builder players
     (fun final => event ∈ final.application.config.cut.completed)
     (horizon - execution.environmentRecall.length) execution).support at reached
   rw [countEq] at reached
-  apply runUntil_accepted_result timeouts leaks continuation drained scheduler players bound
+  apply runUntil_accepted_result timeouts leaks continuation drained builder players bound
     inclusion event solitary owner owned execution.application.config ready action output entry
       message call submitted
     noRepeat remaining remaining execution stopped le_rfl trace rfl recorded sole witness reached
-  rcases app.runUntil_stopped scheduler players _ remaining execution stopped reached with
+  rcases app.runUntil_stopped builder players _ remaining execution stopped reached with
     done | spent
   · exact done
-  · obtain ⟨used, enough, rounds, lengthEq⟩ := app.runUntil_runRounds scheduler players _
+  · obtain ⟨used, enough, rounds, lengthEq⟩ := app.runUntil_runRounds builder players _
       remaining execution stopped reached
     obtain ⟨stoppedTrace⟩ := app.raw_trace_runRounds
-      (inputs.map State.initial) horizon scheduler players
+      (inputs.map State.initial) horizon builder players
       (remaining - used) used execution stopped (by
         simpa only [Nat.sub_add_cancel enough] using trace) rounds
     have terminal := complete _ stoppedTrace (by
@@ -378,4 +378,4 @@ theorem FreshCall.accepted_continuation
     rw [terminal]
     exact Finset.mem_univ _
 
-end Vegas.EventGraphRuntime
+end Vegas.Ledger

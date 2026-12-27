@@ -39,7 +39,7 @@ private theorem ownPlay_first_action (policy : M.BehavioralPolicy sender)
     ring
 
 /-- At histories exhibiting the same first action, forcing it removes a
-single common factor from the physical reach probability. -/
+single common factor from the ledger reach probability. -/
 theorem reachWeight_of_observed_first_action
     (p : Profile M.behavioralSignature) (info : M.InfoState sender)
     (choice : M.Choice sender info) (act : E.Action sender) (acts : choice.1 = some act)

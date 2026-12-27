@@ -3,7 +3,7 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import Vegas.Examples.WaitingGame.Equilibrium
-public import Vegas.Examples.WaitingGame.Service
+public import Vegas.Examples.WaitingGame.Builder
 public import Vegas.Game.Concurrent.Correspondence
 
 @[expose] public section
@@ -20,7 +20,7 @@ noncomputable section
 
 namespace Vegas.Examples.WaitingGame
 
-open SourceProgram EventGraph EventGraphRuntime Interaction GameTheory GameTheory.Protocol
+open SourceProgram EventGraph Ledger Interaction GameTheory GameTheory.Protocol
   GameTheory.Math.Probability GameTheory.Enforcement
 
 variable {leaks : Leaks} {loss reward : ℝ}
@@ -113,24 +113,24 @@ abbrev clients (leaks : Leaks) (profile : Profile setup.intendedModel.behavioral
 
 /-- The ledger as a game in which the players choose clients. -/
 abbrev game (leaks : Leaks) : GameForm Player :=
-  serviceGame setup dependencies (fun _ => 2) leaks (scheduler leaks) horizon
+  ledgerGame setup dependencies (fun _ => 2) leaks (builder leaks) horizon
 
 /-- **The compiled clients are a Nash equilibrium of the ledger.** -/
 theorem clients_nash (positive : 0 ≤ loss)
     (profile : Profile setup.intendedModel.behavioralSignature) :
     IsεNash (game leaks) (setup.graphConfigPayoff dependencies (fun _ => ()) (utility loss reward))
       0 (clients leaks profile) :=
-  (native_compileIntendedExtension_isεNash_iff setup dependencies (fun _ => 2) leaks
-    (scheduler leaks) (fun _ => 1) contract relaxed wellFormed timely (fun _ => ())
+  (ledger_compileIntendedExtension_isεNash_iff setup dependencies (fun _ => 2) leaks
+    (builder leaks) (fun _ => 1) timely relaxed wellFormed meets (fun _ => ())
     (utility loss reward) profile _ (setup.intendedSourceProfile_extends _ _) finiteBindingTypes
     utility_bounded (failures_unprofitable positive) 0 0).mp (program_nash profile)
 
 /-- **The compiled clients disqualify nobody.** -/
 theorem clients_disqualify_nobody (profile : Profile setup.intendedModel.behavioralSignature) :
-    ∀ e ∈ ((app leaks).roundsFrom (initial leaks) (scheduler leaks) (clients leaks profile)
+    ∀ e ∈ ((app leaks).roundsFrom (initial leaks) (builder leaks) (clients leaks profile)
       horizon).support, e.application.config.disqualified = ∅ := fun e reached =>
-  ((native_compileIntendedExtension_payoff_distribution setup dependencies (fun _ => 2) leaks
-    (scheduler leaks) (fun _ => 1) contract relaxed wellFormed timely (fun _ => ())
+  ((ledger_compileIntendedExtension_payoff_distribution setup dependencies (fun _ => 2) leaks
+    (builder leaks) (fun _ => 1) timely relaxed wellFormed meets (fun _ => ())
     (utility 0 0) profile _ (setup.intendedSourceProfile_extends _ _) 0).1 e reached).2.1
 
 /-- Without deposits the payoffs of the ledger are those of the game of clients. -/
@@ -150,7 +150,7 @@ theorem nash_but_not_sequential [leaks.FiniteSupport] (positive : 0 < loss)
     (IsεNash (game leaks)
         (setup.graphConfigPayoff dependencies (fun _ => ()) (utility loss reward)) 0
         (clients leaks profile) ∧
-      ∀ e ∈ ((app leaks).roundsFrom (initial leaks) (scheduler leaks) (clients leaks profile)
+      ∀ e ∈ ((app leaks).roundsFrom (initial leaks) (builder leaks) (clients leaks profile)
         horizon).support, e.application.config.disqualified = ∅) ∧
     (∃ assessment, IsEquilibrium leaks loss reward 0 assessment) ∧
     ∀ assessment, IsEquilibrium leaks loss reward 0 assessment →

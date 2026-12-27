@@ -8,17 +8,17 @@ public import Interaction.ReactiveNormalHistory
 
 @[expose] public section
 
-/-! # Reconstructing the traffic audit from existing service recall
+/-! # Reconstructing the traffic audit from existing ledger recall
 
-The final reactive state already retains the scheduler's public observations.
+The final reactive state already retains the builder's public observations.
 Consecutive observations, followed by the final public view, recover exactly
 the transmission records of the complete protocol history. Activation changes
-only private knowledge; every other service operation emits no network input.
+only private knowledge; every other operation emits no network input.
 
 This is a readout of existing state, not extra memory or an observation exposed
 to players. It allows terminal audit utilities to use the checked state-based
 private-alias equilibrium theorem. Implementing an authentic partial audit of
-this ideal record remains a separate service obligation.
+this ideal record remains a separate obligation.
 -/
 
 noncomputable section
@@ -64,7 +64,7 @@ def stateTraffic : app.ProtocolState → List app.TrafficRecord
   | none => []
   | some control => app.executionTraffic control.execution
 
-/-- Service operations change delivery and application state, but do not
+/-- Operations of the application change delivery and application state, but do not
 invent player transmissions. -/
 theorem environmentStep_inputs (execution next : app.Execution) (command : app.Command)
     (moved : next ∈ (execution.environmentStep app command).support) :
@@ -79,9 +79,9 @@ theorem environmentStep_inputs (execution next : app.Execution) (command : app.C
   · intros; rfl
 
 private theorem transition_traffic_inputs
-    (initial : PMF app.State) (horizon : Nat) (scheduler : app.Scheduler)
+    (initial : PMF app.State) (horizon : Nat) (builder : app.Builder)
     (before after : app.ProtocolState) (joint : Principal → Option app.Action)
-    (reached : after ∈ (app.transition initial horizon scheduler before joint).support) :
+    (reached : after ∈ (app.transition initial horizon builder before joint).support) :
     before.elim [] (fun control => control.execution.network.inputs) ++
         (app.trafficStep before after).map TrafficRecord.envelope =
       after.elim [] (fun control => control.execution.network.inputs) := by
@@ -112,14 +112,14 @@ private theorem transition_traffic_inputs
               simpa using (app.environmentStep_inputs execution next command moved).symm
 
 private theorem trafficAudit_inputs
-    (initial : PMF app.State) (horizon : Nat) (scheduler : app.Scheduler) :
-    ∀ {state : app.ProtocolState} (trace : (app.protocol initial horizon scheduler).Trace state),
-      (app.trafficAudit initial horizon scheduler trace).map TrafficRecord.envelope =
+    (initial : PMF app.State) (horizon : Nat) (builder : app.Builder) :
+    ∀ {state : app.ProtocolState} (trace : (app.protocol initial horizon builder).Trace state),
+      (app.trafficAudit initial horizon builder trace).map TrafficRecord.envelope =
         state.elim [] (fun control => control.execution.network.inputs)
   | _, .start => rfl
   | _, .extend prior joint _legal reached => by
-      rw [trafficAudit, List.map_append, trafficAudit_inputs initial horizon scheduler prior]
-      exact app.transition_traffic_inputs initial horizon scheduler _ _ joint reached
+      rw [trafficAudit, List.map_append, trafficAudit_inputs initial horizon builder prior]
+      exact app.transition_traffic_inputs initial horizon builder _ _ joint reached
 
 def trafficReady : app.ProtocolState → Prop
   | none => True
@@ -128,10 +128,10 @@ def trafficReady : app.ProtocolState → Prop
         past ++ [control.execution.observeEnvironment app]
 
 private theorem traffic_transition
-    (initial : PMF app.State) (horizon : Nat) (scheduler : app.Scheduler)
+    (initial : PMF app.State) (horizon : Nat) (builder : app.Builder)
     (before after : app.ProtocolState) (joint : Principal → Option app.Action)
     (ready : app.trafficReady before)
-    (reached : after ∈ (app.transition initial horizon scheduler before joint).support) :
+    (reached : after ∈ (app.transition initial horizon builder before joint).support) :
     app.stateTraffic after = app.stateTraffic before ++ app.trafficStep before after ∧
       app.trafficReady after := by
   cases before with
@@ -187,33 +187,33 @@ private theorem traffic_transition
                     rfl
 
 private theorem traffic_invariant
-    (initial : PMF app.State) (horizon : Nat) (scheduler : app.Scheduler) :
-    ∀ {state : app.ProtocolState} (trace : (app.protocol initial horizon scheduler).Trace state),
-      app.trafficAudit initial horizon scheduler trace = app.stateTraffic state ∧
+    (initial : PMF app.State) (horizon : Nat) (builder : app.Builder) :
+    ∀ {state : app.ProtocolState} (trace : (app.protocol initial horizon builder).Trace state),
+      app.trafficAudit initial horizon builder trace = app.stateTraffic state ∧
         app.trafficReady state
   | _, .start => ⟨rfl, trivial⟩
   | _, .extend prior joint _legal reached => by
-      have ih := traffic_invariant initial horizon scheduler prior
-      obtain ⟨law, ready⟩ := app.traffic_transition initial horizon scheduler _ _ joint ih.2 reached
+      have ih := traffic_invariant initial horizon builder prior
+      obtain ⟨law, ready⟩ := app.traffic_transition initial horizon builder _ _ joint ih.2 reached
       exact ⟨by rw [trafficAudit, ih.1, law], ready⟩
 
 /-- The history audit factors through the actual final state at every legal
-prefix, including a response with no subsequent service operation. -/
+prefix, including a response with no subsequent operation. -/
 theorem trafficAudit_eq_stateTraffic
-    (initial : PMF app.State) (horizon : Nat) (scheduler : app.Scheduler)
-    {state : app.ProtocolState} (trace : (app.protocol initial horizon scheduler).Trace state) :
-    app.trafficAudit initial horizon scheduler trace = app.stateTraffic state :=
-  (app.traffic_invariant initial horizon scheduler trace).1
+    (initial : PMF app.State) (horizon : Nat) (builder : app.Builder)
+    {state : app.ProtocolState} (trace : (app.protocol initial horizon builder).Trace state) :
+    app.trafficAudit initial horizon builder trace = app.stateTraffic state :=
+  (app.traffic_invariant initial horizon builder trace).1
 
 /-- Every input of an actual execution has exactly its corresponding audit
 record, in order. -/
 theorem stateTraffic_inputs
-    (initial : PMF app.State) (horizon : Nat) (scheduler : app.Scheduler)
-    {state : app.ProtocolState} (trace : (app.protocol initial horizon scheduler).Trace state) :
+    (initial : PMF app.State) (horizon : Nat) (builder : app.Builder)
+    {state : app.ProtocolState} (trace : (app.protocol initial horizon builder).Trace state) :
     (app.stateTraffic state).map TrafficRecord.envelope =
       state.elim [] (fun control => control.execution.network.inputs) := by
-  rw [← app.trafficAudit_eq_stateTraffic initial horizon scheduler trace]
-  exact app.trafficAudit_inputs initial horizon scheduler trace
+  rw [← app.trafficAudit_eq_stateTraffic initial horizon builder trace]
+  exact app.trafficAudit_inputs initial horizon builder trace
 
 omit [DecidableEq Principal] in
 /-- Ineffective private response representations leave the entire traffic

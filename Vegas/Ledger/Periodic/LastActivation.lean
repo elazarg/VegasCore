@@ -10,11 +10,11 @@ public import Vegas.Ledger.Response.OwnerOpportunity
 
 @[expose] public section
 
-/-! # Surviving an unfinished owned event at its final timely callback -/
+/-! # Surviving an unfinished owned event at its final timely activation -/
 
 noncomputable section
 
-namespace Vegas.EventGraphRuntime.PeriodicService
+namespace Vegas.Ledger.Periodic
 
 open Interaction EventGraph
 
@@ -26,18 +26,18 @@ variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
 local notation "rt" => timeouts graph
 local notation "app" => reactiveApplication rt leaks
 local notation "startLaw" => initial graph leaks inputLaw
-local notation "schedule" => scheduler graph roster leaks
+local notation "schedule" => builder graph roster leaks
 
 /-- Before a due event can expire, the owner actually answered its final
-timely callback with that event ready. Silence is also a recorded answer. -/
+timely activation with that event ready. Silence is also a recorded answer. -/
 theorem final_response_before_expiry (control : (app).Control)
     (trace : ((app).protocol startLaw horizon schedule).Trace (some control))
     (idle : control.actor = none) (event : graph.EventId) (owner : Player) (entered : Nat)
     (actor : graph.actor? event = some owner)
-    (activated : control.execution.application.activatedAt event = some entered)
+    (activated : control.execution.application.readySince event = some entered)
     (due : entered + (rt).duration event ≤ control.execution.application.clock) :
     ∃ entry ∈ control.execution.logs owner,
-      entry.beforeView.application.publicView.activatedAt event = some entered ∧
+      entry.beforeView.application.publicView.readySince event = some entered ∧
       entry.beforeView.application.publicView.EventReady event ∧
       entry.beforeView.application.publicView.clock =
         lastTimelyCycle (entered + (rt).duration event) := by
@@ -71,7 +71,7 @@ private theorem lastResponse_environment (remaining : Nat) (execution : (app).Ex
     (entry : (app).PlayerEntry) (recorded : entry ∈ execution.logs owner)
     (ready : entry.beforeView.application.publicView.EventReady event)
     (entered : Nat)
-    (stamp : entry.beforeView.application.publicView.activatedAt event = some entered)
+    (stamp : entry.beforeView.application.publicView.readySince event = some entered)
     (last : entry.beforeView.application.publicView.clock =
       lastTimelyCycle (entered + (rt).duration event))
     (unfinished : event ∉ execution.application.config.cut.completed)
@@ -100,17 +100,17 @@ private theorem lastResponse_environment (remaining : Nat) (execution : (app).Ex
     obtain ⟨updated, changed, rfl⟩ := (PMF.mem_support_map_iff ..).mp reached
     change updated ∈ ((environmentStep rt execution.application op).map State.drain).support
       at changed
-    obtain ⟨state, nativeMove, rfl⟩ := (PMF.mem_support_map_iff ..).mp changed
+    obtain ⟨state, ledgerMove, rfl⟩ := (PMF.mem_support_map_iff ..).mp changed
     change owner ∉ state.drain.config.disqualified at active
     rw [State.drain_disqualified] at active
-    have nativeDone := (state.drain_completed_iff_of_active event owner owned active).mp done
+    have ledgerDone := (state.drain_completed_iff_of_active event owner owned active).mp done
     by_cases same : op = .expire event
     · subst op
       exact (active (DisqualificationEvidence.disqualified_of_expiry_completion rt _ _ event owner
         owned
-        nativeMove unfinished nativeDone)).elim
+        ledgerMove unfinished ledgerDone)).elim
     · exact (unfinished ((environmentStep_owned_completed_iff rt _ _ op event owner owned
-        same nativeMove).mp nativeDone)).elim
+        same ledgerMove).mp ledgerDone)).elim
   | «include» id =>
     simp only [ReactiveApplication.Execution.environmentStep, PMF.pure_map,
       PMF.mem_support_pure_iff] at moved
@@ -129,15 +129,17 @@ private theorem lastResponse_environment (remaining : Nat) (execution : (app).Ex
       | some after =>
         simp only [ReactiveApplication.Execution.includePending, MessageNetwork.includePending,
           found, result, Option.getD_some] at active done
-        obtain ⟨token, native, handled, rfl⟩ :=
+        obtain ⟨token, onLedger, handled, rfl⟩ :=
           reactiveApplication_handle_eq_some rt leaks _ _ _ result
-        have nativeActive : owner ∉ native.config.disqualified := native.drain_disqualified ▸ active
-        have nativeDone := (native.drain_completed_iff_of_active event owner owned nativeActive).mp
+        have ledgerActive : owner ∉ onLedger.config.disqualified := onLedger.drain_disqualified ▸
+            active
+        have ledgerDone := (onLedger.drain_completed_iff_of_active event owner owned
+            ledgerActive).mp
           done
         obtain ⟨named, addressed, wasReady, action, step⟩ := handle_config_mem_step rt _ _ _ handled
         rw [execution.application.config.step_cut named wasReady action _ step,
-          EventOrder.Cut.mem_complete] at nativeDone
-        obtain rfl := nativeDone.resolve_right unfinished
+          EventOrder.Cut.mem_complete] at ledgerDone
+        obtain rfl := ledgerDone.resolve_right unfinished
         have authored := handle_sender_actor rt _ _ _ handled event addressed
         have sender : message.sender = owner := Option.some.inj (authored.symm.trans owned)
         have pending := List.mem_of_find?_eq_some found
@@ -156,29 +158,30 @@ private theorem lastResponse_environment (remaining : Nat) (execution : (app).Ex
             exact ((handle_opening_iff rt ..).mp handled).2.choose_spec.choose
         unfold State.WithinDeadline at within
         rw [activation] at within
-        have sameEntry := emission_eq_at_last_callback _ trace id chosen owner entry origin
+        have sameEntry := emission_eq_at_last_activation _ trace id chosen owner entry origin
           recorded logged message emitted pending _ last (by
             change execution.application.clock < _
             omega)
         subst origin
         have sameId : message.id = id := by simpa using List.find?_some found
-        refine ⟨message, emitted, addressed, token, ?_, execution.application, native, handled, ?_⟩
+        refine ⟨message, emitted, addressed, token, ?_, execution.application, onLedger, handled,
+          ?_⟩
         · simp only [ReactiveApplication.Execution.includePending, MessageNetwork.includePending,
             found, result, Option.isSome_some]
           exact List.mem_append_right _ (List.mem_singleton.mpr (by rw [sameId]))
         · simpa only [ReactiveApplication.Execution.includePending, MessageNetwork.includePending,
-            found, result, Option.getD_some] using native.drain_completionPath
+            found, result, Option.getD_some] using onLedger.drain_completionPath
 
-/-- If the owner's event was still ready at the final timely callback and the
-owner survives its completion, that callback's own envelope was applied. Its
-token, addressed event and native handler update are all identified. -/
-theorem last_callback_of_active_completion (control : (app).Control)
+/-- If the owner's event was still ready at the final timely activation and the
+owner survives its completion, that activation's own envelope was applied. Its
+token, addressed event and ledger handler update are all identified. -/
+theorem last_activation_of_active_completion (control : (app).Control)
     (trace : ((app).protocol startLaw horizon schedule).Trace (some control))
     (owner : Player) (event : graph.EventId) (owned : graph.actor? event = some owner)
     (entry : (app).PlayerEntry) (recorded : entry ∈ control.execution.logs owner)
     (ready : entry.beforeView.application.publicView.EventReady event)
     (entered : Nat)
-    (stamp : entry.beforeView.application.publicView.activatedAt event = some entered)
+    (stamp : entry.beforeView.application.publicView.readySince event = some entered)
     (last : entry.beforeView.application.publicView.clock =
       lastTimelyCycle (entered + (rt).duration event))
     (active : owner ∉ control.execution.application.config.disqualified)
@@ -232,4 +235,4 @@ theorem last_callback_of_active_completion (control : (app).Control)
                 stamp last priorDone cmd next chosen observed live complete
   exact all trace recorded active done
 
-end Vegas.EventGraphRuntime.PeriodicService
+end Vegas.Ledger.Periodic

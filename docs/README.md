@@ -10,8 +10,8 @@ The maintained development centers on checked non-concurrent SE preservation.
 * [Module ownership and reuse](module-architecture.md).
 * [Standalone results, tools and public imports](module-review.md).
 * [Plan for the codebase](repository-cleanup.md).
-* [Event dependencies, information order and actor service](event-graph-dependencies.md).
-* [Concurrent commitments: graph and native Nash preservation](concurrent-commitment-preservation.md).
+* [Event dependencies, information order and activation](event-graph-dependencies.md).
+* [Concurrent commitments: graph and ledger Nash preservation](concurrent-commitment-preservation.md).
 * [Why concurrency breaks sequential equilibrium](concurrent-sequential-equilibrium.md): three small games, by hand.
 * [Source semantics](source-semantics.md).
 * [Compiler correctness](compiler-correctness.md): the theorems between source, graph and ledger, and their hypotheses.

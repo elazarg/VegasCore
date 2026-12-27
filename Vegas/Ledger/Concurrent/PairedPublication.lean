@@ -13,7 +13,7 @@ public import Vegas.EventGraph.ResolutionProvenance
 
 noncomputable section
 
-namespace Vegas.EventGraphRuntime
+namespace Vegas.Ledger
 
 open Interaction EventGraph
 
@@ -26,7 +26,7 @@ local notation "app" => reactiveApplication timeouts leaks
 /-- A successful publication rules out every possible disqualification of a player
 whose only owned events are the binding and its resolution. -/
 theorem active_of_paired_publication {inputLaw : PMF graph.Inputs} {horizon : Nat}
-    {schedule : (app).Scheduler} (control : (app).Control)
+    {schedule : (app).Builder} (control : (app).Control)
     (trace : ((app).protocol (inputLaw.map State.initial) horizon schedule).Trace (some control))
     (owner : Player) (bind reveal : graph.EventId)
     (events : ∀ e, graph.actor? e = some owner → e = bind ∨ e = reveal)
@@ -56,4 +56,4 @@ theorem active_of_paired_publication {inputLaw : PMF graph.Inputs} {horizon : Na
     exact (outputSucceeded_of_ref _ event output rfl published
       (by intro h; cases h)).not_publicFailure facts.binding failed
 
-end Vegas.EventGraphRuntime
+end Vegas.Ledger

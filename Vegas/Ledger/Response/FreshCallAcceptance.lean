@@ -7,9 +7,9 @@ public import Vegas.Ledger.Execution.EventStability
 
 @[expose] public section
 
-/-! # Native-acceptable fresh calls
+/-! # Ledger-acceptable fresh calls
 
-The native predicate admits opaque binding handles and authentic typed openings.
+The ledger predicate admits opaque binding handles and authentic typed openings.
 An opening need not pass its public guards: the handler computes the publication
 result and records a disqualification if it fails. The canonical conformance predicate
 additionally fixes binding serials.
@@ -21,7 +21,7 @@ checked at inclusion. No client predicts a successful guarded result.
 
 noncomputable section
 
-namespace Vegas.EventGraphRuntime
+namespace Vegas.Ledger
 
 open Interaction EventGraph
 
@@ -29,16 +29,16 @@ variable {Player : Type} [DecidableEq Player]
   {L : IExpr} [IExpr.ResultTypes L] {graph : Vegas.EventGraph Player L}
   (timeouts : EventTimeouts graph)
 
-/-- Native acceptance permits authentic openings independently of their guarded result.
+/-- Ledger acceptance permits authentic openings independently of their guarded result.
 A binding's candidate need not be the author's canonical serial. -/
-def freshServiceAcceptable (view : PublicView graph)
+def freshPacketAcceptable (view : PublicView graph)
     (message : Message Player (WitnessedPacket graph)) : Prop :=
   match message.payload.call with
   | .commitment event _ => view.BindingIncludable timeouts ⟨message.id, message.payload.call⟩ ∧
       message.payload.token = some ⟨event⟩
   | .opening event candidate raw =>
       view.EventReady event ∧
-      (match view.activatedAt event with
+      (match view.readySince event with
         | none => False
         | some entered => view.clock - entered < timeouts.duration event) ∧
       certifiedOpening message.payload = true ∧
@@ -50,8 +50,8 @@ def freshServiceAcceptable (view : PublicView graph)
         | .bind .. | .sample .. => False)
   | .malformed _ => False
 
-/-- The native opening format does not require successful public guards. -/
-theorem freshServiceAcceptable_opening_iff (view : PublicView graph) (id : MessageId Player)
+/-- The ledger opening format does not require successful public guards. -/
+theorem freshPacketAcceptable_opening_iff (view : PublicView graph) (id : MessageId Player)
     (event : graph.EventId) (owner : Player) (payload : L.Ty)
     (binding : FieldRef graph.layout (.binding owner payload))
     (checks : List (GuardCheck graph.layout payload))
@@ -61,22 +61,22 @@ theorem freshServiceAcceptable_opening_iff (view : PublicView graph) (id : Messa
     (node : nodeView graph event = .resolve owner payload binding checks outputEq codeEq)
     (candidate : Handle graph) (raw : Raw L) (evidence : Option (OpeningFact graph))
     (token : Option (ReadinessToken graph)) :
-    (freshServiceAcceptable timeouts) view ⟨id, ⟨.opening event candidate raw, evidence, token⟩⟩ ↔
+    (freshPacketAcceptable timeouts) view ⟨id, ⟨.opening event candidate raw, evidence, token⟩⟩ ↔
       view.EventReady event ∧
-      (match view.activatedAt event with
+      (match view.readySince event with
         | none => False
         | some entered => view.clock - entered < timeouts.duration event) ∧
       certifiedOpening (⟨.opening event candidate raw, evidence, token⟩ :
         WitnessedPacket graph) = true ∧
       id.1 = owner ∧ candidate.1 = owner ∧ view.accepted binding.field = some candidate ∧
         raw.ty = payload ∧ token = some ⟨event⟩ := by
-  simp only [freshServiceAcceptable, node, Message.sender]
+  simp only [freshPacketAcceptable, node, Message.sender]
 
 /-- A conforming packet is acceptable. -/
-theorem freshServiceEnvelope.acceptable {view : PublicView graph}
+theorem freshEnvelope.acceptable {view : PublicView graph}
     {message : Message Player (WitnessedPacket graph)}
-    (conforming : (freshServiceEnvelope timeouts) view message) :
-    (freshServiceAcceptable timeouts) view message := by
+    (conforming : (freshEnvelope timeouts) view message) :
+    (freshPacketAcceptable timeouts) view message := by
   rcases message with ⟨id, ⟨packet, evidence, token⟩⟩
   cases packet with
   | commitment event candidate => exact ⟨conforming.1, conforming.2.2.2⟩
@@ -85,9 +85,9 @@ theorem freshServiceEnvelope.acceptable {view : PublicView graph}
   | malformed raw => exact conforming
 
 /-- An acceptable fresh call carries the readiness token of its event. -/
-theorem freshServiceAcceptable.tokenValid {view : PublicView graph}
+theorem freshPacketAcceptable.tokenValid {view : PublicView graph}
     {message : Message Player (WitnessedPacket graph)}
-    (conforming : (freshServiceAcceptable timeouts) view message) :
+    (conforming : (freshPacketAcceptable timeouts) view message) :
     message.payload.tokenValid = true := by
   rcases message with ⟨id, ⟨packet, evidence, token⟩⟩
   cases packet with
@@ -100,16 +100,16 @@ theorem freshServiceAcceptable.tokenValid {view : PublicView graph}
       cases node : nodeView graph event with
       | resolve owner payload binding checks outputEq codeEq =>
           obtain ⟨_, _, _, _, _, _, _, tokened⟩ :=
-            ((freshServiceAcceptable_opening_iff timeouts) view id event owner payload binding
+            ((freshPacketAcceptable_opening_iff timeouts) view id event owner payload binding
               checks
               outputEq codeEq node candidate raw evidence token).mp conforming
           subst tokened
           exact WitnessedPacket.tokenValid_opening _ _ _ _
       | bind _ _ _ _ =>
-          simp only [freshServiceAcceptable, node] at conforming
+          simp only [freshPacketAcceptable, node] at conforming
           exact conforming.2.2.2.elim
       | sample _ _ _ _ =>
-          simp only [freshServiceAcceptable, node] at conforming
+          simp only [freshPacketAcceptable, node] at conforming
           exact conforming.2.2.2.elim
   | malformed raw => exact conforming.elim
 
@@ -130,7 +130,7 @@ theorem bindingIncludable_accepted_of_extends
     (acceptedChanged : ∀ field, state.accepted field ≠ view.accepted field →
       view.accepted field = none ∧ ∃ other ∈ extra, field = .inr other)
     (unfinished : event ∉ state.config.cut.completed)
-    (timely : state.WithinDeadline timeouts event)
+    (meets : state.WithinDeadline timeouts event)
     (quiescent : ∀ event, ¬ state.AutomaticReady event)
     (invariant : state.BindingInvariant) :
     ∃ next, handle timeouts state ⟨id, .commitment event candidate⟩ = some next := by
@@ -179,15 +179,15 @@ theorem bindingIncludable_accepted_of_extends
         rw [eventActor]
         simpa only [sender] using inactive
       exact ⟨_, (handle_commitment_eq timeouts) state id event candidate owner payload outputEq
-        codeEq node readyNow timely active sender handleOwner vacantNow unusedNow⟩
+        codeEq node readyNow meets active sender handleOwner vacantNow unusedNow⟩
 
 /-- An authentic fresh call is accepted while its event is unfinished and timely.
-Other completions must retain its receipt association, and automatic service
+Other completions must retain its receipt association, and automatic completion
 must be quiescent. The guarded result may be either success or public failure. -/
-theorem freshServiceAcceptable_accepted_of_extends
+theorem freshPacketAcceptable_accepted_of_extends
     (state : State graph) (view : PublicView graph)
     (message : Message Player (WitnessedPacket graph))
-    (conforming : (freshServiceAcceptable timeouts) view message)
+    (conforming : (freshPacketAcceptable timeouts) view message)
     (event : graph.EventId) (ownerSolitary : graph.OwnerSolitary event)
     (named : message.payload.call.event? graph = some event)
     {extra : List graph.EventId}
@@ -197,7 +197,7 @@ theorem freshServiceAcceptable_accepted_of_extends
     (acceptedChanged : ∀ field, state.accepted field ≠ view.accepted field →
       view.accepted field = none ∧ ∃ other ∈ extra, field = .inr other)
     (unfinished : event ∉ state.config.cut.completed)
-    (timely : state.WithinDeadline timeouts event)
+    (meets : state.WithinDeadline timeouts event)
     (certified : ∀ fact ∈ message.payload.evidence.toList, fact.Holds state)
     (quiescent : ∀ event, ¬ state.AutomaticReady event)
     (invariant : state.BindingInvariant) :
@@ -211,7 +211,7 @@ theorem freshServiceAcceptable_accepted_of_extends
       subst actualEq
       exact bindingIncludable_accepted_of_extends timeouts state view
         id actual ownerSolitary candidate conforming.1 order together acceptedChanged unfinished
-        timely quiescent invariant
+        meets quiescent invariant
   | opening actual candidate raw =>
       change some actual = some event at named
       have actualEq : actual = event := Option.some.inj named
@@ -219,7 +219,7 @@ theorem freshServiceAcceptable_accepted_of_extends
       cases node : nodeView graph actual with
       | resolve owner payload binding checks outputEq codeEq =>
           obtain ⟨ready, _, certifiedPacket, sender, owned, associated, typed, _⟩ :=
-            ((freshServiceAcceptable_opening_iff timeouts) view id actual owner payload binding
+            ((freshPacketAcceptable_opening_iff timeouts) view id actual owner payload binding
               checks
               outputEq codeEq node candidate raw evidence token).mp conforming
           have readyNow := ready_of_eventReady_extends order ready unfinished
@@ -261,7 +261,7 @@ theorem freshServiceAcceptable_accepted_of_extends
             rw [eventActor]
             simpa only [sender] using inactive
           exact ⟨_, (handle_opening_eq timeouts) state id actual candidate owner payload binding
-            checks outputEq codeEq node readyNow timely active sender owned associatedNow value
+            checks outputEq codeEq node readyNow meets active sender owned associatedNow value
             verified stored result resolved⟩
       | bind _ _ _ _ =>
           have absent := conforming.2.2.2
@@ -272,4 +272,4 @@ theorem freshServiceAcceptable_accepted_of_extends
           rw [node] at absent
           exact absent.elim
 
-end Vegas.EventGraphRuntime
+end Vegas.Ledger

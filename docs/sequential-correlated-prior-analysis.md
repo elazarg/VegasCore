@@ -61,6 +61,6 @@ covers any finite family of sites and shared options. A lottery over pairs of si
 and legal pure alternatives refutes pooling if every shared option loses too much on
 average. This also tests sites with zero probability under initialized play.
 
-A runtime counterexample would still have to realize such options by legal decisions,
-meet the other source and runtime hypotheses, and rule out every
+A ledger counterexample would still have to realize such options by legal decisions,
+meet the other source and ledger hypotheses, and rule out every
 [preserving implementation](strategic-implementation.md) of the required kind.

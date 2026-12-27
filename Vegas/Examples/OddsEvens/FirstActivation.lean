@@ -6,20 +6,20 @@ public import Vegas.Examples.OddsEvens.LedgerClient
 
 @[expose] public section
 
-/-! # The first callback of the periodic Odds–Evens service -/
+/-! # The first activation of the periodic Odds–Evens ledger -/
 
 noncomputable section
 
 namespace Vegas.Examples.OddsEvensLedgerClient
 
-open OddsEvens EventGraphRuntime EventGraph Interaction GameTheory.Math.Probability
+open OddsEvens Ledger EventGraph Interaction GameTheory.Math.Probability
 
-local notation "schedule" => OddsEvensService.scheduler
-local notation "leakRule" => OddsEvensService.leaks
-local notation "limits" => OddsEvensService.timeouts
-local notation "startLaw" => OddsEvensService.initial
+local notation "schedule" => OddsEvensLedger.builder
+local notation "leakRule" => OddsEvensLedger.leaks
+local notation "limits" => OddsEvensLedger.timeouts
+local notation "startLaw" => OddsEvensLedger.initial
 
-private def initialState : EventGraphRuntime.State compiled :=
+private def initialState : Ledger.State compiled :=
   State.initial (setup.eventInputs (Env.empty (CellVal simpleExpr)))
 
 private theorem startLaw_eq : startLaw = PMF.pure initialState := by
@@ -28,7 +28,7 @@ private theorem startLaw_eq : startLaw = PMF.pure initialState := by
   rfl
 
 private theorem initial_quiescent (clock : Nat) (event : compiled.EventId) :
-    ¬ ({initialState with clock := clock} : EventGraphRuntime.State compiled).AutomaticReady
+    ¬ ({initialState with clock := clock} : Ledger.State compiled).AutomaticReady
       event := by
   intro automatic
   obtain ⟨_, _, disqualified⟩ := automatic.owned
@@ -68,7 +68,7 @@ private theorem initial_commands (execution : app.Execution) (cursor : Nat)
         (∃ event, command = .application (.expire event) ∧ cursor < 70) ∨
         (command = .application .advanceClock ∧ cursor = 70)) := by
   let view := execution.observeEnvironment app
-  unfold OddsEvensService.scheduler PeriodicService.scheduler
+  unfold OddsEvensLedger.builder Periodic.builder
   rw [cursorEq]
   have wait : app.pendingHeadCommand view = .wait := by
     simp [view, ReactiveApplication.pendingHeadCommand,
@@ -76,10 +76,10 @@ private theorem initial_commands (execution : app.Execution) (cursor : Nat)
   by_cases beforeQueue : cursor < 64
   · refine ⟨.wait, ?_, Or.inl ⟨rfl, by omega⟩⟩
     congr 1
-    have selected := PeriodicService.processing_command (graph := compiled)
+    have selected := Periodic.processing_command (graph := compiled)
       (roster := Equiv.refl Bool) (leaks := leakRule) 0 cursor view beforeQueue
     simp only [Nat.zero_mul, Nat.zero_add] at selected
-    change PeriodicService.command compiled (Equiv.refl Bool) leakRule cursor view =
+    change Periodic.command compiled (Equiv.refl Bool) leakRule cursor view =
       app.pendingHeadCommand view at selected
     exact selected.trans wait
   by_cases firstCycle : cursor < 71
@@ -94,9 +94,9 @@ private theorem initial_commands (execution : app.Execution) (cursor : Nat)
   · refine ⟨.wait, ?_, Or.inl ⟨rfl, by omega⟩⟩
     congr 1
     have within : cursor - 71 < 64 := by omega
-    have selected := PeriodicService.processing_command (graph := compiled)
+    have selected := Periodic.processing_command (graph := compiled)
       (roster := Equiv.refl Bool) (leaks := leakRule) 1 (cursor - 71) view within
-    change PeriodicService.command compiled (Equiv.refl Bool) leakRule
+    change Periodic.command compiled (Equiv.refl Bool) leakRule
       (71 + (cursor - 71)) view = app.pendingHeadCommand view at selected
     rwa [show 71 + (cursor - 71) = cursor by omega, wait] at selected
 
@@ -137,7 +137,7 @@ private theorem idle_prefix (cursor : Nat) (bound : cursor ≤ 135) :
         ReactiveApplication.resume]
       change PMF.pure {execution with environmentRecall := record} = PMF.pure next
       have applicationEq : ({initialState with clock := if 70 < cursor + 1 then 1 else 0} :
-          EventGraphRuntime.State compiled) = execution.application := by
+          Ledger.State compiled) = execution.application := by
         simp only [clock, ← state]
       exact congrArg PMF.pure (congrArg
         (fun application => {execution with application, environmentRecall := record})
@@ -159,7 +159,7 @@ private theorem idle_prefix (cursor : Nat) (bound : cursor ≤ 135) :
         PMF.pure_bind, PMF.pure_map]
       rfl
 
-/-- The periodic scheduler's first callback submits Even's commitment with
+/-- The periodic builder's first activation submits Even's commitment with
 the fair bit law and an empty preceding response recall. -/
 theorem periodic_first_activation :
     ∃ before : app.Execution,
@@ -184,7 +184,7 @@ theorem periodic_first_activation :
       (reactiveBinding limits leakRule even (eventId 0) BaseTy.bool (.success bit) 0))
   have selected : schedule before.environmentRecall (before.observeEnvironment app) =
       PMF.pure (.activate even) := by
-    change PMF.pure (PeriodicService.command compiled (Equiv.refl Bool) leakRule
+    change PMF.pure (Periodic.command compiled (Equiv.refl Bool) leakRule
       before.environmentRecall.length (before.observeEnvironment app)) = _
     rw [length]
     rfl
@@ -241,10 +241,10 @@ theorem periodic_first_activation :
   congr 1
   funext bit
   congr 1
-  exact canonicalServiceDecision_binding limits leakRule even past view (eventId 0)
+  exact canonicalResponse_binding limits leakRule even past view (eventId 0)
     BaseTy.bool rfl rfl rfl inactive 0 canonical (.success bit)
 
-/-- The execution immediately before the first callback has advanced the
+/-- The execution immediately before the first activation has advanced the
 clock once while retaining the initial graph state and network. -/
 theorem periodic_before_first_activation (execution : app.Execution)
     (law : app.roundsFrom startLaw schedule policy 135 = PMF.pure execution) :
@@ -263,7 +263,7 @@ theorem periodic_before_first_activation (execution : app.Execution)
   subst execution
   exact ⟨length, state, empty, receipts, logs⟩
 
-/-- Before the first scheduled callback, the initialized run is independent
+/-- Before the first scheduled activation, the initialized run is independent
 of the players' response policies. -/
 theorem periodic_first_activation_prior (players : Player → app.Policy)
     (execution : app.Execution)

@@ -30,7 +30,7 @@ ready independence and binding submission, and commutes with source-prefix obser
 
 noncomputable section
 
-namespace Vegas.EventGraphRuntime
+namespace Vegas.Ledger
 
 open EventGraph GameTheory.Math.Probability
 
@@ -274,7 +274,7 @@ private theorem actionDistribution_effectiveOpening_of_not_publication
 /-- Effective openings preserve ready independence of every base profile. -/
 theorem _root_.Vegas.EventGraph.ReadyIndependent.effectiveOpening
     {base : graph.BehavioralProfile} (independent : ReadyIndependent base) :
-    ReadyIndependent (EventGraphRuntime.effectiveOpening base) where
+    ReadyIndependent (Ledger.effectiveOpening base) where
   actorsDiffer := independent.actorsDiffer
   stable config event other ready otherReady different action value := by
     by_cases publication : (graph.outputLayout event).IsPublication
@@ -330,16 +330,16 @@ theorem prefixProfile_effectiveOpening (base : graph.BehavioralProfile) :
 /-- Effective opening does not change any binding submission. -/
 theorem _root_.Vegas.EventGraph.SubmitsBindings.effectiveOpening
     {base : graph.BehavioralProfile} (submits : graph.SubmitsBindings base) :
-    graph.SubmitsBindings (EventGraphRuntime.effectiveOpening base) := by
+    graph.SubmitsBindings (Ledger.effectiveOpening base) := by
   intro who event actor observation active action selected
   by_cases publication : (graph.outputLayout event).IsPublication
   · exact EventField.submitted_of_publication _ publication _
   · rw [effectiveOpening_of_not_publication base publication actor] at selected
     exact submits who event actor observation active action selected
 
-end Vegas.EventGraphRuntime
+end Vegas.Ledger
 
-namespace Vegas.EventGraphRuntime
+namespace Vegas.Ledger
 
 open EventGraph GameTheory.Math.Probability
 
@@ -376,4 +376,4 @@ theorem effectiveOpening_freezeBindingsBefore
           (by rw [outputEq]; trivial) _ _).symm
       · rw [ite_eq_right inside]
 
-end Vegas.EventGraphRuntime
+end Vegas.Ledger

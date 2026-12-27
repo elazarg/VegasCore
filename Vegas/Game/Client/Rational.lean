@@ -38,7 +38,7 @@ theorem exists_binary_policy_outside_code_range {Code : Type*} [Countable Code]
 
 variable {Player : Type} {app : ReactiveApplication Player} (menu : app.ResponseMenu)
 
-/-- Executable strategy data at each callback. Each row contains physical responses
+/-- Executable strategy data at each activation. Each row contains ledger responses
 permitted at the actual view and recall. -/
 abbrev RationalMenuPolicy (who : Player) :=
   (past : List app.PlayerEntry) → (view : app.PlayerView) →
@@ -48,36 +48,36 @@ namespace RationalMenuPolicy
 
 variable {menu} {who : Player}
 
-/-- A physical callback requires only its retained information and a uniform ticket. -/
+/-- A ledger activation requires only its retained information and a uniform ticket. -/
 @[macro_inline]
 def compile (policy : RationalMenuPolicy menu who) (past : List app.PlayerEntry)
     (view : app.PlayerView) : RationalDistribution.Sampler app.Action :=
   let row := (policy past view).compileSampler
   ⟨row.bound, row.positive, fun t => (row.sample t).val⟩
 
-/-- The ledger-only callback erases pending observations from both current and
+/-- The ledger-only activation erases pending observations from both current and
 remembered views before selecting its row. -/
 @[macro_inline]
 def compileLedger (policy : RationalMenuPolicy menu who) (past : List app.PlayerEntry)
     (view : app.PlayerView) : RationalDistribution.Sampler app.Action :=
   policy.compile (past.map fun e => e.ledgerOnly app) (view.ledgerOnly app)
 
-variable [DecidableEq Player] (initial : PMF app.State) (horizon : Nat) (scheduler : app.Scheduler)
+variable [DecidableEq Player] (initial : PMF app.State) (horizon : Nat) (builder : app.Builder)
 
 /-- The behavioral strategy represented by the rational rows, including the
 unique inactive choice. -/
 noncomputable def behavioral (policy : RationalMenuPolicy menu who) :
-    (menu.information initial horizon scheduler).BehavioralPolicy who
+    (menu.information initial horizon builder).BehavioralPolicy who
   | none => PMF.pure ⟨none, rfl⟩
   | some (past, view) => (policy past view).denote.map fun choice =>
       ⟨some choice.val, ⟨choice.val, choice.property, rfl⟩⟩
 
-/-- Equality of physical response laws at every callback, including off-path rows. -/
+/-- Equality of ledger response laws at every activation, including off-path rows. -/
 theorem compile_law (profile : ∀ i, RationalMenuPolicy menu i) (i : Player)
     (past : List app.PlayerEntry) (view : app.PlayerView) :
     ((profile i).compile past view).law =
-      menu.decodeProfile initial horizon scheduler
-        (fun j => (profile j).behavioral initial horizon scheduler) i past view := by
+      menu.decodeProfile initial horizon builder
+        (fun j => (profile j).behavioral initial horizon builder) i past view := by
   let row := profile i past view
   have projected := congrArg (PMF.map Subtype.val) row.compileSampler_correct
   simpa only [compile, RationalDistribution.Sampler.law,
@@ -86,36 +86,36 @@ theorem compile_law (profile : ∀ i, RationalMenuPolicy menu i) (i : Player)
     PMF.map_comp, Function.comp_def, ReactiveApplication.ResponseMenu.rawChoice, Option.getD_some]
     using projected
 
-/-- The executable ledger-only callbacks realize the semantic ledger profile. -/
+/-- The executable ledger-only activations realize the semantic ledger profile. -/
 theorem compileLedger_law (profile : ∀ i, RationalMenuPolicy menu i) (i : Player)
     (past : List app.PlayerEntry) (view : app.PlayerView) :
     ((profile i).compileLedger past view).law =
-      menu.ledgerProfile initial horizon scheduler
-        (fun j => (profile j).behavioral initial horizon scheduler) i past view :=
-  compile_law initial horizon scheduler profile i _ _
+      menu.ledgerProfile initial horizon builder
+        (fun j => (profile j).behavioral initial horizon builder) i past view :=
+  compile_law initial horizon builder profile i _ _
 
 end RationalMenuPolicy
 
 namespace ClientCompilation
 
-open SourceProgram EventGraphRuntime
+open SourceProgram Ledger
 
 variable {P : Type} [DecidableEq P] [Fintype P] {L : IExpr} [IExpr.ResultTypes L]
   {setup : Setup (Player := P) (L := L)} {timeouts : EventTimeouts setup.informationGraph}
   {leaks : MessageNetwork.ObservationRule P (WitnessedPacket setup.informationGraph)}
   {bounds : MessageBounds setup.informationGraph} {horizon : Nat}
-  {scheduler : (application setup timeouts leaks).Scheduler}
+  {builder : (application setup timeouts leaks).Builder}
   {Param : Type} {parameter : State L setup.context → Param}
   {utility : Param × PublicOutcome setup.program → P → ℝ} {exit : P → ℝ}
-  {spec : ClientSpec setup timeouts leaks bounds horizon scheduler parameter utility exit}
+  {spec : ClientSpec setup timeouts leaks bounds horizon builder parameter utility exit}
   {intended : setup.intendedModel.BehavioralAssessment}
 
 /-- Executable rows representing a certified assessment give its ordinary and ledger-only
-physical policies pointwise. The assessment and the representation proof stay outside the
-executable callbacks. -/
+policies pointwise. The assessment and the representation proof stay outside the
+executable activations. -/
 theorem clients_eq_of_rational_rows (compiled : ClientCompilation spec intended)
     (rows : ∀ i, RationalMenuPolicy (bounds.rawMenu timeouts leaks) i)
-    (represented : (fun i => (rows i).behavioral (initialDistribution setup) horizon scheduler) =
+    (represented : (fun i => (rows i).behavioral (initialDistribution setup) horizon builder) =
       compiled.assessment.strategy) (who : P) :
     (fun past view => ((rows who).compile past view).law) = compiled.clients who ∧
       (fun past view => ((rows who).compileLedger past view).law) = compiled.ledgerClients who := by

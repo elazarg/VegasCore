@@ -24,15 +24,15 @@ noncomputable section
 namespace Vegas
 
 open SourceProgram GameTheory GameTheory.Protocol GameTheory.Protocol.ExecutionProtocol
-  GameTheory.Math.Probability GameTheory.Protocol.InformationModel Interaction EventGraphRuntime
+  GameTheory.Math.Probability GameTheory.Protocol.InformationModel Interaction Ledger
 
 variable {Player : Type} [DecidableEq Player] [Fintype Player] {L : IExpr} [IExpr.ResultTypes L]
   {setup : Setup (Player := Player) (L := L)} {omits : Bool} {O : ProgramOutline setup omits}
   {timeouts : EventTimeouts setup.informationGraph}
   {leaks : MessageNetwork.ObservationRule Player (WitnessedPacket setup.informationGraph)}
   {bounds : MessageBounds setup.informationGraph} {horizon : Nat}
-  {scheduler : (application setup timeouts leaks).Scheduler}
-  {h later : (onePacketProtocol setup timeouts leaks bounds horizon scheduler).History}
+  {builder : (application setup timeouts leaks).Builder}
+  {h later : (onePacketProtocol setup timeouts leaks bounds horizon builder).History}
   {control : (application setup timeouts leaks).Control}
   {x y : (setup.offeredProtocol omits).History} {point : ProtocolState setup.program}
   {who : Player}
@@ -43,10 +43,10 @@ abbrev Owing (who : Player) (state : (application setup timeouts leaks).Protocol
     (ProtocolState.OwesFailure who setup.program) state
 
 /-- **The steps of the one-packet game**: a response of the player who is activated, or a
-scheduler round. -/
+builder round. -/
 theorem Ends.later_cases (ends : Ends h control)
     (moved : later ≠ (onePacketProtocol setup timeouts leaks bounds horizon
-      scheduler).initHistory) (prior : later.prior = h) :
+      builder).initHistory) (prior : later.prior = h) :
     (∃ who action, control.actor = some who ∧
         action ∈ bounds.onePacketActions timeouts leaks who (control.execution.logs who)
           (control.execution.observe (application setup timeouts leaks) who) ∧
@@ -64,17 +64,17 @@ theorem Ends.later_cases (ends : Ends h control)
   cases acting : control.actor with
   | some who =>
       have offered := ((onePacketInformation setup timeouts leaks bounds horizon
-        scheduler).menu_adequate who earlier (joint who)).mpr
+        builder).menu_adequate who earlier (joint who)).mpr
           ((onePacketProtocol setup timeouts leaks bounds horizon
-            scheduler).legalOption_of_legal legal who)
-      have info : (onePacketInformation setup timeouts leaks bounds horizon scheduler).infoOf who
+            builder).legalOption_of_legal legal who)
+      have info : (onePacketInformation setup timeouts leaks bounds horizon builder).infoOf who
           earlier = some (control.execution.logs who,
             control.execution.observe (application setup timeouts leaks) who) := ends.info acting
       rw [info] at offered
       obtain ⟨action, member, chosen⟩ := offered
       have reached : after ∈ ((application setup timeouts leaks).transition
-        (initialDistribution setup) horizon scheduler (some control) joint).support := reached
-      rw [transition_respond (horizon := horizon) (scheduler := scheduler) control acting
+        (initialDistribution setup) horizon builder (some control) joint).support := reached
+      rw [transition_respond (horizon := horizon) (builder := builder) control acting
         joint, show joint who = some action from chosen] at reached
       obtain rfl := (PMF.mem_support_pure_iff _ _).mp reached
       exact Or.inl ⟨who, action, rfl, member, rfl⟩
@@ -91,7 +91,7 @@ theorem Ends.later_cases (ends : Ends h control)
 /-- As long as nobody broke the rules before, only the last state matters. -/
 theorem Stands.place_later (stands : Stands O h control x point y)
     (moved : later ≠ (onePacketProtocol setup timeouts leaks bounds horizon
-      scheduler).initHistory) (prior : later.prior = h) : place O later = stand O later.state :=
+      builder).initHistory) (prior : later.prior = h) : place O later = stand O later.state :=
   ExecutionProtocol.History.readAll_next moved
     ((congrArg (place O) prior).trans stands.placed)
 
@@ -99,7 +99,7 @@ theorem owing_of_owes (current : h.state = some control)
     (decoded : decodedPoint setup control.execution.application.config = some point)
     (owes : ProtocolState.OwesFailure who setup.program point) : Owing who h.state := by
   obtain ⟨rank, ⟨residual⟩⟩ := protocol_sourceResidual (failureProfile setup.program)
-    (bounds.onePacketMenu timeouts leaks) horizon scheduler h.trace control current
+    (bounds.onePacketMenu timeouts leaks) horizon builder h.trace control current
   rw [current]
   refine ⟨rank, ⟨residual⟩, fun state decoded' => ?_⟩
   obtain rfl := Option.some.inj (residual.decode.symm.trans decoded')
@@ -110,7 +110,7 @@ theorem owing_of_disqualified (wellFormed : setup.WellFormed) (current : h.state
     (failed : who ∈ control.execution.application.config.disqualified) : Owing who h.state := by
   rw [current]
   obtain ⟨rank, ⟨residual⟩, holds⟩ := decodedState_intendedFor_or_owes wellFormed who
-    (failureProfile setup.program) (bounds.onePacketMenu timeouts leaks) horizon scheduler h.trace
+    (failureProfile setup.program) (bounds.onePacketMenu timeouts leaks) horizon builder h.trace
       control current
   refine ⟨rank, ⟨residual⟩, fun state decoded => (holds state decoded).resolve_left fun kept =>
     ProtocolState.not_disqualified_of_intendedFor who setup.program state kept ?_⟩
@@ -148,7 +148,7 @@ theorem Ends.sentChoice?_answered (ends : Ends h control) {choice : Option (OwnA
       obtain ⟨_, _, sender, ⟨serial, prepared⟩, _⟩ := correct
       have same : handle = (message.sender, .prepared serial) := Prod.ext sender prepared
       have fixed : control.execution.application.candidates.lookup handle ≠ .fresh := fun fresh =>
-        (preparedFresh_history horizon scheduler ends.rawTrace message.sender serial).mp
+        (preparedFresh_history horizon builder ends.rawTrace message.sender serial).mp
           (same ▸ fresh) ⟨message, input, rfl, event, same ▸ call⟩
       have lookup :=
         reactive_respond_candidate_fixed timeouts leaks control.execution who action handle fixed
@@ -165,7 +165,7 @@ theorem Ends.sentChoice?_answered (ends : Ends h control) {choice : Option (OwnA
 variable (omits) in
 /-- **A refused packet**: the open event is the player's, who has followed the rules, and a packet
 was sent for it with a choice that the program does not offer. -/
-structure Refused (h : (onePacketProtocol setup timeouts leaks bounds horizon scheduler).History)
+structure Refused (h : (onePacketProtocol setup timeouts leaks bounds horizon builder).History)
     (control : (application setup timeouts leaks).Control) (point : ProtocolState setup.program)
     (who : Player) : Prop extends Ends h control where
   decoded : decodedPoint setup control.execution.application.config = some point
@@ -205,19 +205,19 @@ include refused
 theorem owes_of_completes {event : setup.informationGraph.EventId}
     (acts : setup.informationGraph.actor? event = some who) {choice : Option (OwnAction Player L)}
     {handle : Option (Handle setup.informationGraph)}
-    {native : EventGraphRuntime.State setup.informationGraph}
-    (completes : Completes control.execution.application native event choice handle)
+    {onLedger : Ledger.State setup.informationGraph}
+    (completes : Completes control.execution.application onLedger event choice handle)
     (never : ∀ action ∈ choice, action ∉ ProtocolView.offered omits who setup.program
       (ProtocolState.observe who setup.program point))
     {after : (application setup timeouts leaks).Control}
-    (drained : after.execution.application = native.drain) : Owing who (some after) := by
+    (drained : after.execution.application = onLedger.drain) : Owing who (some after) := by
   obtain ⟨⟨ready, action, rfl, member⟩, _, _, _⟩ := completes
   obtain ⟨rank, ⟨residual⟩⟩ := protocol_sourceResidual (failureProfile setup.program)
-    (bounds.onePacketMenu timeouts leaks) horizon scheduler refused.trace control rfl
-  obtain ⟨successor, reached⟩ := residual.step event ready action native.config member
+    (bounds.onePacketMenu timeouts leaks) horizon builder refused.trace control rfl
+  obtain ⟨successor, reached⟩ := residual.step event ready action onLedger.config member
   rw [Option.some.inj ((decodedPoint_eq residual).symm.trans refused.decoded)] at reached
   have owes : DecodedHolds (ProtocolState.OwesFailure who setup.program) (rank + 1)
-      native.config := by
+      onLedger.config := by
     intro next decoded
     obtain rfl := Option.some.inj (successor.decode.symm.trans decoded)
     refine (ProtocolState.intendedFor_step who setup.program point _ _
@@ -228,7 +228,7 @@ theorem owes_of_completes {event : setup.informationGraph.EventId}
       ((eventOwner?_eq_actor setup.program event).trans acts) reached after
     exact never act decode (ProtocolView.offered_mono omits who setup.program _ offered)
   have path := successor.decodedHolds_path (owesFailure_stepClosed who) owes
-    native.drain_graph_steps
+    onLedger.drain_graph_steps
   rw [← drained] at path
   exact path
 
@@ -249,7 +249,7 @@ owes a failure. -/
 theorem Refused.persists (refused : Refused omits h control point who)
     (wellFormed : setup.WellFormed)
     (moved : later ≠ (onePacketProtocol setup timeouts leaks bounds horizon
-      scheduler).initHistory) (prior : later.prior = h) :
+      builder).initHistory) (prior : later.prior = h) :
     (∃ after, Refused omits later after point who) ∨
       Owing who later.state := by
   classical
@@ -315,7 +315,7 @@ theorem Refused.persists (refused : Refused omits h control point who)
               subst same
               exact undisturbed (congrArg (·.config) after) (congrArg (·.candidates) after)
                 ((congrArg (·.inputs) packets).trans inputs)
-          | some native =>
+          | some onLedger =>
               obtain ⟨name, named, opened, _⟩ := open_of_handle handled
               obtain rfl := setup.informationGraph.sequentialize_ready_unique _ opened ready
               obtain rfl := Option.some.inj ((refused.openPacket_eq input named ready).symm.trans
@@ -354,13 +354,13 @@ theorem Refused.persists (refused : Refused omits h control point who)
 variable (omits) in
 /-- The player has failed on the ledger: it owes a failure, or its packet was refused. -/
 def Failing (who : Player)
-    (h : (onePacketProtocol setup timeouts leaks bounds horizon scheduler).History) : Prop :=
+    (h : (onePacketProtocol setup timeouts leaks bounds horizon builder).History) : Prop :=
   Owing who h.state ∨ ∃ control point, Refused omits h control point who
 
 /-- **Whoever has failed stays so.** -/
 theorem Failing.persists (failing : Failing omits who h) (wellFormed : setup.WellFormed)
     (moved : later ≠ (onePacketProtocol setup timeouts leaks bounds horizon
-      scheduler).initHistory) (prior : later.prior = h) : Failing omits who later := by
+      builder).initHistory) (prior : later.prior = h) : Failing omits who later := by
   rcases failing with owes | ⟨_, point, refused⟩
   · subst prior
     obtain ⟨_, _, _, reached, here⟩ := History.exists_extend moved rfl
@@ -375,8 +375,8 @@ section Whole
 theorem Ends.orderly (ends : Ends h control)
     (clear : control.execution.application.config.disqualified = ∅) :
     Orderly setup timeouts leaks (some control) := by
-  intro r service who turn recorded message emitted
-  obtain rfl := Option.some.inj service
+  intro r ledger who turn recorded message emitted
+  obtain rfl := Option.some.inj ledger
   obtain ⟨entry, member, rfl⟩ := List.mem_map.mp recorded
   have output : message ∈ (application setup timeouts leaks).outputs
       (control.execution.logs who) := List.mem_filterMap.mpr ⟨entry, member, emitted⟩
@@ -420,7 +420,7 @@ theorem stand_eq_none_iff (O : ProgramOutline setup false) :
     | none => rw [current, stand_none] at lost; cases lost
     | some control =>
         obtain ⟨_, ⟨residual⟩⟩ := protocol_sourceResidual (failureProfile setup.program)
-          (bounds.onePacketMenu timeouts leaks) horizon scheduler h.trace control current
+          (bounds.onePacketMenu timeouts leaks) horizon builder h.trace control current
         have decoded := decodedPoint_eq residual
         obtain ⟨x, stands⟩ := Ends.exists_replayed ⟨current⟩ O decoded fun who owes =>
           free ⟨who, .inl (owing_of_owes current decoded owes)⟩
@@ -477,11 +477,11 @@ theorem stand_eq_none_iff (O : ProgramOutline setup false) :
 /-- **If players may not omit actions, then where a history stands can be read from its last
 state.** -/
 theorem place_eq_stand (O : ProgramOutline setup false)
-    (h : (onePacketProtocol setup timeouts leaks bounds horizon scheduler).History) :
+    (h : (onePacketProtocol setup timeouts leaks bounds horizon builder).History) :
     place O h = stand O h.state := by
   refine History.readAll_eq (fun later lost => ?_) h
   by_cases moved : later = (onePacketProtocol setup timeouts leaks bounds horizon
-      scheduler).initHistory
+      builder).initHistory
   · subst moved
     exact lost
   · obtain ⟨who, failing⟩ := (stand_eq_none_iff O).mp lost

@@ -16,7 +16,7 @@ disqualified owners and unavailable opening material produce silence.
 
 noncomputable section
 
-namespace Vegas.EventGraphRuntime
+namespace Vegas.Ledger
 
 open Interaction EventGraph GameTheory.Math.Probability
 
@@ -27,7 +27,7 @@ variable {Player : Type} [DecidableEq Player]
 
 /-- A resolution sends silence or an opening of a stored successful binding at
 its accepted owned handle. Its evidence representation is left explicit. -/
-theorem serviceDecision_resolution_cases
+theorem clientResponse_resolution_cases
     (who : Player) (past : List (reactiveApplication timeouts leaks).PlayerEntry)
     (view : (reactiveApplication timeouts leaks).PlayerView)
     (event : graph.EventId) (actor : Player) (payload : L.Ty)
@@ -38,7 +38,7 @@ theorem serviceDecision_resolution_cases
       (graph.nodes event) = .resolve actor payload binding checks)
     (node : nodeView graph event = .resolve actor payload binding checks outputEq codeEq)
     (choice : Bool) :
-    let response := serviceDecision timeouts leaks who past view event
+    let response := clientResponse timeouts leaks who past view event
       (cast (congrArg EventField.Action outputEq.symm) choice)
     response = ⟨none⟩ ∨ ∃ candidate value evidence,
       binding.get? view.application.observation.store = some (.success value) ∧
@@ -49,7 +49,7 @@ theorem serviceDecision_resolution_cases
   let action := cast (congrArg EventField.Action outputEq.symm) choice
   by_cases inactive : who ∈ view.application.publicView.observation.disqualified
   · left
-    simp only [serviceDecision, reactiveDecision, ite_eq_left inactive]
+    simp only [clientResponse, clientAction, ite_eq_left inactive]
     rfl
   have shape : reactiveResolutionPacket who event payload binding checks outputEq action
       view.application = none ∨
@@ -66,10 +66,10 @@ theorem serviceDecision_resolution_cases
       subst raw
       exact Or.inr ⟨candidate, value, stored, associated, owned, packet⟩
     · exact Or.inl silent
-  change serviceDecision timeouts leaks who past view event action = _ ∨ _
+  change clientResponse timeouts leaks who past view event action = _ ∨ _
   rcases shape with withheld | ⟨candidate, value, result, associated, owned, packet⟩
   · left
-    simp only [serviceDecision, reactiveDecision, ite_eq_right inactive, node, withheld,
+    simp only [clientResponse, clientAction, ite_eq_right inactive, node, withheld,
       Option.map_none]
     rfl
   · let first := WitnessedSubmission.normalizeReactive who view.application []
@@ -77,8 +77,8 @@ theorem serviceDecision_resolution_cases
     let evidence := (first.normalizeReactive who view.application
         (ReactiveApplication.ResponseMenu.knownPackets past view)).evidence
     refine Or.inr ⟨candidate, value, evidence, result, associated, owned, ?_⟩
-    change serviceDecision timeouts leaks who past view event action = _
-    simp only [serviceDecision, reactiveDecision, ite_eq_right inactive, node, packet,
+    change clientResponse timeouts leaks who past view event action = _
+    simp only [clientResponse, clientAction, ite_eq_right inactive, node, packet,
       Option.map_some,
       disclosureSubmission, WitnessedSubmission.normalizeReactive,
       Submission.normalizeReactive_none]
@@ -86,4 +86,4 @@ theorem serviceDecision_resolution_cases
       evidence, first, disclosureSubmission, WitnessedSubmission.normalizeReactive,
       Submission.normalizeReactive_none]
 
-end Vegas.EventGraphRuntime
+end Vegas.Ledger

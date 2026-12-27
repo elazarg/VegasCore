@@ -7,7 +7,7 @@ public import Vegas.Ledger.Menu.Compiled
 
 @[expose] public section
 
-/-! # Source choice support for the concrete full-source service
+/-! # Choices of the program that a client may have to encode
 
 The message bounds cover every fresh binding value. They
 therefore supply precisely the finite source alphabets needed to complete
@@ -21,7 +21,7 @@ namespace Vegas
 
 open SourceProgram
 
-open GameTheory.Math.Probability Interaction EventGraphRuntime
+open GameTheory.Math.Probability Interaction Ledger
 open GameTheory GameTheory.Protocol
 
 variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
@@ -44,9 +44,9 @@ private theorem finiteBindingTypes_of_outputs :
         finite event.succ owner payload kind)
 
 /-- The compiler's finite binding-value coverage supplies source
-choice finiteness without strengthening the source or native game. -/
-theorem sourceService_finiteBindingTypes (setup : Setup (Player := Player) (L := L))
-    {deps : setup.dataflowGraph.Dependencies} (bounds : MessageBounds (serviceGraph setup deps))
+choice finiteness without strengthening the source or ledger game. -/
+theorem finiteBindingTypes_of_initialValues (setup : Setup (Player := Player) (L := L))
+    {deps : setup.dataflowGraph.Dependencies} (bounds : MessageBounds (compiledGraph setup deps))
     (covered : bounds.CoversBindingValues) :
     setup.program.FiniteBindingTypes :=
   finiteBindingTypes_of_outputs setup.program (fun event owner payload kind =>

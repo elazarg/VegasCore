@@ -12,7 +12,7 @@ public import Vegas.Ledger.Contract.AutomaticCompletion
 
 One activation optionally transmits one packet. Private strategy memory is
 absent from game actions. Fresh commitment material is fixed by submission. The
-scheduler receives the authored envelope, while the player retains its own output.
+builder receives the authored envelope, while the player retains its own output.
 No private staging command is a strategic action of this protocol.
 Disqualification triggers bounded automatic completion in the same transition;
 the graph configuration is the sole authority for disqualification status.
@@ -22,7 +22,7 @@ packets at activation; its samples are hidden from scheduling.
 
 noncomputable section
 
-namespace Vegas.EventGraphRuntime
+namespace Vegas.Ledger
 
 open GameTheory.Math.Probability Interaction
 
@@ -50,7 +50,7 @@ def reactiveApplication (timeouts : EventTimeouts graph)
   observePending := leaks
 
 /-- Pending observation samples change only private network knowledge. Every
-supported activation has the same scheduler observation and recall entry. -/
+supported activation has the same builder observation and recall entry. -/
 theorem reactiveApplication_activation_schedulerInput (timeouts : EventTimeouts graph)
     (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
     (execution next : (reactiveApplication timeouts leaks).Execution) (who : Player)
@@ -65,23 +65,23 @@ theorem reactiveApplication_activation_schedulerInput (timeouts : EventTimeouts 
   rfl
 
 /-- Scheduling after an activation cannot distinguish its private pending
-observation samples, for any scheduler law. -/
-theorem reactiveApplication_activation_scheduler (timeouts : EventTimeouts graph)
+observation samples, for any builder law. -/
+theorem reactiveApplication_activation_builder (timeouts : EventTimeouts graph)
     (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
-    (scheduler : (reactiveApplication timeouts leaks).Scheduler)
+    (builder : (reactiveApplication timeouts leaks).Builder)
     (execution left right : (reactiveApplication timeouts leaks).Execution) (who : Player)
     (leftSupported : left ∈ (execution.environmentStep
       (reactiveApplication timeouts leaks) (.activate who)).support)
     (rightSupported : right ∈ (execution.environmentStep
       (reactiveApplication timeouts leaks) (.activate who)).support) :
-    scheduler left.environmentRecall (left.observeEnvironment ((reactiveApplication timeouts)
+    builder left.environmentRecall (left.observeEnvironment ((reactiveApplication timeouts)
       leaks)) =
-      scheduler right.environmentRecall
+      builder right.environmentRecall
         (right.observeEnvironment (reactiveApplication timeouts leaks)) := by
   have same := (reactiveApplication_activation_schedulerInput timeouts leaks execution left who
     leftSupported).trans (reactiveApplication_activation_schedulerInput timeouts leaks execution
       right who rightSupported).symm
-  exact congrArg (fun input => scheduler input.1 input.2) same
+  exact congrArg (fun input => builder input.1 input.2) same
 
 /-- Inclusion first checks the packet's readiness token, then runs the
 contract's call handler. A missing or foreign token is rejected. -/
@@ -105,8 +105,8 @@ theorem reactiveApplication_handle_eq_some (timeouts : EventTimeouts graph)
     (state next : State graph) (message : Message Player (WitnessedPacket graph))
     (accepted : (reactiveApplication timeouts leaks).handle state message = some next) :
     message.payload.tokenValid = true ∧
-      ∃ native, handle timeouts state ⟨message.id, message.payload.call⟩ = some native ∧
-        native.drain = next := by
+      ∃ onLedger, handle timeouts state ⟨message.id, message.payload.call⟩ = some onLedger ∧
+        onLedger.drain = next := by
   rw [reactiveApplication_handle] at accepted
   split at accepted
   · exact ⟨by assumption, Option.map_eq_some_iff.mp accepted⟩
@@ -117,8 +117,8 @@ theorem reactiveHandle_call {timeouts : EventTimeouts graph}
     {leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph)}
     {state next : State graph} {message : Message Player (WitnessedPacket graph)}
     (accepted : (reactiveApplication timeouts leaks).handle state message = some next) :
-    ∃ native, handle timeouts state ⟨message.id, message.payload.call⟩ = some native ∧
-      native.drain = next :=
+    ∃ onLedger, handle timeouts state ⟨message.id, message.payload.call⟩ = some onLedger ∧
+      onLedger.drain = next :=
   (reactiveApplication_handle_eq_some timeouts leaks state next message accepted).2
 
 /-- A call the contract rejects is rejected whatever its token. -/
@@ -132,7 +132,7 @@ theorem reactiveHandle_none {timeouts : EventTimeouts graph}
   · simp only [rejected, Option.map_none]
   · rfl
 
-/-- Automatic service preserves both tables after native environment service. -/
+/-- Automatic completion preserves both tables after a command of the builder. -/
 theorem reactiveApplication_environment_tables (timeouts : EventTimeouts graph)
     (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
     (state next : State graph) (command : EnvironmentCommand graph)
@@ -140,11 +140,11 @@ theorem reactiveApplication_environment_tables (timeouts : EventTimeouts graph)
       command).support) :
     next.accepted = state.accepted ∧ next.candidates = state.candidates := by
   change next ∈ ((environmentStep timeouts state command).map State.drain).support at supported
-  obtain ⟨native, moved, rfl⟩ := PMF.support_map .. ▸ supported
-  have prior := environmentStep_tables timeouts state native command moved
-  exact ⟨native.drain_tables.1.trans prior.1, native.drain_tables.2.1.trans prior.2⟩
+  obtain ⟨onLedger, moved, rfl⟩ := PMF.support_map .. ▸ supported
+  have prior := environmentStep_tables timeouts state onLedger command moved
+  exact ⟨onLedger.drain_tables.1.trans prior.1, onLedger.drain_tables.2.1.trans prior.2⟩
 
-/-- A clock tick preserves a quiescent graph and its activation timestamps. -/
+/-- A clock tick preserves a quiescent graph and its ready times. -/
 theorem reactiveApplication_tick_eq_pure (timeouts : EventTimeouts graph)
     (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
     (state : State graph) (quiescent : ∀ query, ¬ state.AutomaticReady query) :
@@ -254,16 +254,16 @@ theorem reactiveBinding_result (timeouts : EventTimeouts graph)
   submit_commitment_bindingResult execution.application who event payload result serial fresh
 
 /-- **Complete play.** Every legal terminal state has completed every event:
-the scheduler eventually samples, includes or expires each one. -/
+the builder eventually samples, includes or expires each one. -/
 def CompletesPlay (timeouts : EventTimeouts graph)
     (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
     (initial : PMF (reactiveApplication timeouts leaks).State) (horizon : Nat)
-    (scheduler : (reactiveApplication timeouts leaks).Scheduler) : Prop :=
+    (builder : (reactiveApplication timeouts leaks).Builder) : Prop :=
   ∀ (control : (reactiveApplication timeouts leaks).Control),
-    ((reactiveApplication timeouts leaks).protocol initial horizon scheduler).Trace
+    ((reactiveApplication timeouts leaks).protocol initial horizon builder).Trace
       (some control) →
-    ((reactiveApplication timeouts leaks).protocol initial horizon scheduler).terminal
+    ((reactiveApplication timeouts leaks).protocol initial horizon builder).terminal
       (some control) →
     control.execution.application.config.cut.Terminal
 
-end Vegas.EventGraphRuntime
+end Vegas.Ledger

@@ -7,11 +7,11 @@ public import Vegas.EventGraph.SchedulerErasure
 
 @[expose] public section
 
-/-! # The canonical ledger callback realizes the graph action distribution -/
+/-! # The canonical ledger activation realizes the graph action distribution -/
 
 noncomputable section
 
-namespace Vegas.EventGraphRuntime
+namespace Vegas.Ledger
 
 open Interaction GameTheory.Math.Probability
 
@@ -21,7 +21,7 @@ variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
 
 local notation "app" => reactiveApplication timeouts leaks
 
-/-- At an owner's actual turn the ledger callback implements the graph action law,
+/-- At an owner's actual turn the ledger activation implements the graph action law,
 including forced failure after a disqualification. -/
 theorem referencePolicy_actionDistribution (reference : graph.BehavioralProfile) (owner : Player)
     (current : (app).Execution) (event : graph.EventId)
@@ -30,7 +30,7 @@ theorem referencePolicy_actionDistribution (reference : graph.BehavioralProfile)
     referencePolicy timeouts leaks reference owner (current.logs owner)
         (current.observe (app) owner) =
       (EventGraph.actionDistribution reference current.application.config event).map
-        (canonicalServiceDecision timeouts leaks owner (current.logs owner)
+        (canonicalResponse timeouts leaks owner (current.logs owner)
           (current.observe (app) owner) event) := by
   rw [EventGraph.actionDistribution_of_actor reference current.application.config owned]
   unfold referencePolicy
@@ -40,7 +40,7 @@ theorem referencePolicy_actionDistribution (reference : graph.BehavioralProfile)
   rw [turn]
   simp only [dite_eq_left owned]
   by_cases inactive : owner ∈ current.application.config.disqualified
-  · rw [dite_eq_left inactive, PMF.pure_map, canonicalServiceDecision_disqualified timeouts leaks
+  · rw [dite_eq_left inactive, PMF.pure_map, canonicalResponse_disqualified timeouts leaks
       owner
       (current.logs owner) (current.observe (app) owner) event _ inactive]
     exact dite_eq_left inactive
@@ -50,7 +50,7 @@ theorem referencePolicy_actionDistribution (reference : graph.BehavioralProfile)
     rfl
 
 /-- At a fresh first turn with protected inclusion, the client draws the graph action
-and runs the canonical service decision. This includes randomized reference policies. -/
+and runs the canonical response. This includes randomized reference policies. -/
 theorem turnPolicy_first_actionDistribution (reference : graph.BehavioralProfile)
     (bound : graph.EventId → Nat) (turns : Nat) (owner : Player)
     (current : (app).Execution) (event : graph.EventId)
@@ -63,7 +63,7 @@ theorem turnPolicy_first_actionDistribution (reference : graph.BehavioralProfile
         reference owner
         (current.logs owner) (current.observe (app) owner) =
       (EventGraph.actionDistribution reference current.application.config event).map
-        (canonicalServiceDecision timeouts leaks owner (current.logs owner)
+        (canonicalResponse timeouts leaks owner (current.logs owner)
           (current.observe (app) owner) event) := by
   rw [turnPolicy_first owned first]
   have opportunity : referenceOpportunity timeouts leaks bound reference owner event
@@ -87,4 +87,4 @@ theorem turnPolicy_first_actionDistribution (reference : graph.BehavioralProfile
   rw [opportunity, referencePolicy_actionDistribution timeouts leaks reference owner current event
     (turnIndex_eq_zero_iff.mp first).1 owned]
 
-end Vegas.EventGraphRuntime
+end Vegas.Ledger

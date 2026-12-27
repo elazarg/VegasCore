@@ -421,7 +421,7 @@ def revealSuccessor {owner : Player} (published : VarId)
         none)⟩
 
 /-- Execute exactly one authoritative source semantics, retaining its complete
-terminal configuration. No callback exists at a disqualified owner's instruction. -/
+terminal configuration. No activation exists at a disqualified owner's instruction. -/
 def runFrom : {Γ : SourceCtx Player L} → {O : Finset VarId} →
     (program : SourceProgram Player L Γ O) → BehavioralProfile program → Config Player L Γ →
       PMF (Config Player L program.terminalCtx)

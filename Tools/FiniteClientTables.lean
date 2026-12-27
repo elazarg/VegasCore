@@ -25,7 +25,7 @@ variable [FinEnum ι] [FinEnum E.History] [FinEnum (Site M)]
   [∀ i (s : M.InformationSite i), FinEnum (M.Choice i s.1)]
   [∀ i (s : M.InformationSite i), FinEnum (M.InformationHistory i s.1)]
 
-/-- The numeric row and action slots used by the callback table and fidelity equations. -/
+/-- The numeric row and action slots used by the activation table and fidelity equations. -/
 def actionIndex (a : M.ActionCoordinate) : Nat × Nat :=
   (index (⟨a.1, a.2.1⟩ : Site M), index a.2.2)
 
@@ -69,12 +69,12 @@ def observed {A O : Type} [FinEnum A] [DecidableEq O] (observe : A → O) (mass 
   (toJson (atoms.map fun a => labels.idxOf (observe a)),
     toJson (labels.map fun o => Json.arr #[toJson "c", toJson (mass o)]))
 
-/-- A fixed source action law at a particular native site, in the export order. -/
+/-- A fixed source action law at a particular ledger site, in the export order. -/
 def prescribed (s : Site M) (mass : M.Choice s.1 s.2.1 → Nat) : Json :=
   Json.arr #[toJson (index s), toJson ((FinEnum.toList (M.Choice s.1 s.2.1)).map fun c =>
     Json.arr #[toJson "c", toJson (mass c)])]
 
-/-- A source belief constraint on the partial replay of native histories. -/
+/-- A source belief constraint on the partial replay of ledger histories. -/
 def replay {O : Type} [DecidableEq O] (s : Site M)
     (observe : M.InformationHistory s.1 s.2.1 → O) (mass : O → Nat) : Json :=
   let (labels, masses) := observed observe mass

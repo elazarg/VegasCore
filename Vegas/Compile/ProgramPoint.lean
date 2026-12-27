@@ -143,9 +143,9 @@ variable {point} {source : Config Player L Γ} {config : setup.informationGraph.
 
 /-- The graph configuration decodes to the state of the program. -/
 theorem Reads.decode (reads : point.Reads source config) :
-    sourceServicePrefix? setup rank config =
+    orderedPrefix? setup rank config =
       some (point.lift (ProtocolState.entry rest source)) := by
-  unfold sourceServicePrefix? serviceSourcePrefix?
+  unfold orderedPrefix? decodedPrefix?
   have read := point.transport 0
   simp only [Nat.add_zero] at read
   rw [read, ← reads.registry, ← reads.revelations,
@@ -278,7 +278,7 @@ theorem Reads.sample (reads : point.Reads source config) (value : L.Val payload)
         (point.sampleValue value)) where
   revelations := by simp only [sampleSuccessor, afterSample, reads.revelations]
   registry := by simp only [sampleSuccessor, afterSample, reads.registry]
-  checkpoint := reads.checkpoint.sample (native := config) name point.event (point.event_val _)
+  checkpoint := reads.checkpoint.sample (onLedger := config) name point.event (point.event_val _)
     (reads.ready _) point.sample_layout (fun ref => point.refs_before _ ref) point.sample_decode
     value
 
@@ -401,7 +401,7 @@ theorem Reads.commit (reads : point.Reads source config)
         (point.commitValue ((commitSuccessor name guard source choice).state.get .here))) where
   revelations := by simp only [commitSuccessor, afterCommit, reads.revelations]
   registry := by simp only [commitSuccessor, afterCommit, reads.registry]
-  checkpoint := reads.checkpoint.commit (native := config) name guard point.event
+  checkpoint := reads.checkpoint.commit (onLedger := config) name guard point.event
     (point.event_val _) (reads.ready _) point.commit_layout (fun ref => point.refs_before _ ref)
     choice (point.commit_decode choice)
 
@@ -596,7 +596,7 @@ theorem Reads.reveal (reads : point.Reads source config) (disclose : Bool) :
         (point.revealValue (disclosureResult published selected source disclose))) where
   revelations := by simp only [revealSuccessor, afterReveal, reads.revelations]
   registry := by simp only [revealSuccessor, afterReveal, reads.registry]
-  checkpoint := reads.checkpoint.reveal (native := config) published selected point.event
+  checkpoint := reads.checkpoint.reveal (onLedger := config) published selected point.event
     (point.event_val _) (reads.ready _) point.reveal_layout (fun ref => point.refs_before _ ref)
     disclose (point.reveal_decode disclose)
 

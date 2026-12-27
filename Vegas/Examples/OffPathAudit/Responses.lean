@@ -13,10 +13,10 @@ noncomputable section
 
 namespace Vegas.Examples.OffPathAudit
 
-open SourceProgram EventGraphRuntime Interaction GameTheory GameTheory.Protocol
+open SourceProgram Ledger Interaction GameTheory GameTheory.Protocol
   GameTheory.Math.Probability GameTheory.Enforcement
 
-theorem native_equilibrium_exists : Nonempty (ClientCompilation auditedSpec assessment) :=
+theorem ledger_equilibrium_exists : Nonempty (ClientCompilation auditedSpec assessment) :=
   intended_raw_sequentialEquilibrium_preserved auditedSpec assessment source_equilibrium
 
 abbrev raw := bounds.rawMenu deadlines leaks
@@ -87,7 +87,7 @@ theorem marker_forbidden (traffic : List (Message Player (WitnessedPacket graph)
   have owned := law.actor (event := event) (by rw [wire]; rfl)
   exact Option.some_ne_none message.sender owned.symm
 
-/-- One initial marker fixes the affine relation between the native expected payoff
+/-- One initial marker fixes the affine relation between the ledger expected payoff
 and the pure score, regardless of the subsequent contents or private response aliases. -/
 theorem marked_payoff (state : app.ProtocolState) (i : Player)
     (witness : ∃ r ∈ app.stateTraffic state, r.envelope.sender = i ∧
@@ -125,7 +125,7 @@ theorem response_hidden (ex : app.Execution) (i j : Player) (distinct : j ≠ i)
 def respondAt (ex : app.Execution) (i : Player) (a : app.Action) : app.Execution :=
   (activate i ex).respond app i a
 
-def callbackInput (ex : app.Execution) (i : Player) :=
+def activationInput (ex : app.Execution) (i : Player) :=
   (ex.logs i, (activate i ex).observe app i)
 
 private theorem foreign_fields (ex : app.Execution) (i j : Player) (ne : j ≠ i)
@@ -137,13 +137,13 @@ private theorem foreign_fields (ex : app.Execution) (i j : Player) (ne : j ≠ i
   refine ⟨hidden.2, congrArg ReactiveApplication.PlayerView.application hidden.1, ?_⟩
   rcases a with ⟨_ | s⟩ <;> rfl
 
-private theorem callbackInput_eq {ex next : app.Execution} {i : Player}
+private theorem activationInput_eq {ex next : app.Execution} {i : Player}
     (log : next.logs i = ex.logs i)
     (localView : next.application.playerView i = ex.application.playerView i)
     (receipts : next.receipts = ex.receipts)
     (messages : (activate i next).network.observe i = (activate i ex).network.observe i) :
-    callbackInput next i = callbackInput ex i := by
-  unfold callbackInput
+    activationInput next i = activationInput ex i := by
+  unfold activationInput
   apply Prod.ext log
   change ReactiveApplication.PlayerView.mk _ _ _ = _
   change (⟨_, next.application.playerView i, next.receipts⟩ : app.PlayerView) =
@@ -151,45 +151,45 @@ private theorem callbackInput_eq {ex next : app.Execution} {i : Player}
   rw [localView, receipts, messages]
 
 open Player in
-/-- On the marked branch, even the last callback has exactly the same inputs for
+/-- On the marked branch, even the last activation has exactly the same inputs for
 every preceding sequence of raw submissions. -/
-theorem hidden_callback_inputs (x y c : app.Action) :
+theorem hidden_activation_inputs (x y c : app.Action) :
     let ex := respondAt markedRoot first x
     let ey := respondAt ex second y
     let ec := respondAt ey productCheck c
-    callbackInput ex second = callbackInput markedRoot second ∧
-    callbackInput ey productCheck = callbackInput markedRoot productCheck ∧
-    callbackInput ec equalityCheck = callbackInput markedRoot equalityCheck := by
+    activationInput ex second = activationInput markedRoot second ∧
+    activationInput ey productCheck = activationInput markedRoot productCheck ∧
+    activationInput ec equalityCheck = activationInput markedRoot equalityCheck := by
   dsimp only
   have fields (ex : app.Execution) (i j : Player) (ne : j ≠ i) (a : app.Action) :=
     foreign_fields ex i j ne a
   have f := fields markedRoot first second (by decide) x
-  refine ⟨callbackInput_eq f.1 f.2.1 f.2.2 ?_, ?_, ?_⟩
+  refine ⟨activationInput_eq f.1 f.2.1 f.2.2 ?_, ?_, ?_⟩
   · rcases x with ⟨_ | s⟩ <;> rfl
   · have a := fields markedRoot first productCheck (by decide) x
     have b := fields (respondAt markedRoot first x) second productCheck (by decide) y
-    apply callbackInput_eq (b.1.trans a.1) (b.2.1.trans a.2.1) (b.2.2.trans a.2.2)
+    apply activationInput_eq (b.1.trans a.1) (b.2.1.trans a.2.1) (b.2.2.trans a.2.2)
     rcases x with ⟨_ | sx⟩ <;> rcases y with ⟨_ | sy⟩ <;> rfl
   · have a := fields markedRoot first equalityCheck (by decide) x
     have b := fields (respondAt markedRoot first x) second equalityCheck (by decide) y
     have d := fields (respondAt (respondAt markedRoot first x) second y) productCheck
       equalityCheck (by decide) c
-    apply callbackInput_eq (d.1.trans (b.1.trans a.1)) (d.2.1.trans (b.2.1.trans a.2.1))
+    apply activationInput_eq (d.1.trans (b.1.trans a.1)) (d.2.1.trans (b.2.1.trans a.2.1))
       (d.2.2.trans (b.2.2.trans a.2.2))
     rcases x with ⟨_ | sx⟩ <;> rcases y with ⟨_ | sy⟩ <;> rcases c with ⟨_ | sc⟩ <;> rfl
 
 open Player in
-/-- The four native rounds from the marked prefix draw independent raw rows in roster
+/-- The four ledger rounds from the marked prefix draw independent raw rows in roster
 order. This equality retains the whole execution, including each raw response alias. -/
 theorem marked_rounds (p : Player → app.Policy) :
-    let row i := p i (callbackInput markedRoot i).1 (callbackInput markedRoot i).2
+    let row i := p i (activationInput markedRoot i).1 (activationInput markedRoot i).2
     app.runRounds builder p 4 markedRoot =
       (row first).bind fun x => (row second).bind fun y =>
         (row productCheck).bind fun c => (row equalityCheck).map fun d =>
           respondAt (respondAt (respondAt (respondAt markedRoot first x) second y)
             productCheck c) equalityCheck d := by
   let row (ex : app.Execution) i :=
-    p i (callbackInput ex i).1 (callbackInput ex i).2
+    p i (activationInput ex i).1 (activationInput ex i).2
   have step (ex : app.Execution) (i : Player)
       (called : builder ex.environmentRecall (ex.observeEnvironment app) = PMF.pure (.activate i)) :
       app.round builder p ex = (row ex i).map (respondAt ex i) :=
@@ -200,26 +200,26 @@ theorem marked_rounds (p : Player → app.Policy) :
   simp only [Function.comp_apply]
   rw [ReactiveApplication.runRounds, step _ second rfl, PMF.bind_map]
   have secondRow : row (respondAt markedRoot first x) second = row markedRoot second :=
-    congrArg (fun pair => p second pair.1 pair.2) (hidden_callback_inputs x ⟨none⟩ ⟨none⟩).1
+    congrArg (fun pair => p second pair.1 pair.2) (hidden_activation_inputs x ⟨none⟩ ⟨none⟩).1
   rw [secondRow]
   apply congrArg (PMF.bind _); funext y
   simp only [Function.comp_apply]
   rw [ReactiveApplication.runRounds, step _ productCheck rfl, PMF.bind_map]
   have thirdRow : row (respondAt (respondAt markedRoot first x) second y) productCheck =
       row markedRoot productCheck := congrArg (fun pair => p productCheck pair.1 pair.2)
-        (hidden_callback_inputs x y ⟨none⟩).2.1
+        (hidden_activation_inputs x y ⟨none⟩).2.1
   rw [thirdRow]
   apply congrArg (PMF.bind _); funext c
   simp only [Function.comp_apply]
   rw [ReactiveApplication.runRounds, step _ equalityCheck rfl, PMF.bind_map]
   have lastRow := congrArg (fun pair => p equalityCheck pair.1 pair.2)
-    (hidden_callback_inputs x y c).2.2
+    (hidden_activation_inputs x y c).2.2
   change _ = row markedRoot equalityCheck at lastRow
   rw [show row (respondAt (respondAt (respondAt markedRoot first x) second y)
     productCheck c) equalityCheck = row markedRoot equalityCheck from lastRow]
   rfl
 
-/-- Any rational callback, including arbitrary splits among raw aliases, induces
+/-- Any rational activation, including arbitrary splits among raw aliases, induces
 a rational send probability after grouping its responses by transmission. -/
 def sendRate {i : Player} (policy : RationalMenuPolicy raw i)
     (past : List app.PlayerEntry) (view : app.PlayerView) : Set.Icc (0 : ℝ) 1 :=
@@ -231,7 +231,7 @@ theorem rational_sendRate {i : Player} (policy : RationalMenuPolicy raw i)
     ∃ q : ℚ, (sendRate policy past view).val = q :=
   ((policy.compile past view).finiteRational.map (fun a => a.transmission.isSome)).mass true
 
-theorem rational_callbacks_not_stage_nash (policies : ∀ i, RationalMenuPolicy raw i)
+theorem rational_activations_not_stage_nash (policies : ∀ i, RationalMenuPolicy raw i)
     (past : Player → List app.PlayerEntry) (view : Player → app.PlayerView) :
     ¬ IsNash stage (euPreference reward) (fun i => sendRate (policies i) (past i) (view i)) := by
   intro eqm

@@ -17,7 +17,7 @@ rejection is evaluated after transmission by the handler.
 
 noncomputable section
 
-namespace Vegas.EventGraphRuntime
+namespace Vegas.Ledger
 
 open Interaction EventGraph
 
@@ -41,7 +41,7 @@ private theorem resolve_not_bind {event : graph.EventId} {actor : Player} {paylo
   cases same
 
 /-- **Canonical FALSE is silence.** -/
-theorem canonicalServiceDecision_resolution_false
+theorem canonicalResponse_resolution_false
     (who : Player) (past : List (reactiveApplication timeouts leaks).PlayerEntry)
     (view : (reactiveApplication timeouts leaks).PlayerView)
     (event : graph.EventId) (actor : Player) (payload : L.Ty)
@@ -51,20 +51,20 @@ theorem canonicalServiceDecision_resolution_false
     (codeEq : cast (congrArg (EventCode graph.layout) outputEq)
       (graph.nodes event) = .resolve actor payload binding checks)
     (node : nodeView graph event = .resolve actor payload binding checks outputEq codeEq) :
-    canonicalServiceDecision timeouts leaks who past view event
+    canonicalResponse timeouts leaks who past view event
       (cast (congrArg EventField.Action outputEq.symm) false) = ⟨none⟩ := by
   by_cases inactive : who ∈ view.application.publicView.observation.disqualified
-  · exact canonicalServiceDecision_disqualified timeouts leaks who past view event _ inactive
-  · rw [canonicalServiceDecision_eq_of_not_bind timeouts leaks who past view event _
+  · exact canonicalResponse_disqualified timeouts leaks who past view event _ inactive
+  · rw [canonicalResponse_eq_of_not_bind timeouts leaks who past view event _
       (resolve_not_bind node)]
-    simp only [serviceDecision, reactiveDecision, ite_eq_right inactive, node,
+    simp only [clientResponse, clientAction, ite_eq_right inactive, node,
       reactiveResolutionPacket, cast_cast, cast_eq, Bool.false_eq_true, ↓reduceIte,
       Option.map_none]
     rfl
 
 /-- A requested canonical disclosure is silent when no stored successful binding
 has an accepted handle owned by the sender. -/
-theorem canonicalServiceDecision_resolution_unavailable
+theorem canonicalResponse_resolution_unavailable
     (who : Player) (past : List (reactiveApplication timeouts leaks).PlayerEntry)
     (view : (reactiveApplication timeouts leaks).PlayerView)
     (event : graph.EventId) (actor : Player) (payload : L.Ty)
@@ -78,14 +78,14 @@ theorem canonicalServiceDecision_resolution_unavailable
       binding.get? view.application.observation.store = some (.success value) →
         view.application.publicView.accepted binding.field = some candidate →
           candidate.1 ≠ who) :
-    canonicalServiceDecision timeouts leaks who past view event
+    canonicalResponse timeouts leaks who past view event
       (cast (congrArg EventField.Action outputEq.symm) true) = ⟨none⟩ := by
-  rw [canonicalServiceDecision_eq_of_not_bind timeouts leaks who past view event _
+  rw [canonicalResponse_eq_of_not_bind timeouts leaks who past view event _
     (resolve_not_bind node)]
-  rcases serviceDecision_resolution_cases timeouts leaks who past view event actor payload
+  rcases clientResponse_resolution_cases timeouts leaks who past view event actor payload
     binding checks outputEq codeEq node true with
       silent | ⟨candidate, value, _, resolved, associated, owned, _⟩
   · exact silent
   · exact (failed value candidate resolved associated owned).elim
 
-end Vegas.EventGraphRuntime
+end Vegas.Ledger

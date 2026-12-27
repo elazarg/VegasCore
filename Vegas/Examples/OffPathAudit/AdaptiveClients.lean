@@ -11,7 +11,7 @@ public import Vegas.Foundation.BinarySampling
 
 namespace Vegas.Examples.OffPathAudit
 
-open Interaction EventGraphRuntime GameTheory.Math.Probability Player Filter
+open Interaction Ledger GameTheory.Math.Probability Player Filter
 open scoped Topology
 
 /-- Rational arithmetic decides the cut of the positive root of twice x squared equals one. -/
@@ -40,7 +40,7 @@ theorem sample_root (x : Set.Icc (0 : ℝ) 1) (square : 2 * x.val ^ 2 = 1) :
   exact ⟨sampled.1, BinarySampling.pending_mass _ _ _, sampled.2⟩
 
 /-- The executable cut samples the forced first send bit of every completion of
-the four-ticket service, with the same result for the second player. -/
+the ledger with four tickets, with the same result for the second player. -/
 theorem sample_compiled_rate (compiled : ClientCompilation auditedSpec assessment) :
     Tendsto (fun n => ((BinarySampling.prefixLaw belowRoot 0 1 n) (some true)).toReal)
       atTop (𝓝 (probability compiled.clients first).val) ∧
@@ -78,7 +78,7 @@ private theorem matching_mean (t : Set.Icc (0 : ℝ) 1) (p : Player → Set.Icc 
   simp
 
 /-- Varying only evidence collection can force any interior real send probability
-at one fixed callback of every sequential equilibrium completion. -/
+at one fixed activation of every sequential equilibrium completion. -/
 theorem compiled_probability (t : Set.Icc (0 : ℝ) 1) (positive : 0 < t.val) (small : t.val < 1)
     (compiled : ClientCompilation (spec (matching t)) assessment) :
     (probability compiled.clients second).val = t.val := by
@@ -116,9 +116,9 @@ theorem compiled_probability (t : Set.Icc (0 : ℝ) 1) (positive : 0 < t.val) (s
     norm_num [mean, one] at silent
     linarith
 
-/-- Every countable language of ordinary physical clients misses a funded audit,
+/-- Every countable language of ordinary ledger clients misses a funded audit,
 even with this fixed deterministic source and with arbitrary adaptive local randomness.
-The interpreter may denote arbitrary laws but is fixed at the common native input. -/
+The interpreter may denote arbitrary laws but is fixed at the common ledger input. -/
 theorem exists_audit_outside_client_code {Code : Type*} [Countable Code]
     (interpret : Code → Player → app.Policy) :
     ∃ t : Set.Icc (0 : ℝ) 1, Nonempty (ClientCompilation (spec (matching t)) assessment) ∧

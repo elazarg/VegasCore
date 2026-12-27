@@ -9,7 +9,7 @@ public import Interaction.ReactiveEvaluation
 /-! # Canonical in-flight reactions and authenticated network recall
 
 Alice sends a packet; Bob privately observes it and replies before inclusion.
-The scheduler sees Bob's actual output and can revisit Alice. These are steps
+The builder sees Bob's actual output and can revisit Alice. These are steps
 of the canonical reactive protocol, with one response per activation.
 -/
 
@@ -40,7 +40,7 @@ def players : Bool → app.Policy := fun who _ view =>
   PMF.pure (send (if who then
     (view.messages.leaked.head?.map Message.payload).getD 0 + 1 else 7))
 
-def scheduler : app.Scheduler := fun history view =>
+def builder : app.Builder := fun history view =>
   PMF.pure (match history.length with
     | 0 => .activate false
     | 1 => .activate true
@@ -57,7 +57,7 @@ def e3 : app.Execution := { e2 with
 def e4 : app.Execution := e3.respond app true (send 8)
 
 def kernel : app.ProtocolState → PMF app.ProtocolState :=
-  app.controlStep (PMF.pure ()) 3 scheduler players
+  app.controlStep (PMF.pure ()) 3 builder players
 
 private theorem setup_step : kernel none = PMF.pure (some ⟨3, none, e0⟩) := by
   simp only [kernel, ReactiveApplication.controlStep, ReactiveApplication.actor,
@@ -67,7 +67,7 @@ private theorem setup_step : kernel none = PMF.pure (some ⟨3, none, e0⟩) := 
 private theorem activate_alice :
     kernel (some ⟨3, none, e0⟩) = PMF.pure (some ⟨2, some false, e1⟩) := by
   simp only [kernel, ReactiveApplication.controlStep, ReactiveApplication.actor,
-    Option.bind_some, ReactiveApplication.transition, scheduler, e0,
+    Option.bind_some, ReactiveApplication.transition, builder, e0,
     ReactiveApplication.Execution.initial, List.length_nil, PMF.pure_bind,
     ReactiveApplication.Execution.environmentStep, ReactiveApplication.Execution.observationContext,
     ReactiveApplication.observationContext, ReactiveApplication.Execution.observeEnvironment,
@@ -99,10 +99,10 @@ private theorem bob_reacts :
 
 /-- Actual canonical play reaches Bob's received-message response before any inclusion. -/
 theorem canonical_in_flight :
-    ((app.information (PMF.pure ()) 3 scheduler).runSingleMoverBehavioralFrom
-      (app.singleMover (PMF.pure ()) 3 scheduler)
+    ((app.information (PMF.pure ()) 3 builder).runSingleMoverBehavioralFrom
+      (app.singleMover (PMF.pure ()) 3 builder)
       (fun who => app.encodePolicy (players who)) 5
-      (app.protocol (PMF.pure ()) 3 scheduler).initHistory).map
+      (app.protocol (PMF.pure ()) 3 builder).initHistory).map
         ExecutionProtocol.History.state = PMF.pure (some ⟨1, none, e4⟩) := by
   rw [app.run_map_state]
   change (fun law => law.bind kernel)^[5] (PMF.pure none) = _
@@ -112,7 +112,7 @@ theorem canonical_in_flight :
 theorem reaction_before_inclusion :
     e4.network.pending = [⟨(false, 0), 7⟩, ⟨(true, 0), 8⟩] ∧
       e4.network.ledger = [] ∧ e4.receipts = [] ∧
-      scheduler e4.environmentRecall (e4.observeEnvironment app) =
+      builder e4.environmentRecall (e4.observeEnvironment app) =
         PMF.pure (.activate false) := ⟨rfl, rfl, rfl, rfl⟩
 
 /-- Every authored envelope appears once in submission order. -/

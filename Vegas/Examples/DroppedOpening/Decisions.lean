@@ -22,7 +22,7 @@ noncomputable section
 namespace Vegas.Examples.DroppedOpening
 
 open SourceProgram GameTheory GameTheory.Protocol GameTheory.Protocol.ExecutionProtocol
-  GameTheory.Protocol.InformationModel GameTheory.Math.Probability LateOpeningRuntimeSource
+  GameTheory.Protocol.InformationModel GameTheory.Math.Probability LateOpeningSource
 
 local notation "P" => setup.offeredProtocol true
 local notation "M" => setup.offeredModel true

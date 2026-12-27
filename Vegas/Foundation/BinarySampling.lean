@@ -24,7 +24,7 @@ def read (below : ℚ → Bool) (lo hi : ℚ) : List Bool → Option Bool
     else
       if bit then some false else read below lo mid rest
 
-/-- Independent fair bits in the order consumed by the callback. -/
+/-- Independent fair bits in the order consumed by the activation. -/
 noncomputable def fairPrefix : Nat → PMF (List Bool)
   | 0 => PMF.pure []
   | n + 1 => mix (1/2) (by norm_num) (by norm_num)
@@ -93,7 +93,7 @@ private theorem bracket (below : ℚ → Bool) {p : ℝ}
       norm_num [PMF.pure_apply]
       constructor <;> linarith only [bounds.1, bounds.2]
 
-/-- Under independent fair bits, the callback terminates almost surely and its eventual
+/-- Under independent fair bits, the activation terminates almost surely and its eventual
 probability of returning true is the threshold. The remaining mass after n bits is exact. -/
 theorem read_probability (below : ℚ → Bool) {p : ℝ} (valid : p ∈ Set.Icc 0 1)
     (correct : ∀ q : ℚ, q ∈ Set.Icc 0 1 → (below q = true ↔ (q : ℝ) < p)) :

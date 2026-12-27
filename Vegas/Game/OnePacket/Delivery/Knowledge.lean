@@ -25,23 +25,23 @@ noncomputable section
 namespace Vegas
 
 open SourceProgram GameTheory GameTheory.Protocol GameTheory.Protocol.ExecutionProtocol
-  GameTheory.Protocol.InformationModel Interaction EventGraphRuntime
+  GameTheory.Protocol.InformationModel Interaction Ledger
 
 variable {Player : Type} [DecidableEq Player] [Fintype Player] {L : IExpr} [IExpr.ResultTypes L]
   {setup : Setup (Player := Player) (L := L)} {omits : Bool} {O : ProgramOutline setup omits}
   {timeouts : EventTimeouts setup.informationGraph}
   {leaks : MessageNetwork.ObservationRule Player (WitnessedPacket setup.informationGraph)}
   {bounds : MessageBounds setup.informationGraph} {horizon : Nat}
-  {scheduler : (application setup timeouts leaks).Scheduler}
-  {h h' : (onePacketProtocol setup timeouts leaks bounds horizon scheduler).History}
+  {builder : (application setup timeouts leaks).Builder}
+  {h h' : (onePacketProtocol setup timeouts leaks bounds horizon builder).History}
   {control : (application setup timeouts leaks).Control}
   {x x' y : (setup.offeredProtocol omits).History}
   {point : ProtocolState setup.program} {who other : Player}
   {d d' : DeliveryRecord setup timeouts leaks}
 
-local notation "E" => onePacketProtocol setup timeouts leaks bounds horizon scheduler
-local notation "N" => onePacketInformation setup timeouts leaks bounds horizon scheduler
-local notation "D" => delivery O timeouts leaks bounds horizon scheduler
+local notation "E" => onePacketProtocol setup timeouts leaks bounds horizon builder
+local notation "N" => onePacketInformation setup timeouts leaks bounds horizon builder
+local notation "D" => delivery O timeouts leaks bounds horizon builder
 
 /-- What the player sees and what its key says, at its turn. -/
 theorem delivery_view_eq (acting : (D).Acting who h x d) :
@@ -103,7 +103,7 @@ theorem delivery_aware (acting : (D).Acting who h x d)
   rcases place_cases placed with ⟨before, _, _⟩ | ⟨control', _, _, stands, rfl⟩
   · have unseen : (N).infoOf who h'.trace = none := by
       refine ((bounds.onePacketMenu timeouts leaks).info (initialDistribution setup) horizon
-        scheduler who h'.trace).trans ?_
+        builder who h'.trace).trans ?_
       rw [before]
       rfl
     cases unseen.symm.trans same
@@ -116,7 +116,7 @@ theorem delivery_aware (acting : (D).Acting who h x d)
       have own : control'.execution.application.publicView.ownTurn? who = some event := by
         rw [contract]
         exact turn.own
-      have unsent : ¬ (serviceRecord setup timeouts leaks control').Sent := by
+      have unsent : ¬ (runRecord setup timeouts leaks control').Sent := by
         refine Option.not_isSome_iff_eq_none.mpr (openPacket_eq_none.mpr ?_)
         intro message input name named opened
         have opened : control'.execution.application.publicView.EventReady name := opened
@@ -229,11 +229,11 @@ theorem delivery_overdue (acting : (D).Acting who h x d)
       (control.execution.observe (application setup timeouts leaks) who)).Again
   · obtain ⟨earlier, member, there⟩ := before
     have there : earlier.1.1.ownTurn? who = some event := there.trans turn.own
-    cases found : ((serviceRecord setup timeouts leaks control).turns who).find?
+    cases found : ((runRecord setup timeouts leaks control).turns who).find?
         (fun turn => turn.1.1.ownTurn? who = some event) with
     | none => exact (List.find?_eq_none.mp found earlier member (decide_eq_true there)).elim
     | some first =>
-        refine (ServiceRecord.late_eq_some_iff _).mpr ⟨event, first,
+        refine (RunRecord.late_eq_some_iff _).mpr ⟨event, first,
           (PublicView.ownTurn?_spec _ _ _ turn.own).1, turn.owned, found, ?_⟩
         have here := of_decide_eq_true (List.find?_some (p := fun turn : TurnRecord setup timeouts
           leaks => decide (turn.1.1.ownTurn? who = some event)) found)
@@ -259,8 +259,8 @@ theorem delivery_arrives {way : TurnAct bounds.candidateCount} (acting : (D).Act
       (control.execution.observe (application setup timeouts leaks) who)))
   rw [DeliveryRecord.sent, turn.respond_of]
   refine Option.eq_none_iff_forall_ne_some.mpr fun other late => ?_
-  rcases ServiceRecord.late_respond _ late with before | ⟨_, unsent, _⟩
-  · obtain ⟨next, earlier, opened, acts, found, _⟩ := (ServiceRecord.late_eq_some_iff _).mp before
+  rcases RunRecord.late_respond _ late with before | ⟨_, unsent, _⟩
+  · obtain ⟨next, earlier, opened, acts, found, _⟩ := (RunRecord.late_eq_some_iff _).mp before
     obtain ⟨ready, acts'⟩ := PublicView.ownTurn?_spec _ _ _ turn.own
     obtain rfl := PublicView.eventReady_unique opened ready
     obtain rfl := Option.some.inj (acts.symm.trans acts')
@@ -269,7 +269,7 @@ theorem delivery_arrives {way : TurnAct bounds.candidateCount} (acting : (D).Act
     exact again ⟨earlier, List.mem_of_find?_eq_some found, there.trans turn.own.symm⟩
   · cases packet.symm.trans unsent
 
-/-- If a scheduler round leaves the regular histories, then players may not omit actions, and the
+/-- If a builder round leaves the regular histories, then players may not omit actions, and the
 owner of the open event has failed. -/
 theorem Stands.disqualified_of_lost {remaining : Nat}
     {execution next : (application setup timeouts leaks).Execution}
@@ -303,7 +303,7 @@ theorem actor_of_fails
     (possible : (D).Possible x (deliveryRecord setup timeouts leaks (some control)) .fails) :
     control.actor = none := by
   rcases possible.2 with ⟨_, member⟩ | ⟨_, same | ⟨_, same⟩⟩
-  · have member : Passage.fails ∈ (DeliveryRecord.passage O horizon scheduler
+  · have member : Passage.fails ∈ (DeliveryRecord.passage O horizon builder
       (deliveryRecord setup timeouts leaks (some control))).support := member
     change _ ∈ (match control.actor with
       | some who => PMF.pure _
@@ -326,7 +326,7 @@ theorem disqualified_of_reaches {n : Nat} (reaches : (E).ReachesWithin n h h')
   | refl _ _ => exact ⟨control, current, failed⟩
   | @step _ h _ joint legal after realized _ ih =>
       have realized : after ∈ ((application setup timeouts leaks).transition
-        (initialDistribution setup) horizon scheduler (some control) joint).support := by
+        (initialDistribution setup) horizon builder (some control) joint).support := by
           rw [← current]
           exact realized
       cases after with
@@ -344,7 +344,7 @@ theorem disqualified_of_reaches {n : Nat} (reaches : (E).ReachesWithin n h h')
           rw [← clear]
           exact reactive_protocol_disqualified_mono timeouts leaks (initialDistribution setup)
             horizon
-            scheduler control next joint realized
+            builder control next joint realized
 
 /-- **Everyone sees a failure.** -/
 theorem delivery_visible {n : Nat}
@@ -394,7 +394,7 @@ theorem delivery_visible {n : Nat}
   obtain ⟨control', _, _, turn, _⟩ := atTurn_of_turn acting.1 acting.2
   rw [turn.info turn.acting] at same
   have info := (bounds.onePacketMenu timeouts leaks).info (initialDistribution setup) horizon
-    scheduler who final.trace
+    builder who final.trace
   by_cases active : last.actor = some who
   · have info : (N).infoOf who final.trace = some (last.execution.logs who,
         last.execution.observe (application setup timeouts leaks) who) :=

@@ -21,7 +21,7 @@ open GameTheory GameTheory.Math.Probability
 
 variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
 
-/-- Every active binding callback submits an accepted binding, possibly unusable. -/
+/-- Every active binding activation submits an accepted binding, possibly unusable. -/
 def SubmitsBindings {who : Player} : {Γ : SourceCtx Player L} → {O : Finset VarId} →
     (program : SourceProgram Player L Γ O) → BehavioralPolicy who program → Prop
   | _, _, .ret _, _ => True

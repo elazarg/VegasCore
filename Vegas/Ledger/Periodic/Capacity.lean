@@ -9,13 +9,13 @@ public import Interaction.ReactiveResponseAccounting
 
 @[expose] public section
 
-/-! # Raw traffic capacity of the periodic physical service -/
+/-! # Raw traffic capacity of the periodic ledger -/
 
 noncomputable section
 
-namespace Vegas.EventGraphRuntime.PeriodicService
+namespace Vegas.Ledger.Periodic
 
-open EventGraphRuntime Interaction GameTheory GameTheory.Protocol
+open Ledger Interaction GameTheory GameTheory.Protocol
   GameTheory.Math.Probability
 
 variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
@@ -27,7 +27,7 @@ variable {graph : EventGraph Player L} {roster : Bool ≃ Player}
 local notation "app" => (reactiveApplication (timeouts graph)) leaks
 local notation "deadlines" => timeouts graph
 local notation "startLaw" => initial graph leaks inputLaw
-local notation "schedule" => scheduler graph roster leaks
+local notation "schedule" => builder graph roster leaks
 local notation "selectedCommand" => command graph roster leaks
 
 def activationCapacity (cursor : Nat) : Nat :=
@@ -151,7 +151,7 @@ private theorem include_pending_length_le (execution : (app).Execution)
     dsimp
     omega
 
-theorem pending_bound_invariant : (app).ServiceInvariant schedule (fun execution =>
+theorem pending_bound_invariant : (app).RunInvariant schedule (fun execution =>
     execution.network.pending.length ≤ execution.network.inputs.length) where
   respond execution owner response before := by
     rcases response with ⟨transmission⟩
@@ -172,7 +172,7 @@ theorem pending_bound_invariant : (app).ServiceInvariant schedule (fun execution
         simp only [ReactiveApplication.Execution.environmentStep, PMF.map_comp] at reached
         obtain ⟨selected, _, rfl⟩ := PMF.support_map .. ▸ reached
         exact le_rfl
-    | application native =>
+    | application onLedger =>
         simp only [ReactiveApplication.Execution.environmentStep, PMF.map_comp] at reached
         obtain ⟨state, _, rfl⟩ := PMF.support_map .. ▸ reached
         exact le_rfl
@@ -187,4 +187,4 @@ theorem pending_le_budget (control : (app).Control)
   (pending_bound_invariant.history startLaw horizon (fun _ _ => le_rfl) trace).trans
     (inputs_le_budget control trace)
 
-end Vegas.EventGraphRuntime.PeriodicService
+end Vegas.Ledger.Periodic

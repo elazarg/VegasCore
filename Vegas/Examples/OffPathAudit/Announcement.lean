@@ -11,7 +11,7 @@ public import Vegas.Examples.OffPathAudit.Settlement
 noncomputable section
 namespace Vegas.Examples.OffPathAudit
 
-open Interaction EventGraphRuntime Player
+open Interaction Ledger Player
 
 def firstPass (x y c d : app.Action) :=
   respondAt (respondAt (respondAt (respondAt start first x) second y) productCheck c)
@@ -53,7 +53,7 @@ theorem actions_of_markers (x y c d : app.Action)
     unique _ d (by simp) hd]
   exact ⟨rfl, rfl, rfl, rfl⟩
 
-/-- The fifth scheduler snapshot fixes whether any packet is disclosed later. -/
+/-- The fifth builder snapshot fixes whether any packet is disclosed later. -/
 def Rejected (ex : app.Execution) : Prop :=
   ∃ entry, ex.environmentRecall[4]? = some entry ∧
     entry.beforeView.network.inputs <+: ex.network.inputs ∧
@@ -118,7 +118,7 @@ theorem quiet_respond {ex : app.Execution} (q : Quiet ex) (i : Player) (a : app.
     Quiet (ex.respond app i a) := by
   rcases a with ⟨_ | s⟩ <;> exact q
 
-theorem rejected_invariant : raw.ServiceInvariant builder (fun ex => Rejected ex ∧ Quiet ex) := by
+theorem rejected_invariant : raw.RunInvariant builder (fun ex => Rejected ex ∧ Quiet ex) := by
   constructor
   · rintro ex i a ⟨bad,q⟩ _
     refine ⟨bad.extends ?_ ?_, quiet_respond q i a⟩

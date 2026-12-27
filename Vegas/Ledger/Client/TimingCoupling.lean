@@ -18,7 +18,7 @@ A turn-counted client draws, for each of its events, the turn at which it decide
 it is the mixture, over that draw, of the clients whose timing is fixed
 (`Vegas.turnPolicy_eq_timingMixture`). Fixing one event at the first turn moves the law of every
 run by at most the probability of a later turn at that event, and fixing all of them moves it by at
-most the product deferral error. This holds for every scheduler, initial law and deadline, and
+most the product deferral error. This holds for every builder, initial law and deadline, and
 whatever policies some players follow instead
 (`Vegas.overriddenTurnProfile_roundsFrom_bind_within`).
 -/
@@ -27,7 +27,7 @@ noncomputable section
 
 namespace Vegas
 
-open Interaction EventGraphRuntime EventGraph GameTheory.Math.Probability
+open Interaction Ledger EventGraph GameTheory.Math.Probability
 
 variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
   {graph : Vegas.EventGraph Player L} {timeouts : EventTimeouts graph}
@@ -37,21 +37,21 @@ variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
 local notation "app" => reactiveApplication timeouts leaks
 
 /-- The timing whose turn index at one event is fixed. -/
-def EventGraphRuntime.TurnTiming.fix {turns : Nat} (timing : TurnTiming graph turns)
+def Ledger.TurnTiming.fix {turns : Nat} (timing : TurnTiming graph turns)
     (event : graph.EventId) (slot : Fin (turns + 1)) :
     TurnTiming graph turns := fun other who owned =>
   if other = event then PMF.pure slot else timing other who owned
 
 /-- The timing whose turn indices at a list of events are fixed at the first
 turn. -/
-def EventGraphRuntime.TurnTiming.fixFirst {turns : Nat} (timing : TurnTiming graph turns) :
+def Ledger.TurnTiming.fixFirst {turns : Nat} (timing : TurnTiming graph turns) :
     List graph.EventId → TurnTiming graph turns
   | [] => timing
   | event :: rest => (timing.fix event 0).fixFirst rest
 
 omit [DecidableEq Player] in
 /-- Fixing every event at the first turn gives the first-turn timing. -/
-theorem EventGraphRuntime.TurnTiming.fixFirst_all {turns : Nat} (timing : TurnTiming graph turns) :
+theorem Ledger.TurnTiming.fixFirst_all {turns : Nat} (timing : TurnTiming graph turns) :
     timing.fixFirst (List.finRange _) = firstTurnTiming := by
   have general : ∀ (events : List graph.EventId)
       (current : TurnTiming graph turns) event who owned,
@@ -77,7 +77,7 @@ theorem EventGraphRuntime.TurnTiming.fixFirst_all {turns : Nat} (timing : TurnTi
 
 omit [DecidableEq Player] in
 /-- A fixed turn index changes no deferral weight but the event's own. -/
-theorem EventGraphRuntime.TurnTiming.fix_deferral_of_ne {turns : Nat}
+theorem Ledger.TurnTiming.fix_deferral_of_ne {turns : Nat}
     (timing : TurnTiming graph turns)
     (event other : graph.EventId) (slot : Fin (turns + 1))
     (different : other ≠ event) :
@@ -178,17 +178,17 @@ def overriddenTurnProfile (bound : graph.EventId → Nat) (turns : Nat)
 /-- Fixing one timing index retains its first-turn branch in every full execution law. -/
 theorem overriddenTurnProfile_fix_roundsFrom_bind_lower {β : Type}
     (initial : PMF (State graph))
-    (scheduler : (app).Scheduler) (horizon : Nat)
+    (builder : (app).Builder) (horizon : Nat)
     (bound : graph.EventId → Nat) {turns : Nat}
     (timing : TurnTiming graph turns) (profile : graph.BehavioralProfile)
     (override : Player → Option (app).Policy)
     (event : graph.EventId)
     (readout : (app).Execution → PMF β) :
     ∀ outcome, (1 - timing.deferral event) *
-      ((((app).roundsFrom initial scheduler
+      ((((app).roundsFrom initial builder
         (overriddenTurnProfile bound turns (timing.fix event 0) profile override) horizon).bind
           readout) outcome).toReal ≤
-      ((((app).roundsFrom initial scheduler
+      ((((app).roundsFrom initial builder
         (overriddenTurnProfile bound turns timing profile override) horizon).bind readout)
           outcome).toReal := by
   intro outcome
@@ -249,15 +249,15 @@ theorem overriddenTurnProfile_fix_roundsFrom_bind_lower {β : Type}
             · rw [Function.update_of_ne isOwner]
           rw [fixed 0]
           change (1 - timing.deferral event) *
-            ((((app).roundsFrom initial scheduler (Function.update base owner (member 0))
+            ((((app).roundsFrom initial builder (Function.update base owner (member 0))
               horizon).bind readout) outcome).toReal ≤
-            ((((app).roundsFrom initial scheduler base horizon).bind readout) outcome).toReal
+            ((((app).roundsFrom initial builder base horizon).bind readout) outcome).toReal
           unfold ReactiveApplication.roundsFrom
           rw [PMF.bind_bind, PMF.bind_bind]
           apply bind_same_initial_domination
           intro state _ value
           conv_rhs => rw [mixed]
-          rw [← (app).runRounds_policyMixture scheduler (timing event owner owned) member
+          rw [← (app).runRounds_policyMixture builder (timing event owner owned) member
             owner base horizon (ReactiveApplication.Execution.initial app state)]
           have prior : ((app).policyMixture (timing event owner owned) member).posterior
               ((ReactiveApplication.Execution.initial app state).logs owner) =
@@ -279,7 +279,7 @@ theorem overriddenTurnProfile_fix_roundsFrom_bind_lower {β : Type}
               ring
           rw [factor]
           exact bind_branch_lower (timing event owner owned) 0
-            (fun slot => ((app).runRounds scheduler (Function.update base owner (member slot))
+            (fun slot => ((app).runRounds builder (Function.update base owner (member slot))
               horizon (ReactiveApplication.Execution.initial app state)).bind readout) value
 
 omit [DecidableEq Player] in
@@ -293,25 +293,25 @@ private theorem retention_nonneg {turns : Nat} (timing : TurnTiming graph turns)
 
 theorem overriddenTurnProfile_roundsFrom_bind_lower {β : Type}
     (initial : PMF (State graph))
-    (scheduler : (app).Scheduler) (horizon : Nat)
+    (builder : (app).Builder) (horizon : Nat)
     (bound : graph.EventId → Nat) {turns : Nat}
     (timing : TurnTiming graph turns) (profile : graph.BehavioralProfile)
     (override : Player → Option (app).Policy)
     (readout : (app).Execution → PMF β) :
     ∀ outcome, (∏ event, (1 - timing.deferral event)) *
-      ((((app).roundsFrom initial scheduler
+      ((((app).roundsFrom initial builder
         (overriddenTurnProfile bound turns firstTurnTiming profile override)
           horizon).bind readout) outcome).toReal ≤
-      ((((app).roundsFrom initial scheduler
+      ((((app).roundsFrom initial builder
         (overriddenTurnProfile bound turns timing profile override) horizon).bind readout)
           outcome).toReal := by
   have general : ∀ (events : List graph.EventId), events.Nodup →
       ∀ current : TurnTiming graph turns, ∀ outcome,
       ((events.map fun event => 1 - current.deferral event).prod) *
-        ((((app).roundsFrom initial scheduler
+        ((((app).roundsFrom initial builder
           (overriddenTurnProfile bound turns (current.fixFirst events) profile override)
             horizon).bind readout) outcome).toReal ≤
-        ((((app).roundsFrom initial scheduler
+        ((((app).roundsFrom initial builder
           (overriddenTurnProfile bound turns current profile override) horizon).bind readout)
             outcome).toReal := by
     intro events
@@ -320,7 +320,7 @@ theorem overriddenTurnProfile_roundsFrom_bind_lower {β : Type}
     | cons event rest ih =>
         intro distinct current outcome
         obtain ⟨absent, restDistinct⟩ := List.nodup_cons.mp distinct
-        have step := overriddenTurnProfile_fix_roundsFrom_bind_lower initial scheduler horizon
+        have step := overriddenTurnProfile_fix_roundsFrom_bind_lower initial builder horizon
           bound current profile override event readout outcome
         have later := ih restDistinct (current.fix event 0) outcome
         have sameWeights :
@@ -340,59 +340,59 @@ theorem overriddenTurnProfile_roundsFrom_bind_lower {β : Type}
 
 theorem overriddenTurnProfile_roundsFrom_bind_within {β : Type}
     (initial : PMF (State graph))
-    (scheduler : (app).Scheduler) (horizon : Nat)
+    (builder : (app).Builder) (horizon : Nat)
     (bound : graph.EventId → Nat) {turns : Nat}
     (timing : TurnTiming graph turns) (profile : graph.BehavioralProfile)
     (override : Player → Option (app).Policy)
     (readout : (app).Execution → PMF β) :
     PMF.WithinTV timing.deferralError
-      (((app).roundsFrom initial scheduler
+      (((app).roundsFrom initial builder
         (overriddenTurnProfile bound turns timing profile override) horizon).bind readout)
-      (((app).roundsFrom initial scheduler
+      (((app).roundsFrom initial builder
         (overriddenTurnProfile bound turns firstTurnTiming profile override)
           horizon).bind readout) := by
   apply PMF.WithinTV.symm
   apply PMF.WithinTV.of_domination
   · exact Finset.prod_le_one₀ (fun event _ => retention_nonneg timing event)
       (fun event _ => by linarith [TurnTiming.deferral_nonneg timing event])
-  · exact overriddenTurnProfile_roundsFrom_bind_lower initial scheduler horizon
+  · exact overriddenTurnProfile_roundsFrom_bind_lower initial builder horizon
       bound timing profile override readout
 
-/-- **Honest timing coupling.** For every initial law and scheduler, the
+/-- **Honest timing coupling.** For every initial law and builder, the
 turn-counted clients of a timing, run from initialization and followed by any
 common kernel, are within the product deferral error of the first-turn
 clients. -/
 theorem turnPolicy_roundsFrom_bind_within {β : Type}
     (initial : PMF (State graph))
-    (scheduler : (app).Scheduler) (horizon : Nat)
+    (builder : (app).Builder) (horizon : Nat)
     (bound : graph.EventId → Nat) {turns : Nat}
     (timing : TurnTiming graph turns) (profile : graph.BehavioralProfile)
     (readout : (app).Execution → PMF β) :
     PMF.WithinTV timing.deferralError
-      (((app).roundsFrom initial scheduler
+      (((app).roundsFrom initial builder
         (graphClients bound turns timing profile) horizon).bind
           readout)
-      (((app).roundsFrom initial scheduler
+      (((app).roundsFrom initial builder
         (graphClients bound turns firstTurnTiming profile) horizon).bind readout) :=
-  overriddenTurnProfile_roundsFrom_bind_within initial scheduler horizon bound timing profile
+  overriddenTurnProfile_roundsFrom_bind_within initial builder horizon bound timing profile
     (fun _ => none) readout
 
-/-- **Deviated timing coupling.** For every initial law, scheduler and policy
+/-- **Deviated timing coupling.** For every initial law, builder and policy
 of one deviating player, the deviated turn-counted clients of a timing, run
 from initialization and followed by any common kernel, are within the product
 deferral error of the deviated first-turn clients. -/
 theorem turnPolicy_update_roundsFrom_bind_within {β : Type}
     (initial : PMF (State graph))
-    (scheduler : (app).Scheduler) (horizon : Nat)
+    (builder : (app).Builder) (horizon : Nat)
     (bound : graph.EventId → Nat) {turns : Nat}
     (timing : TurnTiming graph turns) (profile : graph.BehavioralProfile)
     (who : Player) (alternative : (app).Policy)
     (readout : (app).Execution → PMF β) :
     PMF.WithinTV timing.deferralError
-      (((app).roundsFrom initial scheduler
+      (((app).roundsFrom initial builder
         (Function.update (graphClients bound turns timing profile) who alternative) horizon).bind
           readout)
-      (((app).roundsFrom initial scheduler
+      (((app).roundsFrom initial builder
         (Function.update (graphClients bound turns firstTurnTiming profile)
           who alternative) horizon).bind readout) := by
   have shape (current : TurnTiming graph turns) :
@@ -405,7 +405,7 @@ theorem turnPolicy_update_roundsFrom_bind_within {β : Type}
       simp [overriddenTurnProfile]
     · simp [overriddenTurnProfile, same]
   rw [shape, shape]
-  exact overriddenTurnProfile_roundsFrom_bind_within initial scheduler horizon bound timing profile
+  exact overriddenTurnProfile_roundsFrom_bind_within initial builder horizon bound timing profile
     _ readout
 
 end Vegas

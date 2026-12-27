@@ -4,7 +4,7 @@ module
 
 public import Interaction.ReactiveRecall
 public import Interaction.ReactiveEnvironmentStep
-public import Interaction.ReactiveServiceInvariant
+public import Interaction.ReactiveRunInvariant
 
 @[expose] public section
 
@@ -12,7 +12,7 @@ public import Interaction.ReactiveServiceInvariant
 
 The network counter is determined by existing player recall. Silence,
 passive reads and inclusion do not allocate a serial. This holds for arbitrary
-raw responses and schedulers, independently of packet conformance.
+raw responses and builders, independently of packet conformance.
 -/
 
 noncomputable section
@@ -72,17 +72,17 @@ theorem environment_serialRecall (execution next : app.Execution) (command : app
         MessageNetwork.includePending, found] using valid
   · exact fun _ _ _ => valid
 
-theorem serialRecallInvariant (scheduler : app.Scheduler) :
-    app.ServiceInvariant scheduler (fun execution => execution.SerialRecall app) where
+theorem serialRecallInvariant (builder : app.Builder) :
+    app.RunInvariant builder (fun execution => execution.SerialRecall app) where
   respond := app.respond_serialRecall
   environment execution next command valid _ reached :=
     app.environment_serialRecall execution next command valid reached
 
-theorem serialRecall_history (scheduler : app.Scheduler) (initial : PMF app.State)
+theorem serialRecall_history (builder : app.Builder) (initial : PMF app.State)
     (horizon : Nat) {state : app.ProtocolState}
-    (trace : (app.protocol initial horizon scheduler).Trace state) :
-    serviceInvariant (fun execution => execution.SerialRecall app) state :=
-  (app.serialRecallInvariant scheduler).history initial horizon
+    (trace : (app.protocol initial horizon builder).Trace state) :
+    runInvariant (fun execution => execution.SerialRecall app) state :=
+  (app.serialRecallInvariant builder).history initial horizon
     (fun state _ => app.initial_serialRecall state) trace
 
 theorem environmentStep_nextSerial (execution next : app.Execution) (command : app.Command)

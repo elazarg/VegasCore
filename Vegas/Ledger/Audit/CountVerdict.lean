@@ -31,7 +31,7 @@ the same sender carry higher serials and cannot change it.
 
 noncomputable section
 
-namespace Vegas.EventGraphRuntime
+namespace Vegas.Ledger
 
 open Interaction EventGraph
 
@@ -179,4 +179,4 @@ theorem countPermits_append_self (traffic : List (Message Player (WitnessedPacke
   countPermits_append_later traffic [message] message fun other member _ => by
     rw [List.mem_singleton.mp member]
 
-end Vegas.EventGraphRuntime
+end Vegas.Ledger

@@ -6,14 +6,14 @@ public import Interaction.ReactiveDecisionInformation
 
 @[expose] public section
 
-/-! # Reactive runtime instances with explicit finite response menus
+/-! # Reactive applications with explicit finite response menus
 
 A menu depends only on the player's recall and current observation. The
-instance uses the application's existing transition, scheduler, observation
+instance uses the application's existing transition, builder, observation
 rule and clock. All legal histories of the instance embed into the full
-runtime. This is a restriction of available responses, not a claim that omitted
+application. This is a restriction of available responses, not a claim that omitted
 responses are strategically redundant or that equilibria transfer to the full
-runtime. Policies remain arbitrary mathematical functions of their inputs.
+application. Policies remain arbitrary mathematical functions of their inputs.
 -/
 
 noncomputable section
@@ -24,7 +24,7 @@ open GameTheory.Protocol GameTheory.Protocol.ExecutionProtocol GameTheory.Math.P
 
 variable {Principal : Type} (app : ReactiveApplication Principal)
 
-/-- An explicit runtime premise, independent of utilities and prescribed play.
+/-- An explicit premise on the application, independent of utilities and prescribed play.
 All responses within this menu, including errors, are available to deviations. -/
 structure ResponseMenu where
   actions : Principal → List app.PlayerEntry → app.PlayerView → Finset app.Action
@@ -41,7 +41,7 @@ def available (state : app.ProtocolState) (who : Principal) : Set app.Action :=
       (control.execution.observe app who)
 
 /-- Only availability changes. Every realized transition is the original one. -/
-def protocol (initial : PMF app.State) (horizon : Nat) (scheduler : app.Scheduler) :
+def protocol (initial : PMF app.State) (horizon : Nat) (builder : app.Builder) :
     ExecutionProtocol Principal where
   State := app.ProtocolState
   Action _ := app.Action
@@ -49,7 +49,7 @@ def protocol (initial : PMF app.State) (horizon : Nat) (scheduler : app.Schedule
   active state who := app.actor state = some who
   available := menu.available
   terminal := app.terminal
-  step state joint := app.transition initial horizon scheduler state joint.1
+  step state joint := app.transition initial horizon builder state joint.1
   progress state _ := by
     classical
     cases state with
@@ -66,47 +66,47 @@ def protocol (initial : PMF app.State) (horizon : Nat) (scheduler : app.Schedule
               (control.execution.observe app who)).choose_spec
         · simp [active, actor]
 
-theorem legal_raw (initial : PMF app.State) (horizon : Nat) (scheduler : app.Scheduler)
+theorem legal_raw (initial : PMF app.State) (horizon : Nat) (builder : app.Builder)
     {state : app.ProtocolState} {joint : Principal → Option app.Action}
-    (legal : (menu.protocol initial horizon scheduler).Legal state joint) :
-    (app.protocol initial horizon scheduler).Legal state joint := by
+    (legal : (menu.protocol initial horizon builder).Legal state joint) :
+    (app.protocol initial horizon builder).Legal state joint := by
   refine ⟨legal.1, fun who => ?_⟩
   have localLegal := legal.2 who
   cases chosen : joint who <;> rw [chosen] at localLegal
   · exact localLegal
   · exact ⟨localLegal.1, Set.mem_univ _⟩
 
-def toRawTrace (initial : PMF app.State) (horizon : Nat) (scheduler : app.Scheduler) :
-    ∀ {state}, (menu.protocol initial horizon scheduler).Trace state →
-      (app.protocol initial horizon scheduler).Trace state
+def toRawTrace (initial : PMF app.State) (horizon : Nat) (builder : app.Builder) :
+    ∀ {state}, (menu.protocol initial horizon builder).Trace state →
+      (app.protocol initial horizon builder).Trace state
   | _, .start => .start
   | _, .extend prior joint legal realized =>
-      .extend (toRawTrace initial horizon scheduler prior) joint
-        (menu.legal_raw initial horizon scheduler legal) realized
+      .extend (toRawTrace initial horizon builder prior) joint
+        (menu.legal_raw initial horizon builder legal) realized
 
-def toRawHistory (initial : PMF app.State) (horizon : Nat) (scheduler : app.Scheduler)
-    (history : (menu.protocol initial horizon scheduler).History) :
-    (app.protocol initial horizon scheduler).History :=
-  ⟨history.state, menu.toRawTrace initial horizon scheduler history.trace⟩
+def toRawHistory (initial : PMF app.State) (horizon : Nat) (builder : app.Builder)
+    (history : (menu.protocol initial horizon builder).History) :
+    (app.protocol initial horizon builder).History :=
+  ⟨history.state, menu.toRawTrace initial horizon builder history.trace⟩
 
 @[simp]
 theorem toRawTrace_length (initial : PMF app.State) (horizon : Nat)
-    (scheduler : app.Scheduler) {state}
-    (trace : (menu.protocol initial horizon scheduler).Trace state) :
-    (menu.toRawTrace initial horizon scheduler trace).length = trace.length := by
+    (builder : app.Builder) {state}
+    (trace : (menu.protocol initial horizon builder).Trace state) :
+    (menu.toRawTrace initial horizon builder trace).length = trace.length := by
   induction trace with
   | start => rfl
   | extend prior joint legal realized ih => exact congrArg Nat.succ ih
 
-theorem bounded (initial : PMF app.State) (horizon : Nat) (scheduler : app.Scheduler) :
-    (menu.protocol initial horizon scheduler).BoundedHorizon (2 * horizon + 1) := by
+theorem bounded (initial : PMF app.State) (horizon : Nat) (builder : app.Builder) :
+    (menu.protocol initial horizon builder).BoundedHorizon (2 * horizon + 1) := by
   intro state trace enough
-  apply app.bounded initial horizon scheduler state
-    (menu.toRawTrace initial horizon scheduler trace)
+  apply app.bounded initial horizon builder state
+    (menu.toRawTrace initial horizon builder trace)
   simpa only [toRawTrace_length] using enough
 
-def signals (initial : PMF app.State) (horizon : Nat) (scheduler : app.Scheduler) :
-    InfoSignals (menu.protocol initial horizon scheduler) where
+def signals (initial : PMF app.State) (horizon : Nat) (builder : app.Builder) :
+    InfoSignals (menu.protocol initial horizon builder) where
   PublicSignal := Unit
   PrivateSignal _ := app.Info
   initialPublic := ()
@@ -117,21 +117,21 @@ def signals (initial : PMF app.State) (horizon : Nat) (scheduler : app.Scheduler
   initInfo _ view _ := view
   pushInfo _ _ _ view _ := view
 
-theorem info (initial : PMF app.State) (horizon : Nat) (scheduler : app.Scheduler)
-    (who : Principal) : ∀ {state} (trace : (menu.protocol initial horizon scheduler).Trace state),
-    (menu.signals initial horizon scheduler).infoOf who trace = app.observe who state
+theorem info (initial : PMF app.State) (horizon : Nat) (builder : app.Builder)
+    (who : Principal) : ∀ {state} (trace : (menu.protocol initial horizon builder).Trace state),
+    (menu.signals initial horizon builder).infoOf who trace = app.observe who state
   | _, .start => rfl
   | _, .extend _ _ _ _ => rfl
 
-def information (initial : PMF app.State) (horizon : Nat) (scheduler : app.Scheduler) :
-    InformationModel (menu.protocol initial horizon scheduler) where
-  toInfoSignals := menu.signals initial horizon scheduler
+def information (initial : PMF app.State) (horizon : Nat) (builder : app.Builder) :
+    InformationModel (menu.protocol initial horizon builder) where
+  toInfoSignals := menu.signals initial horizon builder
   menu who info := match info with
     | none => {none}
     | some (past, view) => {choice | ∃ action ∈ menu.actions who past view, choice = some action}
   menu_adequate := by
     intro who state trace choice
-    rw [menu.info initial horizon scheduler who trace]
+    rw [menu.info initial horizon builder who trace]
     cases state with
     | none => cases choice <;> simp [observe, LegalOption, protocol, actor]
     | some control =>
@@ -141,20 +141,20 @@ def information (initial : PMF app.State) (horizon : Nat) (scheduler : app.Sched
 
 /-- The finite presentation leaves the player's complete observation unchanged. -/
 theorem info_toRawTrace (initial : PMF app.State) (horizon : Nat)
-    (scheduler : app.Scheduler) (who : Principal) {state}
-    (trace : (menu.protocol initial horizon scheduler).Trace state) :
-    (app.information initial horizon scheduler).infoOf who
-        (menu.toRawTrace initial horizon scheduler trace) =
-      (menu.information initial horizon scheduler).infoOf who trace := by
-  change (app.signals initial horizon scheduler).infoOf who _ =
-    (menu.signals initial horizon scheduler).infoOf who _
+    (builder : app.Builder) (who : Principal) {state}
+    (trace : (menu.protocol initial horizon builder).Trace state) :
+    (app.information initial horizon builder).infoOf who
+        (menu.toRawTrace initial horizon builder trace) =
+      (menu.information initial horizon builder).infoOf who trace := by
+  change (app.signals initial horizon builder).infoOf who _ =
+    (menu.signals initial horizon builder).infoOf who _
   rw [app.info, menu.info]
 
-variable (initial : PMF app.State) (horizon : Nat) (scheduler : app.Scheduler)
+variable (initial : PMF app.State) (horizon : Nat) (builder : app.Builder)
 
 def rawChoice (who : Principal) (info : app.Info)
-    (choice : (menu.information initial horizon scheduler).Choice who info) :
-    (app.information initial horizon scheduler).Choice who info := by
+    (choice : (menu.information initial horizon builder).Choice who info) :
+    (app.information initial horizon builder).Choice who info := by
   refine ⟨choice.1, ?_⟩
   have member := choice.2
   cases info with
@@ -168,50 +168,50 @@ def rawChoice (who : Principal) (info : app.Info)
       rw [same]; rfl
 
 def rawSite (who : Principal)
-    (site : (menu.information initial horizon scheduler).InformationSite who) :
-    (app.information initial horizon scheduler).InformationSite who := by
+    (site : (menu.information initial horizon builder).InformationSite who) :
+    (app.information initial horizon builder).InformationSite who := by
   refine ⟨site.1, ?_⟩
   obtain ⟨history, running, action, legal⟩ := site.2
-  refine ⟨⟨menu.toRawHistory initial horizon scheduler history.1, ?_⟩,
+  refine ⟨⟨menu.toRawHistory initial horizon builder history.1, ?_⟩,
     running, action, ?_⟩
-  · exact (menu.info_toRawTrace initial horizon scheduler who history.1.trace).trans history.2
-  · exact (menu.rawChoice initial horizon scheduler who site.1 ⟨some action, legal⟩).2
+  · exact (menu.info_toRawTrace initial horizon builder who history.1.trace).trans history.2
+  · exact (menu.rawChoice initial horizon builder who site.1 ⟨some action, legal⟩).2
 
 def rawInformationHistory (who : Principal)
-    (site : (menu.information initial horizon scheduler).InformationSite who)
-    (history : (menu.information initial horizon scheduler).InformationHistory who site.1) :
-    (app.information initial horizon scheduler).InformationHistory who
-      (menu.rawSite initial horizon scheduler who site).1 :=
-  ⟨menu.toRawHistory initial horizon scheduler history.1,
-    (menu.info_toRawTrace initial horizon scheduler who history.1.trace).trans history.2⟩
+    (site : (menu.information initial horizon builder).InformationSite who)
+    (history : (menu.information initial horizon builder).InformationHistory who site.1) :
+    (app.information initial horizon builder).InformationHistory who
+      (menu.rawSite initial horizon builder who site).1 :=
+  ⟨menu.toRawHistory initial horizon builder history.1,
+    (menu.info_toRawTrace initial horizon builder who history.1.trace).trans history.2⟩
 
-theorem reaches_raw {first last : (menu.protocol initial horizon scheduler).History}
-    {fuel : Nat} (path : (menu.protocol initial horizon scheduler).ReachesWithin fuel first last) :
-    (app.protocol initial horizon scheduler).ReachesWithin fuel
-      (menu.toRawHistory initial horizon scheduler first)
-      (menu.toRawHistory initial horizon scheduler last) := by
+theorem reaches_raw {first last : (menu.protocol initial horizon builder).History}
+    {fuel : Nat} (path : (menu.protocol initial horizon builder).ReachesWithin fuel first last) :
+    (app.protocol initial horizon builder).ReachesWithin fuel
+      (menu.toRawHistory initial horizon builder first)
+      (menu.toRawHistory initial horizon builder last) := by
   induction path with
   | refl _ history => exact .refl _ _
   | step joint legal realized rest ih =>
-      exact .step joint (menu.legal_raw initial horizon scheduler legal) realized ih
+      exact .step joint (menu.legal_raw initial horizon builder legal) realized ih
 
 theorem informationSite_allNonterminal (who : Principal)
-    (site : (menu.information initial horizon scheduler).InformationSite who) :
+    (site : (menu.information initial horizon builder).InformationSite who) :
     site.AllNonterminal := by
   intro history
-  exact app.informationSite_allNonterminal initial horizon scheduler who
-    (menu.rawSite initial horizon scheduler who site)
-    (menu.rawInformationHistory initial horizon scheduler who site history)
+  exact app.informationSite_allNonterminal initial horizon builder who
+    (menu.rawSite initial horizon builder who site)
+    (menu.rawInformationHistory initial horizon builder who site history)
 
 theorem decisionInformationAntichain :
-    (menu.information initial horizon scheduler).DecisionInformationAntichain := by
+    (menu.information initial horizon builder).DecisionInformationAntichain := by
   intro who site first second joint legal target realized fuel path
-  exact app.decisionInformationAntichain initial horizon scheduler who
-    (menu.rawSite initial horizon scheduler who site)
-    (menu.rawInformationHistory initial horizon scheduler who site first)
-    (menu.rawInformationHistory initial horizon scheduler who site second)
-    joint (menu.legal_raw initial horizon scheduler legal) target realized fuel
-    (menu.reaches_raw initial horizon scheduler path)
+  exact app.decisionInformationAntichain initial horizon builder who
+    (menu.rawSite initial horizon builder who site)
+    (menu.rawInformationHistory initial horizon builder who site first)
+    (menu.rawInformationHistory initial horizon builder who site second)
+    joint (menu.legal_raw initial horizon builder legal) target realized fuel
+    (menu.reaches_raw initial horizon builder path)
 
 end ResponseMenu
 end Interaction.ReactiveApplication

@@ -9,9 +9,9 @@ public import GameTheoryExtensions.Math.Probability.Support
 
 @[expose] public section
 
-/-! # Evaluation by scheduler rounds
+/-! # Evaluation by builder rounds
 
-A round executes one scheduler command and, for activation, the selected
+A round executes one builder command and, for activation, the selected
 player response. This is an evaluator for the canonical protocol: the exact
 law below retains its complete execution state and private recall. It does
 not change the protocol's histories, strategic decisions, or subgames.
@@ -40,16 +40,16 @@ def dispatch (players : Principal → app.Policy) (command : app.Command)
     (execution : app.Execution) : PMF app.Execution :=
   (execution.environmentStep app command).bind (app.resume players (command.actor? app))
 
-def round (scheduler : app.Scheduler) (players : Principal → app.Policy)
+def round (builder : app.Builder) (players : Principal → app.Policy)
     (execution : app.Execution) : PMF app.Execution :=
-  (scheduler execution.environmentRecall (execution.observeEnvironment app)).bind
+  (builder execution.environmentRecall (execution.observeEnvironment app)).bind
     (fun command => app.dispatch players command execution)
 
-def runRounds (scheduler : app.Scheduler) (players : Principal → app.Policy) :
+def runRounds (builder : app.Builder) (players : Principal → app.Policy) :
     Nat → app.Execution → PMF app.Execution
   | 0, execution => PMF.pure execution
-  | count + 1, execution => (app.round scheduler players execution).bind
-      (runRounds scheduler players count)
+  | count + 1, execution => (app.round builder players execution).bind
+      (runRounds builder players count)
 
 theorem resume_environmentRecall (players : Principal → app.Policy) (actor : Option Principal)
     (execution next : app.Execution)
@@ -64,7 +64,7 @@ theorem resume_environmentRecall (players : Principal → app.Policy) (actor : O
       | none => rfl
       | some transmission => rfl
 
-/-- A round records exactly one scheduler command, independently of which
+/-- A round records exactly one builder command, independently of which
 player it activates or whether the response emits a packet. -/
 theorem dispatch_environmentRecall (players : Principal → app.Policy) (command : app.Command)
     (execution next : app.Execution)
@@ -76,11 +76,11 @@ theorem dispatch_environmentRecall (players : Principal → app.Policy) (command
   obtain ⟨updated, _, rfl⟩ := PMF.support_map .. ▸ supported
   rfl
 
-theorem runRounds_add (scheduler : app.Scheduler) (players : Principal → app.Policy)
+theorem runRounds_add (builder : app.Builder) (players : Principal → app.Policy)
     (first second : Nat) (execution : app.Execution) :
-    app.runRounds scheduler players (first + second) execution =
-      (app.runRounds scheduler players first execution).bind
-        (app.runRounds scheduler players second) := by
+    app.runRounds builder players (first + second) execution =
+      (app.runRounds builder players first execution).bind
+        (app.runRounds builder players second) := by
   induction first generalizing execution with
   | zero => simp only [Nat.zero_add, runRounds, PMF.pure_bind]
   | succ first ih =>
@@ -89,17 +89,17 @@ theorem runRounds_add (scheduler : app.Scheduler) (players : Principal → app.P
 
 def finished (execution : app.Execution) : app.ProtocolState := some ⟨0, none, execution⟩
 
-def finish (initial : PMF app.State) (horizon : Nat) (scheduler : app.Scheduler)
+def finish (initial : PMF app.State) (horizon : Nat) (builder : app.Builder)
     (players : Principal → app.Policy) : app.ProtocolState → PMF app.ProtocolState
   | none => initial.bind fun state =>
-      (app.runRounds scheduler players horizon (Execution.initial app state)).map app.finished
+      (app.runRounds builder players horizon (Execution.initial app state)).map app.finished
   | some control => ((app.resume players control.actor control.execution).bind
-      (app.runRounds scheduler players control.remaining)).map app.finished
+      (app.runRounds builder players control.remaining)).map app.finished
 
 theorem finish_terminal (initial : PMF app.State) (horizon : Nat)
-    (scheduler : app.Scheduler) (players : Principal → app.Policy)
+    (builder : app.Builder) (players : Principal → app.Policy)
     (state : app.ProtocolState) (stopped : app.terminal state) :
-    app.finish initial horizon scheduler players state = PMF.pure state := by
+    app.finish initial horizon builder players state = PMF.pure state := by
   cases state with
   | none => exact stopped.elim
   | some control =>
@@ -108,11 +108,11 @@ theorem finish_terminal (initial : PMF app.State) (horizon : Nat)
       simp only [finish, resume, PMF.pure_bind, runRounds, PMF.pure_map, finished]
 
 theorem finish_step (initial : PMF app.State) (horizon : Nat)
-    (scheduler : app.Scheduler) (players : Principal → app.Policy)
+    (builder : app.Builder) (players : Principal → app.Policy)
     (state : app.ProtocolState) :
-    (app.controlStep initial horizon scheduler players state).bind
-      (app.finish initial horizon scheduler players) =
-        app.finish initial horizon scheduler players state := by
+    (app.controlStep initial horizon builder players state).bind
+      (app.finish initial horizon builder players) =
+        app.finish initial horizon builder players state := by
   cases state with
   | none =>
       simp only [controlStep, actor, Option.bind_none, transition, PMF.bind_map, Function.comp_def,
@@ -133,54 +133,54 @@ theorem finish_step (initial : PMF app.State) (horizon : Nat)
                 dispatch, PMF.map_bind, Function.comp_def]
 
 theorem controlStep_rank (initial : PMF app.State) (horizon : Nat)
-    (scheduler : app.Scheduler) (players : Principal → app.Policy)
+    (builder : app.Builder) (players : Principal → app.Policy)
     (before after : app.ProtocolState) (running : ¬ app.terminal before)
-    (reached : after ∈ (app.controlStep initial horizon scheduler players before).support) :
+    (reached : after ∈ (app.controlStep initial horizon builder players before).support) :
     app.rank horizon after < app.rank horizon before := by
   unfold controlStep at reached
   split at reached
-  · exact app.rank_step initial horizon scheduler before after _ running reached
+  · exact app.rank_step initial horizon builder before after _ running reached
   · cases before with
     | none => simp [actor] at *
     | some control =>
         obtain ⟨action, _, supported⟩ := Set.mem_iUnion₂.mp (PMF.support_bind .. ▸ reached)
-        exact app.rank_step initial horizon scheduler _ after _ running supported
+        exact app.rank_step initial horizon builder _ after _ running supported
 
 /-- Completing after any finite prefix gives the same final law as completing
 immediately, including the network, recall, and receipts. -/
 theorem finish_after_steps (initial : PMF app.State) (horizon : Nat)
-    (scheduler : app.Scheduler) (players : Principal → app.Policy)
+    (builder : app.Builder) (players : Principal → app.Policy)
     (fuel : Nat) (law : PMF app.ProtocolState) :
-    ((fun distribution => distribution.bind (app.controlStep initial horizon scheduler players))
-      ^[fuel] law).bind (app.finish initial horizon scheduler players) =
-      law.bind (app.finish initial horizon scheduler players) := by
+    ((fun distribution => distribution.bind (app.controlStep initial horizon builder players))
+      ^[fuel] law).bind (app.finish initial horizon builder players) =
+      law.bind (app.finish initial horizon builder players) := by
   induction fuel with
   | zero => rfl
   | succ fuel ih =>
       rw [Function.iterate_succ_apply', PMF.bind_bind]
       calc
         _ = ((fun distribution => distribution.bind
-              (app.controlStep initial horizon scheduler players))^[fuel] law).bind
-                (app.finish initial horizon scheduler players) := by
+              (app.controlStep initial horizon builder players))^[fuel] law).bind
+                (app.finish initial horizon builder players) := by
           apply bind_congr_on_support _
           intro state _
-          exact app.finish_step initial horizon scheduler players state
+          exact app.finish_step initial horizon builder players state
         _ = _ := ih
 
 /-- At sufficient fuel, iteration of the actual protocol kernel equals the
 round evaluator. Equality includes the final network, all recall, and receipts. -/
 theorem iterate_eq_finish (initial : PMF app.State) (horizon : Nat)
-    (scheduler : app.Scheduler) (players : Principal → app.Policy)
+    (builder : app.Builder) (players : Principal → app.Policy)
     (fuel : Nat) (state : app.ProtocolState) (enough : app.rank horizon state ≤ fuel) :
-    (fun law => law.bind (app.controlStep initial horizon scheduler players))^[fuel]
-      (PMF.pure state) = app.finish initial horizon scheduler players state := by
+    (fun law => law.bind (app.controlStep initial horizon builder players))^[fuel]
+      (PMF.pure state) = app.finish initial horizon builder players state := by
   induction fuel generalizing state with
   | zero =>
       have stopped := (app.rank_zero horizon state).mp (by omega)
-      exact (app.finish_terminal initial horizon scheduler players state stopped).symm
+      exact (app.finish_terminal initial horizon builder players state stopped).symm
   | succ fuel ih =>
       by_cases stopped : app.terminal state
-      · have stationary : app.controlStep initial horizon scheduler players state =
+      · have stationary : app.controlStep initial horizon builder players state =
             PMF.pure state := by
           cases state with
           | none => exact stopped.elim
@@ -191,18 +191,18 @@ theorem iterate_eq_finish (initial : PMF app.State) (horizon : Nat)
         rw [Function.iterate_succ_apply, PMF.pure_bind, stationary]
         exact ih state (by rw [(app.rank_zero horizon state).mpr stopped]; omega)
       · rw [Function.iterate_succ_apply, PMF.pure_bind]
-        have expand := iterate_bind (app.controlStep initial horizon scheduler players) fuel
-          (app.controlStep initial horizon scheduler players state) PMF.pure
+        have expand := iterate_bind (app.controlStep initial horizon builder players) fuel
+          (app.controlStep initial horizon builder players state) PMF.pure
         rw [PMF.bind_pure] at expand
         rw [expand]
         calc
-          _ = (app.controlStep initial horizon scheduler players state).bind
-                (app.finish initial horizon scheduler players) := by
+          _ = (app.controlStep initial horizon builder players state).bind
+                (app.finish initial horizon builder players) := by
               apply bind_congr_on_support _
               intro next supported
-              have decreases := app.controlStep_rank initial horizon scheduler players
+              have decreases := app.controlStep_rank initial horizon builder players
                 state next stopped supported
               exact ih next (by omega)
-          _ = _ := app.finish_step initial horizon scheduler players state
+          _ = _ := app.finish_step initial horizon builder players state
 
 end Interaction.ReactiveApplication

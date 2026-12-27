@@ -11,18 +11,18 @@ public import Interaction.ReactiveRoundReachability
 /-! # Payoffs at a receiver's first useful postcertificate turn -/
 
 noncomputable section
-namespace Vegas.Examples.CoordinationService
+namespace Vegas.Examples.CoordinationLedger
 
-open Interaction EventGraphRuntime GameTheory GameTheory.Protocol GameTheory.Enforcement
-  OddsEvens OddsEvensService
+open Interaction Ledger GameTheory GameTheory.Protocol GameTheory.Enforcement
+  OddsEvens OddsEvensLedger
 
-local notation "rt" => OddsEvensService.timeouts
+local notation "rt" => OddsEvensLedger.timeouts
 local notation "raw" => OddsEvens.bounds.rawMenu rt leaks
 local notation "model" =>
-  ReactiveApplication.ResponseMenu.information (raw) initial horizon scheduler
-local notation "bound" => ReactiveApplication.ResponseMenu.bounded (raw) initial horizon scheduler
+  ReactiveApplication.ResponseMenu.information (raw) initial horizon builder
+local notation "bound" => ReactiveApplication.ResponseMenu.bounded (raw) initial horizon builder
 local notation "base" => disqualificationBase setup rt (fun _ => ()) utility (fun _ => 0) leaks
-local notation "audit" => (countAudit rt) leaks OddsEvensRaw.evidenceService.sample
+local notation "audit" => (countAudit rt) leaks OddsEvensRaw.evidenceCollector.sample
 
 /-- Bob observes the disclosure while he can still bind and open a matching
 venue. His earlier outgoing traffic is either empty or contains an inherently
@@ -39,13 +39,13 @@ structure ReceiverWindow (past : List app.PlayerEntry) (view : app.PlayerView) :
     ∀ traffic, countPermits traffic msg = false
 
 private theorem receiver_charge (c : app.Control)
-    (trace : (app.protocol initial horizon scheduler).Trace (some c)) :
+    (trace : (app.protocol initial horizon builder).Trace (some c)) :
     TerminalAudit.charge app.stateTraffic (audit) (some c) odd =
       if ∀ msg ∈ app.outputs (c.execution.logs odd),
           countPermits (app.outputs (c.execution.logs odd)) msg = true then 0 else 1/4 := by
   classical
   have cost := thinnedCountAudit_charge_of_recall OddsEvensRaw.halfRate OddsEvensRaw.halfRate
-    rt leaks initial horizon scheduler c trace odd
+    rt leaks initial horizon builder c trace odd
   convert cost using 2
   norm_num [OddsEvensRaw.halfRate]
 
@@ -55,16 +55,16 @@ Alice's assessed continuation publishes opera against both; the receiver's
 gross payoff then depends only on his own final publication. -/
 theorem ReceiverWindow.continuation {n : Nat} {e : app.Execution}
     (window : ReceiverWindow (e.logs odd) (e.observe app odd))
-    (atTurn : ((raw).protocol initial horizon scheduler).Trace (some ⟨n, some odd, e⟩))
+    (atTurn : ((raw).protocol initial horizon builder).Trace (some ⟨n, some odd, e⟩))
     {gross : app.ProtocolState → Player → ℝ} (opening : SenderOpeningPayoff gross)
     (deposit : Player → ℝ) (a : (model).BehavioralAssessment)
     (rational : a.IsSequentiallyRational (bound).wellFoundedHistories
       (fun i h => TerminalAudit.utility gross app.stateTraffic (audit) deposit h.state i))
-    (p : Player → app.Policy) (admitted : ∀ i, (raw).Admissible initial horizon scheduler i (p i))
-    (sender : p even = (raw).decodeProfile initial horizon scheduler a.strategy even)
+    (p : Player → app.Policy) (admitted : ∀ i, (raw).Admissible initial horizon builder i (p i))
+    (sender : p even = (raw).decodeProfile initial horizon builder a.strategy even)
     (x : app.Action) (chosen : x ∈ (p odd (e.logs odd) (e.observe app odd)).support)
     (final : app.Execution) (reached : final ∈
-      (app.runRounds scheduler p n (e.respond app odd x)).support) :
+      (app.runRounds builder p n (e.respond app odd x)).support) :
     ∃ b : PublicationResult Bool,
       final.application.config.outputs (publicationEvent odd) = some b ∧
       base (app.finished final) odd = publicationCash (.success true) b odd ∧
@@ -72,24 +72,24 @@ theorem ReceiverWindow.continuation {n : Nat} {e : app.Execution}
       (app.outputs (e.logs odd) ≠ [] →
         TerminalAudit.charge app.stateTraffic (audit) (app.finished final) odd = 1/4) := by
   let c : app.Control := ⟨n, some odd, e⟩
-  have initialTrace := (raw).toRawTrace initial horizon scheduler atTurn
+  have initialTrace := (raw).toRawTrace initial horizon builder atTurn
   have ready := (e.application.publicView_eventReady _).mp window.ready
   have senderAt := certifiedSender_before_receiver true c initialTrace window.posted
     window.accepted ready.1
   have kept := senderAt.respond (who := odd) (x := x)
     (fun impossible => (by decide : odd ≠ even) impossible |>.elim)
-  obtain ⟨legal⟩ := (raw).trace_respond initial horizon scheduler n e odd x atTurn
+  obtain ⟨legal⟩ := (raw).trace_respond initial horizon builder n e odd x atTurn
     (admitted odd c atTurn rfl x chosen)
   have certified := CertifiedSender.continue opening deposit a rational p admitted
     (fun past view _ => congrFun (congrFun sender past) view) 0 n _ final
     (by simpa only [Nat.zero_add] using legal) kept reached
-  obtain ⟨later⟩ := (raw).trace_runRounds_of_admissible initial horizon scheduler p admitted
+  obtain ⟨later⟩ := (raw).trace_runRounds_of_admissible initial horizon builder p admitted
     0 n _ final (by simpa only [Nat.zero_add] using legal) reached
   let endState : app.Control := ⟨0, none, final⟩
-  have trace := (raw).toRawTrace initial horizon scheduler later
+  have trace := (raw).toRawTrace initial horizon builder later
   have publication := publication_of_last_responses endState trace ⟨rfl, rfl⟩ even
     (even, .prepared 0) true certified.associated certified.authentic certified.opened
-  obtain ⟨left, right, alice, bob, paid⟩ := native_settlement endState trace ⟨rfl, rfl⟩
+  obtain ⟨left, right, alice, bob, paid⟩ := ledger_settlement endState trace ⟨rfl, rfl⟩
   cases Option.some.inj (alice.symm.trans publication)
   refine ⟨right, bob, paid odd, ?_, ?_⟩
   · change TerminalAudit.charge app.stateTraffic (audit) (some endState) odd ≤ 1 / 4
@@ -98,7 +98,7 @@ theorem ReceiverWindow.continuation {n : Nat} {e : app.Execution}
   · intro dirty
     obtain ⟨msg, earlier, forbidden⟩ := window.earlier.resolve_left dirty
     obtain ⟨entry, present, sent⟩ := List.mem_filterMap.mp earlier
-    have logged := app.runRounds_recall_subset scheduler p n _ final reached odd
+    have logged := app.runRounds_recall_subset builder p n _ final reached odd
       (app.respond_recall_mono e odd odd x present)
     have included : msg ∈ app.outputs (endState.execution.logs odd) :=
       List.mem_filterMap.mpr ⟨entry, logged, sent⟩
@@ -107,4 +107,4 @@ theorem ReceiverWindow.continuation {n : Nat} {e : app.Execution}
     intro all
     cases (all msg included).symm.trans (forbidden _)
 
-end Vegas.Examples.CoordinationService
+end Vegas.Examples.CoordinationLedger

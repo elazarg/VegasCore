@@ -21,11 +21,11 @@ theorem Invariant.of_recalled_action (inv : app.Invariant predicate) (owner : Pr
     (signal : app.PlayerView → app.Action → Prop)
     (sound : ∀ (e : app.Execution) x, signal (e.observe app owner) x →
       predicate (e.respond app owner x).application)
-    (initial : PMF app.State) (horizon : Nat) (scheduler : app.Scheduler)
-    (control : app.Control) (trace : (app.protocol initial horizon scheduler).Trace (some control))
+    (initial : PMF app.State) (horizon : Nat) (builder : app.Builder)
+    (control : app.Control) (trace : (app.protocol initial horizon builder).Trace (some control))
     (entry : app.PlayerEntry) (member : entry ∈ control.execution.logs owner)
     (seen : signal entry.beforeView entry.action) : predicate control.execution.application := by
-  have keep : app.ServiceInvariant scheduler (fun e =>
+  have keep : app.RunInvariant builder (fun e =>
       ∀ entry ∈ e.logs owner, signal entry.beforeView entry.action → predicate e.application) := {
     respond := by
       intro e who response previous entry recorded known
@@ -49,12 +49,12 @@ theorem Invariant.of_recalled (inv : app.Invariant predicate) (owner : Principal
     (signal : app.PlayerView → Prop)
     (sound : ∀ execution : app.Execution, signal (execution.observe app owner) →
       predicate execution.application)
-    (initial : PMF app.State) (horizon : Nat) (scheduler : app.Scheduler)
-    (control : app.Control) (trace : (app.protocol initial horizon scheduler).Trace (some control))
+    (initial : PMF app.State) (horizon : Nat) (builder : app.Builder)
+    (control : app.Control) (trace : (app.protocol initial horizon builder).Trace (some control))
     (entry : app.PlayerEntry) (member : entry ∈ control.execution.logs owner)
     (seen : signal entry.beforeView) : predicate control.execution.application :=
   inv.of_recalled_action owner (fun view _ => signal view)
-    (fun e x seen => inv.respond e owner x (sound e seen)) initial horizon scheduler
+    (fun e x seen => inv.respond e owner x (sound e seen)) initial horizon builder
     control trace entry member seen
 
 end Interaction.ReactiveApplication

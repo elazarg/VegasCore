@@ -45,7 +45,7 @@ theorem nonterminal_base_unbounded (initialState : app.State) :
   simp [base, Nat.cast_add, Nat.cast_one] at upper
   linarith [le_abs_self ((remaining : ℝ) + 1)]
 
-/-- A positive audit charge remains in the payoff at an exhausted native
+/-- A positive audit charge remains in the payoff at an exhausted ledger
 terminal even though the application state has not changed. -/
 theorem exhausted_terminal_charged (initialState : app.State) :
     let state : app.ProtocolState := some ⟨0, none,
@@ -63,11 +63,11 @@ theorem exhausted_terminal_charged (initialState : app.State) :
 every unilateral replacement despite the unbounded nonterminal reward. -/
 theorem continuation_integrable
     (menu : app.ResponseMenu) (initial : PMF app.State) (horizon : Nat)
-    (scheduler : app.Scheduler)
-    (assessment : (menu.information initial horizon scheduler).BehavioralAssessment)
-    (site : (menu.information initial horizon scheduler).InformationSite ())
-    (alternative : (menu.information initial horizon scheduler).BehavioralPolicy ()) :
-    (assessment.continuationContext (menu.bounded initial horizon scheduler).wellFoundedHistories
+    (builder : app.Builder)
+    (assessment : (menu.information initial horizon builder).BehavioralAssessment)
+    (site : (menu.information initial horizon builder).InformationSite ())
+    (alternative : (menu.information initial horizon builder).BehavioralPolicy ()) :
+    (assessment.continuationContext (menu.bounded initial horizon builder).wellFoundedHistories
       site (fun final => TerminalAudit.utility (base app) app.stateTraffic (audit app)
         (fun _ => 3) final.state ())).IntegrableAt alternative := by
   apply assessment.continuationContext_integrable_of_bounded_terminal _ site _ 10

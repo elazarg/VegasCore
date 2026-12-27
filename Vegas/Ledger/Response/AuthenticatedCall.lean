@@ -12,7 +12,7 @@ public import Interaction.ReactiveObservedInvariant
 
 noncomputable section
 
-namespace Vegas.EventGraphRuntime
+namespace Vegas.Ledger
 
 open Interaction EventGraph
 
@@ -32,7 +32,7 @@ structure TimelyCall (owner : Player) (event : graph.EventId) (bound : graph.Eve
   ready : entry.beforeView.application.publicView.EventReady event
   fits : entry.beforeView.application.publicView.InclusionFitsDeadline timeouts bound event
   authentic : ∃ evidence : Option (OpeningFact graph),
-    freshServiceAcceptable timeouts entry.beforeView.application.publicView
+    freshPacketAcceptable timeouts entry.beforeView.application.publicView
       ⟨message.id, { message.payload with evidence := evidence }⟩ ∧
     (evidence = message.payload.evidence ∨ ∀ fact ∈ evidence.toList,
       fact.handle.1 = owner ∧ entry.beforeView.application.candidates fact.handle.2 =
@@ -61,7 +61,7 @@ theorem TimelyCall.of_opening {owner : Player} {event : graph.EventId} {bound : 
   · rcases message with ⟨id, ⟨call, evidence, tag⟩⟩
     change call = _ at packet
     subst call
-    apply (freshServiceAcceptable_opening_iff timeouts _ _ _ _ _ _ _ _ _
+    apply (freshPacketAcceptable_opening_iff timeouts _ _ _ _ _ _ _ _ _
       (nodeView_eq_resolve layout code) ..).mpr
     exact ⟨ready, fits.withinDeadline, by simp [fact, certifiedOpening], authored, owned,
       associated, rfl, token⟩
@@ -71,23 +71,23 @@ theorem TimelyCall.of_opening {owner : Player} {event : graph.EventId} {bound : 
 
 /-- An owner remembers the immutable contents of an already openable slot. -/
 theorem recalled_opening_fact (initial : PMF (app).State) (horizon : Nat)
-    (scheduler : (app).Scheduler) (c : (app).Control)
-    (trace : ((app).protocol initial horizon scheduler).Trace (some c)) (owner : Player)
+    (builder : (app).Builder) (c : (app).Control)
+    (trace : ((app).protocol initial horizon builder).Trace (some c)) (owner : Player)
     (entry : (app).PlayerEntry) (recorded : entry ∈ c.execution.logs owner)
     (fact : OpeningFact graph) (authored : fact.handle.1 = owner)
     (known : entry.beforeView.application.candidates fact.handle.2 = .openable fact.raw) :
     fact.Holds c.execution.application := by
   apply (openingFactInvariant timeouts leaks fact).of_recalled owner
     (fun view => view.application.candidates fact.handle.2 = .openable fact.raw) _
-    initial horizon scheduler c trace entry recorded known
+    initial horizon builder c trace entry recorded known
   intro e signal
   change e.application.candidates.lookup (owner, fact.handle.2) = _ at signal
   simpa only [OpeningFact.Holds, ← authored, Prod.mk.eta] using signal
 
 /-- A handle seen associated in any remembered public view remains associated. -/
 theorem recalled_handle (initial : PMF (app).State) (horizon : Nat)
-    (scheduler : (app).Scheduler) (c : (app).Control)
-    (trace : ((app).protocol initial horizon scheduler).Trace (some c)) (owner : Player)
+    (builder : (app).Builder) (c : (app).Control)
+    (trace : ((app).protocol initial horizon builder).Trace (some c)) (owner : Player)
     (entry : (app).PlayerEntry) (recorded : entry ∈ c.execution.logs owner)
     (field : graph.Field) (candidate : Handle graph)
     (seen : entry.beforeView.application.publicView.accepted field = some candidate) :
@@ -95,40 +95,41 @@ theorem recalled_handle (initial : PMF (app).State) (horizon : Nat)
   have path := reactiveApplication_completionPath timeouts leaks
   have inv : (app).Invariant (fun s => s.accepted field = some candidate) :=
     ⟨fun s who m => CompletionStep.accepted_of_path (path.submit s who m),
-      fun s m n h native => CompletionStep.accepted_of_path (path.handle s m n native) h,
-      fun s cmd n h native => CompletionStep.accepted_of_path (path.environment s cmd n native) h⟩
+      fun s m n h onLedger => CompletionStep.accepted_of_path (path.handle s m n onLedger) h,
+      fun s cmd n h onLedger => CompletionStep.accepted_of_path (path.environment s cmd n onLedger)
+        h⟩
   exact inv.of_recalled owner (fun v => v.application.publicView.accepted field = some candidate)
-    (fun _ h => h) initial horizon scheduler c trace entry recorded seen
+    (fun _ h => h) initial horizon builder c trace entry recorded seen
 
 theorem TimelyCall.accepted {owner : Player} {event : graph.EventId} {bound : graph.EventId → Nat}
     {entry : (app).PlayerEntry} {message : Message Player (app).Payload}
     (call : TimelyCall owner event bound entry message)
-    (inputs : PMF graph.Inputs) (horizon : Nat) (scheduler : (app).Scheduler)
-    (c : (app).Control) (trace : ((app).protocol (inputs.map State.initial) horizon scheduler).Trace
+    (inputs : PMF graph.Inputs) (horizon : Nat) (builder : (app).Builder)
+    (c : (app).Control) (trace : ((app).protocol (inputs.map State.initial) horizon builder).Trace
       (some c)) (recorded : entry ∈ c.execution.logs owner)
     (unique : graph.OwnerSolitary event) (pending : message ∈ c.execution.network.pending)
     (unfinished : event ∉ c.execution.application.config.cut.completed)
-    (timely : c.execution.application.WithinDeadline timeouts event) :
+    (meets : c.execution.application.WithinDeadline timeouts event) :
     message.payload.tokenValid = true ∧
-      ∃ native, handle timeouts c.execution.application ⟨message.id, message.payload.call⟩ =
-        some native := by
+      ∃ onLedger, handle timeouts c.execution.application ⟨message.id, message.payload.call⟩ =
+        some onLedger := by
   obtain ⟨certificate, usable, verified⟩ := call.authentic
   let witness : Message Player (WitnessedPacket graph) :=
     ⟨message.id, { message.payload with evidence := certificate }⟩
-  have valid := legalFacts timeouts leaks inputs horizon scheduler c trace
+  have valid := legalFacts timeouts leaks inputs horizon builder c trace
   have facts : ∀ fact ∈ certificate.toList, fact.Holds c.execution.application := by
     rcases verified with rfl | own
     · exact valid.evidence.pending message pending
     · intro fact member
       obtain ⟨authored, known⟩ := own fact member
-      exact recalled_opening_fact _ horizon scheduler c trace owner entry recorded fact
+      exact recalled_opening_fact _ horizon builder c trace owner entry recorded fact
         authored known
   obtain ⟨_, order, together, _, changed⟩ :=
     valid.eventStable owner entry recorded event call.ready unfinished
-  have token : witness.payload.tokenValid = true := freshServiceAcceptable.tokenValid _ usable
+  have token : witness.payload.tokenValid = true := freshPacketAcceptable.tokenValid _ usable
   exact ⟨token,
-    freshServiceAcceptable_accepted_of_extends timeouts _ _ witness usable event unique
-      call.addressed order together changed unfinished timely facts valid.quiescent valid.binding⟩
+    freshPacketAcceptable_accepted_of_extends timeouts _ _ witness usable event unique
+      call.addressed order together changed unfinished meets facts valid.quiescent valid.binding⟩
 
 /-- At a ready event the emitted envelope carries the correct token exactly
 when the response sends the named packet. Private registration and attached
@@ -152,4 +153,4 @@ theorem respondEntry_sends_iff (e : (app).Execution) (who : Player) (x : (app).A
       exact ⟨_, rfl, eq, token.trans (eq ▸ e.application.publicView.tokenFor_of_eventReady
         packet event addressed ready)⟩
 
-end Vegas.EventGraphRuntime
+end Vegas.Ledger

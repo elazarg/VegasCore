@@ -22,7 +22,7 @@ noncomputable section
 namespace Vegas
 
 open SourceProgram GameTheory GameTheory.Protocol GameTheory.Protocol.ExecutionProtocol
-  GameTheory.Math.Probability GameTheory.Protocol.InformationModel Interaction EventGraphRuntime
+  GameTheory.Math.Probability GameTheory.Protocol.InformationModel Interaction Ledger
 
 section Definition
 
@@ -31,7 +31,7 @@ variable {Player : Type} [DecidableEq Player] [Fintype Player] {L : IExpr} [IExp
   (timeouts : EventTimeouts setup.informationGraph)
   (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket setup.informationGraph))
   (bounds : MessageBounds setup.informationGraph) (horizon : Nat)
-  (scheduler : (application setup timeouts leaks).Scheduler)
+  (builder : (application setup timeouts leaks).Builder)
 
 omit [Fintype Player] in
 /-- The response of a player who sends a choice of the program in one of the ways. -/
@@ -45,7 +45,7 @@ def TurnAct.response {count : Nat} (way : TurnAct count) (who : Player)
 open Classical in
 /-- **The one-packet game as a delivery of the program.** -/
 def delivery : Delivery (setup.offeredModel omits)
-    (onePacketInformation setup timeouts leaks bounds horizon scheduler) where
+    (onePacketInformation setup timeouts leaks bounds horizon builder) where
   toOutline := O.outline
   Record := DeliveryRecord setup timeouts leaks
   Key := Option (TurnKey setup timeouts leaks)
@@ -56,7 +56,7 @@ def delivery : Delivery (setup.offeredModel omits)
   turn := DeliveryRecord.turn
   late := DeliveryRecord.late
   waited := DeliveryRecord.waited
-  passage := DeliveryRecord.passage O horizon scheduler
+  passage := DeliveryRecord.passage O horizon builder
   kept d _ := d.kept
   sent d way _ := d.sent way
   keyOf := DeliveryRecord.key
@@ -66,12 +66,12 @@ def delivery : Delivery (setup.offeredModel omits)
   view := projectView setup timeouts leaks
   omission := O.omission
   silence who info := responseChoice setup timeouts leaks bounds
-    (initialDistribution setup) horizon scheduler who info ⟨none⟩
+    (initialDistribution setup) horizon builder who info ⟨none⟩
   play who info way choice := responseChoice setup timeouts leaks bounds
-    (initialDistribution setup) horizon scheduler who info
+    (initialDistribution setup) horizon builder who info
       (info.elim ⟨none⟩ fun data => way.response timeouts leaks who data.1 data.2 choice.1)
 
-instance : Finite (delivery O timeouts leaks bounds horizon scheduler).Way :=
+instance : Finite (delivery O timeouts leaks bounds horizon builder).Way :=
   inferInstanceAs (Finite (TurnAct bounds.candidateCount))
 
 end Definition
@@ -81,22 +81,22 @@ variable {Player : Type} [DecidableEq Player] [Fintype Player] {L : IExpr} [IExp
   {timeouts : EventTimeouts setup.informationGraph}
   {leaks : MessageNetwork.ObservationRule Player (WitnessedPacket setup.informationGraph)}
   {bounds : MessageBounds setup.informationGraph} {horizon : Nat}
-  {scheduler : (application setup timeouts leaks).Scheduler}
-  {h : (onePacketProtocol setup timeouts leaks bounds horizon scheduler).History}
+  {builder : (application setup timeouts leaks).Builder}
+  {h : (onePacketProtocol setup timeouts leaks bounds horizon builder).History}
   {control : (application setup timeouts leaks).Control}
   {x y : (setup.offeredProtocol omits).History} {point : ProtocolState setup.program}
   {who : Player} {d : DeliveryRecord setup timeouts leaks}
 
-local notation "E" => onePacketProtocol setup timeouts leaks bounds horizon scheduler
-local notation "N" => onePacketInformation setup timeouts leaks bounds horizon scheduler
-local notation "D" => delivery O timeouts leaks bounds horizon scheduler
+local notation "E" => onePacketProtocol setup timeouts leaks bounds horizon builder
+local notation "N" => onePacketInformation setup timeouts leaks bounds horizon builder
+local notation "D" => delivery O timeouts leaks bounds horizon builder
 local notation "Past" => control.execution.logs who
 local notation "View" => control.execution.observe (application setup timeouts leaks) who
 local notation "Knows" => turnKey setup timeouts leaks who Past View
 local notation "Recorded" => deliveryRecord setup timeouts leaks (some control)
 local notation "Menu" => bounds.onePacketActions timeouts leaks who Past View
 
-/-- A history that stands somewhere is empty, or stands with a service record. -/
+/-- A history that stands somewhere is empty, or stands with a run record. -/
 theorem place_cases (placed : (D).place h = some (y, d)) :
     (h.state = none ∧ y = (setup.offeredProtocol omits).initHistory ∧ d = ⟨none, none⟩) ∨
       ∃ control x point, Stands O h control x point y ∧
@@ -137,14 +137,14 @@ include ends
 /-- What a player who is activated sees. -/
 theorem info (acting : control.actor = some who) :
     (N).infoOf who h.trace = some (Past, View) := by
-  refine ((bounds.onePacketMenu timeouts leaks).info (initialDistribution setup) horizon scheduler
+  refine ((bounds.onePacketMenu timeouts leaks).info (initialDistribution setup) horizon builder
     who h.trace).trans ?_
   rw [ends.current]
   exact ite_eq_left acting
 
 /-- A player who is not activated sees nothing. -/
 theorem info_of_idle (idle : control.actor ≠ some who) : (N).infoOf who h.trace = none := by
-  refine ((bounds.onePacketMenu timeouts leaks).info (initialDistribution setup) horizon scheduler
+  refine ((bounds.onePacketMenu timeouts leaks).info (initialDistribution setup) horizon builder
     who h.trace).trans ?_
   rw [ends.current]
   exact ite_eq_right idle
@@ -197,7 +197,7 @@ theorem view_eq : projectView setup timeouts leaks who (some (Past, View)) =
   (projectView_of_infoOf h (turn.info turn.acting)).trans
     (congrArg (setup.protocolObserve who) (turn.played.trans (congrArg _ turn.current.symm)).symm)
 
-theorem not_sent : ¬ (serviceRecord setup timeouts leaks control).Sent :=
+theorem not_sent : ¬ (runRecord setup timeouts leaks control).Sent :=
   Option.not_isSome_iff_eq_none.mpr turn.unsent
 
 /-- What the record says that the player knows. -/
@@ -222,7 +222,7 @@ theorem prompt_of_again (again : (Knows).Again) :
 /-- What a response does to the record. -/
 theorem respond_of (packet : TurnKey setup timeouts leaks →
       Option (WitnessedPacket setup.informationGraph)) :
-    (Recorded).respond packet = ⟨some ((serviceRecord setup timeouts leaks control).respond who
+    (Recorded).respond packet = ⟨some ((runRecord setup timeouts leaks control).respond who
       (packet (Knows))), toOpen setup point⟩ := by
   rw [DeliveryRecord.respond, turn.key_of, turn.record]
   rfl
@@ -259,7 +259,7 @@ theorem sends (covers : bounds.CoversOutputValues) {choice : Option (OwnAction P
     (h.follow ((E).singletonJoint who
         (some (carrying setup timeouts leaks who Past View number choice)))).map (D).place =
       (O.outline.advance x ((setup.offeredProtocol omits).singletonJoint who choice)).map
-        fun y => some (y, ⟨some ((serviceRecord setup timeouts leaks control).respond who
+        fun y => some (y, ⟨some ((runRecord setup timeouts leaks control).respond who
           ((Knows).packet number)), toOpen setup point⟩) := by
   obtain ⟨member, submission, sent, named, content, -, packet⟩ := turn.carries covers offered
     sends within
@@ -318,11 +318,11 @@ theorem silence : (h.follow ((E).singletonJoint who ((D).silence who
 /-- The passages of silence and of sending. -/
 theorem act_cases (o : Option (TurnAct bounds.candidateCount)) :
     (o = none ∧ (D).act (Recorded) o =
-        stayAt ((serviceRecord setup timeouts leaks control).respond who none)
+        stayAt ((runRecord setup timeouts leaks control).respond who none)
           (toOpen setup point)) ∨
       ∃ number, (number < bounds.candidateCount ∨ number = (Knows).canonicalSlot) ∧
         (D).act (Recorded) o = .moves fun _ =>
-          ⟨some ((serviceRecord setup timeouts leaks control).respond who
+          ⟨some ((runRecord setup timeouts leaks control).respond who
             ((Knows).packet number)), toOpen setup point⟩ := by
   cases o with
   | none => exact .inl ⟨rfl, congrArg Passage.stays (funext fun _ => turn.respond_of _)⟩

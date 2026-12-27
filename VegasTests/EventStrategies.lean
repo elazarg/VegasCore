@@ -9,7 +9,7 @@ public import GameTheoryExtensions.Math.Probability.Uniform
 
 @[expose] public section
 
-/-! # Full-source asynchronous strategic regression instances
+/-! # Strategic regression instances
 
 These instances keep private setup inside the game and exercise heterogeneous
 payloads, initial commitments, deferred guards, and conditional chance.

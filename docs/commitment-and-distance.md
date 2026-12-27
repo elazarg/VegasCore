@@ -6,7 +6,7 @@ compares the two. It is a discussion: nothing here is checked in Lean, and no
 result of the development depends on it.
 
 The comparison is with the
-[physical-memory notes](https://github.com/elazarg/fresh/tree/main/observation/physical-memory),
+[ledger-memory notes](https://github.com/elazarg/fresh/tree/main/observation/ledger-memory),
 which ask which results a program of reads and writes can have when threads and
 memory cells are at different places.
 

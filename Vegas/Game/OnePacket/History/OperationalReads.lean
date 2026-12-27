@@ -9,7 +9,7 @@ public import Vegas.Game.OnePacket.History.FreshSlots
 /-! # What a player's own packets show
 
 Every response of a player that transmits emits its packet, at every history under arbitrary
-responses and scheduler choices (`Vegas.transmissionsEmitted_serviceInvariant`). So the packets
+responses and builder choices (`Vegas.transmissionsEmitted_runInvariant`). So the packets
 that a player has sent determine the events for which it has submitted
 (`Vegas.history_eventRecorded_iff`), the slots it has used (`Vegas.history_slotCommitted_iff`)
 and, with its number of completed bindings, its canonical slot
@@ -23,7 +23,7 @@ namespace Vegas
 open SourceProgram
 
 open GameTheory GameTheory.Protocol GameTheory.Protocol.ExecutionProtocol
-  GameTheory.Math.Probability Interaction EventGraphRuntime
+  GameTheory.Math.Probability Interaction Ledger
 
 variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
   {setup : Setup (Player := Player) (L := L)}
@@ -36,10 +36,10 @@ def TransmissionsEmitted (execution : (application setup timeouts leaks).Executi
     ∃ message, entry.emitted = some message ∧ message.payload.call = material.call.packet
 
 /-- Transmissions are emitted at every history, under arbitrary responses and
-scheduler choices. -/
-theorem transmissionsEmitted_serviceInvariant (scheduler : (application setup timeouts
-  leaks).Scheduler) :
-    (application setup timeouts leaks).ServiceInvariant scheduler (TransmissionsEmitted (timeouts :=
+builder choices. -/
+theorem transmissionsEmitted_runInvariant (builder : (application setup timeouts
+  leaks).Builder) :
+    (application setup timeouts leaks).RunInvariant builder (TransmissionsEmitted (timeouts :=
       timeouts) (leaks := leaks))
     where
   respond execution responder action valid := by
@@ -60,7 +60,7 @@ theorem transmissionsEmitted_serviceInvariant (scheduler : (application setup ti
       execution next command moved] at member
     exact valid who entry member
 
-variable {horizon : Nat} {scheduler : (application setup timeouts leaks).Scheduler}
+variable {horizon : Nat} {builder : (application setup timeouts leaks).Builder}
   {control : (application setup timeouts leaks).Control}
 
 omit [DecidableEq Player] in
@@ -75,26 +75,26 @@ theorem publicFreshSlot_congr {graph : EventGraph Player L}
   unfold publicFreshSlot
   rw [committed]
 
-/-- Along every history of the supplied runtime, a player's recall has submitted
+/-- Along every history of the supplied ledger, a player's recall has submitted
 for an event exactly when one of its emitted envelopes names it. -/
 theorem history_eventRecorded_iff
     (trace : ((application setup timeouts leaks).protocol (initialDistribution setup) horizon
-      scheduler).Trace
+      builder).Trace
       (some control))
     (who : Player) (event : setup.informationGraph.EventId) :
     eventRecorded timeouts leaks (control.execution.logs who) event = true ↔
       ∃ message ∈ (application setup timeouts leaks).outputs (control.execution.logs who),
         message.payload.call.event? setup.informationGraph = some event := by
-  have emitted := (transmissionsEmitted_serviceInvariant (timeouts := timeouts) scheduler).history
+  have emitted := (transmissionsEmitted_runInvariant (timeouts := timeouts) builder).history
     (initialDistribution setup)
     horizon (fun _ _ _ _ member => (List.not_mem_nil member).elim) trace
   have signed := signedCommitments_history timeouts leaks (initialDistribution setup)
-    (serviceInitialDistribution_initialized setup) horizon scheduler trace
+    (ledgerInitialDistribution_initialized setup) horizon builder trace
   constructor
   · intro recorded
     obtain ⟨entry, entryMember, submitted⟩ := List.any_eq_true.mp recorded
     have submittedEq := of_decide_eq_true submitted
-    unfold EventGraphRuntime.submittedEvent? at submittedEq
+    unfold Ledger.submittedEvent? at submittedEq
     cases transmits : entry.action.transmission with
     | none =>
         rw [transmits] at submittedEq
@@ -110,17 +110,17 @@ theorem history_eventRecorded_iff
     obtain ⟨entry, entryMember, emits⟩ := List.mem_filterMap.mp output
     obtain ⟨_, material, sends, call⟩ := signed.emissions who entry entryMember message emits
     refine List.any_eq_true.mpr ⟨entry, entryMember, decide_eq_true ?_⟩
-    unfold EventGraphRuntime.submittedEvent?
+    unfold Ledger.submittedEvent?
     rw [sends]
     change material.call.packet.event? setup.informationGraph = some event
     rw [← call]
     exact named
 
-/-- Along every history of the supplied runtime, a player has committed to a
+/-- Along every history of the supplied ledger, a player has committed to a
 prepared slot exactly when one of its emitted envelopes commits to it. -/
 theorem history_slotCommitted_iff
     (trace : ((application setup timeouts leaks).protocol (initialDistribution setup) horizon
-      scheduler).Trace
+      builder).Trace
       (some control))
     (who : Player) (serial : Nat) :
     SlotCommitted control.execution.network.inputs who serial ↔
@@ -134,12 +134,12 @@ theorem history_slotCommitted_iff
   · rintro ⟨message, output, sender, committed⟩
     exact ⟨message, (List.mem_filter.mp output).1, sender, committed⟩
 
-/-- **The canonical slot is operational.** Along every history of the default
-runtime, a player's canonical slot is read from its emitted envelopes and its
+/-- **The canonical slot is operational.** Along every history of the
+ledger, a player's canonical slot is read from its emitted envelopes and its
 number of completed bindings. -/
 theorem history_canonicalFreshSlot
     (trace : ((application setup timeouts leaks).protocol (initialDistribution setup) horizon
-      scheduler).Trace
+      builder).Trace
       (some control))
     (who : Player) :
     canonicalFreshSlot who (control.execution.observe (application setup timeouts leaks)
@@ -148,7 +148,7 @@ theorem history_canonicalFreshSlot
         (control.execution.application.publicView.bindingCount who) := by
   change canonicalFreshSlot who (control.execution.application.playerView who) = _
   rw [canonicalFreshSlot_eq_publicFreshSlot (preparedFresh_history (timeouts := timeouts) horizon
-    scheduler trace)]
+    builder trace)]
   exact publicFreshSlot_congr (history_slotCommitted_iff (timeouts := timeouts) trace who) _
 
 end Vegas

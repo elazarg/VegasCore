@@ -10,9 +10,9 @@ public import Vegas.Source.FailedBindingDeviation
 
 @[expose] public section
 
-/-! # Step-closed properties at actual native endpoints
+/-! # Step-closed properties at actual ledger endpoints
 
-Every supported native transition follows a finite path of the sole graph
+Every supported ledger transition follows a finite path of the sole graph
 executor, including automatic completions after disqualification. Source residuals
 transport every step-closed source property along that path to the decoding of
 its actual endpoint. Initialization and all subsequent transitions retain the
@@ -25,7 +25,7 @@ namespace Vegas
 
 open SourceProgram
 
-open GameTheory GameTheory.Protocol GameTheory.Math.Probability Interaction EventGraphRuntime
+open GameTheory GameTheory.Protocol GameTheory.Math.Probability Interaction Ledger
 
 variable {Player : Type} [DecidableEq Player]
   {L : IExpr} [IExpr.ResultTypes L]
@@ -49,7 +49,7 @@ theorem owesFailure_stepClosed (who : Player) :
 /-- A property holds at the decoding of a configuration at a prefix. -/
 def DecodedHolds (property : ProtocolState setup.program → Prop) (rank : Nat)
     (config : setup.informationGraph.Config) : Prop :=
-  ∀ state, sourceServicePrefix? setup rank config = some state → property state
+  ∀ state, orderedPrefix? setup rank config = some state → property state
 
 /-- One actual graph completion keeps a step-closed property at its decoded
 source successor. The successor rank belongs only to this single completion. -/
@@ -71,7 +71,7 @@ theorem SourceResidual.decodedHolds_step
   exact closed _ _ _ (holds _ residual.decode) reached
 
 /-- A finite actual graph path transports a source property to its actual
-endpoint prefix, without a bound of one completion per native transition. -/
+endpoint prefix, without a bound of one completion per ledger transition. -/
 theorem SourceResidual.decodedHolds_path
     {property : ProtocolState setup.program → Prop} (closed : StepClosed setup property)
     {rank : Nat} {before after : setup.informationGraph.Config}
@@ -89,7 +89,7 @@ theorem SourceResidual.decodedHolds_path
       exact ih next valid
 
 variable (setup timeouts) in
-/-- An initialized native protocol state whose configuration has a source
+/-- An initialized ledger protocol state whose configuration has a source
 residual at a prefix where a step-closed property holds of its decoding. -/
 def DecodedState (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket
   setup.informationGraph))
@@ -102,17 +102,17 @@ def DecodedState (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket
         DecodedHolds property rank control.execution.application.config
 
 /-- **Decoded properties persist.** A step-closed property of the decoding of an
-initialized native state holds after every protocol transition, under arbitrary
-responses and scheduler choices. -/
+initialized ledger state holds after every protocol transition, under arbitrary
+responses and builder choices. -/
 theorem decodedHolds_transition
     {leaks : MessageNetwork.ObservationRule Player (WitnessedPacket setup.informationGraph)}
     {property : ProtocolState setup.program → Prop} (closed : StepClosed setup property)
     (initial : PMF (application setup timeouts leaks).State) (horizon : Nat)
-    (scheduler : (application setup timeouts leaks).Scheduler)
+    (builder : (application setup timeouts leaks).Builder)
     (before after : (application setup timeouts leaks).ProtocolState)
     (joint : Player → Option (application setup timeouts leaks).Action)
     (holds : DecodedState setup timeouts leaks profile property before)
-    (reached : after ∈ ((application setup timeouts leaks).transition initial horizon scheduler
+    (reached : after ∈ ((application setup timeouts leaks).transition initial horizon builder
       before
       joint).support) :
     DecodedState setup timeouts leaks profile property after := by
@@ -134,19 +134,19 @@ theorem decodedHolds_transition
                 exact ⟨_, same.symm⟩
       obtain ⟨next, rfl⟩ := stays
       exact residual.decodedHolds_path closed decoded
-        (reactive_protocol_graph_steps timeouts leaks initial horizon scheduler control next joint
+        (reactive_protocol_graph_steps timeouts leaks initial horizon builder control next joint
           reached)
 
 /-- A step-closed source property initialized on every supported setup draw
-holds at the decoding of every initialized menu history, for any scheduler. -/
+holds at the decoding of every initialized menu history, for any builder. -/
 theorem decodedState_history_of_stepClosed
     {leaks : MessageNetwork.ObservationRule Player (WitnessedPacket setup.informationGraph)}
     {property : ProtocolState setup.program → Prop} (closed : StepClosed setup property)
     (initialized : ∀ initial ∈ setup.initialDistribution.support,
       property (ProtocolState.entry setup.program (Config.initial initial)))
     (menu : (application setup timeouts leaks).ResponseMenu) (horizon : Nat)
-    (scheduler : (application setup timeouts leaks).Scheduler) :
-    ∀ {state} (_trace : (menu.protocol (initialDistribution setup) horizon scheduler).Trace state)
+    (builder : (application setup timeouts leaks).Builder) :
+    ∀ {state} (_trace : (menu.protocol (initialDistribution setup) horizon builder).Trace state)
       (control : (application setup timeouts leaks).Control), state = some control →
       DecodedState setup timeouts leaks profile property (some control) := by
   intro state trace
@@ -162,17 +162,17 @@ theorem decodedState_history_of_stepClosed
               (application setup timeouts leaks) state⟩).support at realized
           obtain ⟨state, supported, same⟩ := PMF.support_map .. ▸ realized
           cases Option.some.inj same
-          obtain ⟨initial, member, rfl⟩ := mem_serviceInitialDistribution.mp supported
+          obtain ⟨initial, member, rfl⟩ := mem_ledgerInitialDistribution.mp supported
           let residual := SourceResidual.initial setup profile initial
           refine ⟨0, ⟨residual⟩, fun point decoded => ?_⟩
-          change sourceServicePrefix? setup 0
+          change orderedPrefix? setup 0
             (EventGraph.Config.initial (graph := setup.informationGraph)
               (setup.eventInputs initial)) = some point at decoded
           rw [residual.decode, Option.some.injEq] at decoded
           subst decoded
           exact initialized initial member
       | some previous =>
-          exact decodedHolds_transition closed (initialDistribution setup) horizon scheduler
+          exact decodedHolds_transition closed (initialDistribution setup) horizon builder
             (some previous) (some control) joint (ih previous rfl) realized
 
 end Vegas

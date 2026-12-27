@@ -13,8 +13,8 @@ public import GameTheoryExtensions.Math.Probability.Uniform
 
 A response family with support on every menu action witnesses every legal
 history. At a pending activation the witness stops after the environment step;
-at scheduler control it stops after a complete round. Thus round-based service
-proofs also apply at off-path decision histories, without assuming those
+at builder control it stops after a complete round. Thus proofs by
+rounds also apply at off-path decision histories, without assuming those
 histories have positive probability in an equilibrium assessment.
 -/
 
@@ -26,17 +26,17 @@ variable {Principal : Type} [DecidableEq Principal] (app : ReactiveApplication P
 
 open GameTheory.Protocol GameTheory.Math.Probability
 
-/-- Initialization followed by a specified number of complete scheduler rounds. -/
-def roundsFrom (initial : PMF app.State) (scheduler : app.Scheduler)
+/-- Initialization followed by a specified number of complete builder rounds. -/
+def roundsFrom (initial : PMF app.State) (builder : app.Builder)
     (players : Principal → app.Policy) (count : Nat) : PMF app.Execution :=
-  initial.bind fun state => app.runRounds scheduler players count (Execution.initial app state)
+  initial.bind fun state => app.runRounds builder players count (Execution.initial app state)
 
-theorem roundsFrom_succ (initial : PMF app.State) (scheduler : app.Scheduler)
+theorem roundsFrom_succ (initial : PMF app.State) (builder : app.Builder)
     (players : Principal → app.Policy) (count : Nat) :
-    app.roundsFrom initial scheduler players (count + 1) =
-      (app.roundsFrom initial scheduler players count).bind (app.round scheduler players) := by
+    app.roundsFrom initial builder players (count + 1) =
+      (app.roundsFrom initial builder players count).bind (app.round builder players) := by
   unfold roundsFrom
-  simp only [app.runRounds_add scheduler players count 1, PMF.bind_bind]
+  simp only [app.runRounds_add builder players count 1, PMF.bind_bind]
   congr 1
   funext state
   apply bind_congr_on_support _
@@ -51,8 +51,8 @@ open GameTheory.Math.Probability
 variable {Principal : Type} [DecidableEq Principal] (app : ReactiveApplication Principal)
 
 private theorem round_recall_subset
-    (scheduler : app.Scheduler) (players : Principal → app.Policy)
-    (before after : app.Execution) (reached : after ∈ (app.round scheduler players before).support)
+    (builder : app.Builder) (players : Principal → app.Policy)
+    (before after : app.Execution) (reached : after ∈ (app.round builder players before).support)
     (who : Principal) : before.logs who ⊆ after.logs who := by
   obtain ⟨command, _, dispatched⟩ := (PMF.mem_support_bind_iff _ _ _).mp reached
   obtain ⟨middle, moved, resumed⟩ := (PMF.mem_support_bind_iff _ _ _).mp dispatched
@@ -71,9 +71,9 @@ private theorem round_recall_subset
       exact app.respond_recall_mono middle owner who response
 
 theorem runRounds_recall_subset
-    (scheduler : app.Scheduler) (players : Principal → app.Policy)
+    (builder : app.Builder) (players : Principal → app.Policy)
     (count : Nat) (before after : app.Execution)
-    (reached : after ∈ (app.runRounds scheduler players count before).support)
+    (reached : after ∈ (app.runRounds builder players count before).support)
     (who : Principal) : before.logs who ⊆ after.logs who := by
   induction count generalizing before with
   | zero =>
@@ -83,14 +83,14 @@ theorem runRounds_recall_subset
       obtain ⟨middle, moved, rest⟩ := (PMF.mem_support_bind_iff _ _ _).mp reached
       intro entry member
       exact ih middle rest
-        (round_recall_subset app scheduler players before middle moved who member)
+        (round_recall_subset app builder players before middle moved who member)
 
 private theorem round_support_of_recorded_policy_eq
-    (scheduler : app.Scheduler) (old new : Principal → app.Policy)
-    (before after : app.Execution) (reached : after ∈ (app.round scheduler old before).support)
+    (builder : app.Builder) (old new : Principal → app.Policy)
+    (before after : app.Execution) (reached : after ∈ (app.round builder old before).support)
     (agree : ∀ who (entry : app.PlayerEntry), entry ∈ after.logs who → ∀ past,
       old who past entry.beforeView = new who past entry.beforeView) :
-    after ∈ (app.round scheduler new before).support := by
+    after ∈ (app.round builder new before).support := by
   obtain ⟨command, selected, dispatched⟩ := (PMF.mem_support_bind_iff _ _ _).mp reached
   obtain ⟨middle, moved, resumed⟩ := (PMF.mem_support_bind_iff _ _ _).mp dispatched
   refine (PMF.mem_support_bind_iff _ _ _).mpr ⟨command, selected, ?_⟩
@@ -114,12 +114,12 @@ private theorem round_support_of_recorded_policy_eq
 
 /-- Agreement at recorded response views preserves the support of complete rounds. -/
 theorem runRounds_support_of_recorded_policy_eq
-    (scheduler : app.Scheduler) (old new : Principal → app.Policy)
+    (builder : app.Builder) (old new : Principal → app.Policy)
     (count : Nat) (before after : app.Execution)
-    (reached : after ∈ (app.runRounds scheduler old count before).support)
+    (reached : after ∈ (app.runRounds builder old count before).support)
     (agree : ∀ who (entry : app.PlayerEntry), entry ∈ after.logs who → ∀ past,
       old who past entry.beforeView = new who past entry.beforeView) :
-    after ∈ (app.runRounds scheduler new count before).support := by
+    after ∈ (app.runRounds builder new count before).support := by
   induction count generalizing before with
   | zero => exact reached
   | succ count ih =>
@@ -127,22 +127,22 @@ theorem runRounds_support_of_recorded_policy_eq
       have middleAgree : ∀ who (entry : app.PlayerEntry), entry ∈ middle.logs who → ∀ past,
           old who past entry.beforeView = new who past entry.beforeView := by
         intro who entry member past
-        exact agree who entry (runRounds_recall_subset app scheduler old count middle after rest
+        exact agree who entry (runRounds_recall_subset app builder old count middle after rest
           who member) past
       refine (PMF.mem_support_bind_iff _ _ _).mpr ⟨middle,
-        round_support_of_recorded_policy_eq app scheduler old new before middle moved middleAgree,
+        round_support_of_recorded_policy_eq app builder old new before middle moved middleAgree,
         ih middle rest⟩
 
 /-- Agreement at recorded response views preserves initialized execution support. -/
 theorem roundsFrom_support_of_recorded_policy_eq
-    (initial : PMF app.State) (scheduler : app.Scheduler) (old new : Principal → app.Policy)
+    (initial : PMF app.State) (builder : app.Builder) (old new : Principal → app.Policy)
     (count : Nat) (after : app.Execution)
-    (reached : after ∈ (app.roundsFrom initial scheduler old count).support)
+    (reached : after ∈ (app.roundsFrom initial builder old count).support)
     (agree : ∀ who (entry : app.PlayerEntry), entry ∈ after.logs who → ∀ past,
       old who past entry.beforeView = new who past entry.beforeView) :
-    after ∈ (app.roundsFrom initial scheduler new count).support := by
+    after ∈ (app.roundsFrom initial builder new count).support := by
   obtain ⟨state, selected, moved⟩ := (PMF.mem_support_bind_iff _ _ _).mp reached
   exact (PMF.mem_support_bind_iff _ _ _).mpr ⟨state, selected,
-    runRounds_support_of_recorded_policy_eq app scheduler old new count _ after moved agree⟩
+    runRounds_support_of_recorded_policy_eq app builder old new count _ after moved agree⟩
 
 end Interaction.ReactiveApplication

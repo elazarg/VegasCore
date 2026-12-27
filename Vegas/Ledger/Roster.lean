@@ -2,7 +2,7 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import Vegas.Ledger.Roster.Async
+public import Vegas.Ledger.Roster.Timely
 public import Vegas.Ledger.Roster.Basic
 public import Vegas.Ledger.Roster.Contract
 public import Vegas.Ledger.Roster.Facts

@@ -16,7 +16,7 @@ Own recall enforces the separate once-per-event rule.
 
 noncomputable section
 
-namespace Vegas.EventGraphRuntime
+namespace Vegas.Ledger
 
 section
 
@@ -63,7 +63,7 @@ variable {Player : Type} [DecidableEq Player]
 
 /-- The authentic compiler response is the unique semantic normal form
 of its matching certificate, including forwarding aliases. -/
-theorem serviceDecision_authentic_opening
+theorem clientResponse_authentic_opening
     (execution : (reactiveApplication timeouts leaks).Execution)
     (recalled : execution.InputRecall (reactiveApplication timeouts leaks))
     (owner : Player) (event : graph.EventId) (payload : L.Ty)
@@ -80,7 +80,7 @@ theorem serviceDecision_authentic_opening
     (active : owner ∉ execution.application.config.disqualified)
     (stored : binding.get? execution.application.config.store = some (.success value)) :
     let app := reactiveApplication timeouts leaks
-    serviceDecision timeouts leaks owner (execution.logs owner) (execution.observe app owner)
+    clientResponse timeouts leaks owner (execution.logs owner) (execution.observe app owner)
       event (cast (congrArg EventField.Action outputEq.symm) true) =
       ⟨some ((disclosureSubmission (.opening event candidate ⟨payload, value⟩)).normalizeReactive
           owner
@@ -110,7 +110,7 @@ theorem serviceDecision_authentic_opening
       app.observePlayer execution.application owner := rfl
   have activeView : owner ∉
       (app.observePlayer execution.application owner).publicView.observation.disqualified := active
-  simp only [serviceDecision, view, reactiveDecision, ite_eq_right activeView, node, packet,
+  simp only [clientResponse, view, clientAction, ite_eq_right activeView, node, packet,
     Option.map_some, normalized]
   change (⟨some ((disclosureSubmission (.opening event candidate
       ⟨payload, value⟩)).normalizeReactive
@@ -122,4 +122,4 @@ theorem serviceDecision_authentic_opening
 
 end
 
-end Vegas.EventGraphRuntime
+end Vegas.Ledger

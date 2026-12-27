@@ -10,7 +10,7 @@ public import Interaction.ReactiveResponseMenu
 
 Embedding is playerwise and leaves observations and responses unchanged. From
 every legal instance history, its complete continuation history law is the
-unrestricted runtime law under the embedded policies. This includes the actual
+unrestricted ledger law under the embedded policies. This includes the actual
 remaining time, arbitrary private observations and off-path instance histories.
 It does not cover policies choosing outside the supplied menus.
 -/
@@ -23,25 +23,25 @@ open GameTheory.Protocol GameTheory.Protocol.ExecutionProtocol GameTheory.Math.P
 
 variable {Principal : Type} [DecidableEq Principal] {app : ReactiveApplication Principal}
   (menu : app.ResponseMenu)
-  (initial : PMF app.State) (horizon : Nat) (scheduler : app.Scheduler)
+  (initial : PMF app.State) (horizon : Nat) (builder : app.Builder)
 
 def embedPolicy (who : Principal)
-    (policy : (menu.information initial horizon scheduler).BehavioralPolicy who) :
-    (app.information initial horizon scheduler).BehavioralPolicy who := fun info =>
-  (policy info).map (menu.rawChoice initial horizon scheduler who info)
+    (policy : (menu.information initial horizon builder).BehavioralPolicy who) :
+    (app.information initial horizon builder).BehavioralPolicy who := fun info =>
+  (policy info).map (menu.rawChoice initial horizon builder who info)
 
 variable [Finite Principal]
 
 theorem behavioralJoint_embed
-    (profile : ∀ who, (menu.information initial horizon scheduler).BehavioralPolicy who)
-    (history : (menu.protocol initial horizon scheduler).History)
+    (profile : ∀ who, (menu.information initial horizon builder).BehavioralPolicy who)
+    (history : (menu.protocol initial horizon builder).History)
     (running : ¬ app.terminal history.state) :
-    (app.information initial horizon scheduler).behavioralJoint
-        (fun who => menu.embedPolicy initial horizon scheduler who (profile who))
-        (menu.toRawTrace initial horizon scheduler history.trace) running =
-      ((menu.information initial horizon scheduler).behavioralJoint profile
+    (app.information initial horizon builder).behavioralJoint
+        (fun who => menu.embedPolicy initial horizon builder who (profile who))
+        (menu.toRawTrace initial horizon builder history.trace) running =
+      ((menu.information initial horizon builder).behavioralJoint profile
         history.trace running).map fun joint =>
-          ⟨joint.1, menu.legal_raw initial horizon scheduler joint.2⟩ := by
+          ⟨joint.1, menu.legal_raw initial horizon builder joint.2⟩ := by
   let : Fintype Principal := Fintype.ofFinite Principal
   rcases history with ⟨state, trace⟩
   cases trace <;>
@@ -51,13 +51,13 @@ theorem behavioralJoint_embed
 
 /-- The map retains the complete history, rather than just public outcomes. -/
 theorem run_embed
-    (profile : ∀ who, (menu.information initial horizon scheduler).BehavioralPolicy who)
-    (fuel : Nat) (history : (menu.protocol initial horizon scheduler).History) :
-    ((menu.information initial horizon scheduler).runBehavioralFrom profile fuel history).map
-        (menu.toRawHistory initial horizon scheduler) =
-      (app.information initial horizon scheduler).runBehavioralFrom
-        (fun who => menu.embedPolicy initial horizon scheduler who (profile who)) fuel
-        (menu.toRawHistory initial horizon scheduler history) := by
+    (profile : ∀ who, (menu.information initial horizon builder).BehavioralPolicy who)
+    (fuel : Nat) (history : (menu.protocol initial horizon builder).History) :
+    ((menu.information initial horizon builder).runBehavioralFrom profile fuel history).map
+        (menu.toRawHistory initial horizon builder) =
+      (app.information initial horizon builder).runBehavioralFrom
+        (fun who => menu.embedPolicy initial horizon builder who (profile who)) fuel
+        (menu.toRawHistory initial horizon builder history) := by
   induction fuel generalizing history with
   | zero => exact PMF.pure_map _ _
   | succ fuel ih =>
@@ -67,7 +67,7 @@ theorem run_embed
       · rw [InformationModel.runBehavioralFrom_succ_of_not_terminal _ _ _ stopped,
           InformationModel.runBehavioralFrom_succ_of_not_terminal _ _ _ stopped]
         simp only [toRawHistory]
-        rw [menu.behavioralJoint_embed initial horizon scheduler profile history stopped]
+        rw [menu.behavioralJoint_embed initial horizon builder profile history stopped]
         rw [PMF.map_bind, PMF.bind_map]
         apply bind_congr_on_support _
         intro joint _

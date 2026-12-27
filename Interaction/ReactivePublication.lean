@@ -4,13 +4,13 @@ module
 
 public import Interaction.MessagePublication
 public import Interaction.ReactiveEnvironmentStep
-public import Interaction.ReactiveServiceInvariant
+public import Interaction.ReactiveRunInvariant
 
 @[expose] public section
 
-/-! # At-most-once inclusion as a service contract
+/-! # At-most-once inclusion as a timeliness contract
 
-A service may consume each envelope identifier at most once, including when
+A ledger may consume each envelope identifier at most once, including when
 the application rejects its call. This restriction uses the public ledger only.
 It does not restrict player responses, fresh retries, or private observation of
 pending messages.
@@ -30,7 +30,7 @@ def EnvironmentView.Unpublished (view : app.EnvironmentView) (id : MessageId Pri
 instance (view : app.EnvironmentView) (id : MessageId Principal) :
     Decidable (view.Unpublished app id) := inferInstanceAs (Decidable (_ ∉ _))
 
-/-- An attempted second inclusion consumes a service turn without applying the call. -/
+/-- An attempted second inclusion consumes a turn without applying the call. -/
 def atMostOnceCommand (view : app.EnvironmentView) : app.Command → app.Command
   | .include id => if view.Unpublished app id then .include id else .wait
   | command => command
@@ -49,8 +49,8 @@ theorem respond_ledger (execution : app.Execution) (who : Principal) (action : a
   | none => rfl
   | some submission => rfl
 
-theorem pendingOrPublishedInvariant (scheduler : app.Scheduler) :
-    app.ServiceInvariant scheduler (fun execution => execution.network.PendingOrPublished) where
+theorem pendingOrPublishedInvariant (builder : app.Builder) :
+    app.RunInvariant builder (fun execution => execution.network.PendingOrPublished) where
   respond execution who action valid := by
     rcases action with ⟨transmission⟩
     cases transmission with
@@ -70,11 +70,11 @@ theorem pendingOrPublishedInvariant (scheduler : app.Scheduler) :
       exact valid.includePending id
     · exact fun _ _ _ => valid
 
-theorem pendingOrPublished_history (scheduler : app.Scheduler)
+theorem pendingOrPublished_history (builder : app.Builder)
     (initial : PMF app.State) (horizon : Nat) {state : app.ProtocolState}
-    (trace : (app.protocol initial horizon scheduler).Trace state) :
-    serviceInvariant (fun execution => execution.network.PendingOrPublished) state :=
-  (app.pendingOrPublishedInvariant scheduler).history initial horizon
+    (trace : (app.protocol initial horizon builder).Trace state) :
+    runInvariant (fun execution => execution.network.PendingOrPublished) state :=
+  (app.pendingOrPublishedInvariant builder).history initial horizon
     (fun _ _ => MessageNetwork.PendingOrPublished.empty) trace
 
 end Interaction.ReactiveApplication

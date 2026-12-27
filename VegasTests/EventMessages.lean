@@ -8,9 +8,9 @@ public import VegasTests.SourceSemantics
 
 @[expose] public section
 
-/-! # Native compiled-event message integration
+/-! # Ledger compiled-event message integration
 
-The mixed source fixture is executed through native commitment and opening
+The mixed source fixture is executed through ledger commitment and opening
 handlers followed by the dependent chance command.
 -/
 
@@ -28,30 +28,30 @@ abbrev inputs : graph.Inputs :=
 def timeouts : EventTimeouts graph where
   duration _ := 10
 
-def initial : EventGraphRuntime.State graph :=
-  EventGraphRuntime.State.initial inputs
+def initial : Ledger.State graph :=
+  Ledger.State.initial inputs
 
 abbrev choiceEvent : graph.EventId := ⟨0, by decide⟩
 abbrev choiceReveal : graph.EventId := ⟨1, by decide⟩
 abbrev seedReveal : graph.EventId := ⟨2, by decide⟩
 abbrev coinEvent : graph.EventId := ⟨3, by decide⟩
 
-abbrev choiceHandle : EventGraphRuntime.Handle graph :=
+abbrev choiceHandle : Ledger.Handle graph :=
   (.alice, .prepared 0)
 
-abbrev seedHandle : EventGraphRuntime.Handle graph :=
+abbrev seedHandle : Ledger.Handle graph :=
   (.alice, .initial ⟨0, by decide⟩)
 
-def choiceRaw (value : Option Bool) : EventGraphRuntime.Raw simpleExpr :=
+def choiceRaw (value : Option Bool) : Ledger.Raw simpleExpr :=
   ⟨.option .bool, value⟩
 
-def seedRaw : EventGraphRuntime.Raw simpleExpr := ⟨.bool, true⟩
+def seedRaw : Ledger.Raw simpleExpr := ⟨.bool, true⟩
 
-def prepared : EventGraphRuntime.State graph :=
-  EventGraphRuntime.privateStep initial .alice
+def prepared : Ledger.State graph :=
+  Ledger.privateStep initial .alice
     (.prepare 0 (choiceRaw none))
 
-def commitment : Message TestPlayer (EventGraphRuntime.Payload graph) :=
+def commitment : Message TestPlayer (Ledger.Payload graph) :=
   ⟨(.alice, 0), .commitment choiceEvent choiceHandle⟩
 
 theorem choiceReady : prepared.config.cut.Ready choiceEvent := by
@@ -64,10 +64,10 @@ private theorem choiceTimely : prepared.WithinDeadline timeouts choiceEvent := b
 
 private theorem choiceUnused : prepared.HandleUnused choiceHandle := by
   intro field accepted
-  change (EventGraphRuntime.State.initial inputs).accepted field =
+  change (Ledger.State.initial inputs).accepted field =
       some choiceHandle at accepted
   obtain ⟨input, owner, payload, _field, _layout, handle⟩ :=
-    EventGraphRuntime.State.initial_accepted_eq_some
+    Ledger.State.initial_accepted_eq_some
       inputs field choiceHandle accepted
   cases handle
 
@@ -75,24 +75,24 @@ private theorem preparedResult :
     prepared.bindingResult choiceHandle (.option .bool) = .success none := by
   rfl
 
-def bound : EventGraphRuntime.State graph :=
+def bound : Ledger.State graph :=
   { (prepared.complete choiceEvent choiceReady (some (.success none)) (.success none)) with
     accepted := Function.update prepared.accepted (.inr choiceEvent) (some choiceHandle)
     candidates := prepared.candidates.freeze choiceHandle }
 
 private theorem handle_commitment :
-    EventGraphRuntime.handle timeouts prepared commitment = some bound := by
+    Ledger.handle timeouts prepared commitment = some bound := by
   unfold commitment
-  rw [EventGraphRuntime.handle_commitment_eq timeouts prepared (.alice, 0) choiceEvent
+  rw [Ledger.handle_commitment_eq timeouts prepared (.alice, 0) choiceEvent
     choiceHandle .alice (.option .bool) rfl rfl rfl choiceReady choiceTimely
     (by change .alice ∉ (∅ : Finset TestPlayer); simp) rfl rfl rfl
     choiceUnused]
   simp [bound, preparedResult]
 
-def choiceOpening : Message TestPlayer (EventGraphRuntime.Payload graph) :=
+def choiceOpening : Message TestPlayer (Ledger.Payload graph) :=
   ⟨(.alice, 1), .opening choiceReveal choiceHandle (choiceRaw none)⟩
 
-def seedOpening : Message TestPlayer (EventGraphRuntime.Payload graph) :=
+def seedOpening : Message TestPlayer (Ledger.Payload graph) :=
   ⟨(.alice, 2), .opening seedReveal seedHandle seedRaw⟩
 
 theorem choiceRevealReady : bound.config.cut.Ready choiceReveal := by
@@ -103,13 +103,13 @@ private theorem choiceRevealTimely : bound.WithinDeadline timeouts choiceReveal 
   change 0 < 10
   decide
 
-def choiceOpened : EventGraphRuntime.State graph :=
+def choiceOpened : Ledger.State graph :=
   bound.complete choiceReveal choiceRevealReady true (.success none)
 
 private theorem handle_choice_opening :
-    EventGraphRuntime.handle timeouts bound choiceOpening = some choiceOpened := by
+    Ledger.handle timeouts bound choiceOpening = some choiceOpened := by
   unfold choiceOpening choiceRaw
-  rw [EventGraphRuntime.handle_opening_eq timeouts bound (.alice, 1) choiceReveal
+  rw [Ledger.handle_opening_eq timeouts bound (.alice, 1) choiceReveal
     choiceHandle .alice (.option .bool) _ _ rfl rfl rfl choiceRevealReady
     choiceRevealTimely (by change .alice ∉ (∅ : Finset TestPlayer); simp)
     rfl rfl rfl none rfl rfl (.success none) rfl]
@@ -123,44 +123,44 @@ private theorem seedRevealTimely : choiceOpened.WithinDeadline timeouts seedReve
   change 0 < 10
   decide
 
-def seedOpened : EventGraphRuntime.State graph :=
+def seedOpened : Ledger.State graph :=
   choiceOpened.complete seedReveal seedRevealReady true (.success true)
 
 private theorem handle_seed_opening :
-    EventGraphRuntime.handle timeouts choiceOpened seedOpening = some seedOpened := by
+    Ledger.handle timeouts choiceOpened seedOpening = some seedOpened := by
   unfold seedOpening seedRaw
-  rw [EventGraphRuntime.handle_opening_eq timeouts choiceOpened (.alice, 2) seedReveal
+  rw [Ledger.handle_opening_eq timeouts choiceOpened (.alice, 2) seedReveal
     seedHandle .alice .bool _ _ rfl rfl rfl seedRevealReady seedRevealTimely
     (by change .alice ∉ (∅ : Finset TestPlayer); simp)
     rfl rfl rfl true rfl rfl (.success true) rfl]
   rfl
 
-def settled? : Option (EventGraphRuntime.State graph) := do
-  let afterChoice ← EventGraphRuntime.handle timeouts prepared commitment
-  let afterChoiceOpening ← EventGraphRuntime.handle timeouts afterChoice choiceOpening
-  EventGraphRuntime.handle timeouts afterChoiceOpening seedOpening
+def settled? : Option (Ledger.State graph) := do
+  let afterChoice ← Ledger.handle timeouts prepared commitment
+  let afterChoiceOpening ← Ledger.handle timeouts afterChoice choiceOpening
+  Ledger.handle timeouts afterChoiceOpening seedOpening
 
 private theorem settled_eq : settled? = some seedOpened := by
   unfold settled?
   rw [handle_commitment]
   change (do
-    let afterChoiceOpening ← EventGraphRuntime.handle timeouts bound choiceOpening
-    EventGraphRuntime.handle timeouts afterChoiceOpening seedOpening) = some seedOpened
+    let afterChoiceOpening ← Ledger.handle timeouts bound choiceOpening
+    Ledger.handle timeouts afterChoiceOpening seedOpening) = some seedOpened
   rw [handle_choice_opening]
   exact handle_seed_opening
 
-def successfulRun : PMF (EventGraphRuntime.State graph) :=
+def successfulRun : PMF (Ledger.State graph) :=
   match settled? with
   | none => PMF.pure prepared
-  | some settled => EventGraphRuntime.environmentStep timeouts settled (.executeSample coinEvent)
+  | some settled => Ledger.environmentStep timeouts settled (.executeSample coinEvent)
 
-def payout? (state : EventGraphRuntime.State graph) :
+def payout? (state : Ledger.State graph) :
     Option (List (TestPlayer × Int)) :=
   if terminal : state.config.cut.Terminal then
     some (state.config.terminalPayoffs terminal)
   else none
 
-/-- Native commitment and opening handlers followed by the chance command
+/-- Ledger commitment and opening handlers followed by the chance command
 reach the compiled terminal graph and retain the source program's successful
 payoff. The fair coin is sampled once, but it does not affect this branch. -/
 example :
@@ -168,7 +168,7 @@ example :
       PMF.pure (some [(.alice, 10)]) := by
   unfold successfulRun
   rw [settled_eq]
-  simp only [EventGraphRuntime.environmentStep]
+  simp only [Ledger.environmentStep]
   change PMF.map _ (PMF.map _ (PMF.map (fun _value : Bool => _) _)) = _
   simp only [PMF.map_comp]
   change (PMF.map (fun _ : Bool =>

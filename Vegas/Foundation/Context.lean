@@ -30,7 +30,7 @@ inductive HasVar {Ty : Type} : Ctx Ty → VarId → Ty → Type where
   | here {Γ x τ} : HasVar ((x, τ) :: Γ) x τ
   | there {Γ x y τ τ'} : HasVar Γ x τ → HasVar ((y, τ') :: Γ) x τ
 
-/-- Runtime environments for plain contexts. -/
+/-- Environments of plain contexts. -/
 def Env {Ty : Type} (Val : Ty → Type) : Ctx Ty → Type :=
   fun Γ => ∀ x τ, HasVar Γ x τ → Val τ
 

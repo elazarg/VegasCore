@@ -8,15 +8,15 @@ public import Vegas.Ledger.Contract.Invariant
 
 /-! # Observations across private preparation and submission
 
-Private preparation by another player preserves the focal player's contract
-view, and equal focal views stay equal under the same private or submission
+Private preparation by another player preserves the viewer's contract
+view, and equal views stay equal under the same private or submission
 step. These are equalities of the actual contract projections, not
 restrictions on what a deviator may inspect.
 -/
 
 noncomputable section
 
-namespace Vegas.EventGraphRuntime
+namespace Vegas.Ledger
 
 open GameTheory.Math.Probability Interaction EventGraph
 
@@ -44,32 +44,32 @@ theorem submitStep_candidates_congr (left right : State graph) (who : Player)
       · simpa only [submitStep, owned, ↓reduceIte] using congrFun same slot
   | opening event candidate raw | malformed raw => exact congrFun same slot
 
-/-- Equal authenticated focal views remain equal after applying the same
-focal private command. Foreign candidate meanings are not compared. -/
-theorem privateStep_focal_playerView_congr
-    (left right : State graph) (focal : Player) (command : PrivateCommand graph)
+/-- Equal authenticated views remain equal after applying the same
+private command of the viewer. Foreign candidate meanings are not compared. -/
+theorem privateStep_viewer_playerView_congr
+    (left right : State graph) (viewer : Player) (command : PrivateCommand graph)
     (publicEq : left.publicView = right.publicView)
-    (observationEq : graph.playerObserve focal left.config =
-      graph.playerObserve focal right.config)
-    (candidatesEq : (fun slot => left.candidates.lookup (focal, slot)) =
-      fun slot => right.candidates.lookup (focal, slot)) :
-    (privateStep left focal command).playerView focal =
-      (privateStep right focal command).playerView focal := by
+    (observationEq : graph.playerObserve viewer left.config =
+      graph.playerObserve viewer right.config)
+    (candidatesEq : (fun slot => left.candidates.lookup (viewer, slot)) =
+      fun slot => right.candidates.lookup (viewer, slot)) :
+    (privateStep left viewer command).playerView viewer =
+      (privateStep right viewer command).playerView viewer := by
   cases command with
   | prepare serial raw =>
       unfold State.playerView
       congr 1
       funext slot
-      by_cases same : (focal, slot) = (focal, Slot.prepared serial)
+      by_cases same : (viewer, slot) = (viewer, Slot.prepared serial)
       · have slotEq : slot = Slot.prepared serial := congrArg Prod.snd same
         subst slot
         simp only [privateStep, CommitmentCandidates.lookup_prepare_self]
         rw [congrFun candidatesEq (Slot.prepared serial)]
       · simp only [privateStep]
-        rw [left.candidates.lookup_prepare_other focal (.prepared serial) raw
-            (focal, slot) same,
-          right.candidates.lookup_prepare_other focal (.prepared serial) raw
-            (focal, slot) same,
+        rw [left.candidates.lookup_prepare_other viewer (.prepared serial) raw
+            (viewer, slot) same,
+          right.candidates.lookup_prepare_other viewer (.prepared serial) raw
+            (viewer, slot) same,
           congrFun candidatesEq slot]
 
-end Vegas.EventGraphRuntime
+end Vegas.Ledger

@@ -4,19 +4,18 @@ module
 
 public import Vegas.Game.Ledger.Basic
 public import Vegas.Ledger.Menu.Compiled
-public import Vegas.Ledger.Roster.Async
+public import Vegas.Ledger.Roster.Timely
 public import Vegas.Ledger.Response.ExecutionFacts
-public import Vegas.Game.Ledger.AsyncSetup
+public import Vegas.Game.Ledger.Setup
 public import Vegas.Game.Ledger.Payoffs
 public import Vegas.Ledger.Menu.BoundedValues
 public import Vegas.Source.SetupProtocol
 
 @[expose] public section
 
-/-! # The fixed full-source native service
-
-The service specification packages setup, observation, message bounds and the
-public roster scheduler with their structural compiler conditions. Its basic
+/-! # The fixed ledger
+The specification packages setup, observation, message bounds and the
+public roster builder with their structural compiler conditions. Its basic
 information models and readout do not depend on continuation-comparison proofs.
 -/
 
@@ -25,22 +24,22 @@ noncomputable section
 namespace Vegas
 
 open SourceProgram
-open GameTheory GameTheory.Protocol Interaction EventGraphRuntime
+open GameTheory GameTheory.Protocol Interaction Ledger
 
 variable {Player : Type} [DecidableEq Player]
   {L : IExpr} [IExpr.ResultTypes L]
 
-/-- The fixed full-source native service: the program setup, passive observation
+/-- The fixed ledger: the program setup, passive observation
 rule, message bounds, activation rosters and public network policy, together
 with the compiler's side conditions on them. -/
-structure SourceServiceSpec (Player : Type) [DecidableEq Player] (L : IExpr)
+structure RosterSetup (Player : Type) [DecidableEq Player] (L : IExpr)
     [IExpr.ResultTypes L] where
   setup : Setup (Player := Player) (L := L)
   leaks : MessageNetwork.ObservationRule Player (WitnessedPacket setup.informationGraph)
   bounds : MessageBounds setup.informationGraph
   rosters : setup.informationGraph.EventId → List Player
   network : (NetworkPolicy (timeouts setup)) leaks
-  /-- Every binding value the source can choose has a native message form. -/
+  /-- Every binding value the source can choose has a ledger message form. -/
   values : bounds.CoversBindingValues
   /-- Every supported initial binding table fits the candidate catalogue. -/
   initialValues : ∀ state ∈ (initialDistribution setup).support, bounds.CandidateValues state
@@ -53,58 +52,58 @@ structure SourceServiceSpec (Player : Type) [DecidableEq Player] (L : IExpr)
   /-- The leak rule branches finitely. -/
   leaksFinite : leaks.FiniteSupport
 
-attribute [instance] SourceServiceSpec.initialFinite SourceServiceSpec.leaksFinite
+attribute [instance] RosterSetup.initialFinite RosterSetup.leaksFinite
 
-namespace SourceServiceSpec
+namespace RosterSetup
 
-variable (service : SourceServiceSpec Player L)
+variable (ledger : RosterSetup Player L)
 
 section InformationModels
 
 variable [Fintype Player]
 
-abbrev planLength : Nat := (rosterPlan service.setup.dataflowGraph service.rosters).length
+abbrev planLength : Nat := (rosterPlan ledger.setup.dataflowGraph ledger.rosters).length
 
-abbrev scheduler :=
-  rosterScheduler service.setup.dataflowGraph service.leaks service.rosters service.network
+abbrev builder :=
+  rosterBuilder ledger.setup.dataflowGraph ledger.leaks ledger.rosters ledger.network
 
 end InformationModels
 
-/-- **The calendar instance.** The fixed roster service is an asynchronous
-service with the plan length as horizon, reaction bound `event.val` and
+/-- **The calendar instance.** The ledger with a fixed roster is
+a ledger with the plan length as horizon, reaction bound `event.val` and
 inclusion bound zero. -/
-def toAsync : AsyncServiceSpec Player L where
-  setup := service.setup
-  leaks := service.leaks
-  bounds := service.bounds
-  values := service.values
-  initialValues := service.initialValues
-  capacity := service.capacity
-  duration := rankDuration service.setup service.setup.informationDependencies
-  horizon := service.planLength
-  scheduler := service.scheduler
+def toAsync : LedgerSetup Player L where
+  setup := ledger.setup
+  leaks := ledger.leaks
+  bounds := ledger.bounds
+  values := ledger.values
+  initialValues := ledger.initialValues
+  capacity := ledger.capacity
+  duration := rankDuration ledger.setup ledger.setup.informationDependencies
+  horizon := ledger.planLength
+  builder := ledger.builder
   delay := fun event => event.val
   bound := fun _ => 0
-  contract := by
-    let inputs := service.setup.initialDistribution.map service.setup.eventInputs
-    exact rosterScheduler_asyncContract service.setup.dataflowGraph inputs service.leaks
-      service.rosters service.network service.opportunities
-  timely := rosterScheduler_asyncTimely service.setup.dataflowGraph
-  initialFinite := service.initialFinite
-  leaksFinite := service.leaksFinite
+  timely := by
+    let inputs := ledger.setup.initialDistribution.map ledger.setup.eventInputs
+    exact rosterBuilder_timely ledger.setup.dataflowGraph inputs ledger.leaks
+      ledger.rosters ledger.network ledger.opportunities
+  meets := rosterBuilder_meetsDeadlines ledger.setup.dataflowGraph
+  initialFinite := ledger.initialFinite
+  leaksFinite := ledger.leaksFinite
   schedulerFinite := by
-    let inputs := service.setup.initialDistribution.map service.setup.eventInputs
+    let inputs := ledger.setup.initialDistribution.map ledger.setup.eventInputs
     let : Fact inputs.support.Finite := ⟨by
-      rw [show inputs = service.setup.initialDistribution.map service.setup.eventInputs from rfl,
+      rw [show inputs = ledger.setup.initialDistribution.map ledger.setup.eventInputs from rfl,
         PMF.support_map]
-      exact service.setup.initialDistribution_support_finite.image _⟩
-    exact (rosterScheduler_finiteNature service.setup.dataflowGraph inputs service.leaks
-      service.rosters service.network).scheduler_finite
+      exact ledger.setup.initialDistribution_support_finite.image _⟩
+    exact (rosterBuilder_finiteNature ledger.setup.dataflowGraph inputs ledger.leaks
+      ledger.rosters ledger.network).builder_finite
 
-@[simp] theorem toAsync_horizon : service.toAsync.horizon = service.planLength := rfl
+@[simp] theorem toAsync_horizon : ledger.toAsync.horizon = ledger.planLength := rfl
 
-@[simp] theorem toAsync_scheduler : service.toAsync.scheduler = service.scheduler := rfl
+@[simp] theorem toAsync_builder : ledger.toAsync.builder = ledger.builder := rfl
 
-end SourceServiceSpec
+end RosterSetup
 
 end Vegas

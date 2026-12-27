@@ -8,7 +8,7 @@ public import Vegas.Ledger.Execution.Application
 
 @[expose] public section
 
-/-! # Public sampling preserves the focal traffic correspondence
+/-! # Public sampling preserves what a player sees
 
 The same public draw completes both actual states and records the real
 environment command. Foreign private submission parameters need not agree.
@@ -18,7 +18,7 @@ the original private source history.
 
 noncomputable section
 
-namespace Vegas.EventGraphRuntime
+namespace Vegas.Ledger
 
 open Interaction EventGraph GameTheory.Math.Probability
 
@@ -27,11 +27,11 @@ variable {Player : Type} [DecidableEq Player]
   (timeouts : EventTimeouts graph)
   (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
 
-/-- Coupling the public draw preserves the complete focal traffic readout,
-including the scheduler's true pre-sample observation. -/
+/-- Coupling the public draw preserves the viewer's complete traffic readout,
+including the builder's true pre-sample observation. -/
 theorem bindingTraffic_sample_result
-    (left right : (reactiveApplication timeouts leaks).Execution) (focal : Player)
-    (same : bindingTraffic timeouts leaks focal left = bindingTraffic timeouts leaks focal
+    (left right : (reactiveApplication timeouts leaks).Execution) (viewer : Player)
+    (same : bindingTraffic timeouts leaks viewer left = bindingTraffic timeouts leaks viewer
       right)
     (event : graph.EventId) (leftReady : left.application.config.cut.Ready event)
     (rightReady : right.application.config.cut.Ready event)
@@ -46,8 +46,8 @@ theorem bindingTraffic_sample_result
           (cast (congrArg EventField.Value outputEq.symm) value)).drain
         environmentRecall := execution.environmentRecall ++
           [⟨execution.observeEnvironment app, .application (.executeSample event)⟩] }
-    bindingTraffic timeouts leaks focal (after left leftReady) =
-      bindingTraffic timeouts leaks focal (after right rightReady) := by
+    bindingTraffic timeouts leaks viewer (after left leftReady) =
+      bindingTraffic timeouts leaks viewer (after right rightReady) := by
   intro app after
   have networks := congrArg Prod.fst same
   have receipts := congrArg (fun data => data.2.1) same
@@ -61,8 +61,8 @@ theorem bindingTraffic_sample_result
       left.application.publicView left.receipts = _
     rw [networks, publics, receipts]
     rfl
-  have completed := State.complete_playerView_congr left.application right.application focal
-    publics (left.application.playerView_observation_eq right.application focal views)
+  have completed := State.complete_playerView_congr left.application right.application viewer
+    publics (left.application.playerView_observation_eq right.application viewer views)
     (congrArg PlayerView.candidates views)
     event leftReady rightReady
     (cast (congrArg EventField.Action outputEq.symm) PUnit.unit)
@@ -76,8 +76,8 @@ theorem bindingTraffic_sample_result
               right.application.config.completion_newlyDisqualified_of_code
               event outputEq (.sample payload law) codeEq]
           rfl)
-  have complete := State.drain_playerView_congr _ _ focal completed
-  change bindingTraffic timeouts leaks focal (after left leftReady) = _
+  have complete := State.drain_playerView_congr _ _ viewer completed
+  change bindingTraffic timeouts leaks viewer (after left leftReady) = _
   have completedPublic : (after left leftReady).application.publicView =
       (after right rightReady).application.publicView := congrArg PlayerView.publicView complete
   dsimp only [after] at completedPublic
@@ -87,8 +87,8 @@ theorem bindingTraffic_sample_result
 /-- Actual public chance uses a common law determined by public data. This
 compares the genuine environment transition, with no independent noise kernel. -/
 theorem bindingTraffic_sample
-    (left right : (reactiveApplication timeouts leaks).Execution) (focal : Player)
-    (same : bindingTraffic timeouts leaks focal left = bindingTraffic timeouts leaks focal
+    (left right : (reactiveApplication timeouts leaks).Execution) (viewer : Player)
+    (same : bindingTraffic timeouts leaks viewer left = bindingTraffic timeouts leaks viewer
       right)
     (event : graph.EventId) (leftReady : left.application.config.cut.Ready event)
     (rightReady : right.application.config.cut.Ready event)
@@ -98,9 +98,9 @@ theorem bindingTraffic_sample
       (graph.nodes event) = .sample payload law)
     (node : nodeView graph event = .sample payload law outputEq codeEq) :
     (left.environmentStep (reactiveApplication timeouts leaks)
-      (.application (.executeSample event))).map (bindingTraffic timeouts leaks focal) =
+      (.application (.executeSample event))).map (bindingTraffic timeouts leaks viewer) =
     (right.environmentStep (reactiveApplication timeouts leaks)
-      (.application (.executeSample event))).map (bindingTraffic timeouts leaks focal) := by
+      (.application (.executeSample event))).map (bindingTraffic timeouts leaks viewer) := by
   let app := reactiveApplication timeouts leaks
   have publics := congrArg (fun data => data.2.2.2.2.2) same
   have stores : graph.publicStore left.application.config.store =
@@ -138,17 +138,17 @@ theorem bindingTraffic_sample
   simp only [PMF.map_comp]
   apply map_congr_on_support _
   intro value _
-  exact bindingTraffic_sample_result timeouts leaks left right focal same event leftReady
+  exact bindingTraffic_sample_result timeouts leaks left right viewer same event leftReady
     rightReady
     payload outputEq value
 
-end Vegas.EventGraphRuntime
+end Vegas.Ledger
 
 namespace Vegas
 
-/-! ## Sample readout from graph configurations and service traffic -/
+/-! ## Sample readout from graph configurations and traffic -/
 
-open EventGraph Interaction EventGraphRuntime
+open EventGraph Interaction Ledger
 
 variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
 

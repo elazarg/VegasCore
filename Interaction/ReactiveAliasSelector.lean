@@ -13,7 +13,7 @@ The selector is a proof strategy for analyzing a fixed raw information fiber.
 It uses the next reference response when that response is currently legal and
 normalizes to the already selected source choice. Otherwise it uses the
 canonical representative. Every selection therefore has the same normalized
-choice; the reference recall does not change the runtime compiler.
+choice; the reference recall does not change the ledger compiler.
 -/
 
 noncomputable section
@@ -28,35 +28,35 @@ variable {Principal : Type} [DecidableEq Principal] {app : ReactiveApplication P
     raw.actions who (normal.logs who past) view = raw.actions who past view)
   (closed : ∀ who past view response, response ∈ raw.actions who past view →
     normal.action who past view response ∈ raw.actions who past view)
-  (initial : PMF app.State) (horizon : Nat) (scheduler : app.Scheduler)
+  (initial : PMF app.State) (horizon : Nat) (builder : app.Builder)
 
 def selectChoice (who : Principal) (reference : List app.PlayerEntry) (observed : app.Info)
-    (chosen : ((normal.menu raw).information initial horizon scheduler).Choice who
+    (chosen : ((normal.menu raw).information initial horizon builder).Choice who
       (normal.info who observed)) :
-    (raw.information initial horizon scheduler).Choice who observed := by
+    (raw.information initial horizon builder).Choice who observed := by
   classical
   cases observed with
-  | none => exact normal.canonicalChoice raw stable closed initial horizon scheduler who none chosen
+  | none => exact normal.canonicalChoice raw stable closed initial horizon builder who none chosen
   | some data =>
       exact if entry : reference[data.1.length]?.isSome then
         let response := (reference[data.1.length]?.get entry).action
         if usable : response ∈ raw.actions who data.1 data.2 ∧
             some (normal.action who data.1 data.2 response) = chosen.1 then
           ⟨some response, response, usable.1, rfl⟩
-        else normal.canonicalChoice raw stable closed initial horizon scheduler who
+        else normal.canonicalChoice raw stable closed initial horizon builder who
           (some data) chosen
-      else normal.canonicalChoice raw stable closed initial horizon scheduler who (some data) chosen
+      else normal.canonicalChoice raw stable closed initial horizon builder who (some data) chosen
 
 @[simp] theorem choice_selectChoice (who : Principal) (reference : List app.PlayerEntry)
     (observed : app.Info)
-    (chosen : ((normal.menu raw).information initial horizon scheduler).Choice who
+    (chosen : ((normal.menu raw).information initial horizon builder).Choice who
       (normal.info who observed)) :
-    normal.choice raw stable initial horizon scheduler who observed
-        (normal.selectChoice raw stable closed initial horizon scheduler who reference observed
+    normal.choice raw stable initial horizon builder who observed
+        (normal.selectChoice raw stable closed initial horizon builder who reference observed
           chosen) = chosen := by
   classical
   cases observed with
-  | none => exact normal.choice_canonicalChoice raw stable closed initial horizon scheduler who _ _
+  | none => exact normal.choice_canonicalChoice raw stable closed initial horizon builder who _ _
   | some data =>
       dsimp only [selectChoice]
       split
@@ -64,38 +64,38 @@ def selectChoice (who : Principal) (reference : List app.PlayerEntry) (observed 
         · rename_i available
           apply Subtype.ext
           exact available.2
-        · exact normal.choice_canonicalChoice raw stable closed initial horizon scheduler who _ _
-      · exact normal.choice_canonicalChoice raw stable closed initial horizon scheduler who _ _
+        · exact normal.choice_canonicalChoice raw stable closed initial horizon builder who _ _
+      · exact normal.choice_canonicalChoice raw stable closed initial horizon builder who _ _
 
 theorem selectChoice_uses_reference (who : Principal) (reference past : List app.PlayerEntry)
     (view : app.PlayerView) (entry : app.PlayerEntry)
     (next : reference[past.length]? = some entry)
     (member : entry.action ∈ raw.actions who past view)
-    (chosen : ((normal.menu raw).information initial horizon scheduler).Choice who
+    (chosen : ((normal.menu raw).information initial horizon builder).Choice who
       (normal.info who (some (past, view))))
     (same : some (normal.action who past view entry.action) = chosen.1) :
-    (normal.selectChoice raw stable closed initial horizon scheduler who reference
+    (normal.selectChoice raw stable closed initial horizon builder who reference
       (some (past, view)) chosen).1 = some entry.action := by
   classical
   simp only [selectChoice, next, Option.isSome_some, dite_true, Option.get_some, member,
     same, and_self]
 
 def selectorPolicy (who : Principal) (reference : List app.PlayerEntry)
-    (source : ((normal.menu raw).information initial horizon scheduler).BehavioralPolicy who) :
-    (raw.information initial horizon scheduler).BehavioralPolicy who := fun observed =>
+    (source : ((normal.menu raw).information initial horizon builder).BehavioralPolicy who) :
+    (raw.information initial horizon builder).BehavioralPolicy who := fun observed =>
   (source (normal.info who observed)).map
-    (normal.selectChoice raw stable closed initial horizon scheduler who reference observed)
+    (normal.selectChoice raw stable closed initial horizon builder who reference observed)
 
 theorem selectorPolicy_project (who : Principal) (reference : List app.PlayerEntry)
-    (source : ((normal.menu raw).information initial horizon scheduler).BehavioralPolicy who)
+    (source : ((normal.menu raw).information initial horizon builder).BehavioralPolicy who)
     (observed : app.Info) :
-    ((normal.selectorPolicy raw stable closed initial horizon scheduler who reference source)
-      observed).map (normal.choice raw stable initial horizon scheduler who observed) =
+    ((normal.selectorPolicy raw stable closed initial horizon builder who reference source)
+      observed).map (normal.choice raw stable initial horizon builder who observed) =
         source (normal.info who observed) := by
   rw [selectorPolicy, PMF.map_comp]
   change (source (normal.info who observed)).map
-    (fun chosen => normal.choice raw stable initial horizon scheduler who observed
-      (normal.selectChoice raw stable closed initial horizon scheduler who reference observed
+    (fun chosen => normal.choice raw stable initial horizon builder who observed
+      (normal.selectChoice raw stable closed initial horizon builder who reference observed
         chosen)) = _
   simp only [choice_selectChoice]
   exact PMF.map_id _
@@ -104,25 +104,25 @@ theorem selectorPolicy_supported_reference (who : Principal)
     (reference past : List app.PlayerEntry) (view : app.PlayerView) (entry : app.PlayerEntry)
     (next : reference[past.length]? = some entry)
     (member : entry.action ∈ raw.actions who past view)
-    (source : ((normal.menu raw).information initial horizon scheduler).BehavioralPolicy who)
+    (source : ((normal.menu raw).information initial horizon builder).BehavioralPolicy who)
     (response : app.Action)
     (supported : some response ∈
-      (((normal.selectorPolicy raw stable closed initial horizon scheduler who reference source)
+      (((normal.selectorPolicy raw stable closed initial horizon builder who reference source)
         (some (past, view))).map Subtype.val).support)
     (same : normal.action who past view response = normal.action who past view entry.action) :
     response = entry.action := by
   rw [selectorPolicy, PMF.map_comp, PMF.support_map] at supported
   obtain ⟨chosen, _supported, chosenEq⟩ := supported
-  change (normal.selectChoice raw stable closed initial horizon scheduler who reference
+  change (normal.selectChoice raw stable closed initial horizon builder who reference
     (some (past, view)) chosen).1 = some response at chosenEq
   have projects := congrArg Subtype.val
-    (normal.choice_selectChoice raw stable closed initial horizon scheduler who reference
+    (normal.choice_selectChoice raw stable closed initial horizon builder who reference
       (some (past, view)) chosen)
   rw [normal.choice_val] at projects
-  change ((normal.selectChoice raw stable closed initial horizon scheduler who reference
+  change ((normal.selectChoice raw stable closed initial horizon builder who reference
     (some (past, view)) chosen).1).map (normal.action who past view) = chosen.1 at projects
   rw [chosenEq, Option.map_some, same] at projects
-  have selected := normal.selectChoice_uses_reference raw stable closed initial horizon scheduler
+  have selected := normal.selectChoice_uses_reference raw stable closed initial horizon builder
     who reference past view entry next member chosen projects
   exact Option.some.inj (chosenEq.symm.trans selected)
 
@@ -161,12 +161,12 @@ theorem recall_getElem? (who : Principal) (past : List app.PlayerEntry) (index :
 the reference entry. The test for legal aliases is discharged at each recorded
 view; no source-compatible hidden history is singled out. -/
 theorem selector_reconstructs_recall (who : Principal) (reference past : List app.PlayerEntry)
-    (source : ((normal.menu raw).information initial horizon scheduler).BehavioralPolicy who)
+    (source : ((normal.menu raw).information initial horizon builder).BehavioralPolicy who)
     (normalized : normal.logs who past = normal.logs who reference)
     (legal : ∀ index (inside : index < reference.length),
       reference[index].action ∈ raw.actions who (reference.take index) reference[index].beforeView)
     (played : ∀ index (inside : index < past.length), some past[index].action ∈
-      (((normal.selectorPolicy raw stable closed initial horizon scheduler who reference source)
+      (((normal.selectorPolicy raw stable closed initial horizon builder who reference source)
         (some (past.take index, past[index].beforeView))).map Subtype.val).support) :
     past = reference := by
   have lengths : past.length = reference.length := by
@@ -204,7 +204,7 @@ theorem selector_reconstructs_recall (who : Principal) (reference past : List ap
           simpa only [List.length_take, Nat.min_eq_left inside.le] using
             List.getElem?_eq_getElem other
         have selected := normal.selectorPolicy_supported_reference raw stable closed
-          initial horizon scheduler who reference (past.take index) past[index].beforeView
+          initial horizon builder who reference (past.take index) past[index].beforeView
             reference[index] next admitted source past[index].action (played index inside) actions
         have entryExt (first second : app.PlayerEntry)
             (viewEq : first.beforeView = second.beforeView)
@@ -221,24 +221,24 @@ theorem selector_reconstructs_recall (who : Principal) (reference past : List ap
 
 /-- A positive selector history in the projected information fiber has the
 exact reference recall. The source fiber is therefore not narrowed by fixing
-the focal player's private alias choices. -/
+the deviating player's private alias choices. -/
 theorem selector_information_fiber [Finite Principal]
-    (who : Principal) (reference : (raw.protocol initial horizon scheduler).History)
+    (who : Principal) (reference : (raw.protocol initial horizon builder).History)
     (past : List app.PlayerEntry) (view : app.PlayerView)
-    (referenceInfo : (raw.information initial horizon scheduler).infoOf who reference.trace =
+    (referenceInfo : (raw.information initial horizon builder).infoOf who reference.trace =
       some (past, view))
-    (source : ((normal.menu raw).information initial horizon scheduler).BehavioralPolicy who)
-    (profile : ∀ player, (raw.information initial horizon scheduler).BehavioralPolicy player)
+    (source : ((normal.menu raw).information initial horizon builder).BehavioralPolicy who)
+    (profile : ∀ player, (raw.information initial horizon builder).BehavioralPolicy player)
     (own : profile who =
-      normal.selectorPolicy raw stable closed initial horizon scheduler who past source)
-    (history : (raw.protocol initial horizon scheduler).History)
+      normal.selectorPolicy raw stable closed initial horizon builder who past source)
+    (history : (raw.protocol initial horizon builder).History)
     (positive :
-      0 < ((raw.information initial horizon scheduler).historyReachWeight profile history).toReal)
+      0 < ((raw.information initial horizon builder).historyReachWeight profile history).toReal)
     (projected : normal.info who
-      ((raw.information initial horizon scheduler).infoOf who history.trace) =
+      ((raw.information initial horizon builder).infoOf who history.trace) =
         normal.info who (some (past, view))) :
-    (raw.information initial horizon scheduler).infoOf who history.trace = some (past, view) := by
-  cases observed : (raw.information initial horizon scheduler).infoOf who history.trace with
+    (raw.information initial horizon builder).infoOf who history.trace = some (past, view) := by
+  cases observed : (raw.information initial horizon builder).infoOf who history.trace with
   | none => rw [observed] at projected; cases projected
   | some data =>
       rcases data with ⟨remembered, seen⟩
@@ -247,12 +247,12 @@ theorem selector_information_fiber [Finite Principal]
       have recalls := congrArg Prod.fst equality
       have views := congrArg Prod.snd equality
       have same : remembered = past := by
-        apply normal.selector_reconstructs_recall raw stable closed initial horizon scheduler
+        apply normal.selector_reconstructs_recall raw stable closed initial horizon builder
           who past remembered source recalls
-        · exact raw.recall_entry_legal initial horizon scheduler who reference past view
+        · exact raw.recall_entry_legal initial horizon builder who reference past view
             referenceInfo
         · intro index inside
-          have supported := raw.recall_entry_supported initial horizon scheduler profile who
+          have supported := raw.recall_entry_supported initial horizon builder profile who
             history positive remembered seen observed index inside
           rw [own] at supported
           exact supported

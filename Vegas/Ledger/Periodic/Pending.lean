@@ -10,9 +10,9 @@ public import Vegas.Ledger.Periodic.Receipts
 
 noncomputable section
 
-namespace Vegas.EventGraphRuntime.PeriodicService
+namespace Vegas.Ledger.Periodic
 
-open EventGraphRuntime Interaction
+open Ledger Interaction
 
 variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
   {graph : EventGraph Player L} {roster : Bool ≃ Player}
@@ -21,7 +21,7 @@ variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
 
 local notation "app" => (reactiveApplication (timeouts graph)) leaks
 local notation "startLaw" => initial graph leaks inputLaw
-local notation "schedule" => scheduler graph roster leaks
+local notation "schedule" => builder graph roster leaks
 
 private theorem pending_not_receipted (control : (app).Control)
     (trace : ((app).protocol startLaw horizon schedule).Trace (some control))
@@ -51,7 +51,7 @@ theorem pending_before_block_end (control : (app).Control)
   exact pending_not_receipted control trace message pending accepted receipt
 
 /-- Once the cycle's processing block has elapsed, no packet emitted
-before that cycle can still be pending. This also holds at active callbacks. -/
+before that cycle can still be pending. This also holds at active activations. -/
 theorem pending_entry_clock_ge (control : (app).Control)
     (trace : ((app).protocol startLaw horizon schedule).Trace (some control))
     (cycle : Nat)
@@ -68,4 +68,4 @@ theorem pending_entry_clock_ge (control : (app).Control)
   exact (Nat.not_le_of_lt (pending_before_block_end control trace owner entry recorded message
     emitted pending)) cut
 
-end Vegas.EventGraphRuntime.PeriodicService
+end Vegas.Ledger.Periodic

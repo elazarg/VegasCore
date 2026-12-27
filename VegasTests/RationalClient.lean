@@ -8,7 +8,7 @@ meta import Vegas.Examples.ClientRepresentability
 
 @[expose] public section
 
-/-! # Exact executable callbacks on current and recalled pending observations -/
+/-! # Exact executable activations on current and recalled pending observations -/
 
 namespace VegasTests.RationalClient
 

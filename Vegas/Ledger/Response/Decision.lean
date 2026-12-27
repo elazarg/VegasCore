@@ -18,7 +18,7 @@ the persistent choice of omission; these translators do not sample it again.
 
 noncomputable section
 
-namespace Vegas.EventGraphRuntime
+namespace Vegas.Ledger
 
 open GameTheory.Math.Probability Interaction EventGraph
 
@@ -76,7 +76,7 @@ theorem disclosureSubmission_normalize_opening (who : Player) (view : PlayerView
     EvidenceRequest.normalize_owned_nil,
     owned, verified, and_self, ↓reduceIte]
 
-def reactiveDecision (timeouts : EventTimeouts graph)
+def clientAction (timeouts : EventTimeouts graph)
     (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
     (who : Player) (event : graph.EventId)
     (action : graph.Action event) (view : PlayerView graph) :
@@ -96,15 +96,15 @@ def reactiveDecision (timeouts : EventTimeouts graph)
         (reactiveResolutionPacket who event payload binding checks outputEq action view).map
           fun packet => (disclosureSubmission packet).normalizeReactive who view []
 
-/-- The prescribed native decision with private response aliases normalized.
+/-- The prescribed ledger decision with private response aliases normalized.
 An omitted binding or withheld publication sends nothing and is settled by expiry. -/
-def serviceDecision (timeouts : EventTimeouts graph)
+def clientResponse (timeouts : EventTimeouts graph)
     (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
     (who : Player) (past : List (reactiveApplication timeouts leaks).PlayerEntry)
     (view : (reactiveApplication timeouts leaks).PlayerView)
     (event : graph.EventId) (choice : graph.Action event) :
     (reactiveApplication timeouts leaks).Action :=
   (reactiveNormalization timeouts leaks).action who past view
-    (reactiveDecision timeouts leaks who event choice view.application)
+    (clientAction timeouts leaks who event choice view.application)
 
-end Vegas.EventGraphRuntime
+end Vegas.Ledger

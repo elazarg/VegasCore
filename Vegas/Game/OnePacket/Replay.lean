@@ -9,9 +9,9 @@ public import Vegas.Game.Replay.Choice
 
 /-! # Histories without a debt have a replay
 
-If nobody owes a failure at the decoded point of a native history, then every completed event was
+If nobody owes a failure at the decoded point of a ledger history, then every completed event was
 an intended step, so the history has a replay (`Vegas.exists_intendedHistory_of_debtFree`). In
-particular, a service boundary that decodes to an intended point stands for a history of the
+particular, a ledger boundary that decodes to an intended point stands for a history of the
 intended game (`Vegas.intendedReached_of_reachedBoundary`).
 -/
 
@@ -20,7 +20,7 @@ noncomputable section
 namespace Vegas
 
 open SourceProgram GameTheory GameTheory.Protocol GameTheory.Protocol.ExecutionProtocol
-  GameTheory.Protocol.InformationModel GameTheory.Math.Probability Interaction EventGraphRuntime
+  GameTheory.Protocol.InformationModel GameTheory.Math.Probability Interaction Ledger
 
 variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
 
@@ -77,7 +77,7 @@ theorem decodeSourcePrefix?_not_terminal {Field : Type} [DecidableEq Field]
 variable {setup : Setup (Player := Player) (L := L)}
   {timeouts : EventTimeouts setup.informationGraph}
 
-/-- At a native configuration with a ready event, the decoded point is the
+/-- At a ledger configuration with a ready event, the decoded point is the
 whole-program decoding at the rank of the ready event. -/
 theorem decodedPoint_decode {config : setup.informationGraph.Config} {event :
   setup.informationGraph.EventId}
@@ -137,7 +137,7 @@ theorem intendedLegal_of_completion {history : setup.intendedProtocol.History}
 variable [Fintype Player]
   {leaks : MessageNetwork.ObservationRule Player (WitnessedPacket setup.informationGraph)}
   {bounds : MessageBounds setup.informationGraph} {horizon : Nat}
-  {scheduler : (application setup timeouts leaks).Scheduler}
+  {builder : (application setup timeouts leaks).Builder}
 
 omit [Fintype Player] in
 /-- A legal step of the intended game leads to a history that ends in the state reached. -/
@@ -149,13 +149,13 @@ theorem exists_history_of_step {history : setup.intendedProtocol.History}
   ⟨history.extend legal reached, rfl⟩
 
 omit [Fintype Player] in
-/-- The native initial draw admits the same step in the source replay. -/
+/-- The ledger initial draw admits the same step in the source replay. -/
 theorem exists_history_initial
-    (horizon : Nat) (scheduler : (application setup timeouts leaks).Scheduler)
+    (horizon : Nat) (builder : (application setup timeouts leaks).Builder)
     (control : (application setup timeouts leaks).Control)
     (joint : Player → Option (application setup timeouts leaks).Action)
     (realized : some control ∈ ((application setup timeouts leaks).transition
-      (initialDistribution setup) horizon scheduler none joint).support) :
+      (initialDistribution setup) horizon builder none joint).support) :
     ∃ history : setup.intendedProtocol.History,
       history.state = decodedPoint setup control.execution.application.config := by
   change some control ∈ ((initialDistribution setup).map fun state => some
@@ -163,23 +163,23 @@ theorem exists_history_initial
       state⟩ : (application setup timeouts leaks).Control)).support at realized
   obtain ⟨state, supported, same⟩ := PMF.support_map .. ▸ realized
   cases Option.some.inj same
-  obtain ⟨initial, initialSupported, rfl⟩ := mem_serviceInitialDistribution.mp supported
+  obtain ⟨initial, initialSupported, rfl⟩ := mem_ledgerInitialDistribution.mp supported
   refine exists_history_of_step (history := setup.intendedProtocol.initHistory)
     (setup.intendedProtocol.noop_isLegal (fun impossible => impossible)
       fun _ impossible => impossible) ?_
-  change decodedPoint setup (EventGraphRuntime.State.initial
+  change decodedPoint setup (Ledger.State.initial
     (graph := setup.informationGraph) (setup.eventInputs initial)).config ∈ _
   rw [decodedPoint_initial]
   exact (PMF.mem_support_map_iff _ _ _).mpr ⟨initial, initialSupported, rfl⟩
 
-/-- A clear native transition extends the intended replay if each completed
+/-- A clear ledger transition extends the intended replay if each completed
 action is available at its decoded source point. -/
 theorem exists_history_of_legalCompletion
     {before after : (application setup timeouts leaks).Control}
-    (prior : (onePacketProtocol setup timeouts leaks bounds horizon scheduler).Trace (some before))
+    (prior : (onePacketProtocol setup timeouts leaks bounds horizon builder).Trace (some before))
     (joint : Player → Option (application setup timeouts leaks).Action)
     (realized : some after ∈ ((application setup timeouts leaks).transition
-      (initialDistribution setup) horizon scheduler (some before) joint).support)
+      (initialDistribution setup) horizon builder (some before) joint).support)
     (clear : after.execution.application.config.disqualified = ∅)
     (history : setup.intendedProtocol.History)
     (current : history.state = decodedPoint setup before.execution.application.config)
@@ -209,11 +209,11 @@ theorem exists_history_of_legalCompletion
           actor ((joint actor).getD ⟨none⟩)).1).symm)⟩
   | none =>
       rcases reactive_protocol_config_eq_or_step_of_clear timeouts leaks
-          (initialDistribution setup) horizon scheduler before after joint realized clear with
+          (initialDistribution setup) horizon builder before after joint realized clear with
         same | ⟨event, ready, action, member⟩
       · exact ⟨history, current.trans (congrArg (decodedPoint setup) same.symm)⟩
       · obtain ⟨rank, ⟨residual⟩⟩ := protocol_sourceResidual (timeouts := timeouts)
-          (failureProfile setup.program) (bounds.onePacketMenu timeouts leaks) horizon scheduler
+          (failureProfile setup.program) (bounds.onePacketMenu timeouts leaks) horizon builder
           prior before rfl
         obtain ⟨point, next, decoded, decodedNext, reached⟩ :=
           decodedPoint_step residual event ready action _ member
@@ -236,21 +236,21 @@ variable [Fintype Player] (setup : Setup (Player := Player) (L := L))
   (timeouts : EventTimeouts setup.informationGraph)
   (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket setup.informationGraph))
   (bounds : MessageBounds setup.informationGraph) (horizon : Nat)
-  (scheduler : (application setup timeouts leaks).Scheduler)
+  (builder : (application setup timeouts leaks).Builder)
 
-variable {setup timeouts leaks bounds horizon scheduler}
+variable {setup timeouts leaks bounds horizon builder}
 
 /-- A history of the one-packet game never returns to the state before
 initialization. -/
 theorem trace_eq_start_of_none :
-    ∀ (trace : (onePacketProtocol setup timeouts leaks bounds horizon scheduler).Trace none),
+    ∀ (trace : (onePacketProtocol setup timeouts leaks bounds horizon builder).Trace none),
       trace = .start
   | .start => rfl
   | .extend (source := before) _ joint _ realized => by
       exfalso
       change none ∈ ((application setup timeouts leaks).transition
         (initialDistribution setup) horizon
-        scheduler
+        builder
         before joint).support at realized
       cases before with
       | none =>
@@ -314,7 +314,7 @@ namespace Vegas
 
 open SourceProgram GameTheory GameTheory.Protocol GameTheory.Protocol.ExecutionProtocol
   GameTheory.Protocol.InformationModel GameTheory.Math.Probability Interaction Filter
-  EventGraphRuntime
+  Ledger
 
 variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
 
@@ -325,18 +325,18 @@ variable {setup : Setup (Player := Player) (L := L)}
   {leaks : MessageNetwork.ObservationRule Player (WitnessedPacket setup.informationGraph)}
 
 variable [Fintype Player] {bounds : MessageBounds setup.informationGraph} {horizon : Nat}
-  {scheduler : (application setup timeouts leaks).Scheduler}
+  {builder : (application setup timeouts leaks).Builder}
 
-/-- **Debt-freedom reaches back along native transitions.** If nobody owes a
-failure at the decoded point after a native transition of the one-packet game,
+/-- **Debt-freedom reaches back along ledger transitions.** If nobody owes a
+failure at the decoded point after a ledger transition of the one-packet game,
 nobody owes one at the decoded point before it. -/
 theorem debtFree_of_transition {before after : (application setup timeouts leaks).Control}
-    (prior : (onePacketProtocol setup timeouts leaks bounds horizon scheduler).Trace (some before))
+    (prior : (onePacketProtocol setup timeouts leaks bounds horizon builder).Trace (some before))
     (joint : Player → Option (application setup timeouts leaks).Action)
     (realized : some after ∈ ((application setup timeouts leaks).transition
       (initialDistribution setup)
       horizon
-      scheduler (some before) joint).support)
+      builder (some before) joint).support)
     (free : ∀ point, decodedPoint setup after.execution.application.config = some point →
       ∀ player, ¬ ProtocolState.OwesFailure player setup.program point) :
     ∀ point, decodedPoint setup before.execution.application.config = some point →
@@ -346,15 +346,15 @@ theorem debtFree_of_transition {before after : (application setup timeouts leaks
     point decoded
 
 /-- **The intended replay exists along debt-free histories.** For a
-well-formed setup, along a native history of the one-packet game whose decoded
+well-formed setup, along a ledger history of the one-packet game whose decoded
 point leaves nobody owing a failure, the intended replay exists. -/
 theorem exists_intendedHistory_of_debtFree (wellFormed : setup.WellFormed) : ∀ {state}
-    (_ : (onePacketProtocol setup timeouts leaks bounds horizon scheduler).Trace state)
+    (_ : (onePacketProtocol setup timeouts leaks bounds horizon builder).Trace state)
     (control : (application setup timeouts leaks).Control), state = some control →
     (∀ point, decodedPoint setup control.execution.application.config = some point →
       ∀ player, ¬ ProtocolState.OwesFailure player setup.program point) →
       ∃ history : setup.intendedProtocol.History,
-        history.state = nativeDecodedState setup timeouts leaks state
+        history.state = ledgerDecodedState setup timeouts leaks state
   | _, .start, _, current, _ => by cases current
   | _, .extend (source := before) (target := after) prior joint legal realized, control,
       current, free => by
@@ -364,18 +364,18 @@ theorem exists_intendedHistory_of_debtFree (wellFormed : setup.WellFormed) : ∀
       have realizedRaw : some control ∈ ((application setup timeouts leaks).transition
         (initialDistribution
         setup)
-          horizon scheduler before joint).support := realized
+          horizon builder before joint).support := realized
       cases before with
       | none =>
           obtain rfl := trace_eq_start_of_none (timeouts := timeouts) prior
-          exact exists_history_initial horizon scheduler control joint realizedRaw
+          exact exists_history_initial horizon builder control joint realizedRaw
       | some current =>
           have freeCurrent := debtFree_of_transition (timeouts := timeouts) prior joint realizedRaw
             free
           obtain ⟨afterRank, ⟨afterResidual⟩, afterHolds⟩ :=
             decodedState_intended_or_owes (timeouts := timeouts) wellFormed
               (failureProfile setup.program) (bounds.onePacketMenu timeouts leaks)
-              horizon scheduler (prior.extend joint legal realized) control rfl
+              horizon builder (prior.extend joint legal realized) control rfl
           have intendedAfter : ProtocolState.Intended setup.program
               (afterResidual.point.lift (ProtocolState.entry afterResidual.program
                 afterResidual.source)) := by
@@ -391,7 +391,7 @@ theorem exists_intendedHistory_of_debtFree (wellFormed : setup.WellFormed) : ∀
             reachedPoint actor acts
           obtain ⟨_, ⟨residual⟩, holds⟩ := decodedState_intended_or_owes
             (timeouts := timeouts) wellFormed (failureProfile setup.program)
-            (bounds.onePacketMenu timeouts leaks) horizon scheduler prior current rfl
+            (bounds.onePacketMenu timeouts leaks) horizon builder prior current rfl
           have intendedPoint : ProtocolState.Intended setup.program point := by
             have samePoint := Option.some.inj ((decodedPoint_eq residual).symm.trans decodedCurrent)
             subst samePoint
@@ -412,22 +412,22 @@ variable [Fintype Player] {setup : Setup (Player := Player) (L := L)}
   {timeouts : EventTimeouts setup.informationGraph}
   {leaks : MessageNetwork.ObservationRule Player (WitnessedPacket setup.informationGraph)}
   {bounds : MessageBounds setup.informationGraph} {horizon : Nat}
-  {scheduler : (application setup timeouts leaks).Scheduler}
+  {builder : (application setup timeouts leaks).Builder}
 
 local notation "N" => onePacketModel setup timeouts leaks bounds (initialDistribution setup) horizon
-  scheduler
+  builder
 local notation "E" => ReactiveApplication.ResponseMenu.protocol
-  (bounds.onePacketMenu timeouts leaks) (initialDistribution setup) horizon scheduler
+  (bounds.onePacketMenu timeouts leaks) (initialDistribution setup) horizon builder
 
-/-- An actually reached intended native boundary has an actual intended source history. -/
+/-- An actually reached intended ledger boundary has an actual intended source history. -/
 theorem intendedReached_of_reachedBoundary
     (wellFormed : setup.WellFormed)
     (rank : Nat) (start : (E).History)
     (anchor : (application setup timeouts leaks).Execution)
     (state : start.state = some ⟨horizon - anchor.environmentRecall.length, none, anchor⟩)
-    (boundary : ReachedBoundary setup timeouts leaks horizon scheduler rank anchor)
+    (boundary : ReachedBoundary setup timeouts leaks horizon builder rank anchor)
     (point : ProtocolState setup.program)
-    (decoded : sourceServicePrefix? setup rank anchor.application.config = some point)
+    (decoded : orderedPrefix? setup rank anchor.application.config = some point)
     (intended : ProtocolState.Intended setup.program point) :
     IntendedReached setup point := by
   have actual : decodedPoint setup anchor.application.config = some point :=

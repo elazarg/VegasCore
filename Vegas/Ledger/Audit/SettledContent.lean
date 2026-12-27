@@ -25,7 +25,7 @@ noncomputable section
 
 namespace Vegas
 
-open GameTheory.Math.Probability GameTheory.Protocol Interaction EventGraphRuntime EventGraph
+open GameTheory.Math.Probability GameTheory.Protocol Interaction Ledger EventGraph
 
 variable {Player : Type} [DecidableEq Player]
   {L : IExpr} [IExpr.ResultTypes L]
@@ -64,18 +64,18 @@ def SettledGood (execution : (app).Execution)
 /-- A conforming packet's content is what the record accepts. -/
 theorem pendingContent_of_fresh (state : State graph)
     (message : Message Player (WitnessedPacket graph))
-    (fresh : (freshServiceEnvelope timeouts) state.publicView message) :
+    (fresh : (freshEnvelope timeouts) state.publicView message) :
     PendingContent state message := by
   rcases message with ⟨id, ⟨call, evidence, token⟩⟩
   cases call with
   | commitment event candidate =>
       obtain ⟨_, canonical, empty, _⟩ :=
-          ((freshServiceEnvelope_binding_iff timeouts)
+          ((freshEnvelope_binding_iff timeouts)
             state.publicView id
               event candidate evidence token).mp fresh
       exact ⟨empty, canonical⟩
   | opening event candidate raw =>
-      unfold freshServiceEnvelope at fresh
+      unfold freshEnvelope at fresh
       exact fresh.2.2.1
   | malformed raw => exact fresh.elim
 

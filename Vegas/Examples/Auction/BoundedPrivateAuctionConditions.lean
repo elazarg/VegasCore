@@ -11,7 +11,7 @@ noncomputable section
 
 namespace Vegas.Examples.BoundedPrivateValueAuction
 
-open SourceProgram EventGraphRuntime GameTheory GameTheory.Math.Probability
+open SourceProgram Ledger GameTheory GameTheory.Math.Probability
 open CommitRevealAuction (Player)
 
 abbrev graph := (setup uniformPrior).informationGraph

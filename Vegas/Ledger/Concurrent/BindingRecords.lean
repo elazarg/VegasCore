@@ -14,14 +14,14 @@ public import Vegas.Ledger.Event.Untouched
 
 A decision that is certain at a commitment fixes the call and the recorded value whenever the
 player stays active. The event need not be ready at the start, and the other players and the
-service are arbitrary.
+builder are arbitrary.
 -/
 
 noncomputable section
 
 namespace Vegas
 
-open Interaction EventGraphRuntime EventGraph GameTheory.Math.Probability
+open Interaction Ledger EventGraph GameTheory.Math.Probability
 
 variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
   {graph : Vegas.EventGraph Player L} {timeouts : EventTimeouts graph}
@@ -45,7 +45,7 @@ private theorem fixed_reference_binding_response
     (material : (app).Submission)
     (sends : response.transmission = some material)
     (named : material.call.packet.event? graph = some event) :
-    response = canonicalServiceDecision timeouts leaks owner
+    response = canonicalResponse timeouts leaks owner
       (execution.logs owner) (execution.observe (app) owner) event action := by
   have submitted : submittedEvent? timeouts leaks response =
       some event := by
@@ -270,7 +270,7 @@ private theorem BindingRecordsFixed.environment
         (List.mem_map.mpr ⟨record, earlier, rfl⟩))
     rcases reactive_new_completion_cases timeouts leaks execution next command reached record fresh
         present with accepted | expired | ownerless | automatic
-    · obtain ⟨message, pending, native, _, _, named, sender, handled, drained, _⟩ := accepted
+    · obtain ⟨message, pending, onLedger, _, _, named, sender, handled, drained, _⟩ := accepted
       have senderEq : message.sender = owner := Option.some.inj (sender.symm.trans owned)
       obtain ⟨entry, remembered, material, transmitted, emitted, _⟩ :=
         provenance.pending message pending
@@ -278,15 +278,15 @@ private theorem BindingRecordsFixed.environment
       have recalled : message ∈ (app).outputs (execution.logs owner) :=
         List.mem_filterMap.mpr ⟨entry, remembered, emitted⟩
       have witness := calls message recalled named
-      obtain ⟨ready, actual, nativeEq⟩ := witness.complete timeouts rfl handled
-      have nativeRecord : completionOf native.config record.event =
+      obtain ⟨ready, actual, ledgerEq⟩ := witness.complete timeouts rfl handled
+      have ledgerRecord : completionOf onLedger.config record.event =
           some (EventGraph.completion graph record.event (some action) output) := by
-        rw [nativeEq, completionOf_complete, Function.update_self, actual]
-      have stored : native.config.outputs record.event = some output := by
-        rw [nativeEq, Config.complete_output_same]
+        rw [ledgerEq, completionOf_complete, Function.update_self, actual]
+      have stored : onLedger.config.outputs record.event = some output := by
+        rw [ledgerEq, Config.complete_output_same]
       rw [← drained]
-      exact ⟨Config.Step.path_completionOf_of_some native.drain_graph_steps _ _ nativeRecord,
-        Config.Step.path_store_of_some native.drain_graph_steps (.inr record.event) output stored⟩
+      exact ⟨Config.Step.path_completionOf_of_some onLedger.drain_graph_steps _ _ ledgerRecord,
+        Config.Step.path_store_of_some onLedger.drain_graph_steps (.inr record.event) output stored⟩
     · obtain ⟨_, _, _, _, expiredAction, value, expired, recordEq⟩ := expired
       have expiredEq := expired_binding_action expired owner payload binding
       have codeEq : cast (congrArg (EventCode graph.layout) binding)
@@ -302,11 +302,11 @@ private theorem BindingRecordsFixed.environment
         ⟨record.event, by rw [found]; exact disqualifiedEq⟩)).elim
     · rw [owned] at ownerless
       cases ownerless
-    · obtain ⟨native, drained, _, _, _, _, actor, acting, inactive⟩ := automatic
+    · obtain ⟨onLedger, drained, _, _, _, _, actor, acting, inactive⟩ := automatic
       have same : actor = owner := Option.some.inj (acting.symm.trans owned)
       subst actor
       apply (active ?_).elim
-      rw [← drained, native.drain_disqualified]
+      rw [← drained, onLedger.drain_disqualified]
       exact inactive
 
 private theorem fixed_binding_policyInvariant
@@ -346,11 +346,11 @@ private theorem fixed_binding_policyInvariant
       BindingRecordsFixed.environment owner event owned payload binding action _ execution
         next command valid.1 valid.2.1 valid.2.2 reached⟩
 
-/-- A fixed graph binding kernel fixes every later active physical binding record.
+/-- A fixed graph binding kernel fixes every later active ledger binding record.
 The event need not be ready initially, other clients remain arbitrary, and own
 expiry is retained in the alternative with a disqualification. -/
 theorem fixed_reference_binding_record_runRounds
-    (scheduler : (app).Scheduler)
+    (builder : (app).Builder)
     (bound : graph.EventId → Nat) (turns : Nat)
     (reference : graph.BehavioralProfile)
     (owner : Player) (event : graph.EventId)
@@ -366,13 +366,13 @@ theorem fixed_reference_binding_record_runRounds
     {horizon remaining : Nat} {acting : Option Player}
     (execution : (app).Execution)
     (trace : ((app).protocol
-      (inputs.map State.initial) horizon scheduler).Trace
+      (inputs.map State.initial) horizon builder).Trace
       (some ⟨remaining, acting, execution⟩))
     (truthful : OwnSubmissionsAtTurn timeouts leaks execution owner)
     (untouched : Untouched event execution)
     (unfinished : event ∉ execution.application.config.cut.completed)
     (count : Nat) (next : (app).Execution)
-    (reached : next ∈ ((app).runRounds scheduler players count execution).support)
+    (reached : next ∈ ((app).runRounds builder players count execution).support)
     (completed : event ∈ next.application.config.cut.completed) :
     owner ∈ next.application.config.disqualified ∨
       (completionOf next.application.config event = some
@@ -384,7 +384,7 @@ theorem fixed_reference_binding_record_runRounds
   have signed := signedCommitments_history timeouts leaks
     (inputs.map State.initial) (fun state supported => by
       obtain ⟨initial, _, rfl⟩ := PMF.support_map .. ▸ supported
-      exact ⟨_, rfl⟩) horizon scheduler trace
+      exact ⟨_, rfl⟩) horizon builder trace
   have clean : BindingCallsFixed owner event
       (cast (congrArg EventField.Action binding.symm) (some result))
       (cast (congrArg EventField.Value binding.symm) result) execution := by
@@ -409,7 +409,7 @@ theorem fixed_reference_binding_record_runRounds
         (cast (congrArg EventField.Value binding.symm) result) execution :=
     ⟨signed.provenance, clean, fun _ completed => (unfinished completed).elim⟩
   have valid := (fixed_binding_policyInvariant bound turns reference owner event owned
-    payload binding result _ rfl fixed players follows).runRounds scheduler count execution next
+    payload binding result _ rfl fixed players follows).runRounds builder count execution next
       initial reached
   by_cases inactive : owner ∈ next.application.config.disqualified
   · exact Or.inl inactive

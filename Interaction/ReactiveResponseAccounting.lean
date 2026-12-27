@@ -29,9 +29,9 @@ theorem public_response_count_eq_activations
     (localPublic : (app).LocalObservation → (app).PublicObservation)
     (agrees : ∀ state who, localPublic ((app).observePlayer state who) = (app).observePublic state)
     (test : (app).PublicObservation → Bool) (owner : Principal)
-    (initial : PMF (app).State) (horizon : Nat) (scheduler : (app).Scheduler)
+    (initial : PMF (app).State) (horizon : Nat) (builder : (app).Builder)
     {control : (app).Control}
-    (trace : ((app).protocol initial horizon scheduler).Trace (some control))
+    (trace : ((app).protocol initial horizon builder).Trace (some control))
     (boundary : control.actor = none) :
     (control.execution.logs owner).countP
         (fun entry => test (localPublic entry.beforeView.application)) =
@@ -60,13 +60,13 @@ theorem public_response_count_eq_activations
     · have other : owner ≠ actor := Ne.symm same
       simp only [responses, (app).respond_recall_other execution actor owner other response,
         same, ite_false, Nat.add_zero]
-  have accounting : ∀ {state} (_history : ((app).protocol initial horizon scheduler).Trace state),
+  have accounting : ∀ {state} (_history : ((app).protocol initial horizon builder).Trace state),
       property state := by
     intro state history
     induction history with
     | start => trivial
     | @extend source target prior joint legal reached ih =>
-        change target ∈ ((app).transition initial horizon scheduler source joint).support at reached
+        change target ∈ ((app).transition initial horizon builder source joint).support at reached
         cases source with
         | none =>
             obtain ⟨state, _, rfl⟩ := PMF.support_map .. ▸ reached
@@ -115,7 +115,7 @@ theorem public_response_count_eq_activations
                       simpa only [responses, activations, pending, Command.actor?, reduceCtorEq,
                         ite_false, Nat.add_zero, List.countP_append, List.countP_singleton,
                         Bool.false_eq_true, kept] using counted
-                    · intro command native _
+                    · intro command onLedger _
                       simpa only [responses, activations, pending, Command.actor?, reduceCtorEq,
                         ite_false, Nat.add_zero, List.countP_append, List.countP_singleton,
                         Bool.false_eq_true] using counted

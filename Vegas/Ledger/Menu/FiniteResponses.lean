@@ -20,7 +20,7 @@ These are explicit bounds on the modeled backend, not an EVM encoding theorem.
 
 noncomputable section
 
-namespace Vegas.EventGraphRuntime
+namespace Vegas.Ledger
 
 open Interaction GameTheory.Math.Probability
 
@@ -244,4 +244,4 @@ theorem menu_mem (timeouts : EventTimeouts graph)
   | some submission => exact and_congr_left fun _ => bounds.submissions_mem _ submission
 
 end MessageBounds
-end Vegas.EventGraphRuntime
+end Vegas.Ledger

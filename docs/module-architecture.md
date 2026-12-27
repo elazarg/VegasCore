@@ -1,497 +1,190 @@
-# Module ownership
+# Module guide
 
-The core library supports the paper-facing results, the sequential monetary
-specialization, concrete runtime instances and checked concurrency adapters.
-Regression tests and examples exercise these APIs. Umbrellas expose coherent
-library surfaces; research prototypes stay outside them. Checked library
-results and paper-facing results use the same strict proof policy.
+This guide says what each folder owns and where the main proofs run. It uses the
+words of the paper: a *program* and its *game*, the *ledger* and its *clients*,
+the *builder*, a *disqualified* player. A folder has an entry file of the same name,
+such as `Vegas/Ledger/View.lean`, which says what the folder is about and imports its
+files. A statement is owned by the folder of its subject.
 
-| Layer | Responsibility and main owners |
+## Layers
+
+A layer may import only the layers above it.
+[The boundary check](../scripts/check-module-boundaries.py) enforces this.
+
+| Layer | What it owns |
 | --- | --- |
-| GameTheory | Separately managed protocol, probability and equilibrium foundation.  |
-| GameTheoryExtensions | Probability, belief transport, consistency and enforcement adapters required by the retained results. |
-| Interaction | Authenticated message network, actual recall, partial observation, scheduler laws and evidence. |
-| Vegas.Foundation / Vegas.Expr | Typed values, environments and executable expressions. |
-| Vegas.Source | Source instructions, initial law, information and guard/completion invariants. |
-| Vegas.EventGraph | Typed dependencies, execution, observations and readout. |
-| Vegas.Ledger | Submission, inclusion, relative deadlines, operational graph refinement, automatic completion, service and count-audit contracts. |
-| Vegas.Compile | Source-to-graph compiler and source/scheduler correspondence. |
-| Vegas.Game | Ordinary compiler correctness, intended-source extension, Nash correspondence and raw non-concurrent SE preservation. |
-| Tools | Lean-native paper validation; theorem libraries cannot import this layer. |
-| Tests and examples | Retained semantic regressions and concrete consumers. |
+| GameTheory | Protocols, information, probability and equilibria. A separate package. |
+| [GameTheoryExtensions](../GameTheoryExtensions.lean) | General facts about games and probability that Vegas needs: beliefs, delivery, comparisons of payoffs. No ledger and no program. |
+| [Interaction](../Interaction.lean) | A message network with pending packets, a builder and players who react to what they see. No program. |
+| `Vegas.Foundation`, `Vegas.Expr` | Values, environments, disqualifications, and one concrete expression language. |
+| [Vegas.Source](../Vegas/Source.lean) | Programs, their execution and their game. |
+| [Vegas.EventGraph](../Vegas/EventGraph.lean) | Graphs of events with dependencies, and their execution under any public scheduler. |
+| [Vegas.Compile](../Vegas/Compile.lean) | From a program to an event graph, and from graph states back to points of the program. |
+| [Vegas.Ledger](../Vegas/Ledger.lean) | An event graph on the network: contract, builder, clients, audit. It does not know programs. |
+| [Vegas.Game](../Vegas/Game.lean) | The theorems about games: equilibria of a program and equilibria on the ledger. |
+| [Vegas.Examples](../Vegas/Examples.lean), `VegasTests` | Concrete programs, and checks of single definitions. |
+| [Paper](../Paper.lean) | The statements of the paper, each followed by a check of its axioms. |
+| [Tools](../Tools.lean) | Executable checkers. No proof library imports them. |
 
-Use [ImplementationProblem](../GameTheoryExtensions/Analysis/Implementation.lean)
-to state preservation or impossibility for a specified readout and equilibrium
-predicate. The [strategic implementation guide](strategic-implementation.md)
-maps the general results to the Nash, assessed ledger and physical readout
-adapters. For a new audit obstruction, start with
-[ClientGame](../Vegas/Game/Client/Specification.lean) so that the question is
-independent of sufficient compiler assumptions.
+`Vegas.Compile` and `Vegas.Ledger` do not import each other. They meet in
+`Vegas.Game`.
 
-The [cross-protocol SE interface](../GameTheoryExtensions/Analysis/Protocol/SequentialIncentiveTransfer.lean)
-uses the GameTheory comparison-family implication across runtime
-boundaries. For a fixed utility, [gain coverage](../GameTheoryExtensions/Analysis/UtilityComparison.lean)
-transfers Nash across different game forms. [Continuation comparisons](../GameTheoryExtensions/Analysis/Protocol/CoupledContinuations.lean)
-can establish the deviation bound after the two policies are fixed.
-The [stochastic readout adapter](../GameTheoryExtensions/Analysis/IncentiveReadout.lean)
-transports these comparisons through terminal settlement kernels.
-If a choice of one game has to be delivered in the other, the theorem about
-[delivered games](../GameTheoryExtensions/Analysis/Protocol/Delivery.lean) carries
-over whole sequential equilibria. The
-[research notes](sequential-se-open-problems.md#interfaces-between-compilation-passes)
-spell out the separate semantic, incentive and consistency obligations.
+## The program and its graph
 
-The [concrete expression instance](../Vegas/Expr/Simple.lean) supports signed 32-bit
-frontend arithmetic, ordering and conversion of bounded integer values. The
-[frontend integration tests](https://github.com/elazarg/vegas/blob/d546328/src/test/kotlin/vegas/backend/vegascore/SourceProgramTest.kt)
-evaluate emitted guards and public payouts. For the first-price private-value
-auction, Lean checks a settlement formula for every pair of successful or
-failed publications and compares all sixteen cases with the Kotlin IR evaluator.
-The strategic second-price auction in this repository has its own typed core
-program and equilibrium proof.
-
-Source execution has one configuration-based evaluator, `SourceProgram.runFrom`.
-The source protocol uses the same sample, binding and revelation successors;
-it does not reproduce their state updates in another interpreter.
-
-The [compiler theorems](compiler-correctness.md) show that this source
-executor and the graph executor preserve full configurations under compilation.
-The compiler first constructs declared dataflow dependencies, then adds the
-source information order to retain public completion and disqualification timing. The
-full-source scheduling proof uses the information graph's unique ready event.
-[EventGraphSourceResidual](../Vegas/Compile/EventGraphSourceResidual.lean)
-relates each completed cut to the remaining typed source program.
-[EventGraphPrefixReadout](../Vegas/Compile/EventGraphPrefixReadout.lean)
-reads the full source protocol state from the graph's store, actions, and disqualifications.
-Fixed graph actions and mixed behavioral events preserve the decoded source law.
-Under the setup's joint input law and a finite player type, the canonical graph
-runner preserves this law at every bounded prefix. The terminal suffix law in
-[EventGraphDistribution](../Vegas/Compile/EventGraphDistribution.lean) also applies to arbitrary
-aligned suffix configurations and permits any player type with decidable equality.
-
-The [dependency design](event-graph-dependencies.md) separates these choices
-from edge relaxation and actor service. The sole ledger application
-derives the disqualified players from the graph configuration and performs bounded
-automatic completion. Its raw transitions refine finite supported graph paths;
-initialized histories retain reachability, cells, deadlines and quiescence.
-The [ready roster](../Vegas/Ledger/Roster/Ready.lean) runs on the
-sequentialized event graph with any law on its typed inputs. Its owner roster
-provides a service contract without a separate activation-coverage proof.
-Each owned event has one activation and each chance event has a sample slot.
-Protected inclusion takes zero clock ticks. The calendar proof follows every
-legal history through automatic completion.
-Completed native configurations freeze readout and fixed-exit payoff. Sequential
-completion geometry uses finite paths and actual prefix ranks.
-`Vegas.EventTimeouts graph` supplies only per-event timeout durations, measured
-from readiness in clock ticks. The state, handlers and execution machinery
-belong to the `Vegas.EventGraphRuntime` namespace.
-For a sequentialized event graph, first-turn clients implement any realizable
-graph profile under the asynchronous service contract and timing budget.
-At each reached event boundary the distribution of the native configuration
-at completion equals one canonical graph step followed by automatic completion.
-This gives equality of the complete terminal graph configuration distributions,
-including recorded actions.
-[FirstTurnSimulation](../Vegas/Ledger/ProgramOrder/FirstTurn.lean) proves both
-laws for the turn policy, and
-[FirstTurnClientSimulation](../Vegas/Ledger/ProgramOrder/FirstTurnClient.lean)
-proves them for the recovered ledger clients.
-[StoppedPrefixDistribution](../Vegas/Ledger/ProgramOrder/StoppedPrefix.lean) stops the physical run
-at a specified event's completion. Restricting the resulting configuration to
-that event's rank recovers the exact canonical prefix distribution whenever
-the full configuration law holds. This also covers stops at which several
-disqualified events completed in one native round.
-[SourceClientPrefixDistribution](../Vegas/Game/Ledger/PrefixDistribution.lean) decodes those
-actual stops into the full source protocol state after the corresponding
-number of instructions, for the disclosure-normalized client profile and a
-finite player type.
-The source compiler instantiates this result with its disclosure-normalized
-profile and projects it through the typed decoder, preserving the joint
-law of typed state and disqualifications of the original profile.
-[FirstTurnCompletion](../Vegas/Game/Ledger/FirstTurnCompletion.lean)
-and [Continuation](../Vegas/Game/Ledger/Continuation.lean)
-give the source specialization and projection.
-The [Nash proof](../Vegas/Game/Nash/BestResponse.lean) uses the source information
-graph directly. Asynchronous service retains arbitrary public scheduling and
-per-event deadlines under its service contract.
-The actual [periodic service](../Vegas/Ledger/Periodic/Completion.lean)
-supplies the raw-history contract for any graph with two players and at most
-four owned events, under arbitrary dependencies, input laws and pending
-observations. It uses deadlines six, reaction bounds three and inclusion bounds
-two. [OddsEvensService](../Vegas/Examples/OddsEvens/Service.lean) specializes this
-shared service to the source-ordered game and its empty pending observations.
-[PeriodicServiceDelivery](../Vegas/Ledger/Periodic/Delivery.lean)
-implements the calendar using a builder queue delivered at the clock advance.
-The builder processes the delivered queue in order during the next block.
-Client wake-ups depend only on the calendar. The proof transfers the periodic
-service contract along arbitrary raw histories. The bounded auction uses this
-delivery-based scheduler.
-The queue step and its no-callback property belong to
-[Interaction](../Interaction/ReactivePendingProcessing.lean). The periodic
-[calendar](../Vegas/Ledger/Periodic/Basic.lean),
-[clock](../Vegas/Ledger/Periodic/Clock.lean),
-[opportunity](../Vegas/Ledger/Periodic/Opportunity.lean),
-[receipt](../Vegas/Ledger/Periodic/Receipts.lean), and
-[completion](../Vegas/Ledger/Periodic/Completion.lean) proofs share that
-step. The receipt records inclusion and its verdict. The
-[handler](../Vegas/Ledger/Contract/Basic.lean) owns authentication,
-readiness, and successful acceptance. The
-[runtime scenarios](../VegasTests/RuntimeScenarios.lean) exercise accepted and
-rejected calls and their receipt and state effects.
-[Timed delivery](../Interaction/TimedDelivery.lean) projects an authenticated
-recipient archive from the emission trace and supplies a clock-dependent
-activation branch. [Ledger delivery](../Vegas/Ledger/Audit/TimedDelivery.lean)
-relates these local views to readiness credentials and sender count reports.
-The [Odds–Evens instance](../Vegas/Examples/OddsEvens/TimedDelivery.lean) checks
-the opening barrier on arbitrary legal raw prefixes.
-The pending observation rule reads an
-[observation context](../Interaction/MessageNetwork.lean): the pending pool,
-all authored traffic, the clock, and the clock and admission count before
-each service action. Delivery can therefore depend on packet age and on the
-recipient. The context is a function of the scheduler's recall and view, so
-hidden states that the scheduler cannot distinguish have the same delivery
-law; the operational comparisons use exactly this fact. Sampling from the
-pending list alone is the special case `ObservationRule.fromPending`.
-The [Nash and sequential problems](../GameTheoryExtensions/Analysis/Protocol/Implementation.lean)
-use the same implementation relation. The transfer theorems compare games
-with different legal actions and histories through a common readout.
-Sequential consistency [implies Bayes' rule](../GameTheoryExtensions/Analysis/Protocol/BoundedSequentialIncentives.lean)
-at reached sites, also when there are infinitely many sites.
-[DisclosureObstruction](../GameTheoryExtensions/Analysis/Protocol/DisclosureObstruction.lean)
-uses sequential rationality at certified views to prove an implementation
-impossibility under shared payoffs.
-[UnilateralPayoffBound](../GameTheoryExtensions/Analysis/Protocol/UnilateralPayoffBound.lean)
-composes support closure and expected payoff drift for one pure request
-at a time against full adaptive policies.
-[BoundedBayesCompletion](../GameTheoryExtensions/Analysis/Protocol/BoundedBayesCompletion.lean)
-constructs consistent beliefs from a common tremble on countable menus.
-[CompilerCorrectness](../Vegas/Game/Client/Correctness.lean)
-realizes the law with bounded-menu clients under the supplied value-coverage
-and capacity interfaces. For the normalized profile, its bounded-menu run
-retains the entire terminal
-graph configuration, including the action history. The [initialized menu
-law](../Interaction/ReactiveRestrictedContinuation.lean) transports physical
-execution results to that run. The lower graph APIs retain genuinely nonordered
-results, including the different raw reveal-order laws in
-[ConcurrentRevealOrderDistribution](../Vegas/Examples/ConcurrentRevealOrderDistribution.lean).
-[Event intervals](../Vegas/EventGraph/EventIntervals.lean) identify the next
-public barrier after a private binding and the end of a run of publications.
-The honest-play and unilateral-deviation proofs use the same intervals.
-[Run keys](../Vegas/EventGraph/RunKey.lean) retain the completed cut, store and
-per-event records. The player view is independent of the order of these records
-after normalization. One theorem compares what a player
-[sees of a run](../Vegas/Ledger/View/Run.lean) when the others follow different
-profiles from different states. A run of commitments, a run of reveals and a
-[phase boundary](../Vegas/Ledger/Concurrent/PhaseBoundary.lean) in between are cases in
-which its hypothesis holds: whenever another player acts, both sides show the same.
-
-## When can a ledger round change a continuation law?
-
-The [owned-event criterion](../Vegas/Ledger/Execution/GraphSteps.lean)
-applies to any mixture of ready bindings and publications. Fix the current
-execution and arbitrary client policies. Suppose a property holds now, holds
-after every handled message, and is invariant under automatic completion.
-It holds after every supported round under every scheduler **if and only if**
-it holds after mechanically failing each due event separately. An event is due
-when it is ready, has an activation time, and has exhausted its budget.
-A scheduler can force any such failure in one round.
-
-For the publication results, suppose every ready event is a publication.
-Take a ready-independent reference that opens every active publication.
-Each handled opening preserves the full continuation key law, so only due
-events of active owners need checking.
-
-| Observation or property | Exact test for preservation under all schedulers |
+| Subject | Where |
 | --- | --- |
-| [Full key law](../Vegas/Ledger/Outcome/KeyPublication.lean) | No active publication is due. The recorded decision distinguishes withholding from opening even if both fail. |
-| [Key-determined readout ignoring the decisions of disqualified players](../Vegas/Ledger/Outcome/Accepted.lean) | For each due active publication whose opening would succeed, mechanical failure must give the same outcome law as the reference. If the readout distinguishes success from failure, even one such event gives disjoint supports. |
-| [Full key law outside specified disqualifications](../Vegas/Ledger/Outcome/Publication.lean) | If the reference never disqualifies a player, each due owner's singleton set of disqualified players must be an allowed exception. |
-| [Property of the set of disqualified players at a binding frontier](../Vegas/Ledger/Execution/GraphSteps.lean) | A property that holds now must still hold after adding each due binding's owner separately. |
+| Instructions, states, execution | [Basic](../Vegas/Source/Basic.lean), [Semantics](../Vegas/Source/Semantics.lean). There is one evaluator, `Vegas.SourceProgram.runFrom`. |
+| Initial law of the inputs | [Setup](../Vegas/Source/Setup.lean), [PrivateInputs](../Vegas/Source/PrivateInputs.lean) |
+| The game of a program, in which a player that fails is disqualified | [Protocol](../Vegas/Source/Protocol.lean), [SetupProtocol](../Vegas/Source/SetupProtocol.lean) |
+| The game that the author has in mind, in which nobody fails | [IntendedGame](../Vegas/Source/IntendedGame.lean) |
+| Payoff of a disqualified player | [Forfeit](../Vegas/Source/Forfeit.lean), [Utility](../Vegas/Source/Utility.lean) |
+| Events, dependencies, execution | [Basic](../Vegas/EventGraph/Basic.lean), [Order](../Vegas/EventGraph/Order.lean), [Execution](../Vegas/EventGraph/Execution.lean) |
+| Which dependencies may be dropped | [RevealRelaxation](../Vegas/EventGraph/RevealRelaxation.lean), [the guide](event-graph-dependencies.md) |
+| Compiler, and points of the program | [EventGraphCompiler](../Vegas/Compile/EventGraphCompiler.lean), [ProgramPoint](../Vegas/Compile/ProgramPoint.lean) |
 
-The [guard-rejection example](../VegasTests/GuardRejectedTraffic.lean)
-separates full and erased keys at the same deadline. These criteria concern
-one round with arbitrary scheduling. An individual scheduler can refrain
-from expiring a due event.
+The compiler first computes which event needs the result of which other event. It
+then adds the order of the program, which keeps the time at which results and
+disqualifications become public. In this graph one event is ready at a time.
+The [compiler guide](compiler-correctness.md) lists the theorems.
 
-The [first-turn deadline theorem](../Vegas/Ledger/Event/FirstTurnDeadline.lean)
-uses the asynchronous service contract to rule out expiry. The owner must
-have no other simultaneously ready event. At earlier configurations where
-the event is ready and its owner active, each supported action must produce
-an effective submission. This allows randomized decisions.
-[Fixed binding clients](../Vegas/Ledger/Concurrent/BindingRun.lean) submit a
-binding. [Publication clients](../Vegas/Ledger/Event/PublicationTimeliness.lean) can
-remain silent at a failed binding. Effective opening also permits silence at
-a rejected opening. The [acceptance test](../Vegas/Ledger/Event/AcceptedPublications.lean)
-uses the owner's observation. Its verdict persists as the store grows.
+## The ledger
 
-## Source and runtime preservation
+A [state of the contract](../Vegas/Ledger/Contract/Basic.lean) contains the
+configuration of the graph, the clock, the time at which each event became ready
+and the accepted commitments. Everything below is in the namespace `Vegas.Ledger`.
 
-The dependency-parametric graph result in
-[SourcePrefixCorrespondence](../Vegas/Game/Graph/PrefixCorrespondence.lean) covers independent
-bindings and reveals under `RevealRelaxedOrdered`. Its source-prefix clients
-always submit bindings and disclose active reveals; deviations retain their
-actual observations.
-[PrefixClientCorrespondence](../Vegas/Game/Concurrent/Correspondence.lean) proves
-`Vegas.native_compileIntendedExtension_isεNash_iff` for the same dependency
-condition and any payoffs under which failed reveals are unprofitable, including the combined binding/reveal relaxation. Every supplied
-intended extension has first-turn effective-opening source-prefix clients with
-the same ε-Nash error against arbitrary raw native policies, no supported
-disqualifications or failed reveals, and the intended joint law of the actual full
-runtime readout and payoff vector. No caller disclosure,
-independent-prior, audit or deposit premise is needed.
-[PrefixClientDeviation](../Vegas/Game/Concurrent/Deviation.lean) shows that a
-deviating client gains no more than a player of the program can. The proof goes
-backward through the program, from one
-[program point](../Vegas/Compile/ProgramPoint.lean) to the one before it.
-[Boundary](../Vegas/Game/Concurrent/Deviation/Boundary.lean) bundles the assumptions in
-`Vegas.ClientDeviation` and states the comparison at a point,
-`Vegas.ClientDeviation.BoundedAt`. One theorem carries it across a
-[random draw](../Vegas/Game/Concurrent/Deviation/Chance.lean), one across a
-[run of reveals](../Vegas/Game/Concurrent/Deviation/Publication.lean) and one across a
-[run of commitments](../Vegas/Game/Concurrent/Deviation/CommitmentRun.lean). In a run of
-commitments the ledger may order them differently from the program.
-[Commitments](../Vegas/Game/Concurrent/Deviation/Commitments.lean) therefore draws the
-other players' values in advance, and
-[CommitmentStep](../Vegas/Game/Concurrent/Deviation/CommitmentStep.lean) advances the
-comparison by one commitment.
-Both results use the existing dependency-parametric `Vegas.serviceGame` and
-native application.
-
-[EffectiveOpeningSimulation](../Vegas/Ledger/ProgramOrder/Deviation.lean)
-states what a deviating client can do when the ledger runs in program order. The
-other players use first-turn clients that open only values that will be accepted.
-They may randomize, and they may refuse to open. Then every deviation on the ledger
-has a policy in the program that gives the same law of the configuration after every
-event and at the end. The inputs may be correlated. The hypotheses are the
-asynchronous service contract and its timing budget. For a ready owner roster, apply
-the theorem with [readyRoster_owner_contract](../Vegas/Ledger/Roster/Ready.lean)
-and [rosterScheduler_asyncTimely](../Vegas/Ledger/Roster/Async.lean).
-
-The proof goes event by event. [PhysicalPrefix](../Vegas/Ledger/ProgramOrder/Prefix.lean)
-stops the ledger after each event and restricts the configuration to the events up
-to there. The ledger may already have completed later events of a disqualified
-player, so several events can share one stop.
-[PhysicalPrefixPolicy](../Vegas/Ledger/ProgramOrder/PrefixPolicy.lean) puts the policies
-for the single events together. For one event there are two cases:
-
-* The event belongs to another player
-  ([ForeignPhase](../Vegas/Ledger/ProgramOrder/ForeignEvent.lean)). What the deviating client
-  sees of it is what the player sees in the program. Commitments and reveals are one
-  case.
-* The event belongs to the deviating player, or it is a random draw
-  ([SeenPhase](../Vegas/Ledger/ProgramOrder/SeenEvent.lean)). Then the player sees the whole
-  step, so its action can be read off what it sees.
-
-Both use one theorem on what a client sees until an event is complete
-([EventTraffic](../Vegas/Ledger/View/Event.lean)). It is a case of the theorem on
-runs of events ([RunTraffic](../Vegas/Ledger/View/Run.lean)), which the
-concurrent proof uses as well.
-[InitialDecisionSimulation](../Vegas/Ledger/ProgramOrder/InitialDecision.lean) covers a
-player whose only decision is the first event. There the other players may also open
-values that will be rejected.
-
-The [source prefix law](../Vegas/Game/Ledger/PrefixDistribution.lean) also reads the
-entire typed protocol state at any such stop for the recovered first-turn
-source clients with normalized disclosures.
-
-Realizability alone permits a client to transmit a private value that its
-publication guard rejects. In the two-event witness, the next actor sees the
-initial Boolean in the included packet even with pending observation disabled.
-Both values give that actor the same graph view and hence the same graph
-response law. [GuardRejectedTraffic](../VegasTests/GuardRejectedTraffic.lean)
-
-The full honest native law in
-[PrefixClientOutcomeDistribution](../Vegas/Game/Concurrent/OutcomeDistribution.lean) needs no
-equilibrium, finite binding catalogue, finite initial support, disclosure or
-utility-bound premise. Private-binding traffic opacity, conditional table
-sampling and checkpoint restoration retain the existing graph configurations
-and source checkpoints. Concurrent SE preservation remains open.
-
-At the source-to-graph boundary, simultaneous behavioral deviations by any set of
-players can be backtranslated while preserving every outsider’s original source
-policy. One translated profile matches the terminal configuration distribution for
-every initial state and every public scheduler, including after mixing over a
-setup’s joint initial distribution. Each player uses the observations and randomness
-of the existing behavioral strategy interface.
-[EventGraphDeviation](../Vegas/Compile/EventGraphDeviation.lean)
-
-For the information graph, the
-[physical deviation law](../Vegas/Game/Nash/DeviationReadout.lean)
-backtranslates every raw unilateral policy against first-turn clients to one
-behavioral source policy with the same law of typed state and disqualifications. Compiling the
-changed source policy gives the reverse inclusion, so both sets of laws coincide. The
-[compiler opening-safety lemma](../Vegas/Compile/OpeningSafety.lean) proves
-that the compiled opponents satisfy the graph simulation hypothesis on every
-reachable ready configuration. The [source deviation law](../Vegas/Game/Nash/DeviationDistribution.lean)
-applies that simulation, reads the terminal graph configuration and
-backtranslates its single graph policy across the whole input distribution.
-For finite player types the same source policy matches all typed cells and the
-record of disqualifications at every instruction boundary under the original opponents,
-even when they prescribe guard-invalid reveals. Exact private action recall is
-also preserved when those opponents prescribe only effective disclosures.
-Both claims use the deployed first-turn clients. The terminal typed-state and
-disqualification law applies to arbitrary player types. The
-[exact first-turn Nash correspondence](../Vegas/Game/Nash/Raw.lean)
-uses equality of prescribed expected payoffs, exact compilation of source
-deviations, and a source payoff bound for every raw deviation. Arbitrary
-real-valued utilities are integrable on these finite games. The deferred-client
-estimate uses an actual-history settlement
-range (`AsyncServiceSpec.SettlementRange`) to price the deviation in total variation. The concrete monetary
-runtime retains the joint law of typed state, disqualifications and cash. Native
-sequential preservation and the uniform semantic client compiler use
-this same runtime and preserve the complete source configuration and payoff law.
-
-Start with [sequential preservation](../Vegas/Game/Client/SequentialEquilibrium.lean),
-[initial-draw outside options](../Vegas/Game/Nash/InitialDrawExit.lean),
-[monetary preservation](../Vegas/Game/Client/Payments.lean) and
-the [one-packet raw extension](../Vegas/Game/OnePacket/Raw/Extension.lean).
-Their imports identify the actual proof adapters. The
-[open-problems guide](sequential-se-open-problems.md) distinguishes hypotheses
-from future service, audit and source refinements.
-
-The [ordinary compiler capstones](../Vegas/Game/Client/Correctness.lean)
-compare actual bounded clients with source and canonical graph execution.
-The [operational refinement](../Vegas/Ledger/Execution/Refinement.lean) covers
-arbitrary raw responses and schedulers, with completion conditional on service.
-
-The [Odds–Evens raw instance](../Vegas/Examples/OddsEvens/RawEquilibrium.lean)
-consumes the forced-exit theorem and the
-[imperfect-evidence adapter](../Vegas/Ledger/Audit/ThinnedCollection.lean).
-The [instance guide](sequential-se-instances.md) describes their exact scope.
-The [semantic client compiler](../Vegas/Game/Client/Compiler.lean) selects
-a consistent bounded-menu completion uniformly for each source equilibrium.
-The [assessment fidelity contract](../Vegas/Game/OnePacket/AssessmentFidelity.lean)
-retains intended decision laws, actual replay posteriors and clean-boundary
-continuations of that completion. Every intended site has a genuine native site,
-and every legal history in the source fiber is replayed there.
-
-The one-packet game [delivers the program](../Vegas/Game/OnePacket/Delivery/Laws.lean),
-and a failure costs its player
-[what the general theorem asks](../Vegas/Game/OnePacket/Delivery/Payoffs.lean). This covers
-two programs, the one in which players may omit actions and the one in which they may not. An
-[outline](../Vegas/Game/RecordForm/ProgramOutline.lean) says what matters of a history in each. The
-[one-packet equilibrium](../Vegas/Game/OnePacket/Delivery/Preservation.lean) is an
-instance of the theorem about delivered games, and the
-[fidelity proof](../Vegas/Game/OnePacket/Delivery/Fidelity.lean) reads the contract off
-the delivered assessment.
-
-The [raw assessment transport](../Vegas/Game/OnePacket/Raw/AssessmentExtension.lean)
-keeps corresponding local laws and complete normalized history laws through
-the audit and private response aliases. The
-[physical fidelity adapter](../Vegas/Game/Client/AssessmentFidelity.lean) composes
-that certificate with the existing callback decoder.
-The [audited continuation contract](../Vegas/Game/Client/Continuation.lean)
-retains complete normalized histories jointly with actual settled payoff from
-matching legal starts, and clean source/physical continuations with ordinary
-source utility. Its certificate and the retained native SE are stored in the
-compiled artifact before selection.
-[Ledger assessment realization](../Interaction/ReactiveLedgerAssessment.lean)
-identifies complete physical continuations and source-independent client laws.
-The [rational client compiler](../Vegas/Game/Client/Rational.lean) takes
-executable decision rows at native callbacks and gives the ordinary and
-ledger-only policies the exact response laws of those rows. It uses the
-[bounded-integer sampler](../Vegas/Foundation/RationalSampling.lean).
-The [compiler guide](semantic-client-compiler.md) gives the representation
-condition connecting the executable policies to a certified assessment.
-[Physical rationality](../Interaction/ReactiveMenuRationality.lean) transports
-whole-continuation comparisons to menu-admissible physical policies without
-adding a game or an equilibrium definition. Client observable closure and
-funding monotonicity live alongside the compiler; common-assessment utility
-linearity belongs to the generic protocol analysis layer.
-
-Use `rg` and `python lean-defs.py <files>` to inspect owners before adding
-definitions. Share actual operations and isolate hypotheses that vary with a
-runtime. Stronger sequential results should reuse the concrete execution and
-information definitions; they do not require a universal runtime language.
-
-
-The complete reactive evaluators in
-[ReactiveEvaluation](../Interaction/ReactiveEvaluation.lean) and
-[ReactiveResponseEvaluation](../Interaction/ReactiveResponseEvaluation.lean)
-derive their evaluator budgets from the scheduler-round horizon and prove
-equality with terminal play at every legal starting history. Compiler artifacts
-and paper-facing results use complete execution and full sequential equilibrium;
-finite-prefix fuel remains local to the corresponding proof adapters.
-
-## Programs in which players may omit actions
-
-A protocol is in [record form](../Vegas/Game/RecordForm/Basic.lean) if its states split into a
-part that everyone sees and private parts, and a move of a player depends only on the first part
-and its own. The first step may give each player something in private, independently of the others.
-The [game of a program](../Vegas/Game/RecordForm/Program.lean) is in record form if its private
-inputs are [independent](../Vegas/Source/IndependentInputs.lean). The split is that of its
-[states](../Vegas/Source/PublicState.lean).
-
-If players can [leave](../Vegas/Game/RecordForm/Exits.lean) such a game, what a player that left
-has kept does not matter any more. So the game has an outline for the
-[delivery theorem](../GameTheoryExtensions/Analysis/Protocol/Delivery/Outline.lean). Leaving keeps
-the proportions of what the others may know, because plays that show the same can
-[exchange](../Vegas/Game/RecordForm/Weights.lean) what a player keeps. In the
-[program](../Vegas/Game/RecordForm/ProgramExits.lean) a player leaves by omitting an action. The game may
-also offer [fewer actions](../Vegas/Game/RecordForm/Restriction.lean).
-
-[Program outlines](../Vegas/Game/RecordForm/ProgramOutline.lean) treat this program and the one in which
-nobody may omit an action together. [Adding ledger operations one at a
-time](gradual-compilation.md) discusses what each step costs.
-
-## One-packet assessment layers
-
-The [one-packet library](../Vegas/Game/OnePacket.lean) uses a single acyclic
-order. Later parts can use earlier ones.
-
-| Part | Responsibility |
+| Folder | Subject |
 | --- | --- |
-| [Protocol](../Vegas/Game/OnePacket/Protocol.lean) | The protocol of the game and its information model. |
-| [Debts](../Vegas/Game/OnePacket/Debts.lean) and [replay](../Vegas/Game/OnePacket/Replay.lean) | Which players owe a failure because they broke the rules, and the program history behind every other history. |
-| [Choice](../Vegas/Game/OnePacket/Choice.lean) | As-if-honest play, commitments at a chosen slot, what a packet says, and first and later opportunities. |
-| [History](../Vegas/Game/OnePacket/History.lean) | What a history records: submissions, sent packets, settled calls and what an owner can recall. |
-| [Fidelity](../Vegas/Game/OnePacket/AssessmentFidelity.lean) and [payoffs](../Vegas/Game/Ledger/DisqualificationPayoff.lean) | When an assessment of the ledger realizes one of the program, and the payoff with disqualification. |
-| [Delivery](../Vegas/Game/OnePacket/Delivery.lean) | The one-packet game as a delivery of the intended game: places, records, laws and payoffs. |
-| [Raw](../Vegas/Game/OnePacket/Raw.lean) | The passage to the raw ledger: assessment extension, coverage and realized payoffs. |
+| [Contract](../Vegas/Ledger/Contract.lean) | The contract alone: how it handles a packet, lets events expire and completes the events of disqualified players. |
+| [Execution](../Vegas/Ledger/Execution.lean) | The contract on the network, under arbitrary players and builders. Every step is a path in the graph: [refinement](../Vegas/Ledger/Execution/Refinement.lean). |
+| [Builder](../Vegas/Ledger/Builder.lean) | What a builder must do. A [timely](../Vegas/Ledger/Builder/Timely.lean) builder activates the owner of a ready event soon and includes its packet soon. |
+| [Response](../Vegas/Ledger/Response.lean) | The packet that a player sends for a choice. |
+| [Menu](../Vegas/Ledger/Menu.lean) | Finite sets of packets. |
+| [Client](../Vegas/Ledger/Client.lean) | Policies on the ledger that play a policy of the graph. The first-turn client acts at its first chance. |
+| [Event](../Vegas/Ledger/Event.lean) | The life of one event, until it is complete. |
+| [View](../Vegas/Ledger/View.lean) | What a player sees of a round, an event, a run. |
+| [Outcome](../Vegas/Ledger/Outcome.lean) | The law of the results from a state onward. |
+| [ProgramOrder](../Vegas/Ledger/ProgramOrder.lean) | Runs in which one event is ready at a time. |
+| [Concurrent](../Vegas/Ledger/Concurrent.lean) | Runs with several commitments or several reveals at once. |
+| [Audit](../Vegas/Ledger/Audit.lean) | Charges for signed packets that break the rules. |
+| [Roster](../Vegas/Ledger/Roster.lean), [Periodic](../Vegas/Ledger/Periodic.lean) | Two concrete timely builders. |
 
-The directory boundaries do not appear in the declaration names.
-The [main assembly](../Vegas/Game/Client/SequentialEquilibrium.lean) composes
-these interfaces with the source specification.
+In a [roster](../Vegas/Ledger/Roster/Ready.lean) each event has one activation of its
+owner, for any graph that keeps the program order. The
+[periodic builder](../Vegas/Ledger/Periodic/Basic.lean) serves two players with at most
+four events, in any order, under any rule for what players see of pending packets.
 
-## Standalone checked consumers
+A player sees pending packets through an
+[observation rule](../Interaction/MessageNetwork.lean). The rule may depend on the pending
+packets, the traffic so far and the clock. The theorems hold for every rule unless they say
+otherwise.
 
-The [example index](../Vegas/Examples.lean) exposes entry modules for
-[Odds–Evens](../Vegas/Examples/OddsEvens.lean),
-[coordination](../Vegas/Examples/Coordination.lean),
-[late opening](../Vegas/Examples/LateOpeningLedger.lean),
-[auctions](../Vegas/Examples/Auction.lean), and
-[native payments](../Vegas/Examples/ProgramPayments.lean).
-The venue and Odds–Evens examples share the two-binding source graph,
-periodic service and compiler interfaces. Their individual utilities and
-source equilibrium arguments supply the game-specific parts.
+## The games
 
-The test and example umbrellas are deliberate build roots. A standalone module's
-checked assertions consume the production APIs even when no other module imports
-its declarations. These standalone examples each protect a concrete behavior:
-
-| Example | Checked behavior |
+| Folder | Subject |
 | --- | --- |
-| [BoundedPaymentAuction](../Vegas/Examples/Auction/BoundedPaymentAuction.lean) | Executable bounded-auction transfers retain a profitable conditional-withholding misreport, so truth telling is not dominant for any integer withholding charge. |
-| [BoundedPrivateValueAuctionSequential](../Vegas/Examples/Auction/BoundedPrivateValueAuctionSequential.lean) | Truthful bidding has a consistent intended sequential equilibrium and exact full configuration/payoff law for every prior over bounded private values. |
-| [BoundedAuctionRoster](../Vegas/Examples/Auction/BoundedAuctionRoster.lean) | One fixed public builder realizes the truthful sequential equilibrium and exact joint configuration/surplus law under every joint valuation prior. |
-| [BoundedAuctionService](../Vegas/Examples/Auction/BoundedAuctionService.lean) | One concrete compiled auction assessment retains sequential equilibrium, source-decision fidelity, clean raw and physical play, actual cash and expected utility 8/7 under full pending observation. |
-| [CommitTimingInformationSource](../Vegas/Examples/CommitTimingInformationSource.lean) | Alice's honest expected value is one half because her first commitment cannot observe Bob's retained private bit. |
-| [ConcurrentRevealOrderDistribution](../Vegas/Examples/ConcurrentRevealOrderDistribution.lean) | The actual raw callbacks at independent reveals yield different terminal store laws under two reveal orders. |
-| [OddsEvensConcurrentNative](../Vegas/Examples/OddsEvens/ConcurrentNative.lean) | Actual concurrent bindings and reveals preserve the compiled fair Nash equilibrium and full configuration/payoff law under a checked periodic builder and full pending observation. |
-| [TwoGuests](../Vegas/Examples/TwoGuests.lean) | A two-guest Monty Hall game whose open-door guard has three clauses with different completing reveals: exact dataflow and relaxed layers, wrong doors caught at once or only at the car's reveal even after a guest withholds, satisfiable guards with four doors but not three, and Nash preservation on the relaxed graph under every timely builder and in source order under a concrete roster. |
-| [LateDrop.Equilibria](../Vegas/Examples/LateDrop/Equilibria.lean) | Offering a late opening that can be dropped removes a sequential equilibrium together with its law of results when a type prefers to withhold. Nobody observes the dropped message. |
-| [DroppedOpening.LostDecisions](../Vegas/Examples/DroppedOpening/LostDecisions.lean) | A compiled program with independent private inputs loses the decisions of every sequential equilibrium, because a payoff depends on what a player that has left knew. Bob sees a late opening that is then included or dropped. |
-| [LateLeak.CalibratedPenaltyPreservation](../Vegas/Examples/LateLeak/CalibratedPenaltyPreservation.lean) | The finite late-leak game admits a preserving sequential equilibrium under the calibrated cost bounds, including a forfeit-only construction. |
-| [LateLeak.ObservableOutcomeSeparation](../Vegas/Examples/LateLeak/ObservableOutcomeSeparation.lean) | Profitable deferral creates a positive total-variation gap in the observable result law of the finite late-leak game. |
-| [LateLeak.SettleLatePreservation](../Vegas/Examples/LateLeak/SettleLatePreservation.lean) | A sufficiently high inclusion probability prevents preservation in the finite settle-late game despite arbitrary prescribed forfeit and charge margins. |
-| [LateOpeningRuntimeSourceContinuation](../Vegas/Examples/LateOpeningLedger/SourceContinuation.lean) | The intended source continuation draws Bob's answer from his policy at the observed bit and retains the single private initial draw in its terminal law. |
-| [ProgramPaymentsNativeRepresentation](../Vegas/Examples/ProgramPayments/NativeRepresentation.lean) | Equal graph configurations can have different native handle observations and acceptance behavior; the actual execution cannot factor through graph configuration alone. |
-| [ProgramPaymentsRuntime](../Vegas/Examples/ProgramPayments/Runtime.lean) | The concrete bounded runtime has the specified Nash choices and exact joint typed-state, disqualification and cash settlement law. |
+| [Program](../Vegas/Game/Program.lean) | The game with disqualification keeps the equilibria of the intended game. |
+| [Graph](../Vegas/Game/Graph.lean) | The same for the game of the event graph, also when events are concurrent. |
+| [Ledger](../Vegas/Game/Ledger.lean) | A compiled program on the ledger. [LedgerSetup](../Vegas/Game/Ledger/Setup.lean) collects the parameters: program, deadlines, builder, audit. |
+| [Nash](../Vegas/Game/Nash.lean) | Nash equilibria on the ledger, in program order. |
+| [Concurrent](../Vegas/Game/Concurrent.lean) | Nash equilibria on the ledger with concurrent events. |
+| [RecordForm](../Vegas/Game/RecordForm.lean) | Games whose states split into a public part and one private part per player. |
+| [Replay](../Vegas/Game/Replay.lean) | The point of the program behind a state of the ledger. |
+| [OnePacket](../Vegas/Game/OnePacket.lean) | The game in which a player sends at most one packet, the canonical one. |
+| [Client](../Vegas/Game/Client.lean) | Sequential equilibria on the ledger and the clients that play them. |
 
-The separate Lean-native validator parses and elaborates Paper in an isolated import
-driver. It checks proof-valued declarations, ordinary command scope, and actual
-axiom dependencies; the theorem libraries do not import the validator.
+In [Ledger/Basic](../Vegas/Game/Ledger/Basic.lean) there are two groups of names.
+`Vegas.ledgerApplication`, `Vegas.ledgerTimeouts` and `Vegas.ledgerInitialDistribution` are for any
+graph that respects the reads of the program. `Vegas.application`, `Vegas.timeouts` and
+`Vegas.initialDistribution` are the same objects in program order.
 
-Every paper-stated mathematical result needs an exact guarded pin after its full local statement in
-[Paper.lean](../Paper.lean). Library results have no separate pin requirement.
-Central options, source policy and structural checks apply throughout the tree.
-See [validation](../scripts/README.md) and [archived research](archives.md).
+## Path of the Nash theorems
+
+*In program order.* First-turn clients give the
+[law of the graph](../Vegas/Ledger/ProgramOrder/FirstTurnClient.lean). A
+[deviating client](../Vegas/Ledger/ProgramOrder/Deviation.lean) has a policy in the graph
+with the same law, provided the others open only values that will be accepted. The proof
+goes event by event. An event of [another player](../Vegas/Ledger/ProgramOrder/ForeignEvent.lean)
+shows the client what it shows in the program. An event that the client
+[sees completely](../Vegas/Ledger/ProgramOrder/SeenEvent.lean) tells which action to copy.
+[Game/Nash](../Vegas/Game/Nash/DeviationReadout.lean) reads both laws in the program. The
+result is a correspondence for the
+[bounded raw ledger](../Vegas/Game/Nash/Raw.lean) and for
+[all policies](../Vegas/Game/Nash/Unrestricted.lean), and for the
+[intended game](../Vegas/Game/Nash/Intended.lean).
+
+*With concurrent events.* The [graph result](../Vegas/Game/Graph/PrefixCorrespondence.lean)
+lets independent commitments and reveals run together. On the ledger, honest clients give the
+[intended law](../Vegas/Game/Concurrent/OutcomeDistribution.lean). A
+[deviating client](../Vegas/Game/Concurrent/Deviation.lean) gains no more than a player of
+the program can. That proof goes backward through the program, with one theorem for a random
+draw, one for a run of reveals and one for a run of commitments. In a run of commitments it
+draws the values of the other players in advance, since the ledger may order the commitments
+differently. Together they give the
+[correspondence](../Vegas/Game/Concurrent/Correspondence.lean).
+
+Both paths use the same theorem on what a player
+[sees of a run](../Vegas/Ledger/View/Run.lean) when the others follow different profiles.
+
+## Path of the sequential equilibrium theorem
+
+1. If the choices of a player can reach another player late or not at all, equilibria
+   still carry over, provided that nobody wants to be late. This is the theorem on
+   [delivered games](../GameTheoryExtensions/Analysis/Protocol/Delivery.lean). It knows
+   neither programs nor ledgers.
+2. The one-packet game [satisfies its laws](../Vegas/Game/OnePacket/Delivery/Laws.lean), and a
+   failure [costs enough](../Vegas/Game/OnePacket/Delivery/Payoffs.lean). This covers the
+   program as written and the one in which players may
+   [omit their actions](../Vegas/Game/RecordForm/Withholding.lean).
+3. The audit makes every other packet unprofitable, so the equilibrium
+   [extends to the raw ledger](../Vegas/Game/OnePacket/Raw/Extension.lean).
+4. [SequentialEquilibrium](../Vegas/Game/Client/SequentialEquilibrium.lean) puts the steps
+   together.
+
+The result keeps more than the outcome. At each decision of the program the
+[client](../Vegas/Game/Client/AssessmentFidelity.lean) decides with the same probabilities and
+holds the same beliefs. The [client compiler](semantic-client-compiler.md) selects such an
+assessment for every equilibrium of the program.
+[Rational](../Vegas/Game/Client/Rational.lean) runs clients whose probabilities are given as
+fractions.
+
+What fails with concurrent events is the subject of
+[a separate guide](concurrent-sequential-equilibrium.md). The
+[road map](tower-roadmap.md) lists the steps from program to ledger, one ledger operation at
+a time.
+
+## Where to look before adding something
+
+| You want to | Start with |
+| --- | --- |
+| state that a translation keeps equilibria, or that none can | [ImplementationProblem](../GameTheoryExtensions/Analysis/Implementation.lean) and [its guide](strategic-implementation.md) |
+| compare the payoffs of two games with different moves | [UtilityComparison](../GameTheoryExtensions/Analysis/UtilityComparison.lean), [CoupledContinuations](../GameTheoryExtensions/Analysis/Protocol/CoupledContinuations.lean) |
+| carry a sequential equilibrium from one game to another | [Delivery](../GameTheoryExtensions/Analysis/Protocol/Delivery.lean), or [SequentialIncentiveTransfer](../GameTheoryExtensions/Analysis/Protocol/SequentialIncentiveTransfer.lean) if both games have the same decisions |
+| prove a property of every state of a run | [ReactiveInvariant](../Interaction/ReactiveInvariant.lean), [ReactiveRunInvariant](../Interaction/ReactiveRunInvariant.lean) |
+| say what a player sees | [Ledger/View](../Vegas/Ledger/View.lean) |
+| relate a state of the ledger to the program | [Game/Replay](../Vegas/Game/Replay.lean) |
+| study an audit without assuming a compiler | [ClientGame](../Vegas/Game/Client/Specification.lean) |
+| state a finite example | [the instance guide](sequential-se-instances.md) |
+
+`python lean-defs.py FILE` prints the signatures of a file. Results that nothing else uses are
+listed with their reasons in the [review of standalone modules](module-review.md).
+
+## Examples
+
+| Folder | What it shows |
+| --- | --- |
+| [OddsEvens](../Vegas/Examples/OddsEvens.lean) | The running example of the paper, on the raw ledger and with concurrent events, with an executable client. |
+| [Coordination](../Vegas/Examples/Coordination.lean) | Two players who want to match, and the deposit that this needs. |
+| [Auction](../Vegas/Examples/Auction.lean) | Truthful bids in an auction with finitely many bids, on the ledger, for every law of the valuations. |
+| [TwoGuests](../Vegas/Examples/TwoGuests.lean) | A Monty Hall game with two guests, whose guard involves several reveals. |
+| [ProgramPayments](../Vegas/Examples/ProgramPayments.lean) | Payments made by the program and paid on the ledger. |
+| [OffPathAudit](../Vegas/Examples/OffPathAudit.lean) | An equilibrium that no clients with rational probabilities play faithfully. |
+| [LateOpeningLedger](../Vegas/Examples/LateOpeningLedger.lean) | A late opening that others see before it counts. A deposit prevents it. |
+| [LateLeak](../Vegas/Examples/LateLeak.lean) | The same problem as a small game, with exact bounds. |
+| [LateDrop](../Vegas/Examples/LateDrop.lean) | A late message that may be dropped removes an equilibrium. |
+| [DroppedOpening](../Vegas/Examples/DroppedOpening.lean) | A compiled program that loses the decisions of every equilibrium, because one condition fails. |
+| [WaitingGame](../Vegas/Examples/WaitingGame.lean), [GuessingGame](../Vegas/Examples/GuessingGame.lean) | With concurrent events the ledger loses results of sequential equilibria. |
+| [CoalitionPrediction](../Vegas/Examples/CoalitionPrediction.lean) | On the ledger two players together take from a third what the program secures for it. |
+
+[ConcurrentRevealOrderDistribution](../Vegas/Examples/ConcurrentRevealOrderDistribution.lean)
+shows that the order of two independent reveals can change the law of the result.

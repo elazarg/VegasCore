@@ -11,7 +11,7 @@ public import Vegas.Ledger.Contract.Drain
 
 noncomputable section
 
-namespace Vegas.EventGraphRuntime
+namespace Vegas.Ledger
 
 open Interaction EventGraph GameTheory.Math.Probability
 
@@ -24,16 +24,16 @@ theorem chance_completed_config_distribution
     (timeouts : EventTimeouts graph)
     (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
     (serial : graph.ActorSerial)
-    (scheduler : (reactiveApplication timeouts leaks).Scheduler)
+    (builder : (reactiveApplication timeouts leaks).Builder)
     (players : Player → (reactiveApplication timeouts leaks).Policy)
     (event : graph.EventId) (ownerless : graph.actor? event = none)
     (solitary : graph.Solitary event) (count : Nat)
     (before : (reactiveApplication timeouts leaks).Execution)
     (ready : before.application.config.cut.Ready event)
-    (completed : ∀ final ∈ ((reactiveApplication timeouts leaks).runUntil scheduler players
+    (completed : ∀ final ∈ ((reactiveApplication timeouts leaks).runUntil builder players
       (fun final => event ∈ final.application.config.cut.completed) count before).support,
       event ∈ final.application.config.cut.completed) :
-    ((reactiveApplication timeouts leaks).runUntil scheduler players
+    ((reactiveApplication timeouts leaks).runUntil builder players
       (fun final => event ∈ final.application.config.cut.completed) count before).map
         (fun final => final.application.config) =
       (before.application.config.step event ready
@@ -42,7 +42,7 @@ theorem chance_completed_config_distribution
   let recover := fun output : Option (graph.outputLayout event).Value =>
     output.elim before.application.config (fun value =>
       State.drainConfig (before.application.config.complete event ready action value))
-  have raw := chance_completed_output_distribution timeouts leaks serial scheduler players event
+  have raw := chance_completed_output_distribution timeouts leaks serial builder players event
     ownerless
     solitary count before ready completed
   have projected := congrArg (PMF.map recover) raw
@@ -55,20 +55,20 @@ theorem chance_completed_config_distribution
       obtain ⟨owner, acting, _⟩ := eligible.owned
       rw [ownerless] at acting
       contradiction
-    obtain ⟨choice, native, primary, drained⟩ := runUntil_completed_primary_drain timeouts leaks
-      scheduler players event count before after ready (fun _ other => solitary _ other ready)
+    obtain ⟨choice, onLedger, primary, drained⟩ := runUntil_completed_primary_drain timeouts leaks
+      builder players event count before after ready (fun _ other => solitary _ other ready)
       clear reached (completed after reached)
     obtain rfl := (graph.nodes event).action_eq_of_actor_none ownerless action choice
     rw [Config.step, PMF.support_map] at primary
     obtain ⟨value, _, applied⟩ := primary
-    have stored : native.config.store (.inr event) = some value := by
+    have stored : onLedger.config.store (.inr event) = some value := by
       rw [← applied]
       exact Config.complete_output_same ..
-    have finalStored := Config.Step.path_store_of_some native.drain_graph_steps _ _ stored
+    have finalStored := Config.Step.path_store_of_some onLedger.drain_graph_steps _ _ stored
     change _ = recover (after.application.config.outputs event)
     rw [drained]
-    change _ = recover (native.drain.config.store (.inr event))
-    rw [finalStored, native.drain_config_eq, ← applied]
+    change _ = recover (onLedger.drain.config.store (.inr event))
+    rw [finalStored, onLedger.drain_config_eq, ← applied]
     rfl
   · intro next reached
     rw [Config.step, PMF.support_map] at reached
@@ -77,4 +77,4 @@ theorem chance_completed_config_distribution
     rw [Config.complete_output_same]
     rfl
 
-end Vegas.EventGraphRuntime
+end Vegas.Ledger

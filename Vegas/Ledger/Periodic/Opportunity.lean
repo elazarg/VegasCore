@@ -8,13 +8,13 @@ public import Vegas.Ledger.Builder.Opportunity
 
 @[expose] public section
 
-/-! # Owner opportunities in every raw periodic-service history -/
+/-! # Owner opportunities in every raw periodic-ledger history -/
 
 noncomputable section
 
-namespace Vegas.EventGraphRuntime.PeriodicService
+namespace Vegas.Ledger.Periodic
 
-open EventGraphRuntime Interaction GameTheory GameTheory.Protocol
+open Ledger Interaction GameTheory GameTheory.Protocol
   GameTheory.Math.Probability
 
 variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
@@ -26,7 +26,7 @@ variable {graph : EventGraph Player L} {roster : Bool ≃ Player}
 local notation "app" => (reactiveApplication (timeouts graph)) leaks
 local notation "deadlines" => timeouts graph
 local notation "startLaw" => initial graph leaks inputLaw
-local notation "schedule" => scheduler graph roster leaks
+local notation "schedule" => builder graph roster leaks
 local notation "selectedCommand" => command graph roster leaks
 
 def ownerSlot (owner : Player) : Nat := if roster.symm owner then packetBudget + 1 else
@@ -91,9 +91,9 @@ private theorem activation_cursor (cursor : Nat) (view : (app).EnvironmentView)
       rw [command_no_actor_outside _ view (by rwa [facts.2])] at active
       cases active
 
-/-- Every active legal history is at the owner's actual odd-cycle callback.
-The environment log has already recorded that callback. -/
-theorem active_callback (control : (app).Control)
+/-- Every active legal history is at the owner's actual odd-cycle activation.
+The environment log has already recorded that activation. -/
+theorem active_activation (control : (app).Control)
     (trace : ((app).protocol startLaw horizon schedule).Trace (some control))
     (owner : Player) (active : control.actor = some owner) :
     ∃ cycle, cycle % 2 = 1 ∧ control.execution.application.clock = cycle ∧
@@ -161,7 +161,7 @@ theorem lastTimelyCycle_includes (deadline : Nat) (room : 3 ≤ deadline) :
   unfold lastTimelyCycle
   omega
 
-theorem callback_timely_iff (deadline cycle : Nat) (offered : cycle % 2 = 1) :
+theorem activation_timely_iff (deadline cycle : Nat) (offered : cycle % 2 = 1) :
     cycle + 1 < deadline ↔ cycle ≤ lastTimelyCycle deadline ∧ 3 ≤ deadline := by
   unfold lastTimelyCycle
   omega
@@ -173,11 +173,11 @@ theorem activation_lt_lastTimelyCycle (activation duration : Nat) (room : 4 ≤ 
 
 def RecordedOffers (execution : (app).Execution) : Prop :=
   ∀ event owner entered cycle, graph.actor? event = some owner →
-    execution.application.activatedAt event = some entered →
+    execution.application.readySince event = some entered →
     entered < cycle → cycle % 2 = 1 →
     cycle * width + ownerSlot (roster := roster) owner < execution.environmentRecall.length →
     ∃ entry ∈ execution.environmentRecall, entry.command = .activate owner ∧
-      entry.beforeView.application.activatedAt event = some entered ∧
+      entry.beforeView.application.readySince event = some entered ∧
       entry.beforeView.application.EventReady event ∧
       entry.beforeView.application.clock = cycle
 
@@ -190,7 +190,7 @@ private theorem cycle_le_before_offer (owner : Player) (cycle cursor : Nat)
   omega
 
 theorem recorded_offers_invariant (inputs : graph.Inputs) :
-    (app).ServiceInvariant schedule (fun execution =>
+    (app).RunInvariant schedule (fun execution =>
       ClockAligned inputs 0 execution ∧ RecordedOffers (roster := roster) execution) where
   respond execution who action valid := by
     refine ⟨(clock_aligned_invariant (roster := roster) inputs 0).respond execution who action
@@ -202,9 +202,9 @@ theorem recorded_offers_invariant (inputs : graph.Inputs) :
       exact cycle_le_before_offer owner cycle execution.environmentRecall.length (by omega)
     have progress := reactive_respond_progress deadlines leaks inputs execution who action
       valid.1.valid
-    have ready := ((progress.invariant.activated_iff event).mp (by
+    have ready := ((progress.invariant.readySince_iff event).mp (by
       rw [activated]; rfl)).1
-    have origin := reactive_respond_activationOrigin deadlines leaks execution who action
+    have origin := reactive_respond_readyOrigin deadlines leaks execution who action
       event entered activated ready.1
     rcases origin with retained | fresh
     · exact valid.2 event owner entered cycle acting retained older odd earlier
@@ -223,11 +223,11 @@ theorem recorded_offers_invariant (inputs : graph.Inputs) :
       omega
     have progress := reactive_environment_progress deadlines leaks inputs execution next selected
       valid.1.valid moved
-    have ready := ((progress.invariant.activated_iff event).mp (by
+    have ready := ((progress.invariant.readySince_iff event).mp (by
       rw [activated]; rfl)).1
-    have origin := reactive_environmentStep_activationOrigin deadlines leaks execution next
+    have origin := reactive_environmentStep_readyOrigin deadlines leaks execution next
       selected moved event entered activated ready.1
-    have prior : execution.application.activatedAt event = some entered := by
+    have prior : execution.application.readySince event = some entered := by
       rcases origin with retained | fresh
       · exact retained
       · omega
@@ -248,7 +248,7 @@ theorem recorded_offers_invariant (inputs : graph.Inputs) :
       · rw [recallEq]
         exact List.mem_append_right _ (List.mem_singleton_self _)
       · exact (execution.application.publicView_eventReady event).mpr
-          ((valid.1.valid.activated_iff event).mp (by rw [prior]; rfl)).1
+          ((valid.1.valid.readySince_iff event).mp (by rw [prior]; rfl)).1
       · change execution.application.clock = cycle
         rw [valid.1.clock, current, Nat.zero_add]
         exact (cursor_arithmetic cycle (ownerSlot (roster := roster) owner) (ownerSlot_bounds
@@ -259,7 +259,7 @@ environment recall at their advertised clocks. -/
 theorem recorded_offers_history (control : (app).Control)
     (trace : ((app).protocol startLaw horizon schedule).Trace (some control)) :
     RecordedOffers (roster := roster) control.execution := by
-  have invariant : (app).ServiceInvariant schedule (fun execution =>
+  have invariant : (app).RunInvariant schedule (fun execution =>
       ∃ inputs, ClockAligned inputs 0 execution ∧ RecordedOffers (roster := roster) execution) := {
     respond := by
       intro execution who action valid
@@ -290,11 +290,11 @@ theorem recorded_offer_of_elapsed (control : (app).Control)
     (trace : ((app).protocol startLaw horizon schedule).Trace (some control))
     (event : graph.EventId) (owner : Player) (entered cycle : Nat)
     (acting : graph.actor? event = some owner)
-    (activated : control.execution.application.activatedAt event = some entered)
+    (activated : control.execution.application.readySince event = some entered)
     (older : entered < cycle) (odd : cycle % 2 = 1)
     (beforeClock : cycle < control.execution.application.clock) :
     ∃ entry ∈ control.execution.environmentRecall, entry.command = .activate owner ∧
-      entry.beforeView.application.activatedAt event = some entered ∧
+      entry.beforeView.application.readySince event = some entered ∧
       entry.beforeView.application.EventReady event ∧
       entry.beforeView.application.clock = cycle := by
   have divided : control.execution.application.clock =
@@ -329,4 +329,4 @@ theorem opportunity :
       beforeClock
   exact ⟨entry, member, chosen, stamp, wasReady⟩
 
-end Vegas.EventGraphRuntime.PeriodicService
+end Vegas.Ledger.Periodic

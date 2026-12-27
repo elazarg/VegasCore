@@ -18,23 +18,23 @@ noncomputable section
 
 namespace Vegas
 
-open SourceProgram EventGraph Interaction GameTheory.Math.Probability EventGraphRuntime
+open SourceProgram EventGraph Interaction GameTheory.Math.Probability Ledger
 
 variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
 
-private theorem native_chance_clear_endpoint
+private theorem ledger_chance_clear_endpoint
     {setup : Setup (Player := Player) (L := L)} {deps : setup.dataflowGraph.Dependencies}
-    {duration : (serviceGraph setup deps).EventId → Nat}
-    {leaks : MessageNetwork.ObservationRule Player (WitnessedPacket (serviceGraph setup deps))}
-    (scheduler : (serviceApplication setup deps duration leaks).Scheduler)
-    (players : Player → (serviceApplication setup deps duration leaks).Policy)
-    (event : (serviceGraph setup deps).EventId)
-    (ownerless : (serviceGraph setup deps).actor? event = none)
-    (solitary : (serviceGraph setup deps).Solitary event)
-    (count rank : Nat) (before after : (serviceApplication setup deps duration leaks).Execution)
+    {duration : (compiledGraph setup deps).EventId → Nat}
+    {leaks : MessageNetwork.ObservationRule Player (WitnessedPacket (compiledGraph setup deps))}
+    (builder : (ledgerApplication setup deps duration leaks).Builder)
+    (players : Player → (ledgerApplication setup deps duration leaks).Policy)
+    (event : (compiledGraph setup deps).EventId)
+    (ownerless : (compiledGraph setup deps).actor? event = none)
+    (solitary : (compiledGraph setup deps).Solitary event)
+    (count rank : Nat) (before after : (ledgerApplication setup deps duration leaks).Execution)
     (ordered : before.application.config.cut.IsPrefix rank) (atRank : event.val = rank)
     (clear : before.application.config.disqualified = ∅)
-    (reached : after ∈ ((serviceApplication setup deps duration leaks).runUntil scheduler players
+    (reached : after ∈ ((ledgerApplication setup deps duration leaks).runUntil builder players
       (fun current => event ∈ current.application.config.cut.completed) count before).support)
     (completed : event ∈ after.application.config.cut.completed) :
     after.application.config.disqualified = ∅ ∧
@@ -45,15 +45,15 @@ private theorem native_chance_clear_endpoint
     have orderedBefore := ordered
     rw [← atRank] at orderedBefore
     exact orderedBefore.ready event.isLt
-  have quiescent (query : (serviceGraph setup deps).EventId) :
+  have quiescent (query : (compiledGraph setup deps).EventId) :
       ¬ before.application.AutomaticReady query := by
     intro automatic
     obtain ⟨owner, _, disqualified⟩ := automatic.owned
     simp only [clear, Finset.notMem_empty] at disqualified
-  obtain ⟨action, native, primary, drained⟩ := runUntil_completed_primary_drain
-    (serviceTimeouts setup deps duration) leaks scheduler players event count before after ready
+  obtain ⟨action, onLedger, primary, drained⟩ := runUntil_completed_primary_drain
+    (ledgerTimeouts setup deps duration) leaks builder players event count before after ready
     (fun query queryReady => solitary _ queryReady ready) quiescent reached completed
-  have primaryClear : native.config.disqualified = ∅ := by
+  have primaryClear : onLedger.config.disqualified = ∅ := by
     unfold EventGraph.Config.step at primary
     obtain ⟨value, _sampled, recorded⟩ := (PMF.mem_support_map_iff _ _ _).mp primary
     rw [← recorded]
@@ -62,8 +62,8 @@ private theorem native_chance_clear_endpoint
     have original := (mem_disqualified_complete_of_actor_ne before.application.config event ready
       action value who (by rw [ownerless]; intro impossible; cases impossible)).mp disqualified
     simp only [clear, Finset.notMem_empty] at original
-  have configEq : after.application.config = native.config := by
-    rw [drained, native.drain_eq_of_empty primaryClear]
+  have configEq : after.application.config = onLedger.config := by
+    rw [drained, onLedger.drain_eq_of_empty primaryClear]
   refine ⟨configEq ▸ primaryClear, ?_, ready, action, configEq ▸ primary⟩
   have orderedAfter := ordered.complete_at event ready atRank
   unfold EventGraph.Config.step at primary
@@ -71,31 +71,31 @@ private theorem native_chance_clear_endpoint
   rw [configEq, ← recorded]
   exact orderedAfter
 
-private theorem native_chance_completionBoundary
+private theorem ledger_chance_completionBoundary
     {setup : Setup (Player := Player) (L := L)} {deps : setup.dataflowGraph.Dependencies}
-    {duration : (serviceGraph setup deps).EventId → Nat}
-    {leaks : MessageNetwork.ObservationRule Player (WitnessedPacket (serviceGraph setup deps))}
-    {horizon : Nat} (scheduler : (serviceApplication setup deps duration leaks).Scheduler)
-    (players : Player → (serviceApplication setup deps duration leaks).Policy)
-    (event : (serviceGraph setup deps).EventId)
-    (ownerless : (serviceGraph setup deps).actor? event = none)
-    (solitary : (serviceGraph setup deps).Solitary event)
-    (before after : (serviceApplication setup deps duration leaks).Execution)
-    (boundary : PrefixBoundary (serviceInitialDistribution setup deps) scheduler players event.val
+    {duration : (compiledGraph setup deps).EventId → Nat}
+    {leaks : MessageNetwork.ObservationRule Player (WitnessedPacket (compiledGraph setup deps))}
+    {horizon : Nat} (builder : (ledgerApplication setup deps duration leaks).Builder)
+    (players : Player → (ledgerApplication setup deps duration leaks).Policy)
+    (event : (compiledGraph setup deps).EventId)
+    (ownerless : (compiledGraph setup deps).actor? event = none)
+    (solitary : (compiledGraph setup deps).Solitary event)
+    (before after : (ledgerApplication setup deps duration leaks).Execution)
+    (boundary : PrefixBoundary (ledgerInitialDistribution setup deps) builder players event.val
       before)
     (budget : before.environmentRecall.length ≤ horizon)
     (clear : before.application.config.disqualified = ∅)
-    (reached : after ∈ ((serviceApplication setup deps duration leaks).runUntilHorizon scheduler
+    (reached : after ∈ ((ledgerApplication setup deps duration leaks).runUntilHorizon builder
       players (fun current => event ∈ current.application.config.cut.completed) horizon
       before).support)
     (completed : event ∈ after.application.config.cut.completed) :
-    PrefixBoundary (serviceInitialDistribution setup deps) scheduler players (event.val + 1) after ∧
+    PrefixBoundary (ledgerInitialDistribution setup deps) builder players (event.val + 1) after ∧
       after.environmentRecall.length ≤ horizon ∧ after.application.config.disqualified = ∅ := by
-  let G := serviceGraph setup deps
-  let app := serviceApplication setup deps duration leaks
+  let G := compiledGraph setup deps
+  let app := ledgerApplication setup deps duration leaks
   obtain ⟨supported, bounded⟩ :=
     app.roundsFrom_runUntilHorizon _ _ boundary.supported budget reached
-  obtain ⟨afterClear, afterOrdered, _⟩ := native_chance_clear_endpoint scheduler players event
+  obtain ⟨afterClear, afterOrdered, _⟩ := ledger_chance_clear_endpoint builder players event
     ownerless solitary (horizon - before.environmentRecall.length) event.val before after
     boundary.ordered rfl clear reached completed
   have shaped : BlockShaped (graph := G) event.val (event.val + 1) := by
@@ -116,7 +116,7 @@ private theorem native_chance_completionBoundary
   have inside : InBlock event.val (event.val + 1) before.application.config :=
     ⟨fun query prior => (boundary.ordered.2 query).mpr prior,
       fun query late done => Nat.not_lt.mpr (by omega) ((boundary.ordered.2 query).mp done)⟩
-  have untouched := blockRun_untouched shaped scheduler players
+  have untouched := blockRun_untouched shaped builder players
     (fun current => event ∈ current.application.config.cut.completed)
     (fun _ done => done event (Nat.lt_succ_self _))
     (horizon - before.environmentRecall.length) before after inside
@@ -143,31 +143,32 @@ private theorem sample_traffic {name : VarId} {payload : L.Ty}
     (sampled : ∀ run ∈ prior.support,
       ((run.runUntil (D.Done point.event)).map fun final => pick (D.traffic final)) =
           L.evalDist distribution (sourcePublicEnv run.source.state)) :
-    ∃ noise : DecisionView D.focal ((name, .publicData payload) :: Γ) → PMF _,
+    ∃ noise : DecisionView D.deviator ((name, .publicData payload) :: Γ) → PMF _,
       (prior.bind fun run =>
         (run.runUntil (D.Done point.event)).map fun final =>
            (point.sampleNext (pick (D.traffic final)) run.hidden, D.traffic final)) =
       ((prior.map Run.hidden).bind fun hidden =>
         (L.evalDist distribution (sourcePublicEnv hidden.1.state)).map fun value =>
           point.sampleNext value hidden).bind fun hidden =>
-            (noise (hidden.1.view D.focal)).map fun traffic => (hidden, traffic) := by
+            (noise (hidden.1.view D.deviator)).map fun traffic => (hidden, traffic) := by
   obtain ⟨before, factor⟩ := informed
   obtain ⟨kernel, noise, _, joint⟩ := exists_read_choice_factorization prior Run.hidden
-    (fun run => D.traffic run.execution) (fun hidden => hidden.1.view D.focal) before factor
+    (fun run => D.traffic run.execution) (fun hidden => hidden.1.view D.deviator) before factor
     (fun run => run.runUntil (D.Done point.event)) D.traffic
     (fun left leftMember right rightMember same =>
-      event_traffic_congr D.relaxed.actorSerial D.scheduler D.bound D.turns _ _ D.focal D.deviation
+      event_traffic_congr D.relaxed.actorSerial D.builder D.bound D.turns _ _ D.deviator D.deviation
         point.event solitary (at_ left leftMember).reached.history
         (at_ right rightMember).reached.history
         (fun _ => ready left leftMember)
         (fun _ owned _ => nomatch ownerless.symm.trans owned) same)
-    pick (fun hidden value => point.sampleNext value hidden) (fun hidden => hidden.1.view D.focal)
+    pick (fun hidden value => point.sampleNext value hidden)
+      (fun hidden => hidden.1.view D.deviator)
     (fun left _ leftFinal _ right _ rightFinal _ same => by
       constructor
       · have back := congrArg (fun view => view.back false) same
-        exact (back_sample_view D.focal name left.source _).symm.trans
-          (back.trans (back_sample_view D.focal name right.source _))
-      · exact congrArg (fun view : DecisionView D.focal ((name, .publicData payload) :: Γ) =>
+        exact (back_sample_view D.deviator name left.source _).symm.trans
+          (back.trans (back_sample_view D.deviator name right.source _))
+      · exact congrArg (fun view : DecisionView D.deviator ((name, .publicData payload) :: Γ) =>
           view.observation.cells.get .here) same)
   refine ⟨noise, joint.trans (congrArg (fun law => PMF.bind law _) ?_)⟩
   have marginal := congrArg (PMF.map Prod.fst) joint
@@ -205,7 +206,7 @@ theorem BoundedAt.sample [Finite Player] {name : VarId} {payload : L.Ty}
     exact ordered.ready event.isLt
   have complete (run) (supported : run ∈ prior.support) :
       ∀ final ∈ (run.runUntil (D.Done event)).support, D.Done event final :=
-    runUntilHorizon_stop D.contract (D.players run.members) (D.Done event)
+    runUntilHorizon_stop D.timely (D.players run.members) (D.Done event)
       (fun _ terminal => by
         change event ∈ _
         rw [terminal]
@@ -215,7 +216,7 @@ theorem BoundedAt.sample [Finite Player] {name : VarId} {payload : L.Ty}
       (run.runUntil (D.Done event)).map pick =
         L.evalDist distribution (sourcePublicEnv run.source.state) := by
     have raw := chance_completed_output_distribution D.timeouts D.leaks
-      D.relaxed.actorSerial D.scheduler (D.players run.members) event ownerless solitary
+      D.relaxed.actorSerial D.builder (D.players run.members) event ownerless solitary
       (D.horizon - run.execution.environmentRecall.length) run.execution (ready run supported)
       (complete run supported)
     rw [(D.graph.nodes event).action_eq_of_actor_none ownerless
@@ -262,7 +263,7 @@ theorem BoundedAt.sample [Finite Player] {name : VarId} {payload : L.Ty}
         (L.evalDist distribution (sourcePublicEnv before.source.state)).support := by
       rw [← sampled before supported]
       exact (PMF.mem_support_map_iff _ _ _).mpr ⟨final, reached, rfl⟩
-    have boundary := native_chance_completionBoundary D.scheduler (D.players before.members) event
+    have boundary := ledger_chance_completionBoundary D.builder (D.players before.members) event
       ownerless solitary before.execution final
       (by simpa only [event, point.event_val] using here.boundary) here.within here.clear
       reached done
@@ -271,7 +272,7 @@ theorem BoundedAt.sample [Finite Player] {name : VarId} {payload : L.Ty}
       fun owner node actor observation active late =>
         here.future owner node actor observation active (by omega),
       boundary.1, boundary.2.1, ?_⟩
-    obtain ⟨_, _, readyLedger, action, primary⟩ := native_chance_clear_endpoint D.scheduler
+    obtain ⟨_, _, readyLedger, action, primary⟩ := ledger_chance_clear_endpoint D.builder
       (D.players before.members) event ownerless solitary
       (D.horizon - before.execution.environmentRecall.length) rank before.execution final
       here.boundary.ordered (point.event_val _) here.clear reached done
@@ -319,31 +320,32 @@ private theorem graphPayoff_fromSequentialConfig
     (setup : Setup (Player := Player) (L := L)) (deps : setup.dataflowGraph.Dependencies)
     {Parameter : Type} (parameter : State L setup.context → Parameter)
     (utility : Parameter × PublicOutcome setup.program → Player → ℝ)
-    (disqualifiedPayoff : Player → ℝ) (focal : Player) (ghost : setup.informationGraph.Config)
+    (disqualifiedPayoff : Player → ℝ) (deviator : Player) (ghost : setup.informationGraph.Config)
     {inputs : setup.informationGraph.Inputs} (reachable : ghost.Reachable inputs) :
-    setup.graphPayoff deps parameter utility disqualifiedPayoff focal
-      ((serviceGraph setup deps).fromSequentialConfig ghost) =
-        setup.graphPayoff setup.informationDependencies parameter utility disqualifiedPayoff focal
+    setup.graphPayoff deps parameter utility disqualifiedPayoff deviator
+      ((compiledGraph setup deps).fromSequentialConfig ghost) =
+        setup.graphPayoff setup.informationDependencies parameter utility disqualifiedPayoff
+          deviator
           ghost := by
   unfold Setup.graphPayoff
   by_cases terminal : ghost.cut.Terminal
-  · have nativeTerminal : ((serviceGraph setup deps).fromSequentialConfig ghost).cut.Terminal :=
+  · have ledgerTerminal : ((compiledGraph setup deps).fromSequentialConfig ghost).cut.Terminal :=
       terminal
-    rw [dite_eq_left nativeTerminal, dite_eq_left terminal]
-    have nativeRanked := rankedConfig_fromSequentialConfig
-      (graph := serviceGraph setup deps) reachable nativeTerminal
+    rw [dite_eq_left ledgerTerminal, dite_eq_left terminal]
+    have ledgerRanked := rankedConfig_fromSequentialConfig
+      (graph := compiledGraph setup deps) reachable ledgerTerminal
     have ranked : rankedConfig (graph := setup.informationGraph) ghost terminal = ghost := by
       exact rankedConfig_fromSequentialConfig (graph := setup.informationGraph) reachable terminal
-    have same : (⟨rankedConfig (graph := serviceGraph setup deps)
-        ((serviceGraph setup deps).fromSequentialConfig ghost) nativeTerminal,
+    have same : (⟨rankedConfig (graph := compiledGraph setup deps)
+        ((compiledGraph setup deps).fromSequentialConfig ghost) ledgerTerminal,
         rankedConfig_terminal _ _⟩ : setup.informationGraph.gameSignature.Outcome) =
         ⟨rankedConfig (graph := setup.informationGraph) ghost terminal,
-          rankedConfig_terminal _ _⟩ := Subtype.ext (nativeRanked.trans ranked.symm)
+          rankedConfig_terminal _ _⟩ := Subtype.ext (ledgerRanked.trans ranked.symm)
     exact congrArg (fun outcome => disqualificationUtility setup.program disqualifiedPayoff utility
-      (setup.eventParameterOutcome parameter outcome) focal) same
-  · have nativeNonterminal :
-        ¬ ((serviceGraph setup deps).fromSequentialConfig ghost).cut.Terminal := terminal
-    rw [dite_eq_right nativeNonterminal, dite_eq_right terminal]
+      (setup.eventParameterOutcome parameter outcome) deviator) same
+  · have ledgerNonterminal :
+        ¬ ((compiledGraph setup deps).fromSequentialConfig ghost).cut.Terminal := terminal
+    rw [dite_eq_right ledgerNonterminal, dite_eq_right terminal]
 
 namespace ClientDeviation
 
@@ -377,41 +379,41 @@ theorem BoundedAt.ended {rest : SourceProgram Player L Γ names}
       _ = run.finish.map fun _ => run.execution.application.config := by
         apply map_congr_on_support _
         intro final reached
-        exact runRounds_config_eq_of_terminal D.scheduler (D.players run.members) _ run.execution
+        exact runRounds_config_eq_of_terminal D.builder (D.players run.members) _ run.execution
           final (terminal run supported) reached
       _ = PMF.pure _ := pmf_map_fun_const _ _
   have comparison (run) (supported : run ∈ prior.support) :
       setup.graphConfigPayoff D.deps D.parameter D.charged run.execution.application.config
-        D.focal ≤ D.programPayoff run.ghost := by
+        D.deviator ≤ D.programPayoff run.ghost := by
     have here := at_ run supported
-    obtain ⟨trace⟩ := D.app.raw_trace_roundsFrom (serviceInitialDistribution setup D.deps)
-      D.horizon D.scheduler (D.players run.members) run.execution.environmentRecall.length
+    obtain ⟨trace⟩ := D.app.raw_trace_roundsFrom (ledgerInitialDistribution setup D.deps)
+      D.horizon D.builder (D.players run.members) run.execution.environmentRecall.length
       here.within run.execution here.boundary.supported
     obtain ⟨inputs, _, facts⟩ := reactive_history_invariant D.timeouts D.leaks
-      (setup.initialDistribution.map setup.eventInputs) D.horizon D.scheduler trace
+      (setup.initialDistribution.map setup.eventInputs) D.horizon D.builder trace
     rw [Setup.graphConfigPayoff_terminal _ _ _ _ _ (terminal run supported)]
     refine (setup.graphTerminalPayoff_le D.deps D.parameter D.charge
       ⟨run.execution.application.config, terminal run supported⟩ facts.reachable
-        D.focal).trans_eq ?_
-    rw [setup.graphPayoff_factors D.deps D.parameter D.utility D.disqualifiedPayoff D.focal _ _
+        D.deviator).trans_eq ?_
+    rw [setup.graphPayoff_factors D.deps D.parameter D.utility D.disqualifiedPayoff D.deviator _ _
       here.key]
     obtain ⟨_, reachable⟩ := here.position.reachable
     exact graphPayoff_fromSequentialConfig setup D.deps D.parameter D.utility D.disqualifiedPayoff
-      D.focal
+      D.deviator
       run.ghost reachable
-  refine ⟨D.reference D.focal, ?_⟩
+  refine ⟨D.reference D.deviator, ?_⟩
   have program : (prior.bind fun run =>
-      D.play (D.reference D.focal) (eventCount rest) run.ghost) = prior.map Run.ghost := by
+      D.play (D.reference D.deviator) (eventCount rest) run.ghost) = prior.map Run.ghost := by
     simp only [ended, runPlan]
     rfl
   rw [program]
   change expect _ ((fun config => setup.graphConfigPayoff D.deps D.parameter D.charged config
-    D.focal) ∘ fun final : D.app.Execution => final.application.config) ≤ _
+    D.deviator) ∘ fun final : D.app.Execution => final.application.config) ≤ _
   rw [← expect_map, ledger, expect_map, expect_map]
   obtain ⟨ledgerBound, _, ledgerBounded⟩ :=
-    setup.graphConfigPayoff_abs_bound D.deps D.parameter D.charge D.focal
+    setup.graphConfigPayoff_abs_bound D.deps D.parameter D.charge D.deviator
   obtain ⟨programBound, _, programBounded⟩ :=
-    setup.graphPayoff_abs_bound setup.informationDependencies D.parameter D.charge D.focal
+    setup.graphPayoff_abs_bound setup.informationDependencies D.parameter D.charge D.deviator
   exact expect_mono comparison
     (payoffIntegrable_of_bounded prior _ fun run => ledgerBounded _)
     (payoffIntegrable_of_bounded prior _ fun run => programBounded _)

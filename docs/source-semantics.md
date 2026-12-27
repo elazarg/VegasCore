@@ -29,7 +29,7 @@ A binding decision is `Option (PublicationResult payload)`:
 Equal hidden failed cells therefore need not imply equal public status.
 At a reveal, withholding, an unopenable binding or guard rejection produces
 public failure and disqualifies the owner. Every later instruction owned by that
-player completes automatically with failure. It queries no policy callback and
+player completes automatically with failure. It queries no policy activation and
 adds no invented own action. Other players and public samples continue.
 Automatic openings still resolve their binding and retain guard bookkeeping.
 
@@ -51,7 +51,7 @@ failed cells and set of disqualified players. [ObservationRecall](../Vegas/Sourc
 reconstructs earlier views by removing the last cell, its public entry and,
 only when the player was active, its own action.
 [SetupProtocolRecall](../Vegas/Source/SetupProtocolRecall.lean) proves perfect
-and decision recall. Active-only callbacks impose no restriction on an active
+and decision recall. Active-only activations impose no restriction on an active
 player's action law and avoid arbitrary inactive responses.
 
 [ProtocolBehavioralPolicy](../Vegas/Source/ProtocolBehavioralPolicy.lean) and

@@ -11,12 +11,12 @@ public import Vegas.EventGraph.OwnedStep
 
 noncomputable section
 
-namespace Vegas.EventGraphRuntime.State
+namespace Vegas.Ledger.State
 
 variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
     {graph : Vegas.EventGraph Player L}
 
-/-- The runtime state of a configuration with the initial runtime tables. -/
+/-- The ledger state of a configuration with the initial tables. -/
 def ofConfig (config : graph.Config) : State graph :=
   { State.initial config.inputs with config := config }
 
@@ -39,7 +39,7 @@ private theorem drainFuel_config_congr (fuel : Nat) (left right : State graph)
       cases nodeView graph (Classical.choose pending) <;> rfl
     · rfl
 
-/-- The exact automatic-completion configuration is independent of all runtime tables. -/
+/-- The exact automatic-completion configuration is independent of all tables. -/
 theorem drain_config_eq (state : State graph) :
     state.drain.config = drainConfig state.config :=
   drainFuel_config_congr _ state (ofConfig state.config) rfl
@@ -56,7 +56,7 @@ theorem drainConfig_drain_eq (state : State graph) :
   rw [drainConfig_of_quiescent state.drain state.drain_quiescent, state.drain_config_eq]
 
 /-- When an automatic event is the sole ready event, draining it and then
-continuing automatic service recovers the original drain. -/
+continuing automatic completion recovers the original drain. -/
 theorem drain_eq_completeAutomatic_of_unique (state : State graph) (event : graph.EventId)
     (eligible : state.AutomaticReady event)
     (unique : ∀ other, state.config.cut.Ready other → other = event) :
@@ -97,7 +97,7 @@ theorem drainConfig_completed_of_disqualified (config : graph.Config) (event : g
 
 /-- A disqualified solitary head can be advanced in the graph after the ledger has
 already drained it. The graph step followed by another drain recovers the
-same exact native configuration, for every requested action. -/
+same exact ledger configuration, for every requested action. -/
 theorem step_drainConfig_of_disqualified (config : graph.Config)
     (event : graph.EventId) (ready : config.cut.Ready event)
     (unique : ∀ other, config.cut.Ready other → other = event)
@@ -120,4 +120,4 @@ theorem step_drainConfig_of_disqualified (config : graph.Config)
     PMF.pure_map, ← realized, ← drain_config_eq, ← drained, drain_config_eq]
   rfl
 
-end Vegas.EventGraphRuntime.State
+end Vegas.Ledger.State

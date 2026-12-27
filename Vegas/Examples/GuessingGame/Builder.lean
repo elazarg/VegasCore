@@ -4,15 +4,15 @@ module
 
 public import Interaction.ReactiveReceipts
 public import Vegas.Examples.GuessingGame.Runs
-public import Vegas.Ledger.Builder.Async
+public import Vegas.Ledger.Builder.Timely
 
 @[expose] public section
 
 /-! # The builder is timely
 
-The ledger of this game meets the service contract, whatever the players send
-(`Vegas.Examples.GuessingGame.contract`), and the deadlines leave room for a turn and a block
-(`Vegas.Examples.GuessingGame.timely`). Each player has a turn for its commitment before the clock
+The ledger of this game meets the timeliness contract, whatever the players send
+(`Vegas.Examples.GuessingGame.timely`), and the deadlines leave room for a turn and a block
+(`Vegas.Examples.GuessingGame.meets`). Each player has a turn for its commitment before the clock
 moves, and what it sends at that turn gets a receipt in the next block. The packet that the lottery
 may leave out is the one that Alice sends a tick later while Bob's commitment is open. The contract
 promises nothing about it: by the time the promise would be due, the commitments are over.
@@ -22,7 +22,7 @@ noncomputable section
 
 namespace Vegas.Examples.GuessingGame
 
-open SourceProgram EventGraph EventGraphRuntime Interaction GameTheory GameTheory.Protocol
+open SourceProgram EventGraph Ledger Interaction GameTheory GameTheory.Protocol
   GameTheory.Math.Probability
 
 variable {risk : Set.Icc (0 : ℝ) 1} {leaks : Leaks}
@@ -37,7 +37,7 @@ def delay (event : graph.EventId) : ℕ := if event.val < 2 then 0 else 2
 /-- How many ticks a packet for an event may wait. -/
 def allowance (event : graph.EventId) : ℕ := if event.val < 2 then 1 else 0
 
-theorem timely : AsyncTimely deadlines delay allowance := by
+theorem meets : MeetsDeadlines deadlines delay allowance := by
   intro event _
   obtain ⟨who, rfl | rfl⟩ := event_cases event <;> cases who <;> decide
 
@@ -82,13 +82,13 @@ def Receipted (c : (app leaks).Control) (who : Player) (entry : (app leaks).Play
         c.execution = before.respond (app leaks) who ⟨some submission⟩ ∧
           before.network.SerialsBeforeNext ∧ message.id = (who, before.network.nextSerial who)
 
-/-- What the service has done for the players at each step, whatever they send. -/
+/-- What the ledger has done for the players at each step, whatever they send. -/
 structure Supplied (c : (app leaks).Control) : Prop where
   schedule : OnSchedule c
   reachable : ∃ inputs, c.execution.application.Invariant inputs
   activated : ∀ event who, graph.actor? event = some who →
     served event ≤ c.execution.environmentRecall.length → ∀ entered,
-      c.execution.application.activatedAt event = some entered →
+      c.execution.application.readySince event = some entered →
         OwnerActivatedSince deadlines leaks c.execution.environmentRecall event who entered
   receipts : ∀ who, ∀ entry ∈ c.execution.logs who, ∀ message, entry.emitted = some message →
     Assured who entry → Receipted c who entry message
@@ -107,7 +107,7 @@ theorem assured_sure {remaining : ℕ} {who : Player} {e : (app leaks).Execution
   · exact .inl block
   · exact .inr ⟨lottery, owner, assured owner (clock.trans one)⟩
 
-theorem supplied : (app leaks).TurnInvariant (scheduler risk leaks) (fun _ _ _ => True)
+theorem supplied : (app leaks).TurnInvariant (builder risk leaks) (fun _ _ _ => True)
     Supplied where
   respond remaining who e action valid _ := by
     have past := (app leaks).respond_environmentRecall e who action
@@ -116,12 +116,12 @@ theorem supplied : (app leaks).TurnInvariant (scheduler risk leaks) (fun _ _ _ =
       (reactive_respond_progress deadlines leaks inputs e who action invariant).invariant,
       fun event p acting near entered known => ?_, fun p entry member message emitted assured => ?_⟩
     · change served event ≤ (e.respond (app leaks) who action).environmentRecall.length at near
-      change (e.respond (app leaks) who action).application.activatedAt event = _ at known
+      change (e.respond (app leaks) who action).application.readySince event = _ at known
       change OwnerActivatedSince deadlines leaks
         (e.respond (app leaks) who action).environmentRecall event p entered
       rw [past] at near ⊢
       exact valid.activated event p acting near entered
-        ((congrFun (congrArg PublicView.activatedAt view) event).symm.trans known)
+        ((congrFun (congrArg PublicView.readySince view) event).symm.trans known)
     · by_cases old : entry ∈ e.logs p
       · rcases valid.receipts p entry old message emitted assured with received | ⟨impossible, _⟩
         · refine .inl ?_
@@ -159,9 +159,9 @@ theorem supplied : (app leaks).TurnInvariant (scheduler risk leaks) (fun _ _ _ =
       ⟨inputs, progress.invariant⟩, fun event p acting near entered known => ?_,
       fun p entry member message emitted assured => ?_⟩
     · change served event ≤ next.environmentRecall.length at near
-      change next.application.activatedAt event = some entered at known
+      change next.application.readySince event = some entered at known
       change OwnerActivatedSince deadlines leaks next.environmentRecall event p entered
-      have unfinished := ((progress.invariant.activated_iff event).mp (by rw [known]; rfl)).1.1
+      have unfinished := ((progress.invariant.readySince_iff event).mp (by rw [known]; rfl)).1.1
       rw [count] at near
       have ready := ready_by valid.schedule near fun done => unfinished (progress.completed done)
       obtain ⟨time, before⟩ := Option.isSome_iff_exists.mp (valid.schedule.kept.live event ready)
@@ -186,7 +186,7 @@ theorem supplied : (app leaks).TurnInvariant (scheduler risk leaks) (fun _ _ _ =
           ((app leaks).environmentStep_receipts_prefix e next cmd moved).subset received⟩
       · change e = _ at same
         change Sure p e at sure
-        rw [sure.scheduler_eq] at chosen
+        rw [sure.builder_eq] at chosen
         obtain rfl := (PMF.mem_support_pure_iff _ _).mp chosen
         subst same
         rw [identified]
@@ -201,7 +201,7 @@ theorem supplied_begin (bit : Bool) : Supplied ⟨horizon, none, begin_ leaks bi
   receipts _ _ member := by cases member
 
 theorem supplied_history {state : (app leaks).ProtocolState}
-    (trace : ((app leaks).protocol (initial leaks) horizon (scheduler risk leaks)).Trace state)
+    (trace : ((app leaks).protocol (initial leaks) horizon (builder risk leaks)).Trace state)
     (c : (app leaks).Control) (same : state = some c) : Supplied c := by
   refine supplied.history (initial leaks) horizon (fun start_ supported => ?_) trace c same
   rw [initial_eq] at supported
@@ -211,8 +211,8 @@ theorem supplied_history {state : (app leaks).ProtocolState}
 /-- The clock tells how many commands there were. -/
 theorem hour_late : ∀ n ≤ 22, (0 < hour n → 3 ≤ n) ∧ (2 < hour n → 16 ≤ n) := by decide
 
-/-- **The builder meets the service contract.** -/
-theorem contract : AsyncContract deadlines leaks (initial leaks) horizon (scheduler risk leaks)
+/-- **The builder meets the timeliness contract.** -/
+theorem timely : TimelyBuilder deadlines leaks (initial leaks) horizon (builder risk leaks)
     delay allowance where
   opportunity c trace event owner entered acting ready activated later := by
     have supplied := supplied_history trace c rfl

@@ -44,7 +44,7 @@ def retainedBit : app.Implementation Bool where
   initial := (uniformLaw _)
   respond bit _ := PMF.pure (send bit, bit)
 
-def scheduler : app.Scheduler := fun _ _ => PMF.pure (.activate false)
+def builder : app.Builder := fun _ _ => PMF.pure (.activate false)
 def players : Bool → app.Policy := fun _ _ _ => PMF.pure ⟨none⟩
 def initial : app.Execution := .initial app ()
 
@@ -59,20 +59,20 @@ def twice (bit : Bool) : app.Execution :=
   (activated (once bit)).respond app false (send bit)
 
 theorem private_two (bit : Bool) :
-    retainedBit.run false players scheduler 2 initial bit = PMF.pure (twice bit) := by
+    retainedBit.run false players builder 2 initial bit = PMF.pure (twice bit) := by
   simp only [ReactiveApplication.Implementation.run, ReactiveApplication.Implementation.runJoint,
     ReactiveApplication.Implementation.round,
-    scheduler, PMF.pure_bind, ReactiveApplication.Execution.environmentStep,
+    builder, PMF.pure_bind, ReactiveApplication.Execution.environmentStep,
     PMF.pure_map, MessageNetwork.learn_empty, ReactiveApplication.Command.actor?,
     ReactiveApplication.Implementation.resume, ↓reduceIte, retainedBit]
   rfl
 
 /-- Behavioral realization retains the correlation between the two packets. -/
 theorem behavioral_two :
-    app.runRounds scheduler (Function.update players false retainedBit.policy) 2 initial =
+    app.runRounds builder (Function.update players false retainedBit.policy) 2 initial =
       (uniformLaw Bool).map twice := by
   unfold initial
-  rw [← retainedBit.realize_initial false players scheduler 2 ()]
+  rw [← retainedBit.realize_initial false players builder 2 ()]
   change (uniformLaw Bool).bind _ = _
   rw [← PMF.bind_pure_comp, Function.comp_def]
   apply bind_congr_on_support _

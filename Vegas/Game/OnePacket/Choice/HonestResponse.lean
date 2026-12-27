@@ -11,8 +11,8 @@ public import Vegas.Game.Replay.View
 /-! # As-if-honest play
 
 A strategy of the intended game is defined at every view of the program, also after the player has
-bound a bad value. Read at the projected view of a native information state, it gives the
-*as-if-honest* law of a source action there (`Vegas.asIfHonestProfile`). The native response is
+bound a bad value. Read at the projected view of a ledger information state, it gives the
+*as-if-honest* law of a source action there (`Vegas.asIfHonestProfile`). The ledger response is
 the canonical packet of the encoded action, or silence if there is no turn or the action does not
 encode (`Vegas.honestResponse`). As a choice of the one-packet game it is `Vegas.honestChoice`,
 and `Vegas.honestProfile` plays it everywhere.
@@ -26,7 +26,7 @@ noncomputable section
 namespace Vegas
 
 open SourceProgram GameTheory GameTheory.Protocol GameTheory.Protocol.ExecutionProtocol
-  GameTheory.Math.Probability Interaction Filter EventGraphRuntime
+  GameTheory.Math.Probability Interaction Filter Ledger
 
 variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
 
@@ -39,14 +39,14 @@ variable (setup : Setup (Player := Player) (L := L))
 section AsIfHonest
 
 /-- **As-if-honest play.** The law over source choices that an intended
-assessment's strategy gives at the projected source view of a native
+assessment's strategy gives at the projected source view of a ledger
 information state. At the owner's own bad-binding views it is the intended law
 over the intended menu of that view. -/
 def asIfHonestProfile (assessment : setup.intendedModel.BehavioralAssessment) (who : Player)
     (info : (application setup timeouts leaks).Info) : PMF (Option (OwnAction Player L)) :=
   (assessment.strategy who (projectView setup timeouts leaks who info)).map Subtype.val
 
-/-- The native realization of as-if-honest play at a player view: at the
+/-- The ledger realization of as-if-honest play at a player view: at the
 owner's turn, the canonical decision of the encoded source action, and silence
 where the law chooses no action or the action does not encode at the event;
 silence when it is not the player's turn. -/
@@ -61,7 +61,7 @@ def honestResponse (assessment : setup.intendedModel.BehavioralAssessment) (who 
         match choice.bind (encodeEventAction? setup.program event) with
         | none => ⟨none⟩
         | some action =>
-            canonicalServiceDecision timeouts leaks who past view event action
+            canonicalResponse timeouts leaks who past view event action
 
 end AsIfHonest
 
@@ -69,7 +69,7 @@ section Components
 
 variable [Fintype Player] (bounds : MessageBounds setup.informationGraph)
   (initial : PMF (application setup timeouts leaks).State) (horizon : Nat)
-  (scheduler : (application setup timeouts leaks).Scheduler)
+  (builder : (application setup timeouts leaks).Builder)
 
 open Classical in
 /-- The one-packet choice transmitting a response: the response itself when the
@@ -77,7 +77,7 @@ one-packet menu offers it, silence otherwise, and the unique empty choice at a
 non-decision input. -/
 def responseChoice (who : Player) :
     (info : (application setup timeouts leaks).Info) → (application setup timeouts leaks).Action →
-      (onePacketModel setup timeouts leaks bounds initial horizon scheduler).Choice who info
+      (onePacketModel setup timeouts leaks bounds initial horizon builder).Choice who info
   | none, _ => ⟨none, rfl⟩
   | some (past, view), response =>
       if member : response ∈ bounds.onePacketActions timeouts leaks who past view then
@@ -87,16 +87,16 @@ def responseChoice (who : Player) :
 
 /-- The one-packet choice of silence. -/
 def silenceChoice (who : Player) (info : (application setup timeouts leaks).Info) :
-    (onePacketModel setup timeouts leaks bounds initial horizon scheduler).Choice who info :=
-  responseChoice setup timeouts leaks bounds initial horizon scheduler who info ⟨none⟩
+    (onePacketModel setup timeouts leaks bounds initial horizon builder).Choice who info :=
+  responseChoice setup timeouts leaks bounds initial horizon builder who info ⟨none⟩
 
 /-- The as-if-honest response as a law over one-packet choices. -/
 def honestChoice (assessment : setup.intendedModel.BehavioralAssessment) (who : Player) :
     (info : (application setup timeouts leaks).Info) →
-      PMF ((onePacketModel setup timeouts leaks bounds initial horizon scheduler).Choice who info)
+      PMF ((onePacketModel setup timeouts leaks bounds initial horizon builder).Choice who info)
   | none => PMF.pure ⟨none, rfl⟩
   | some (past, view) => (honestResponse setup timeouts leaks assessment who past view).map
-      (responseChoice setup timeouts leaks bounds initial horizon scheduler who (some (past, view)))
+      (responseChoice setup timeouts leaks bounds initial horizon builder who (some (past, view)))
 
 end Components
 
@@ -106,7 +106,7 @@ section Operational
 network view and the receipts. It leaves out the masked store, the player's own
 source actions and its candidate material. -/
 abbrev OperationalView :=
-  EventGraphRuntime.PublicView setup.informationGraph ×
+  Ledger.PublicView setup.informationGraph ×
     MessageNetwork.PlayerView Player (application setup timeouts leaks).Payload ×
     List (MessageId Player × Bool)
 
@@ -126,14 +126,14 @@ variable [Fintype Player] (setup : Setup (Player := Player) (L := L))
   (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket setup.informationGraph))
   (bounds : MessageBounds setup.informationGraph)
   (initial : PMF (application setup timeouts leaks).State) (horizon : Nat)
-  (scheduler : (application setup timeouts leaks).Scheduler)
+  (builder : (application setup timeouts leaks).Builder)
 
 /-- **As-if-honest play.** Every player plays the as-if-honest choice at every
 information state of the one-packet game. -/
 def honestProfile (assessment : setup.intendedModel.BehavioralAssessment) :
-    ∀ who, (onePacketModel setup timeouts leaks bounds initial horizon scheduler).BehavioralPolicy
+    ∀ who, (onePacketModel setup timeouts leaks bounds initial horizon builder).BehavioralPolicy
       who :=
-  fun who => honestChoice setup timeouts leaks bounds initial horizon scheduler assessment who
+  fun who => honestChoice setup timeouts leaks bounds initial horizon builder assessment who
 
 end Profile
 

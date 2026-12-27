@@ -14,7 +14,7 @@ occupy different player coordinates, but become equal after projection onto
 the joint zero-sum utility subspace. Their unrestricted implication fails.
 
 This checks incentive constraints, without asserting an equilibrium theorem
-for a runtime or identifying playerwise utility subspaces with the joint one.
+for a ledger or identifying playerwise utility subspaces with the joint one.
 -/
 
 noncomputable section

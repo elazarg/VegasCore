@@ -8,10 +8,10 @@ public import Vegas.Ledger.Contract.Progress
 
 /-! # Immutable event-store prefixes
 
-Once a typed field is available, no native action changes its value. This
+Once a typed field is available, no ledger action changes its value. This
 includes arbitrary player commands, malformed traffic, and expiry.
 Endpoint-conditioned replay may therefore read an earlier public result from
-a later observation without adding that observation to a runtime policy.
+a later observation without adding that observation to a ledger policy.
 -/
 
 noncomputable section
@@ -24,7 +24,7 @@ variable {Player : Type} [DecidableEq Player]
 variable {L : IExpr} [IExpr.ResultTypes L]
 variable {graph : Vegas.EventGraph Player L}
 
-namespace EventGraphRuntime
+namespace Ledger
 
 /-- Any accepted packet retains every already stored typed value. -/
 theorem handle_store_of_some (timeouts : EventTimeouts graph)
@@ -51,7 +51,7 @@ theorem environmentStep_store_of_some (timeouts : EventTimeouts graph)
       exact stored
   | executeSample event =>
       obtain ⟨_, stutter | step⟩ :=
-        environmentStep_executeSample_config_activated timeouts state next event member
+        environmentStep_executeSample_config_readySince timeouts state next event member
       · rw [stutter.1]
         exact stored
       · obtain ⟨ready, action, member, _⟩ := step
@@ -59,12 +59,12 @@ theorem environmentStep_store_of_some (timeouts : EventTimeouts graph)
           field value stored
   | expire event =>
       obtain ⟨_, stutter | step⟩ :=
-        environmentStep_expire_config_activated timeouts state next event member
+        environmentStep_expire_config_readySince timeouts state next event member
       · rw [stutter.1]
         exact stored
       · obtain ⟨ready, action, member, _⟩ := step
         exact state.config.step_store_of_some next.config event ready action member
           field value stored
 
-end EventGraphRuntime
+end Ledger
 end Vegas

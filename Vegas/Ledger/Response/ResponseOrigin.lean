@@ -11,7 +11,7 @@ public import Interaction.ReactiveRecallInvariant
 /-! # Recovering the response that wrote a player's recall entry -/
 
 noncomputable section
-namespace Vegas.EventGraphRuntime
+namespace Vegas.Ledger
 
 open Interaction EventGraph
 
@@ -24,23 +24,23 @@ local notation "app" => reactiveApplication timeouts leaks
 /-- The parent of a remembered response determines its entire recorded
 envelope and the initial segment of the author's recall up to that response. -/
 theorem recorded_response_origin (initial : PMF (app).State) (horizon : Nat)
-    (scheduler : (app).Scheduler) (c : (app).Control)
-    (trace : ((app).protocol initial horizon scheduler).Trace (some c))
+    (builder : (app).Builder) (c : (app).Control)
+    (trace : ((app).protocol initial horizon builder).Trace (some c))
     (who : Player) (entry : (app).PlayerEntry) (recorded : entry ∈ c.execution.logs who) :
     ∃ before : (app).Control,
-      Nonempty (((app).protocol initial horizon scheduler).Trace (some before)) ∧
+      Nonempty (((app).protocol initial horizon builder).Trace (some before)) ∧
       before.actor = some who ∧ entry = respondEntry timeouts leaks before.execution who
         entry.action ∧ before.execution.logs who ++ [entry] <+: c.execution.logs who := by
-  have all {state} (history : ((app).protocol initial horizon scheduler).Trace state) :
+  have all {state} (history : ((app).protocol initial horizon builder).Trace state) :
       state.elim True fun current => ∀ who entry, entry ∈ current.execution.logs who →
         ∃ before : (app).Control,
-          Nonempty (((app).protocol initial horizon scheduler).Trace (some before)) ∧
+          Nonempty (((app).protocol initial horizon builder).Trace (some before)) ∧
           before.actor = some who ∧ entry = respondEntry timeouts leaks before.execution who
             entry.action ∧ before.execution.logs who ++ [entry] <+: current.execution.logs who := by
     induction history with
     | start => trivial
     | @extend source target prior joint legal reached ih =>
-      change target ∈ ((app).transition initial horizon scheduler source joint).support at reached
+      change target ∈ ((app).transition initial horizon builder source joint).support at reached
       cases source with
       | none =>
         obtain ⟨_, _, rfl⟩ := (PMF.mem_support_map_iff ..).mp reached
@@ -77,4 +77,4 @@ theorem recorded_response_origin (initial : PMF (app).State) (horizon : Nat)
             exact ⟨origin, tr, act, eq, same ▸ previous⟩
   exact all trace who entry recorded
 
-end Vegas.EventGraphRuntime
+end Vegas.Ledger

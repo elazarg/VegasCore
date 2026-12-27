@@ -11,7 +11,7 @@ public import Vegas.Ledger.Execution.CompletionRecords
 
 noncomputable section
 
-namespace Vegas.EventGraphRuntime
+namespace Vegas.Ledger
 
 open Interaction EventGraph
 
@@ -54,7 +54,7 @@ theorem SuccessfulOpeningChecks.handle_disqualifications (passes : SuccessfulOpe
       layout code]
     simp [PublicationResult.isFailure, Config.disqualified]
 
-namespace PeriodicService
+namespace Periodic
 
 variable {roster : Bool ≃ Player} {leaks : MessageNetwork.ObservationRule Player
   (WitnessedPacket graph)} {inputLaw : PMF graph.Inputs}
@@ -62,14 +62,14 @@ variable {roster : Bool ≃ Player} {leaks : MessageNetwork.ObservationRule Play
 local notation "rt" => timeouts graph
 local notation "app" => reactiveApplication rt leaks
 local notation "startLaw" => initial graph leaks inputLaw
-local notation "schedule" => scheduler graph roster leaks
+local notation "schedule" => builder graph roster leaks
 
-/-- The owner answered the last usable callback at an event whose expiry
+/-- The owner answered the last usable activation at an event whose expiry
 produced public failure. All these witnesses persist in later states. -/
 def ExpiryResponse (owner : Player) (execution : (app).Execution) : Prop :=
   ∃ event, graph.actor? event = some owner ∧ execution.application.PublicFailure event ∧
     ∃ entry ∈ execution.logs owner, entry.beforeView.application.publicView.EventReady event ∧
-      ∃ entered, entry.beforeView.application.publicView.activatedAt event = some entered ∧
+      ∃ entered, entry.beforeView.application.publicView.readySince event = some entered ∧
         entry.beforeView.application.publicView.clock =
           lastTimelyCycle (entered + (rt).duration event)
 
@@ -94,13 +94,13 @@ private theorem include_disqualifications (passes : SuccessfulOpeningChecks grap
       simp [ReactiveApplication.Execution.includePending, MessageNetwork.includePending,
         found, result]
     | some next =>
-      obtain ⟨native, handled, rfl⟩ := reactiveHandle_call result
+      obtain ⟨onLedger, handled, rfl⟩ := reactiveHandle_call result
       simp only [ReactiveApplication.Execution.includePending, MessageNetwork.includePending, found,
         result, Option.getD_some, State.drain_disqualified]
       exact passes.handle_disqualifications rt _ _ _ handled
 
 /-- On every initialized raw history, each disqualification has an actual final timely
-callback at an owned failed event. Arbitrary repeated traffic and silence are
+activation at an owned failed event. Arbitrary repeated traffic and silence are
 allowed. -/
 theorem expiry_response_of_disqualified (passes : SuccessfulOpeningChecks graph) (c : (app).Control)
     (trace : ((app).protocol startLaw horizon schedule).Trace (some c)) (owner : Player)
@@ -157,5 +157,5 @@ theorem expiry_response_of_disqualified (passes : SuccessfulOpeningChecks graph)
               exact ⟨event, actor, failed, entry, logs ▸ member, ready, entered, stamp, last⟩
   exact all trace inactive
 
-end PeriodicService
-end Vegas.EventGraphRuntime
+end Periodic
+end Vegas.Ledger

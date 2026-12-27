@@ -15,13 +15,13 @@ noncomputable section
 
 namespace Vegas.Examples.OddsEvensExecutableClient
 
-open OddsEvens OddsEvensLedgerClient EventGraphRuntime EventGraph Interaction
+open OddsEvens OddsEvensLedgerClient Ledger EventGraph Interaction
 open GameTheory.Math.Probability
 
-local notation "limits" => OddsEvensService.timeouts
-local notation "leaks" => OddsEvensService.leaks
+local notation "limits" => OddsEvensLedger.timeouts
+local notation "leaks" => OddsEvensLedger.leaks
 local notation "alphabet" => OddsEvens.bounds
-local notation "menu" => OddsEvens.bounds.rawMenu OddsEvensService.timeouts OddsEvensService.leaks
+local notation "menu" => OddsEvens.bounds.rawMenu OddsEvensLedger.timeouts OddsEvensLedger.leaks
 
 def ownBinding (who : Player) : Fin 4 := if who then 1 else 0
 
@@ -77,10 +77,10 @@ private theorem binding_mem (who : Player) (past : List app.PlayerEntry) (view :
     decide
   cases who
   · simp only [Bool.false_eq_true, ↓reduceIte, ordinaryResponse]
-    exact (canonicalServiceDecision_binding limits leaks false past view (eventId 0)
+    exact (canonicalResponse_binding limits leaks false past view (eventId 0)
       BaseTy.bool rfl rfl rfl active 0 selected (.success bit)) ▸ packet_mem 0
   · simp only [↓reduceIte, ordinaryResponse]
-    exact (canonicalServiceDecision_binding limits leaks true past view (eventId 1)
+    exact (canonicalResponse_binding limits leaks true past view (eventId 1)
       BaseTy.bool rfl rfl rfl active 0 selected (.success bit)) ▸ packet_mem 1
 
 private theorem opening_mem (who : Player) (past : List app.PlayerEntry) (view : app.PlayerView)
@@ -97,14 +97,14 @@ private theorem opening_mem (who : Player) (past : List app.PlayerEntry) (view :
       (cast (congrArg EventField.Action outputEq.symm) true) ∈ (menu).actions who past view := by
   classical
   let choice : compiled.Action event := cast (congrArg EventField.Action outputEq.symm) true
-  change canonicalServiceDecision limits leaks who past view event choice ∈ _
+  change canonicalResponse limits leaks who past view event choice ∈ _
   apply (alphabet).menu_in_raw limits leaks who past view
-  apply (alphabet).canonicalServiceDecision_available limits leaks
+  apply (alphabet).canonicalResponse_available limits leaks
   have node := nodeView_eq_resolve outputEq codeEq
   by_cases inactive : who ∈ view.application.publicView.observation.disqualified
-  · simp only [canonicalReactiveDecision, inactive, ↓reduceIte]
+  · simp only [canonicalAction, inactive, ↓reduceIte]
     exact silent_mem who past view
-  · simp only [canonicalReactiveDecision, ite_eq_right inactive, node]
+  · simp only [canonicalAction, ite_eq_right inactive, node]
     cases sent : reactiveResolutionPacket who event BaseTy.bool binding checks outputEq choice
         view.application with
     | none =>
@@ -155,9 +155,9 @@ private theorem ledgerRaw_mem (who : Player) (past : List app.PlayerEntry)
 /-- On a legal history consistent with the acting player's own prior client
 responses, every packet of the prescribed response law fits the raw menu.
 The opponent's earlier legal responses are unrestricted. -/
-theorem client_policy_mem_of_compatible (horizon : Nat) (scheduler : app.Scheduler)
+theorem client_policy_mem_of_compatible (horizon : Nat) (builder : app.Builder)
     (control : app.Control)
-    (trace : ((menu).protocol OddsEvensService.initial horizon scheduler).Trace (some control))
+    (trace : ((menu).protocol OddsEvensLedger.initial horizon builder).Trace (some control))
     (who : Player) (compatible : (policy who).Consistent (control.execution.logs who))
     (action : app.Action) (chosen : action ∈
       (policy who (control.execution.logs who) (control.execution.observe app who)).support) :
@@ -168,19 +168,19 @@ theorem client_policy_mem_of_compatible (horizon : Nat) (scheduler : app.Schedul
   let past := prior.map (ReactiveApplication.PlayerEntry.ledgerOnly app)
   let view := current.ledgerOnly app
   let inputs : PMF compiled.Inputs := setup.initialDistribution.map setup.eventInputs
-  have initialEq : inputs.map (State.initial (graph := compiled)) = OddsEvensService.initial := by
-    simp only [inputs, OddsEvensService.initial, Vegas.initialDistribution,
-      serviceInitialDistribution, PMF.map_comp, Function.comp_def]
+  have initialEq : inputs.map (State.initial (graph := compiled)) = OddsEvensLedger.initial := by
+    simp only [inputs, OddsEvensLedger.initial, Vegas.initialDistribution,
+      ledgerInitialDistribution, PMF.map_comp, Function.comp_def]
   have handles : ∀ field candidate, view.application.publicView.accepted field = some candidate →
       (alphabet).AllowsHandle candidate := by
     have trace' : ((menu).protocol (inputs.map (State.initial (graph := compiled)))
-      horizon scheduler).Trace (some control) := initialEq.symm ▸ trace
-    exact ((alphabet).executionHandles_raw_history limits leaks inputs horizon scheduler trace').1
+      horizon builder).Trace (some control) := initialEq.symm ▸ trace
+    exact ((alphabet).executionHandles_raw_history limits leaks inputs horizon builder trace').1
   have known : CandidateRecall limits leaks control.execution := by
     have trace' : (app.protocol (inputs.map (State.initial (graph := compiled)))
-      horizon scheduler).Trace (some control) :=
-      initialEq.symm ▸ (menu).toRawTrace OddsEvensService.initial horizon scheduler trace
-    exact candidateRecall_history limits leaks inputs horizon scheduler trace'
+      horizon builder).Trace (some control) :=
+      initialEq.symm ▸ (menu).toRawTrace OddsEvensLedger.initial horizon builder trace
+    exact candidateRecall_history limits leaks inputs horizon builder trace'
   rw [← decideResponse_distribution] at chosen
   change action ∈ (((uniformLaw Bool).map (fun coin =>
     encodeResponse who past view (decideResponse (decodeObservation who past view) coin)))).support
@@ -238,14 +238,14 @@ theorem client_policy_mem_of_compatible (horizon : Nat) (scheduler : app.Schedul
 
 /-- Silence after an unsupported own response gives a total admissible policy
 while leaving prescribed play intact on consistent recall. -/
-theorem recoverWithSilence_admissible (horizon : Nat) (scheduler : app.Scheduler)
+theorem recoverWithSilence_admissible (horizon : Nat) (builder : app.Builder)
     (who : Player) :
-    (menu).Admissible OddsEvensService.initial horizon scheduler who
+    (menu).Admissible OddsEvensLedger.initial horizon builder who
       ((policy who).recover app.silentPolicy) := by
   intro control trace _ action chosen
   by_cases compatible : (policy who).Consistent (control.execution.logs who)
   · rw [ReactiveApplication.Policy.recover_eq _ _ _ _ compatible] at chosen
-    exact client_policy_mem_of_compatible horizon scheduler control trace who compatible
+    exact client_policy_mem_of_compatible horizon builder control trace who compatible
       action chosen
   · rw [ReactiveApplication.Policy.recover_eq_recovery _ _ _ _ compatible] at chosen
     obtain rfl := app.silentPolicy_cases _ _ action chosen

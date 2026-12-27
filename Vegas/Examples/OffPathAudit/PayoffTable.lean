@@ -11,7 +11,7 @@ public import Vegas.Examples.OffPathAudit.Equilibrium
 noncomputable section
 namespace Vegas.Examples.OffPathAudit
 
-open EventGraphRuntime Interaction GameTheory.Math.Probability Player
+open Ledger Interaction GameTheory.Math.Probability Player
 
 abbrev PayoffTable := (Player → Bool) → Player → Set.Icc (0 : ℝ) 1
 
@@ -28,8 +28,8 @@ def draw (table : PayoffTable) (actual : List (CountEvidence graph)) (i : Player
 
 /-- Choose one sender uniformly. Suppress that sender's evidence with the probability
 specified by the table and always report the other three senders' evidence. -/
-def service (table : PayoffTable) : EvidenceReportService (CountEvidence graph) where
-  __ := EvidenceReportService.thinned 1 1
+def collector (table : PayoffTable) : EvidenceCollector (CountEvidence graph) where
+  __ := EvidenceCollector.thinned 1 1
   observations actual := (uniformLaw Player).bind (draw table actual)
   observations_authentic := by
     intro actual seen h
@@ -50,7 +50,7 @@ private theorem omit_violation (actual : List (CountEvidence graph)) (i j : Play
 
 private theorem observed (table : PayoffTable) (actual : List (CountEvidence graph)) (i : Player)
     (bad : actual ∈ countViolation i) :
-    (((service table).observations actual).toOuterMeasure (countViolation i)).toReal =
+    (((collector table).observations actual).toOuterMeasure (countViolation i)).toReal =
       1 - (table (trafficBits actual) i).val / 4 := by
   classical
   change (((uniformLaw Player).bind _).toOuterMeasure _).toReal = _
@@ -71,11 +71,11 @@ private theorem observed (table : PayoffTable) (actual : List (CountEvidence gra
   cases i <;> norm_num <;> ring
 
 private theorem delivered (table : PayoffTable) (seen : List (CountEvidence graph)) :
-    ((service table).reports seen).map (EvidenceReport.deliveredEvidence 1) = PMF.pure seen :=
-  (EvidenceReportService.thinned_delivered_distribution 1 1 seen).trans (mix_one ..)
+    ((collector table).reports seen).map (EvidenceReport.deliveredEvidence 1) = PMF.pure seen :=
+  (EvidenceCollector.thinned_delivered_distribution 1 1 seen).trans (mix_one ..)
 
 theorem coverage (table : PayoffTable) :
-    CountEvidenceCoverage (service table) (fun _ => 3 / 4) (fun _ => 1) := by
+    CountEvidenceCoverage (collector table) (fun _ => 3 / 4) (fun _ => 1) := by
   intro actual i bad
   constructor
   · rw [observed table actual i bad]
@@ -84,17 +84,17 @@ theorem coverage (table : PayoffTable) :
     have mass := congrArg (fun law : PMF (List (CountEvidence graph)) =>
       (law.toOuterMeasure (countViolation i)).toReal) (delivered table seen)
     rw [PMF.toOuterMeasure_map_apply, PMF.toOuterMeasure_pure_apply] at mass
-    change 1 ≤ (((service table).reports seen).toOuterMeasure
+    change 1 ≤ (((collector table).reports seen).toOuterMeasure
       (EvidenceReport.deliveredEvidence 1 ⁻¹' countViolation i)).toReal
     simpa [member] using mass.ge
 
-def spec (table : PayoffTable) := specification (service table) (fun _ => 3 / 4) (fun _ => 1)
+def spec (table : PayoffTable) := specification (collector table) (fun _ => 3 / 4) (fun _ => 1)
   (fun _ => by norm_num) (fun _ => zero_le_one) (coverage table)
 
 private theorem collected (table : PayoffTable) (actual : List (CountEvidence graph)) :
-    (service table).sample actual = (service table).observations actual := by
-  change ((service table).observations actual).bind (fun seen =>
-    ((service table).reports seen).map (EvidenceReport.deliveredEvidence 1)) = _
+    (collector table).sample actual = (collector table).observations actual := by
+  change ((collector table).observations actual).bind (fun seen =>
+    ((collector table).reports seen).map (EvidenceReport.deliveredEvidence 1)) = _
   simp only [delivered, PMF.bind_pure]
 
 private theorem payoff (table : PayoffTable) (i : Player) (state : app.ProtocolState)
@@ -111,15 +111,15 @@ private theorem payoff (table : PayoffTable) (i : Player) (state : app.ProtocolS
   simp only [min_self, max_self, Set.mem_Icc] at base
   change disqualificationBase _ _ _ _ _ _ state i - _ * 1 = _
   rw [le_antisymm base.2 base.1, mul_one]
-  change 0 - (((countAudit deadlines leaks (service table).sample (app.stateTraffic state)).map
+  change 0 - (((countAudit deadlines leaks (collector table).sample (app.stateTraffic state)).map
     (fun verdict => verdict i)) true).toReal = _
   rw [countAudit, ReactiveApplication.sampledTrafficAudit_collection, collected]
-  change 0 - (((service table).observations _).toOuterMeasure (countViolation i)).toReal = _
+  change 0 - (((collector table).observations _).toOuterMeasure (countViolation i)).toReal = _
   rw [observed table _ i bad]
   ring
 
 /-- Every certified completion passes both pure best-response tests for any bounded
-table on the four send bits. The deterministic source and physical callbacks are fixed. -/
+table on the four send bits. The deterministic source and ledger activations are fixed. -/
 theorem pure_comparisons (table : PayoffTable)
     (compiled : ClientCompilation (spec table) assessment)
     (i : Player) (b : Bool) :

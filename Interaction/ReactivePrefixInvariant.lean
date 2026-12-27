@@ -17,23 +17,23 @@ open GameTheory GameTheory.Protocol GameTheory.Protocol.ExecutionProtocol
 
 variable {Principal : Type} [DecidableEq Principal] [Finite Principal]
   {app : ReactiveApplication Principal} (menu : app.ResponseMenu)
-  (initial : PMF app.State) (horizon : Nat) (scheduler : app.Scheduler)
+  (initial : PMF app.State) (horizon : Nat) (builder : app.Builder)
 
-/-- Every physical policy invariant holds on supported histories of its admitted clients. -/
+/-- Every ledger policy invariant holds on supported histories of its admitted clients. -/
 theorem run_restrict_support_invariant
-    (physical : Principal → app.Policy)
-    (covered : ∀ who, menu.Admissible initial horizon scheduler who (physical who))
-    (predicate : app.Execution → Prop) (invariant : app.PolicyInvariant physical predicate)
+    (onLedger : Principal → app.Policy)
+    (covered : ∀ who, menu.Admissible initial horizon builder who (onLedger who))
+    (predicate : app.Execution → Prop) (invariant : app.PolicyInvariant onLedger predicate)
     (initially : ∀ state ∈ initial.support, predicate (Execution.initial app state))
-    (fuel : Nat) (history : (menu.protocol initial horizon scheduler).History)
-    (supported : history ∈ ((menu.information initial horizon scheduler).runBehavioral
-      (fun who => menu.restrictPolicy initial horizon scheduler who (physical who))
+    (fuel : Nat) (history : (menu.protocol initial horizon builder).History)
+    (supported : history ∈ ((menu.information initial horizon builder).runBehavioral
+      (fun who => menu.restrictPolicy initial horizon builder who (onLedger who))
       fuel).support) :
     executionInvariant predicate history.state := by
-  have law := menu.run_restrict_control_steps initial horizon scheduler physical covered fuel
-    (menu.protocol initial horizon scheduler).initHistory
+  have law := menu.run_restrict_control_steps initial horizon builder onLedger covered fuel
+    (menu.protocol initial horizon builder).initHistory
   let advance (law : PMF app.ProtocolState) :=
-    law.bind (app.controlStep initial horizon scheduler physical)
+    law.bind (app.controlStep initial horizon builder onLedger)
   have holds : ∀ (n : Nat) (current : app.ProtocolState),
       current ∈ (advance^[n] (PMF.pure none)).support → executionInvariant predicate current := by
     intro n
@@ -47,7 +47,7 @@ theorem run_restrict_support_invariant
       intro current reached
       rw [Function.iterate_succ_apply'] at reached
       obtain ⟨before, supportedBefore, stepped⟩ := (PMF.mem_support_bind_iff _ _ _).mp reached
-      exact invariant.controlStep initial horizon scheduler initially before current
+      exact invariant.controlStep initial horizon builder initially before current
         (ih before supportedBefore) stepped
   apply holds fuel
   have state := (PMF.mem_support_map_iff History.state _ history.state).mpr

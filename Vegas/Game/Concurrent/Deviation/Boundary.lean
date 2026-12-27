@@ -32,7 +32,7 @@ noncomputable section
 
 namespace Vegas
 
-open SourceProgram EventGraph EventGraphRuntime Interaction GameTheory.Math.Probability
+open SourceProgram EventGraph Ledger Interaction GameTheory.Math.Probability
 
 variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
 
@@ -41,18 +41,18 @@ network and the payoffs. The profile `target` of the program extends the profile
 its players, and every player of `target` submits each binding and opens each commitment. -/
 structure ClientDeviation (setup : Setup (Player := Player) (L := L)) (Parameter : Type) where
   deps : setup.dataflowGraph.Dependencies
-  duration : (serviceGraph setup deps).EventId → Nat
-  leaks : MessageNetwork.ObservationRule Player (WitnessedPacket (serviceGraph setup deps))
+  duration : (compiledGraph setup deps).EventId → Nat
+  leaks : MessageNetwork.ObservationRule Player (WitnessedPacket (compiledGraph setup deps))
   horizon : Nat
-  scheduler : (serviceApplication setup deps duration leaks).Scheduler
-  bound : (serviceGraph setup deps).EventId → Nat
+  builder : (ledgerApplication setup deps duration leaks).Builder
+  bound : (compiledGraph setup deps).EventId → Nat
   turns : Nat
-  {delay : (serviceGraph setup deps).EventId → Nat}
+  {delay : (compiledGraph setup deps).EventId → Nat}
   wellFormed : setup.WellFormed
-  relaxed : (serviceGraph setup deps).RevealRelaxedOrdered
-  contract : AsyncContract (serviceTimeouts setup deps duration) leaks
-    (serviceInitialDistribution setup deps) horizon scheduler delay bound
-  timely : AsyncTimely (serviceTimeouts setup deps duration) delay bound
+  relaxed : (compiledGraph setup deps).RevealRelaxedOrdered
+  timely : TimelyBuilder (ledgerTimeouts setup deps duration) leaks
+    (ledgerInitialDistribution setup deps) horizon builder delay bound
+  meets : MeetsDeadlines (ledgerTimeouts setup deps duration) delay bound
   intended : GameTheory.Profile setup.intendedModel.behavioralSignature
   target : GameTheory.Profile (setup.informationModel
     (CommitmentInterface.forfeiture setup.program)).behavioralSignature
@@ -67,8 +67,8 @@ structure ClientDeviation (setup : Setup (Player := Player) (L := L)) (Parameter
   charged : Parameter × PublicOutcome setup.program → Player → ℝ
   disqualifiedPayoff : Player → ℝ
   charge : setup.ChargesFailures parameter charged utility disqualifiedPayoff
-  focal : Player
-  deviation : (serviceApplication setup deps duration leaks).Policy
+  deviator : Player
+  deviation : (ledgerApplication setup deps duration leaks).Policy
 
 namespace ClientDeviation
 
@@ -76,12 +76,12 @@ variable {setup : Setup (Player := Player) (L := L)} {Parameter : Type}
   (D : ClientDeviation setup Parameter)
 
 /-- The compiled graph with the dependencies that the ledger enforces. -/
-abbrev graph : EventGraph Player L := serviceGraph setup D.deps
+abbrev graph : EventGraph Player L := compiledGraph setup D.deps
 
 /-- The ledger, its network and the clients' interface to it. -/
-abbrev app := serviceApplication setup D.deps D.duration D.leaks
+abbrev app := ledgerApplication setup D.deps D.duration D.leaks
 
-abbrev timeouts : EventTimeouts D.graph := serviceTimeouts setup D.deps D.duration
+abbrev timeouts : EventTimeouts D.graph := ledgerTimeouts setup D.deps D.duration
 
 /-- The behavior of the players of the program. -/
 abbrev profile : BehavioralProfile setup.program :=
@@ -95,31 +95,32 @@ abbrev reference : setup.informationGraph.BehavioralProfile :=
 abbrev players (members : D.graph.BehavioralProfile) : Player → D.app.Policy :=
   Function.update (turnPolicy D.timeouts D.leaks D.bound D.turns
     firstTurnTiming (effectiveOpening (D.graph.prefixProfile members)))
-      D.focal D.deviation
+      D.deviator D.deviation
 
 /-- Everything the deviating client has seen, and everything public. -/
-abbrev traffic := bindingTraffic D.timeouts D.leaks D.focal
+abbrev traffic := bindingTraffic D.timeouts D.leaks D.deviator
 
 /-- The event has happened on the ledger. -/
 abbrev Done (event : D.graph.EventId) (execution : D.app.Execution) : Prop :=
   event ∈ execution.application.config.cut.completed
 
 abbrev ledgerPayoff (final : D.app.Execution) : ℝ :=
-  setup.graphConfigPayoff D.deps D.parameter D.charged final.application.config D.focal
+  setup.graphConfigPayoff D.deps D.parameter D.charged final.application.config D.deviator
 
 abbrev programPayoff : setup.informationGraph.Config → ℝ :=
-  setup.graphPayoff setup.informationDependencies D.parameter D.utility D.disqualifiedPayoff D.focal
+  setup.graphPayoff setup.informationDependencies D.parameter D.utility D.disqualifiedPayoff
+    D.deviator
 
 /-- Run the next `count` events of the program in order. The player at the position of the
 deviating client follows `policy`. -/
-abbrev play (policy : setup.informationGraph.BehavioralPolicy D.focal) (count : Nat)
+abbrev play (policy : setup.informationGraph.BehavioralPolicy D.deviator) (count : Nat)
     (config : setup.informationGraph.Config) : PMF setup.informationGraph.Config :=
   setup.informationGraph.runPlan (setup.informationGraph.policyPlan
-    (Function.update (setup.informationGraph.prefixProfile D.reference) D.focal policy)
+    (Function.update (setup.informationGraph.prefixProfile D.reference) D.deviator policy)
       setup.informationGraph.canonicalScheduler) count config
 
 theorem players_of_ne (members : D.graph.BehavioralProfile) {owner : Player}
-    (other : owner ≠ D.focal) :
+    (other : owner ≠ D.deviator) :
     D.players members owner = turnPolicy D.timeouts D.leaks D.bound D.turns
       firstTurnTiming (effectiveOpening (D.graph.prefixProfile members))
         owner :=
@@ -127,7 +128,7 @@ theorem players_of_ne (members : D.graph.BehavioralProfile) {owner : Player}
 
 /-- The ledger can be in the state `execution` when the other clients follow `members`. -/
 structure Reached (members : D.graph.BehavioralProfile) (execution : D.app.Execution) : Prop where
-  supported : execution ∈ (D.app.roundsFrom (serviceInitialDistribution setup D.deps) D.scheduler
+  supported : execution ∈ (D.app.roundsFrom (ledgerInitialDistribution setup D.deps) D.builder
     (D.players members) execution.environmentRecall.length).support
   within : execution.environmentRecall.length ≤ D.horizon
 
@@ -137,7 +138,7 @@ variable {D} {members : D.graph.BehavioralProfile} {execution final : D.app.Exec
   {stop : D.app.Execution → Prop} [DecidablePred stop]
 
 theorem runUntil (reached : D.Reached members execution)
-    (later : final ∈ (D.app.runUntilHorizon D.scheduler (D.players members) stop D.horizon
+    (later : final ∈ (D.app.runUntilHorizon D.builder (D.players members) stop D.horizon
       execution).support) : D.Reached members final :=
   have next := D.app.roundsFrom_runUntilHorizon _ _ reached.supported reached.within later
   ⟨next.1, next.2⟩
@@ -146,15 +147,15 @@ theorem runUntil (reached : D.Reached members execution)
 theorem stops (reached : D.Reached members execution)
     (terminal : ∀ current : D.app.Execution, current.application.config.cut.Terminal →
       stop current)
-    (later : final ∈ (D.app.runUntilHorizon D.scheduler (D.players members) stop D.horizon
+    (later : final ∈ (D.app.runUntilHorizon D.builder (D.players members) stop D.horizon
       execution).support) : stop final :=
-  runUntilHorizon_stop D.contract (D.players members) stop terminal execution reached.supported
+  runUntilHorizon_stop D.timely (D.players members) stop terminal execution reached.supported
     reached.within final later
 
 /-- The other clients have submitted what they were due to submit, at their turns. -/
 theorem history (reached : D.Reached members execution) :
     HonestHistory (timeouts := D.timeouts) (leaks := D.leaks)
-      (setup.initialDistribution.map setup.eventInputs) D.horizon D.scheduler D.focal execution :=
+      (setup.initialDistribution.map setup.eventInputs) D.horizon D.builder D.deviator execution :=
   .of_roundsFrom D.relaxed.actorSerial
     (reference := effectiveOpening (D.graph.prefixProfile members))
     (fun _ other => D.players_of_ne members other) reached.supported reached.within
@@ -164,24 +165,25 @@ theorem reachable (reached : D.Reached members execution) :
       (setup.eventInputs initial) execution.application.config := by
   obtain ⟨trace⟩ := reached.history.trace
   obtain ⟨inputs, selected, valid⟩ := reactive_history_invariant D.timeouts D.leaks
-    (setup.initialDistribution.map setup.eventInputs) D.horizon D.scheduler trace
+    (setup.initialDistribution.map setup.eventInputs) D.horizon D.builder trace
   obtain ⟨initial, _, same⟩ := (PMF.mem_support_map_iff _ _ _).mp selected
   exact ⟨initial, same ▸ valid.reachable⟩
 
-theorem calls (reached : D.Reached members execution) {owner : Player} (other : owner ≠ D.focal) :
+theorem calls (reached : D.Reached members execution) {owner : Player} (other : owner ≠ D.deviator)
+    :
     OwnFreshCalls D.bound execution owner ∧
       OneCallPerEvent execution owner :=
-  turnPolicy_freshCalls D.scheduler (D.players members) owner
+  turnPolicy_freshCalls D.builder (D.players members) owner
     firstTurnTiming (effectiveOpening (D.graph.prefixProfile members))
     (D.players_of_ne members other) _ execution reached.supported
 
 /-- Once the deviating client is disqualified, it gets no more than the charge leaves it. -/
 theorem charged (reached : D.Reached members execution)
-    (disqualified : D.focal ∈ execution.application.config.disqualified) :
-    expect (D.app.runToHorizon D.scheduler (D.players members) D.horizon execution)
-      D.ledgerPayoff ≤ D.disqualifiedPayoff D.focal :=
-  expect_runToHorizon_charged_le_of_disqualified D.scheduler D.contract (D.players members)
-    D.parameter D.charge D.focal execution reached.supported reached.within disqualified
+    (disqualified : D.deviator ∈ execution.application.config.disqualified) :
+    expect (D.app.runToHorizon D.builder (D.players members) D.horizon execution)
+      D.ledgerPayoff ≤ D.disqualifiedPayoff D.deviator :=
+  expect_runToHorizon_charged_le_of_disqualified D.builder D.timely (D.players members)
+    D.parameter D.charge D.deviator execution reached.supported reached.within disqualified
 
 end Reached
 
@@ -205,12 +207,12 @@ abbrev hidden (run : D.Run Γ) : Config Player L Γ × setup.informationGraph.Co
 
 /-- Run the ledger to its end. -/
 abbrev finish (run : D.Run Γ) : PMF D.app.Execution :=
-  D.app.runToHorizon D.scheduler (D.players run.members) D.horizon run.execution
+  D.app.runToHorizon D.builder (D.players run.members) D.horizon run.execution
 
 /-- Run the ledger until `stop` holds. -/
 abbrev runUntil (run : D.Run Γ) (stop : D.app.Execution → Prop) [DecidablePred stop] :
     PMF D.app.Execution :=
-  D.app.runUntilHorizon D.scheduler (D.players run.members) stop D.horizon run.execution
+  D.app.runUntilHorizon D.builder (D.players run.members) stop D.horizon run.execution
 
 /-- The run after a phase that ended in `final`, next to a later state of the program. -/
 abbrev after {next : SourceCtx Player L} (run : D.Run Γ)
@@ -228,7 +230,7 @@ theorem bind_finish_after {Seed : Type} {next : SourceCtx Player L} (prior : PMF
   simp only [PMF.bind_bind, PMF.bind_map, Function.comp_def]
   apply bind_congr_on_support _
   intro seed _
-  exact (D.app.runToHorizon_eq_runUntilHorizon_bind D.scheduler (D.players (run seed).members)
+  exact (D.app.runToHorizon_eq_runUntilHorizon_bind D.builder (D.players (run seed).members)
     stop D.horizon (run seed).execution).symm
 
 end Run
@@ -238,7 +240,7 @@ than the least that the program pays. -/
 theorem exists_policy_of_good {Seed : Type} (prior : PMF Seed) (run : Seed → D.Run Γ)
     (good : Seed → Bool) (count : Nat)
     (bad : ∀ seed ∈ prior.support, good seed = false →
-      expect (run seed).finish D.ledgerPayoff ≤ D.disqualifiedPayoff D.focal)
+      expect (run seed).finish D.ledgerPayoff ≤ D.disqualifiedPayoff D.deviator)
     (compare : true ∈ (prior.map good).support → ∃ policy,
       expect ((fiberPosterior prior good true).bind fun seed => (run seed).finish)
           D.ledgerPayoff ≤
@@ -248,9 +250,9 @@ theorem exists_policy_of_good {Seed : Type} (prior : PMF Seed) (run : Seed → D
       expect (prior.bind fun seed => D.play policy count (run seed).ghost) D.programPayoff := by
   classical
   obtain ⟨ledgerBound, ledgerNonnegative, ledgerBounded⟩ :=
-    setup.graphConfigPayoff_abs_bound D.deps D.parameter D.charge D.focal
+    setup.graphConfigPayoff_abs_bound D.deps D.parameter D.charge D.deviator
   obtain ⟨programBound, programNonnegative, programBounded⟩ :=
-    setup.graphPayoff_abs_bound setup.informationDependencies D.parameter D.charge D.focal
+    setup.graphPayoff_abs_bound setup.informationDependencies D.parameter D.charge D.deviator
   have ledgerIntegrable (law : PMF D.app.Execution) : PayoffIntegrable law D.ledgerPayoff :=
     payoffIntegrable_of_bounded law _ fun final => ledgerBounded _
   have programIntegrable (law : PMF setup.informationGraph.Config) :
@@ -274,7 +276,7 @@ theorem exists_policy_of_good {Seed : Type} (prior : PMF Seed) (run : Seed → D
     by_cases present : true ∈ (prior.map good).support
     · obtain ⟨policy, compare⟩ := compare present
       exact ⟨policy, fun _ => by rwa [ledgerTower, programTower] at compare⟩
-    · exact ⟨D.reference D.focal, fun impossible => (present impossible).elim⟩
+    · exact ⟨D.reference D.deviator, fun impossible => (present impossible).elim⟩
   refine ⟨policy, ?_⟩
   rw [ledgerTower, programTower]
   apply expect_fiberwise_le prior good ledgerValue (programValue policy)
@@ -288,12 +290,12 @@ theorem exists_policy_of_good {Seed : Type} (prior : PMF Seed) (run : Seed → D
         (payoffIntegrable_of_bounded _ _ ledgerValueBound)
         (payoffIntegrable_of_bounded _ _ (programValueBound policy))
       obtain ⟨failed, member⟩ := mem_support_fiberPosterior possible supported
-      have floor : D.disqualifiedPayoff D.focal ≤ programValue policy seed := by
+      have floor : D.disqualifiedPayoff D.deviator ≤ programValue policy seed := by
         have least := expect_mono (μ := D.play policy count (run seed).ghost)
-          (f := fun _ => D.disqualifiedPayoff D.focal) (g := D.programPayoff)
+          (f := fun _ => D.disqualifiedPayoff D.deviator) (g := D.programPayoff)
           (fun config _ => setup.disqualifiedPayoff_le_graphPayoff setup.informationDependencies
             D.parameter
-            D.charge D.focal config) (payoffIntegrable_constant _ _) (programIntegrable _)
+            D.charge D.deviator config) (payoffIntegrable_constant _ _) (programIntegrable _)
         simpa only [expect_constant] using least
       exact (bad seed member failed).trans floor
 
@@ -314,7 +316,7 @@ structure Run.At (run : D.Run Γ) (point : ProgramPoint setup D.profile rest ran
   future : ∀ owner node actor observation active, rank ≤ node.val →
     run.members owner node actor observation active =
       D.reference owner node actor observation active
-  boundary : PrefixBoundary (serviceInitialDistribution setup D.deps) D.scheduler
+  boundary : PrefixBoundary (ledgerInitialDistribution setup D.deps) D.builder
     (D.players run.members) rank
     run.execution
   within : run.execution.environmentRecall.length ≤ D.horizon
@@ -324,17 +326,17 @@ structure Run.At (run : D.Run Γ) (point : ProgramPoint setup D.profile rest ran
 position sees: given what that player sees, the rest of the state says nothing about the
 client's traffic. -/
 def TrafficFromView (prior : PMF (D.Run Γ)) : Prop :=
-  ∃ noise : DecisionView D.focal Γ → PMF _,
+  ∃ noise : DecisionView D.deviator Γ → PMF _,
     prior.map (fun run => (run.hidden, D.traffic run.execution)) =
       (prior.map Run.hidden).bind fun hidden =>
-        (noise (hidden.1.view D.focal)).map fun observed => (hidden, observed)
+        (noise (hidden.1.view D.deviator)).map fun observed => (hidden, observed)
 
 /-- From this point on, a player of the program can gain at least what the deviating client
 gains, for every distribution of runs that are at the point. -/
 def BoundedAt (D : ClientDeviation setup Parameter)
     (point : ProgramPoint setup D.profile rest rank) : Prop :=
   ∀ prior : PMF (D.Run Γ), (∀ run ∈ prior.support, run.At point) → TrafficFromView prior →
-    ∃ policy : setup.informationGraph.BehavioralPolicy D.focal,
+    ∃ policy : setup.informationGraph.BehavioralPolicy D.deviator,
       expect (prior.bind Run.finish) D.ledgerPayoff ≤
         expect (prior.bind fun run => D.play policy (eventCount rest) run.ghost) D.programPayoff
 

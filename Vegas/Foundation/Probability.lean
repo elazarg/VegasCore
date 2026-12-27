@@ -59,7 +59,7 @@ theorem indexed_mass_sum (law : RationalDistribution α) :
   simpa [List.map_map, Function.comp_def] using hcast
 
 /-- The exact law on table-entry indices.  This is the canonical policy for a
-trusted oracle: the runtime receives an index and deterministically reads the
+trusted oracle: the ledger receives an index and deterministically reads the
 corresponding value from the retained table. -/
 def indexDistribution (law : RationalDistribution α) : PMF (Fin law.entries.length) :=
   PMF.ofFintype (fun index => entryMass (law.entries.get index)) law.indexed_mass_sum

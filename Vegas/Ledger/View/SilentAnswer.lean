@@ -18,7 +18,7 @@ count to choose the visit.
 
 noncomputable section
 
-namespace Vegas.EventGraphRuntime
+namespace Vegas.Ledger
 
 open Interaction GameTheory.Math.Probability
 
@@ -27,13 +27,13 @@ variable {Player : Type} [DecidableEq Player]
 
 theorem bindingTraffic_activation (timeouts : EventTimeouts graph)
     (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
-    (left right : (reactiveApplication timeouts leaks).Execution) (focal actor : Player)
-    (same : bindingTraffic timeouts leaks focal left = bindingTraffic timeouts leaks focal
+    (left right : (reactiveApplication timeouts leaks).Execution) (viewer actor : Player)
+    (same : bindingTraffic timeouts leaks viewer left = bindingTraffic timeouts leaks viewer
       right)
     (sample : Finset (MessageId Player)) :
-    bindingTraffic timeouts leaks focal
+    bindingTraffic timeouts leaks viewer
         (left.sampledActivation (reactiveApplication timeouts leaks) actor sample) =
-      bindingTraffic timeouts leaks focal
+      bindingTraffic timeouts leaks viewer
         (right.sampledActivation (reactiveApplication timeouts leaks) actor sample) := by
   have networks := congrArg Prod.fst same
   have receipts := congrArg (fun value => value.2.1) same
@@ -56,14 +56,14 @@ theorem bindingTraffic_activation (timeouts : EventTimeouts graph)
 
 theorem bindingTraffic_silent (timeouts : EventTimeouts graph)
     (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
-    (left right : (reactiveApplication timeouts leaks).Execution) (focal actor : Player)
-    (same : bindingTraffic timeouts leaks focal left = bindingTraffic timeouts leaks focal
+    (left right : (reactiveApplication timeouts leaks).Execution) (viewer actor : Player)
+    (same : bindingTraffic timeouts leaks viewer left = bindingTraffic timeouts leaks viewer
       right)
     (response : (reactiveApplication timeouts leaks).Action)
     (transport : response = ⟨none⟩) :
-    bindingTraffic timeouts leaks focal
+    bindingTraffic timeouts leaks viewer
         (left.respond (reactiveApplication timeouts leaks) actor response) =
-      bindingTraffic timeouts leaks focal
+      bindingTraffic timeouts leaks viewer
         (right.respond (reactiveApplication timeouts leaks) actor response) := by
   let app := reactiveApplication timeouts leaks
   have networks := congrArg Prod.fst same
@@ -73,12 +73,12 @@ theorem bindingTraffic_silent (timeouts : EventTimeouts graph)
   have views := congrArg (fun value => value.2.2.2.2.1) same
   have publics := congrArg (fun value => value.2.2.2.2.2) same
   dsimp only [bindingTraffic] at networks receipts environments recalled views publics
-  have observed : left.observe app focal = right.observe app focal := by
+  have observed : left.observe app viewer = right.observe app viewer := by
     change ReactiveApplication.PlayerView.mk _ _ _ = _
     rw [networks]
     exact congrArg₂ (fun view receipts =>
-      (⟨right.network.observe focal, view, receipts⟩ : app.PlayerView)) views receipts
-  have recalledAfter := app.respond_focal_recall_eq left right actor focal response
+      (⟨right.network.observe viewer, view, receipts⟩ : app.PlayerView)) views receipts
+  have recalledAfter := app.respond_viewer_recall_eq left right actor viewer response
     networks observed recalled (by
       intro submission transmitted
       rcases transport with rfl
@@ -92,11 +92,11 @@ theorem bindingTraffic_silent (timeouts : EventTimeouts graph)
   refine Prod.ext ?_ (Prod.ext receipts (Prod.ext environments (Prod.ext recalledAfter ?_)))
   · rcases transport with rfl
     exact networks
-  · change ((left.respond app actor response).application.playerView focal,
+  · change ((left.respond app actor response).application.playerView viewer,
         (left.respond app actor response).application.publicView) =
-      ((right.respond app actor response).application.playerView focal,
+      ((right.respond app actor response).application.playerView viewer,
         (right.respond app actor response).application.publicView)
     rw [firstState, secondState]
     exact Prod.ext views publics
 
-end Vegas.EventGraphRuntime
+end Vegas.Ledger

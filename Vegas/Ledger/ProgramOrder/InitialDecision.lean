@@ -11,54 +11,54 @@ public import Vegas.Ledger.ProgramOrder.SeenEvent
 
 noncomputable section
 
-namespace Vegas.EventGraphRuntime
+namespace Vegas.Ledger
 
 open EventGraph Interaction GameTheory.Math.Probability
 
 variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
   {graph : Vegas.EventGraph Player L}
 
-/-- If the first event is the only decision of the focal player, every native
+/-- If the first event is the only decision of the deviating player, every ledger
 deviation has the full terminal configuration law of a single graph policy. -/
-theorem focal_initial_decision_config_distribution
+theorem deviator_initial_decision_config_distribution
     (timeouts : EventTimeouts graph.sequentialize)
     (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph.sequentialize))
-    {horizon turns : Nat} (scheduler : (reactiveApplication timeouts leaks).Scheduler)
+    {horizon turns : Nat} (builder : (reactiveApplication timeouts leaks).Builder)
     (delay bound : graph.sequentialize.EventId → Nat)
     (inputs : PMF graph.sequentialize.Inputs) (reference : graph.sequentialize.BehavioralProfile)
-    (contract : AsyncContract timeouts leaks (inputs.map State.initial) horizon scheduler
+    (timely : TimelyBuilder timeouts leaks (inputs.map State.initial) horizon builder
       delay bound)
-    (timely : AsyncTimely timeouts delay bound)
+    (meets : MeetsDeadlines timeouts delay bound)
     (realizable : RealizableProfile (graph := graph.sequentialize) inputs reference)
-    (focal : Player) (deviation : (reactiveApplication timeouts leaks).Policy)
+    (deviator : Player) (deviation : (reactiveApplication timeouts leaks).Policy)
     (event : graph.EventId) (first : event.val = 0)
-    (owned : graph.sequentialize.actor? event = some focal)
-    (only : ∀ other, graph.sequentialize.actor? other = some focal → other = event) :
+    (owned : graph.sequentialize.actor? event = some deviator)
+    (only : ∀ other, graph.sequentialize.actor? other = some deviator → other = event) :
     let app := reactiveApplication timeouts leaks
     let players := Function.update
       (turnPolicy timeouts leaks bound turns
         firstTurnTiming reference)
-      focal deviation
-    ∃ policy : graph.sequentialize.BehavioralPolicy focal,
-      (app.roundsFrom (inputs.map State.initial) scheduler players horizon).map
+      deviator deviation
+    ∃ policy : graph.sequentialize.BehavioralPolicy deviator,
+      (app.roundsFrom (inputs.map State.initial) builder players horizon).map
         (fun final => final.application.config) =
       inputs.bind (graph.sequentialize.runPolicies graph.sequentialize.canonicalScheduler
-        (Function.update reference focal policy)) := by
+        (Function.update reference deviator policy)) := by
   intro app players
   let G := graph.sequentialize
   let plan := fun profile => G.policyPlan profile G.canonicalScheduler
   let onward := fun profile (config : G.Config) =>
     G.runPlan (plan profile) config.remaining config
-  let boundary := physicalPrefix timeouts leaks scheduler players inputs horizon
+  let boundary := ledgerPrefix timeouts leaks builder players inputs horizon
   let config := fun execution : app.Execution => Config.rankPrefix 1 execution.application.config
-  obtain ⟨init, noise, factor⟩ := physicalPrefix_zero_traffic (timeouts := timeouts)
-    (leaks := leaks) scheduler players inputs horizon focal
-  obtain ⟨policy, _, joint⟩ := physicalPrefix_seen_policyStep scheduler bound inputs reference
-    contract.completes focal deviation event
+  obtain ⟨init, noise, factor⟩ := ledgerPrefix_zero_traffic (timeouts := timeouts)
+    (leaks := leaks) builder players inputs horizon deviator
+  obtain ⟨policy, _, joint⟩ := ledgerPrefix_seen_policyStep builder bound inputs reference
+    timely.completes deviator deviation event
     (fun _ acting => Option.some.inj (acting.symm.trans owned)) noise
     (by simpa only [first] using factor)
   refine ⟨policy, ?_⟩
-  let updated := Function.update reference focal policy
+  let updated := Function.update reference deviator policy
   have moved : (boundary 1).map config =
       (inputs.map Config.initial).bind (G.runPlan (plan updated) 1) := by
     have projected := congrArg (PMF.map Prod.fst) joint
@@ -66,27 +66,27 @@ theorem focal_initial_decision_config_distribution
       PMF.bind_pure] at projected
     rw [← init]
     exact projected
-  have localLaw := eventCompletionPreservesReadout_of_event_steps (scheduler := scheduler)
+  have localLaw := eventCompletionPreservesReadout_of_event_steps (builder := builder)
     (players := players) inputs reference 1 (by
       intro other before atBoundary later within
       refine firstTurn_event_config_distribution_of_owner_follows timeouts leaks (turns := turns)
-        scheduler delay bound inputs reference contract timely realizable other players
+        builder delay bound inputs reference timely meets realizable other players
         ?_ before atBoundary within
       intro owner acting
       refine Function.update_of_ne ?_ _ _
       rintro rfl
       rw [only other acting, first] at later
       omega)
-  have native : (app.roundsFrom (inputs.map State.initial) scheduler players horizon).map
+  have onLedger : (app.roundsFrom (inputs.map State.initial) builder players horizon).map
       (fun final => final.application.config) =
         ((boundary 1).map config).bind (onward reference) := by
-    rw [← physicalPrefix_bind_runToHorizon timeouts leaks scheduler players inputs horizon 1,
+    rw [← ledgerPrefix_bind_runToHorizon timeouts leaks builder players inputs horizon 1,
       PMF.map_bind, PMF.bind_map]
     apply bind_congr_on_support _
     intro stopped member
-    have facts := physicalPrefix_supported timeouts leaks scheduler players inputs horizon
-      contract.completes 1 (by have := event.isLt; omega) stopped member
-    have suffix := localLaw.runToHorizon contract.completes stopped facts.boundary facts.supported
+    have facts := ledgerPrefix_supported timeouts leaks builder players inputs horizon
+      timely.completes 1 (by have := event.isLt; omega) stopped member
+    have suffix := localLaw.runToHorizon timely.completes stopped facts.boundary facts.supported
       facts.within
     rw [PMF.map_id] at suffix
     refine suffix.trans ?_
@@ -102,11 +102,11 @@ theorem focal_initial_decision_config_distribution
     | none => rw [EventGraph.actionDistribution_of_ownerless _ _ actor,
         EventGraph.actionDistribution_of_ownerless _ _ actor]
     | some owner =>
-        have unfocal : owner ≠ focal := fun same => different (only other (same ▸ actor))
+        have undeviated : owner ≠ deviator := fun same => different (only other (same ▸ actor))
         rw [EventGraph.actionDistribution_of_actor _ _ actor,
           EventGraph.actionDistribution_of_actor _ _ actor]
-        simp only [updated, Function.update_of_ne unfocal]
-  rw [native, moved, PMF.bind_map, PMF.bind_bind]
+        simp only [updated, Function.update_of_ne undeviated]
+  rw [onLedger, moved, PMF.bind_map, PMF.bind_bind]
   apply bind_congr_on_support _
   intro seed _
   let initial : G.Config := Config.initial seed
@@ -122,4 +122,4 @@ theorem focal_initial_decision_config_distribution
   rw [initial.step_cut event _ action next stepped, EventOrder.Cut.mem_complete]
   exact Or.inl rfl
 
-end Vegas.EventGraphRuntime
+end Vegas.Ledger

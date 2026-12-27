@@ -20,7 +20,7 @@ public import Vegas.EventGraph.StoredBindingProfile
 /-! # Canonical private-binding chains
 
 Submitting profiles preserve the complete joint honest observations when the
-focal binding choices change. From a clean rank prefix, their canonical runs
+deviating binding choices change. From a clean rank prefix, their canonical runs
 also retain exact sampled action and output records without disqualifications.
 -/
 
@@ -33,10 +33,10 @@ open GameTheory GameTheory.Math.Probability
 variable {Player : Type} [DecidableEq Player]
   {L : IExpr} [IExpr.ResultTypes L] {graph : Vegas.EventGraph Player L}
 
-/-- Retain public observations jointly with every nonfocal player's full observation. -/
-def bindingObservers (focal : Player) (config : graph.Config) :=
+/-- Retain public observations jointly with every other player's full observation. -/
+def bindingObservers (deviator : Player) (config : graph.Config) :=
   (graph.publicObserve config,
-    fun owner : {owner : Player // owner ≠ focal} => graph.playerObserve owner.1 config)
+    fun owner : {owner : Player // owner ≠ deviator} => graph.playerObserve owner.1 config)
 
 private theorem publicStore_complete_private (config : graph.Config) (event : graph.EventId)
     (ready : config.cut.Ready event) (action : graph.Action event)
@@ -55,23 +55,23 @@ private theorem publicStore_complete_private (config : graph.Config) (event : gr
         exact hidden isPublic
       exact config.complete_output_of_ne event other ready action value different
 
-theorem bindingObservers_complete_congr (focal : Player)
+theorem bindingObservers_complete_congr (deviator : Player)
     (left right : graph.Config)
-    (same : bindingObservers focal left = bindingObservers focal right)
+    (same : bindingObservers deviator left = bindingObservers deviator right)
     (event : graph.EventId) (leftReady : left.cut.Ready event) (rightReady : right.cut.Ready event)
     (hidden : ¬ (graph.outputLayout event).IsPublic)
     (leftAction rightAction : graph.Action event)
     (leftValue rightValue : (graph.outputLayout event).Value)
-    (values : ∀ owner, owner ≠ focal → graph.fieldVisibleTo owner (.inr event) →
+    (values : ∀ owner, owner ≠ deviator → graph.fieldVisibleTo owner (.inr event) →
       leftValue = rightValue)
-    (actions : ∀ owner, owner ≠ focal → graph.actor? event = some owner →
+    (actions : ∀ owner, owner ≠ deviator → graph.actor? event = some owner →
       leftAction = rightAction)
     (publicEffect :
       (completion graph event (left.actualDecision event leftAction) leftValue).newlyDisqualified =
         (completion graph event (right.actualDecision event rightAction)
           rightValue).newlyDisqualified) :
-    bindingObservers focal (left.complete event leftReady leftAction leftValue) =
-      bindingObservers focal (right.complete event rightReady rightAction rightValue) := by
+    bindingObservers deviator (left.complete event leftReady leftAction leftValue) =
+      bindingObservers deviator (right.complete event rightReady rightAction rightValue) := by
   dsimp only [bindingObservers] at same ⊢
   have publics := congrArg Prod.fst same
   have orders := congrArg EventPublicObservation.completionOrder publics
@@ -125,20 +125,20 @@ private theorem binding_outputDistribution_congr (event : graph.EventId) (owner 
   exact (Finset.notMem_empty _ read).elim
 
 /-- Within a binding block the joint honest observation law is unaffected by any
-submitting focal policy. All honest behavioral kernels and their dependence on
+submitting deviating policy. All honest behavioral kernels and their dependence on
 their own earlier bindings remain unchanged. -/
 theorem eventStep_bindingObservers_congr
-    (focal : Player) (leftProfile rightProfile : graph.BehavioralProfile)
+    (deviator : Player) (leftProfile rightProfile : graph.BehavioralProfile)
     (leftSubmits : graph.SubmitsBindings leftProfile)
     (rightSubmits : graph.SubmitsBindings rightProfile)
-    (others : ∀ owner, owner ≠ focal → leftProfile owner = rightProfile owner)
+    (others : ∀ owner, owner ≠ deviator → leftProfile owner = rightProfile owner)
     (left right : graph.Config)
-    (same : bindingObservers focal left = bindingObservers focal right)
+    (same : bindingObservers deviator left = bindingObservers deviator right)
     (event : graph.EventId) (owner : Player) (payload : L.Ty)
     (binding : graph.outputLayout event = .binding owner payload)
     (leftReady : left.cut.Ready event) (rightReady : right.cut.Ready event) :
-    (eventStep leftProfile left event leftReady).map (bindingObservers focal) =
-      (eventStep rightProfile right event rightReady).map (bindingObservers focal) := by
+    (eventStep leftProfile left event leftReady).map (bindingObservers deviator) =
+      (eventStep rightProfile right event rightReady).map (bindingObservers deviator) := by
   have actor : graph.actor? event = some owner := (graph.nodes event).actor_eq_of_binding binding
   have hidden : ¬ (graph.outputLayout event).IsPublic := by
     rw [binding]
@@ -161,7 +161,7 @@ theorem eventStep_bindingObservers_congr
           binding rightAction rightSupported rightValue).symm
   unfold eventStep
   rw [PMF.map_bind, PMF.map_bind]
-  by_cases foreign : owner = focal
+  by_cases foreign : owner = deviator
   · subst owner
     apply bind_eq_of_map_eq _ _ (fun _ => ()) (fun _ => ())
       ((PMF.map_const _ ()).trans (PMF.map_const _ ()).symm)
@@ -172,7 +172,7 @@ theorem eventStep_bindingObservers_congr
       ((PMF.map_const _ ()).trans (PMF.map_const _ ()).symm)
     intro leftValue _ rightValue _ _
     apply congrArg PMF.pure
-    apply bindingObservers_complete_congr focal left right same event leftReady rightReady hidden
+    apply bindingObservers_complete_congr deviator left right same event leftReady rightReady hidden
       leftAction rightAction leftValue rightValue
     · intro observer different visible
       change (graph.outputLayout event).VisibleTo observer at visible
@@ -209,7 +209,7 @@ theorem eventStep_bindingObservers_congr
         rightReady]
     apply map_congr_on_support _
     intro value _
-    exact bindingObservers_complete_congr focal left right same event leftReady rightReady hidden
+    exact bindingObservers_complete_congr deviator left right same event leftReady rightReady hidden
       action action value value (fun _ _ _ => rfl) (fun _ _ _ => rfl)
       (effects action leftSupported action rightSupported value value)
 
@@ -223,24 +223,24 @@ private theorem eventStep_prefix {start : Nat} (profile : graph.BehavioralProfil
   exact ordered.complete_at event ready atRank
 
 /-- The complete joint observations of honest owners over a canonical private-binding
-block do not depend on the focal player's submitting policy. No product assumption
+block do not depend on the deviating player's submitting policy. No product assumption
 on an initial distribution, or independence between an owner's successive choices,
 is part of this identity. -/
 theorem runPlan_bindingObservers_congr
-    (focal : Player) (leftProfile rightProfile : graph.BehavioralProfile)
+    (deviator : Player) (leftProfile rightProfile : graph.BehavioralProfile)
     (leftSubmits : graph.SubmitsBindings leftProfile)
     (rightSubmits : graph.SubmitsBindings rightProfile)
-    (others : ∀ owner, owner ≠ focal → leftProfile owner = rightProfile owner) :
+    (others : ∀ owner, owner ≠ deviator → leftProfile owner = rightProfile owner) :
     ∀ count start (left right : graph.Config),
       left.cut.IsPrefix start → right.cut.IsPrefix start →
       start + count ≤ graph.order.eventCount →
       (∀ event : graph.EventId, start ≤ event.val → event.val < start + count →
         ∃ owner payload, graph.outputLayout event = .binding owner payload) →
-      bindingObservers focal left = bindingObservers focal right →
+      bindingObservers deviator left = bindingObservers deviator right →
       (graph.runPlan (graph.policyPlan leftProfile graph.canonicalScheduler) count left).map
-          (bindingObservers focal) =
+          (bindingObservers deviator) =
         (graph.runPlan (graph.policyPlan rightProfile graph.canonicalScheduler) count right).map
-          (bindingObservers focal) := by
+          (bindingObservers deviator) := by
   intro count
   induction count with
   | zero =>
@@ -262,8 +262,8 @@ theorem runPlan_bindingObservers_congr
       rw [runPlan_canonical_succ _ _ _ leftReady.not_terminal event leftReady
         (least left leftPrefix), runPlan_canonical_succ _ _ _ rightReady.not_terminal event
           rightReady (least right rightPrefix), PMF.map_bind, PMF.map_bind]
-      apply bind_eq_of_map_eq _ _ (bindingObservers focal) (bindingObservers focal)
-        (eventStep_bindingObservers_congr focal leftProfile rightProfile leftSubmits rightSubmits
+      apply bind_eq_of_map_eq _ _ (bindingObservers deviator) (bindingObservers deviator)
+        (eventStep_bindingObservers_congr deviator leftProfile rightProfile leftSubmits rightSubmits
           others left right same event owner payload binding leftReady rightReady)
       intro nextLeft leftSupported nextRight rightSupported nextSame
       have nextLeftPrefix := eventStep_prefix leftProfile left leftPrefix event rfl leftReady
@@ -276,9 +276,9 @@ theorem runPlan_bindingObservers_congr
       · exact nextSame
 
 /-- Submitting an unusable placeholder at a binding fixes no disqualification. -/
-def submittedFailurePolicy (focal : Player) : graph.BehavioralPolicy focal :=
-  graph.submitPolicy focal fun event actor _ _ =>
-    PMF.pure ((graph.nodes event).failureAction focal actor)
+def submittedFailurePolicy (deviator : Player) : graph.BehavioralPolicy deviator :=
+  graph.submitPolicy deviator fun event actor _ _ =>
+    PMF.pure ((graph.nodes event).failureAction deviator actor)
 
 /-- A supported submitted binding action is retained by its exact semantic step. -/
 theorem step_submitted_binding_frame
@@ -510,9 +510,9 @@ theorem runPlan_canonical_prefixProfile_bind_frozen_fromSequential {Outcome : Ty
 
 /-- Frozen honest clients depend only on the honest observation tuple. -/
 theorem freezeBindingsBefore_owner_eq_of_bindingObservers
-    (profile : graph.BehavioralProfile) (start rank : Nat) (focal owner : Player)
-    (different : owner ≠ focal) (left right : graph.Config)
-    (same : bindingObservers focal left = bindingObservers focal right) :
+    (profile : graph.BehavioralProfile) (start rank : Nat) (deviator owner : Player)
+    (different : owner ≠ deviator) (left right : graph.Config)
+    (same : bindingObservers deviator left = bindingObservers deviator right) :
     graph.freezeBindingsBefore profile start rank left owner =
       graph.freezeBindingsBefore profile start rank right owner := by
   have observed := congrFun (congrArg Prod.snd same) ⟨owner, different⟩
@@ -528,19 +528,19 @@ theorem freezeBindingsBefore_owner_eq_of_bindingObservers
   simp only [freezeBindingsBefore, stored]
 
 theorem runPlan_bind_frozen_of_bindingObservers {Outcome : Type}
-    (focal : Player) (profile leftProfile rightProfile : graph.BehavioralProfile)
+    (deviator : Player) (profile leftProfile rightProfile : graph.BehavioralProfile)
     (leftSubmits : graph.SubmitsBindings leftProfile)
     (rightSubmits : graph.SubmitsBindings rightProfile)
-    (others : ∀ owner, owner ≠ focal → leftProfile owner = rightProfile owner)
+    (others : ∀ owner, owner ≠ deviator → leftProfile owner = rightProfile owner)
     (count start rank : Nat) (left right : graph.Config)
     (leftOrdered : left.cut.IsPrefix start) (rightOrdered : right.cut.IsPrefix start)
     (bounded : start + count ≤ graph.order.eventCount)
     (bindings : ∀ event : graph.EventId, start ≤ event.val → event.val < start + count →
       ∃ owner payload, graph.outputLayout event = .binding owner payload)
-    (same : bindingObservers focal left = bindingObservers focal right)
+    (same : bindingObservers deviator left = bindingObservers deviator right)
     (continuation : graph.BehavioralProfile → PMF Outcome)
-    (ignoresFocal : ∀ left right : graph.BehavioralProfile,
-      (∀ owner, owner ≠ focal → left owner = right owner) →
+    (ignoresDeviator : ∀ left right : graph.BehavioralProfile,
+      (∀ owner, owner ≠ deviator → left owner = right owner) →
       continuation left = continuation right) :
     (graph.runPlan (graph.policyPlan leftProfile graph.canonicalScheduler) count left).bind
       (fun ghost => continuation
@@ -548,34 +548,34 @@ theorem runPlan_bind_frozen_of_bindingObservers {Outcome : Type}
     (graph.runPlan (graph.policyPlan rightProfile graph.canonicalScheduler) count right).bind
       (fun ghost => continuation
         (graph.prefixProfile (graph.freezeBindingsBefore profile start rank ghost))) := by
-  have observed := runPlan_bindingObservers_congr focal leftProfile rightProfile leftSubmits
+  have observed := runPlan_bindingObservers_congr deviator leftProfile rightProfile leftSubmits
     rightSubmits others count start left right leftOrdered rightOrdered bounded bindings same
-  apply bind_eq_of_map_eq _ _ (bindingObservers focal) (bindingObservers focal) observed
+  apply bind_eq_of_map_eq _ _ (bindingObservers deviator) (bindingObservers deviator) observed
   intro leftFinal _ rightFinal _ sameFinal
-  apply ignoresFocal
+  apply ignoresDeviator
   intro owner different
   exact congrArg (graph.prefixPolicy owner)
-    (freezeBindingsBefore_owner_eq_of_bindingObservers profile start rank focal owner different
+    (freezeBindingsBefore_owner_eq_of_bindingObservers profile start rank deviator owner different
       leftFinal rightFinal sameFinal)
 
-/-- Submitted focal choices commute with the honest canonical suffix sample. -/
-theorem bindingObservers_complete_submitted_focal
+/-- Submitted choices of the deviating player commute with the honest canonical suffix sample. -/
+theorem bindingObservers_complete_submitted_deviator
     (config : graph.Config) (event : graph.EventId) (ready : config.cut.Ready event)
-    (focal : Player) (payload : L.Ty)
-    (binding : graph.outputLayout event = .binding focal payload)
+    (deviator : Player) (payload : L.Ty)
+    (binding : graph.outputLayout event = .binding deviator payload)
     (left right : PublicationResult (L.Val payload)) :
-    bindingObservers focal (config.complete event ready
+    bindingObservers deviator (config.complete event ready
         (cast (congrArg EventField.Action binding.symm) (some left))
         (cast (congrArg EventField.Value binding.symm) left)) =
-      bindingObservers focal (config.complete event ready
+      bindingObservers deviator (config.complete event ready
         (cast (congrArg EventField.Action binding.symm) (some right))
         (cast (congrArg EventField.Value binding.symm) right)) := by
-  have actor : graph.actor? event = some focal :=
+  have actor : graph.actor? event = some deviator :=
     EventCode.actor_eq_of_binding (graph.nodes event) binding
   have code : cast (congrArg (EventCode graph.layout) binding) (graph.nodes event) =
-      .bind focal payload :=
+      .bind deviator payload :=
     EventCode.cast_eq_bind _ binding
-  apply bindingObservers_complete_congr focal config config rfl event ready ready
+  apply bindingObservers_complete_congr deviator config config rfl event ready ready
     (by simp only [binding, EventField.IsPublic]; exact fun impossible => impossible)
   · intro observer different visible
     change (graph.outputLayout event).VisibleTo observer at visible
@@ -584,9 +584,9 @@ theorem bindingObservers_complete_submitted_focal
   · intro observer different owned
     exact (different (Option.some.inj (actor.symm.trans owned)).symm).elim
   · exact
-      (config.completion_bind_some_newlyDisqualified event focal payload binding code left
+      (config.completion_bind_some_newlyDisqualified event deviator payload binding code left
         left).trans
-      (config.completion_bind_some_newlyDisqualified event focal payload binding code right
+      (config.completion_bind_some_newlyDisqualified event deviator payload binding code right
         right).symm
 
 end Vegas.EventGraph

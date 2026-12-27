@@ -10,7 +10,7 @@ public import Vegas.Examples.OddsEvens.ExecutableClient
 
 namespace Vegas.Examples.OddsEvensExecutableClient
 
-open OddsEvens OddsEvensLedgerClient EventGraphRuntime Interaction
+open OddsEvens OddsEvensLedgerClient Ledger Interaction
 
 def isDisqualified (view : app.PlayerView) (who : Bool) : Bool :=
   decide (who ∈ (view.application.publicView.observation.disqualifications.disqualified : Finset
@@ -43,7 +43,7 @@ def pendingEvent (who : Player) (events : List (Fin 4)) : Option (Fin 4) :=
     decide (event ∉ events ∧ (∀ earlier : Fin 4, earlier < event → earlier ∈ events) ∧
       owns event = who)
 
-/-- Decode a callback using the player's raw view and recall. Only the public
+/-- Decode an activation using the player's raw view and recall. Only the public
 completion order, disqualifications, own submissions and ledger certificates enter. -/
 def readObservation (who : Player) (past : List app.PlayerEntry)
     (view : app.PlayerView) : Observation where
@@ -87,7 +87,7 @@ theorem readObservation_eq (who : Player) (past : List app.PlayerEntry) (view : 
     readObservation who past view = decodeObservation who past view := by
   have recorded (event : Fin 4) :
       past.any (fun entry => decide (submittedEvent entry.action = some event)) =
-        eventRecorded OddsEvensService.timeouts OddsEvensService.leaks past event := by
+        eventRecorded OddsEvensLedger.timeouts OddsEvensLedger.leaks past event := by
     unfold eventRecorded
     congr 1
     funext entry
@@ -109,7 +109,7 @@ theorem readObservation_ledgerOnly (who : Player) (past : List app.PlayerEntry)
   simp only [readObservation, List.any_map, Function.comp_def]
   rfl
 
-/-- Feeding a fair coin to the raw callback decoder and decision rule gives
+/-- Feeding a fair coin to the raw activation decoder and decision rule gives
 the prescribed packet distribution after canonical packet construction. -/
 theorem readObservation_distribution (who : Player) (past : List app.PlayerEntry)
     (view : app.PlayerView) :

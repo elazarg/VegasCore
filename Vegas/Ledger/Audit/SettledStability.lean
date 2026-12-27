@@ -18,7 +18,7 @@ of a predecessor (`Vegas.EventGraph.reads_available`).
 
 noncomputable section
 
-namespace Vegas.EventGraphRuntime
+namespace Vegas.Ledger
 
 open Interaction EventGraph
 
@@ -76,7 +76,7 @@ theorem PublicView.bindingCountBefore_complete (first second : PublicView graph)
   rw [extended, takeWhile_ne_append_cons_of_not_mem _ _ _ absent,
     PublicView.bindingCount_eq_countP]
 
-/-- Once a packet's event completes, every finite path of the native graph
+/-- Once a packet's event completes, every finite path of the ledger graph
 executor preserves its settled-content verdict, independently of receipt changes. -/
 theorem State.settledContent_iff_of_path {before after : State graph}
     (path : Relation.ReflTransGen EventGraph.Config.Step before.config after.config)
@@ -107,4 +107,4 @@ theorem State.settledContent_iff_of_path {before after : State graph}
         member _ extended]
   | opening actual candidate raw => rfl
 
-end Vegas.EventGraphRuntime
+end Vegas.Ledger

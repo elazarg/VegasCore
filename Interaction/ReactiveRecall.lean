@@ -2,7 +2,7 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import Interaction.ReactiveServiceInvariant
+public import Interaction.ReactiveRunInvariant
 public import Interaction.ReactiveEnvironmentStep
 
 @[expose] public section
@@ -114,17 +114,17 @@ theorem known_from_recall (execution : app.Execution) (who : Principal)
       execution.network.leaked who ++ execution.network.ledger := by
   simp only [MessageNetwork.known, valid who]
 
-theorem inputRecallInvariant (scheduler : app.Scheduler) :
-    app.ServiceInvariant scheduler (fun execution => execution.InputRecall app) where
+theorem inputRecallInvariant (builder : app.Builder) :
+    app.RunInvariant builder (fun execution => execution.InputRecall app) where
   respond := app.respond_inputRecall
   environment execution next command valid _ reached :=
     app.environment_inputRecall execution next command valid reached
 
 theorem history_inputRecall (initial : PMF app.State) (horizon : Nat)
-    (scheduler : app.Scheduler) {state : app.ProtocolState}
-    (trace : (app.protocol initial horizon scheduler).Trace state) :
-    serviceInvariant (fun execution => execution.InputRecall app) state :=
-  (app.inputRecallInvariant scheduler).history initial horizon
+    (builder : app.Builder) {state : app.ProtocolState}
+    (trace : (app.protocol initial horizon builder).Trace state) :
+    runInvariant (fun execution => execution.InputRecall app) state :=
+  (app.inputRecallInvariant builder).history initial horizon
     (fun state _ => app.initial_inputRecall state) trace
 
 end Interaction.ReactiveApplication

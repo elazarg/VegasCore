@@ -29,7 +29,7 @@ the typed terminal state of the program.
 -/
 
 open SourceProgram GameTheory GameTheory.Enforcement GameTheory.Math.Probability
-  Interaction EventGraphRuntime
+  Interaction Ledger
 
 variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
   {setup : Setup (Player := Player) (L := L)}
@@ -37,7 +37,7 @@ variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
   {leaks : MessageNetwork.ObservationRule Player (WitnessedPacket setup.informationGraph)}
   {Parameter : Type} (parameter : State L setup.context → Parameter)
 
-/-- On native support without disqualifications, valuation factors through the
+/-- On ledger support without disqualifications, valuation factors through the
 full typed source readout, even when the readout is absent. -/
 theorem disqualificationBase_valuation_factors
     (valuation : Parameter × PublicOutcome setup.program → Player → ℝ)
@@ -65,7 +65,7 @@ theorem disqualificationBase_valuation_factors
       | some terminal =>
           apply disqualificationTerminalUtility_of_not_disqualified
           change who ∉ terminal.disqualifications.disqualified
-          rw [serviceSourceReadout_disqualifications setup setup.informationDependencies
+          rw [ledgerReadout_disqualifications setup setup.informationDependencies
             timeouts.duration
             leaks control
             terminal read]
@@ -77,7 +77,7 @@ section
 
 open SourceProgram GameTheory GameTheory.Protocol GameTheory.Protocol.ExecutionProtocol
   GameTheory.Protocol.InformationModel GameTheory.Math.Probability GameTheory.Enforcement
-  Interaction EventGraphRuntime
+  Interaction Ledger
 
 variable {Player : Type} [instDecEq : DecidableEq Player] [instFintype : Fintype Player]
   {L : IExpr} [instResult : IExpr.ResultTypes L]
@@ -85,29 +85,29 @@ variable {Player : Type} [instDecEq : DecidableEq Player] [instFintype : Fintype
   (timeouts : EventTimeouts setup.informationGraph)
   (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket setup.informationGraph))
   (bounds : MessageBounds setup.informationGraph) (horizon : Nat)
-  (scheduler : (application setup timeouts leaks).Scheduler)
+  (builder : (application setup timeouts leaks).Builder)
 
 local notation "app" => application setup timeouts leaks
 local notation "Initial" => initialDistribution setup
 
 local notation "raw" => bounds.rawMenu timeouts leaks
 local notation "R" => ReactiveApplication.ResponseMenu.information
-  (bounds.rawMenu timeouts leaks) Initial horizon scheduler
+  (bounds.rawMenu timeouts leaks) Initial horizon builder
 
 variable {Parameter : Type} (parameter : State L setup.context → Parameter)
 
-variable {setup timeouts leaks bounds horizon scheduler parameter} in
+variable {setup timeouts leaks bounds horizon builder parameter} in
 /-- Audited executable receipts retain the same fixed source readers. -/
 def ClientSpec.programPaymentObservation
     {utility : Parameter × PublicOutcome setup.program → Player → ℝ}
     {exitPayoff : Player → ℝ}
-    (spec : ClientSpec setup timeouts leaks bounds horizon scheduler parameter utility exitPayoff)
+    (spec : ClientSpec setup timeouts leaks bounds horizon builder parameter utility exitPayoff)
     (state : (app).ProtocolState) : PMF (TerminalObservation setup) :=
   (TerminalAudit.settlement
     (disqualificationBase setup timeouts parameter
       (fun outcome who => setup.transfers outcome.2 who)
       (fun who => (setup.exitTransfers who : ℝ)) leaks)
-    (app).stateTraffic (countAudit timeouts leaks spec.game.evidenceService.sample)
+    (app).stateTraffic (countAudit timeouts leaks spec.game.evidenceCollector.sample)
     spec.game.deposit state).map fun receipts =>
       TerminalObservation.read setup
         ((sourceReadout setup timeouts leaks state).map
@@ -130,17 +130,17 @@ local notation "read" => sourceReadout setup timeouts leaks
 
 /-- Clean compiled play preserves executable receipts for any equilibrium utility. -/
 theorem intended_raw_programPayments_preserved
-    (spec : ClientSpec setup timeouts leaks bounds horizon scheduler parameter utility exitPayoff)
+    (spec : ClientSpec setup timeouts leaks bounds horizon builder parameter utility exitPayoff)
     (intended : setup.intendedModel.BehavioralAssessment)
     (compiled : ClientCompilation spec intended) :
-    ((raw).run Initial horizon scheduler compiled.assessment.strategy).bind
+    ((raw).run Initial horizon builder compiled.assessment.strategy).bind
         (fun final => spec.programPaymentObservation final.state) =
       setup.intendedPaymentDistribution intended := by
   classical
-  let native := (raw).run Initial horizon scheduler compiled.assessment.strategy
+  let onLedger := (raw).run Initial horizon builder compiled.assessment.strategy
   let source := setup.intendedModel.runBehavioral intended.strategy
     (instructionCount setup.program + 1)
-  let states := native.map History.state
+  let states := onLedger.map History.state
   let cash : Parameter × PublicOutcome setup.program → Player → ℝ :=
     fun outcome who => setup.transfers outcome.2 who
   let exit := fun who => (setup.exitTransfers who : ℝ)
@@ -149,10 +149,10 @@ theorem intended_raw_programPayments_preserved
       (fun config => (config.state, config.disqualifications)))
       (fun who => terminal.elim 0 (fun config => setup.transfers
         (setup.program.publicOutcome config) who))
-  have readLaw : native.map (fun final => read final.state) =
+  have readLaw : onLedger.map (fun final => read final.state) =
       source.map (fun final => setup.protocolReadout final.state) := by
     have projected := congrArg (PMF.map Prod.fst) compiled.outcomeDistribution_eq
-    have constant (final : ((raw).protocol Initial horizon scheduler).History) :
+    have constant (final : ((raw).protocol Initial horizon builder).History) :
         (spec.game.settlement final.state).map (fun _ => read final.state) =
           PMF.pure (read final.state) := PMF.map_const _ _
     simp only [ClientGame.observation, PMF.map_bind, PMF.map_comp, Function.comp_def,
@@ -166,7 +166,7 @@ theorem intended_raw_programPayments_preserved
     exact compiled.noneDisqualified final reached control same
   have factors := disqualificationBase_valuation_factors (timeouts := timeouts) (leaks := leaks)
     parameter cash exit states clear
-  have cleanObservation (final) (supported : final ∈ native.support) :
+  have cleanObservation (final) (supported : final ∈ onLedger.support) :
       spec.programPaymentObservation final.state = PMF.pure (reader (read final.state)) := by
     have present : final.state ∈ states.support :=
       (PMF.mem_support_map_iff _ _ _).mpr ⟨final, supported, rfl⟩
@@ -175,7 +175,7 @@ theorem intended_raw_programPayments_preserved
       PMF.pure_map, factors final.state present]
     rfl
   calc
-    _ = native.map (fun final => reader (read final.state)) := by
+    _ = onLedger.map (fun final => reader (read final.state)) := by
       rw [← PMF.bind_pure_comp]
       exact bind_congr_on_support _ cleanObservation
     _ = setup.intendedPaymentDistribution intended := by
@@ -183,16 +183,16 @@ theorem intended_raw_programPayments_preserved
       simp only [PMF.map_comp, Function.comp_def] at observed
       exact observed
 
-/-- The same cash law holds for the compiled physical clients. -/
+/-- The same cash law holds for the compiled ledger clients. -/
 theorem ClientCompilation.clients_programPayments_preserved
-    (spec : ClientSpec setup timeouts leaks bounds horizon scheduler parameter utility exitPayoff)
+    (spec : ClientSpec setup timeouts leaks bounds horizon builder parameter utility exitPayoff)
     (intended : setup.intendedModel.BehavioralAssessment)
     (compiled : ClientCompilation spec intended) :
-    ((app).finish Initial horizon scheduler compiled.clients none).bind
+    ((app).finish Initial horizon builder compiled.clients none).bind
         spec.programPaymentObservation =
       setup.intendedPaymentDistribution intended := by
   rw [← compiled.clients_stateDistribution, PMF.bind_map]
-  exact intended_raw_programPayments_preserved setup timeouts leaks bounds horizon scheduler
+  exact intended_raw_programPayments_preserved setup timeouts leaks bounds horizon builder
     parameter utility exitPayoff spec intended compiled
 
 end

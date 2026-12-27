@@ -9,10 +9,10 @@ public import Vegas.Game.OnePacket.History.OwnerSettled
 
 @[expose] public section
 
-/-! # Scheduler rounds move the delivery record
+/-! # Builder rounds move the delivery record
 
-At a history that stands somewhere, a scheduler round of the one-packet game changes the
-place as `Vegas.ServiceRecord.passage` says (`Vegas.Stands.round_law`). Most commands
+At a history that stands somewhere, a builder round of the one-packet game changes the
+place as `Vegas.RunRecord.passage` says (`Vegas.Stands.round_law`). Most commands
 leave the contract alone. The others are:
 
 * including the packet for the open event in time, which completes the event with the
@@ -31,21 +31,21 @@ noncomputable section
 namespace Vegas
 
 open SourceProgram GameTheory GameTheory.Protocol GameTheory.Protocol.ExecutionProtocol
-  GameTheory.Math.Probability GameTheory.Protocol.InformationModel Interaction EventGraphRuntime
+  GameTheory.Math.Probability GameTheory.Protocol.InformationModel Interaction Ledger
 
 variable {Player : Type} [DecidableEq Player] [Fintype Player] {L : IExpr} [IExpr.ResultTypes L]
   {setup : Setup (Player := Player) (L := L)} {omits : Bool} {O : ProgramOutline setup omits}
   {timeouts : EventTimeouts setup.informationGraph}
   {leaks : MessageNetwork.ObservationRule Player (WitnessedPacket setup.informationGraph)}
   {bounds : MessageBounds setup.informationGraph} {horizon : Nat}
-  {scheduler : (application setup timeouts leaks).Scheduler}
-  {h : (onePacketProtocol setup timeouts leaks bounds horizon scheduler).History}
+  {builder : (application setup timeouts leaks).Builder}
+  {h : (onePacketProtocol setup timeouts leaks bounds horizon builder).History}
   {control : (application setup timeouts leaks).Control}
   {x y : (setup.offeredProtocol omits).History} {point : ProtocolState setup.program}
 
 variable (O) in
 /-- The history stands at the program history `y`, and its completed events replay to `x`. -/
-structure Stands (h : (onePacketProtocol setup timeouts leaks bounds horizon scheduler).History)
+structure Stands (h : (onePacketProtocol setup timeouts leaks bounds horizon builder).History)
     (control : (application setup timeouts leaks).Control)
     (x : (setup.offeredProtocol omits).History) (point : ProtocolState setup.program)
     (y : (setup.offeredProtocol omits).History) : Prop extends Replayed h control x point where
@@ -103,23 +103,23 @@ theorem stand_eq_none_of_disqualified (O : ProgramOutline setup false)
 omit [Fintype Player] in
 /-- **The public view after a completion** depends on what the public observes at the program
 point reached, and not on hidden values. -/
-theorem Completes.publicView {state native : EventGraphRuntime.State setup.informationGraph}
+theorem Completes.publicView {state onLedger : Ledger.State setup.informationGraph}
     {event : setup.informationGraph.EventId} {choice : Option (OwnAction Player L)}
     {handle : Option (Handle setup.informationGraph)}
-    (completes : Completes state native event choice handle)
+    (completes : Completes state onLedger event choice handle)
     {inputs : setup.informationGraph.Inputs} (invariant : state.Invariant inputs)
-    (decoded : decodedPoint setup native.drain.config = some point) :
-    native.drain.publicView = .justOpened (pointObservation setup point)
+    (decoded : decodedPoint setup onLedger.drain.config = some point) :
+    onLedger.drain.publicView = .justOpened (pointObservation setup point)
       (state.publicView.accept event handle) state.publicView.clock := by
   obtain ⟨⟨ready, action, _, member⟩, clock, activated, accepted⟩ := completes
   have alone : ∀ (config : setup.informationGraph.Config) {event other},
       config.cut.Ready event → config.cut.Ready other → event = other :=
     fun config => setup.informationGraph.sequentialize_ready_unique config.cut
-  have after := (invariant.refreshStep event ready action _ member).copy (after := native) rfl
+  have after := (invariant.refreshStep event ready action _ member).copy (after := onLedger) rfl
     clock activated
   have renewed := State.renewed_of_step alone invariant ready member
     (activated.trans (by rw [clock]))
-  obtain ⟨accepted', _, clock'⟩ := native.drain_tables
+  obtain ⟨accepted', _, clock'⟩ := onLedger.drain_tables
   rw [(renewed.drain alone after).publicView,
     publicObserve_eq_of_decoded after.drain.reachable decoded, accepted', clock', accepted, clock]
   rfl
@@ -127,7 +127,7 @@ theorem Completes.publicView {state native : EventGraphRuntime.State setup.infor
 omit [Fintype Player] in
 /-- The record when the contract reaches the program, given the point. -/
 theorem reaching_of_state
-    {r : setup.informationGraph.PublicObservation → ServiceRecord setup timeouts leaks}
+    {r : setup.informationGraph.PublicObservation → RunRecord setup timeouts leaks}
     (state : y.state = some point) :
     reaching r y = ⟨some (r (pointObservation setup point)), toOpen setup point⟩ := by
   simp only [reaching, shown, state, Option.map_some, Option.bind_some]
@@ -209,10 +209,10 @@ theorem sample_law {event : setup.informationGraph.EventId}
         (fun config => (setup.offeredProtocol omits).historyAt? (decodedPoint setup config)) =
       (x.follow (setup.offeredProtocol omits).noop).map some := by
   obtain ⟨_, ⟨residual⟩⟩ := protocol_sourceResidual (failureProfile setup.program)
-    (bounds.onePacketMenu timeouts leaks) horizon scheduler stands.trace control rfl
+    (bounds.onePacketMenu timeouts leaks) horizon builder stands.trace control rfl
   have here := Option.some.inj ((decodedPoint_eq residual).symm.trans stands.decoded)
   have still := stands.isChance ready chance
-  have native : (control.execution.application.config.step event ready action).map
+  have onLedger : (control.execution.application.config.step event ready action).map
       (decodedPoint setup) = setup.protocolStep x.state (setup.offeredProtocol omits).noop := by
     have law := residual.step_distribution event ready action
     rw [here, decodeEventAction_chance chance] at law
@@ -223,19 +223,19 @@ theorem sample_law {event : setup.informationGraph.EventId}
   rw [x.follow_map_some setup.offered_state_injective
     ((setup.offeredProtocol omits).noop_isLegal still.1 still.2)]
   exact (PMF.map_comp (decodedPoint setup) _ (setup.offeredProtocol omits).historyAt?).symm.trans
-    (congrArg (PMF.map (setup.offeredProtocol omits).historyAt?) native)
+    (congrArg (PMF.map (setup.offeredProtocol omits).historyAt?) onLedger)
 
 /-- **After a completion, nothing has been sent for the next event.** -/
-theorem openPacket_completed {native : EventGraphRuntime.State setup.informationGraph}
+theorem openPacket_completed {onLedger : Ledger.State setup.informationGraph}
     {event : setup.informationGraph.EventId} {choice : Option (OwnAction Player L)}
     {handle : Option (Handle setup.informationGraph)}
-    (completes : Completes control.execution.application native event choice handle) :
-    openPacket control.execution.network.inputs native.drain.publicView = none := by
+    (completes : Completes control.execution.application onLedger event choice handle) :
+    openPacket control.execution.network.inputs onLedger.drain.publicView = none := by
   obtain ⟨⟨ready, action, _, member⟩, _, _, _⟩ := completes
   have cut := control.execution.application.config.step_cut event ready action _ member
   refine openPacket_eq_none.mpr fun message input name named opened => ?_
-  refine ((native.drain.publicView_eventReady name).mp opened).1
-    (native.drainFuel_completed_subset _ ?_)
+  refine ((onLedger.drain.publicView_eventReady name).mp opened).1
+    (onLedger.drainFuel_completed_subset _ ?_)
   rw [cut]
   exact (EventOrder.Cut.mem_complete _ _ ready name).mpr
     ((stands.input_open input named).symm.imp_left fun open_ =>
@@ -257,7 +257,7 @@ abbrev roundPlace (remaining : Nat) (command : (application setup timeouts leaks
   stand O (some ⟨remaining, command.actor? (application setup timeouts leaks), next⟩)
 
 omit [Fintype Player] in
-/-- Nobody sends anything in a scheduler round. -/
+/-- Nobody sends anything in a builder round. -/
 theorem Orderly.round {remaining : Nat} {actor : Option Player}
     {execution next : (application setup timeouts leaks).Execution}
     {command : (application setup timeouts leaks).Command}
@@ -267,8 +267,8 @@ theorem Orderly.round {remaining : Nat} {actor : Option Player}
     Orderly setup timeouts leaks
       (some ⟨remaining, command.actor? (application setup timeouts leaks), next⟩) := by
   rintro _ ⟨⟩
-  rw [serviceRecord_round (actor := actor) reached]
-  exact orderly (serviceRecord setup timeouts leaks ⟨remaining + 1, actor, execution⟩) rfl
+  rw [runRecord_round (actor := actor) reached]
+  exact orderly (runRecord setup timeouts leaks ⟨remaining + 1, actor, execution⟩) rfl
 
 omit [Fintype Player] in
 /-- What the expiry of an open event leaves. -/
@@ -362,14 +362,14 @@ theorem Replayed.completed {remaining : Nat}
       command).support)
     {event : setup.informationGraph.EventId} {choice : Option (OwnAction Player L)}
     {handle : Option (Handle setup.informationGraph)}
-    {native : EventGraphRuntime.State setup.informationGraph}
-    (completes : Completes execution.application native event choice handle)
-    (drained : next.application = native.drain)
+    {onLedger : Ledger.State setup.informationGraph}
+    (completes : Completes execution.application onLedger event choice handle)
+    (drained : next.application = onLedger.drain)
     (inputs : next.network.inputs = execution.network.inputs)
     (leaked : next.network.leaked = execution.network.leaked)
-    (state : y.state = decodedPoint setup native.drain.config) :
+    (state : y.state = decodedPoint setup onLedger.drain.config) :
     roundPlace O remaining command next =
-      some (y, reaching ((serviceRecord setup timeouts leaks
+      some (y, reaching ((runRecord setup timeouts leaks
         ⟨remaining + 1, none, execution⟩).completing command next.network.publicView
           (execution.application.publicView.accept event handle) next.receipts) y) := by
   have unsent : sentChoice? (setup := setup) (timeouts := timeouts) (leaks := leaks)
@@ -378,27 +378,27 @@ theorem Replayed.completed {remaining : Nat}
     change Option.map _ (openPacket next.network.inputs next.application.publicView) = none
     rw [inputs, drained, stands.openPacket_completed completes]
     rfl
-  obtain ⟨point', decoded⟩ : ∃ point, decodedPoint setup native.drain.config = some point := by
+  obtain ⟨point', decoded⟩ : ∃ point, decodedPoint setup onLedger.drain.config = some point := by
     obtain ⟨⟨ready, action, _, member⟩, _, _, _⟩ := completes
     obtain ⟨_, ⟨residual⟩⟩ := protocol_sourceResidual (failureProfile setup.program)
-      (bounds.onePacketMenu timeouts leaks) horizon scheduler stands.trace
+      (bounds.onePacketMenu timeouts leaks) horizon builder stands.trace
         ⟨remaining + 1, none, execution⟩ rfl
-    obtain ⟨after, _⟩ := residual.step event ready action native.config member
+    obtain ⟨after, _⟩ := residual.step event ready action onLedger.config member
     obtain ⟨_, ⟨residual⟩⟩ := after.exists_drain
     exact ⟨_, decodedPoint_eq residual⟩
-  have played : y.state = nativeDecodedState setup timeouts leaks
+  have played : y.state = ledgerDecodedState setup timeouts leaks
       (some ⟨remaining, command.actor? (application setup timeouts leaks), next⟩) :=
-    state.trans (congrArg (fun native => decodedPoint setup native.config) drained).symm
+    state.trans (congrArg (fun onLedger => decodedPoint setup onLedger.config) drained).symm
   obtain ⟨_, invariant⟩ := invariant_of_trace stands.rawTrace
   have view := (congrArg State.publicView drained).trans (completes.publicView invariant decoded)
   rw [roundPlace, stand_of_played (stands.orderly.round reached) played, withSent, unsent,
     Option.elim_none, Option.map_some, reaching_of_state (state.trans decoded)]
   refine congrArg (fun r => some (y, r)) (DeliveryRecord.ext (congrArg some ?_)
     (congrArg (Option.bind · (toOpen setup)) (played.symm.trans (state.trans decoded))))
-  refine (serviceRecord_round (actor := none) reached).trans ?_
-  unfold ServiceRecord.completing
+  refine (runRecord_round (actor := none) reached).trans ?_
+  unfold RunRecord.completing
   rw [leaked]
-  exact congrArg (fun view => ServiceRecord.round _ _ (ReactiveApplication.EnvironmentView.mk _
+  exact congrArg (fun view => RunRecord.round _ _ (ReactiveApplication.EnvironmentView.mk _
     view _) _) view
 
 
@@ -427,7 +427,7 @@ variable {remaining : Nat} {execution : (application setup timeouts leaks).Execu
   (stands : Stands O h ⟨remaining + 1, none, execution⟩ x point y)
 include stands
 
-/-- A round that leaves the contract alone changes the service record only. -/
+/-- A round that leaves the contract alone changes the run record only. -/
 theorem undisturbed {command : (application setup timeouts leaks).Command}
     {next : (application setup timeouts leaks).Execution}
     (reached : next ∈ (execution.environmentStep (application setup timeouts leaks)
@@ -436,11 +436,11 @@ theorem undisturbed {command : (application setup timeouts leaks).Command}
     (candidates : next.application.candidates = execution.application.candidates)
     (inputs : next.network.inputs = execution.network.inputs) :
     roundPlace O remaining command next =
-      some (y, ⟨some ((serviceRecord setup timeouts leaks
+      some (y, ⟨some ((runRecord setup timeouts leaks
         ⟨remaining + 1, none, execution⟩).round command
           (next.observeEnvironment (application setup timeouts leaks)) next.network.leaked),
         toOpen setup point⟩) := by
-  rw [← serviceRecord_round (actor := none) reached]
+  rw [← runRecord_round (actor := none) reached]
   exact stands.stand_undisturbed stands.sent ⟨config, candidates, inputs⟩
     (stands.orderly.round reached)
 
@@ -450,15 +450,15 @@ theorem included (id : MessageId Player)
     {next : (application setup timeouts leaks).Execution}
     (reached : next ∈ (execution.environmentStep (application setup timeouts leaks)
       (.include id)).support) :
-    ((serviceRecord setup timeouts leaks ⟨remaining + 1, none, execution⟩).including
+    ((runRecord setup timeouts leaks ⟨remaining + 1, none, execution⟩).including
         (toOpen setup point) id).arrive y (O.outline.advance y (setup.offeredProtocol omits).noop) =
       PMF.pure (roundPlace O remaining (.include id) next) := by
   classical
   have whole := reached
   rw [ReactiveApplication.Execution.environmentStep, PMF.pure_map] at reached
   have same := (PMF.mem_support_pure_iff _ _).mp reached
-  unfold ServiceRecord.including
-  rw [serviceRecord_network]
+  unfold RunRecord.including
+  rw [runRecord_network]
   cases found : execution.network.lookup id with
   | none =>
       have still : execution.includePending (application setup timeouts leaks) id = execution := by
@@ -485,14 +485,14 @@ theorem included (id : MessageId Player)
       split
       · rename_i event chosen
         obtain ⟨named, conditions⟩ := Option.filter_eq_some_iff.mp chosen
-        obtain ⟨opened, timely⟩ := of_decide_eq_true conditions
+        obtain ⟨opened, meets⟩ := of_decide_eq_true conditions
         have ready := (execution.application.publicView_eventReady event).mp opened
-        obtain ⟨native, handled⟩ := stands.handle_isSome input named ready
-          ((State.timely_iff timeouts execution.application event).mp timely)
+        obtain ⟨onLedger, handled⟩ := stands.handle_isSome input named ready
+          ((State.timely_iff timeouts execution.application event).mp meets)
         have included : execution.includePending (application setup timeouts leaks) id =
             { execution with
               network := (execution.network.includePending id).2
-              application := native.drain
+              application := onLedger.drain
               receipts := execution.receipts ++ [(id, true)] } := by
           simp only [ReactiveApplication.Execution.includePending, network, verdict, handled,
             Option.map_some, Option.getD_some, Option.isSome_some]
@@ -509,12 +509,12 @@ theorem included (id : MessageId Player)
           cases handled : handle timeouts execution.application
               ⟨message.id, message.payload.call⟩ with
           | none => rfl
-          | some native =>
-              obtain ⟨event, named, ready, timely⟩ := open_of_handle handled
+          | some onLedger =>
+              obtain ⟨event, named, ready, meets⟩ := open_of_handle handled
               have absent := Option.filter_eq_none_iff.mp chosen event named
               exact (absent (decide_eq_true
                 ⟨(execution.application.publicView_eventReady event).mpr ready,
-                  (State.timely_iff timeouts execution.application event).mpr timely⟩)).elim
+                  (State.timely_iff timeouts execution.application event).mpr meets⟩)).elim
         have included : execution.includePending (application setup timeouts leaks) id =
             { execution with
               network := (execution.network.includePending id).2
@@ -525,7 +525,7 @@ theorem included (id : MessageId Player)
         subst same
         rw [stands.undisturbed whole rfl rfl inputs]
         exact congrArg (fun leaked => PMF.pure (some (y, DeliveryRecord.mk (some
-          (ServiceRecord.round _ _ _ leaked)) _))) kept.symm
+          (RunRecord.round _ _ _ leaked)) _))) kept.symm
 
 /-- **Letting the open event expire** completes it as if its player had left the program before it
 sent anything. If the program does not offer that, then the history stands nowhere. -/
@@ -537,7 +537,7 @@ theorem expired {event : setup.informationGraph.EventId}
     (reached : next ∈ (execution.environmentStep (application setup timeouts leaks)
       (.application (.expire event))).support) :
     roundPlace O remaining (.application (.expire event)) next =
-      if omits then some (O.left x, reaching ((serviceRecord setup timeouts leaks
+      if omits then some (O.left x, reaching ((runRecord setup timeouts leaks
         ⟨remaining + 1, none, execution⟩).completing (.application (.expire event))
           execution.network.publicView execution.application.publicView.accepted
             execution.receipts) (O.left x))
@@ -551,7 +551,7 @@ theorem expired {event : setup.informationGraph.EventId}
     obtain rfl := Bool.eq_false_iff.mpr never
     obtain ⟨⟨_, action, _, member⟩, _, _, _⟩ := completes
     obtain ⟨_, ⟨residual⟩⟩ := protocol_sourceResidual (failureProfile setup.program)
-      (bounds.onePacketMenu timeouts leaks) horizon scheduler stands.trace
+      (bounds.onePacketMenu timeouts leaks) horizon builder stands.trace
         ⟨remaining + 1, none, execution⟩ rfl
     obtain ⟨after, _⟩ := residual.step event ready action _ member
     obtain ⟨_, ⟨residual⟩⟩ := after.exists_drain
@@ -562,18 +562,18 @@ theorem expired {event : setup.informationGraph.EventId}
 
 open Classical in
 /-- What is known of the contract tells where the program was before the open event. -/
-theorem before_eq : (if (serviceRecord setup timeouts leaks ⟨remaining + 1, none, execution⟩).Sent
+theorem before_eq : (if (runRecord setup timeouts leaks ⟨remaining + 1, none, execution⟩).Sent
     then O.before y else y) = x := by
   cases packet : openPacket execution.network.inputs execution.application.publicView with
   | none =>
-      have unsent : ¬ (serviceRecord setup timeouts leaks
+      have unsent : ¬ (runRecord setup timeouts leaks
           ⟨remaining + 1, none, execution⟩).Sent := by
         intro sent
         cases (congrArg Option.isSome packet).symm.trans sent
       rw [ite_eq_right unsent]
       exact (eq_of_unsent stands.sent packet).symm
   | some message =>
-      have sent : (serviceRecord setup timeouts leaks ⟨remaining + 1, none, execution⟩).Sent :=
+      have sent : (runRecord setup timeouts leaks ⟨remaining + 1, none, execution⟩).Sent :=
         congrArg Option.isSome packet
       rw [ite_eq_left sent]
       exact O.before_eq stands.rests (moves_of_ahead? (fun _ => sent_of_callContent)
@@ -588,29 +588,29 @@ theorem sampled {event : setup.informationGraph.EventId}
         (.application (.executeSample event))).map
       (roundPlace O remaining (.application (.executeSample event))) =
       (O.outline.advance y (setup.offeredProtocol omits).noop).map fun z => some (z,
-        reaching ((serviceRecord setup timeouts leaks ⟨remaining + 1, none, execution⟩).completing
+        reaching ((runRecord setup timeouts leaks ⟨remaining + 1, none, execution⟩).completing
           (.application (.executeSample event)) execution.network.publicView
             execution.application.publicView.accepted execution.receipts) z) := by
   obtain rfl := eq_of_unsent stands.sent (stands.openPacket_sample ready chance)
   obtain ⟨action, law⟩ := execution.application.executeSample_step event ready chance
   obtain ⟨_, ⟨residual⟩⟩ := protocol_sourceResidual (failureProfile setup.program)
-    (bounds.onePacketMenu timeouts leaks) horizon scheduler stands.trace
+    (bounds.onePacketMenu timeouts leaks) horizon builder stands.trace
       ⟨remaining + 1, none, execution⟩ rfl
   -- The place after the sample, given the program history that the draw leads to.
   let record : (setup.offeredProtocol omits).History →
       Option ((setup.offeredProtocol omits).History ×
         DeliveryRecord setup timeouts leaks) := fun first => some (O.outline.settle first,
-    reaching ((serviceRecord setup timeouts leaks ⟨remaining + 1, none, execution⟩).completing
+    reaching ((runRecord setup timeouts leaks ⟨remaining + 1, none, execution⟩).completing
       (.application (.executeSample event)) execution.network.publicView
         execution.application.publicView.accepted execution.receipts) (O.outline.settle first))
-  let native : setup.informationGraph.Config → EventGraphRuntime.State setup.informationGraph :=
+  let onLedger : setup.informationGraph.Config → Ledger.State setup.informationGraph :=
     fun config => { execution.application with
       config
-      activatedAt := State.refreshActivated config execution.application.clock
-        execution.application.activatedAt }
+      readySince := State.refreshReady config execution.application.clock
+        execution.application.readySince }
   let drawn : setup.informationGraph.Config → (application setup timeouts leaks).Execution :=
     fun config => { execution with
-      application := (native config).drain
+      application := (onLedger config).drain
       environmentRecall := execution.environmentRecall ++
         [⟨execution.observeEnvironment (application setup timeouts leaks),
           .application (.executeSample event)⟩] }
@@ -641,9 +641,9 @@ theorem sampled {event : setup.informationGraph.EventId}
         change roundPlace O remaining _ (drawn config) =
           ((setup.offeredProtocol omits).historyAt? (decodedPoint setup config)).bind record
         rw [← found, Option.bind_some]
-        exact stands.completed member' (native := native config) (handle := none)
+        exact stands.completed member' (onLedger := onLedger config) (handle := none)
           ⟨⟨ready, action, decodeEventAction_chance chance action, member⟩, rfl, rfl, rfl⟩
-          rfl rfl rfl (O.drain_settles (native := native config) after state)
+          rfl rfl rfl (O.drain_settles (onLedger := onLedger config) after state)
     _ = _ := by
         rw [extended, PMF.map_comp, Outline.advance, PMF.map_comp]
         rfl
@@ -654,7 +654,7 @@ theorem idle (command : EnvironmentCommand setup.informationGraph)
       PMF.pure execution.application) :
     (execution.environmentStep (application setup timeouts leaks) (.application command)).map
         (roundPlace O remaining (.application command)) =
-      PMF.pure (some (y, ⟨some ((serviceRecord setup timeouts leaks
+      PMF.pure (some (y, ⟨some ((runRecord setup timeouts leaks
         ⟨remaining + 1, none, execution⟩).round (.application command)
           (execution.observeEnvironment (application setup timeouts leaks))
           execution.network.leaked), toOpen setup point⟩)) := by
@@ -663,16 +663,16 @@ theorem idle (command : EnvironmentCommand setup.informationGraph)
   obtain rfl := stands.environmentStep_idle command inner reached
   exact stands.undisturbed whole rfl rfl rfl
 
-/-- **A scheduler round is a passage of the service record.** -/
+/-- **A builder round is a passage of the run record.** -/
 theorem round_law (command : (application setup timeouts leaks).Command) :
     (execution.environmentStep (application setup timeouts leaks) command).map
         (roundPlace O remaining command) =
-      ((serviceRecord setup timeouts leaks ⟨remaining + 1, none, execution⟩).passage O
+      ((runRecord setup timeouts leaks ⟨remaining + 1, none, execution⟩).passage O
         (toOpen setup point) command).bind
             fun p => p.arrive y (O.outline.advance y (setup.offeredProtocol omits).noop) := by
   cases command with
   | wait =>
-      unfold ServiceRecord.passage
+      unfold RunRecord.passage
       dsimp only
       rw [PMF.pure_bind]
       refine map_eq_pure fun next reached => ?_
@@ -681,7 +681,7 @@ theorem round_law (command : (application setup timeouts leaks).Command) :
       obtain rfl := (PMF.mem_support_pure_iff _ _).mp reached
       exact stands.undisturbed whole rfl rfl rfl
   | activate who =>
-      unfold ServiceRecord.passage
+      unfold RunRecord.passage
       dsimp only
       rw [ReactiveApplication.Execution.activation_samples, PMF.map_comp, PMF.bind_map,
         ← PMF.bind_pure_comp]
@@ -690,7 +690,7 @@ theorem round_law (command : (application setup timeouts leaks).Command) :
       rw [ReactiveApplication.Execution.activation_samples]
       exact (PMF.mem_support_map_iff _ _ _).mpr ⟨selected, member, rfl⟩
   | «include» id =>
-      unfold ServiceRecord.passage
+      unfold RunRecord.passage
       dsimp only
       rw [PMF.pure_bind]
       obtain ⟨next, reached⟩ := (execution.environmentStep (application setup timeouts leaks)
@@ -702,7 +702,7 @@ theorem round_law (command : (application setup timeouts leaks).Command) :
   | application command =>
       cases command with
       | advanceClock =>
-          unfold ServiceRecord.passage
+          unfold RunRecord.passage
           dsimp only
           rw [PMF.pure_bind]
           refine map_eq_pure fun next reached => ?_
@@ -710,14 +710,14 @@ theorem round_law (command : (application setup timeouts leaks).Command) :
           obtain rfl := stands.environmentStep_clock reached
           exact stands.undisturbed whole rfl rfl rfl
       | expire event =>
-          unfold ServiceRecord.passage
+          unfold RunRecord.passage
           dsimp only
           rw [PMF.pure_bind]
           split
           · rename_i failing
             obtain ⟨opened, due, owned⟩ := failing
             obtain ⟨who, acts⟩ := Option.isSome_iff_exists.mp owned
-            unfold ServiceRecord.expiring
+            unfold RunRecord.expiring
             by_cases may : omits = true
             · rw [ite_eq_left may]
               refine map_eq_pure fun next reached => ?_
@@ -732,7 +732,7 @@ theorem round_law (command : (application setup timeouts leaks).Command) :
             exact stands.idle _ (congrArg PMF.pure
               (State.expire_still timeouts execution.application event still))
       | executeSample event =>
-          unfold ServiceRecord.passage
+          unfold RunRecord.passage
           dsimp only
           rw [PMF.pure_bind]
           split

@@ -8,7 +8,7 @@ public import Vegas.Ledger.Contract.CommitmentBinding
 
 @[expose] public section
 
-/-! # Sound carried opening evidence in the native reactive runtime
+/-! # Sound carried opening evidence on the ledger
 
 All raw responses, passive leaks, forwarding, inclusion failures, and later
 continuations preserve the truth of every opening certificate. The fact is
@@ -17,7 +17,7 @@ about its candidate, independently of event readiness or accepted association.
 
 noncomputable section
 
-namespace Vegas.EventGraphRuntime
+namespace Vegas.Ledger
 
 open Interaction
 
@@ -44,10 +44,10 @@ theorem openingFactInvariant (timeouts : EventTimeouts graph)
     have fixed : state.candidates.lookup fact.handle ≠ .fresh := by
       rw [valid]
       simp
-    obtain ⟨native, handled, nextEq⟩ := reactiveHandle_call accepted
+    obtain ⟨onLedger, handled, nextEq⟩ := reactiveHandle_call accepted
     change next.candidates.lookup fact.handle = .openable fact.raw
-    rw [← nextEq, native.drain_tables.2.1]
-    exact (handle_lookup_of_not_fresh timeouts state native
+    rw [← nextEq, onLedger.drain_tables.2.1]
+    exact (handle_lookup_of_not_fresh timeouts state onLedger
       ⟨message.id, message.payload.call⟩ fact.handle fixed handled).trans valid
   environment state command next valid reached := by
     change next.candidates.lookup fact.handle = .openable fact.raw
@@ -69,4 +69,4 @@ def packetEvidence (timeouts : EventTimeouts graph)
       apply received message member fact
       simp [evidence]) fact (by simpa using certified)
 
-end Vegas.EventGraphRuntime
+end Vegas.Ledger

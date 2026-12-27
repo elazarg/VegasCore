@@ -28,23 +28,23 @@ noncomputable section
 namespace Vegas
 
 open SourceProgram GameTheory GameTheory.Protocol GameTheory.Protocol.ExecutionProtocol
-  GameTheory.Protocol.InformationModel GameTheory.Math.Probability Interaction EventGraphRuntime
+  GameTheory.Protocol.InformationModel GameTheory.Math.Probability Interaction Ledger
 
 variable {Player : Type} [DecidableEq Player] [Fintype Player] {L : IExpr} [IExpr.ResultTypes L]
   {setup : Setup (Player := Player) (L := L)} {omits : Bool} {O : ProgramOutline setup omits}
   {timeouts : EventTimeouts setup.informationGraph}
   {leaks : MessageNetwork.ObservationRule Player (WitnessedPacket setup.informationGraph)}
   {bounds : MessageBounds setup.informationGraph} {horizon : Nat}
-  {scheduler : (application setup timeouts leaks).Scheduler}
-  {h : (onePacketProtocol setup timeouts leaks bounds horizon scheduler).History}
+  {builder : (application setup timeouts leaks).Builder}
+  {h : (onePacketProtocol setup timeouts leaks bounds horizon builder).History}
   {control : (application setup timeouts leaks).Control}
   {x y : (setup.offeredProtocol omits).History}
   {point : ProtocolState setup.program} {who : Player}
   {d : DeliveryRecord setup timeouts leaks}
 
-local notation "E" => onePacketProtocol setup timeouts leaks bounds horizon scheduler
-local notation "N" => onePacketInformation setup timeouts leaks bounds horizon scheduler
-local notation "D" => delivery O timeouts leaks bounds horizon scheduler
+local notation "E" => onePacketProtocol setup timeouts leaks bounds horizon builder
+local notation "N" => onePacketInformation setup timeouts leaks bounds horizon builder
+local notation "D" => delivery O timeouts leaks bounds horizon builder
 local notation "Past" => control.execution.logs who
 local notation "View" => control.execution.observe (application setup timeouts leaks) who
 
@@ -124,7 +124,7 @@ theorem sent_of_omission {choice : (setup.offeredModel omits).Choice who
 /-- **A turn is for a decision of the program.** -/
 theorem exists_programTurn : ∃ source : (setup.offeredModel omits).InformationSite who,
     source.1 = (setup.offeredModel omits).infoOf who x.trace ∧
-      ProgramTurn O timeouts leaks bounds horizon scheduler source ((N).infoOf who h.trace) := by
+      ProgramTurn O timeouts leaks bounds horizon builder source ((N).infoOf who h.trace) := by
   obtain ⟨source, seen⟩ := (setup.offeredModel omits).exists_informationSite_of_active who x
     (by rw [turn.state]; exact ProtocolState.not_terminal_of_actor _ _ _ _ turn.acts)
     (by rw [turn.state]; exact turn.acts)
@@ -132,7 +132,7 @@ theorem exists_programTurn : ∃ source : (setup.offeredModel omits).Information
   · rw [turn.info turn.acting, turn.view_eq, seen]
     exact setup.offered_info who x.trace
   · exact (bounds.onePacket_history_info_normal timeouts leaks (initialDistribution setup) horizon
-      scheduler who h).symm
+      builder who h).symm
 
 end AtTurn
 
@@ -172,25 +172,25 @@ theorem Stands.atTurn_of_pending (stands : Stands O h control x point y)
 /-- A turn for a decision of the program is a turn in the delivered game. -/
 theorem ProgramTurn.delivered {source : (setup.offeredModel omits).InformationSite who}
     {site : (N).InformationSite who}
-    (turn : ProgramTurn O timeouts leaks bounds horizon scheduler source site.1) :
+    (turn : ProgramTurn O timeouts leaks bounds horizon builder source site.1) :
     (D).Own who site.1 :=
-  bounds.onePacket_site_info_normal timeouts leaks (initialDistribution setup) horizon scheduler who
+  bounds.onePacket_site_info_normal timeouts leaks (initialDistribution setup) horizon builder who
     site ▸ turn.own
 
 /-- **An assessment that follows the program keeps its decisions and beliefs.** -/
 theorem delivery_fidelity [Finite (setup.offeredProtocol omits).History]
-    [(application setup timeouts leaks).FiniteNature (initialDistribution setup) scheduler]
+    [(application setup timeouts leaks).FiniteNature (initialDistribution setup) builder]
     (covers : bounds.CoversOutputValues)
     (capacity : ∀ who, bindingEventCount setup.informationGraph who < bounds.candidateCount)
     (laws : (D).Laws) {assessment : (setup.offeredModel omits).BehavioralAssessment}
-    {native : (N).BehavioralAssessment} {lottery : (D).Key → PMF (Option (D).Way)}
+    {onLedger : (N).BehavioralAssessment} {lottery : (D).Key → PMF (Option (D).Way)}
     {hidden : (D).Key → PMF (D).Record}
-    (follows : (D).Follows laws assessment native lottery hidden)
+    (follows : (D).Follows laws assessment onLedger lottery hidden)
     {program : (who : Player) → (setup.offeredModel omits).BehavioralPolicy who}
     (mixed : ∀ who (site : (setup.offeredModel omits).InformationSite who),
       FullSupport (program who site.1)) :
-    AssessmentFidelity O timeouts leaks bounds horizon scheduler
-      (bounds.onePacketMenu timeouts leaks) assessment native where
+    AssessmentFidelity O timeouts leaks bounds horizon builder
+      (bounds.onePacketMenu timeouts leaks) assessment onLedger where
   coverage := by
     intro who source
     obtain ⟨sourceHistory, running, _⟩ := source.2
@@ -211,7 +211,7 @@ theorem delivery_fidelity [Finite (setup.offeredProtocol omits).History]
     have own := turn.delivered
     obtain rfl : source = ⟨(D).view who site.1, laws.isDecisionInfo own⟩ :=
       Subtype.ext turn.projected
-    have replays : ∀ k ∈ (native.belief who site).support,
+    have replays : ∀ k ∈ (onLedger.belief who site).support,
         (programHistory? setup timeouts leaks k.1.state).map O.outline.spot =
           ((D).sketch ((D).place k.1)).map Prod.fst := by
       intro k member
@@ -264,7 +264,7 @@ section Whole
 
 variable {O : ProgramOutline setup false} {x y : setup.intendedProtocol.History}
 
-local notation "W" => delivery O timeouts leaks bounds horizon scheduler
+local notation "W" => delivery O timeouts leaks bounds horizon builder
 
 variable {past : List (application setup timeouts leaks).PlayerEntry}
   {view : (application setup timeouts leaks).PlayerView}
@@ -337,7 +337,7 @@ theorem honestResponse_eq (assessment : setup.intendedModel.BehavioralAssessment
 
 /-- An honest player always sends. -/
 theorem honestChoice_eq (assessment : setup.intendedModel.BehavioralAssessment) :
-    honestChoice setup timeouts leaks bounds (initialDistribution setup) horizon scheduler
+    honestChoice setup timeouts leaks bounds (initialDistribution setup) horizon builder
         assessment who (some (Past, View)) =
       (assessment.strategy who _).map ((W).play who (some (Past, View)) .send) := by
   change (honestResponse setup timeouts leaks assessment who Past View).map _ = _
@@ -369,12 +369,12 @@ theorem Ends.exists_atTurn (ends : Ends h control)
     pending⟩
 
 variable (O) in
-/-- At a clean service boundary nothing is under way. -/
+/-- At a clean ledger boundary nothing is under way. -/
 theorem exists_stands_of_boundary {rank : Nat}
     {anchor : (application setup timeouts leaks).Execution}
     (state : h.state = some ⟨horizon - anchor.environmentRecall.length, none, anchor⟩)
-    (boundary : ReachedBoundary setup timeouts leaks horizon scheduler rank anchor)
-    (decoded : sourceServicePrefix? setup rank anchor.application.config = some point)
+    (boundary : ReachedBoundary setup timeouts leaks horizon builder rank anchor)
+    (decoded : orderedPrefix? setup rank anchor.application.config = some point)
     (intended : ProtocolState.Intended setup.program point) :
     ∃ x, Stands O h ⟨horizon - anchor.environmentRecall.length, none, anchor⟩ x point x ∧
       (deliveryRecord setup timeouts leaks
@@ -396,7 +396,7 @@ theorem exists_stands_of_boundary {rank : Nat}
       fun player late => ?_⟩
   · obtain ⟨entry, member, _, turn⟩ := stands.exists_turn_of_input input named
     exact untouched event opened _ entry member turn
-  · obtain ⟨event, turn, opened, _, found, _⟩ := (ServiceRecord.late_eq_some_iff _).mp late
+  · obtain ⟨event, turn, opened, _, found, _⟩ := (RunRecord.late_eq_some_iff _).mp late
     obtain ⟨entry, member, rfl⟩ := List.mem_map.mp (List.mem_of_find?_eq_some found)
     exact untouched event opened _ entry member (of_decide_eq_true (List.find?_some
       (p := fun turn : TurnRecord setup timeouts leaks =>
@@ -405,20 +405,21 @@ theorem exists_stands_of_boundary {rank : Nat}
 /-- **If players may not omit actions, then an assessment that follows the program keeps its packets
 and results too.** -/
 theorem delivery_whole_fidelity [Finite setup.intendedProtocol.History]
-    [(application setup timeouts leaks).FiniteNature (initialDistribution setup) scheduler]
-    (completes : CompletesPlay timeouts leaks (initialDistribution setup) horizon scheduler)
+    [(application setup timeouts leaks).FiniteNature (initialDistribution setup) builder]
+    (completes : CompletesPlay timeouts leaks (initialDistribution setup) horizon builder)
     (covers : bounds.CoversOutputValues)
     (capacity : ∀ who, bindingEventCount setup.informationGraph who < bounds.candidateCount)
     (wellFormed : setup.WellFormed)
-    (laws : (delivery (.whole wellFormed) timeouts leaks bounds horizon scheduler).Laws)
-    {intended : setup.intendedModel.BehavioralAssessment} {native : (N).BehavioralAssessment}
+    (laws : (delivery (.whole wellFormed) timeouts leaks bounds horizon builder).Laws)
+    {intended : setup.intendedModel.BehavioralAssessment} {onLedger : (N).BehavioralAssessment}
     {lottery : _} {hidden : _}
-    (follows : (delivery (.whole wellFormed) timeouts leaks bounds horizon scheduler).Follows laws
-      intended native lottery hidden)
+    (follows : (delivery (.whole wellFormed) timeouts leaks bounds horizon builder).Follows laws
+      intended onLedger lottery hidden)
     {program : (who : Player) → setup.intendedModel.BehavioralPolicy who}
     (mixed : ∀ who (site : setup.intendedModel.InformationSite who),
       FullSupport (program who site.1)) :
-    OnePacketAssessmentFidelity setup timeouts leaks bounds horizon scheduler intended native where
+    OnePacketAssessmentFidelity setup timeouts leaks bounds horizon builder intended onLedger
+      where
   wellFormed := wellFormed
   program := delivery_fidelity covers capacity laws follows mixed
   strategy := by
@@ -430,9 +431,9 @@ theorem delivery_whole_fidelity [Finite setup.intendedProtocol.History]
       info.symm.trans (turn.info turn.acting)
     suffices claim : ∀ info, info = some (control.execution.logs who,
         control.execution.observe (application setup timeouts leaks) who) →
-        (delivery (.whole wellFormed) timeouts leaks bounds horizon scheduler).Own who info →
-        native.strategy who info = honestChoice setup timeouts leaks bounds
-          (initialDistribution setup) horizon scheduler intended who info from
+        (delivery (.whole wellFormed) timeouts leaks bounds horizon builder).Own who info →
+        onLedger.strategy who info = honestChoice setup timeouts leaks bounds
+          (initialDistribution setup) horizon builder intended who info from
       claim _ here ⟨h, x, _, acting, info⟩
     rintro _ rfl own
     rw [follows.plays who _ (laws.asked own),
@@ -451,7 +452,7 @@ theorem delivery_whole_fidelity [Finite setup.intendedProtocol.History]
     obtain ⟨h', _, placed, same⟩ := laws.exists_place mixed acting.1
       (laws.knows acting acting rfl view)
     obtain rfl := (ProgramOutline.whole wellFormed).eq_of_spot same
-    have acting' : (delivery (.whole wellFormed) timeouts leaks bounds horizon scheduler).Acting who
+    have acting' : (delivery (.whole wellFormed) timeouts leaks bounds horizon builder).Acting who
       h' sourceHistory.1 d := ⟨placed, acting.2⟩
     refine ⟨⟨h', (laws.tells acting acting' view rfl).trans info⟩, ?_⟩
     obtain ⟨_, _, _, turn, _⟩ := atTurn_of_turn acting'.1 acting'.2
@@ -471,7 +472,7 @@ theorem delivery_whole_fidelity [Finite setup.intendedProtocol.History]
       omega
     · rw [stands.state]
       unfold sourceContinuation
-      rw [show serviceSourcePrefix? setup _ rank anchor.application.config = some point from
+      rw [show decodedPrefix? setup _ rank anchor.application.config = some point from
         decoded]
 
 end Whole

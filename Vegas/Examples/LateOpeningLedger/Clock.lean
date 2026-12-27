@@ -3,7 +3,7 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import Vegas.Examples.LateOpeningLedger.Model
-public import Interaction.ReactiveServiceInvariant
+public import Interaction.ReactiveRunInvariant
 public import Vegas.Ledger.Builder.Progress
 
 @[expose] public section
@@ -14,9 +14,9 @@ noncomputable section
 
 namespace Vegas.Examples.LateOpeningLedger
 
-open SourceProgram EventGraph EventGraphRuntime Interaction
+open SourceProgram EventGraph Ledger Interaction
   GameTheory.Protocol GameTheory.Math.Probability
-open LateOpeningRuntimeSource
+open LateOpeningSource
 
 def stageTicks : Nat → Nat
   | 2 | 6 | 9 | 15 | 16 | 17 | 21 | 22 | 23 | 24 => 1
@@ -40,10 +40,10 @@ theorem lottery_passive (q : Chance) (view : app.EnvironmentView)
   · obtain rfl := (PMF.mem_support_pure_iff _ _).mp waited
     exact ⟨rfl, rfl⟩
 
-theorem scheduler_ticks (q : Chance)
+theorem builder_ticks (q : Chance)
     (past : List app.EnvironmentEntry) (view : app.EnvironmentView)
     (command : app.Command)
-    (selected : command ∈ (scheduler q past view).support) :
+    (selected : command ∈ (builder q past view).support) :
     (reactiveTicks deadlines) leaks command = stageTicks past.length := by
   change command ∈ (LateOpeningLedger.command q past.length view).support at selected
   generalize positionEq : past.length = position at selected ⊢
@@ -82,7 +82,7 @@ theorem environmentRecall_step (execution next : app.Execution) (command : app.C
   rfl
 
 theorem clock_invariant (q : Chance) :
-    app.ServiceInvariant (scheduler q) Clocked where
+    app.RunInvariant (builder q) Clocked where
   respond execution who action clocked := by
     unfold Clocked at clocked ⊢
     rw [reactive_respond_clock deadlines leaks, app.respond_environmentRecall]
@@ -90,7 +90,7 @@ theorem clock_invariant (q : Chance) :
   environment execution next command clocked selected reached := by
     unfold Clocked at clocked ⊢
     rw [(reactive_environmentStep_clock deadlines) leaks execution next command reached,
-      clocked, scheduler_ticks q _ _ command selected,
+      clocked, builder_ticks q _ _ command selected,
       environmentRecall_step execution next command reached,
       List.length_append, List.length_singleton, clockAt_succ]
 
@@ -102,7 +102,7 @@ private theorem clock_initial (state : app.State) (supported : state ∈ initial
 /-- The declared public clocks hold on every raw history, including histories
 with malformed packets, duplicate sends, arbitrary forwarding and silence. -/
 theorem clock_history (q : Chance) (control : app.Control)
-    (trace : (app.protocol initial horizon (scheduler q)).Trace (some control)) :
+    (trace : (app.protocol initial horizon (builder q)).Trace (some control)) :
     control.execution.application.clock = clockAt control.execution.environmentRecall.length :=
   (clock_invariant q).history initial horizon clock_initial trace
 

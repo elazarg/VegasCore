@@ -10,7 +10,7 @@ public import Interaction.ReactiveMessageIdentity
 
 /-! # Count reports from observed signed envelopes -/
 
-namespace Vegas.EventGraphRuntime
+namespace Vegas.Ledger
 
 open Interaction
 
@@ -61,9 +61,9 @@ by that sender. Other senders' traffic may be entirely absent. -/
 theorem observedCountReports_sender_history (timeouts : EventTimeouts graph)
     (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
     (initial : PMF (State graph)) (horizon : ℕ)
-    (scheduler : (reactiveApplication timeouts leaks).Scheduler)
+    (builder : (reactiveApplication timeouts leaks).Builder)
     (control : (reactiveApplication timeouts leaks).Control)
-    (trace : ((reactiveApplication timeouts leaks).protocol initial horizon scheduler).Trace
+    (trace : ((reactiveApplication timeouts leaks).protocol initial horizon builder).Trace
       (some control))
     (sender : Player) (seen : List (Message Player (WitnessedPacket graph)))
     (authentic : seen ⊆ control.execution.network.inputs)
@@ -72,8 +72,8 @@ theorem observedCountReports_sender_history (timeouts : EventTimeouts graph)
       ∃ m ∈ control.execution.network.inputs, m.sender = sender ∧
         countPermits control.execution.network.inputs m = false := by
   let app := reactiveApplication timeouts leaks
-  have unique := app.uniqueIds_history scheduler initial horizon control trace
-  have ordered := app.inputSerialsInOrder_history scheduler initial horizon trace
+  have unique := app.uniqueIds_history builder initial horizon control trace
+  have ordered := app.inputSerialsInOrder_history builder initial horizon trace
   have serials := ordered sender
   simp only [List.find?_isSome, beq_iff_eq]
   constructor
@@ -175,4 +175,4 @@ theorem forbiddenSubmission_sameView (sender observer : Player) (call : Payload 
   have valid := ((countPermits_eq_true_iff ..).mp yes).1
   simp [MessageNetwork.submit] at valid
 
-end Vegas.EventGraphRuntime
+end Vegas.Ledger

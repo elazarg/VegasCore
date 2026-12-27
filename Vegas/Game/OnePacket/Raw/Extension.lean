@@ -12,22 +12,22 @@ public import Vegas.Ledger.Audit.OnePacketMenu
 
 /-! # Sequential equilibria of the one-packet game under the count audit
 
-The one-packet game restricts the bounded effective runtime to silence and to packets that the
-count rule permits. Both have the same application, scheduler, observations, horizon and initial
+The one-packet game restricts the bounded effective ledger to silence and to packets that the
+count rule permits. Both have the same application, builder, observations, horizon and initial
 law. The payoff is a state utility minus the deposit for each collected count charge.
 
 The audit charges nobody in the one-packet game. An excluded response transmits a packet that the
 rule forbids, and the packet stays forbidden. So coverage bounds from below the probability that
 its sender is charged, whatever follows. If the rate times the deposit is at least what a player
 can gain, then every sequential equilibrium of the one-packet game extends to the bounded
-effective runtime and to the bounded raw runtime, with the same law of play and no charge on its
-paths (`Vegas.EventGraphRuntime.MessageBounds.onePacket_raw_sequentialEquilibrium`). A missed
+effective ledger and to the bounded raw ledger, with the same law of play and no charge on its
+paths (`Vegas.Ledger.MessageBounds.onePacket_raw_sequentialEquilibrium`). A missed
 binding is not charged. The utility can treat it as a disqualification.
 -/
 
 noncomputable section
 
-namespace Vegas.EventGraphRuntime
+namespace Vegas.Ledger
 
 open Interaction GameTheory GameTheory.Protocol GameTheory.Protocol.ExecutionProtocol
   GameTheory.Math.Probability GameTheory.Enforcement
@@ -46,47 +46,47 @@ response menu. -/
 theorem countForbidden_collection_committed [Finite Player]
     (menu : (reactiveApplication timeouts leaks).ResponseMenu)
     (initial : PMF (reactiveApplication timeouts leaks).State) (horizon : Nat)
-    (scheduler : (reactiveApplication timeouts leaks).Scheduler)
-    (certificate : (menu.protocol initial horizon scheduler).WellFoundedHistories)
-    (service : EvidenceReportService (CountEvidence graph))
+    (builder : (reactiveApplication timeouts leaks).Builder)
+    (certificate : (menu.protocol initial horizon builder).WellFoundedHistories)
+    (collector : EvidenceCollector (CountEvidence graph))
     (observationRate deliveryRate : Player → ℝ)
     (delivery_nonnegative : ∀ who, 0 ≤ deliveryRate who)
-    (coverage : CountEvidenceCoverage service observationRate deliveryRate)
-    (profile : ∀ player, (menu.information initial horizon scheduler).BehavioralPolicy player)
-    (history : (menu.protocol initial horizon scheduler).History)
+    (coverage : CountEvidenceCoverage collector observationRate deliveryRate)
+    (profile : ∀ player, (menu.information initial horizon builder).BehavioralPolicy player)
+    (history : (menu.protocol initial horizon builder).History)
     (who : Player) (remaining : Nat) (execution : (reactiveApplication timeouts leaks).Execution)
     (current : history.state = some ⟨remaining, some who, execution⟩)
-    (info : (menu.information initial horizon scheduler).InfoState who)
-    (choice : (menu.information initial horizon scheduler).Choice who info)
-    (observed : (menu.information initial horizon scheduler).infoOf who history.trace = info)
+    (info : (menu.information initial horizon builder).InfoState who)
+    (choice : (menu.information initial horizon builder).Choice who info)
+    (observed : (menu.information initial horizon builder).infoOf who history.trace = info)
     (material : (reactiveApplication timeouts leaks).Submission)
     (selected : choice.1 = some ⟨some material⟩)
     (forbidden : countPermits ((reactiveApplication timeouts leaks).outputs (execution.logs who))
       (localEnvelope timeouts leaks who (execution.logs who)
         (execution.observe (reactiveApplication timeouts leaks) who) material) = false) :
     observationRate who * deliveryRate who ≤
-      expect ((menu.information initial horizon scheduler).runBehavioralTerminalFrom certificate
-        (Profile.update (sig := (menu.information initial horizon scheduler).behavioralSignature)
+      expect ((menu.information initial horizon builder).runBehavioralTerminalFrom certificate
+        (Profile.update (sig := (menu.information initial horizon builder).behavioralSignature)
           profile who ((profile who).commit info choice)) history)
         (fun final => TerminalAudit.charge (reactiveApplication timeouts leaks).stateTraffic
-          (countAudit timeouts leaks service.sample) final.state who) := by
+          (countAudit timeouts leaks collector.sample) final.state who) := by
   classical
   let : Fintype Player := Fintype.ofFinite Player
   subst info
   let app := reactiveApplication timeouts leaks
-  let model := menu.information initial horizon scheduler
-  let protocol := menu.protocol initial horizon scheduler
+  let model := menu.information initial horizon builder
+  let protocol := menu.protocol initial horizon builder
   let updated := Profile.update (sig := model.behavioralSignature) profile who
     ((profile who).commit (model.infoOf who history.trace) choice)
   let observe := fun final : protocol.History => app.stateTraffic final.state
   change observationRate who * deliveryRate who ≤
     expect (model.runBehavioralTerminalFrom certificate updated history)
-      (fun final => TerminalAudit.charge observe (countAudit timeouts leaks service.sample)
+      (fun final => TerminalAudit.charge observe (countAudit timeouts leaks collector.sample)
         final who)
-  let rawTrace := menu.toRawTrace initial horizon scheduler history.trace
-  have traceBound := app.trace_bound initial horizon scheduler rawTrace
+  let rawTrace := menu.toRawTrace initial horizon builder history.trace
+  have traceBound := app.trace_bound initial horizon builder rawTrace
   have traceLength : rawTrace.length = history.trace.length :=
-    menu.toRawTrace_length initial horizon scheduler history.trace
+    menu.toRawTrace_length initial horizon builder history.trace
   have positive : 0 < app.rank horizon history.state := by
     rw [current]
     change 0 < 2 * remaining + 1
@@ -95,15 +95,15 @@ theorem countForbidden_collection_committed [Finite Player]
   have fuelEq : 1 + fuel = 2 * horizon + 1 - history.trace.length := by
     dsimp only [fuel]
     omega
-  have committed := menu.run_commit_response initial horizon scheduler profile
+  have committed := menu.run_commit_response initial horizon builder profile
     history who remaining execution current choice ⟨some material⟩ selected
   change (model.runBehavioralFrom updated 1 history).map History.state = _ at committed
-  have activeTrace : (app.protocol initial horizon scheduler).Trace
+  have activeTrace : (app.protocol initial horizon builder).Trace
       (some ⟨remaining, some who, execution⟩) := current ▸ rawTrace
   have recalled := countRecall_history timeouts leaks activeTrace
   obtain ⟨inputs, fresh, _⟩ := countPermits_respond timeouts leaks execution recalled who material
   rw [model.runBehavioralTerminalFrom_eq_remaining certificate updated
-    (menu.bounded initial horizon scheduler) history, ← fuelEq,
+    (menu.bounded initial horizon builder) history, ← fuelEq,
     model.runBehavioralFrom_add]
   refine expect_bind_ge_constant_on_support _ _ _ _
     (TerminalAudit.payoffIntegrable_charge _ _ _ _) ?_
@@ -116,10 +116,10 @@ theorem countForbidden_collection_committed [Finite Player]
       exact ⟨next, supported, rfl⟩
     rw [committed] at member
     exact (PMF.mem_support_pure_iff _ _).mp member
-  exact app.audit_collection_continuation menu initial horizon scheduler countPermits
+  exact app.audit_collection_continuation menu initial horizon builder countPermits
     (fun left right message same => countPermits_congr left right message same)
-    (countAudit timeouts leaks service.sample) (fun who => observationRate who * deliveryRate who)
-    (countAudit_collection timeouts leaks service observationRate deliveryRate
+    (countAudit timeouts leaks collector.sample) (fun who => observationRate who * deliveryRate who)
+    (countAudit_collection timeouts leaks collector observationRate deliveryRate
       delivery_nonnegative coverage) updated fuel next
     ⟨remaining, none, execution.respond app who ⟨some material⟩⟩ nextState _
     (by rw [inputs]; exact List.mem_append_right _ (List.mem_singleton_self _))
@@ -130,26 +130,26 @@ namespace MessageBounds
 variable (bounds : MessageBounds graph) (timeouts : EventTimeouts graph)
   (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
   (initial : PMF (State graph)) (horizon : Nat)
-  (scheduler : (reactiveApplication timeouts leaks).Scheduler)
+  (builder : (reactiveApplication timeouts leaks).Builder)
 
 /-- The one-packet game as an action restriction of the bounded effective
-game. It changes no application state, observation, response or scheduler
+game. It changes no application state, observation, response or builder
 step. -/
 def onePacketRestriction :
-    ((bounds.onePacketMenu timeouts leaks).information initial horizon scheduler).ActionRestriction
-      ((bounds.menu timeouts leaks).information initial horizon scheduler) :=
+    ((bounds.onePacketMenu timeouts leaks).information initial horizon builder).ActionRestriction
+      ((bounds.menu timeouts leaks).information initial horizon builder) :=
   ReactiveApplication.ResponseMenu.IncludedIn.actionRestriction
-    (bounds.onePacketMenu_in_effective timeouts leaks) initial horizon scheduler
+    (bounds.onePacketMenu_in_effective timeouts leaks) initial horizon builder
 
 /-- An excluded choice is, at a decision input, a transmission whose local
 envelope the count verdict forbids against own earlier packets. -/
 theorem onePacketRestriction_extra (who : Player)
     (site : ((bounds.onePacketMenu timeouts leaks).information initial horizon
-      scheduler).InformationSite who)
-    (action : ((bounds.menu timeouts leaks).information initial horizon scheduler).Choice who
-      ((bounds.onePacketRestriction timeouts leaks initial horizon scheduler).site who site).1)
+      builder).InformationSite who)
+    (action : ((bounds.menu timeouts leaks).information initial horizon builder).Choice who
+      ((bounds.onePacketRestriction timeouts leaks initial horizon builder).site who site).1)
     (extra : action ∉ Set.range
-      ((bounds.onePacketRestriction timeouts leaks initial horizon scheduler).choice who site.1)) :
+      ((bounds.onePacketRestriction timeouts leaks initial horizon builder).choice who site.1)) :
     ∃ past view material, site.1 = some (past, view) ∧ action.1 = some ⟨some material⟩ ∧
       countPermits ((reactiveApplication timeouts leaks).outputs past)
         (localEnvelope timeouts leaks who past view material) = false := by
@@ -161,11 +161,11 @@ theorem onePacketRestriction_extra (who : Player)
       obtain ⟨_, _, response, member⟩ := occurs
       cases member
   | some data =>
-      change (effective.information initial horizon scheduler).Choice who (some data) at action
-      change action ∉ Set.range ((included.actionRestriction initial horizon scheduler).choice
+      change (effective.information initial horizon builder).Choice who (some data) at action
+      change action ∉ Set.range ((included.actionRestriction initial horizon builder).choice
         who (some data)) at extra
       obtain ⟨response, value, available, absent⟩ := included.extra_choice_response
-        initial horizon scheduler who data.1 data.2 action extra
+        initial horizon builder who data.1 data.2 action extra
       obtain ⟨material, sent, rejected⟩ := bounds.onePacket_extra timeouts leaks who data.1 data.2
         response available absent
       refine ⟨data.1, data.2, material, rfl, ?_, rejected⟩
@@ -179,93 +179,93 @@ private raw-response aliases. Every retained decision law and belief is kept,
 including at information sites outside the equilibrium path. -/
 def ExtendsOnePacketAssessment
     (source : ((bounds.onePacketMenu timeouts leaks).information initial horizon
-      scheduler).BehavioralAssessment)
+      builder).BehavioralAssessment)
     (target : ((bounds.rawMenu timeouts leaks).information initial horizon
-      scheduler).BehavioralAssessment) : Prop :=
+      builder).BehavioralAssessment) : Prop :=
   ∃ effective : ((bounds.menu timeouts leaks).information initial horizon
-      scheduler).BehavioralAssessment,
-    (bounds.onePacketRestriction timeouts leaks initial horizon scheduler).ExtendsProfile
+      builder).BehavioralAssessment,
+    (bounds.onePacketRestriction timeouts leaks initial horizon builder).ExtendsProfile
       source.strategy effective.strategy ∧
     (∀ who site, effective.belief who
-        ((bounds.onePacketRestriction timeouts leaks initial horizon scheduler).site who site) =
+        ((bounds.onePacketRestriction timeouts leaks initial horizon builder).site who site) =
       (source.belief who site).map
-        ((bounds.onePacketRestriction timeouts leaks initial horizon scheduler).informationHistory
+        ((bounds.onePacketRestriction timeouts leaks initial horizon builder).informationHistory
           who site)) ∧
     target.strategy = (fun who => bounds.canonicalRawPolicy timeouts leaks
-      initial horizon scheduler who (effective.strategy who)) ∧
+      initial horizon builder who (effective.strategy who)) ∧
     ∀ who (site : ((bounds.rawMenu timeouts leaks).information initial horizon
-        scheduler).InformationSite who),
+        builder).InformationSite who),
       (target.belief who site).map
           ((reactiveNormalization timeouts leaks).informationHistory (bounds.rawMenu timeouts
-            leaks) (bounds.rawMenu_recall timeouts leaks) initial horizon scheduler who site.1) =
+            leaks) (bounds.rawMenu_recall timeouts leaks) initial horizon builder who site.1) =
         effective.belief who ((reactiveNormalization timeouts leaks).site
           (bounds.rawMenu timeouts leaks) (bounds.rawMenu_recall timeouts leaks)
-            initial horizon scheduler who site)
+            initial horizon builder who site)
 
 open Classical in
-/-- **One-packet equilibria extend to the bounded effective runtime.** Under
+/-- **One-packet equilibria extend to the bounded effective ledger.** Under
 coverage of forbidden count evidence, if the coverage rate times the deposit
 covers every difference from terminal one-packet utility to terminal
-effective-runtime utility, every sequential
+utility of the effective ledger, every sequential
 equilibrium of the one-packet game under the utility extends to a sequential
-equilibrium of the bounded effective runtime under the utility minus the
+equilibrium of the bounded effective ledger under the utility minus the
 deposit for each collected count charge. The extension keeps the strategies
 and beliefs at every one-packet site, has the same terminal law and the same
 joint law of terminal history and realized payoffs, and charges nobody on its
 paths. -/
 theorem onePacket_sequentialEquilibrium_extends
-    [(reactiveApplication timeouts leaks).FiniteNature initial scheduler]
-    (service : EvidenceReportService (CountEvidence graph))
+    [(reactiveApplication timeouts leaks).FiniteNature initial builder]
+    (collector : EvidenceCollector (CountEvidence graph))
     (observationRate deliveryRate : Player → ℝ)
     (delivery_nonnegative : ∀ who, 0 ≤ deliveryRate who)
-    (coverage : CountEvidenceCoverage service observationRate deliveryRate)
+    (coverage : CountEvidenceCoverage collector observationRate deliveryRate)
     (utility : (reactiveApplication timeouts leaks).ProtocolState → Player → ℝ)
     (deposit : Player → ℝ)
     (deposit_nonnegative : ∀ who, 0 ≤ deposit who)
     (sufficient : ∀
       (compliant : ((bounds.onePacketMenu timeouts leaks).protocol initial horizon
-        scheduler).TerminalHistory)
+        builder).TerminalHistory)
       (raw : ((bounds.menu timeouts leaks).protocol initial horizon
-        scheduler).TerminalHistory) who,
+        builder).TerminalHistory) who,
       utility raw.1.state who - utility compliant.1.state who ≤
         observationRate who * deliveryRate who * deposit who) :
     let onePacket := bounds.onePacketMenu timeouts leaks
     let effective := bounds.menu timeouts leaks
-    let restriction := bounds.onePacketRestriction timeouts leaks initial horizon scheduler
-    let sourceCertificate := (onePacket.bounded initial horizon scheduler).wellFoundedHistories
-    let targetCertificate := (effective.bounded initial horizon scheduler).wellFoundedHistories
+    let restriction := bounds.onePacketRestriction timeouts leaks initial horizon builder
+    let sourceCertificate := (onePacket.bounded initial horizon builder).wellFoundedHistories
+    let targetCertificate := (effective.bounded initial horizon builder).wellFoundedHistories
     let observe := (reactiveApplication timeouts leaks).stateTraffic
-    let audit := countAudit timeouts leaks service.sample
+    let audit := countAudit timeouts leaks collector.sample
     let payoff := TerminalAudit.utility utility observe audit deposit
     let settle := TerminalAudit.settlement utility observe audit deposit
-    ∀ source : (onePacket.information initial horizon scheduler).BehavioralAssessment,
+    ∀ source : (onePacket.information initial horizon builder).BehavioralAssessment,
       source.IsSequentialEquilibrium
-        (onePacket.decisionInformationAntichain initial horizon scheduler) sourceCertificate
+        (onePacket.decisionInformationAntichain initial horizon builder) sourceCertificate
         (fun who final => utility final.state who) →
-    ∃ target : (effective.information initial horizon scheduler).BehavioralAssessment,
+    ∃ target : (effective.information initial horizon builder).BehavioralAssessment,
       target.IsSequentialEquilibrium
-        (effective.decisionInformationAntichain initial horizon scheduler) targetCertificate
+        (effective.decisionInformationAntichain initial horizon builder) targetCertificate
         (fun who final => payoff final.state who) ∧
       restriction.ExtendsProfile source.strategy target.strategy ∧
       (∀ who site, target.belief who (restriction.site who site) =
         (source.belief who site).map (restriction.informationHistory who site)) ∧
-      ((onePacket.information initial horizon scheduler).runBehavioralTerminalFrom
+      ((onePacket.information initial horizon builder).runBehavioralTerminalFrom
           sourceCertificate source.strategy
-          (onePacket.protocol initial horizon scheduler).initHistory).map restriction.history =
-        (effective.information initial horizon scheduler).runBehavioralTerminalFrom
+          (onePacket.protocol initial horizon builder).initHistory).map restriction.history =
+        (effective.information initial horizon builder).runBehavioralTerminalFrom
           targetCertificate target.strategy
-          (effective.protocol initial horizon scheduler).initHistory ∧
-      ((onePacket.information initial horizon scheduler).runBehavioralTerminalFrom
+          (effective.protocol initial horizon builder).initHistory ∧
+      ((onePacket.information initial horizon builder).runBehavioralTerminalFrom
           sourceCertificate source.strategy
-          (onePacket.protocol initial horizon scheduler).initHistory).map
+          (onePacket.protocol initial horizon builder).initHistory).map
           (fun final => (restriction.history final, utility final.state)) =
-        ((effective.information initial horizon scheduler).runBehavioralTerminalFrom
+        ((effective.information initial horizon builder).runBehavioralTerminalFrom
           targetCertificate target.strategy
-          (effective.protocol initial horizon scheduler).initHistory).bind
+          (effective.protocol initial horizon builder).initHistory).bind
           (fun final => (settle final.state).map fun payoffs => (final, payoffs)) ∧
-      ∀ final ∈ ((effective.information initial horizon scheduler).runBehavioralTerminalFrom
+      ∀ final ∈ ((effective.information initial horizon builder).runBehavioralTerminalFrom
           targetCertificate target.strategy
-          (effective.protocol initial horizon scheduler).initHistory).support,
+          (effective.protocol initial horizon builder).initHistory).support,
         ∀ who, TerminalAudit.charge observe audit final.state who = 0 := by
   classical
   intro onePacket effective restriction sourceCertificate targetCertificate observe audit payoff
@@ -273,27 +273,27 @@ theorem onePacket_sequentialEquilibrium_extends
   let app := reactiveApplication timeouts leaks
   obtain ⟨target, targetSE, agrees, beliefs, laws, settled, clean⟩ :=
     restriction.sequential_equilibrium_extends_of_terminal_audit
-      (onePacket.decisionInformationAntichain initial horizon scheduler)
-      sourceCertificate targetCertificate (effective.uniformAssessment initial horizon scheduler)
-      (effective.uniform_fullyMixed initial horizon scheduler)
-      (effective.decisionRecall initial horizon scheduler)
+      (onePacket.decisionInformationAntichain initial horizon builder)
+      sourceCertificate targetCertificate (effective.uniformAssessment initial horizon builder)
+      (effective.uniform_fullyMixed initial horizon builder)
+      (effective.decisionRecall initial horizon builder)
       (fun final who => utility final.state who) (fun final who => utility final.state who)
       (fun final => observe final.state) audit (fun _ _ => rfl)
       (fun final who => bounds.onePacketMenu_countCharge_zero timeouts leaks initial horizon
-        scheduler service final who)
+        builder collector final who)
       (fun who => observationRate who * deliveryRate who) deposit
       deposit_nonnegative sufficient
       (fun profile who site action extra history => by
         rw [TerminalAudit.collection_probability]
         obtain ⟨past, view, material, input, chosen, rejected⟩ :=
-          bounds.onePacketRestriction_extra timeouts leaks initial horizon scheduler who site
+          bounds.onePacketRestriction_extra timeouts leaks initial horizon builder who site
             action extra
-        have observed : (effective.information initial horizon scheduler).infoOf who
+        have observed : (effective.information initial horizon builder).infoOf who
             (restriction.history history.1).trace = (restriction.site who site).1 :=
           (restriction.observed who history.1).trans history.2
         have observedState : app.observe who (restriction.history history.1).state =
             some (past, view) :=
-          (effective.info initial horizon scheduler who
+          (effective.info initial horizon builder who
             (restriction.history history.1).trace).symm.trans (observed.trans input)
         cases current : (restriction.history history.1).state with
         | none =>
@@ -307,8 +307,8 @@ theorem onePacket_sequentialEquilibrium_extends
               simp only [ReactiveApplication.observe, ↓reduceIte, Option.some.injEq,
                 Prod.mk.injEq] at observedState
               obtain ⟨rfl, rfl⟩ := observedState
-              exact countForbidden_collection_committed effective initial horizon scheduler
-                targetCertificate service observationRate deliveryRate delivery_nonnegative
+              exact countForbidden_collection_committed effective initial horizon builder
+                targetCertificate collector observationRate deliveryRate delivery_nonnegative
                 coverage profile (restriction.history history.1) who remaining execution current
                 (restriction.site who site).1 action observed material chosen rejected
             · simp only [ReactiveApplication.observe, active, ↓reduceIte] at observedState
@@ -317,20 +317,20 @@ theorem onePacket_sequentialEquilibrium_extends
   exact ⟨target, targetSE, agrees, beliefs, laws, settled, clean⟩
 
 open Classical in
-/-- **One-packet equilibria extend to the bounded raw runtime.** Under the
+/-- **One-packet equilibria extend to the bounded raw ledger.** Under the
 hypotheses of `onePacket_sequentialEquilibrium_extends`, and a utility that
 ignores private response representations, every sequential equilibrium of the
-one-packet game extends to a sequential equilibrium of the bounded raw runtime
+one-packet game extends to a sequential equilibrium of the bounded raw ledger
 under the utility minus the deposit for each collected count charge. Its law of
 normalized play is the one-packet law of play, its joint law of normalized
 terminal state and realized payoffs is the one-packet law of terminal state and
 utility, and it charges nobody on its paths. -/
 theorem onePacket_raw_sequentialEquilibrium
-    [(reactiveApplication timeouts leaks).FiniteNature initial scheduler]
-    (service : EvidenceReportService (CountEvidence graph))
+    [(reactiveApplication timeouts leaks).FiniteNature initial builder]
+    (collector : EvidenceCollector (CountEvidence graph))
     (observationRate deliveryRate : Player → ℝ)
     (delivery_nonnegative : ∀ who, 0 ≤ deliveryRate who)
-    (coverage : CountEvidenceCoverage service observationRate deliveryRate)
+    (coverage : CountEvidenceCoverage collector observationRate deliveryRate)
     (utility : (reactiveApplication timeouts leaks).ProtocolState → Player → ℝ)
     (normalized : ∀ state,
       utility ((reactiveNormalization timeouts leaks).state state) = utility state)
@@ -338,57 +338,58 @@ theorem onePacket_raw_sequentialEquilibrium
     (deposit_nonnegative : ∀ who, 0 ≤ deposit who)
     (sufficient : ∀
       (compliant : ((bounds.onePacketMenu timeouts leaks).protocol initial horizon
-        scheduler).TerminalHistory)
+        builder).TerminalHistory)
       (raw : ((bounds.rawMenu timeouts leaks).protocol initial horizon
-        scheduler).TerminalHistory) who,
+        builder).TerminalHistory) who,
       utility raw.1.state who - utility compliant.1.state who ≤
         observationRate who * deliveryRate who * deposit who) :
     let onePacket := bounds.onePacketMenu timeouts leaks
     let raw := bounds.rawMenu timeouts leaks
-    let sourceCertificate := (onePacket.bounded initial horizon scheduler).wellFoundedHistories
+    let sourceCertificate := (onePacket.bounded initial horizon builder).wellFoundedHistories
     let normalize := (reactiveNormalization timeouts leaks).state
     let observe := (reactiveApplication timeouts leaks).stateTraffic
-    let audit := countAudit timeouts leaks service.sample
+    let audit := countAudit timeouts leaks collector.sample
     let payoff := TerminalAudit.utility utility observe audit deposit
     let settle := TerminalAudit.settlement utility observe audit deposit
-    ∀ source : (onePacket.information initial horizon scheduler).BehavioralAssessment,
+    ∀ source : (onePacket.information initial horizon builder).BehavioralAssessment,
       source.IsSequentialEquilibrium
-        (onePacket.decisionInformationAntichain initial horizon scheduler) sourceCertificate
+        (onePacket.decisionInformationAntichain initial horizon builder) sourceCertificate
         (fun who final => utility final.state who) →
-    ∃ target : (raw.information initial horizon scheduler).BehavioralAssessment,
-      bounds.ExtendsOnePacketAssessment timeouts leaks initial horizon scheduler source target ∧
+    ∃ target : (raw.information initial horizon builder).BehavioralAssessment,
+      bounds.ExtendsOnePacketAssessment timeouts leaks initial horizon builder source target ∧
       target.IsSequentialEquilibriumFor
-        (raw.decisionInformationAntichain initial horizon scheduler)
+        (raw.decisionInformationAntichain initial horizon builder)
         (fun who site => target.truncatedContinuationContext site
           (fun history => payoff history.state who) (2 * horizon + 1)) ∧
-      (∀ final ∈ ((raw.information initial horizon scheduler).runBehavioral target.strategy
+      (∀ final ∈ ((raw.information initial horizon builder).runBehavioral target.strategy
           (2 * horizon + 1)).support,
         ∀ who, TerminalAudit.charge observe audit final.state who = 0) ∧
-      ((raw.information initial horizon scheduler).runBehavioral target.strategy
+      ((raw.information initial horizon builder).runBehavioral target.strategy
           (2 * horizon + 1)).map (fun final => normalize final.state) =
-        ((onePacket.information initial horizon scheduler).runBehavioral source.strategy
+        ((onePacket.information initial horizon builder).runBehavioral source.strategy
           (2 * horizon + 1)).map History.state ∧
-      ((raw.information initial horizon scheduler).runBehavioral target.strategy
+      ((raw.information initial horizon builder).runBehavioral target.strategy
           (2 * horizon + 1)).bind
           (fun final => (settle final.state).map fun payoffs => (normalize final.state, payoffs)) =
-        ((onePacket.information initial horizon scheduler).runBehavioral source.strategy
+        ((onePacket.information initial horizon builder).runBehavioral source.strategy
           (2 * horizon + 1)).map (fun final => (final.state, utility final.state)) := by
   classical
   intro onePacket raw sourceCertificate normalize observe audit payoff settle source equilibrium
   let effective := bounds.menu timeouts leaks
   obtain ⟨effectiveTarget, effectiveSE, strategies, beliefs, laws, _, clean⟩ :=
-    bounds.onePacket_sequentialEquilibrium_extends timeouts leaks initial horizon scheduler service
+    bounds.onePacket_sequentialEquilibrium_extends timeouts leaks initial horizon builder
+      collector
       observationRate deliveryRate delivery_nonnegative coverage utility deposit
       deposit_nonnegative
       (fun compliant deviating who => sufficient compliant
-        ⟨(bounds.menu_in_raw timeouts leaks).history initial horizon scheduler deviating.1,
+        ⟨(bounds.menu_in_raw timeouts leaks).history initial horizon builder deviating.1,
           deviating.2⟩ who)
       source equilibrium
   have truncated := (effectiveTarget.isSequentialEquilibrium_iff_truncated_of_bounded _ _
-    (effective.bounded initial horizon scheduler).wellFoundedHistories
-    (effective.bounded initial horizon scheduler) _).mp effectiveSE
+    (effective.bounded initial horizon builder).wellFoundedHistories
+    (effective.bounded initial horizon builder) _).mp effectiveSE
   obtain ⟨target, canonical, targetSE, rawBeliefs, stateDistribution⟩ :=
-    bounds.exists_canonicalRaw_sequentialEquilibrium timeouts leaks initial horizon scheduler
+    bounds.exists_canonicalRaw_sequentialEquilibrium timeouts leaks initial horizon builder
       effectiveTarget (fun who state => payoff state who) truncated
   have observation (state : (reactiveApplication timeouts leaks).ProtocolState) :
       observe ((reactiveNormalization timeouts leaks).state state) = observe state :=
@@ -399,27 +400,27 @@ theorem onePacket_raw_sequentialEquilibrium
     funext who
     simp only [payoff, TerminalAudit.utility, TerminalAudit.charge, normalized, observation]
   have effectiveLaw := InformationModel.runBehavioralTerminalFrom_initHistory
-    (effective.information initial horizon scheduler)
-    (effective.bounded initial horizon scheduler).wellFoundedHistories effectiveTarget.strategy
-    (effective.bounded initial horizon scheduler)
+    (effective.information initial horizon builder)
+    (effective.bounded initial horizon builder).wellFoundedHistories effectiveTarget.strategy
+    (effective.bounded initial horizon builder)
   have sourceDistribution := InformationModel.runBehavioralTerminalFrom_initHistory
-    (onePacket.information initial horizon scheduler)
-    (onePacket.bounded initial horizon scheduler).wellFoundedHistories source.strategy
-    (onePacket.bounded initial horizon scheduler)
-  have effectiveStates : ((effective.information initial horizon scheduler).runBehavioral
+    (onePacket.information initial horizon builder)
+    (onePacket.bounded initial horizon builder).wellFoundedHistories source.strategy
+    (onePacket.bounded initial horizon builder)
+  have effectiveStates : ((effective.information initial horizon builder).runBehavioral
       effectiveTarget.strategy (2 * horizon + 1)).map History.state =
-      ((onePacket.information initial horizon scheduler).runBehavioral source.strategy
+      ((onePacket.information initial horizon builder).runBehavioral source.strategy
         (2 * horizon + 1)).map History.state := by
     rw [← effectiveLaw, ← laws, sourceDistribution, PMF.map_comp]
     rfl
   obtain ⟨rawClean, rawSettlement⟩ :=
     TerminalAudit.settlement_transport_of_normalized_distribution
-      (((effective.information initial horizon scheduler).runBehavioral
+      (((effective.information initial horizon builder).runBehavioral
         effectiveTarget.strategy (2 * horizon + 1)).map
-          (fun final : (effective.protocol initial horizon scheduler).History => final.state))
-      (((raw.information initial horizon scheduler).runBehavioral target.strategy
+          (fun final : (effective.protocol initial horizon builder).History => final.state))
+      (((raw.information initial horizon builder).runBehavioral target.strategy
         (2 * horizon + 1)).map
-          (fun final : (raw.protocol initial horizon scheduler).History => final.state))
+          (fun final : (raw.protocol initial horizon builder).History => final.state))
       normalize (by simpa only [PMF.map_comp, Function.comp_def] using stateDistribution)
       utility observe audit deposit normalized observation
       (fun state supported who => by
@@ -439,4 +440,4 @@ theorem onePacket_raw_sequentialEquilibrium
 
 end MessageBounds
 
-end Vegas.EventGraphRuntime
+end Vegas.Ledger

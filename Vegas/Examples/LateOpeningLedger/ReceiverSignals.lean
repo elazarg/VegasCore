@@ -10,8 +10,8 @@ public import Vegas.Examples.LateOpeningLedger.LabelGuess
 
 noncomputable section
 namespace Vegas.Examples.LateOpeningLedger
-open SourceProgram EventGraph EventGraphRuntime Interaction GameTheory.Protocol
-  LateOpeningRuntimeSource
+open SourceProgram EventGraph Ledger Interaction GameTheory.Protocol
+  LateOpeningSource
 
 private theorem first_view (bit other : Bool) (x y : Fin 3) :
     (firstLateDecision bit x).application.playerView bob =
@@ -124,11 +124,11 @@ theorem receiver_record_eq (bit other : Bool) (x y : Fin 3) (slot : Fin 2) (publ
     rw [receipt_messages, receipt_messages, leak, publicBits, receipt_record, receipt_record]
     change ReactiveApplication.PlayerView.mk (app := app) _ ((afterExpiry _ _ _ _).application
       |>.playerView bob) _ = _
-    rw [expiry_physical, receipt_view bit other x y published (fun h => known (Or.inr h))]
-    rw [expiry_physical]
+    rw [expiry_ledger, receipt_view bit other x y published (fun h => known (Or.inr h))]
+    rw [expiry_ledger]
     rfl
 
-local notation "model" q => menu.information initial horizon (scheduler q)
+local notation "model" q => menu.information initial horizon (builder q)
 
 /-- At either successful receipt, every private label has positive posterior probability
 under each completely mixed Bayes assessment, even along sequences approaching an
@@ -137,7 +137,7 @@ theorem fully_mixed_receipt_support (q : Chance) (offers : 0 < q.1) (bit : Bool)
     (representative : Fin 3) (slot : Fin 2) (a : (model q).BehavioralAssessment)
     (mixed : a.IsFullyMixed)
     (bayes : InformationModel.BehavioralAssessment.IsBayesConsistent (model q) a
-      (menu.decisionInformationAntichain initial horizon (scheduler q)))
+      (menu.decisionInformationAntichain initial horizon (builder q)))
     (site : (model q).InformationSite bob) (info : site.1 =
       some ([bobObservationRecord bit representative (slot == 0)],
         (afterExpiry bit representative slot true).observe app bob)) (label : Fin 3) :
@@ -148,7 +148,7 @@ theorem fully_mixed_receipt_support (q : Chance) (offers : 0 < q.1) (bit : Bool)
   have equal : other = site := Subtype.ext (observed.trans ((congrArg some shared).trans info.symm))
   subst other
   refine (PMF.mem_support_map_iff ..).mpr ⟨h, ?_, ?_⟩
-  · let antichain := menu.decisionInformationAntichain initial horizon (scheduler q)
+  · let antichain := menu.decisionInformationAntichain initial horizon (builder q)
     have mass := (model q).informationMass_pos_of_fullSupport a.strategy mixed bob site
     have finite := lt_of_le_of_lt ((model q).informationMass_le_one a.strategy bob site
       (antichain bob site)) ENNReal.one_lt_top
@@ -161,7 +161,7 @@ theorem fully_mixed_receipt_support (q : Chance) (offers : 0 < q.1) (bit : Bool)
     apply Fin.ext
     let read (e : app.State) := (e.config.inputs labelInput : Label).val.toNat
     change read (afterExpiry bit label slot true).application = label.val
-    rw [expiry_physical]
+    rw [expiry_ledger]
     rfl
 
 end Vegas.Examples.LateOpeningLedger

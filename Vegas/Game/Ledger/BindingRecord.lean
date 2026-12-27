@@ -21,7 +21,7 @@ noncomputable section
 
 namespace Vegas
 
-open SourceProgram EventGraphRuntime EventGraph GameTheory.Protocol
+open SourceProgram Ledger EventGraph GameTheory.Protocol
   GameTheory.Math.Probability Interaction
 
 variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
@@ -29,7 +29,7 @@ variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
 
 private theorem handle_binding_owner_active
     {graph : Vegas.EventGraph Player L}
-    (timeouts : EventTimeouts graph) (state next : EventGraphRuntime.State graph)
+    (timeouts : EventTimeouts graph) (state next : Ledger.State graph)
     (message : Message Player (Payload graph)) (event : graph.EventId)
     (owner : Player) (payload : L.Ty)
     (binding : graph.outputLayout event = .binding owner payload)
@@ -41,7 +41,7 @@ private theorem handle_binding_owner_active
   | commitment query candidate =>
       have equal : query = event := Option.some.inj named
       subst query
-      obtain ⟨active, ready, _timely, actualOwner, actualPayload, outputEq, codeEq, _view,
+      obtain ⟨active, ready, _meets, actualOwner, actualPayload, outputEq, codeEq, _view,
         sender, _handleOwner, _vacant, _unused, nextEq⟩ :=
         (handle_commitment_iff timeouts state next id event candidate).mp accepted
       have ownerSame := (EventField.binding.inj (outputEq.symm.trans binding)).1
@@ -59,22 +59,22 @@ private theorem handle_binding_owner_active
   | opening query candidate raw =>
       have equal : query = event := Option.some.inj named
       subst query
-      obtain ⟨_active, _ready, _timely, actualOwner, actualPayload, _subject, _checks, outputEq,
+      obtain ⟨_active, _ready, _meets, actualOwner, actualPayload, _subject, _checks, outputEq,
         _codeEq, _value, _result, _view, _sender, _handleOwner, _associated, _rawEq, _verified,
         _stored, _resolved, _nextEq⟩ :=
         (handle_opening_iff timeouts state next id event candidate raw).mp accepted
       cases binding.symm.trans outputEq
 
-/-- A newly recorded submitted binding leaves its owner active after the whole native command. -/
+/-- A newly recorded submitted binding leaves its owner active after the whole ledger command. -/
 private theorem environment_submitted_binding_active
-    (timeouts : EventTimeouts (serviceGraph setup deps))
-    (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket (serviceGraph setup deps)))
+    (timeouts : EventTimeouts (compiledGraph setup deps))
+    (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket (compiledGraph setup deps)))
     (before after : (reactiveApplication timeouts leaks).Execution)
     (command : (reactiveApplication timeouts leaks).Command)
     (reached : after ∈ (before.environmentStep (reactiveApplication timeouts leaks)
       command).support)
-    (event : (serviceGraph setup deps).EventId) (owner : Player) (name : VarId) (payload : L.Ty)
-    (binding : (serviceGraph setup deps).outputLayout event = .binding owner payload)
+    (event : (compiledGraph setup deps).EventId) (owner : Player) (name : VarId) (payload : L.Ty)
+    (binding : (compiledGraph setup deps).outputLayout event = .binding owner payload)
     (decode : ∀ choice : Option (PublicationResult (L.Val payload)),
       decodeEventAction setup.program event
         (cast (congrArg EventField.Action binding.symm) choice) =
@@ -85,7 +85,7 @@ private theorem environment_submitted_binding_active
       (decodeActionAt setup.program event after.application.config.history) = some result) :
     owner ∉ after.application.config.disqualified := by
   classical
-  let G := serviceGraph setup deps
+  let G := compiledGraph setup deps
   let read := fun record : G.Completion => OwnAction.binding owner name payload
     (record.decision.bind (decodeEventAction setup.program record.event))
   have recorded : ∃ record, completionOf after.application.config event = some record := by
@@ -114,10 +114,10 @@ private theorem environment_submitted_binding_active
       (List.mem_map.mpr ⟨record, old, rfl⟩))
   rcases reactive_new_completion_cases timeouts leaks before after command reached record fresh
       present with accepted | expired | nature | automatic
-  · obtain ⟨message, _pending, native, _ledger, _receipt, named, _sender, handled, drained,
+  · obtain ⟨message, _pending, onLedger, _ledger, _receipt, named, _sender, handled, drained,
       _primary⟩ := accepted
-    rw [← drained, native.drain_disqualified]
-    exact handle_binding_owner_active timeouts before.application native
+    rw [← drained, onLedger.drain_disqualified]
+    exact handle_binding_owner_active timeouts before.application onLedger
       ⟨message.id, message.payload.call⟩ record.event owner payload binding named handled
   · obtain ⟨_command, _entered, _activated, _due, action, value, expired, recordEq⟩ := expired
     have actionEq := expired_binding_action expired owner payload binding
@@ -140,25 +140,25 @@ private theorem environment_submitted_binding_active
         rw [decode none, OwnAction.binding_commit]
     rw [missing] at observed
     cases observed
-  · have owned : (serviceGraph setup deps).actor? record.event = some owner :=
+  · have owned : (compiledGraph setup deps).actor? record.event = some owner :=
       EventCode.actor_eq_of_binding (G.nodes record.event) binding
     rw [owned] at nature
     cases nature
-  · obtain ⟨_native, _drained, _fresh, _origin, silent, _default, _owned⟩ := automatic
+  · obtain ⟨_ledger, _drained, _fresh, _origin, silent, _default, _owned⟩ := automatic
     have missing : read record = none := by simp [read, silent, OwnAction.binding]
     rw [missing] at observed
     cases observed
 
 private theorem round_submitted_binding_active
-    (timeouts : EventTimeouts (serviceGraph setup deps))
-    (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket (serviceGraph setup deps)))
-    (scheduler : (reactiveApplication timeouts leaks).Scheduler)
+    (timeouts : EventTimeouts (compiledGraph setup deps))
+    (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket (compiledGraph setup deps)))
+    (builder : (reactiveApplication timeouts leaks).Builder)
     (players : Player → (reactiveApplication timeouts leaks).Policy)
     (before after : (reactiveApplication timeouts leaks).Execution)
-    (reached : after ∈ ((reactiveApplication timeouts leaks).round scheduler players
+    (reached : after ∈ ((reactiveApplication timeouts leaks).round builder players
       before).support)
-    (event : (serviceGraph setup deps).EventId) (owner : Player) (name : VarId) (payload : L.Ty)
-    (binding : (serviceGraph setup deps).outputLayout event = .binding owner payload)
+    (event : (compiledGraph setup deps).EventId) (owner : Player) (name : VarId) (payload : L.Ty)
+    (binding : (compiledGraph setup deps).outputLayout event = .binding owner payload)
     (decode : ∀ choice : Option (PublicationResult (L.Val payload)),
       decodeEventAction setup.program event
         (cast (congrArg EventField.Action binding.symm) choice) =
@@ -188,19 +188,19 @@ private theorem round_submitted_binding_active
     owner name payload binding decode pending result played
 
 private theorem runUntil_submitted_binding_active_of_pending
-    (timeouts : EventTimeouts (serviceGraph setup deps))
-    (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket (serviceGraph setup deps)))
-    (scheduler : (reactiveApplication timeouts leaks).Scheduler)
+    (timeouts : EventTimeouts (compiledGraph setup deps))
+    (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket (compiledGraph setup deps)))
+    (builder : (reactiveApplication timeouts leaks).Builder)
     (players : Player → (reactiveApplication timeouts leaks).Policy)
-    (event : (serviceGraph setup deps).EventId) (owner : Player) (name : VarId) (payload : L.Ty)
-    (binding : (serviceGraph setup deps).outputLayout event = .binding owner payload)
+    (event : (compiledGraph setup deps).EventId) (owner : Player) (name : VarId) (payload : L.Ty)
+    (binding : (compiledGraph setup deps).outputLayout event = .binding owner payload)
     (decode : ∀ choice : Option (PublicationResult (L.Val payload)),
       decodeEventAction setup.program event
         (cast (congrArg EventField.Action binding.symm) choice) =
           some (.commit owner name payload choice)) :
     ∀ (count : Nat) (before after : (reactiveApplication timeouts leaks).Execution),
       event ∉ before.application.config.cut.completed →
-      after ∈ ((reactiveApplication timeouts leaks).runUntil scheduler players
+      after ∈ ((reactiveApplication timeouts leaks).runUntil builder players
         (fun current => event ∈ current.application.config.cut.completed) count before).support →
       ∀ result : PublicationResult (L.Val payload),
         OwnAction.binding owner name payload
@@ -224,29 +224,29 @@ private theorem runUntil_submitted_binding_active_of_pending
       simp only [ReactiveApplication.runUntil, pending, ite_false] at reached
       obtain ⟨middle, moved, rest⟩ := (PMF.mem_support_bind_iff _ _ _).mp reached
       by_cases done : event ∈ middle.application.config.cut.completed
-      · rw [app.runUntil_of_stop scheduler players _ count middle done,
+      · rw [app.runUntil_of_stop builder players _ count middle done,
           PMF.mem_support_pure_iff] at rest
         subst after
-        exact round_submitted_binding_active timeouts leaks scheduler players before middle
+        exact round_submitted_binding_active timeouts leaks builder players before middle
           moved event owner name payload binding decode pending result played
       · exact ih middle after done rest result played
 
 /-- A stopped submitted binding of an active owner cannot introduce a disqualification,
 including when independent bindings are concurrently ready. -/
 theorem runUntil_submitted_binding_active
-    (timeouts : EventTimeouts (serviceGraph setup deps))
-    (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket (serviceGraph setup deps)))
-    (scheduler : (reactiveApplication timeouts leaks).Scheduler)
+    (timeouts : EventTimeouts (compiledGraph setup deps))
+    (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket (compiledGraph setup deps)))
+    (builder : (reactiveApplication timeouts leaks).Builder)
     (players : Player → (reactiveApplication timeouts leaks).Policy)
-    (event : (serviceGraph setup deps).EventId) (owner : Player) (name : VarId) (payload : L.Ty)
-    (binding : (serviceGraph setup deps).outputLayout event = .binding owner payload)
+    (event : (compiledGraph setup deps).EventId) (owner : Player) (name : VarId) (payload : L.Ty)
+    (binding : (compiledGraph setup deps).outputLayout event = .binding owner payload)
     (decode : ∀ choice : Option (PublicationResult (L.Val payload)),
       decodeEventAction setup.program event
         (cast (congrArg EventField.Action binding.symm) choice) =
           some (.commit owner name payload choice))
     (count : Nat) (before after : (reactiveApplication timeouts leaks).Execution)
     (active : owner ∉ before.application.config.disqualified)
-    (reached : after ∈ ((reactiveApplication timeouts leaks).runUntil scheduler players
+    (reached : after ∈ ((reactiveApplication timeouts leaks).runUntil builder players
       (fun current => event ∈ current.application.config.cut.completed) count before).support)
     (result : PublicationResult (L.Val payload))
     (played : OwnAction.binding owner name payload
@@ -254,11 +254,11 @@ theorem runUntil_submitted_binding_active
     owner ∉ after.application.config.disqualified := by
   classical
   by_cases done : event ∈ before.application.config.cut.completed
-  · rw [(reactiveApplication timeouts leaks).runUntil_of_stop scheduler players _ count before
+  · rw [(reactiveApplication timeouts leaks).runUntil_of_stop builder players _ count before
       done, PMF.mem_support_pure_iff] at reached
     subst after
     exact active
-  · exact runUntil_submitted_binding_active_of_pending timeouts leaks scheduler players event
+  · exact runUntil_submitted_binding_active_of_pending timeouts leaks builder players event
       owner name payload binding decode count before after done reached result played
 
 end Vegas

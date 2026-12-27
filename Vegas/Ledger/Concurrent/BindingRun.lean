@@ -12,21 +12,21 @@ public import Vegas.Ledger.Outcome.Publication
 
 @[expose] public section
 
-/-! # Exact native completion of a private binding block
+/-! # Exact ledger completion of a private binding block
 
 A fixed submitted binding stays within its protected inclusion window. Fixed
 binding clients therefore finish a private interval without disqualifications and recover
-the complete sampled graph key, even when physical completions have another order.
+the complete sampled graph key, even when ledger completions have another order.
 The original raw anchor may come from a different reference profile. A selected
 compiled subfamily can finish the interval after the remaining owners' records
-are complete; its service facts are retained from that same original anchor.
+are complete; its ledger facts are retained from that same original anchor.
 -/
 
 noncomputable section
 
 namespace Vegas
 
-open GameTheory.Math.Probability Interaction EventGraphRuntime EventGraph
+open GameTheory.Math.Probability Interaction Ledger EventGraph
 
 variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
   {graph : Vegas.EventGraph Player L} {timeouts : EventTimeouts graph}
@@ -36,13 +36,13 @@ variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
 local notation "app" => reactiveApplication timeouts leaks
 
 /-- A fixed submitted binding stays within its deadline after an arbitrary initialized
-boundary at which that event was untouched. Other native clients remain arbitrary. -/
+boundary at which that event was untouched. Other ledger clients remain arbitrary. -/
 theorem fixedBinding_withinDeadline_runRounds {horizon remaining count : Nat}
-    {scheduler : (app).Scheduler}
+    {builder : (app).Builder}
     {delay bound : graph.EventId → Nat}
-    (contract : AsyncContract timeouts leaks
-      (inputs.map State.initial) horizon scheduler delay bound)
-    (timely : AsyncTimely timeouts delay bound)
+    (timely : TimelyBuilder timeouts leaks
+      (inputs.map State.initial) horizon builder delay bound)
+    (meets : MeetsDeadlines timeouts delay bound)
     (players : Player → (app).Policy) (owner : Player)
     {turns : Nat} (reference : graph.BehavioralProfile)
     (event : graph.EventId)
@@ -57,18 +57,18 @@ theorem fixedBinding_withinDeadline_runRounds {horizon remaining count : Nat}
       firstTurnTiming reference owner)
     (execution next : (app).Execution)
     (trace : ((app).protocol
-      (inputs.map State.initial) horizon scheduler).Trace
+      (inputs.map State.initial) horizon builder).Trace
         (some ⟨remaining + count, none, execution⟩))
     (truthful : OwnSubmissionsAtTurn timeouts leaks execution owner)
     (answered : ActivationsAnswered timeouts leaks execution)
     (calls : OwnFreshCalls bound execution owner)
     (once : OneCallPerEvent execution owner)
     (untouched : Untouched event execution)
-    (reached : next ∈ ((app).runRounds scheduler players count execution).support)
+    (reached : next ∈ ((app).runRounds builder players count execution).support)
     (ready : next.application.config.cut.Ready event) :
     next.application.WithinDeadline timeouts event := by
   have owned := EventCode.actor_eq_of_binding (graph.nodes event) binding
-  refine firstTurn_withinDeadline_runRounds contract timely players owner reference event unique
+  refine firstTurn_withinDeadline_runRounds timely meets players owner reference event unique
     follows execution next trace truthful answered calls once owned ?_ ?_ reached ready
   · rintro ⟨entry, member, turn⟩
     exact (untouched owner entry member
@@ -89,13 +89,13 @@ remaining private interval without a disqualification. Every deadline is justifi
 the original block anchor, rather than from a newly initialized frozen profile. -/
 theorem fixedBinding_block_endpoint
     {horizon budget used turns : Nat}
-    (scheduler : (app).Scheduler)
+    (builder : (app).Builder)
     (bound : graph.EventId → Nat)
     (serial : graph.ActorSerial)
     {delay : graph.EventId → Nat}
-    (contract : AsyncContract timeouts leaks
-      (inputs.map State.initial) horizon scheduler delay bound)
-    (timely : AsyncTimely timeouts delay bound)
+    (timely : TimelyBuilder timeouts leaks
+      (inputs.map State.initial) horizon builder delay bound)
+    (meets : MeetsDeadlines timeouts delay bound)
     (reference : graph.BehavioralProfile) (compiled : Player → Prop)
     (players : Player → (app).Policy)
     (follows : ∀ owner, compiled owner → players owner =
@@ -103,7 +103,7 @@ theorem fixedBinding_block_endpoint
         firstTurnTiming reference owner)
     (anchor : (app).Execution)
     (trace : ((app).protocol
-      (inputs.map State.initial) horizon scheduler).Trace
+      (inputs.map State.initial) horizon builder).Trace
         (some ⟨budget, none, anchor⟩))
     (truthful : ∀ owner, compiled owner → OwnSubmissionsAtTurn timeouts leaks anchor owner)
     (answered : ActivationsAnswered timeouts leaks anchor)
@@ -127,7 +127,7 @@ theorem fixedBinding_block_endpoint
       graph.actor? event = some owner → Untouched event anchor)
     (current : (app).Execution)
     (counted : used ≤ budget)
-    (supported : current ∈ ((app).runRounds scheduler players used anchor).support)
+    (supported : current ∈ ((app).runRounds builder players used anchor).support)
     (clear : current.application.config.disqualified = ∅)
     (inside : InBlock start finish current.application.config)
     (completed : ∀ event : graph.EventId,
@@ -135,23 +135,23 @@ theorem fixedBinding_block_endpoint
       graph.actor? event = some owner → ¬ compiled owner →
         event ∈ current.application.config.cut.completed)
     (final : (app).Execution)
-    (reached : final ∈ ((app).runUntil scheduler players
+    (reached : final ∈ ((app).runUntil builder players
       (fun next => BlockDone finish next.application.config) (budget - used) current).support) :
     final.application.config.disqualified = ∅ ∧
       final.application.config.cut.IsPrefix finish ∧
       ∃ extra, used + extra ≤ budget ∧
-        final ∈ ((app).runRounds scheduler players (used + extra) anchor).support := by
+        final ∈ ((app).runRounds builder players (used + extra) anchor).support := by
   classical
   let stop := fun next : (app).Execution => BlockDone finish next.application.config
   let holds := fun (remaining : Nat) (next : (app).Execution) =>
     ∃ extra, used + extra + remaining = budget ∧
-      next ∈ ((app).runRounds scheduler players (used + extra) anchor).support ∧
+      next ∈ ((app).runRounds builder players (used + extra) anchor).support ∧
       next.application.config.disqualified = ∅ ∧ next.application.config.cut.Within start finish ∧
       ∀ event : graph.EventId, start ≤ event.val → event.val < finish → ∀ owner,
         graph.actor? event = some owner → ¬ compiled owner →
           event ∈ next.application.config.cut.completed
   have preserved : ∀ remaining next, holds (remaining + 1) next → ¬ stop next →
-      ∀ later ∈ ((app).round scheduler players next).support, holds remaining later := by
+      ∀ later ∈ ((app).round builder players next).support, holds remaining later := by
     intro remaining next valid running later moved
     obtain ⟨extra, accounted, supportedNext, clearNext, within, alreadyDone⟩ := valid
     have insideNext : InBlock start finish next.application.config :=
@@ -171,21 +171,21 @@ theorem fixedBinding_block_endpoint
           (readyBounds event ready).2 owner actor outside)
       obtain ⟨payload, binding, result, constant⟩ := fixed event
         (readyBounds event ready).1 (readyBounds event ready).2 owner actor ownerCompiled
-      have traceBudget : ((app).protocol (inputs.map State.initial) horizon scheduler).Trace
+      have traceBudget : ((app).protocol (inputs.map State.initial) horizon builder).Trace
           (some ⟨(remaining + 1) + (used + extra), none, anchor⟩) := by
         simpa only [show (remaining + 1) + (used + extra) = budget by omega] using trace
-      exact fixedBinding_withinDeadline_runRounds contract timely players owner reference event
+      exact fixedBinding_withinDeadline_runRounds timely meets players owner reference event
         (serial event) payload binding result constant (follows owner ownerCompiled)
         anchor next traceBudget (truthful owner ownerCompiled) answered (calls owner ownerCompiled)
         (once owner ownerCompiled)
         (untouched owner ownerCompiled event (readyBounds event ready).1
           (readyBounds event ready).2 actor) supportedNext ready
     obtain ⟨clearLater, primary⟩ := reactive_round_bindings_clear
-      timeouts leaks scheduler players next later clearNext
+      timeouts leaks builder players next later clearNext
       currentBindings deadlines moved
     refine ⟨extra + 1, by omega, ?_, clearLater, ?_, ?_⟩
     · rw [show used + (extra + 1) = (used + extra) + 1 by omega,
-        (app).runRounds_add scheduler players (used + extra) 1 anchor, PMF.mem_support_bind_iff]
+        (app).runRounds_add builder players (used + extra) 1 anchor, PMF.mem_support_bind_iff]
       exact ⟨next, supportedNext, by
         simpa only [ReactiveApplication.runRounds, PMF.bind_pure] using moved⟩
     · rcases primary with same | ⟨event, ready, action, selected⟩
@@ -195,29 +195,29 @@ theorem fixedBinding_block_endpoint
         exact within.complete event ready (readyBounds event ready).2
     · intro event lower upper owner owned outside
       exact Config.Step.path_completed_mono
-        (reactive_round_graph_steps timeouts leaks scheduler players
+        (reactive_round_graph_steps timeouts leaks builder players
           next later moved) (alreadyDone event lower upper owner owned outside)
   have initial : holds (budget - used) current :=
     ⟨0, by omega, by simpa only [Nat.add_zero] using supported, clear,
       ⟨inside.1, fun event done => Nat.lt_of_not_ge (fun late => inside.2 event late done)⟩,
       completed⟩
   obtain ⟨remaining, extra, accounted, supportedFinal, clearFinal, withinFinal, _alreadyDone⟩ :=
-    (app).runUntil_support_holds scheduler players stop holds preserved (budget - used) current
+    (app).runUntil_support_holds builder players stop holds preserved (budget - used) current
       initial final reached
   have done : BlockDone finish final.application.config := by
-    rcases (app).runUntil_stopped scheduler players stop (budget - used) current final reached with
+    rcases (app).runUntil_stopped builder players stop (budget - used) current final reached with
       finished | spent
     · exact finished
-    have currentLength := (app).runRounds_environmentRecall_length scheduler players used anchor
+    have currentLength := (app).runRounds_environmentRecall_length builder players used anchor
       current supported
-    have finalLength := (app).runRounds_environmentRecall_length scheduler players (used + extra)
+    have finalLength := (app).runRounds_environmentRecall_length builder players (used + extra)
       anchor final supportedFinal
     have exhausted : used + extra = budget := by omega
     obtain ⟨finalTrace⟩ := (app).raw_trace_runRounds (inputs.map State.initial) horizon
-      scheduler
+      builder
       players 0 (used + extra) anchor final
       (by simpa only [Nat.zero_add, exhausted] using trace) supportedFinal
-    have terminal := contract.completes ⟨0, none, final⟩ finalTrace ⟨rfl, rfl⟩
+    have terminal := timely.completes ⟨0, none, final⟩ finalTrace ⟨rfl, rfl⟩
     intro event _
     rw [terminal]
     exact Finset.mem_univ event
@@ -227,13 +227,13 @@ theorem fixedBinding_block_endpoint
 all other records that were already accepted before the tail started. -/
 theorem fixedBinding_block_key
     {horizon budget used turns : Nat}
-    (scheduler : (app).Scheduler)
+    (builder : (app).Builder)
     (bound : graph.EventId → Nat)
     (serial : graph.ActorSerial)
     {delay : graph.EventId → Nat}
-    (contract : AsyncContract timeouts leaks
-      (inputs.map State.initial) horizon scheduler delay bound)
-    (timely : AsyncTimely timeouts delay bound)
+    (timely : TimelyBuilder timeouts leaks
+      (inputs.map State.initial) horizon builder delay bound)
+    (meets : MeetsDeadlines timeouts delay bound)
     (reference : graph.BehavioralProfile) (compiled : Player → Prop)
     (players : Player → (app).Policy)
     (follows : ∀ owner, compiled owner → players owner =
@@ -241,7 +241,7 @@ theorem fixedBinding_block_key
         firstTurnTiming reference owner)
     (anchor : (app).Execution)
     (trace : ((app).protocol
-      (inputs.map State.initial) horizon scheduler).Trace
+      (inputs.map State.initial) horizon builder).Trace
         (some ⟨budget, none, anchor⟩))
     (truthful : ∀ owner, compiled owner → OwnSubmissionsAtTurn timeouts leaks anchor owner)
     (answered : ActivationsAnswered timeouts leaks anchor)
@@ -273,7 +273,7 @@ theorem fixedBinding_block_key
       graph.actor? event = some owner → Untouched event anchor)
     (current : (app).Execution)
     (counted : used ≤ budget)
-    (supported : current ∈ ((app).runRounds scheduler players used anchor).support)
+    (supported : current ∈ ((app).runRounds builder players used anchor).support)
     (clear : current.application.config.disqualified = ∅)
     (inside : InBlock start finish current.application.config)
     (completed : ∀ event : graph.EventId,
@@ -285,12 +285,12 @@ theorem fixedBinding_block_key
       graph.actor? event = some owner → ¬ compiled owner →
         completionOf current.application.config event = completionOf ghost event)
     (final : (app).Execution)
-    (reached : final ∈ ((app).runUntil scheduler players
+    (reached : final ∈ ((app).runUntil builder players
       (fun next => BlockDone finish next.application.config) (budget - used) current).support) :
     final.application.config.disqualified = ∅ ∧ final.application.config.cut.IsPrefix finish ∧
       runKey final.application.config = runKey ghost ∧
       ∃ extra, used + extra ≤ budget ∧
-        final ∈ ((app).runRounds scheduler players (used + extra) anchor).support := by
+        final ∈ ((app).runRounds builder players (used + extra) anchor).support := by
   classical
   have constant : ∀ event : graph.EventId, start ≤ event.val → event.val < finish → ∀ owner,
       (owned : graph.actor? event = some owner) → compiled owner →
@@ -302,13 +302,13 @@ theorem fixedBinding_block_key
     obtain ⟨payload, binding, result, fixed, _⟩ := fixed event lower upper owner owned selected
     exact ⟨payload, binding, result, fixed⟩
   obtain ⟨finalClear, finalOrdered, extra, enough, finalSupport⟩ := fixedBinding_block_endpoint
-    scheduler bound serial contract timely reference compiled players follows anchor trace truthful
+    builder bound serial timely meets reference compiled players follows anchor trace truthful
     answered calls once start finish shaped ghostOrdered.1 bindings constant untouched current
     counted supported clear inside completed final reached
   have actualPath := reactive_runRounds_graph_steps timeouts leaks
-    scheduler players (used + extra) anchor final finalSupport
+    builder players (used + extra) anchor final finalSupport
   have tailPath := reactive_runUntil_graph_steps timeouts leaks
-    scheduler players (fun next => BlockDone finish next.application.config) (budget - used)
+    builder players (fun next => BlockDone finish next.application.config) (budget - used)
     current final reached
   have records : completionOf final.application.config = completionOf ghost := by
     funext event
@@ -328,7 +328,7 @@ theorem fixedBinding_block_key
           fun done => early ((ordered.2 event).mp done)
         have done : event ∈ final.application.config.cut.completed :=
           (finalOrdered.2 event).mpr upper
-        rcases fixed_reference_binding_record_runRounds scheduler bound turns reference owner
+        rcases fixed_reference_binding_record_runRounds builder bound turns reference owner
             event actor payload binding result constant players (follows owner selected) anchor
             trace (truthful owner selected)
             (untouched owner selected event (by omega) upper actor) unfinished
@@ -358,22 +358,22 @@ theorem fixedBinding_block_key
 
 /-- Honest source-prefix clients have the exact canonical graph key law across a
 private binding block, including the complete sampled joint binding table. -/
-theorem native_binding_block_key_distribution
+theorem ledger_binding_block_key_distribution
     {horizon budget turns : Nat}
-    (scheduler : (app).Scheduler)
+    (builder : (app).Builder)
     (bound : graph.EventId → Nat)
     (relaxed : graph.RevealRelaxedOrdered)
     {delay : graph.EventId → Nat}
-    (contract : AsyncContract timeouts leaks
-      (inputs.map State.initial) horizon scheduler delay bound)
-    (timely : AsyncTimely timeouts delay bound)
+    (timely : TimelyBuilder timeouts leaks
+      (inputs.map State.initial) horizon builder delay bound)
+    (meets : MeetsDeadlines timeouts delay bound)
     (profile : graph.BehavioralProfile)
     (submits : graph.SubmitsBindings profile)
     (origin : (app).Execution)
     {seed : graph.Inputs}
     (initialReach : origin.application.config.Reachable seed)
     (trace : ((app).protocol
-      (inputs.map State.initial) horizon scheduler).Trace
+      (inputs.map State.initial) horizon builder).Trace
         (some ⟨budget, none, origin⟩))
     (truthful : ∀ owner, OwnSubmissionsAtTurn timeouts leaks origin owner)
     (answered : ActivationsAnswered timeouts leaks origin)
@@ -391,7 +391,7 @@ theorem native_binding_block_key_distribution
     (untouched : ∀ event : graph.EventId,
       start ≤ event.val → event.val < start + count → Untouched event origin) :
     let reference := graph.prefixProfile profile
-    ((app).runUntil scheduler
+    ((app).runUntil builder
       (turnPolicy timeouts leaks bound turns firstTurnTiming reference)
       (fun current => BlockDone (start + count) current.application.config) budget origin).map
         (fun final => runKey final.application.config) =
@@ -405,22 +405,22 @@ theorem native_binding_block_key_distribution
     firstTurnTiming reference
   let source := graph.runPlan (graph.policyPlan reference graph.canonicalScheduler) count
     origin.application.config
-  let member := fun ghost => (app).runUntil scheduler
+  let member := fun ghost => (app).runUntil builder
     (clients (graph.prefixProfile (graph.freezeBindingsBefore profile start finish ghost))) stop
       budget
       origin
   have referenceSubmits : graph.SubmitsBindings reference := by
     intro who event actor observation active action selected
     exact submits who event actor _ _ action selected
-  have mixed := native_binding_subfamily_mixture
-    (horizon := horizon) (nativeCount := budget) (remaining := 0) (turns := turns)
-    scheduler bound relaxed profile submits (fun _ => True) (fun _ => (app).silentPolicy) stop
+  have mixed := ledger_binding_subfamily_mixture
+    (horizon := horizon) (ledgerCount := budget) (remaining := 0) (turns := turns)
+    builder bound relaxed profile submits (fun _ => True) (fun _ => (app).silentPolicy) stop
       origin
     initialReach start count ordered clear bounded bindings (fun owner _ => truthful owner)
     (fun _ _ event lower upper _ => untouched event lower upper)
     (by simpa only [Nat.zero_add] using trace)
   simp only [ite_true] at mixed
-  change (app).runUntil scheduler (clients reference) stop budget origin =
+  change (app).runUntil builder (clients reference) stop budget origin =
     source.bind member at mixed
   have fixedMember (ghost : graph.Config) (sampled : ghost ∈ source.support) :
       (member ghost).map (fun final => runKey final.application.config) =
@@ -470,8 +470,8 @@ theorem native_binding_block_key_distribution
       exact ⟨within.1, fun event late done => Nat.not_lt.mpr late (within.2 event done)⟩
     have exactKey (final : (app).Execution) (selected : final ∈ (member ghost).support) :
         runKey final.application.config = runKey ghost := by
-      have result := fixedBinding_block_key (used := 0) scheduler bound relaxed.actorSerial
-        contract timely frozen (fun _ => True) (clients frozen) (fun _ _ => rfl) origin trace
+      have result := fixedBinding_block_key (used := 0) builder bound relaxed.actorSerial
+        timely meets frozen (fun _ => True) (clients frozen) (fun _ _ => rfl) origin trace
         (fun owner _ => truthful owner) answered (fun owner _ => calls owner)
         (fun owner _ => once owner) start finish
         (bindingInterval_shaped relaxed start finish bindings barrier) ordered bindings ghost
@@ -494,15 +494,15 @@ theorem native_binding_block_key_distribution
     _ = _ := PMF.bind_pure_comp _ _
 
 /-- A private binding block preserves the canonical terminal continuation law. -/
-theorem native_binding_block_outcomeDistribution
+theorem ledger_binding_block_outcomeDistribution
     {horizon budget turns : Nat}
-    (scheduler : (app).Scheduler)
+    (builder : (app).Builder)
     (bound : graph.EventId → Nat)
     (relaxed : graph.RevealRelaxedOrdered)
     {delay : graph.EventId → Nat}
-    (contract : AsyncContract timeouts leaks
-      (inputs.map State.initial) horizon scheduler delay bound)
-    (timely : AsyncTimely timeouts delay bound)
+    (timely : TimelyBuilder timeouts leaks
+      (inputs.map State.initial) horizon builder delay bound)
+    (meets : MeetsDeadlines timeouts delay bound)
     (profile : graph.BehavioralProfile)
     (submits : graph.SubmitsBindings profile)
     (independent : ReadyIndependent (graph.prefixProfile profile))
@@ -512,7 +512,7 @@ theorem native_binding_block_outcomeDistribution
     {seed : graph.Inputs}
     (initialReach : origin.application.config.Reachable seed)
     (trace : ((app).protocol
-      (inputs.map State.initial) horizon scheduler).Trace
+      (inputs.map State.initial) horizon builder).Trace
         (some ⟨budget, none, origin⟩))
     (truthful : ∀ owner, OwnSubmissionsAtTurn timeouts leaks origin owner)
     (answered : ActivationsAnswered timeouts leaks origin)
@@ -530,21 +530,21 @@ theorem native_binding_block_outcomeDistribution
     (untouched : ∀ event : graph.EventId,
       start ≤ event.val → event.val < start + count → Untouched event origin) :
     let reference := graph.prefixProfile profile
-    ((app).runUntil scheduler
+    ((app).runUntil builder
       (turnPolicy timeouts leaks bound turns firstTurnTiming reference)
       (fun current => BlockDone (start + count) current.application.config) budget origin).bind
         (fun final => outcomeDistribution reference read final.application.config) =
       outcomeDistribution reference read origin.application.config := by
   classical
   intro reference
-  let law := (app).runUntil scheduler
+  let law := (app).runUntil builder
     (turnPolicy timeouts leaks bound turns firstTurnTiming reference)
     (fun current => BlockDone (start + count) current.application.config) budget origin
   let source := graph.runPlan (graph.policyPlan reference graph.canonicalScheduler) count
     origin.application.config
-  have keyLaw := native_binding_block_key_distribution (turns := turns) scheduler bound relaxed
-    contract
-    timely profile submits origin initialReach trace truthful answered calls once start count
+  have keyLaw := ledger_binding_block_key_distribution (turns := turns) builder bound relaxed
+    timely
+    meets profile submits origin initialReach trace truthful answered calls once start count
     bounded ordered clear bindings barrier untouched
   change law.map (fun final => runKey final.application.config) = source.map runKey at keyLaw
   have congruent (left right : graph.Config) (same : runKey left = runKey right) :
@@ -571,80 +571,80 @@ theorem native_binding_block_outcomeDistribution
     _ = _ := runPlan_bind_outcomeDistribution reference read count origin.application.config
 
 /-- Fixed foreign bindings remain clear up to an arbitrary block-bounded stop
-whenever the focal owner remains active at that stop. -/
+whenever the deviating owner remains active at that stop. -/
 theorem fixedBinding_runUntil_clear_of_active
     {horizon budget used turns : Nat}
-    (scheduler : (app).Scheduler)
+    (builder : (app).Builder)
     (bound : graph.EventId → Nat)
     (serial : graph.ActorSerial)
     {delay : graph.EventId → Nat}
-    (contract : AsyncContract timeouts leaks
-      (inputs.map State.initial) horizon scheduler delay bound)
-    (timely : AsyncTimely timeouts delay bound)
-    (reference : graph.BehavioralProfile) (focal : Player)
+    (timely : TimelyBuilder timeouts leaks
+      (inputs.map State.initial) horizon builder delay bound)
+    (meets : MeetsDeadlines timeouts delay bound)
+    (reference : graph.BehavioralProfile) (deviator : Player)
     (players : Player → (app).Policy)
-    (follows : ∀ owner, owner ≠ focal → players owner =
+    (follows : ∀ owner, owner ≠ deviator → players owner =
       turnPolicy timeouts leaks bound turns
         firstTurnTiming reference owner)
     (anchor : (app).Execution)
     (trace : ((app).protocol
-      (inputs.map State.initial) horizon scheduler).Trace
+      (inputs.map State.initial) horizon builder).Trace
         (some ⟨budget, none, anchor⟩))
-    (truthful : ∀ owner, owner ≠ focal → OwnSubmissionsAtTurn timeouts leaks anchor owner)
+    (truthful : ∀ owner, owner ≠ deviator → OwnSubmissionsAtTurn timeouts leaks anchor owner)
     (answered : ActivationsAnswered timeouts leaks anchor)
-    (calls : ∀ owner, owner ≠ focal → OwnFreshCalls bound anchor owner)
-    (once : ∀ owner, owner ≠ focal → OneCallPerEvent anchor owner)
+    (calls : ∀ owner, owner ≠ deviator → OwnFreshCalls bound anchor owner)
+    (once : ∀ owner, owner ≠ deviator → OneCallPerEvent anchor owner)
     (start finish : Nat) (shaped : BlockShaped (graph := graph) start finish)
     (bindings : ∀ event : graph.EventId,
       start ≤ event.val → event.val < finish →
       ∃ owner payload, graph.outputLayout event = .binding owner payload)
     (fixed : ∀ event : graph.EventId,
       start ≤ event.val → event.val < finish → ∀ owner,
-      (owned : graph.actor? event = some owner) → owner ≠ focal →
+      (owned : graph.actor? event = some owner) → owner ≠ deviator →
       ∃ (payload : L.Ty)
         (binding : graph.outputLayout event = .binding owner payload)
         (result : PublicationResult (L.Val payload)),
         ∀ view active, reference owner event owned view active =
           PMF.pure (cast (congrArg EventField.Action binding.symm) (some result)))
-    (untouched : ∀ owner, owner ≠ focal → ∀ event : graph.EventId,
+    (untouched : ∀ owner, owner ≠ deviator → ∀ event : graph.EventId,
       start ≤ event.val → event.val < finish →
       graph.actor? event = some owner → Untouched event anchor)
     (current : (app).Execution)
     (counted : used ≤ budget)
-    (supported : current ∈ ((app).runRounds scheduler players used anchor).support)
+    (supported : current ∈ ((app).runRounds builder players used anchor).support)
     (clear : current.application.config.disqualified = ∅)
     (inside : InBlock start finish current.application.config)
     (stop : (app).Execution → Prop)
     [DecidablePred stop]
     (completedStops : ∀ next, BlockDone finish next.application.config → stop next)
     (final : (app).Execution)
-    (reached : final ∈ ((app).runUntil scheduler players stop (budget - used) current).support)
-    (active : focal ∉ final.application.config.disqualified) :
+    (reached : final ∈ ((app).runUntil builder players stop (budget - used) current).support)
+    (active : deviator ∉ final.application.config.disqualified) :
     final.application.config.disqualified = ∅ ∧
       final.application.config.cut.Within start finish ∧ stop final ∧
       ∃ extra, used + extra ≤ budget ∧
-        final ∈ ((app).runRounds scheduler players (used + extra) anchor).support := by
+        final ∈ ((app).runRounds builder players (used + extra) anchor).support := by
   classical
   let holds := fun (remaining : Nat) (next : (app).Execution) =>
     ∃ extra, used + extra + remaining = budget ∧
-      next ∈ ((app).runRounds scheduler players (used + extra) anchor).support ∧
-      (focal ∈ next.application.config.disqualified ∨
+      next ∈ ((app).runRounds builder players (used + extra) anchor).support ∧
+      (deviator ∈ next.application.config.disqualified ∨
         (next.application.config.disqualified = ∅ ∧ next.application.config.cut.Within start
           finish))
   have preserved : ∀ remaining next, holds (remaining + 1) next → ¬ stop next →
-      ∀ later ∈ ((app).round scheduler players next).support, holds remaining later := by
+      ∀ later ∈ ((app).round builder players next).support, holds remaining later := by
     intro remaining next valid running later moved
     obtain ⟨extra, accounted, supportedNext, safe⟩ := valid
     have supportedLater : later ∈
-        ((app).runRounds scheduler players (used + (extra + 1)) anchor).support := by
+        ((app).runRounds builder players (used + (extra + 1)) anchor).support := by
       rw [show used + (extra + 1) = (used + extra) + 1 by omega,
-        (app).runRounds_add scheduler players (used + extra) 1 anchor, PMF.mem_support_bind_iff]
+        (app).runRounds_add builder players (used + extra) 1 anchor, PMF.mem_support_bind_iff]
       exact ⟨next, supportedNext, by
         simpa only [ReactiveApplication.runRounds, PMF.bind_pure] using moved⟩
     refine ⟨extra + 1, by omega, supportedLater, ?_⟩
     rcases safe with failed | ⟨clearNext, within⟩
     · exact Or.inl (Config.Step.path_disqualified_mono
-        (reactive_round_graph_steps timeouts leaks scheduler players next later moved) failed)
+        (reactive_round_graph_steps timeouts leaks builder players next later moved) failed)
     · have unfinished : ¬ BlockDone finish next.application.config :=
         fun done => running (completedStops next done)
       have insideNext : InBlock start finish next.application.config :=
@@ -658,20 +658,20 @@ theorem fixedBinding_runUntil_clear_of_active
       have deadlines (event : graph.EventId) (owner : Player)
           (ready : next.application.config.cut.Ready event)
             (owned : graph.actor? event = some owner)
-          (foreign : owner ≠ focal) :
+          (foreign : owner ≠ deviator) :
           next.application.WithinDeadline timeouts event := by
         obtain ⟨payload, binding, result, constant⟩ := fixed event
           (readyBounds event ready).1 (readyBounds event ready).2 owner owned foreign
-        have traceBudget : ((app).protocol (inputs.map State.initial) horizon scheduler).Trace
+        have traceBudget : ((app).protocol (inputs.map State.initial) horizon builder).Trace
             (some ⟨(remaining + 1) + (used + extra), none, anchor⟩) := by
           simpa only [show (remaining + 1) + (used + extra) = budget by omega] using trace
-        exact fixedBinding_withinDeadline_runRounds contract timely players owner reference event
+        exact fixedBinding_withinDeadline_runRounds timely meets players owner reference event
           (serial event) payload binding result constant (follows owner foreign) anchor next
           traceBudget (truthful owner foreign) answered (calls owner foreign) (once owner foreign)
           (untouched owner foreign event (readyBounds event ready).1
             (readyBounds event ready).2 owned) supportedNext ready
-      rcases reactive_round_bindings_clear_or_focal_disqualified
-          timeouts leaks scheduler players next later focal
+      rcases reactive_round_bindings_clear_or_deviator_disqualified
+          timeouts leaks builder players next later deviator
           clearNext currentBindings deadlines moved with failed | ⟨clearLater, primary⟩
       · exact Or.inl failed
       · right
@@ -685,23 +685,23 @@ theorem fixedBinding_runUntil_clear_of_active
     ⟨0, by omega, by simpa only [Nat.add_zero] using supported, Or.inr ⟨clear,
       ⟨inside.1, fun event done => Nat.lt_of_not_ge (fun late => inside.2 event late done)⟩⟩⟩
   obtain ⟨remaining, extra, accounted, supportedFinal, safeFinal⟩ :=
-    (app).runUntil_support_holds scheduler players stop holds preserved (budget - used) current
+    (app).runUntil_support_holds builder players stop holds preserved (budget - used) current
       initial final reached
   obtain ⟨clearFinal, withinFinal⟩ := safeFinal.resolve_left active
   have done : stop final := by
-    rcases (app).runUntil_stopped scheduler players stop (budget - used) current final reached with
+    rcases (app).runUntil_stopped builder players stop (budget - used) current final reached with
       finished | spent
     · exact finished
-    have currentLength := (app).runRounds_environmentRecall_length scheduler players used anchor
+    have currentLength := (app).runRounds_environmentRecall_length builder players used anchor
       current supported
-    have finalLength := (app).runRounds_environmentRecall_length scheduler players (used + extra)
+    have finalLength := (app).runRounds_environmentRecall_length builder players (used + extra)
       anchor final supportedFinal
     have exhausted : used + extra = budget := by omega
     obtain ⟨finalTrace⟩ := (app).raw_trace_runRounds (inputs.map State.initial) horizon
-      scheduler
+      builder
       players 0 (used + extra) anchor final
       (by simpa only [Nat.zero_add, exhausted] using trace) supportedFinal
-    have terminal := contract.completes ⟨0, none, final⟩ finalTrace ⟨rfl, rfl⟩
+    have terminal := timely.completes ⟨0, none, final⟩ finalTrace ⟨rfl, rfl⟩
     apply completedStops final
     intro event _
     rw [terminal]

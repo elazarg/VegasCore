@@ -15,26 +15,26 @@ namespace Interaction.ReactiveApplication.ResponseMenu
 open GameTheory.Protocol GameTheory.Protocol.ExecutionProtocol
 
 variable {Principal : Type} [DecidableEq Principal] {app : ReactiveApplication Principal}
-  (menu : app.ResponseMenu) (initial : PMF app.State) (horizon : Nat) (scheduler : app.Scheduler)
+  (menu : app.ResponseMenu) (initial : PMF app.State) (horizon : Nat) (builder : app.Builder)
 
-theorem toRawReachesWithin {fuel : Nat} {x y : (menu.protocol initial horizon scheduler).History}
-    (path : (menu.protocol initial horizon scheduler).ReachesWithin fuel x y) :
-    (app.protocol initial horizon scheduler).ReachesWithin fuel
-      (menu.toRawHistory initial horizon scheduler x)
-      (menu.toRawHistory initial horizon scheduler y) := by
+theorem toRawReachesWithin {fuel : Nat} {x y : (menu.protocol initial horizon builder).History}
+    (path : (menu.protocol initial horizon builder).ReachesWithin fuel x y) :
+    (app.protocol initial horizon builder).ReachesWithin fuel
+      (menu.toRawHistory initial horizon builder x)
+      (menu.toRawHistory initial horizon builder y) := by
   induction path with
   | refl => exact .refl ..
   | step joint legal realized _ ih =>
-    exact .step joint (menu.legal_raw initial horizon scheduler legal) realized ih
+    exact .step joint (menu.legal_raw initial horizon builder legal) realized ih
 
-theorem recorded_response_ancestor (leaf : (menu.protocol initial horizon scheduler).History)
+theorem recorded_response_ancestor (leaf : (menu.protocol initial horizon builder).History)
     (control : app.Control) (state : leaf.state = some control) (who : Principal)
     (entry : app.PlayerEntry) (recorded : entry ∈ control.execution.logs who) :
-    ∃ root : (menu.protocol initial horizon scheduler).History, ∃ before : app.Control,
-      (menu.protocol initial horizon scheduler).HistoryReaches root leaf ∧
+    ∃ root : (menu.protocol initial horizon builder).History, ∃ before : app.Control,
+      (menu.protocol initial horizon builder).HistoryReaches root leaf ∧
       root.state = some before ∧
       before.actor = some who ∧ entry.beforeView = before.execution.observe app who := by
-  let E := menu.protocol initial horizon scheduler
+  let E := menu.protocol initial horizon builder
   let wanted := ∃ root : E.History, ∃ before : app.Control, E.HistoryReaches root leaf ∧
     root.state = some before ∧ before.actor = some who ∧
       entry.beforeView = before.execution.observe app who
@@ -47,7 +47,7 @@ theorem recorded_response_ancestor (leaf : (menu.protocol initial horizon schedu
       intro tail c eq member
       subst target
       have anc := HistoryReaches.step E (start := ⟨source, prior⟩) legal reached tail
-      change some c ∈ (app.transition initial horizon scheduler source joint).support at reached
+      change some c ∈ (app.transition initial horizon builder source joint).support at reached
       cases source with
       | none =>
         obtain ⟨v, _, eq⟩ := (PMF.mem_support_map_iff ..).1 reached

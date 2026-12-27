@@ -21,7 +21,7 @@ noncomputable section
 namespace Vegas
 
 open SourceProgram GameTheory GameTheory.Protocol GameTheory.Protocol.ExecutionProtocol
-  GameTheory.Math.Probability Interaction EventGraphRuntime
+  GameTheory.Math.Probability Interaction Ledger
 
 variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
 
@@ -50,7 +50,7 @@ def slotResponse (who : Player) (past : List (application setup timeouts leaks).
               (reactiveNormalization timeouts leaks).action who past view
                 (reactiveBinding timeouts leaks who event payload value slot)
       | .resolve .. | .sample .. =>
-          canonicalServiceDecision timeouts leaks who past view event action
+          canonicalResponse timeouts leaks who past view event action
 
 end Response
 
@@ -215,17 +215,17 @@ theorem honestResponse_eq_slotResponse (assessment : setup.intendedModel.Behavio
       simp only [cast_cast, cast_eq]
       cases result with
       | none =>
-          exact canonicalServiceDecision_binding_none timeouts leaks who past view event
+          exact canonicalResponse_binding_none timeouts leaks who past view event
             who payload outputEq codeEq node
       | some value =>
           dsimp only
           rw [reactiveBinding_normal_of_fresh timeouts leaks who past view event payload _
             serial fresh]
-          exact canonicalServiceDecision_binding timeouts leaks who past view event payload
+          exact canonicalResponse_binding timeouts leaks who past view event payload
             outputEq codeEq node active serial selected value
 
 variable (initial : PMF (application setup timeouts leaks).State) (horizon : Nat)
-  (scheduler : (application setup timeouts leaks).Scheduler)
+  (builder : (application setup timeouts leaks).Builder)
 
 variable {setup timeouts leaks bounds}
 

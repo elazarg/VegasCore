@@ -374,7 +374,7 @@ theorem behavioralStateStep_continuation
       (independentProduct fun who => (profile who).protocolAction program
         (ProtocolState.observe who program state)) (fun who => independentProduct_map_eval _ who)
 
-/-- A harmonic law is obtained by evaluating its terminal callback under source execution. -/
+/-- A harmonic law is obtained by evaluating its terminal activation under source execution. -/
 theorem continuationDistribution_bind_terminal {Ω : Type} :
     {Γ : SourceCtx Player L} → {O : Finset VarId} →
     (program : SourceProgram Player L Γ O) → (profile : BehavioralProfile program) →

@@ -6,7 +6,7 @@ public import Vegas.Ledger.Contract.Submission
 
 @[expose] public section
 
-/-! # Transferable evidence attached to native calls
+/-! # Transferable evidence attached to ledger calls
 
 An ideal opening certificate states the immutable value of one candidate.
 Its public representation is separate from the application call and its
@@ -23,7 +23,7 @@ This is an ideal evidence capability, not a concrete cryptographic encoding.
 
 noncomputable section
 
-namespace Vegas.EventGraphRuntime
+namespace Vegas.Ledger
 
 open Interaction
 
@@ -201,4 +201,4 @@ theorem WitnessedSubmission.emit_local (submission : WitnessedSubmission graph)
         simp only [emit, request, CommitmentCandidates.verify, lookup, publicEq]
       · simp [emit, request, owner, publicEq]
 
-end Vegas.EventGraphRuntime
+end Vegas.Ledger

@@ -10,18 +10,18 @@ public import Vegas.Examples.Coordination.DisclosureIncentive
 /-! # Optimal play at the receiver's postcertificate information set -/
 
 noncomputable section
-namespace Vegas.Examples.CoordinationService
+namespace Vegas.Examples.CoordinationLedger
 
-open Interaction EventGraphRuntime GameTheory GameTheory.Protocol GameTheory.Enforcement
-  GameTheory.Math.Probability OddsEvens OddsEvensService
+open Interaction Ledger GameTheory GameTheory.Protocol GameTheory.Enforcement
+  GameTheory.Math.Probability OddsEvens OddsEvensLedger
 
-local notation "rt" => OddsEvensService.timeouts
+local notation "rt" => OddsEvensLedger.timeouts
 local notation "raw" => OddsEvens.bounds.rawMenu rt leaks
 local notation "model" =>
-  ReactiveApplication.ResponseMenu.information (raw) initial horizon scheduler
-local notation "bound" => ReactiveApplication.ResponseMenu.bounded (raw) initial horizon scheduler
+  ReactiveApplication.ResponseMenu.information (raw) initial horizon builder
+local notation "bound" => ReactiveApplication.ResponseMenu.bounded (raw) initial horizon builder
 local notation "base" => disqualificationBase setup rt (fun _ => ()) utility (fun _ => 0) leaks
-local notation "audit" => (countAudit rt) leaks OddsEvensRaw.evidenceService.sample
+local notation "audit" => (countAudit rt) leaks OddsEvensRaw.evidenceCollector.sample
 
 open Classical in
 private def matchVenue (past : List app.PlayerEntry) (serial : Nat) : app.Policy :=
@@ -31,7 +31,7 @@ private def matchVenue (past : List app.PlayerEntry) (serial : Nat) : app.Policy
 
 private theorem matchVenue_admitted (past : List app.PlayerEntry) (serial : Nat)
     (small : serial < 2) :
-    (raw).Admissible initial horizon scheduler odd (matchVenue past serial) := by
+    (raw).Admissible initial horizon builder odd (matchVenue past serial) := by
   intro c trace acting x chosen
   unfold matchVenue at chosen
   split at chosen
@@ -40,10 +40,10 @@ private theorem matchVenue_admitted (past : List app.PlayerEntry) (serial : Nat)
   · exact finishVenue_admitted odd serial small true c trace acting x chosen
 
 private theorem finish_cases (p : Player → app.Policy) (n : Nat) (e : app.Execution)
-    (s : app.ProtocolState) (member : s ∈ (app.finish initial horizon scheduler p
+    (s : app.ProtocolState) (member : s ∈ (app.finish initial horizon builder p
       (some ⟨n, some odd, e⟩)).support) :
     ∃ x ∈ (p odd (e.logs odd) (e.observe app odd)).support, ∃ final ∈
-      (app.runRounds scheduler p n (e.respond app odd x)).support, s = app.finished final := by
+      (app.runRounds builder p n (e.respond app odd x)).support, s = app.finished final := by
   obtain ⟨final, played, rfl⟩ := (PMF.mem_support_map_iff ..).mp member
   obtain ⟨middle, answered, later⟩ := (PMF.mem_support_bind_iff ..).mp played
   obtain ⟨x, chosen, rfl⟩ := (PMF.mem_support_map_iff ..).mp answered
@@ -63,22 +63,22 @@ theorem ReceiverWindow.optimal
     (seen : site.1 = some (past, view)) (window : ReceiverWindow past view)
     (h : (model).InformationHistory odd site.1) (believed : h ∈ (a.belief odd site).support)
     (final : app.Execution) (played : app.finished final ∈
-      (app.finish initial horizon scheduler
-        ((raw).decodeProfile initial horizon scheduler a.strategy) h.1.state).support) :
+      (app.finish initial horizon builder
+        ((raw).decodeProfile initial horizon builder a.strategy) h.1.state).support) :
     final.application.config.outputs (publicationEvent odd) = some (.success true) := by
   classical
-  let p := (raw).decodeProfile initial horizon scheduler a.strategy
+  let p := (raw).decodeProfile initial horizon builder a.strategy
   let net := fun i (s : app.ProtocolState) =>
     TerminalAudit.utility gross app.stateTraffic (audit) deposit s i
   let sink : ℝ := if app.outputs past = [] then 0 else deposit odd / 4
   let top : ℝ := 4 - sink
   let law (q : Player → app.Policy) := (a.belief odd site).bind fun j =>
-    app.finish initial horizon scheduler q j.1.state
-  have admissible := (raw).decodeProfile_admissible initial horizon scheduler a.strategy
-  have data := (raw).information_control initial horizon scheduler odd site past view seen
+    app.finish initial horizon builder q j.1.state
+  have admissible := (raw).decodeProfile_admissible initial horizon builder a.strategy
+  have data := (raw).information_control initial horizon builder odd site past view seen
   obtain ⟨n, e, atH, logs, obs⟩ := data h
-  have trace := (raw).toRawTrace initial horizon scheduler (atH ▸ h.1.trace)
-  obtain ⟨serial, size, selected⟩ := PeriodicService.fresh_slot_le_half_clock
+  have trace := (raw).toRawTrace initial horizon builder (atH ▸ h.1.trace)
+  obtain ⟨serial, size, selected⟩ := Periodic.fresh_slot_le_half_clock
     (roster := Equiv.refl Bool) _ trace odd rfl
   change reactiveFreshSlot (e.observe app odd).application = some serial at selected
   rw [obs] at selected
@@ -86,7 +86,7 @@ theorem ReceiverWindow.optimal
   have small : serial < 2 := size.trans_lt cap
   let repair := matchVenue past serial
   let q := Function.update p odd repair
-  have covered (i : Player) : (raw).Admissible initial horizon scheduler i (q i) := by
+  have covered (i : Player) : (raw).Admissible initial horizon builder i (q i) := by
     by_cases eq : i = odd
     · subst i
       simpa only [q, Function.update_self] using matchVenue_admitted past serial small
@@ -112,8 +112,8 @@ theorem ReceiverWindow.optimal
       have different : prior ≠ past := by
         rintro rfl
         rw [← log] at contains
-        have earlier := PeriodicService.recalled_clock_lt_at_callback (roster := Equiv.refl Bool)
-          _ ((raw).toRawTrace initial horizon scheduler legal) odd rfl _ contains
+        have earlier := Periodic.recalled_clock_lt_at_activation (roster := Equiv.refl Bool)
+          _ ((raw).toRawTrace initial horizon builder legal) odd rfl _ contains
         exact (Nat.lt_irrefl _) earlier
       simp only [q, Function.update_self, repair, matchVenue, ite_eq_right different]) out rest
     have sender : q even = p even := Function.update_of_ne (by decide : even ≠ odd) ..
@@ -162,9 +162,9 @@ theorem ReceiverWindow.optimal
     intro s
     apply TerminalAudit.utility_abs_le
     rw [receiver]
-    exact (abs_of_nonneg (native_payment_mem ..).1).trans_le (native_payment_mem ..).2
-  have best := (raw).sequentiallyRational_finish initial horizon scheduler a p admissible
-    (fun j i => congrFun ((raw).restrict_decode_embedPolicy initial horizon scheduler i
+    exact (abs_of_nonneg (ledger_payment_mem ..).1).trans_le (ledger_payment_mem ..).2
+  have best := (raw).sequentiallyRational_finish initial horizon builder a p admissible
+    (fun j i => congrFun ((raw).restrict_decode_embedPolicy initial horizon builder i
       (a.strategy i)) _) net
     ((a.isSequentiallyRational_iff_truncated_of_bounded (bound).wellFoundedHistories
       (bound) (fun i h => net i h.state)).mp rational) odd site repair
@@ -193,4 +193,4 @@ theorem ReceiverWindow.optimal
   all_goals first | exact published | norm_num [publicationCash, CoordinationDisclosure.cash,
     odd] at right
 
-end Vegas.Examples.CoordinationService
+end Vegas.Examples.CoordinationLedger

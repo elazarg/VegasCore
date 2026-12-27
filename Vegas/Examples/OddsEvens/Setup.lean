@@ -14,7 +14,7 @@ noncomputable section
 
 namespace Vegas.Examples.OddsEvens
 
-open SourceProgram EventGraph EventGraphRuntime Interaction GameTheory
+open SourceProgram EventGraph Ledger Interaction GameTheory
   GameTheory.Protocol GameTheory.Math.Probability
 
 abbrev Player := Bool

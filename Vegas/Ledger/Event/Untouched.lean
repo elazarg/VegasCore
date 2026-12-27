@@ -9,7 +9,7 @@ public import Vegas.Ledger.Response.ExecutionFacts
 public import Vegas.Ledger.Response.ActivationRecall
 public import Vegas.Ledger.Event.Boundary
 public import Vegas.Ledger.Execution.GraphSteps
-public import Vegas.Ledger.Builder.Async
+public import Vegas.Ledger.Builder.Timely
 public import Vegas.Ledger.Outcome.Publication
 public import Vegas.Ledger.Execution.StateInvariant
 public import Vegas.EventGraph.CanonicalStep
@@ -32,7 +32,7 @@ noncomputable section
 
 namespace Vegas
 
-open Interaction EventGraphRuntime EventGraph GameTheory.Math.Probability
+open Interaction Ledger EventGraph GameTheory.Math.Probability
 
 variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
   {graph : Vegas.EventGraph Player L} {timeouts : EventTimeouts graph}
@@ -62,12 +62,12 @@ theorem SeenOnly.untouched {allowed : graph.EventId → Prop}
 
 /-- A round keeps the bound when every event ready before it is allowed. -/
 theorem round_seenOnly {allowed : graph.EventId → Prop}
-    {scheduler : (app).Scheduler}
+    {builder : (app).Builder}
     {players : Player → (app).Policy}
     {execution next : (app).Execution}
     (seen : SeenOnly allowed execution)
     (readyAllowed : ∀ event, execution.application.config.cut.Ready event → allowed event)
-    (reached : next ∈ ((app).round scheduler players execution).support) :
+    (reached : next ∈ ((app).round builder players execution).support) :
     SeenOnly allowed next := by
   obtain ⟨command, _, middle, moved, cases⟩ := round_cases (timeouts := timeouts) leaks reached
   have recallEq := (app).environmentStep_recall execution middle command moved
@@ -93,21 +93,21 @@ theorem round_seenOnly {allowed : graph.EventId → Prop}
 /-- A stopped run keeps the bound when, along an invariant kept by every round
 taken, every event ready before a round is allowed. -/
 theorem runUntil_seenOnly {allowed : graph.EventId → Prop}
-    (scheduler : (app).Scheduler)
+    (builder : (app).Builder)
     (players : Player → (app).Policy)
     (stop : (app).Execution → Prop) [DecidablePred stop]
     (invariant : (app).Execution → Prop)
     (preserved : ∀ execution, invariant execution → ¬ stop execution →
-      ∀ next ∈ ((app).round scheduler players execution).support, invariant next)
+      ∀ next ∈ ((app).round builder players execution).support, invariant next)
     (readyAllowed : ∀ execution, invariant execution → ¬ stop execution →
       ∀ event, execution.application.config.cut.Ready event → allowed event)
     (count : Nat) (execution : (app).Execution)
     (valid : invariant execution) (seen : SeenOnly allowed execution)
     (final : (app).Execution)
-    (reached : final ∈ ((app).runUntil scheduler players stop count execution).support) :
+    (reached : final ∈ ((app).runUntil builder players stop count execution).support) :
     SeenOnly allowed final := by
   obtain ⟨_, _, finalSeen⟩ := (app).runUntil_support_holds
-    scheduler players stop (fun _ current => invariant current ∧ SeenOnly allowed current)
+    builder players stop (fun _ current => invariant current ∧ SeenOnly allowed current)
     (fun _ current holds running next moved =>
       ⟨preserved current holds.1 running next moved,
         round_seenOnly holds.2 (readyAllowed current holds.1 running) moved⟩)
@@ -115,28 +115,28 @@ theorem runUntil_seenOnly {allowed : graph.EventId → Prop}
   exact finalSeen
 
 /-- Stopping no later than block completion leaves every later event unseen,
-including under arbitrary native clients and automatic completion tails. -/
+including under arbitrary ledger clients and automatic completion tails. -/
 theorem blockRun_untouched
     {start finish : Nat}
     (shaped : BlockShaped (graph := graph) start finish)
-    (scheduler : (app).Scheduler)
+    (builder : (app).Builder)
     (players : Player → (app).Policy)
     (stop : (app).Execution → Prop) [DecidablePred stop]
     (completed : ∀ current, BlockDone finish current.application.config → stop current)
     (count : Nat) (origin final : (app).Execution)
     (inside : InBlock start finish origin.application.config)
     (untouched : ∀ event : graph.EventId, finish ≤ event.val → Untouched event origin)
-    (reached : final ∈ ((app).runUntil scheduler players stop count origin).support) :
+    (reached : final ∈ ((app).runUntil builder players stop count origin).support) :
     ∀ event : graph.EventId, finish ≤ event.val →
       Untouched event final := by
   let holds := fun current : (app).Execution =>
     ¬ stop current → InBlock start finish current.application.config
   have initial : holds origin := fun _ => inside
   have preserved : ∀ current, holds current → ¬ stop current →
-      ∀ next ∈ ((app).round scheduler players current).support, holds next := by
+      ∀ next ∈ ((app).round builder players current).support, holds next := by
     intro current valid running next moved unfinished
     exact (valid running).path shaped
-      (reactive_round_graph_steps timeouts leaks scheduler players
+      (reactive_round_graph_steps timeouts leaks builder players
         current next moved) (fun done => unfinished (completed next done))
   have allowed : ∀ current, holds current → ¬ stop current →
       ∀ event, current.application.config.cut.Ready event → event.val < finish := by
@@ -146,39 +146,39 @@ theorem blockRun_untouched
     intro who entry present event ready
     by_contra later
     exact untouched event (by omega) who entry present ready
-  have finalSeen := runUntil_seenOnly scheduler players stop holds preserved allowed count origin
+  have finalSeen := runUntil_seenOnly builder players stop holds preserved allowed count origin
     initial seen final reached
   intro event later
   exact finalSeen.untouched (Nat.not_lt.mpr later)
 
-/-- Changing unseen graph decisions preserves initialized native support. -/
+/-- Changing unseen graph decisions preserves initialized ledger support. -/
 theorem roundsFrom_support_of_untouched
-    (scheduler : (app).Scheduler)
+    (builder : (app).Builder)
     (bound : graph.EventId → Nat) (turns : Nat)
     (left right : graph.BehavioralProfile)
     (changed : graph.EventId → Prop)
     (same : ∀ who event actor observation active, ¬ changed event →
       left who event actor observation active = right who event actor observation active)
-    (focal : Player) (deviation : (app).Policy)
+    (deviator : Player) (deviation : (app).Policy)
     (count : Nat) (after : (app).Execution)
     (unseen : ∀ event, changed event → Untouched event after)
     (reached : after ∈ ((app).roundsFrom
-      (inputs.map State.initial) scheduler
+      (inputs.map State.initial) builder
       (Function.update (turnPolicy timeouts leaks bound turns
         firstTurnTiming (graph.prefixProfile left))
-          focal deviation) count).support) :
+          deviator deviation) count).support) :
     after ∈ ((app).roundsFrom
-      (inputs.map State.initial) scheduler
+      (inputs.map State.initial) builder
       (Function.update (turnPolicy timeouts leaks bound turns
         firstTurnTiming (graph.prefixProfile right))
-          focal deviation) count).support := by
+          deviator deviation) count).support := by
   classical
   apply ReactiveApplication.roundsFrom_support_of_recorded_policy_eq
     (app) (inputs.map State.initial)
-      scheduler _ _
+      builder _ _
       count after reached
   intro who entry member past
-  by_cases own : who = focal
+  by_cases own : who = deviator
   · subst who
     simp only [Function.update_self]
   · simp only [Function.update_of_ne own]

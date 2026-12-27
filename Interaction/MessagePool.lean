@@ -4,17 +4,17 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-/-! # A minimal native message pool
+/-! # A minimal ledger message pool
 
 Messages carry sender-local identifiers. Submission records a pending message;
 delivery copies an existing pending message into a selected observer's local
 inbox; inclusion removes an existing pending message and appends it to the
-public ledger. Neither delivery nor inclusion invokes a sender callback.
+public ledger. Neither delivery nor inclusion invokes a sender activation.
 
 Any observer may receive any pending message. The published ledger is a shared
 observation in this model; pending delivery is recipient-local. Sender fields
 are raw labels and provide no authentication. Sent lists record the sender's
-authored submissions. The carrier adds no clocks or service guarantees.
+authored submissions. The carrier adds no clock and no guarantee of inclusion.
 -/
 
 namespace Interaction

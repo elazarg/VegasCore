@@ -12,9 +12,9 @@ public import Vegas.Game.OnePacket.Raw.InputValues
 
 /-! # Audited client games and certificates for sequential compilation
 
-The bounded raw-menu game fixes an evidence service and deposit. A client
-specification supplies the source, service and funding hypotheses for compiling
-an intended assessment. The artifact records native sequential equilibrium and
+The bounded raw-menu game fixes an evidence collector and deposit. A client
+specification supplies the program, the ledger and the funding hypotheses for compiling
+an intended assessment. The artifact records ledger sequential equilibrium and
 the complete source-configuration/payoff law.
 -/
 
@@ -22,7 +22,7 @@ noncomputable section
 
 namespace Vegas
 
-open SourceProgram Interaction EventGraphRuntime GameTheory GameTheory.Protocol
+open SourceProgram Interaction Ledger GameTheory GameTheory.Protocol
   GameTheory.Protocol.ExecutionProtocol GameTheory.Math.Probability GameTheory.Enforcement
 
 variable {Player : Type} [DecidableEq Player] [Fintype Player]
@@ -30,7 +30,7 @@ variable {Player : Type} [DecidableEq Player] [Fintype Player]
   (setup : Setup (Player := Player) (L := L)) (timeouts : EventTimeouts setup.informationGraph)
   (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket setup.informationGraph))
   (bounds : MessageBounds setup.informationGraph) (horizon : Nat)
-  (scheduler : (application setup timeouts leaks).Scheduler)
+  (builder : (application setup timeouts leaks).Builder)
   {Parameter : Type} (parameter : State L setup.context → Parameter)
   (utility : Parameter × PublicOutcome setup.program → Player → ℝ)
   (disqualifiedPayoff : Player → ℝ)
@@ -40,64 +40,64 @@ local notation "app" => application setup timeouts leaks
 local notation "raw" => bounds.rawMenu timeouts leaks
 local notation "one" => bounds.onePacketMenu timeouts leaks
 local notation "model" => ReactiveApplication.ResponseMenu.information
-  (bounds.rawMenu timeouts leaks) Initial horizon scheduler
+  (bounds.rawMenu timeouts leaks) Initial horizon builder
 
 /-- The bounded raw-menu ledger game with a stochastic count audit. -/
 structure ClientGame
     (setup : Setup (Player := Player) (L := L)) (timeouts : EventTimeouts setup.informationGraph)
     (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket setup.informationGraph))
     (bounds : MessageBounds setup.informationGraph) (horizon : Nat)
-    (scheduler : (application setup timeouts leaks).Scheduler)
+    (builder : (application setup timeouts leaks).Builder)
     (parameter : State L setup.context → Parameter)
     (utility : Parameter × PublicOutcome setup.program → Player → ℝ)
     (disqualifiedPayoff : Player → ℝ) where
-  evidenceService : EvidenceReportService (CountEvidence setup.informationGraph)
+  evidenceCollector : EvidenceCollector (CountEvidence setup.informationGraph)
   deposit : Player → ℝ
 
 namespace ClientGame
 
-variable {setup timeouts leaks bounds horizon scheduler parameter utility disqualifiedPayoff}
-  (game : ClientGame setup timeouts leaks bounds horizon scheduler parameter utility
+variable {setup timeouts leaks bounds horizon builder parameter utility disqualifiedPayoff}
+  (game : ClientGame setup timeouts leaks bounds horizon builder parameter utility
     disqualifiedPayoff)
 
 /-- The distribution of base utilities after the terminal count-audit deduction. -/
 def settlement : (app).ProtocolState → PMF (Player → ℝ) :=
   TerminalAudit.settlement
     (disqualificationBase setup timeouts parameter utility disqualifiedPayoff leaks)
-    (app).stateTraffic (countAudit timeouts leaks game.evidenceService.sample) game.deposit
+    (app).stateTraffic (countAudit timeouts leaks game.evidenceCollector.sample) game.deposit
 
 /-- The complete source configuration, including the record of disqualifications, jointly with
-the settled-payoff vector of a physical state. -/
+the settled-payoff vector of a ledger state. -/
 def observation (state : (app).ProtocolState) :
     PMF (Option (Config Player L setup.program.terminalCtx) × (Player → ℝ)) :=
   (game.settlement state).map fun payoffs =>
     (sourceReadout setup timeouts leaks state, payoffs)
 
-/-- A player's expected audited utility at a physical protocol state. -/
+/-- A player's expected audited utility at a ledger protocol state. -/
 def payoff (who : Player) (state : (app).ProtocolState) : ℝ :=
   TerminalAudit.utility
     (disqualificationBase setup timeouts parameter utility disqualifiedPayoff leaks)
-    (app).stateTraffic (countAudit timeouts leaks game.evidenceService.sample)
+    (app).stateTraffic (countAudit timeouts leaks game.evidenceCollector.sample)
     game.deposit state who
 
 end ClientGame
 
-/-- What the supplied ledger has to provide: its service, its catalogue of values, and an audit
+/-- What the supplied ledger has to provide: its ledger, its catalogue of values, and an audit
 whose charges outweigh what a packet outside the rules can gain. This does not compare payoffs of
 the program. Catalogue coverage includes every off-path payload value and therefore entails finite
 binding and publication value carriers. -/
 structure LedgerSpec where
-  game : ClientGame setup timeouts leaks bounds horizon scheduler parameter utility
+  game : ClientGame setup timeouts leaks bounds horizon builder parameter utility
     disqualifiedPayoff
-  /-- Every physical nature kernel has finite support. -/
-  finiteNature : (app).FiniteNature Initial scheduler
+  /-- Every ledger nature kernel has finite support. -/
+  finiteNature : (app).FiniteNature Initial builder
   wellFormed : setup.WellFormed
   delay : setup.informationGraph.EventId → Nat
   bound : setup.informationGraph.EventId → Nat
-  opportunity : Opportunity timeouts leaks Initial horizon scheduler delay
-  inclusion : ProtectedInclusion timeouts leaks Initial horizon scheduler bound
-  completes : CompletesPlay timeouts leaks Initial horizon scheduler
-  timely : AsyncTimely timeouts delay bound
+  opportunity : Opportunity timeouts leaks Initial horizon builder delay
+  inclusion : ProtectedInclusion timeouts leaks Initial horizon builder bound
+  completes : CompletesPlay timeouts leaks Initial horizon builder
+  meets : MeetsDeadlines timeouts delay bound
   /-- The finite wire catalogue contains every value of each binding and
   publication payload type, including off-equilibrium values. -/
   outputValues : bounds.CoversOutputValues
@@ -105,12 +105,12 @@ structure LedgerSpec where
   observationRate : Player → ℝ
   deliveryRate : Player → ℝ
   delivery_nonnegative : ∀ who, 0 ≤ deliveryRate who
-  coverage : CountEvidenceCoverage game.evidenceService observationRate deliveryRate
+  coverage : CountEvidenceCoverage game.evidenceCollector observationRate deliveryRate
   deposit_nonnegative : ∀ who, 0 ≤ game.deposit who
   /-- The guaranteed expected charge covers the gain between any terminal
   one-packet history and any terminal raw history, measured in base payoffs. -/
-  funded : ∀ (compliant : ((one).protocol Initial horizon scheduler).TerminalHistory)
-    (deviating : ((raw).protocol Initial horizon scheduler).TerminalHistory) who,
+  funded : ∀ (compliant : ((one).protocol Initial horizon builder).TerminalHistory)
+    (deviating : ((raw).protocol Initial horizon builder).TerminalHistory) who,
     disqualificationBase setup timeouts parameter utility disqualifiedPayoff leaks deviating.1.state
       who -
       disqualificationBase setup timeouts parameter utility disqualifiedPayoff leaks
@@ -120,7 +120,7 @@ structure LedgerSpec where
 /-- The obligations for compiling a program in which everyone follows the rules: a ledger as
 specified, on which nobody prefers to be disqualified. The source assessment is supplied separately,
 so one specification serves every intended equilibrium of the game. -/
-structure ClientSpec extends LedgerSpec setup timeouts leaks bounds horizon scheduler parameter
+structure ClientSpec extends LedgerSpec setup timeouts leaks bounds horizon builder parameter
     utility disqualifiedPayoff where
   exitBelow : ∀ (final : setup.intendedProtocol.History) terminal,
     setup.protocolReadout final.state = some terminal →
@@ -128,80 +128,80 @@ structure ClientSpec extends LedgerSpec setup timeouts leaks bounds horizon sche
   /-- Every value of each initial binding input type belongs to the catalogue. -/
   inputValues : bounds.CoversInputValues
 
-variable {setup timeouts leaks bounds horizon scheduler parameter utility disqualifiedPayoff}
+variable {setup timeouts leaks bounds horizon builder parameter utility disqualifiedPayoff}
 
-variable (spec : ClientSpec setup timeouts leaks bounds horizon scheduler
+variable (spec : ClientSpec setup timeouts leaks bounds horizon builder
   parameter utility disqualifiedPayoff)
 
-variable (setup timeouts leaks bounds horizon scheduler)
+variable (setup timeouts leaks bounds horizon builder)
 
-/-- One common native assessment realizes the intended decisions and beliefs;
+/-- One common ledger assessment realizes the intended decisions and beliefs;
 the count audit and raw response aliases retain that assessment exactly. -/
 structure ClientAssessmentRefinement
     (intended : setup.intendedModel.BehavioralAssessment)
     (assessment : (model).BehavioralAssessment) where
-  native : (onePacketModel setup timeouts leaks bounds Initial horizon
-    scheduler).BehavioralAssessment
-  fidelity : OnePacketAssessmentFidelity setup timeouts leaks bounds horizon scheduler
-    intended native
-  extension : bounds.ExtendsOnePacketAssessment timeouts leaks Initial horizon scheduler
-    native assessment
+  onLedger : (onePacketModel setup timeouts leaks bounds Initial horizon
+    builder).BehavioralAssessment
+  fidelity : OnePacketAssessmentFidelity setup timeouts leaks bounds horizon builder
+    intended onLedger
+  extension : bounds.ExtendsOnePacketAssessment timeouts leaks Initial horizon builder
+    onLedger assessment
   continuation : ∀
     (sourceHistory : ((bounds.onePacketMenu timeouts leaks).protocol Initial horizon
-      scheduler).History)
-    (rawHistory : ((raw).protocol Initial horizon scheduler).History),
+      builder).History)
+    (rawHistory : ((raw).protocol Initial horizon builder).History),
     (reactiveNormalization timeouts leaks).history (raw)
-        (bounds.rawMenu_recall timeouts leaks) Initial horizon scheduler rawHistory =
-      (bounds.onePacketRestriction timeouts leaks Initial horizon scheduler).history sourceHistory →
-    ((raw).runFrom Initial horizon scheduler assessment.strategy rawHistory).map
+        (bounds.rawMenu_recall timeouts leaks) Initial horizon builder rawHistory =
+      (bounds.onePacketRestriction timeouts leaks Initial horizon builder).history sourceHistory →
+    ((raw).runFrom Initial horizon builder assessment.strategy rawHistory).map
         ((reactiveNormalization timeouts leaks).history (raw)
-          (bounds.rawMenu_recall timeouts leaks) Initial horizon scheduler) =
-      ((bounds.onePacketMenu timeouts leaks).runFrom Initial horizon scheduler native.strategy
+          (bounds.rawMenu_recall timeouts leaks) Initial horizon builder) =
+      ((bounds.onePacketMenu timeouts leaks).runFrom Initial horizon builder onLedger.strategy
         sourceHistory).map
-        (bounds.onePacketRestriction timeouts leaks Initial horizon scheduler).history
+        (bounds.onePacketRestriction timeouts leaks Initial horizon builder).history
 
-variable {setup timeouts leaks bounds horizon scheduler}
+variable {setup timeouts leaks bounds horizon builder}
 
 /-- Actual settled continuations of one assessment refinement. Matching legal
 histories retain their complete normalized terminal-history/payoff law without
 charges. Clean intended boundaries also retain source readout, ordinary payoff
 and freedom from disqualifications and failed reveals. -/
 def ClientContinuationCorrectness
-    (game : ClientGame setup timeouts leaks bounds horizon scheduler
+    (game : ClientGame setup timeouts leaks bounds horizon builder
       parameter utility disqualifiedPayoff)
     (intended : setup.intendedModel.BehavioralAssessment)
     (assessment : (model).BehavioralAssessment)
-    (refinement : ClientAssessmentRefinement setup timeouts leaks bounds horizon scheduler
+    (refinement : ClientAssessmentRefinement setup timeouts leaks bounds horizon builder
       intended assessment) : Prop :=
-  ∀ (nativeStart : ((one).protocol Initial horizon scheduler).History)
-    (rawStart : ((raw).protocol Initial horizon scheduler).History),
+  ∀ (ledgerStart : ((one).protocol Initial horizon builder).History)
+    (rawStart : ((raw).protocol Initial horizon builder).History),
     (reactiveNormalization timeouts leaks).history (raw)
-        (bounds.rawMenu_recall timeouts leaks) Initial horizon scheduler rawStart =
-      (bounds.onePacketRestriction timeouts leaks Initial horizon scheduler).history nativeStart →
-    (∀ final ∈ ((raw).runFrom Initial horizon scheduler assessment.strategy rawStart).support,
+        (bounds.rawMenu_recall timeouts leaks) Initial horizon builder rawStart =
+      (bounds.onePacketRestriction timeouts leaks Initial horizon builder).history ledgerStart →
+    (∀ final ∈ ((raw).runFrom Initial horizon builder assessment.strategy rawStart).support,
       ∀ who, TerminalAudit.charge (app).stateTraffic
-        (countAudit timeouts leaks game.evidenceService.sample) final.state who = 0) ∧
-    ((raw).runFrom Initial horizon scheduler assessment.strategy rawStart).bind (fun final =>
+        (countAudit timeouts leaks game.evidenceCollector.sample) final.state who = 0) ∧
+    ((raw).runFrom Initial horizon builder assessment.strategy rawStart).bind (fun final =>
       (game.settlement final.state).map fun payoffs =>
         ((reactiveNormalization timeouts leaks).history (raw)
-          (bounds.rawMenu_recall timeouts leaks) Initial horizon scheduler final, payoffs)) =
-      ((one).runFrom Initial horizon scheduler refinement.native.strategy nativeStart).map
+          (bounds.rawMenu_recall timeouts leaks) Initial horizon builder final, payoffs)) =
+      ((one).runFrom Initial horizon builder refinement.onLedger.strategy ledgerStart).map
         (fun final =>
-          ((bounds.onePacketRestriction timeouts leaks Initial horizon scheduler).history final,
+          ((bounds.onePacketRestriction timeouts leaks Initial horizon builder).history final,
             disqualificationBase setup timeouts parameter utility disqualifiedPayoff leaks
               final.state)) ∧
     ∀ (rank : Nat) (anchor : (app).Execution),
-      nativeStart.state = some ⟨horizon - anchor.environmentRecall.length, none, anchor⟩ →
-      ReachedBoundary setup timeouts leaks horizon scheduler rank anchor →
-      ∀ point, sourceServicePrefix? setup rank anchor.application.config = some point →
+      ledgerStart.state = some ⟨horizon - anchor.environmentRecall.length, none, anchor⟩ →
+      ReachedBoundary setup timeouts leaks horizon builder rank anchor →
+      ∀ point, orderedPrefix? setup rank anchor.application.config = some point →
       ProtocolState.Intended setup.program point →
-      (∀ final ∈ ((raw).runFrom Initial horizon scheduler assessment.strategy rawStart).support,
+      (∀ final ∈ ((raw).runFrom Initial horizon builder assessment.strategy rawStart).support,
         ∃ (control : (app).Control) (terminal : Config Player L setup.program.terminalCtx),
           final.state = some control ∧
           sourceReadout setup timeouts leaks final.state = some terminal ∧
           control.execution.application.config.disqualified = ∅ ∧
           ∀ who, failedReveals setup.program who (publicOutcome setup.program terminal) = 0) ∧
-      ((raw).runFrom Initial horizon scheduler assessment.strategy rawStart).bind
+      ((raw).runFrom Initial horizon builder assessment.strategy rawStart).bind
           (fun final => game.observation final.state) =
         (setup.continuationDistribution (setup.intendedOpeningProfile intended.strategy)
           (some point)).map
@@ -212,24 +212,24 @@ certifying equilibrium in the bounded raw response-menu game, and preserving
 the complete source readout and settled payoff law. -/
 structure ClientCompilation (intended : setup.intendedModel.BehavioralAssessment) where
   assessment : (model).BehavioralAssessment
-  refinement : ClientAssessmentRefinement setup timeouts leaks bounds horizon scheduler
+  refinement : ClientAssessmentRefinement setup timeouts leaks bounds horizon builder
     intended assessment
-  nativeEquilibrium : refinement.native.IsSequentialEquilibrium
-    ((bounds.onePacketMenu timeouts leaks).decisionInformationAntichain Initial horizon scheduler)
-    ((bounds.onePacketMenu timeouts leaks).bounded Initial horizon scheduler).wellFoundedHistories
+  ledgerEquilibrium : refinement.onLedger.IsSequentialEquilibrium
+    ((bounds.onePacketMenu timeouts leaks).decisionInformationAntichain Initial horizon builder)
+    ((bounds.onePacketMenu timeouts leaks).bounded Initial horizon builder).wellFoundedHistories
     (fun who final => disqualificationBase setup timeouts parameter utility disqualifiedPayoff leaks
       final.state who)
   equilibrium : assessment.IsSequentialEquilibrium
-    ((raw).decisionInformationAntichain Initial horizon scheduler)
-    ((raw).bounded Initial horizon scheduler).wellFoundedHistories
+    ((raw).decisionInformationAntichain Initial horizon builder)
+    ((raw).bounded Initial horizon builder).wellFoundedHistories
     (fun who final => spec.game.payoff who final.state)
   continuation : ClientContinuationCorrectness spec.game intended assessment refinement
-  noneDisqualified : ∀ final ∈ ((raw).run Initial horizon scheduler assessment.strategy).support,
+  noneDisqualified : ∀ final ∈ ((raw).run Initial horizon builder assessment.strategy).support,
     ∀ control, final.state = some control → control.execution.application.config.disqualified = ∅
-  noCharges : ∀ final ∈ ((raw).run Initial horizon scheduler assessment.strategy).support,
+  noCharges : ∀ final ∈ ((raw).run Initial horizon builder assessment.strategy).support,
     ∀ who, TerminalAudit.charge (app).stateTraffic
-      (countAudit timeouts leaks spec.game.evidenceService.sample) final.state who = 0
-  outcomeDistribution_eq : ((raw).run Initial horizon scheduler assessment.strategy).bind
+      (countAudit timeouts leaks spec.game.evidenceCollector.sample) final.state who = 0
+  outcomeDistribution_eq : ((raw).run Initial horizon builder assessment.strategy).bind
       (fun final => spec.game.observation final.state) =
     (setup.intendedModel.runBehavioral intended.strategy
       (instructionCount setup.program + 1)).map

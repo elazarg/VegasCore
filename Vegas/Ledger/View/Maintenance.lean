@@ -12,7 +12,7 @@ public import Vegas.Ledger.Contract.PrivateObservation
 
 noncomputable section
 
-namespace Vegas.EventGraphRuntime
+namespace Vegas.Ledger
 
 section
 
@@ -38,7 +38,7 @@ theorem Submission.register_playerView_congr (submission : Submission graph)
           | some raw =>
               by_cases same : owner = who
               · simp only [Submission.register, same, ↓reduceIte]
-                exact privateStep_focal_playerView_congr left right who (.prepare serial raw)
+                exact privateStep_viewer_playerView_congr left right who (.prepare serial raw)
                   (congrArg PlayerView.publicView views)
                   (left.playerView_observation_eq right who views)
                   (congrArg PlayerView.candidates views)
@@ -145,4 +145,4 @@ theorem reactive_respond_playerView_congr
 
 end
 
-end Vegas.EventGraphRuntime
+end Vegas.Ledger

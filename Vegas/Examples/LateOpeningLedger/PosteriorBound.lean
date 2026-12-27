@@ -11,10 +11,10 @@ public import GameTheory.Math.Probability.Bounds
 
 noncomputable section
 namespace Vegas.Examples.LateOpeningLedger
-open SourceProgram EventGraph EventGraphRuntime Interaction GameTheory GameTheory.Enforcement
-  GameTheory.Math.Probability GameTheory.Protocol LateOpeningRuntimeSource
+open SourceProgram EventGraph Ledger Interaction GameTheory GameTheory.Enforcement
+  GameTheory.Math.Probability GameTheory.Protocol LateOpeningSource
 
-local notation "model" q => menu.information initial horizon (scheduler q)
+local notation "model" q => menu.information initial horizon (builder q)
 
 /-- A decoded answer names the actual private label of this draw. -/
 def correctLabelGuess : Set app.ProtocolState := {s | ∃ source answer,
@@ -26,24 +26,24 @@ theorem terminal_publication (q : Chance) (e : app.Execution)
     (bit : Bool) (label : Fin 3) (slot : Fin 2) (published : Bool)
     (view : e.observe app bob = (afterExpiry bit label slot published).observe app bob)
     (players : Player → app.Policy) (n : ℕ) (final : app.Execution)
-    (visited : final ∈ (app.runRounds (scheduler q) players n e).support)
+    (visited : final ∈ (app.runRounds (builder q) players n e).support)
     (source : SourceProgram.Config Player simpleExpr program.terminalCtx)
     (decoded : sourceReadout setup deadlines leaks (app.finished final) = some source) :
     aliceResult (publicOutcome program source) =
       (if published then .success bit else .failure) := by
   have read := congrArg (fun v : app.PlayerView =>
     v.application.publicView.observation.store (.inr aliceEvent)) view
-  change nativeGraph.publicStore e.application.config.store (.inr aliceEvent) =
-    nativeGraph.publicStore (afterExpiry bit label slot published).application.config.store
+  change ledgerGraph.publicStore e.application.config.store (.inr aliceEvent) =
+    ledgerGraph.publicStore (afterExpiry bit label slot published).application.config.store
       (.inr aliceEvent) at read
-  rw [nativeGraph.publicStore_of_public _ _ (by decide),
-    nativeGraph.publicStore_of_public _ _ (by decide)] at read
+  rw [ledgerGraph.publicStore_of_public _ _ (by decide),
+    ledgerGraph.publicStore_of_public _ _ (by decide)] at read
   have kept := Config.Step.path_store_of_some
-    (reactive_runRounds_graph_steps deadlines leaks (scheduler q) players n e final visited)
+    (reactive_runRounds_graph_steps deadlines leaks (builder q) players n e final visited)
     (.inr aliceEvent) (if published then .success bit else .failure)
     (read.trans (expiry_publication bit label slot published))
-  change serviceSourceReadout _ _ _ _ (some _) = _ at decoded
-  rw [serviceSourceReadout_eq_decode, decodeConfig?] at decoded
+  change ledgerReadout _ _ _ _ (some _) = _ at decoded
+  rw [ledgerReadout_eq_decode, decodeConfig?] at decoded
   obtain ⟨cells, stored, rfl⟩ := Option.map_eq_some_iff.mp decoded
   have result := decodeState?_agrees (terminalRefs program) final.application.config.store _
     stored alicePublication
@@ -57,13 +57,13 @@ theorem equilibrium_correct_guess_probability (q : Chance) (bit : Bool) (represe
     (slot : Fin 2) (reward forfeit : ℝ) (deposit : Player → ℝ)
     (penalty : 0 ≤ forfeit) (funded : 0 ≤ deposit bob) (a : (model q).BehavioralAssessment)
     (equilibrium : a.IsSequentialEquilibrium (menu.decisionInformationAntichain initial horizon
-      (scheduler q)) (menu.bounded initial horizon (scheduler q)).wellFoundedHistories
+      (builder q)) (menu.bounded initial horizon (builder q)).wellFoundedHistories
       (fun who h => payoff reward forfeit deposit h.state who))
     (site : (model q).InformationSite bob)
     (seen : site.1 = some ([bobObservationRecord bit representative (slot == 0)],
       (afterExpiry bit representative slot true).observe app bob)) (guess : Fin 3) :
-    let players := menu.decodeProfile initial horizon (scheduler q) a.strategy
-    let law := (a.belief bob site).bind fun h => app.finish initial horizon (scheduler q)
+    let players := menu.decodeProfile initial horizon (builder q) a.strategy
+    let law := (a.belief bob site).bind fun h => app.finish initial horizon (builder q)
       players h.1.state
     let labels := (a.belief bob site).map fun h => stateLabel h.1.state
     (5 * (labels guess).toReal - 2) / 3 ≤ (law.toOuterMeasure correctLabelGuess).toReal := by
@@ -89,7 +89,7 @@ theorem equilibrium_correct_guess_probability (q : Chance) (bit : Bool) (represe
   · obtain ⟨h, _, reached⟩ := (PMF.mem_support_bind_iff ..).mp hs
     obtain ⟨before, _, view, _, _, finish⟩ :=
       receiver_history_origin q bit representative slot true site seen h
-    change s ∈ (app.finish initial horizon (scheduler q) players h.1.state).support at reached
+    change s ∈ (app.finish initial horizon (builder q) players h.1.state).support at reached
     rw [finish] at reached
     obtain ⟨final, visited, rfl⟩ := (PMF.mem_support_map_iff ..).mp reached
     unfold value payoff TerminalAudit.utility

@@ -45,7 +45,7 @@ def bits (x y c d : Bool) : Player → Bool
 noncomputable def lottery (p : Set.Icc (0 : ℝ) 1) : PMF Bool :=
   mix p.val p.2.1 p.2.2 (PMF.pure true) (PMF.pure false)
 
-/-- Independent choices at the four hidden callbacks, in scheduler order. -/
+/-- Independent choices at the four hidden activations, in builder order. -/
 noncomputable def choices (p : Player → Set.Icc (0 : ℝ) 1) : PMF (Player → Bool) :=
   (lottery (p first)).bind fun x => (lottery (p second)).bind fun y =>
     (lottery (p productCheck)).bind fun c => (lottery (p equalityCheck)).map (bits x y c)
@@ -110,7 +110,7 @@ theorem irrational_of_pure_comparisons (p : Player → ℝ) (unit : ∀ i, p i �
 
 open GameTheory
 
-/-- Strategies give the probability of sending at the player's sole callback. -/
+/-- Strategies give the probability of sending at the player's sole activation. -/
 noncomputable def stage : GameForm Player where
   sig := ⟨fun _ => Set.Icc (0 : ℝ) 1, Player → Bool⟩
   play := choices

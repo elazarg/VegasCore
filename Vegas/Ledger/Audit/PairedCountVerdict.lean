@@ -9,7 +9,7 @@ public import Vegas.Ledger.Audit.CountVerdict
 /-! # Count verdicts for a binding and its certified opening -/
 
 noncomputable section
-namespace Vegas.EventGraphRuntime
+namespace Vegas.Ledger
 
 open Interaction EventGraph
 
@@ -71,4 +71,4 @@ theorem count_permits_binding_and_opening (b o : Message Player (WitnessedPacket
     rw [only other earlier, committed, opened]
     exact fun eq => distinct (Option.some.inj eq)
 
-end Vegas.EventGraphRuntime
+end Vegas.Ledger

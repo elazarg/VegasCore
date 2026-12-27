@@ -22,7 +22,7 @@ noncomputable section
 
 namespace Vegas
 
-open SourceProgram Interaction EventGraphRuntime GameTheory GameTheory.Protocol
+open SourceProgram Interaction Ledger GameTheory GameTheory.Protocol
   GameTheory.Protocol.ExecutionProtocol GameTheory.Protocol.InformationModel
   GameTheory.Math.Probability
 
@@ -32,13 +32,13 @@ variable {Player : Type} [DecidableEq Player] [Fintype Player]
   {timeouts : EventTimeouts setup.informationGraph}
   {leaks : MessageNetwork.ObservationRule Player (WitnessedPacket setup.informationGraph)}
   {bounds : MessageBounds setup.informationGraph} {horizon : Nat}
-  {scheduler : (application setup timeouts leaks).Scheduler}
+  {builder : (application setup timeouts leaks).Builder}
 
 local notation "Initial" => initialDistribution setup
 local notation "app" => application setup timeouts leaks
 local notation "raw" => bounds.rawMenu timeouts leaks
 local notation "one" => bounds.onePacketMenu timeouts leaks
-local notation "N" => onePacketModel setup timeouts leaks bounds Initial horizon scheduler
+local notation "N" => onePacketModel setup timeouts leaks bounds Initial horizon builder
 
 section Normalization
 
@@ -113,10 +113,10 @@ theorem programHistory?_normal (state : (app).ProtocolState) :
 /-- The information at a turn of the raw ledger occurs in the one-packet game, up to aliases. -/
 private theorem ProgramTurn.exists_site {who : Player}
     {source : (setup.offeredModel omits).InformationSite who} {info : (app).Info}
-    (turn : ProgramTurn O timeouts leaks bounds horizon scheduler source info) :
+    (turn : ProgramTurn O timeouts leaks bounds horizon builder source info) :
     ∃ site : (N).InformationSite who,
       (reactiveNormalization timeouts leaks).info who info = site.1 ∧
-        ProgramTurn O timeouts leaks bounds horizon scheduler source site.1 := by
+        ProgramTurn O timeouts leaks bounds horizon builder source site.1 := by
   obtain ⟨h, x, d, acting, same⟩ := turn.own
   obtain ⟨control, _, _, there, _⟩ := atTurn_of_turn acting.1 acting.2
   obtain ⟨site, seen⟩ := (N).exists_informationSite_of_active who h (there.running there.acting)
@@ -126,36 +126,37 @@ private theorem ProgramTurn.exists_site {who : Player}
     refine turn.projected.trans ((projectView_normal info).symm.trans ?_)
     exact congrArg (projectView setup timeouts leaks who) same.symm
   · rw [seen]
-    exact (bounds.onePacket_history_info_normal timeouts leaks Initial horizon scheduler who h).symm
+    exact (bounds.onePacket_history_info_normal timeouts leaks Initial horizon builder who h).symm
 
 /-- **The raw ledger keeps the decisions and beliefs that the one-packet game keeps.** -/
 theorem AssessmentFidelity.raw {assessment : (setup.offeredModel omits).BehavioralAssessment}
-    {native : (N).BehavioralAssessment}
-    {target : ((raw).information Initial horizon scheduler).BehavioralAssessment}
-    (fidelity : AssessmentFidelity O timeouts leaks bounds horizon scheduler (one) assessment
-      native)
-    (extension : bounds.ExtendsOnePacketAssessment timeouts leaks Initial horizon scheduler native
+    {onePacket : (N).BehavioralAssessment}
+    {target : ((raw).information Initial horizon builder).BehavioralAssessment}
+    (fidelity : AssessmentFidelity O timeouts leaks bounds horizon builder (one) assessment
+      onePacket)
+    (extension : bounds.ExtendsOnePacketAssessment timeouts leaks Initial horizon builder
+      onePacket
       target) :
-    AssessmentFidelity O timeouts leaks bounds horizon scheduler (raw) assessment target where
+    AssessmentFidelity O timeouts leaks bounds horizon builder (raw) assessment target where
   coverage := by
     intro who source
     obtain ⟨site, turn, first⟩ := fidelity.coverage source
     obtain ⟨rawSite, same⟩ := bounds.exists_raw_site_of_onePacket_site timeouts leaks Initial
-      horizon scheduler who site
+      horizon builder who site
     have shown : (reactiveNormalization timeouts leaks).info who rawSite.1 = site.1 :=
       congrArg Subtype.val same
     refine ⟨rawSite, ⟨?_, ?_⟩, (firstActivation_normal rawSite.1).mp (shown ▸ first)⟩
     · exact turn.projected.trans ((congrArg (projectView setup timeouts leaks who) shown.symm).trans
         (projectView_normal rawSite.1))
     · exact (congrArg _ (shown.trans (bounds.onePacket_site_info_normal timeouts leaks Initial
-        horizon scheduler who site).symm)).mpr turn.own
+        horizon builder who site).symm)).mpr turn.own
   belief := by
     intro who source site turn
     obtain ⟨retained, shown, turn'⟩ := turn.exists_site
     have law := congrArg (PMF.map fun history =>
         (programHistory? (omits := omits) setup timeouts leaks history.state).map O.outline.spot)
       (MessageBounds.ExtendsOnePacketAssessment.belief_history_map bounds timeouts leaks Initial
-        horizon scheduler extension who retained site (Subtype.ext shown))
+        horizon builder extension who retained site (Subtype.ext shown))
     refine Eq.trans (congrArg (PMF.map · _) (funext fun history => ?_))
       ((PMF.map_comp _ _ _).symm.trans (law.trans ((PMF.map_comp _ _ _).trans
         (fidelity.belief source retained turn'))))
@@ -171,13 +172,13 @@ theorem AssessmentFidelity.raw {assessment : (setup.offeredModel omits).Behavior
       obtain ⟨_, _, _, there, _⟩ := atTurn_of_turn acting.1 acting.2
       cases (there.info there.acting).symm.trans same
     · have sends := congrArg (PMF.map (spoken setup timeouts leaks))
-        (extension.decodeProfile_eq bounds timeouts leaks Initial horizon scheduler who retained
+        (extension.decodeProfile_eq bounds timeouts leaks Initial horizon builder who retained
           (past := past) (view := view) shown.symm)
       have reads (choice : Option (app).Action) :
           spoken setup timeouts leaks (choice.getD ⟨none⟩) =
             choice.bind (spoken setup timeouts leaks) := by
         cases choice <;> rfl
-      have decoded : ((raw).decodeProfile Initial horizon scheduler target.strategy who past
+      have decoded : ((raw).decodeProfile Initial horizon builder target.strategy who past
           view).map (spoken setup timeouts leaks) = (target.strategy who (some (past, view))).map
             fun choice => choice.1.bind (spoken setup timeouts leaks) :=
         (congrArg (PMF.map _) (PMF.map_comp _ _ _)).trans ((PMF.map_comp _ _ _).trans

@@ -3,7 +3,7 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import Vegas.Examples.GuessingGame.Blind
-public import Vegas.Examples.GuessingGame.Service
+public import Vegas.Examples.GuessingGame.Builder
 public import Vegas.Game.Concurrent.Correspondence
 
 @[expose] public section
@@ -11,7 +11,7 @@ public import Vegas.Game.Concurrent.Correspondence
 /-! # The compiled clients guess blindly, and they are a Nash equilibrium
 
 The Nash theorem for concurrent execution applies to this ledger: its builder is timely
-(`Vegas.Examples.GuessingGame.contract`), and a failure does not pay in any play of the program. So
+(`Vegas.Examples.GuessingGame.timely`), and a failure does not pay in any play of the program. So
 the compiled clients of every profile are a Nash equilibrium
 (`Vegas.Examples.GuessingGame.clients_nash`). Their guess has the law that it has in the program
 (`Vegas.Examples.GuessingGame.clients_report`).
@@ -21,7 +21,7 @@ noncomputable section
 
 namespace Vegas.Examples.GuessingGame
 
-open SourceProgram EventGraph EventGraphRuntime Interaction GameTheory GameTheory.Protocol
+open SourceProgram EventGraph Ledger Interaction GameTheory GameTheory.Protocol
   GameTheory.Math.Probability
 
 variable {risk : Set.Icc (0 : ℝ) 1} {leaks : Leaks}
@@ -34,14 +34,14 @@ abbrev clients (leaks : Leaks) (profile : Profile setup.intendedModel.behavioral
 
 /-- The ledger as a game in which the players choose clients. -/
 abbrev game (risk : Set.Icc (0 : ℝ) 1) (leaks : Leaks) : GameForm Player :=
-  serviceGame setup dependencies patience leaks (scheduler risk leaks) horizon
+  ledgerGame setup dependencies patience leaks (builder risk leaks) horizon
 
 /-- **The compiled clients are a Nash equilibrium of the ledger.** -/
 theorem clients_nash (profile : Profile setup.intendedModel.behavioralSignature) :
     IsεNash (game risk leaks) (setup.graphConfigPayoff dependencies secret utility) 0
       (clients leaks profile) :=
-  (native_compileIntendedExtension_isεNash_iff setup dependencies patience leaks
-    (scheduler risk leaks) allowance contract relaxed wellFormed timely secret utility profile _
+  (ledger_compileIntendedExtension_isεNash_iff setup dependencies patience leaks
+    (builder risk leaks) allowance timely relaxed wellFormed meets secret utility profile _
     (setup.intendedSourceProfile_extends _ _) finiteBindingTypes utility_bounded
     failures_unprofitable 0 0).mp (program_nash profile)
 
@@ -52,10 +52,10 @@ def ledgerReport (e : (app leaks).Execution) : Option Report :=
 /-- The source of a completed execution tells the same as the execution. -/
 theorem readout_report {e : (app leaks).Execution}
     (terminal : e.application.config.cut.Terminal) :
-    (serviceRankedReadout setup dependencies patience leaks ((app leaks).finished e)).map report =
+    (rankedReadout setup dependencies patience leaks ((app leaks).finished e)).map report =
       ledgerReport e := by
   obtain ⟨bit, read⟩ := read_outcome ⟨e.application.config, terminal⟩
-  have same := graphObservation_read_eq_serviceRankedReadout setup dependencies patience leaks
+  have same := graphObservation_read_eq_rankedReadout setup dependencies patience leaks
     secret utility (fun _ => 0) e
   rw [← same]
   unfold Setup.graphObservation ledgerReport shown
@@ -65,10 +65,10 @@ theorem readout_report {e : (app leaks).Execution}
 
 /-- **The guess of the compiled clients has the law that it has in the program.** -/
 theorem clients_report (profile : Profile setup.intendedModel.behavioralSignature) :
-    ((app leaks).roundsFrom (initial leaks) (scheduler risk leaks) (clients leaks profile)
+    ((app leaks).roundsFrom (initial leaks) (builder risk leaks) (clients leaks profile)
       horizon).map ledgerReport = (programRun profile).map programReport := by
-  obtain ⟨ended, law⟩ := native_compileIntendedExtension_payoff_distribution setup dependencies
-    patience leaks (scheduler risk leaks) allowance contract relaxed wellFormed timely secret
+  obtain ⟨ended, law⟩ := ledger_compileIntendedExtension_payoff_distribution setup dependencies
+    patience leaks (builder risk leaks) allowance timely relaxed wellFormed meets secret
     utility profile _ (setup.intendedSourceProfile_extends _ _) 0
   have reports := congrArg (PMF.map fun pair => pair.1.map report) law
   unfold Setup.intendedReadoutPayoffLaw at reports

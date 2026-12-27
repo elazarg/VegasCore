@@ -12,15 +12,15 @@ public import Vegas.EventGraph.PrefixRestriction
 /-! # Canonical outcome law across publication rounds
 
 While every ready event is a publication, a ledger round changes the configuration only by an
-accepted opening or by the service: clock advances, expiries, and automatic completion of the
+accepted opening or by the ledger: clock advances, expiries, and automatic completion of the
 events of disqualified players. For a ready-independent reference that opens every active
-publication, all schedulers preserve the canonical law exactly when each due failure of an active
+publication, all builders preserve the canonical law exactly when each due failure of an active
 player does.
 -/
 
 noncomputable section
 
-namespace Vegas.EventGraphRuntime
+namespace Vegas.Ledger
 
 open EventGraph GameTheory.Math.Probability Interaction
 
@@ -94,7 +94,7 @@ theorem handle_canonicalDistribution_of_publications {profile : graph.Behavioral
           openAction_eq_cast_true outputEq]
 
 /-- **Exact publication criterion.** For any property admitting the reference key law
-and invariant under automatic service, all schedulers preserve it exactly when each
+and invariant under automatic completion, all builders preserve it exactly when each
 due active failure satisfies it. Every local obstruction has a deterministic command. -/
 theorem reactive_round_publication_iff {profile : graph.BehavioralProfile}
     (independent : ReadyIndependent profile) (opens : OpensPublications profile)
@@ -108,7 +108,7 @@ theorem reactive_round_publication_iff {profile : graph.BehavioralProfile}
     (same : ∀ config, canonicalDistribution profile config =
       canonicalDistribution profile execution.application.config → P config)
     (drain : ∀ state : State graph, P state.drain.config ↔ P state.config) :
-    (∀ scheduler next, next ∈ ((reactiveApplication timeouts leaks).round scheduler players
+    (∀ builder next, next ∈ ((reactiveApplication timeouts leaks).round builder players
       execution).support → P next.application.config) ↔
     ∀ event owner (due : execution.application.Due timeouts event),
       graph.actor? event = some owner → owner ∉ execution.application.config.disqualified →
@@ -116,8 +116,8 @@ theorem reactive_round_publication_iff {profile : graph.BehavioralProfile}
   have owned event (ready : execution.application.config.cut.Ready event) :=
     actor_of_publication (publications event ready)
   rw [reactive_round_owned_iff timeouts leaks players execution owned P (same _ rfl) drain
-    (fun native message handled => same _ (handle_canonicalDistribution_of_publications
-      independent opens timeouts _ native message publications handled))]
+    (fun onLedger message handled => same _ (handle_canonicalDistribution_of_publications
+      independent opens timeouts _ onLedger message publications handled))]
   refine ⟨fun checked event _ due _ _ => checked event due, ?_⟩
   intro expiry event due
   obtain ⟨owner, actor⟩ := owned event due.ready
@@ -127,4 +127,4 @@ theorem reactive_round_publication_iff {profile : graph.BehavioralProfile}
         (execution.application.completeFailure_step event due.ready actor))
   · exact expiry event owner due actor inactive
 
-end Vegas.EventGraphRuntime
+end Vegas.Ledger

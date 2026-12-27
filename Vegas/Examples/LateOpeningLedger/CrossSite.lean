@@ -7,15 +7,15 @@ public import GameTheoryExtensions.Analysis.Protocol.CrossSiteBeliefs
 
 @[expose] public section
 
-/-! # Common perturbations at the native late-opening receipts -/
+/-! # Common perturbations at the ledger late-opening receipts -/
 
 noncomputable section
 namespace Vegas.Examples.LateOpeningLedger
-open SourceProgram EventGraphRuntime Interaction GameTheory.Protocol GameTheory.Math.Probability
-  LateOpeningRuntimeSource
+open SourceProgram Ledger Interaction GameTheory.Protocol GameTheory.Math.Probability
+  LateOpeningSource
 
-local notation "model" q => menu.information initial horizon (scheduler q)
-local notation "protocol" q => menu.protocol initial horizon (scheduler q)
+local notation "model" q => menu.information initial horizon (builder q)
+local notation "protocol" q => menu.protocol initial horizon (builder q)
 
 private theorem positive_label_history (q : Chance) (a : (model q).BehavioralAssessment)
     (site : (model q).InformationSite bob) (i : Fin 3)
@@ -36,10 +36,10 @@ theorem preserving_crossed_continuation (q : Chance) (offers : 0 < q.1) (drops :
     (deposit : Player → ℝ) (funded : 0 ≤ deposit alice) (strict : 1 + forfeit < deposit bob)
     (a : (model q).BehavioralAssessment)
     (equilibrium : a.IsSequentialEquilibrium (menu.decisionInformationAntichain initial horizon
-      (scheduler q)) (menu.bounded initial horizon (scheduler q)).wellFoundedHistories
+      (builder q)) (menu.bounded initial horizon (builder q)).wellFoundedHistories
       (fun who h => payoff reward forfeit deposit h.state who))
-    (preserves : (app.roundsFrom initial (scheduler q)
-      (menu.decodeProfile initial horizon (scheduler q) a.strategy) horizon).map
+    (preserves : (app.roundsFrom initial (builder q)
+      (menu.decodeProfile initial horizon (builder q) a.strategy) horizon).map
       (fun e => sourceReadout setup deadlines leaks (app.finished e)) =
         prior.map fun d => some (finalConfig d.1 d.2 true safe true))
     (bit : Bool) (early late : Fin 3) (first second : (model q).InformationSite bob)
@@ -69,7 +69,7 @@ theorem preserving_crossed_continuation (q : Chance) (offers : 0 < q.1) (drops :
   have pathX := (model q).runBehavioralFrom_reachesWithin a.strategy _ x xf.1 possibleX
   have pathY := (model q).runBehavioralFrom_reachesWithin a.strategy _ y ys.1 possibleY
   have either := (model q).cross_site_belief_zero (.of_finite_history) a
-    (menu.decisionInformationAntichain initial horizon (scheduler q)) equilibrium.2 bob
+    (menu.decisionInformationAntichain initial horizon (builder q)) equilibrium.2 bob
     first second x y xf yf xs ys ⟨_, pathX⟩ ayf axs ⟨_, pathY⟩ possibleX possibleY bad
   exact either.elim ((PMF.mem_support_iff ..).1 supportY) ((PMF.mem_support_iff ..).1 supportX)
 

@@ -12,7 +12,7 @@ public import Interaction.ReactiveRecall
 A player can check its own recorded responses against the prescribed policy at
 the views where they were chosen. Recovery changes the policy only after an
 unsupported response. This is a definition of a total strategy, with no extra
-runtime state, observations, or player activations.
+ledger state, observations, or player activations.
 
 Starting with consistent recall, recovery preserves the entire execution law.
 This does not assert optimality of the recovery continuation.
@@ -106,16 +106,16 @@ theorem consistentRecall_policyInvariant (players : Principal → app.Policy) :
     rw [app.environmentStep_recall execution next command reached]
     exact valid owner
 
-/-- Opponents need not follow the prescribed policy. Only the focal player's
+/-- Opponents need not follow the prescribed policy. Only the deviating player's
 own supported actions enter its consistency check. -/
 theorem Policy.recover_invariant (prescribed recovery : app.Policy) (who : Principal)
-    (players : Principal → app.Policy) (focal : players who = prescribed.recover recovery) :
+    (players : Principal → app.Policy) (deviator : players who = prescribed.recover recovery) :
     app.PolicyInvariant players
       (fun execution => prescribed.Consistent (execution.logs who)) where
   respond execution actor action valid supported := by
     by_cases same : who = actor
     · subst actor
-      rw [focal, prescribed.recover_eq recovery _ _ valid] at supported
+      rw [deviator, prescribed.recover_eq recovery _ _ valid] at supported
       rcases action with ⟨transmission⟩
       cases transmission with
       | none =>
@@ -132,17 +132,17 @@ theorem Policy.recover_invariant (prescribed recovery : app.Policy) (who : Princ
     exact valid
 
 /-- Policies that agree on an invariant set produce exactly the same round
-law there, including player recall, leaked messages, and scheduler recall. -/
+law there, including player recall, leaked messages, and builder recall. -/
 theorem PolicyInvariant.runRounds_congr {players : Principal → app.Policy}
     {predicate : app.Execution → Prop} (invariant : app.PolicyInvariant players predicate)
     (other : Principal → app.Policy)
     (agree : ∀ execution, predicate execution → ∀ who,
       players who (execution.logs who) (execution.observe app who) =
         other who (execution.logs who) (execution.observe app who))
-    (scheduler : app.Scheduler) (count : Nat) (execution : app.Execution)
+    (builder : app.Builder) (count : Nat) (execution : app.Execution)
     (valid : predicate execution) :
-    app.runRounds scheduler players count execution =
-      app.runRounds scheduler other count execution := by
+    app.runRounds builder players count execution =
+      app.runRounds builder other count execution := by
   have resumeEq (actor : Option Principal) (current : app.Execution)
       (ok : predicate current) : app.resume players actor current =
         app.resume other actor current := by
@@ -159,11 +159,11 @@ theorem PolicyInvariant.runRounds_congr {players : Principal → app.Policy}
   induction count generalizing execution with
   | zero => rfl
   | succ count ih =>
-      have stepEq : app.round scheduler players execution =
-          app.round scheduler other execution :=
+      have stepEq : app.round builder players execution =
+          app.round builder other execution :=
         bind_congr_on_support _ fun command _ => dispatchEq command execution valid
-      change (app.round scheduler players execution).bind _ =
-        (app.round scheduler other execution).bind _
+      change (app.round builder players execution).bind _ =
+        (app.round builder other execution).bind _
       rw [← stepEq]
       apply bind_congr_on_support _
       intro next reached
@@ -172,29 +172,29 @@ theorem PolicyInvariant.runRounds_congr {players : Principal → app.Policy}
 
 /-- Completing the policies of any set of players changes no execution law from
 an execution where each of their recalls is consistent with its own policy,
-even with arbitrary other players, scheduler, and passive observation rule. -/
+even with arbitrary other players, builder, and passive observation rule. -/
 theorem Policy.recoverWhere_runRounds (players : Principal → app.Policy)
-    (focal : Principal → Prop) [DecidablePred focal] (recovery : Principal → app.Policy)
-    (scheduler : app.Scheduler) (count : Nat) (execution : app.Execution)
-    (valid : ∀ who, focal who → (players who).Consistent (execution.logs who)) :
-    app.runRounds scheduler
-        (fun who => if focal who then (players who).recover (recovery who) else players who)
+    (deviator : Principal → Prop) [DecidablePred deviator] (recovery : Principal → app.Policy)
+    (builder : app.Builder) (count : Nat) (execution : app.Execution)
+    (valid : ∀ who, deviator who → (players who).Consistent (execution.logs who)) :
+    app.runRounds builder
+        (fun who => if deviator who then (players who).recover (recovery who) else players who)
         count execution =
-      app.runRounds scheduler players count execution := by
-  let repaired := fun who => if focal who then (players who).recover (recovery who)
+      app.runRounds builder players count execution := by
+  let repaired := fun who => if deviator who then (players who).recover (recovery who)
     else players who
-  have single (who : Principal) (chosen : focal who) :=
+  have single (who : Principal) (chosen : deviator who) :=
     (players who).recover_invariant (recovery who) who repaired
       (by simp only [repaired, chosen, ↓reduceIte])
   have invariant : app.PolicyInvariant repaired
-      (fun execution => ∀ who, focal who → (players who).Consistent (execution.logs who)) :=
+      (fun execution => ∀ who, deviator who → (players who).Consistent (execution.logs who)) :=
     ⟨fun execution actor action consistent supported who chosen =>
       (single who chosen).respond execution actor action (consistent who chosen) supported,
      fun execution next command consistent reached who chosen =>
       (single who chosen).environment execution next command (consistent who chosen) reached⟩
-  apply invariant.runRounds_congr players ?_ scheduler count execution valid
+  apply invariant.runRounds_congr players ?_ builder count execution valid
   intro current consistent who
-  by_cases chosen : focal who
+  by_cases chosen : deviator who
   · simp only [repaired, chosen, ↓reduceIte]
     exact (players who).recover_eq (recovery who) _ _ (consistent who chosen)
   · simp only [repaired, chosen, ↓reduceIte]

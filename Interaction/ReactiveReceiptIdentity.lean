@@ -11,7 +11,7 @@ public import Interaction.ReactiveMessageIdentity
 
 Every raw execution aligns its public receipts with its ledger. Since ledger
 identifiers are distinct, a rejected identifier cannot later become accepted.
-The facts hold for arbitrary application handlers and schedulers.
+The facts hold for arbitrary application handlers and builders.
 -/
 
 noncomputable section
@@ -23,13 +23,13 @@ open GameTheory.Math.Probability
 variable {Principal : Type} [DecidableEq Principal] (app : ReactiveApplication Principal)
 
 theorem receipt_identifiers_history (initial : PMF app.State) (horizon : Nat)
-    (scheduler : app.Scheduler) (control : app.Control)
-    (trace : (app.protocol initial horizon scheduler).Trace (some control)) :
+    (builder : app.Builder) (control : app.Control)
+    (trace : (app.protocol initial horizon builder).Trace (some control)) :
     control.execution.receipts.map Prod.fst =
       control.execution.network.ledger.map Message.id := by
-  have sound := (app.receiptServiceInvariant (fun _ => True) (fun _ => True)
+  have sound := (app.receiptRunInvariant (fun _ => True) (fun _ => True)
     ⟨by intros; trivial, by intros; trivial, by intros; trivial⟩
-    (by intros; trivial) scheduler).history initial horizon
+    (by intros; trivial) builder).history initial horizon
       (fun state _ => ⟨trivial, app.receiptsSound_initial (fun _ => True) state⟩) trace
   have paired : List.Forall₂ (fun message receipt => message.id = receipt.1)
       control.execution.network.ledger control.execution.receipts :=

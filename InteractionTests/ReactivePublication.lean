@@ -47,8 +47,8 @@ theorem rejected_is_not_reincluded :
     ready.network.pending = [] ∧
       (ready.includePending app (false, 0)).receipts = [((false, 0), false)] := ⟨rfl, rfl⟩
 
-/-- The service's at-most-once guard also refuses the spent identifier. -/
-theorem rejected_service_distribution :
+/-- The ledger's at-most-once guard also refuses the spent identifier. -/
+theorem rejected_inclusion_distribution :
     app.atMostOnceCommand (ready.observeEnvironment app) (.include (false, 0)) = .wait := rfl
 
 def retried : app.Execution :=
@@ -59,7 +59,7 @@ theorem retry_is_fresh :
     app.atMostOnceCommand (retried.observeEnvironment app) (.include (false, 1)) =
       .include (false, 1) := rfl
 
-theorem retry_service_distribution :
+theorem retry_inclusion_distribution :
     ((retried.environmentStep app
       (app.atMostOnceCommand (retried.observeEnvironment app) (.include (false, 1)))).map
         (fun execution => execution.receipts)) =

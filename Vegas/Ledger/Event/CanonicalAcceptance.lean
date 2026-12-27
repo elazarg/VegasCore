@@ -11,7 +11,7 @@ public import Vegas.Ledger.Response.OpeningWindow
 
 @[expose] public section
 
-/-! # Canonical graph packets and their exact native effects
+/-! # Canonical graph packets and their exact ledger effects
 
 A transmitting canonical decision fixes its graph action and actual typed result.
 Authentic openings may publish failure when public guards reject them. At every
@@ -20,7 +20,7 @@ response is a protected fresh call, in every dependency choice.
 -/
 noncomputable section
 
-namespace Vegas.EventGraphRuntime
+namespace Vegas.Ledger
 open Interaction GameTheory.Math.Probability
 variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
 
@@ -32,43 +32,43 @@ local notation "app" => reactiveApplication timeouts leaks
 variable {inputs : PMF graph.Inputs}
 
 /-- **A canonical decision sent in time is acceptable.** At every history of
-the service runtime, the canonical decision of `who` at its turn `event`,
+the ledger, the canonical decision of `who` at its turn `event`,
 within the event's deadline, transmits a packet the contract accepts on the
 current view. -/
-theorem canonicalServiceDecision_freshServiceAcceptable {horizon : Nat}
-    {scheduler : (app).Scheduler}
+theorem canonicalResponse_freshPacketAcceptable {horizon : Nat}
+    {builder : (app).Builder}
     {control : (app).Control}
     (trace : ((app).protocol
-      (inputs.map State.initial) horizon scheduler).Trace (some control))
+      (inputs.map State.initial) horizon builder).Trace (some control))
     (who : Player) (event : graph.EventId)
     (turn : control.execution.application.publicView.ownTurn? who = some event)
     (within : control.execution.application.publicView.WithinDeadline
       timeouts event)
     (action : graph.Action event)
     (material : (app).Submission)
-    (submits : (canonicalServiceDecision timeouts leaks who
+    (submits : (canonicalResponse timeouts leaks who
       (control.execution.logs who)
       (control.execution.observe (app) who) event
       action).transmission = some material) :
-    freshServiceAcceptable timeouts
+    freshPacketAcceptable timeouts
       control.execution.application.publicView
       ⟨(who, control.execution.network.nextSerial who),
         (app).packet
           ((app).submit control.execution.application
             who material) who (control.execution.network.known who) material⟩ := by
-  have bindingValid := reactiveBindingInvariant_history timeouts leaks inputs horizon scheduler
+  have bindingValid := reactiveBindingInvariant_history timeouts leaks inputs horizon builder
     trace
   have inputRecall := (app).history_inputRecall
-    (inputs.map State.initial) horizon scheduler trace
+    (inputs.map State.initial) horizon builder trace
   have readyView := (PublicView.ownTurn?_spec _ who event turn).1
   have owned := (PublicView.ownTurn?_spec _ who event turn).2
   have ready := (control.execution.application.publicView_eventReady event).mp readyView
-  have activeView := canonicalServiceDecision_active timeouts leaks
+  have activeView := canonicalResponse_active timeouts leaks
     who (control.execution.logs who)
     (control.execution.observe (app) who)
     event action material submits
   have active : who ∉ control.execution.application.config.disqualified := activeView
-  have inTime : (match control.execution.application.activatedAt event with
+  have inTime : (match control.execution.application.readySince event with
       | none => False
       | some entered => control.execution.application.clock - entered <
           timeouts.duration event) := within
@@ -86,7 +86,7 @@ theorem canonicalServiceDecision_freshServiceAcceptable {horizon : Nat}
         ⟨cast (congrArg EventGraph.EventField.Action outputEq) action, by simp⟩
       cases choice with
       | none =>
-          rw [canonicalServiceDecision_binding_none timeouts leaks
+          rw [canonicalResponse_binding_none timeouts leaks
             actor _ _ event actor payload outputEq codeEq node] at submits
           cases submits
       | some choice =>
@@ -94,14 +94,14 @@ theorem canonicalServiceDecision_freshServiceAcceptable {horizon : Nat}
             (control.execution.observe (app)
               actor).application with
         | none =>
-            simp only [EventGraphRuntime.canonicalServiceDecision,
-              EventGraphRuntime.canonicalReactiveDecision, ite_eq_right activeView,
+            simp only [Ledger.canonicalResponse,
+              Ledger.canonicalAction, ite_eq_right activeView,
               node, cast_cast, cast_eq, Option.bind_some, selected, Option.map_none,
               ReactiveApplication.SubmissionNormalization.action] at submits
             cases submits
         | some serial =>
             have fresh := canonicalFreshSlot_spec actor _ serial selected
-            rw [canonicalServiceDecision_binding timeouts leaks actor
+            rw [canonicalResponse_binding timeouts leaks actor
               (control.execution.logs actor)
               (control.execution.observe (app) actor) event
               payload outputEq codeEq node activeView serial selected choice] at submits
@@ -125,12 +125,12 @@ theorem canonicalServiceDecision_freshServiceAcceptable {horizon : Nat}
       have actorEq : actor = who :=
         Option.some.inj ((nodeView_resolve_actor outputEq codeEq).symm.trans owned)
       subst actorEq
-      rw [canonicalServiceDecision_eq_of_not_bind timeouts leaks
+      rw [canonicalResponse_eq_of_not_bind timeouts leaks
         actor
         (control.execution.logs actor)
         (control.execution.observe (app) actor) event
         action (fun _ _ _ _ bind => by rw [node] at bind; cases bind)] at submits
-      unfold EventGraphRuntime.serviceDecision EventGraphRuntime.reactiveDecision at submits
+      unfold Ledger.clientResponse Ledger.clientAction at submits
       simp only [ite_eq_right activeView, node] at submits
       rcases reactiveResolutionPacket_shape actor event payload binding checks outputEq action
           (control.execution.observe (app)
@@ -158,7 +158,7 @@ theorem canonicalServiceDecision_freshServiceAcceptable {horizon : Nat}
             cast (congrArg EventGraph.EventField.Action outputEq.symm) true := by
           rw [← isTrue, cast_cast, cast_eq]
         subst actionEq
-        have decision := (serviceDecision_authentic_opening timeouts)
+        have decision := (clientResponse_authentic_opening timeouts)
             leaks control.execution inputRecall actor event payload binding checks outputEq
             codeEq node handle value associatedHandle handleOwner fixed active stored
         have materialEq : material =
@@ -167,7 +167,7 @@ theorem canonicalServiceDecision_freshServiceAcceptable {horizon : Nat}
                 control.execution.application actor)
               (control.execution.network.known actor) := by
           have transmission := congrArg ReactiveApplication.Action.transmission decision
-          unfold EventGraphRuntime.serviceDecision EventGraphRuntime.reactiveDecision
+          unfold Ledger.clientResponse Ledger.clientAction
             at transmission
           simp only [ite_eq_right activeView, node] at transmission
           rw [transmission] at submits
@@ -198,7 +198,7 @@ theorem canonicalServiceDecision_freshServiceAcceptable {horizon : Nat}
               (control.execution.network.known actor) handleOwner fixed
           exact emitted.trans opened
         rw [packetEq, control.execution.application.publicView_tokenFor_of_ready _ event rfl ready]
-        apply (freshServiceAcceptable_opening_iff timeouts
+        apply (freshPacketAcceptable_opening_iff timeouts
                 control.execution.application.publicView _ event actor payload binding checks
                 outputEq codeEq node handle ⟨payload, value⟩
                 (some ⟨handle, ⟨payload, value⟩⟩) _).mpr
@@ -208,14 +208,14 @@ theorem canonicalServiceDecision_freshServiceAcceptable {horizon : Nat}
         cases submits
 
 /-- **The recall entry of a canonical packet is a fresh call.** At every
-history of the service runtime, the canonical decision of `who` at its turn
+history of the ledger, the canonical decision of `who` at its turn
 `event`, sent while an inclusion within `bound event` slots lands before the
 deadline, is recorded by the response as a fresh call of `who` for `event`. -/
 theorem canonical_freshCall {horizon : Nat}
-    {scheduler : (app).Scheduler}
+    {builder : (app).Builder}
     {control : (app).Control}
     (trace : ((app).protocol
-      (inputs.map State.initial) horizon scheduler).Trace (some control))
+      (inputs.map State.initial) horizon builder).Trace (some control))
     (bound : graph.EventId → Nat)
     (who : Player) (event : graph.EventId)
     (turn : control.execution.application.publicView.ownTurn? who = some event)
@@ -223,13 +223,13 @@ theorem canonical_freshCall {horizon : Nat}
       timeouts bound event)
     (action : graph.Action event)
     (material : (app).Submission)
-    (submits : (canonicalServiceDecision timeouts leaks who
+    (submits : (canonicalResponse timeouts leaks who
       (control.execution.logs who)
       (control.execution.observe (app) who) event
       action).transmission = some material) :
     FreshCall timeouts leaks who event bound
       ⟨control.execution.observe (app) who,
-        canonicalServiceDecision timeouts leaks who
+        canonicalResponse timeouts leaks who
           (control.execution.logs who)
           (control.execution.observe (app) who) event
           action,
@@ -242,13 +242,13 @@ theorem canonical_freshCall {horizon : Nat}
           ((app).submit control.execution.application
             who material) who (control.execution.network.known who) material⟩ := by
   have named : material.call.packet.event? graph = some event := by
-    rcases canonicalServiceDecision_cases timeouts leaks who
+    rcases canonicalResponse_cases timeouts leaks who
         (control.execution.logs who)
         (control.execution.observe (app) who) event
         action with silent | submitted
     · rw [silent] at submits
       cases submits
-    · unfold EventGraphRuntime.submittedEvent? at submitted
+    · unfold Ledger.submittedEvent? at submitted
       rw [submits] at submitted
       exact submitted
   exact
@@ -258,7 +258,7 @@ theorem canonical_freshCall {horizon : Nat}
       addressed := named
       ready := (PublicView.ownTurn?_spec _ who event turn).1
       fits := fits
-      conforming := canonicalServiceDecision_freshServiceAcceptable trace who event turn
+      conforming := canonicalResponse_freshPacketAcceptable trace who event turn
         fits.withinDeadline action material submits }
 
 /-- A transmitting canonical decision fixes its actual graph action and typed output. -/
@@ -268,13 +268,13 @@ theorem canonical_response_witness
     (turn : execution.application.publicView.ownTurn? who = some event)
     (action : graph.Action event) (material :
       (reactiveApplication timeouts leaks).Submission)
-    (submits : (canonicalServiceDecision timeouts leaks who (execution.logs who)
+    (submits : (canonicalResponse timeouts leaks who (execution.logs who)
       (execution.observe (reactiveApplication timeouts leaks) who) event action).transmission =
         some material) :
     ∃ output, AcceptanceWitness event (sentEnvelope timeouts leaks execution who material)
       execution.application.config action output
       ((reactiveApplication timeouts leaks).submit execution.application who material) := by
-  have activeView := canonicalServiceDecision_active timeouts leaks who (execution.logs who)
+  have activeView := canonicalResponse_active timeouts leaks who (execution.logs who)
     (execution.observe (reactiveApplication timeouts leaks) who) event action material submits
   have owned := (PublicView.ownTurn?_spec _ who event turn).2
   have ready := (execution.application.publicView_eventReady event).mp
@@ -293,21 +293,21 @@ theorem canonical_response_witness
         ⟨cast (congrArg EventGraph.EventField.Action outputEq) action, by simp⟩
       cases choice with
       | none =>
-          rw [canonicalServiceDecision_binding_none timeouts leaks actor _ _ event actor payload
+          rw [canonicalResponse_binding_none timeouts leaks actor _ _ event actor payload
             outputEq codeEq node] at submits
           cases submits
       | some choice =>
           cases selected : canonicalFreshSlot actor
               (execution.observe (reactiveApplication timeouts leaks) actor).application with
           | none =>
-              simp only [EventGraphRuntime.canonicalServiceDecision,
-                EventGraphRuntime.canonicalReactiveDecision, ite_eq_right activeView,
+              simp only [Ledger.canonicalResponse,
+                Ledger.canonicalAction, ite_eq_right activeView,
                 node, cast_cast, cast_eq, Option.bind_some, selected, Option.map_none,
                 ReactiveApplication.SubmissionNormalization.action] at submits
               cases submits
           | some serial =>
               have fresh := canonicalFreshSlot_spec actor _ serial selected
-              rw [canonicalServiceDecision_binding timeouts leaks actor (execution.logs actor)
+              rw [canonicalResponse_binding timeouts leaks actor (execution.logs actor)
                 (execution.observe (reactiveApplication timeouts leaks) actor) event payload
                 outputEq codeEq node activeView serial selected choice] at submits
               cases Option.some.inj submits
@@ -326,10 +326,10 @@ theorem canonical_response_witness
       have actorEq : actor = who :=
         Option.some.inj ((nodeView_resolve_actor outputEq codeEq).symm.trans owned)
       subst actorEq
-      rw [canonicalServiceDecision_eq_of_not_bind timeouts leaks actor (execution.logs actor)
+      rw [canonicalResponse_eq_of_not_bind timeouts leaks actor (execution.logs actor)
         (execution.observe (reactiveApplication timeouts leaks) actor) event action
         (fun _ _ _ _ bind => by rw [node] at bind; cases bind)] at submits
-      unfold EventGraphRuntime.serviceDecision EventGraphRuntime.reactiveDecision at submits
+      unfold Ledger.clientResponse Ledger.clientAction at submits
       simp only [ite_eq_right activeView, node] at submits
       rcases reactiveResolutionPacket_shape actor event payload binding checks outputEq action
           (execution.observe (reactiveApplication timeouts leaks) actor).application with
@@ -364,4 +364,4 @@ theorem canonical_response_witness
       · rw [packet] at submits
         cases submits
 
-end Vegas.EventGraphRuntime
+end Vegas.Ledger

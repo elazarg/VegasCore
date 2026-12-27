@@ -29,7 +29,7 @@ noncomputable section
 namespace Vegas.Examples.DroppedOpening
 
 open SourceProgram GameTheory GameTheory.Protocol GameTheory.Protocol.ExecutionProtocol
-  GameTheory.Protocol.InformationModel GameTheory.Math.Probability LateOpeningRuntimeSource
+  GameTheory.Protocol.InformationModel GameTheory.Math.Probability LateOpeningSource
 
 /-- What a bet on Alice's label pays. The answer `1` says that the label is bad, which is label
 `0`, and the answer `2` that it is good. Every other answer is no bet. -/

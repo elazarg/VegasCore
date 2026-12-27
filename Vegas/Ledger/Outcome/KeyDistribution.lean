@@ -7,7 +7,7 @@ public import Vegas.EventGraph.SchedulerErasure
 
 @[expose] public section
 
-/-! # Canonical key distribution under native automatic completion
+/-! # Canonical key distribution under ledger automatic completion
 
 For a ready-independent reference profile the canonical law of the final store
 and completion records can step any ready event first. Automatic completion of a
@@ -18,7 +18,7 @@ every graph, without a sequential ordering premise.
 
 noncomputable section
 
-namespace Vegas.EventGraphRuntime.State
+namespace Vegas.Ledger.State
 
 open EventGraph GameTheory.Math.Probability
 
@@ -86,4 +86,4 @@ theorem drain_canonicalDistribution {profile : graph.BehavioralProfile}
       (completeAutomatic_canonicalDistribution independent before event eligible).trans previous)
     state.config.remaining state rfl
 
-end Vegas.EventGraphRuntime.State
+end Vegas.Ledger.State

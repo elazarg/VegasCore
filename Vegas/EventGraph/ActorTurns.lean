@@ -8,7 +8,7 @@ public import Vegas.EventGraph.Information
 
 /-! # Unambiguous ready turns for an actor
 
-Service that activates an actor can address a ready event unambiguously when
+A builder that activates an actor can address a ready event unambiguously when
 the actor has no other ready event. This condition permits other actors to act
 concurrently and imposes no ordering on public information.
 -/

@@ -48,7 +48,7 @@ abbrev CommitSite : {Γ : SourceCtx Player L} → {O : Finset VarId} →
   | _, _, .commit _ _ _ _ next => Option (CommitSite next)
   | _, _, .reveal _ _ _ _ _ _ next => CommitSite next
 
-/-- A semantic interface over actual sites, with no runtime handles or
+/-- A semantic interface over actual sites, with no handles or
 equilibrium-selection flags. -/
 abbrev CommitmentInterface {Γ : SourceCtx Player L} {O : Finset VarId}
     (program : SourceProgram Player L Γ O) := CommitSite program → CommitmentAdmission

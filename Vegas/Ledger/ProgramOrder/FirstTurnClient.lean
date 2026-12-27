@@ -11,7 +11,7 @@ public import Vegas.Ledger.Client.Turn
 
 noncomputable section
 
-namespace Vegas.EventGraphRuntime
+namespace Vegas.Ledger
 
 open Interaction GameTheory.Math.Probability
 
@@ -23,16 +23,16 @@ realizes the graph event step followed by automatic completion. -/
 theorem firstTurn_client_event_config_distribution
     (timeouts : EventTimeouts graph.sequentialize)
     (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph.sequentialize))
-    {horizon turns : Nat} (scheduler : (reactiveApplication timeouts leaks).Scheduler)
+    {horizon turns : Nat} (builder : (reactiveApplication timeouts leaks).Builder)
     (delay bound : graph.sequentialize.EventId → Nat)
     (inputs : PMF graph.sequentialize.Inputs) (reference : graph.sequentialize.BehavioralProfile)
-    (contract : AsyncContract timeouts leaks (inputs.map State.initial) horizon scheduler
+    (timely : TimelyBuilder timeouts leaks (inputs.map State.initial) horizon builder
       delay bound)
-    (timely : AsyncTimely timeouts delay bound)
+    (meets : MeetsDeadlines timeouts delay bound)
     (realizable : RealizableProfile (graph := graph.sequentialize) inputs reference)
     (event : graph.sequentialize.EventId)
     (execution : (reactiveApplication timeouts leaks).Execution)
-    (boundary : PrefixBoundary (inputs.map State.initial) scheduler
+    (boundary : PrefixBoundary (inputs.map State.initial) builder
       (clientPolicy timeouts leaks bound turns
         firstTurnTiming reference) event.val
         execution)
@@ -40,7 +40,7 @@ theorem firstTurn_client_event_config_distribution
     let players := clientPolicy timeouts leaks
       bound turns
       firstTurnTiming reference
-    ((reactiveApplication timeouts leaks).runUntilHorizon scheduler players
+    ((reactiveApplication timeouts leaks).runUntilHorizon builder players
       (fun final => event ∈ final.application.config.cut.completed) horizon execution).map
         (fun final => final.application.config) =
       (EventGraph.eventStep reference
@@ -48,33 +48,33 @@ theorem firstTurn_client_event_config_distribution
           State.drainConfig := by
   classical
   dsimp only
-  rw [clientPolicy_runUntilHorizon timeouts leaks (inputs.map State.initial) scheduler bound turns
+  rw [clientPolicy_runUntilHorizon timeouts leaks (inputs.map State.initial) builder bound turns
     _ reference _ horizon execution boundary.supported]
   have supported := boundary.supported
   rw [clientPolicy_roundsFrom] at supported
-  exact firstTurn_event_config_distribution timeouts leaks scheduler delay bound inputs reference
-    contract
-    timely realizable event execution ⟨supported, boundary.ordered, boundary.untouched⟩ bounded
+  exact firstTurn_event_config_distribution timeouts leaks builder delay bound inputs reference
+    timely
+    meets realizable event execution ⟨supported, boundary.ordered, boundary.untouched⟩ bounded
 
 /-- The recovered clients realize the full canonical sequential graph configuration law. -/
 theorem firstTurn_client_config_distribution
     (timeouts : EventTimeouts graph.sequentialize)
     (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph.sequentialize))
-    {horizon turns : Nat} (scheduler : (reactiveApplication timeouts leaks).Scheduler)
+    {horizon turns : Nat} (builder : (reactiveApplication timeouts leaks).Builder)
     (delay bound : graph.EventId → Nat) (inputs : PMF graph.sequentialize.Inputs)
     (reference : graph.sequentialize.BehavioralProfile)
-    (contract : AsyncContract timeouts leaks (inputs.map State.initial) horizon scheduler
+    (timely : TimelyBuilder timeouts leaks (inputs.map State.initial) horizon builder
       delay bound)
-    (timely : AsyncTimely timeouts delay bound)
+    (meets : MeetsDeadlines timeouts delay bound)
     (realizable : RealizableProfile (graph := graph.sequentialize) inputs reference) :
-    ((reactiveApplication timeouts leaks).roundsFrom (inputs.map State.initial) scheduler
+    ((reactiveApplication timeouts leaks).roundsFrom (inputs.map State.initial) builder
       (clientPolicy timeouts leaks bound turns
         firstTurnTiming reference) horizon).map
         (fun execution => execution.application.config) =
       ((graph.sequentialize.canonicalGame inputs).play reference).map Subtype.val := by
   rw [clientPolicy_roundsFrom]
-  exact firstTurn_config_distribution timeouts leaks scheduler delay bound inputs reference
-    contract timely
+  exact firstTurn_config_distribution timeouts leaks builder delay bound inputs reference
+    timely meets
     realizable
 
-end Vegas.EventGraphRuntime
+end Vegas.Ledger

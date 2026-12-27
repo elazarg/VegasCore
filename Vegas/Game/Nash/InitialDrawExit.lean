@@ -22,7 +22,7 @@ namespace Vegas
 
 open SourceProgram GameTheory GameTheory.Protocol GameTheory.Protocol.ExecutionProtocol
   GameTheory.Protocol.InformationModel GameTheory.Math.Probability GameTheory.Enforcement
-  Interaction EventGraphRuntime
+  Interaction Ledger
 
 /-- Ordinary utility in excess of the outside option set by the initial parameter. -/
 def netOfInitialExit {Parameter Outcome Player : Type*}
@@ -74,24 +74,24 @@ private theorem intended_equilibrium_netOfInitialExit [Finite Player]
 variable {timeouts : EventTimeouts setup.informationGraph}
   {leaks : MessageNetwork.ObservationRule Player (WitnessedPacket setup.informationGraph)}
   {bounds : MessageBounds setup.informationGraph} {horizon : Nat}
-  {scheduler : (application setup timeouts leaks).Scheduler}
+  {builder : (application setup timeouts leaks).Builder}
 
 local notation "Initial" => initialDistribution setup
 local notation "app" => application setup timeouts leaks
 local notation "raw" => bounds.rawMenu timeouts leaks
 
-/-- The initial parameter recovered from any terminal continuation of a given native decision
+/-- The initial parameter recovered from any terminal continuation of a given ledger decision
 history is fixed before the player chooses, including at zero-probability decisions. -/
 theorem initialState_fixed_at_decision [Finite Player]
     (reference : BehavioralProfile setup.program)
     (menu : (app).ResponseMenu)
-    (complete : CompletesPlay timeouts leaks Initial horizon scheduler)
-    {who : Player} (site : (menu.information Initial horizon scheduler).InformationSite who)
-    (start : (menu.information Initial horizon scheduler).InformationHistory who site.1) :
+    (complete : CompletesPlay timeouts leaks Initial horizon builder)
+    {who : Player} (site : (menu.information Initial horizon builder).InformationSite who)
+    (start : (menu.information Initial horizon builder).InformationHistory who site.1) :
     ∃ draw : State L setup.context, ∀ profile
-      (final : (menu.protocol Initial horizon scheduler).History),
-      final ∈ ((menu.information Initial horizon scheduler).runBehavioralTerminalFrom
-        (menu.bounded Initial horizon scheduler).wellFoundedHistories profile start.1).support →
+      (final : (menu.protocol Initial horizon builder).History),
+      final ∈ ((menu.information Initial horizon builder).runBehavioralTerminalFrom
+        (menu.bounded Initial horizon builder).wellFoundedHistories profile start.1).support →
       ∃ result, sourceReadout setup timeouts leaks final.state = some result ∧
         initialState setup.program result.state = draw := by
   let := Fintype.ofFinite Player
@@ -101,7 +101,7 @@ theorem initialState_fixed_at_decision [Finite Player]
   | some control =>
     obtain ⟨rank, ⟨residual⟩, _⟩ := decodedState_history_of_stepClosed (profile := reference)
       (property := fun _ => True) (fun _ _ _ _ _ => trivial) (fun _ _ => trivial)
-      menu horizon scheduler start.1.trace control current
+      menu horizon builder start.1.trace control current
     let point := residual.point.lift (ProtocolState.entry residual.program residual.source)
     let draw := ProtocolState.base setup.program point
     let retains := fun next => ProtocolState.base setup.program next = draw
@@ -115,20 +115,20 @@ theorem initialState_fixed_at_decision [Finite Player]
       rfl
     refine ⟨draw, ?_⟩
     intro profile final supported
-    let M := menu.information Initial horizon scheduler
-    let ends := (menu.bounded Initial horizon scheduler).wellFoundedHistories
+    let M := menu.information Initial horizon builder
+    let ends := (menu.bounded Initial horizon builder).wellFoundedHistories
     have kept := M.runBehavioralTerminalFrom_support_closed ends profile
       (DecodedState setup timeouts leaks reference retains)
-      (fun s joint _ t holds reached => decodedHolds_transition closed Initial horizon scheduler
+      (fun s joint _ t holds reached => decodedHolds_transition closed Initial horizon builder
         s t joint holds reached) start.1 before final supported
     have stopped := M.runBehavioralTerminalFrom_support_terminal ends profile start.1
       final supported
     cases last : final.state with
     | none => rw [last] at kept; exact False.elim kept
     | some lastControl =>
-      have trace := last ▸ menu.toRawTrace Initial horizon scheduler final.trace
+      have trace := last ▸ menu.toRawTrace Initial horizon builder final.trace
       rw [last] at stopped kept
-      obtain ⟨result, read⟩ := serviceSourceReadout_exists_of_terminal setup
+      obtain ⟨result, read⟩ := ledgerReadout_exists_of_terminal setup
         setup.informationDependencies timeouts.duration leaks lastControl
         (complete lastControl trace stopped)
       obtain ⟨next, _, _, holds, pointRead⟩ := decoded_terminal_readout lastControl kept result read
@@ -167,7 +167,7 @@ private theorem initialExitBase_eq_add (state : (app).ProtocolState) (who : Play
         disqualificationTerminalUtility_of_not_disqualified setup parameter _ _ disqualified]
       exact (sub_add_cancel _ _).symm
 
-variable [Fintype Player] (spec : ClientSpec setup timeouts leaks bounds horizon scheduler parameter
+variable [Fintype Player] (spec : ClientSpec setup timeouts leaks bounds horizon builder parameter
   (netOfInitialExit utility exit) (fun _ => 0))
 
 /-- The actual bounded-menu ledger equilibrium with a parameter-dependent outside option.
@@ -177,14 +177,14 @@ theorem intended_raw_sequentialEquilibrium_initialExit
     (intended : setup.intendedModel.BehavioralAssessment)
     (equilibrium : setup.IntendedSequentialEquilibrium parameter utility intended) :
     let base := initialExitBase (timeouts := timeouts) (leaks := leaks) parameter utility exit
-    let audit := countAudit timeouts leaks spec.game.evidenceService.sample
+    let audit := countAudit timeouts leaks spec.game.evidenceCollector.sample
     ∃ compiled : ClientCompilation spec intended,
       compiled.assessment.IsSequentialEquilibrium
-        ((raw).decisionInformationAntichain Initial horizon scheduler)
-        ((raw).bounded Initial horizon scheduler).wellFoundedHistories
+        ((raw).decisionInformationAntichain Initial horizon builder)
+        ((raw).bounded Initial horizon builder).wellFoundedHistories
         (fun who final => TerminalAudit.utility base (app).stateTraffic audit spec.game.deposit
           final.state who) ∧
-      ((raw).run Initial horizon scheduler compiled.assessment.strategy).bind (fun final =>
+      ((raw).run Initial horizon builder compiled.assessment.strategy).bind (fun final =>
         (TerminalAudit.settlement base (app).stateTraffic audit spec.game.deposit final.state).map
           fun payoffs => (sourceReadout setup timeouts leaks final.state, payoffs)) =
         (setup.intendedModel.runBehavioral intended.strategy
@@ -193,8 +193,8 @@ theorem intended_raw_sequentialEquilibrium_initialExit
             (readout, fun who => readout.elim 0
               (fun result => utility (setup.parameterOutcome parameter result) who))) := by
   let := spec.finiteNature
-  let : Finite ((raw).protocol Initial horizon scheduler).History :=
-    ReactiveApplication.ResponseMenu.finite_history (raw) Initial horizon scheduler
+  let : Finite ((raw).protocol Initial horizon builder).History :=
+    ReactiveApplication.ResponseMenu.finite_history (raw) Initial horizon builder
   let := spec.finiteSource false
   obtain ⟨compiled⟩ := intended_raw_sequentialEquilibrium_preserved spec intended
     (intended_equilibrium_netOfInitialExit parameter utility exit intended equilibrium)

@@ -16,13 +16,13 @@ noncomputable section
 
 namespace Vegas.Examples.GuessingGame
 
-open SourceProgram EventGraph EventGraphRuntime Interaction GameTheory GameTheory.Protocol
+open SourceProgram EventGraph Ledger Interaction GameTheory GameTheory.Protocol
   GameTheory.Math.Probability
 
 variable {risk : Set.Icc (0 : ℝ) 1} {leaks : Leaks}
 
 theorem legal_begin (bit : Bool) : Legal risk ⟨22, none, begin_ leaks bit⟩ :=
-  (menu leaks).trace_initial (initial leaks) horizon (scheduler risk leaks) _ (by
+  (menu leaks).trace_initial (initial leaks) horizon (builder risk leaks) _ (by
     rw [initial_eq]
     exact (PMF.mem_support_map_iff ..).mpr
       ⟨bit, by rw [PMF.mem_support_iff, uniformLaw_apply]; simp, rfl⟩)
@@ -47,7 +47,7 @@ theorem opened_view : (opened true).playerView alice = (opened false).playerView
     · rfl
   have contract : (opened true).publicView = (opened false).publicView :=
     congrArg (fun observation => PublicView.mk observation (opened true).accepted 0
-      (opened true).activatedAt) everybody
+      (opened true).readySince) everybody
   have candidates : (fun slot => (opened true).candidates.lookup (alice, slot)) =
       fun slot => (opened false).candidates.lookup (alice, slot) := by
     funext slot
@@ -56,7 +56,7 @@ theorem opened_view : (opened true).playerView alice = (opened false).playerView
         obtain rfl := only input
         rfl
     | prepared serial => rfl
-  change EventGraphRuntime.PlayerView.mk _ _ _ _ = EventGraphRuntime.PlayerView.mk _ _ _ _
+  change Ledger.PlayerView.mk _ _ _ _ = Ledger.PlayerView.mk _ _ _ _
   rw [contract, mine, candidates]
 
 /-- Alice at its first turn, after it has seen some of the waiting packets. -/
@@ -117,7 +117,7 @@ theorem first_bound (players : Player → (app leaks).Policy) :
     obtain ⟨_, _, settled_, same⟩ := settles (count := 0) valid
       (.inl (by rw [valid.place]; rfl)) action reached
     cases (PMF.mem_support_pure_iff _ _).mp same
-    exact congrArg (fun state : EventGraphRuntime.State graph =>
+    exact congrArg (fun state : Ledger.State graph =>
       result state.config (commit alice)) settled_
   rw [first_round, first_round, PMF.map_bind, PMF.map_bind]
   refine bind_congr_on_support _ fun selected seen => ?_

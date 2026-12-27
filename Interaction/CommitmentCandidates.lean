@@ -8,14 +8,14 @@ public import Interaction.IdealCommitments
 
 /-! # Write-once commitment candidate catalog
 
-This runtime-general catalog records the immutable meaning of each
+This ledger-general catalog records the immutable meaning of each
 owner/candidate handle. A slot is a candidate identifier, independent of the
 hosting program's source sites. Preparing a fresh handle makes it openable to one value.
 Freezing a still-fresh handle records that it is permanently unopenable.
 Neither operation changes a handle whose meaning is already fixed.
 
-The catalog is an ideal state component, not a service, runner, or observation
-interface. Authentication and policies belong to a hosting runtime.
+The catalog is an ideal state component, not a ledger, runner, or observation
+interface. Authentication and policies belong to a hosting ledger.
 -/
 
 namespace Interaction

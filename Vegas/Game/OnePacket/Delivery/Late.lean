@@ -9,8 +9,8 @@ public import Vegas.Game.OnePacket.Delivery.Game
 /-! # Late deliveries
 
 A delivery is late if the owner of the open event kept silent at its first opportunity
-(`Vegas.ServiceRecord.late`). Only the player at its turn can make a delivery late
-(`Vegas.ServiceRecord.late_respond`), and once the event is completed nothing is late
+(`Vegas.RunRecord.late`). Only the player at its turn can make a delivery late
+(`Vegas.RunRecord.late_respond`), and once the event is completed nothing is late
 (`Vegas.Replayed.completed_new`).
 -/
 
@@ -19,7 +19,7 @@ noncomputable section
 namespace Vegas
 
 open SourceProgram GameTheory GameTheory.Protocol GameTheory.Protocol.ExecutionProtocol
-  GameTheory.Protocol.InformationModel Interaction EventGraphRuntime
+  GameTheory.Protocol.InformationModel Interaction Ledger
 
 variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
   {setup : Setup (Player := Player) (L := L)}
@@ -35,9 +35,9 @@ theorem PublicView.eventReady_unique {view : PublicView setup.informationGraph}
   · exact same
   · exact (right.1 (left.2 second ((EventOrder.sequential.mem_predecessors _ _).mpr later))).elim
 
-namespace ServiceRecord
+namespace RunRecord
 
-variable (r : ServiceRecord setup timeouts leaks) {who other : Player}
+variable (r : RunRecord setup timeouts leaks) {who other : Player}
 
 theorem late_eq_some_iff : r.late = some who ↔ ∃ event turn, r.contract.EventReady event ∧
     setup.informationGraph.actor? event = some who ∧
@@ -108,11 +108,11 @@ theorem late_respond {packet : Option (WitnessedPacket setup.informationGraph)}
         exact List.find?_eq_none.mp old turn member (decide_eq_true again)
   · exact Or.inl ((late_eq_some_iff _).mpr ⟨event, turn, opened, acts, found, silent⟩)
 
-end ServiceRecord
+end RunRecord
 
 variable [Fintype Player] {bounds : MessageBounds setup.informationGraph} {horizon : Nat}
-  {scheduler : (application setup timeouts leaks).Scheduler}
-  {h : (onePacketProtocol setup timeouts leaks bounds horizon scheduler).History}
+  {builder : (application setup timeouts leaks).Builder}
+  {h : (onePacketProtocol setup timeouts leaks bounds horizon builder).History}
   {control : (application setup timeouts leaks).Control} {omits : Bool}
   {x : (setup.offeredProtocol omits).History}
   {point : ProtocolState setup.program}
@@ -121,9 +121,9 @@ variable [Fintype Player] {bounds : MessageBounds setup.informationGraph} {horiz
 event, and nobody has had an opportunity to act at it. -/
 theorem Replayed.completed_new
     (stands : Replayed h control x point)
-    {r : ServiceRecord setup timeouts leaks}
+    {r : RunRecord setup timeouts leaks}
     (inputs : r.outside.network.inputs = control.execution.network.inputs)
-    (turns : r.turns = (serviceRecord setup timeouts leaks control).turns)
+    (turns : r.turns = (runRecord setup timeouts leaks control).turns)
     (done : ∀ event, event ∈
         control.execution.application.publicView.observation.completionOrder ∨
           control.execution.application.publicView.EventReady event →
@@ -138,7 +138,7 @@ theorem Replayed.completed_new
     rw [← control.execution.application.config.history_exact]
     exact id
   · refine Option.eq_none_iff_forall_ne_some.mpr fun who late => ?_
-    obtain ⟨next, turn, opened, _, found, _⟩ := (ServiceRecord.late_eq_some_iff _).mp late
+    obtain ⟨next, turn, opened, _, found, _⟩ := (RunRecord.late_eq_some_iff _).mp late
     have member := List.mem_of_find?_eq_some found
     have own := of_decide_eq_true (List.find?_some (p := fun turn : TurnRecord setup timeouts
       leaks => decide (turn.1.1.ownTurn? who = some next)) found)

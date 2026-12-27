@@ -23,7 +23,7 @@ namespace Vegas
 
 open SourceProgram
 
-open GameTheory GameTheory.Math.Probability Interaction EventGraphRuntime
+open GameTheory GameTheory.Math.Probability Interaction Ledger
 
 variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
 
@@ -202,7 +202,7 @@ theorem commitsValue_of_offered {omits : Bool} {who : Player} {action : OwnActio
 
 end View
 
-section Native
+section Ledger
 
 variable {setup : Setup (Player := Player) (L := L)}
   {timeouts : EventTimeouts setup.informationGraph}
@@ -212,7 +212,7 @@ variable {setup : Setup (Player := Player) (L := L)}
 private theorem decodeViewPrefix?_rank (who : Player)
     (execution : (application setup timeouts leaks).Execution) (rank : Nat)
     (point : ProtocolState setup.program)
-    (decoded : sourceServicePrefix? setup rank execution.application.config = some point) :
+    (decoded : orderedPrefix? setup rank execution.application.config = some point) :
     decodeViewPrefix? who setup.program
       (ContextRefs.initial setup.context (outputLayout setup.program)) (outputRef setup.program)
       rank (setup.informationGraph.playerStore who execution.application.config.store)
@@ -230,7 +230,7 @@ theorem encodeEventAction?_isSome_of_offered {omits : Bool} (who : Player)
     (execution : (application setup timeouts leaks).Execution) (rank : Nat)
     (ordered : execution.application.config.cut.IsPrefix rank)
     (point : ProtocolState setup.program)
-    (decoded : sourceServicePrefix? setup rank execution.application.config = some point)
+    (decoded : orderedPrefix? setup rank execution.application.config = some point)
     (event : setup.informationGraph.EventId)
     (turn : execution.application.publicView.ownTurn? who = some event)
     (action : OwnAction Player L)
@@ -251,6 +251,6 @@ theorem encodeEventAction?_isSome_of_offered {omits : Bool} (who : Player)
   obtain rfl : site = event := Fin.ext (named.trans atRank.symm)
   exact encoded
 
-end Native
+end Ledger
 
 end Vegas

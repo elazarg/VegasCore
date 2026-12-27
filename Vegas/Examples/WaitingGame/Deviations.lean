@@ -19,14 +19,14 @@ noncomputable section
 
 namespace Vegas.Examples.WaitingGame
 
-open SourceProgram EventGraph EventGraphRuntime Interaction GameTheory GameTheory.Protocol
+open SourceProgram EventGraph Ledger Interaction GameTheory GameTheory.Protocol
   GameTheory.Math.Probability GameTheory.Enforcement
 
 variable {leaks : Leaks} {loss reward : ℝ} {deposit : Player → ℝ}
 
 /-- Two policies of a player give the same runs if they agree on its turns in these runs. -/
 theorem run_update {property : (app leaks).Control → Prop}
-    (invariant : (app leaks).TurnInvariant (scheduler leaks) (fun _ _ _ => True) property)
+    (invariant : (app leaks).TurnInvariant (builder leaks) (fun _ _ _ => True) property)
     (players : Player → (app leaks).Policy) (who : Player) (first second : (app leaks).Policy)
     (remaining count : ℕ) (e : (app leaks).Execution)
     (valid : property ⟨remaining + count, none, e⟩)

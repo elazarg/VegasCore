@@ -4,19 +4,19 @@ module
 
 public import Vegas.Examples.CoalitionPrediction.Source
 public import Vegas.Game.Nash.DeviationReadout
-public import Vegas.Ledger.Roster.Async
+public import Vegas.Ledger.Roster.Timely
 public import Interaction.MessageNetworkObservation
 public import Interaction.ReactiveRoundCongruence
 
 @[expose] public section
 
-/-! # Two cooperating senders on the native prediction ledger -/
+/-! # Two cooperating senders on the ledger -/
 
 noncomputable section
 
 namespace Vegas.Examples.CoalitionPrediction
 
-open SourceProgram EventGraphRuntime Interaction GameTheory.Math.Probability
+open SourceProgram Ledger Interaction GameTheory.Math.Probability
 
 abbrev fairSetup := setup (uniformLaw Bool)
 abbrev graph := fairSetup.informationGraph
@@ -32,24 +32,24 @@ def roster (e : graph.EventId) : List Player :=
 
 abbrev network : (NetworkPolicy deadlines) leaks := fun _ _ => PMF.pure .wait
 abbrev horizon := (rosterPlan fairSetup.dataflowGraph roster).length
-def builder : app.Scheduler := rosterScheduler fairSetup.dataflowGraph leaks roster network
+def builder : app.Builder := rosterBuilder fairSetup.dataflowGraph leaks roster network
 
-theorem builder_contract (prior : PMF Bool) :
-    AsyncContract deadlines leaks (initialDistribution (setup prior)) horizon builder
+theorem builder_timely (prior : PMF Bool) :
+    TimelyBuilder deadlines leaks (initialDistribution (setup prior)) horizon builder
       (fun e => e.val) (fun _ => 0) := by
   have cover : ActorOpportunities fairSetup.dataflowGraph roster := by
     intro event owner owned
     fin_cases event <;> cases owned <;> decide
-  have result := rosterScheduler_asyncContract fairSetup.dataflowGraph
+  have result := rosterBuilder_timely fairSetup.dataflowGraph
     ((setup prior).initialDistribution.map (setup prior).eventInputs) leaks roster network cover
-  simpa only [builder, rosterInitialDistribution, initialDistribution, serviceInitialDistribution,
+  simpa only [builder, rosterInitialDistribution, initialDistribution, ledgerInitialDistribution,
     PMF.map_comp, Function.comp_def] using result
 
-theorem builder_timely : AsyncTimely deadlines (fun e => e.val) (fun _ => 0) :=
-  rosterScheduler_asyncTimely fairSetup.dataflowGraph
+theorem builder_meets_deadlines : MeetsDeadlines deadlines (fun e => e.val) (fun _ => 0) :=
+  rosterBuilder_meetsDeadlines fairSetup.dataflowGraph
 
 def clients (guess : Bool) : Player → app.Policy :=
-  serviceClientPolicy fairSetup fairSetup.informationDependencies deadlines.duration leaks
+  compiledClient fairSetup fairSetup.informationDependencies deadlines.duration leaks
     (fun _ => 0) 0 firstTurnTiming
     (normalizeDisclosureProfile program (instructions guess))
 
@@ -64,7 +64,7 @@ def send : app.Policy := fun _ view =>
 def predict : app.Policy := fun past view =>
   clients (!view.messages.leaked.isEmpty) receiver past view
 
-/-- Two unrestricted native policy replacements against the prescribed client. -/
+/-- Two unrestricted ledger policy replacements against the prescribed client. -/
 def coalition : Player → app.Policy :=
   Function.update (Function.update (clients false) sender send) receiver predict
 
@@ -80,9 +80,9 @@ private theorem client_fixed (bit : Bool) : coalition client = fixed bit client 
     apply Prod.ext
     · funext impossible; exact ((by decide : receiver ≠ client) impossible).elim
     · rfl
-  unfold clients serviceClientPolicy EventGraphRuntime.clientPolicy EventGraphRuntime.turnPolicy
-    EventGraphRuntime.turnFamily EventGraphRuntime.referenceOpportunity
-    EventGraphRuntime.referencePolicy compileEventProfile normalizeDisclosureProfile
+  unfold clients compiledClient Ledger.clientPolicy Ledger.turnPolicy
+    Ledger.turnFamily Ledger.referenceOpportunity
+    Ledger.referencePolicy compileEventProfile normalizeDisclosureProfile
     normalizeDisclosureProfileFrom
   rw [same]
 
@@ -138,7 +138,7 @@ private theorem later_activation (e : app.Execution) (later : 2 ≤ e.environmen
   obtain ⟨n, count⟩ := Nat.exists_eq_add_of_le later
   have actor := tail n
   rw [Nat.add_comm, ← count] at actor
-  unfold builder rosterScheduler at called
+  unfold builder rosterBuilder at called
   cases found : (rosterPlan fairSetup.dataflowGraph roster)[e.environmentRecall.length]? with
   | none =>
     rw [found] at called
@@ -210,7 +210,7 @@ private theorem execution_given_draw (bit : Bool) :
   rw [app.round_environmentRecall_length builder coalition _ _ reached]
   cases bit <;> decide
 
-/-- The draw, the prediction and the client’s publication at native settlement. -/
+/-- The draw, the prediction and the client’s publication at ledger settlement. -/
 def settlement (e : app.Execution) : Option Result :=
   (sourceReadout fairSetup deadlines leaks (app.finished e)).map (fun z => result z.state)
 
@@ -221,7 +221,7 @@ private theorem unilateral_result (prior : PMF Bool) (guess : Bool) (who : Playe
       ((setup prior).run (Function.update (instructions guess) who policy)).map
         (fun z => some (result z.state)) := by
   obtain ⟨policy, matched⟩ := asyncClientDeviation_readout_distribution (setup prior) leaks
-    (builder_contract _) builder_timely 0 (instructions guess) who deviation
+    (builder_timely _) builder_meets_deadlines 0 (instructions guess) who deviation
   refine ⟨policy, ?_⟩
   have projected := congrArg (PMF.map (Option.map
     (fun x : State simpleExpr program.terminalCtx × Disqualifications Player => result x.1)))
@@ -229,7 +229,7 @@ private theorem unilateral_result (prior : PMF Bool) (guess : Bool) (who : Playe
   simp only [PMF.map_comp, Function.comp_def, Option.map_map, Option.map_some] at projected
   exact projected
 
-/-- Every single native opponent, with the other two clients prescribed, leaves
+/-- Every single ledger opponent, with the other two clients prescribed, leaves
 the opening client's fair expected reward unchanged. -/
 theorem unilateral_client_value (who : Player) (other : who ≠ client) (deviation : app.Policy) :
     expect (app.roundsFrom (initialDistribution fairSetup) builder
@@ -249,7 +249,7 @@ private theorem fixed_result (bit : Bool) :
   rw [execution_given_draw]
   obtain ⟨policy, matched⟩ := unilateral_result (PMF.pure bit) bit sender send
   have law := matched.trans (correct_prediction bit policy)
-  simp only [ReactiveApplication.roundsFrom, initialDistribution, serviceInitialDistribution,
+  simp only [ReactiveApplication.roundsFrom, initialDistribution, ledgerInitialDistribution,
     setup, PMF.pure_map, PMF.pure_bind] at law
   exact law
 
@@ -258,7 +258,7 @@ opens its commitment. The joint law retains the original prior. -/
 theorem coalition_settlement (prior : PMF Bool) :
     (app.roundsFrom (initialDistribution (setup prior)) builder coalition horizon).map
       settlement = prior.map (fun bit => some ⟨bit, bit, true⟩) := by
-  simp only [ReactiveApplication.roundsFrom, initialDistribution, serviceInitialDistribution,
+  simp only [ReactiveApplication.roundsFrom, initialDistribution, ledgerInitialDistribution,
     setup, PMF.bind_map, PMF.map_bind, Function.comp_def]
   change (prior.bind fun bit => (app.runRounds builder coalition horizon (start bit)).map
     settlement) = _
@@ -266,7 +266,7 @@ theorem coalition_settlement (prior : PMF Bool) :
   rfl
 
 /-- On the fair prior the opening client secures one half against every pair of source
-opponents, yet the same client's expected reward is zero under the two native replacements. -/
+opponents, yet the same client's expected reward is zero under the two ledger replacements. -/
 theorem client_security_separation :
     (∀ source : BehavioralProfile program, source client = instructions false client →
       expect (fairSetup.run source) (fun z => reward (result z.state).win) = 1 / 2) ∧

@@ -8,9 +8,9 @@ public import Interaction.ReactiveProtocol
 
 /-! # All information-local response policies
 
-The native policy interface and canonical behavioral policies are equivalent.
+The ledger policy interface and canonical behavioral policies are equivalent.
 The equivalence is playerwise and includes every replacement policy, with no
-capacity constraint or access to the scheduler's private control state.
+capacity constraint or access to the builder's private control state.
 -/
 
 noncomputable section

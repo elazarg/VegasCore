@@ -5,7 +5,7 @@ module
 public import Interaction.ReactiveLatestInclusion
 public import Vegas.Examples.WaitingGame.Program
 public import Vegas.Game.Graph.Charge
-public import Vegas.Ledger.Builder.Async
+public import Vegas.Ledger.Builder.Timely
 public import Vegas.Ledger.Audit.Count
 public import Vegas.Ledger.Menu.FiniteResponses
 public import GameTheory.Analysis.Protocol.SequentialExistence
@@ -28,18 +28,18 @@ noncomputable section
 
 namespace Vegas.Examples.WaitingGame
 
-open SourceProgram EventGraph EventGraphRuntime Interaction GameTheory GameTheory.Protocol
+open SourceProgram EventGraph Ledger Interaction GameTheory GameTheory.Protocol
   GameTheory.Math.Probability GameTheory.Enforcement
 
 /-- Both reveals expire two ticks after they become ready. -/
-abbrev deadlines : EventTimeouts graph := serviceTimeouts setup dependencies fun _ => 2
+abbrev deadlines : EventTimeouts graph := ledgerTimeouts setup dependencies fun _ => 2
 
 abbrev Leaks := MessageNetwork.ObservationRule Player (WitnessedPacket graph)
 
 variable (leaks : Leaks)
 
 abbrev app := reactiveApplication deadlines leaks
-abbrev initial : PMF (app leaks).State := serviceInitialDistribution setup dependencies
+abbrev initial : PMF (app leaks).State := ledgerInitialDistribution setup dependencies
 
 variable {leaks} in
 /-- The player that gets the place in the last block. -/
@@ -60,14 +60,14 @@ def command (slot : ℕ) (view : (app leaks).EnvironmentView) : PMF (app leaks).
   | 10 => PMF.pure (.application (.expire (reveal bob)))
   | _ => PMF.pure .wait
 
-def scheduler : (app leaks).Scheduler := fun past view => command leaks past.length view
+def builder : (app leaks).Builder := fun past view => command leaks past.length view
 
 abbrev horizon := 11
 
-instance [leaks.FiniteSupport] : (app leaks).FiniteNature (initial leaks) (scheduler leaks) where
+instance [leaks.FiniteSupport] : (app leaks).FiniteNature (initial leaks) (builder leaks) where
   toFiniteEnvironment := inferInstance
-  initial_finite := serviceInitialDistribution_support_finite setup dependencies
-  scheduler_finite past view := by
+  initial_finite := ledgerInitialDistribution_support_finite setup dependencies
+  builder_finite past view := by
     change (command leaks past.length view).support.Finite
     unfold command
     split <;> try simp only [PMF.support_pure, Set.finite_singleton]
@@ -96,17 +96,17 @@ def payoff (loss reward : ℝ) (deposit : Player → ℝ) (state : (app leaks).P
 /-- The assessments of the ledger that are sequential equilibria. -/
 def IsEquilibrium [leaks.FiniteSupport] (loss reward : ℝ) (deposit : Player → ℝ)
     (assessment : ((menu leaks).information (initial leaks) horizon
-      (scheduler leaks)).BehavioralAssessment) : Prop :=
+      (builder leaks)).BehavioralAssessment) : Prop :=
   assessment.IsSequentialEquilibrium
-    ((menu leaks).decisionInformationAntichain (initial leaks) horizon (scheduler leaks))
-    ((menu leaks).bounded (initial leaks) horizon (scheduler leaks)).wellFoundedHistories
+    ((menu leaks).decisionInformationAntichain (initial leaks) horizon (builder leaks))
+    ((menu leaks).bounded (initial leaks) horizon (builder leaks)).wellFoundedHistories
     fun who h => payoff leaks loss reward deposit h.state who
 
 theorem equilibrium_exists [leaks.FiniteSupport] (loss reward : ℝ) (deposit : Player → ℝ) :
     ∃ assessment, IsEquilibrium leaks loss reward deposit assessment :=
-  ((menu leaks).information (initial leaks) horizon (scheduler leaks)).exists_sequentialEquilibrium
-    ((menu leaks).decisionRecall (initial leaks) horizon (scheduler leaks))
+  ((menu leaks).information (initial leaks) horizon (builder leaks)).exists_sequentialEquilibrium
+    ((menu leaks).decisionRecall (initial leaks) horizon (builder leaks))
     (fun _ _ => Classical.arbitrary _) _
-    ((menu leaks).bounded (initial leaks) horizon (scheduler leaks)).wellFoundedHistories
+    ((menu leaks).bounded (initial leaks) horizon (builder leaks)).wellFoundedHistories
 
 end Vegas.Examples.WaitingGame

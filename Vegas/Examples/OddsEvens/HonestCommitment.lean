@@ -14,7 +14,7 @@ noncomputable section
 
 namespace Vegas.Examples.OddsEvensLedgerClient
 
-open OddsEvens EventGraphRuntime EventGraph Interaction GameTheory.Math.Probability
+open OddsEvens Ledger EventGraph Interaction GameTheory.Math.Probability
 
 private theorem no_opening_turn (execution : app.Execution) (who : Player)
     (unfinished : eventId 1 ∉ execution.application.config.cut.completed)
@@ -44,21 +44,21 @@ private theorem canonical_binding_evidence
       .bind owner payload)
     (node : nodeView graph event = .bind owner payload outputEq codeEq)
     (value : L.Val payload) (material : ((reactiveApplication limits) leaks).Submission)
-    (emitted : (canonicalServiceDecision limits leaks who past view event
+    (emitted : (canonicalResponse limits leaks who past view event
       (cast (congrArg EventField.Action outputEq.symm) (some (.success value)))).transmission =
       some material) : material.evidence = .none := by
   by_cases inactive : who ∈ view.application.publicView.observation.disqualified
-  · rw [canonicalServiceDecision_disqualified limits leaks who past view event _
+  · rw [canonicalResponse_disqualified limits leaks who past view event _
       inactive] at emitted
     cases emitted
   · cases selected : canonicalFreshSlot who view.application with
     | none =>
-      simp only [canonicalServiceDecision, canonicalReactiveDecision,
+      simp only [canonicalResponse, canonicalAction,
         ite_eq_right inactive, node, cast_cast, cast_eq, Option.bind_some, selected,
         Option.map_none, ReactiveApplication.SubmissionNormalization.action] at emitted
       cases emitted
     | some serial =>
-      simp only [canonicalServiceDecision, canonicalReactiveDecision,
+      simp only [canonicalResponse, canonicalAction,
         ite_eq_right inactive, node, cast_cast, cast_eq, Option.bind_some, selected,
         Option.map_some, ReactiveApplication.SubmissionNormalization.action,
         reactiveNormalization] at emitted
@@ -85,7 +85,7 @@ private theorem binding_response_evidence (execution : app.Execution) (who : Pla
       cases supported
       cases emitted
     | some event =>
-      cases recorded : eventRecorded timeouts OddsEvensService.leaks ledgerPast event with
+      cases recorded : eventRecorded timeouts OddsEvensLedger.leaks ledgerPast event with
       | true =>
         simp only [respond, ite_eq_right inactive, turn, recorded, ↓reduceIte,
           PMF.mem_support_pure_iff] at supported
@@ -97,10 +97,10 @@ private theorem binding_response_evidence (execution : app.Execution) (who : Pla
         change Fin 4 at event
         fin_cases event
         · obtain ⟨bit, _, rfl⟩ := PMF.support_map .. ▸ supported
-          exact canonical_binding_evidence OddsEvensService.timeouts OddsEvensService.leaks
+          exact canonical_binding_evidence OddsEvensLedger.timeouts OddsEvensLedger.leaks
             who even _ _ (eventId 0) BaseTy.bool rfl rfl rfl bit material emitted
         · obtain ⟨bit, _, rfl⟩ := PMF.support_map .. ▸ supported
-          exact canonical_binding_evidence OddsEvensService.timeouts OddsEvensService.leaks
+          exact canonical_binding_evidence OddsEvensLedger.timeouts OddsEvensLedger.leaks
             who odd _ _ (eventId 1) BaseTy.bool rfl rfl rfl bit material emitted
         · exact (no_opening_turn execution who unfinished 2 (by decide) turn).elim
         · exact (no_opening_turn execution who unfinished 3 (by decide) turn).elim
@@ -112,7 +112,7 @@ private def NoEarlyEvidence (execution : app.Execution) : Prop :=
 private theorem noEarlyEvidence_invariant : app.PolicyInvariant policy NoEarlyEvidence where
   respond execution who action prior supported := by
     intro unfinished
-    rw [(reactive_respond_application OddsEvensService.timeouts OddsEvensService.leaks
+    rw [(reactive_respond_application OddsEvensLedger.timeouts OddsEvensLedger.leaks
       execution who action).1] at unfinished
     cases sent : action.transmission with
     | none =>
@@ -126,8 +126,8 @@ private theorem noEarlyEvidence_invariant : app.PolicyInvariant policy NoEarlyEv
       rfl
   environment execution next command prior moved := by
     intro unfinished
-    have path := (reactiveApplication_graphSteps OddsEvensService.timeouts
-      OddsEvensService.leaks).environmentStep execution next command moved
+    have path := (reactiveApplication_graphSteps OddsEvensLedger.timeouts
+      OddsEvensLedger.leaks).environmentStep execution next command moved
     have valid := prior (fun complete => unfinished
       (Config.Step.path_completed_mono path complete))
     apply app.environmentStep_cases execution next command moved
@@ -144,15 +144,15 @@ private theorem noEarlyEvidence_invariant : app.PolicyInvariant policy NoEarlyEv
     · exact fun _ _ _ => valid
 
 /-- Before the second commitment has completed, honest ledger-reading play
-carries no opening certificate, under any scheduler. -/
-theorem acceptedBit_eq_none_before_second_commitment (scheduler : app.Scheduler)
+carries no opening certificate, under any builder. -/
+theorem acceptedBit_eq_none_before_second_commitment (builder : app.Builder)
     (rounds : Nat) (execution : app.Execution)
     (reached : execution ∈
-      (app.roundsFrom OddsEvensService.initial scheduler policy rounds).support)
+      (app.roundsFrom OddsEvensLedger.initial builder policy rounds).support)
     (unfinished : eventId 1 ∉ execution.application.config.cut.completed)
     (who : Player) : acceptedBit? (execution.observe app who) = none := by
   obtain ⟨initial, _, run⟩ := Set.mem_iUnion₂.mp (PMF.support_bind .. ▸ reached)
-  have safe := noEarlyEvidence_invariant.runRounds scheduler rounds
+  have safe := noEarlyEvidence_invariant.runRounds builder rounds
     (ReactiveApplication.Execution.initial app initial) execution
     (fun _ => MessageNetwork.Satisfies.empty) run unfinished
   unfold acceptedBit?
@@ -171,14 +171,14 @@ theorem acceptedBit_eq_none_before_second_commitment (scheduler : app.Scheduler)
     rfl
 
 /-- At an unrecorded second commitment in honest play, Odd uses the fair
-commitment law. The physical ledger supplies no bit to condition on. -/
-theorem policy_at_honest_second_commitment (scheduler : app.Scheduler)
+commitment law. The ledger supplies no bit to condition on. -/
+theorem policy_at_honest_second_commitment (builder : app.Builder)
     (rounds : Nat) (execution : app.Execution)
     (reached : execution ∈
-      (app.roundsFrom OddsEvensService.initial scheduler policy rounds).support)
+      (app.roundsFrom OddsEvensLedger.initial builder policy rounds).support)
     (active : odd ∉ (execution.observe app odd).application.publicView.observation.disqualified)
     (turn : (execution.observe app odd).application.publicView.ownTurn? odd = some (eventId 1))
-    (unsent : eventRecorded timeouts OddsEvensService.leaks
+    (unsent : eventRecorded timeouts OddsEvensLedger.leaks
       ((execution.logs odd).map (ReactiveApplication.PlayerEntry.ledgerOnly app))
       (eventId 1) = false) :
     policy odd (execution.logs odd) (execution.observe app odd) =
@@ -191,7 +191,7 @@ theorem policy_at_honest_second_commitment (scheduler : app.Scheduler)
     ((execution.observe app odd).application.publicView.ownTurn?_spec odd _ turn).1
   have unfinished : eventId 1 ∉ execution.application.config.cut.completed := fun complete =>
     ready.1 ((execution.application.config.history_exact _).mpr complete)
-  have unread := acceptedBit_eq_none_before_second_commitment scheduler rounds execution reached
+  have unread := acceptedBit_eq_none_before_second_commitment builder rounds execution reached
     unfinished odd
   simp only [policy, ReactiveApplication.ledgerPolicy, respond,
     ReactiveApplication.PlayerView.ledgerOnly, active, ite_false, turn, unsent,

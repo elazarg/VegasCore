@@ -6,25 +6,25 @@ public import Vegas.Examples.LateOpeningLedger.DrawIncentives
 
 @[expose] public section
 
-/-! # Protected publication in every equilibrium of a fixed fallible service -/
+/-! # Protected publication in every equilibrium with a builder that can fail -/
 
 noncomputable section
 namespace Vegas.Examples.LateOpeningLedger
-open SourceProgram EventGraph EventGraphRuntime Interaction GameTheory GameTheory.Protocol
-  GameTheory.Math.Probability LateOpeningRuntimeSource
+open SourceProgram EventGraph Ledger Interaction GameTheory GameTheory.Protocol
+  GameTheory.Math.Probability LateOpeningSource
 
-local notation "model" q => menu.information initial horizon (scheduler q)
+local notation "model" q => menu.information initial horizon (builder q)
 
-private def firstCallback (bit : Bool) (label : Fin 3) :=
+private def firstActivation (bit : Bool) (label : Fin 3) :=
   let start := initialExecution bit label
   recorded start (.activate alice) start.application
 
 private theorem first_law (q : Chance) (p : Player → app.Policy) (bit : Bool) (label : Fin 3)
     (n : ℕ) :
-    app.runRounds (scheduler q) p (n + 1) (initialExecution bit label) =
-      (p alice [] ((firstCallback bit label).observe app alice)).bind fun x =>
-        app.runRounds (scheduler q) p n ((firstCallback bit label).respond app alice x) := by
-  rw [ReactiveApplication.runRounds, fixed_round q p _ (firstCallback bit label) 0
+    app.runRounds (builder q) p (n + 1) (initialExecution bit label) =
+      (p alice [] ((firstActivation bit label).observe app alice)).bind fun x =>
+        app.runRounds (builder q) p n ((firstActivation bit label).respond app alice x) := by
+  rw [ReactiveApplication.runRounds, fixed_round q p _ (firstActivation bit label) 0
     (.activate alice) rfl rfl (recorded_activation _)]
   change ((p alice [] _).map _).bind _ = _
   rw [PMF.bind_map]
@@ -33,9 +33,9 @@ private theorem first_law (q : Chance) (p : Player → app.Policy) (bit : Bool) 
 private theorem receipt_deterministic (q : Chance) (bit : Bool)
     (label : Fin 3) (x : app.Action) :
     ∃ early, ∀ f : Player → app.Policy,
-      app.runRounds (scheduler q) f 1 ((firstCallback bit label).respond app alice x) =
+      app.runRounds (builder q) f 1 ((firstActivation bit label).respond app alice x) =
         PMF.pure early := by
-  let e := (firstCallback bit label).respond app alice x
+  let e := (firstActivation bit label).respond app alice x
   have cursor : e.environmentRecall.length = 1 := by
     rcases x with ⟨_ | x⟩ <;> rfl
   let cmd := app.includeLatest alice (e.observeEnvironment app)
@@ -58,8 +58,8 @@ private def commitFirst (original : app.Policy) (x : app.Action) : app.Policy :=
     PMF.pure x else original past view
 
 private theorem commitFirst_admissible (q : Chance) {p : app.Policy}
-    (ok : menu.Admissible initial horizon (scheduler q) alice p) (x : app.Action) :
-    menu.Admissible initial horizon (scheduler q) alice (commitFirst p x) := by
+    (ok : menu.Admissible initial horizon (builder q) alice p) (x : app.Action) :
+    menu.Admissible initial horizon (builder q) alice (commitFirst p x) := by
   intro c trace act y chosen
   unfold commitFirst at chosen
   split at chosen
@@ -69,14 +69,14 @@ private theorem commitFirst_admissible (q : Chance) {p : app.Policy}
   · exact ok c trace act _ chosen
 
 private theorem committed_run (q : Chance) (p : Player → app.Policy) (bit : Bool) (label : Fin 3)
-    (n : ℕ) (x : app.Action) (chosen : x ∈ (p alice [] ((firstCallback bit label).observe
+    (n : ℕ) (x : app.Action) (chosen : x ∈ (p alice [] ((firstActivation bit label).observe
       app alice)).support) :
-    app.runRounds (scheduler q) (Function.update p alice (commitFirst (p alice) x))
+    app.runRounds (builder q) (Function.update p alice (commitFirst (p alice) x))
       (n + 1) (initialExecution bit label) =
-        app.runRounds (scheduler q) p n ((firstCallback bit label).respond app alice x) := by
+        app.runRounds (builder q) p n ((firstActivation bit label).respond app alice x) := by
   classical
   rw [first_law, Function.update_self]
-  have forced : commitFirst (p alice) x [] ((firstCallback bit label).observe app alice) =
+  have forced : commitFirst (p alice) x [] ((firstActivation bit label).observe app alice) =
       PMF.pure x := ite_eq_left ⟨rfl, chosen⟩
   rw [forced, PMF.pure_bind]
   symm
@@ -93,7 +93,7 @@ private theorem committed_run (q : Chance) (p : Player → app.Policy) (bit : Bo
       exact past
   apply keep.runRounds_congr
   · intro e past i
-    by_cases focal : i = alice
+    by_cases deviator : i = alice
     · subst i
       rw [Function.update_self]
       unfold commitFirst
@@ -101,46 +101,46 @@ private theorem committed_run (q : Chance) (p : Player → app.Policy) (bit : Bo
         change 0 < (e.logs alice).length at past
         rw [h.1] at past
         exact Nat.lt_irrefl 0 past)).symm
-    · rw [Function.update_of_ne focal]
-  · change 0 < (((firstCallback bit label).respond app alice x).logs alice).length
+    · rw [Function.update_of_ne deviator]
+  · change 0 < (((firstActivation bit label).respond app alice x).logs alice).length
     rw [app.respond_recall_length]
     simp
 
 /-- When the expected penalty for missing protection exceeds the whole reward range,
 every supported initial response in every raw sequential equilibrium obtains protected
 publication. This includes mixed strategies and each private draw separately. -/
-theorem equilibrium_publishes_at_protected_service (q : Chance) (canDrop : q.1 < 1)
+theorem equilibrium_publishes_at_protected_turn (q : Chance) (canDrop : q.1 < 1)
     {reward forfeit : ℝ} (positive : 0 ≤ reward) (penalty : 0 ≤ forfeit)
     (large : reward < (1 - q.1) * forfeit) (deposit : Player → ℝ) (funded : 0 ≤ deposit alice)
     (a : (model q).BehavioralAssessment)
     (equilibrium : a.IsSequentialEquilibrium (menu.decisionInformationAntichain initial horizon
-      (scheduler q)) (menu.bounded initial horizon (scheduler q)).wellFoundedHistories
+      (builder q)) (menu.bounded initial horizon (builder q)).wellFoundedHistories
       (fun who h => payoff reward forfeit deposit h.state who))
     (bit : Bool) (label : Fin 3) (early : app.Execution)
-    (reached : early ∈ (app.runRounds (scheduler q)
-      (menu.decodeProfile initial horizon (scheduler q) a.strategy) 2
+    (reached : early ∈ (app.runRounds (builder q)
+      (menu.decodeProfile initial horizon (builder q) a.strategy) 2
       (initialExecution bit label)).support) :
     aliceEvent ∈ early.application.config.cut.completed := by
   classical
-  let players := menu.decodeProfile initial horizon (scheduler q) a.strategy
-  let law := players alice [] ((firstCallback bit label).observe app alice)
+  let players := menu.decodeProfile initial horizon (builder q) a.strategy
+  let law := players alice [] ((firstActivation bit label).observe app alice)
   let val := fun e => payoff reward forfeit deposit (app.finished e) alice
   let score (x : app.Action) :=
-    expect (app.runRounds (scheduler q) players 25
-      ((firstCallback bit label).respond app alice x)) val
-  let incumbent := expect (app.runRounds (scheduler q) players horizon
+    expect (app.runRounds (builder q) players 25
+      ((firstActivation bit label).respond app alice x)) val
+  let incumbent := expect (app.runRounds (builder q) players horizon
     (initialExecution bit label)) val
   have bounded (e) : |val e| ≤ reward + 2 * forfeit + deposit alice :=
     sender_payoff_abs_bound positive penalty deposit funded _
   have mean : incumbent = expect law score := by
-    change expect (app.runRounds (scheduler q) players (25 + 1) _) _ = _
+    change expect (app.runRounds (builder q) players (25 + 1) _) _ = _
     rw [first_law]
     exact expect_bind_tower_bounded _ _ val bounded
-  have covered := menu.decodeProfile_admissible initial horizon (scheduler q) a.strategy
+  have covered := menu.decodeProfile_admissible initial horizon (builder q) a.strategy
   have upper (x) (chosen : x ∈ law.support) : score x ≤ incumbent := by
     have best := sender_deviation_le_on_draw q positive penalty deposit funded a equilibrium
       (commitFirst (players alice) x) (commitFirst_admissible q (covered alice) x) bit label
-    change expect (app.runRounds (scheduler q) (Function.update players alice _)
+    change expect (app.runRounds (builder q) (Function.update players alice _)
       (25 + 1) _) val ≤ incumbent at best
     rwa [committed_run q players bit label 25 x chosen] at best
   rw [first_law] at reached
@@ -153,7 +153,7 @@ theorem equilibrium_publishes_at_protected_service (q : Chance) (canDrop : q.1 <
       (show 0 ≤ reward + 2 * forfeit + deposit alice by linarith) bounded))
     upper mean.symm x chosen
   let forced := Function.update players alice (commitFirst (players alice) x)
-  have forcedOk (i) : menu.Admissible initial horizon (scheduler q) i (forced i) := by
+  have forcedOk (i) : menu.Admissible initial horizon (builder q) i (forced i) := by
     by_cases same : i = alice
     · subst i
       simpa only [forced, Function.update_self] using commitFirst_admissible q (covered alice) x
@@ -161,14 +161,14 @@ theorem equilibrium_publishes_at_protected_service (q : Chance) (canDrop : q.1 <
   by_contra miss
   have loss := missing_protection_strictly_suboptimal q canDrop positive penalty large deposit
     funded forced forcedOk bit label (fun e member => by
-      change e ∈ (app.runRounds (scheduler q) (Function.update players alice _)
+      change e ∈ (app.runRounds (builder q) (Function.update players alice _)
         (1 + 1) _).support at member
       rw [committed_run q players bit label 1 x chosen, deterministic] at member
       exact (PMF.mem_support_pure_iff ..).mp member ▸ miss)
   have best := sender_deviation_le_on_draw q positive penalty deposit funded a equilibrium
     publishFirst (publishFirst_admissible q) bit label
-  change expect (app.runRounds (scheduler q) (Function.update players alice _) (25 + 1) _) val <
-    expect (app.runRounds (scheduler q) (Function.update forced alice publishFirst) horizon _) val
+  change expect (app.runRounds (builder q) (Function.update players alice _) (25 + 1) _) val <
+    expect (app.runRounds (builder q) (Function.update forced alice publishFirst) horizon _) val
     at loss
   have reset : Function.update forced alice publishFirst =
       Function.update players alice publishFirst :=

@@ -11,8 +11,8 @@ public import Vegas.Examples.LateOpeningLedger.Externality
 
 noncomputable section
 namespace Vegas.Examples.LateOpeningLedger
-open SourceProgram EventGraph EventGraphRuntime Interaction GameTheory.Enforcement
-open GameTheory.Math.Probability GameTheory.Protocol LateOpeningRuntimeSource
+open SourceProgram EventGraph Ledger Interaction GameTheory.Enforcement
+open GameTheory.Math.Probability GameTheory.Protocol LateOpeningSource
 
 def publishFirst (past : List app.PlayerEntry) (view : app.PlayerView) : PMF app.Action :=
   let bit := decide (view.application.candidates (.initial aliceInput) = .openable ⟨.bool, true⟩)
@@ -24,7 +24,7 @@ private theorem protected_action (bit : Bool) (label : Fin 3) :
   cases bit <;> rfl
 
 theorem publishFirst_admissible (q : Chance) :
-    menu.Admissible initial horizon (scheduler q) alice publishFirst := by
+    menu.Admissible initial horizon (builder q) alice publishFirst := by
   intro control _ _ action supported
   obtain rfl := (PMF.mem_support_pure_iff _ _).mp supported
   change (if _ then opening _ else ⟨none⟩) ∈ _
@@ -49,7 +49,7 @@ private def firstReceipt (bit : Bool) (label : Fin 3) : app.Execution :=
       [⟨sent.observeEnvironment app, .include (alice, 0)⟩] }
 
 private theorem first_packet (bit : Bool) (label : Fin 3) :
-    app.packet (initialPhysical bit label) alice []
+    app.packet (initialLedger bit label) alice []
       (disclosureSubmission (.opening aliceEvent aliceCandidate ⟨.bool, bit⟩)) =
       (openingMessage bit).payload := by
   rw [windowOpening_packet deadlines leaks alice aliceEvent aliceCandidate _ _ [] rfl rfl]
@@ -58,17 +58,17 @@ private theorem first_packet (bit : Bool) (label : Fin 3) :
 private theorem first_network (bit : Bool) (label : Fin 3) :
     (firstSent bit label).network =
       (MessageNetwork.empty.submit alice (openingMessage bit).payload).2 := by
-  change (MessageNetwork.empty.submit alice (app.packet (initialPhysical bit label) alice []
+  change (MessageNetwork.empty.submit alice (app.packet (initialLedger bit label) alice []
     (disclosureSubmission (.opening aliceEvent aliceCandidate ⟨.bool, bit⟩)))).2 = _
   rw [first_packet]
 
 private theorem first_rounds (q : Chance) (players : Player → app.Policy)
     (honest : players alice = publishFirst) (bit : Bool) (label : Fin 3) :
-    app.runRounds (scheduler q) players 2 (initialExecution bit label) =
+    app.runRounds (builder q) players 2 (initialExecution bit label) =
       PMF.pure (firstReceipt bit label) := by
   let start := initialExecution bit label
   let sent := firstSent bit label
-  have first : app.round (scheduler q) players start = PMF.pure sent := by
+  have first : app.round (builder q) players start = PMF.pure sent := by
     rw [fixed_round q _ start (recorded start (.activate alice) start.application) 0
       (.activate alice) rfl rfl (recorded_activation start)]
     change ((players alice) [] (start.observe app alice)).map _ = _
@@ -76,7 +76,7 @@ private theorem first_rounds (q : Chance) (players : Player → app.Policy)
     rfl
   have pick : app.includeLatest alice (sent.observeEnvironment app) = .include (alice, 0) :=
     app.includeLatest_of_last [] (congrArg MessageNetwork.pending (first_network bit label)) rfl
-  have second : app.round (scheduler q) players sent = PMF.pure (firstReceipt bit label) := by
+  have second : app.round (builder q) players sent = PMF.pure (firstReceipt bit label) := by
     rw [fixed_round q players sent (firstReceipt bit label) 1 (.include (alice, 0)) rfl
       (congrArg PMF.pure pick) (by
         simp only [ReactiveApplication.Execution.environmentStep, PMF.pure_map]; rfl)]
@@ -87,7 +87,7 @@ private theorem first_rounds (q : Chance) (players : Player → app.Policy)
 private theorem first_stored (bit : Bool) (label : Fin 3) :
     (firstReceipt bit label).application.config.store (.inr aliceEvent) =
       some (.success bit) := by
-  let s := initialPhysical bit label
+  let s := initialLedger bit label
   let sent := firstSent bit label
   have found : sent.network.lookup (alice, 0) = some (openingMessage bit) := by
     rw [show sent.network = _ from first_network ..]
@@ -109,7 +109,7 @@ private theorem first_stored (bit : Bool) (label : Fin 3) :
 
 private theorem sender_clean (q : Chance) (players : Player → app.Policy)
     (honest : players alice = publishFirst) (bit : Bool) (label : Fin 3) (final : app.Execution)
-    (tail : final ∈ (app.runRounds (scheduler q) players 24 (firstReceipt bit label)).support) :
+    (tail : final ∈ (app.runRounds (builder q) players 24 (firstReceipt bit label)).support) :
     ∀ packet ∈ final.network.inputs, packet.sender = alice → packet = openingMessage bit := by
   let clean (e : app.Execution) := 0 < (e.logs alice).length ∧
     ∀ packet ∈ e.network.inputs, packet.sender = alice → packet = openingMessage bit
@@ -138,7 +138,7 @@ private theorem sender_clean (q : Chance) (players : Player → app.Policy)
     · rintro e next cmd ⟨length, before⟩ moved
       exact ⟨by rw [app.environmentStep_recall _ _ _ moved]; exact length, by
         rw [app.environmentStep_inputs _ _ _ moved]; exact before⟩
-  apply (keep.runRounds (scheduler q) 24 _ final _ tail).2
+  apply (keep.runRounds (builder q) 24 _ final _ tail).2
   refine ⟨?_, ?_⟩
   · change 0 < (((firstSent bit label).includePending app (alice, 0)).logs alice).length
     rw [ReactiveApplication.Execution.includePending_recall]
@@ -156,28 +156,28 @@ private theorem sender_clean (q : Chance) (players : Player → app.Policy)
 settled payoff for each initial draw, even against arbitrary admissible receiver traffic. -/
 theorem protected_payoff_nonnegative (q : Chance) (players : Player → app.Policy)
     (honest : players alice = publishFirst)
-    (allowed : ∀ who, menu.Admissible initial horizon (scheduler q) who (players who))
+    (allowed : ∀ who, menu.Admissible initial horizon (builder q) who (players who))
     {reward : ℝ} (positive : 0 ≤ reward) (forfeit : ℝ) (deposit : Player → ℝ)
     (bit : Bool) (label : Fin 3) (final : app.Execution)
-    (reached : final ∈ (app.runRounds (scheduler q) players horizon
+    (reached : final ∈ (app.runRounds (builder q) players horizon
       (initialExecution bit label)).support) :
     final.application.config.store (.inr aliceEvent) = some (.success bit) ∧
       0 ≤ payoff reward forfeit deposit (app.finished final) alice := by
   have tail := reached
-  change final ∈ (app.runRounds (scheduler q) players (2 + 24) _).support at tail
+  change final ∈ (app.runRounds (builder q) players (2 + 24) _).support at tail
   rw [ReactiveApplication.runRounds_add, first_rounds q players honest, PMF.pure_bind] at tail
   have stored := Config.Step.path_store_of_some
-    (reactive_runRounds_graph_steps deadlines leaks (scheduler q) players 24 _ final tail)
+    (reactive_runRounds_graph_steps deadlines leaks (builder q) players 24 _ final tail)
     _ _ (first_stored bit label)
   refine ⟨stored, ?_⟩
-  obtain ⟨initialTrace⟩ := menu.trace_initial initial horizon (scheduler q)
-    (initialPhysical bit label) (initialPhysical_supported bit label)
-  obtain ⟨last⟩ := menu.trace_runRounds_of_admissible initial horizon (scheduler q) players
+  obtain ⟨initialTrace⟩ := menu.trace_initial initial horizon (builder q)
+    (initialLedger bit label) (initialLedger_supported bit label)
+  obtain ⟨last⟩ := menu.trace_runRounds_of_admissible initial horizon (builder q) players
     allowed 0 horizon _ final initialTrace reached
   have raw := menu.toRawTrace _ _ _ last
   have clean := no_charge_of_single_opening q bit final raw (sender_clean q players honest bit
     label final tail)
-  obtain ⟨source, read⟩ := serviceSourceReadout_exists_of_terminal setup
+  obtain ⟨source, read⟩ := ledgerReadout_exists_of_terminal setup
     setup.informationDependencies deadlines.duration leaks ⟨0, none, final⟩
       (completes q _ raw ⟨rfl, rfl⟩)
   change sourceReadout setup deadlines leaks (app.finished final) = some source at read
@@ -196,25 +196,25 @@ theorem missing_protection_strictly_suboptimal (q : Chance) (canDrop : q.1 < 1)
     {reward forfeit : ℝ} (positive : 0 ≤ reward) (penalty : 0 ≤ forfeit)
     (large : reward < (1 - q.1) * forfeit) (deposit : Player → ℝ) (funded : 0 ≤ deposit alice)
     (players : Player → app.Policy)
-    (allowed : ∀ who, menu.Admissible initial horizon (scheduler q) who (players who))
+    (allowed : ∀ who, menu.Admissible initial horizon (builder q) who (players who))
     (bit : Bool) (label : Fin 3)
-    (miss : ∀ e ∈ (app.runRounds (scheduler q) players 2 (initialExecution bit label)).support,
+    (miss : ∀ e ∈ (app.runRounds (builder q) players 2 (initialExecution bit label)).support,
       aliceEvent ∉ e.application.config.cut.completed) :
     let value := fun final => payoff reward forfeit deposit (app.finished final) alice
-    expect (app.runRounds (scheduler q) players horizon (initialExecution bit label)) value <
-      expect (app.runRounds (scheduler q) (Function.update players alice publishFirst) horizon
+    expect (app.runRounds (builder q) players horizon (initialExecution bit label)) value <
+      expect (app.runRounds (builder q) (Function.update players alice publishFirst) horizon
         (initialExecution bit label)) value := by
   intro value
   let updated := Function.update players alice publishFirst
   have honest : updated alice = publishFirst := Function.update_self ..
   have covered (who : Player) :
-      menu.Admissible initial horizon (scheduler q) who (updated who) := by
+      menu.Admissible initial horizon (builder q) who (updated who) := by
     by_cases same : who = alice
     · subst who
       rw [honest]
       exact publishFirst_admissible q
     · simpa only [updated, Function.update_of_ne same] using allowed who
-  have security : 0 ≤ expect (app.runRounds (scheduler q) updated horizon
+  have security : 0 ≤ expect (app.runRounds (builder q) updated horizon
       (initialExecution bit label)) value :=
     expect_nonneg _ _ fun final reached => (protected_payoff_nonnegative q updated honest covered
       positive forfeit deposit bit label final reached).2
@@ -228,9 +228,9 @@ theorem missing_protection_strictly_suboptimal (q : Chance) (canDrop : q.1 < 1)
       (show 0 ≤ reward + 2 * forfeit + deposit alice by linarith)
       (fun e => bound (app.finished e))) _
   intro early supported
-  obtain ⟨initialTrace⟩ := menu.trace_initial initial horizon (scheduler q)
-    (initialPhysical bit label) (initialPhysical_supported bit label)
-  obtain ⟨earlyTrace⟩ := menu.trace_runRounds_of_admissible initial horizon (scheduler q) players
+  obtain ⟨initialTrace⟩ := menu.trace_initial initial horizon (builder q)
+    (initialLedger bit label) (initialLedger_supported bit label)
+  obtain ⟨earlyTrace⟩ := menu.trace_runRounds_of_admissible initial horizon (builder q) players
     allowed 24 2 _ early initialTrace supported
   exact missed_protected_payoff_le q canDrop positive penalty deposit funded players allowed early
     earlyTrace (miss early supported)

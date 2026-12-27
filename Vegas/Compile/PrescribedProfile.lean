@@ -12,7 +12,7 @@ public import Vegas.Source.BindingSubmission
 /-! # Total source-prefix compilation
 
 The prescribed compiler pads source-prefix observations and repairs binding
-omissions, including at malformed callbacks. Submitting source policies already
+omissions, including at malformed activations. Submitting source policies already
 submit at every coherent source prefix, so this repair preserves their complete
 canonical configuration law under every valid dependency choice.
 -/
@@ -124,7 +124,7 @@ theorem compilePolicyTable_submitted_of_prefix
           · rw [← outputsEq]
             simpa only [compilePolicyTable, Fin.cases_succ, head] using supported
 
-/-- The unmodified compiler submits at every active canonical source-prefix callback. -/
+/-- The unmodified compiler submits at every active canonical source-prefix activation. -/
 theorem compileEventPolicy_submitted_of_prefix {Γ : SourceCtx Player L}
     {openNames : Finset VarId} (program : SourceProgram Player L Γ openNames)
     (who : Player) (policy : BehavioralPolicy who program) (submits : SourceProgram.SubmitsBindings
@@ -171,7 +171,7 @@ theorem compileEventPolicy_submit_eq_of_prefix {Γ : SourceCtx Player L}
           actor active action supported)
     _ = _ := PMF.map_id _
 
-/-- Repairing malformed binding callbacks preserves the full canonical configuration law. -/
+/-- Repairing malformed binding activations preserves the full canonical configuration law. -/
 private theorem runPolicies_canonical_submit_compile_information {Γ : SourceCtx Player L}
     {openNames : Finset VarId} (program : SourceProgram Player L Γ openNames)
     (profile : BehavioralProfile program) (submits : ∀ who, SourceProgram.SubmitsBindings program
@@ -275,7 +275,7 @@ def compilePrescribedProfile {Γ : SourceCtx Player L} {openNames : Finset VarId
   let graph := (toEventGraph program).withDependencies deps
   graph.submitProfile (graph.prefixProfile (compileEventProfile program profile))
 
-/-- Every prescribed policy submits at every active binding, even at malformed callbacks. -/
+/-- Every prescribed policy submits at every active binding, even at malformed activations. -/
 theorem compilePrescribedProfile_submits {Γ : SourceCtx Player L} {openNames : Finset VarId}
     (program : SourceProgram Player L Γ openNames) (deps : (toEventGraph program).Dependencies)
     (profile : BehavioralProfile program) :

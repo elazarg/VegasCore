@@ -11,7 +11,7 @@ public import Vegas.Ledger.Audit.TimedDelivery
 
 namespace Vegas.Examples.OddsEvens
 
-open Interaction EventGraphRuntime SourceProgram
+open Interaction Ledger SourceProgram
 
 variable {Recipient : Type}
 
@@ -30,10 +30,10 @@ legal raw ledger traces, including unilateral deviations. -/
 theorem no_valid_delivered_opening_before_odd_binding
     (timeouts : EventTimeouts compiled)
     (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket compiled))
-    (horizon : Nat) (scheduler : (application setup timeouts leaks).Scheduler)
+    (horizon : Nat) (builder : (application setup timeouts leaks).Builder)
     (control : (application setup timeouts leaks).Control)
     (trace : ((application setup timeouts leaks).protocol (initialDistribution setup)
-      horizon scheduler).Trace (some control))
+      horizon builder).Trace (some control))
     (delay : Recipient → Message Player (WitnessedPacket compiled) → Nat)
     (recipient : Recipient)
     (unfinished : oddBinding ∉ control.execution.application.config.cut.completed)
@@ -45,21 +45,21 @@ theorem no_valid_delivered_opening_before_odd_binding
       (named : message.payload.call.event? compiled = some event)
       (prior : oddBinding ∈ compiled.order.predecessors event) : False :=
     unfinished (completed_of_valid_delivered timeouts leaks (initialDistribution setup)
-      horizon scheduler control trace delay recipient message seen event named valid oddBinding
+      horizon builder control trace delay recipient message seen event named valid oddBinding
       prior)
   rintro (opening | opening)
   · exact barrier evenOpening opening (setup.informationGraph_total _ _ (by decide))
   · exact barrier oddOpening opening (setup.informationGraph_total _ _ (by decide))
 
-/-- Substituting timed delivery at Odd's binding callback cannot add a
+/-- Substituting timed delivery at Odd's binding activation cannot add a
 token-valid opening to that player's view. -/
 theorem no_valid_opening_learned_at_odd_binding
     (timeouts : EventTimeouts compiled)
     (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket compiled))
-    (horizon : Nat) (scheduler : (application setup timeouts leaks).Scheduler)
+    (horizon : Nat) (builder : (application setup timeouts leaks).Builder)
     (control : (application setup timeouts leaks).Control)
     (trace : ((application setup timeouts leaks).protocol (initialDistribution setup)
-      horizon scheduler).Trace (some control))
+      horizon builder).Trace (some control))
     (delay : Player → Message Player (WitnessedPacket compiled) → Nat)
     (ready : control.execution.application.config.cut.Ready oddBinding)
     (message : Message Player (WitnessedPacket compiled))
@@ -67,10 +67,10 @@ theorem no_valid_opening_learned_at_odd_binding
       PublicView.clock delay odd).network.leaked odd)
     (fresh : message ∉ control.execution.network.leaked odd)
     (valid : message.payload.tokenValid = true) : ¬ IsOpeningEnvelope message :=
-  no_valid_delivered_opening_before_odd_binding timeouts leaks horizon scheduler control trace
+  no_valid_delivered_opening_before_odd_binding timeouts leaks horizon builder control trace
     delay odd ready.1 message
     ((application setup timeouts leaks).mem_archive_of_timedActivation PublicView.clock delay odd
-      (initialDistribution setup) horizon scheduler control trace message learned fresh) valid
+      (initialDistribution setup) horizon builder control trace message learned fresh) valid
 
 /-- After a bit has been bound, opening it successfully pays strictly more
 than failing to open. The other player's publication can respond differently

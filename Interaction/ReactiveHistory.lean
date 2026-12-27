@@ -60,9 +60,9 @@ theorem respond_recall_prefix (execution : app.Execution) (who observer : Princi
   · rw [app.respond_recall_other execution who observer same action]
 
 theorem transition_recall_prefix (initial : PMF app.State) (horizon : Nat)
-    (scheduler : app.Scheduler) (before : app.Control) (after : app.ProtocolState)
+    (builder : app.Builder) (before : app.Control) (after : app.ProtocolState)
     (joint : Principal → Option app.Action)
-    (reached : after ∈ (app.transition initial horizon scheduler (some before) joint).support) :
+    (reached : after ∈ (app.transition initial horizon builder (some before) joint).support) :
     ∃ next, after = some next ∧
       ∀ who, before.execution.logs who <+: next.execution.logs who := by
   rcases before with ⟨remaining, actor, execution⟩
@@ -80,9 +80,9 @@ theorem transition_recall_prefix (initial : PMF app.State) (horizon : Nat)
           rw [app.environmentStep_recall execution next command moved]
 
 theorem reaches_recall_prefix (initial : PMF app.State) (horizon : Nat)
-    (scheduler : app.Scheduler)
-    {first last : (app.protocol initial horizon scheduler).History} {fuel : Nat}
-    (path : (app.protocol initial horizon scheduler).ReachesWithin fuel first last)
+    (builder : app.Builder)
+    {first last : (app.protocol initial horizon builder).History} {fuel : Nat}
+    (path : (app.protocol initial horizon builder).ReachesWithin fuel first last)
     (before after : app.Control) (firstEq : first.state = some before)
     (lastEq : last.state = some after) (who : Principal) :
     before.execution.logs who <+: after.execution.logs who := by
@@ -90,11 +90,11 @@ theorem reaches_recall_prefix (initial : PMF app.State) (horizon : Nat)
   | refl _ history => cases Option.some.inj (firstEq.symm.trans lastEq); rfl
   | @step steps history target joint legal reached supported suffix ih =>
       have moved := supported
-      change reached ∈ (app.transition initial horizon scheduler history.state joint).support
+      change reached ∈ (app.transition initial horizon builder history.state joint).support
         at moved
       rw [firstEq] at moved
       obtain ⟨middle, middleEq, retained⟩ := app.transition_recall_prefix
-        initial horizon scheduler before reached joint moved
+        initial horizon builder before reached joint moved
       exact (retained who).trans (ih middle middleEq lastEq)
 
 end Interaction.ReactiveApplication

@@ -27,7 +27,7 @@ noncomputable section
 
 namespace Vegas
 
-open SourceProgram EventGraphRuntime GameTheory.Math.Probability
+open SourceProgram Ledger GameTheory.Math.Probability
 
 variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
   {setup : Setup (Player := Player) (L := L)} {profile : BehavioralProfile setup.program}
@@ -37,7 +37,7 @@ and take the result of the state of the whole. -/
 theorem ProgramPoint.terminal_readout {Γ : SourceCtx Player L} {names : Finset VarId}
     {rest : SourceProgram Player L Γ names} {rank : Nat}
     (point : ProgramPoint setup profile rest rank) (final : setup.informationGraph.Config) :
-    setup.protocolReadout (sourceServicePrefix? setup (eventCount setup.program) final) =
+    setup.protocolReadout (orderedPrefix? setup (eventCount setup.program) final) =
       (decodeConfig? setup.program rest point.refs point.revelations point.registry
         point.embedding final.store final.history).bind fun terminal =>
           ProtocolState.readout setup.program
@@ -46,7 +46,7 @@ theorem ProgramPoint.terminal_readout {Γ : SourceCtx Player L} {names : Finset 
   have transport := point.transport (eventCount rest) final.store
     (decodeHistory setup.program final.history) final.disqualifications
   rw [count] at transport
-  unfold Setup.protocolReadout sourceServicePrefix? serviceSourcePrefix?
+  unfold Setup.protocolReadout orderedPrefix? decodedPrefix?
   rw [transport,
     decodeSourcePrefix?_terminal_state, Option.bind_map, Option.bind_map]
   rfl
@@ -99,7 +99,7 @@ theorem SourceResidual.runPlan_readout_distribution {rank : Nat}
     rw [ProtocolState.continuationDistribution_entry] at evaluated
     change (SourceProgram.runFrom residual.program residual.point.restProfile
       residual.source).bind terminalLaw =
-        (setup.continuationDistribution profile (sourceServicePrefix? setup rank config)).map some
+        (setup.continuationDistribution profile (orderedPrefix? setup rank config)).map some
     rw [residual.decode]
     exact evaluated
   have history := residual.reads.checkpoint.history
@@ -119,7 +119,7 @@ theorem SourceResidual.runPlan_readout_distribution {rank : Nat}
         (residual.point.lift (ProtocolState.terminalState residual.program terminal)) := by
     have decoded := residual.point.terminal_readout final
     rw [← residual.reads.registry, ← residual.reads.revelations] at decoded
-    rw [sourceServicePrefix?_terminal_readout] at decoded
+    rw [orderedPrefix?_terminal_readout] at decoded
     exact decoded
   change run.map read = _
   calc
@@ -161,7 +161,7 @@ theorem SourceResidual.intendedHistory_of_step
     (residual : SourceResidual setup (setup.decodeBehavioralProfile
       (CommitmentInterface.forfeiture setup.program) target) rank ghost)
     (history : setup.intendedProtocol.History)
-    (historyAt : history.state = sourceServicePrefix? setup rank ghost)
+    (historyAt : history.state = orderedPrefix? setup rank ghost)
     (after : ProtocolState residual.program)
     (selected : after ∈ (ProtocolState.behavioralStateStep residual.program
       residual.point.restProfile (ProtocolState.entry residual.program residual.source)).support) :
@@ -194,7 +194,7 @@ theorem SourceResidual.intendedHistory_of_legal_step
     {ghost : setup.informationGraph.Config}
     (residual : SourceResidual setup profile rank ghost)
     (history : setup.intendedProtocol.History)
-    (historyAt : history.state = sourceServicePrefix? setup rank ghost)
+    (historyAt : history.state = orderedPrefix? setup rank ghost)
     (joint : Player → Option (OwnAction Player L))
     (legal : setup.intendedProtocol.Legal history.state joint)
     (after : ProtocolState residual.program)
@@ -227,7 +227,7 @@ An equality of graph configuration laws gives one of typed readouts
 open SourceProgram
 
 open GameTheory GameTheory.Protocol GameTheory.Protocol.ExecutionProtocol
-open GameTheory.Math.Probability Interaction EventGraphRuntime
+open GameTheory.Math.Probability Interaction Ledger
 
 variable {Player : Type} [DecidableEq Player]
   {L : IExpr} [IExpr.ResultTypes L]
@@ -239,16 +239,16 @@ variable (setup : Setup (Player := Player) (L := L))
 /-- Project a full ledger-to-graph configuration law through the typed terminal decoder.
 The ledger clients and the reference graph profile can be arbitrary. -/
 theorem sourceReadout_distribution_of_config_distribution
-    {horizon : Nat} {scheduler : (application setup timeouts leaks).Scheduler}
+    {horizon : Nat} {builder : (application setup timeouts leaks).Builder}
     {players : Player → (application setup timeouts leaks).Policy}
     (reference : setup.informationGraph.BehavioralProfile)
-    (law : ((application setup timeouts leaks).roundsFrom (initialDistribution setup) scheduler
+    (law : ((application setup timeouts leaks).roundsFrom (initialDistribution setup) builder
       players
       horizon).map (fun final => final.application.config) =
         ((setup.informationGraph.canonicalGame (setup.initialDistribution.map
           setup.eventInputs)).play
           reference).map Subtype.val) :
-    ((application setup timeouts leaks).roundsFrom (initialDistribution setup) scheduler players
+    ((application setup timeouts leaks).roundsFrom (initialDistribution setup) builder players
       horizon).map
         (fun final => sourceReadout setup timeouts leaks
           ((application setup timeouts leaks).finished final)) =
@@ -258,15 +258,15 @@ theorem sourceReadout_distribution_of_config_distribution
     setup.program (ContextRefs.initial setup.context (outputLayout setup.program))
     (Revelations.initial setup.context) [] (outputEmbedding setup.program) config.store
     config.history
-  have native (final : (application setup timeouts leaks).Execution) :
+  have onLedger (final : (application setup timeouts leaks).Execution) :
       sourceReadout setup timeouts leaks ((application setup timeouts leaks).finished final) =
         read final.application.config := by
-    change serviceSourceReadout setup setup.informationDependencies timeouts.duration leaks (some
+    change ledgerReadout setup setup.informationDependencies timeouts.duration leaks (some
       ⟨0, none, final⟩) = _
-    rw [serviceSourceReadout_eq_decode]
+    rw [ledgerReadout_eq_decode]
   have mapped := (PMF.map_comp _ _ _).symm.trans
     ((congrArg (PMF.map read) law).trans (PMF.map_comp _ _ _))
-  refine (map_congr_on_support _ fun final _ => native final).trans (mapped.trans ?_)
+  refine (map_congr_on_support _ fun final _ => onLedger final).trans (mapped.trans ?_)
   let graphLaw := (setup.informationGraph.canonicalGame (setup.initialDistribution.map
     setup.eventInputs)).play reference
   exact map_congr_on_support graphLaw fun final _ => decodeConfig?_terminal setup.program final

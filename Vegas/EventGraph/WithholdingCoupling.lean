@@ -7,7 +7,7 @@ public import GameTheory.Math.Probability.ExpectationBind
 
 @[expose] public section
 
-/-! # Withholding buys nothing against an disqualification payoff
+/-! # Withholding buys nothing against a disqualification payoff
 
 Fix a player and a payoff of final configurations that is never below an
 payoff of a disqualified player and equals it whenever the player is disqualified. Suppose that
@@ -159,7 +159,7 @@ theorem actionDistribution_support_finite (finite : graph.FiniteActions)
       · rw [dite_eq_right inactive]
         exact finite.profileFiniteSupport profile _ _ _ _ _
 
-/-- **Withholding coupling.** Against an disqualification payoff, playing the
+/-- **Withholding coupling.** Against a disqualification payoff, playing the
 decisive honest kernel at the player's own publications weakly raises its
 value from every configuration, under every public scheduler. -/
 theorem honestAtPublications_runValue_le (finite : graph.FiniteActions)

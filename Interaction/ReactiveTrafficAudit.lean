@@ -20,7 +20,7 @@ its traffic and phase records; ordinary envelope signatures alone do not
 authenticate observation times. Partial observation and
 collection are separate probabilistic contracts.
 
-All results allow arbitrary raw responses and arbitrary schedulers. They do not
+All results allow arbitrary raw responses and arbitrary builders. They do not
 assume reserved reporting opportunities or a single pending envelope.
 -/
 
@@ -49,12 +49,12 @@ def trafficStep (before after : app.ProtocolState) : List app.TrafficRecord :=
 
 /-- A settlement readout of the existing protocol history, not another
 interpreter or a new observation available to players during execution. -/
-def trafficAudit (initial : PMF app.State) (horizon : Nat) (scheduler : app.Scheduler) :
-    {state : app.ProtocolState} → (app.protocol initial horizon scheduler).Trace state →
+def trafficAudit (initial : PMF app.State) (horizon : Nat) (builder : app.Builder) :
+    {state : app.ProtocolState} → (app.protocol initial horizon builder).Trace state →
       List app.TrafficRecord
   | _, .start => []
   | state, .extend (source := before) prior _ _ _ =>
-      trafficAudit initial horizon scheduler prior ++ app.trafficStep before state
+      trafficAudit initial horizon builder prior ++ app.trafficStep before state
 
 /-- Environment operations never invent a transmission record. -/
 theorem trafficStep_environment (execution next : app.Execution) (command : app.Command)
@@ -80,14 +80,14 @@ theorem trafficStep_environment (execution next : app.Execution) (command : app.
       obtain ⟨state, _, rfl⟩ := PMF.support_map .. ▸ supported
       simp [trafficStep]
 
-/-- Once a transmission is recorded, no subsequent player or scheduler choice
+/-- Once a transmission is recorded, no subsequent player or builder choice
 can erase its phase or authorship from the settlement readout. -/
 theorem trafficAudit_reaches (initial : PMF app.State) (horizon : Nat)
-    (scheduler : app.Scheduler)
-    {first last : (app.protocol initial horizon scheduler).History} {fuel : Nat}
-    (path : (app.protocol initial horizon scheduler).ReachesWithin fuel first last) :
-    app.trafficAudit initial horizon scheduler first.trace <+:
-      app.trafficAudit initial horizon scheduler last.trace := by
+    (builder : app.Builder)
+    {first last : (app.protocol initial horizon builder).History} {fuel : Nat}
+    (path : (app.protocol initial horizon builder).ReachesWithin fuel first last) :
+    app.trafficAudit initial horizon builder first.trace <+:
+      app.trafficAudit initial horizon builder last.trace := by
   induction path with
   | refl => rfl
   | step _ _ _ _ ih =>

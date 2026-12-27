@@ -24,17 +24,17 @@ variable {Principal : Type} [DecidableEq Principal] {app : ReactiveApplication P
   {Memory : Type} (implementation : app.Implementation Memory)
 
 theorem realize_continuation (who : Principal) (players : Principal → app.Policy)
-    (scheduler : app.Scheduler) (count : Nat) (actor : Option Principal)
+    (builder : app.Builder) (count : Nat) (actor : Option Principal)
     (execution : app.Execution) :
     (implementation.posterior (execution.logs who)).bind (fun memory =>
       (implementation.resume who players actor execution memory).bind fun result =>
-        implementation.run who players scheduler count result.1 result.2) =
+        implementation.run who players builder count result.1 result.2) =
       (app.resume (Function.update players who implementation.policy) actor execution).bind
-        (app.runRounds scheduler (Function.update players who implementation.policy) count) := by
+        (app.runRounds builder (Function.update players who implementation.policy) count) := by
   cases actor with
   | none =>
       simpa only [resume, ReactiveApplication.resume, PMF.pure_bind] using
-        implementation.realize who players scheduler count execution
+        implementation.realize who players builder count execution
   | some owner =>
       by_cases same : owner = who
       · subst owner
@@ -48,6 +48,6 @@ theorem realize_continuation (who : Principal) (players : Principal → app.Poli
         apply bind_congr_on_support _
         intro action _
         rw [← app.respond_recall_other execution owner who (Ne.symm same) action]
-        exact implementation.realize who players scheduler count _
+        exact implementation.realize who players builder count _
 
 end Interaction.ReactiveApplication.Implementation

@@ -9,13 +9,13 @@ public import Vegas.Ledger.Contract.Basic
 /-! # Commitment binding from submission onward
 
 An authored commitment fixes its handle before entering the pending pool.
-Every subsequent native action preserves that fixed meaning, including
+Every subsequent ledger action preserves that fixed meaning, including
 private preparation, competing submissions, delivery, and inclusion.
 -/
 
 noncomputable section
 
-namespace Vegas.EventGraphRuntime
+namespace Vegas.Ledger
 
 open GameTheory.Math.Probability Interaction
 
@@ -47,4 +47,4 @@ theorem handle_lookup_of_not_fresh (timeouts : EventTimeouts graph)
       rw [(handle_resolution_tables timeouts state next _ (by intros; simp) accepted).2]
   | malformed raw => simp [handle] at accepted
 
-end Vegas.EventGraphRuntime
+end Vegas.Ledger

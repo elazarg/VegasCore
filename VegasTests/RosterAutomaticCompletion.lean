@@ -9,18 +9,18 @@ public import Vegas.Ledger.Roster.Basic
 
 @[expose] public section
 
-/-! # Automatic completion and roster clock service
+/-! # Automatic completion and the clock of a roster
 
 A public omission can complete several instructions at one clock value. The
 next active owner retains that readiness time as subsequent clock commands run.
-The roster scheduler suppresses clock commands for blocks complete at entry.
+The roster builder suppresses clock commands for blocks complete at entry.
 -/
 
 noncomputable section
 
 namespace VegasTests.RosterAutomaticCompletion
 
-open Vegas Vegas.SourceProgram Vegas.EventGraphRuntime
+open Vegas Vegas.SourceProgram Vegas.Ledger
   GameTheory.Math.Probability Interaction
 
 def acceptBinding {Γ : SourceCtx Bool simpleExpr} (owner : Bool) (name : VarId) :
@@ -99,7 +99,7 @@ private theorem rawExpiry :
 
 def atClock (clock : Nat) : State compiled := { afterThird with clock }
 
-/-- The actual native expiry/drain exposes Bob's event at clock one. -/
+/-- The actual ledger expiry/drain exposes Bob's event at clock one. -/
 private theorem earlyReadyAfterExpiry
     (leaks : MessageNetwork.ObservationRule Bool (WitnessedPacket compiled)) :
     ((reactiveApplication rankedTimeouts) leaks).environment
@@ -111,11 +111,11 @@ private theorem earlyReadyAfterExpiry
 
 /-- Remaining automatic work does not advance Bob's readiness timestamp. -/
 private theorem earlyReadyMetadata :
-    (atClock 1).clock = 1 ∧ (atClock 1).activatedAt bob = some 1 ∧
+    (atClock 1).clock = 1 ∧ (atClock 1).readySince bob = some 1 ∧
       (atClock 1).config.cut.Ready bob ∧
       (atClock 1).config.disqualified = ({false} : Finset Bool) := by decide
 
-/-- A clock command increments the native clock while preserving readiness. -/
+/-- A clock command increments the ledger clock while preserving readiness. -/
 private theorem clockTick
     (leaks : MessageNetwork.ObservationRule Bool (WitnessedPacket compiled)) (clock : Nat) :
     ((reactiveApplication rankedTimeouts) leaks).environment (atClock clock) .advanceClock =
@@ -125,8 +125,8 @@ private theorem clockTick
   · rfl
   · exact finalClear
 
-/-- The first tick is also an actual native operation from the compiled initialization. -/
-private theorem initialNativeTick
+/-- The first tick is also an actual ledger operation from the compiled initialization. -/
+private theorem initialLedgerTick
     (leaks : MessageNetwork.ObservationRule Bool (WitnessedPacket compiled)) :
     ((reactiveApplication rankedTimeouts) leaks).environment initialLedger .advanceClock =
       PMF.pure { initialLedger with clock := 1 } := by
@@ -143,7 +143,7 @@ private theorem skippedExpiry
   rw [environmentStep_expire_of_not_ready _ _ _ (by decide), PMF.pure_map]
   rw [State.drain_eq_of_clear (atClock 3) finalClear]
 
-/-- The native executor reaches the overdue state after expiry and four further ticks. -/
+/-- The ledger executor reaches the overdue state after expiry and four further ticks. -/
 example
     (leaks : MessageNetwork.ObservationRule Bool (WitnessedPacket compiled)) :
     (((reactiveApplication rankedTimeouts) leaks).environment initialLedger .advanceClock).bind
@@ -159,14 +159,14 @@ example
           fun state =>
         ((reactiveApplication rankedTimeouts) leaks).environment state .advanceClock) =
       PMF.pure (atClock 5) := by
-  rw [initialNativeTick]
+  rw [initialLedgerTick]
   erw [PMF.pure_bind, earlyReadyAfterExpiry, PMF.pure_bind, clockTick,
     PMF.pure_bind, clockTick, PMF.pure_bind, skippedExpiry, PMF.pure_bind,
     clockTick, PMF.pure_bind, clockTick]
 
 /-- Two stale block ticks followed by two more leave the next active owner overdue. -/
 example :
-    (atClock 5).config.cut.Ready bob ∧ (atClock 5).activatedAt bob = some 1 ∧
+    (atClock 5).config.cut.Ready bob ∧ (atClock 5).readySince bob = some 1 ∧
       1 + bob.val < (atClock 5).clock ∧
       ¬ (atClock 5).WithinDeadline rankedTimeouts bob := by
   refine ⟨by decide, by decide, by decide, ?_⟩
@@ -177,7 +177,7 @@ example :
 example (leaks : MessageNetwork.ObservationRule Bool (WitnessedPacket compiled)) :
     ((reactiveApplication rankedTimeouts) leaks).environment
         { initialLedger with clock := 1 } (.expire first) = PMF.pure (atClock 1) ∧
-      (atClock 1).clock = 1 ∧ (atClock 1).activatedAt bob = some 1 ∧
+      (atClock 1).clock = 1 ∧ (atClock 1).readySince bob = some 1 ∧
       (atClock 1).config.cut.Ready bob ∧
       (atClock 1).config.disqualified = ({false} : Finset Bool) :=
   ⟨earlyReadyAfterExpiry leaks, earlyReadyMetadata⟩
@@ -207,8 +207,8 @@ example (graph : EventGraph Player L)
     (event : graph.EventId)
     (selected : (rosterPlan graph rosters)[past.length]? = some (event, .tick))
     (completed : rosterBlockCompleted graph leaks rosters past view event) :
-    rosterScheduler graph leaks rosters network past view = PMF.pure .wait := by
-  simp only [rosterScheduler, selected, ite_eq_left completed]
+    rosterBuilder graph leaks rosters network past view = PMF.pure .wait := by
+  simp only [rosterBuilder, selected, ite_eq_left completed]
 
 /-- A block live at entry retains its tick after its event completes. -/
 example (graph : EventGraph Player L)
@@ -220,8 +220,8 @@ example (graph : EventGraph Player L)
     (event : graph.EventId)
     (selected : (rosterPlan graph rosters)[past.length]? = some (event, .tick))
     (live : ¬ rosterBlockCompleted graph leaks rosters past view event) :
-    rosterScheduler graph leaks rosters network past view =
+    rosterBuilder graph leaks rosters network past view =
       PMF.pure (.application .advanceClock) := by
-  simp only [rosterScheduler, selected, ite_eq_right live]
+  simp only [rosterBuilder, selected, ite_eq_right live]
 
 end VegasTests.RosterAutomaticCompletion

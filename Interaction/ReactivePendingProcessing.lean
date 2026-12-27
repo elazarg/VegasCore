@@ -21,13 +21,13 @@ def pendingHeadCommand (view : app.EnvironmentView) : app.Command :=
   | some message => .include message.id
 
 omit [DecidableEq Principal] in
-/-- Queue processing never schedules a player callback. -/
+/-- Queue processing never schedules a player activation. -/
 theorem pendingHeadCommand_actor (view : app.EnvironmentView) :
     (app.pendingHeadCommand view).actor? app = none := by
   unfold pendingHeadCommand
   split <;> rfl
 
-/-- One physical queue-processing step, including its scheduler recall. -/
+/-- One ledger queue-processing step, including its builder recall. -/
 def processPendingHead (execution : app.Execution) : app.Execution :=
   let command := app.pendingHeadCommand (execution.observeEnvironment app)
   let next := match execution.network.pending.head? with

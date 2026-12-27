@@ -31,28 +31,28 @@ noncomputable section
 namespace Vegas
 
 open SourceProgram GameTheory GameTheory.Protocol GameTheory.Protocol.ExecutionProtocol
-  GameTheory.Protocol.InformationModel GameTheory.Math.Probability Interaction EventGraphRuntime
+  GameTheory.Protocol.InformationModel GameTheory.Math.Probability Interaction Ledger
 
 variable {Player : Type} [DecidableEq Player] [Fintype Player] {L : IExpr} [IExpr.ResultTypes L]
   {setup : Setup (Player := Player) (L := L)} {omits : Bool} {O : ProgramOutline setup omits}
   {timeouts : EventTimeouts setup.informationGraph}
   {leaks : MessageNetwork.ObservationRule Player (WitnessedPacket setup.informationGraph)}
   {bounds : MessageBounds setup.informationGraph} {horizon : Nat}
-  {scheduler : (application setup timeouts leaks).Scheduler}
-  [(application setup timeouts leaks).FiniteNature (initialDistribution setup) scheduler]
+  {builder : (application setup timeouts leaks).Builder}
+  [(application setup timeouts leaks).FiniteNature (initialDistribution setup) builder]
   {Parameter : Type} (parameter : State L setup.context → Parameter)
   (utility : Parameter × PublicOutcome setup.program → Player → ℝ) (disqualifiedPayoff : Player → ℝ)
 
 local notation "Initial" => initialDistribution setup
 local notation "Menu" => bounds.onePacketMenu timeouts leaks
 local notation "N" => onePacketModel setup timeouts leaks bounds (initialDistribution setup) horizon
-  scheduler
+  builder
 
 /-- If the ledger delivers the program, then every sequential equilibrium of the program is played
 on it. The strategies of the program are followed, and the results and payoffs are the same. -/
 theorem delivery_sequentialEquilibrium [Finite (setup.offeredProtocol omits).History]
-    (laws : (delivery O timeouts leaks bounds horizon scheduler).Laws)
-    (completes : CompletesPlay timeouts leaks Initial horizon scheduler)
+    (laws : (delivery O timeouts leaks bounds horizon builder).Laws)
+    (completes : CompletesPlay timeouts leaks Initial horizon builder)
     (irrelevant : omits = true → setup.FailedInputsIrrelevant parameter utility)
     (below : omits = false → ∀ (final : (setup.offeredProtocol omits).History),
       (setup.offeredProtocol omits).terminal final.state → ∀ who,
@@ -62,31 +62,31 @@ theorem delivery_sequentialEquilibrium [Finite (setup.offeredProtocol omits).His
       (setup.offeredModel_decisionRecall omits).decisionInformationAntichain
       (setup.offered_bounded omits).wellFoundedHistories
       (programPayoff parameter utility disqualifiedPayoff)) :
-    ∃ (native : (N).BehavioralAssessment) (lottery : _) (hidden : _),
-      Delivery.Follows _ laws assessment native lottery hidden ∧
-      native.IsSequentialEquilibriumFor
-        ((Menu).decisionInformationAntichain Initial horizon scheduler)
-        (fun who site => native.truncatedContinuationContext site
+    ∃ (onLedger : (N).BehavioralAssessment) (lottery : _) (hidden : _),
+      Delivery.Follows _ laws assessment onLedger lottery hidden ∧
+      onLedger.IsSequentialEquilibriumFor
+        ((Menu).decisionInformationAntichain Initial horizon builder)
+        (fun who site => onLedger.truncatedContinuationContext site
           (fun final => disqualificationBase setup timeouts parameter utility disqualifiedPayoff
             leaks
             final.state who) (2 * horizon + 1)) ∧
-      ((N).runBehavioral native.strategy (2 * horizon + 1)).map
-        (readoutDisqualification setup timeouts leaks bounds Initial horizon scheduler parameter
+      ((N).runBehavioral onLedger.strategy (2 * horizon + 1)).map
+        (readoutDisqualification setup timeouts leaks bounds Initial horizon builder parameter
           utility
           disqualifiedPayoff) =
         ((setup.offeredModel omits).runBehavioral assessment.strategy
           (instructionCount setup.program + 1)).map
             (programReadoutDisqualification setup parameter utility disqualifiedPayoff) := by
   classical
-  have : Finite ((Menu).protocol Initial horizon scheduler).History :=
-    (Menu).finite_history Initial horizon scheduler
-  have bounded := (Menu).bounded Initial horizon scheduler
-  obtain ⟨native, lottery, hidden, follows, optimal⟩ := laws.exists_sequentialEquilibrium
+  have : Finite ((Menu).protocol Initial horizon builder).History :=
+    (Menu).finite_history Initial horizon builder
+  have bounded := (Menu).bounded Initial horizon builder
+  obtain ⟨onLedger, lottery, hidden, follows, optimal⟩ := laws.exists_sequentialEquilibrium
     (delivery_stakes parameter utility disqualifiedPayoff completes irrelevant below)
-    (setup.offeredModel_decisionRecall omits) ((Menu).decisionRecall Initial horizon scheduler)
+    (setup.offeredModel_decisionRecall omits) ((Menu).decisionRecall Initial horizon builder)
     (setup.offered_bounded omits).wellFoundedHistories bounded.wellFoundedHistories equilibrium
-  refine ⟨native, lottery, hidden, follows,
-    (BehavioralAssessment.isSequentialEquilibrium_iff_truncated_of_bounded _ native _
+  refine ⟨onLedger, lottery, hidden, follows,
+    (BehavioralAssessment.isSequentialEquilibrium_iff_truncated_of_bounded _ onLedger _
       bounded.wellFoundedHistories bounded _).mp optimal, ?_⟩
   rw [← (N).runBehavioralTerminalFrom_initHistory bounded.wellFoundedHistories _ bounded,
     ← (setup.offeredModel omits).runBehavioralTerminalFrom_initHistory
@@ -103,48 +103,49 @@ theorem offered_onePacket_sequentialEquilibrium_preserved
     (irrelevant : setup.FailedInputsIrrelevant parameter utility)
     (finite : setup.program.FiniteBindingTypes) (wellFormed : setup.WellFormed)
     {delay bound : setup.informationGraph.EventId → Nat}
-    (opportunity : Opportunity timeouts leaks Initial horizon scheduler delay)
-    (inclusion : ProtectedInclusion timeouts leaks Initial horizon scheduler bound)
-    (completes : CompletesPlay timeouts leaks Initial horizon scheduler)
-    (timely : AsyncTimely timeouts delay bound) (covers : bounds.CoversOutputValues)
+    (opportunity : Opportunity timeouts leaks Initial horizon builder delay)
+    (inclusion : ProtectedInclusion timeouts leaks Initial horizon builder bound)
+    (completes : CompletesPlay timeouts leaks Initial horizon builder)
+    (meets : MeetsDeadlines timeouts delay bound) (covers : bounds.CoversOutputValues)
     (capacity : ∀ who, bindingEventCount setup.informationGraph who < bounds.candidateCount)
     {assessment : (setup.offeredModel true).BehavioralAssessment}
     (equilibrium : assessment.IsSequentialEquilibrium
       (setup.offeredModel_decisionRecall true).decisionInformationAntichain
       (setup.offered_bounded true).wellFoundedHistories
       (programPayoff parameter utility disqualifiedPayoff)) :
-    ∃ native : (N).BehavioralAssessment,
+    ∃ onLedger : (N).BehavioralAssessment,
       AssessmentFidelity (.exits independent finite wellFormed) timeouts leaks bounds horizon
-        scheduler (Menu) assessment native ∧
-      native.IsSequentialEquilibriumFor
-        ((Menu).decisionInformationAntichain Initial horizon scheduler)
-        (fun who site => native.truncatedContinuationContext site
+        builder (Menu) assessment onLedger ∧
+      onLedger.IsSequentialEquilibriumFor
+        ((Menu).decisionInformationAntichain Initial horizon builder)
+        (fun who site => onLedger.truncatedContinuationContext site
           (fun final => disqualificationBase setup timeouts parameter utility disqualifiedPayoff
             leaks
             final.state who) (2 * horizon + 1)) ∧
-      ((N).runBehavioral native.strategy (2 * horizon + 1)).map
-        (readoutDisqualification setup timeouts leaks bounds Initial horizon scheduler parameter
+      ((N).runBehavioral onLedger.strategy (2 * horizon + 1)).map
+        (readoutDisqualification setup timeouts leaks bounds Initial horizon builder parameter
           utility
           disqualifiedPayoff) =
         ((setup.offeredModel true).runBehavioral assessment.strategy
           (instructionCount setup.program + 1)).map
             (programReadoutDisqualification setup parameter utility disqualifiedPayoff) := by
   have laws := delivery_laws (O := .exits independent finite wellFormed) covers capacity opportunity
-    inclusion completes timely
-  obtain ⟨native, _, _, follows, optimal, same⟩ := delivery_sequentialEquilibrium parameter utility
+    inclusion completes meets
+  obtain ⟨onLedger, _, _, follows, optimal, same⟩ := delivery_sequentialEquilibrium parameter
+      utility
     disqualifiedPayoff laws completes (fun _ => irrelevant) nofun equilibrium
   obtain ⟨_, regular, -⟩ := equilibrium.2
-  exact ⟨native, delivery_fidelity covers capacity laws follows fun who site =>
+  exact ⟨onLedger, delivery_fidelity covers capacity laws follows fun who site =>
     (regular 0).1 who site, optimal, same⟩
 
 /-- **Sequential equilibria of a program are played with one packet per event.** -/
 theorem intended_onePacket_sequentialEquilibrium_preserved [Finite setup.intendedProtocol.History]
     (wellFormed : setup.WellFormed)
     {delay bound : setup.informationGraph.EventId → Nat}
-    (opportunity : Opportunity timeouts leaks Initial horizon scheduler delay)
-    (inclusion : ProtectedInclusion timeouts leaks Initial horizon scheduler bound)
-    (completes : CompletesPlay timeouts leaks Initial horizon scheduler)
-    (timely : AsyncTimely timeouts delay bound)
+    (opportunity : Opportunity timeouts leaks Initial horizon builder delay)
+    (inclusion : ProtectedInclusion timeouts leaks Initial horizon builder bound)
+    (completes : CompletesPlay timeouts leaks Initial horizon builder)
+    (meets : MeetsDeadlines timeouts delay bound)
     (below : ∀ (final : setup.intendedProtocol.History) terminal,
       setup.protocolReadout final.state = some terminal →
         ∀ who, disqualifiedPayoff who ≤ utility (setup.parameterOutcome parameter terminal) who)
@@ -152,19 +153,19 @@ theorem intended_onePacket_sequentialEquilibrium_preserved [Finite setup.intende
     (equilibrium : setup.IntendedSequentialEquilibrium parameter utility intended)
     (covers : bounds.CoversOutputValues)
     (capacity : ∀ who, bindingEventCount setup.informationGraph who < bounds.candidateCount) :
-    ∃ native : (N).BehavioralAssessment,
-      OnePacketAssessmentFidelity setup timeouts leaks bounds horizon scheduler intended native ∧
-      native.IsSequentialEquilibriumFor
-        ((Menu).decisionInformationAntichain Initial horizon scheduler)
-        (fun who site => native.truncatedContinuationContext site
+    ∃ onLedger : (N).BehavioralAssessment,
+      OnePacketAssessmentFidelity setup timeouts leaks bounds horizon builder intended onLedger ∧
+      onLedger.IsSequentialEquilibriumFor
+        ((Menu).decisionInformationAntichain Initial horizon builder)
+        (fun who site => onLedger.truncatedContinuationContext site
           (fun final => disqualificationBase setup timeouts parameter utility disqualifiedPayoff
             leaks
             final.state who) (2 * horizon + 1)) ∧
-      (∀ final ∈ ((N).runBehavioral native.strategy (2 * horizon + 1)).support,
+      (∀ final ∈ ((N).runBehavioral onLedger.strategy (2 * horizon + 1)).support,
         ∀ control, final.state = some control →
           control.execution.application.config.disqualified = ∅) ∧
-      ((N).runBehavioral native.strategy (2 * horizon + 1)).map
-        (readoutDisqualification setup timeouts leaks bounds Initial horizon scheduler parameter
+      ((N).runBehavioral onLedger.strategy (2 * horizon + 1)).map
+        (readoutDisqualification setup timeouts leaks bounds Initial horizon builder parameter
           utility
           disqualifiedPayoff) =
         (setup.intendedModel.runBehavioral intended.strategy
@@ -172,14 +173,15 @@ theorem intended_onePacket_sequentialEquilibrium_preserved [Finite setup.intende
           (programReadoutDisqualification setup parameter utility disqualifiedPayoff) := by
   classical
   have laws := delivery_laws (O := .whole wellFormed) covers capacity opportunity inclusion
-    completes timely
+    completes meets
   have pays : programPayoff parameter utility disqualifiedPayoff =
       fun who (final : setup.intendedProtocol.History) => (setup.protocolReadout final.state).elim 0
         fun terminal => utility (setup.parameterOutcome parameter terminal) who :=
     funext fun who => funext fun final =>
       setup.intended_disqualificationReadoutUtility wellFormed parameter utility disqualifiedPayoff
         final who
-  obtain ⟨native, _, _, follows, optimal, same⟩ := delivery_sequentialEquilibrium parameter utility
+  obtain ⟨onLedger, _, _, follows, optimal, same⟩ := delivery_sequentialEquilibrium parameter
+      utility
     disqualifiedPayoff laws completes nofun (fun _ final over who => by
       obtain ⟨terminal, read⟩ := setup.exists_protocolReadout_of_terminal
         (CommitmentInterface.values setup.program) over
@@ -188,11 +190,11 @@ theorem intended_onePacket_sequentialEquilibrium_preserved [Finite setup.intende
           utility (setup.parameterOutcome parameter terminal) who) read)).symm)
     (by rw [pays]; exact equilibrium)
   obtain ⟨_, regular, -⟩ := equilibrium.2
-  refine ⟨native, delivery_whole_fidelity completes covers capacity wellFormed laws follows
+  refine ⟨onLedger, delivery_whole_fidelity completes covers capacity wellFormed laws follows
       fun who site => (regular 0).1 who site, optimal, fun final member control current => ?_, same⟩
-  have : Finite ((Menu).protocol Initial horizon scheduler).History :=
-    (Menu).finite_history Initial horizon scheduler
-  have bounded := (Menu).bounded Initial horizon scheduler
+  have : Finite ((Menu).protocol Initial horizon builder).History :=
+    (Menu).finite_history Initial horizon builder
+  have bounded := (Menu).bounded Initial horizon builder
   rw [← (N).runBehavioralTerminalFrom_initHistory bounded.wellFoundedHistories _ bounded]
     at member
   obtain ⟨y, r, placed⟩ := laws.terminal_placed _ follows.plays follows.prompt delivery_start

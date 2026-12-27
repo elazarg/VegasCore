@@ -16,7 +16,7 @@ through arbitrary player responses, inclusion, expiry and automatic completion.
 
 noncomputable section
 
-namespace Vegas.EventGraphRuntime
+namespace Vegas.Ledger
 
 open EventGraph GameTheory.Math.Probability Interaction
 
@@ -35,27 +35,27 @@ theorem reactiveBindingInvariant (timeouts : EventTimeouts graph)
     | none => exact valid
     | some command => exact privateStep_bindingInvariant state valid who command
   handle state message next valid accepted := by
-    obtain ⟨native, handled, nextEq⟩ := reactiveHandle_call accepted
+    obtain ⟨onLedger, handled, nextEq⟩ := reactiveHandle_call accepted
     rw [← nextEq]
-    exact (handle_bindingInvariant timeouts state native ⟨message.id, message.payload.call⟩
+    exact (handle_bindingInvariant timeouts state onLedger ⟨message.id, message.payload.call⟩
       valid handled).drain
   environment state command next valid reached := by
     change next ∈ ((environmentStep timeouts state command).map State.drain).support at reached
-    obtain ⟨native, moved, rfl⟩ := PMF.support_map .. ▸ reached
-    exact (environmentStep_bindingInvariant timeouts state native command valid moved).drain
+    obtain ⟨onLedger, moved, rfl⟩ := PMF.support_map .. ▸ reached
+    exact (environmentStep_bindingInvariant timeouts state onLedger command valid moved).drain
 
 /-- Exact binding provenance holds at every initialized raw history, including
-deviations and scheduler choices outside a reserved service. -/
+deviations and builder choices outside a reserved ledger. -/
 theorem reactiveBindingInvariant_history (timeouts : EventTimeouts graph)
     (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
     (inputs : PMF graph.Inputs) (horizon : Nat)
-    (scheduler : (reactiveApplication timeouts leaks).Scheduler) {state}
+    (builder : (reactiveApplication timeouts leaks).Builder) {state}
     (trace : ((reactiveApplication timeouts leaks).protocol
-      (inputs.map State.initial) horizon scheduler).Trace state) :
+      (inputs.map State.initial) horizon builder).Trace state) :
     ReactiveApplication.stateInvariant State.BindingInvariant state :=
-  (reactiveBindingInvariant timeouts leaks).history (inputs.map State.initial) horizon scheduler
+  (reactiveBindingInvariant timeouts leaks).history (inputs.map State.initial) horizon builder
     (fun state member => by
       obtain ⟨input, _, rfl⟩ := PMF.support_map .. ▸ member
       exact State.initial_bindingInvariant input) trace
 
-end Vegas.EventGraphRuntime
+end Vegas.Ledger

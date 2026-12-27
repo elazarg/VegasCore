@@ -60,18 +60,18 @@ theorem processPendingBatch_result (execution : app.Execution)
     rw [kept] at step
     simpa only [List.length_cons, Nat.add_one, processPendingBatch, next] using step
 
-/-- A service that clears a sender's pending traffic before calling them again
+/-- A ledger that clears a sender's pending traffic before calling them again
 has at most one pending envelope per sender at every legal history. -/
 theorem pending_senders_nodup (initial : PMF app.State) (horizon : Nat)
-    (scheduler : app.Scheduler)
-    (clear : ∀ (c : app.Control), (app.protocol initial horizon scheduler).Trace (some c) →
+    (builder : app.Builder)
+    (clear : ∀ (c : app.Control), (app.protocol initial horizon builder).Trace (some c) →
       ∀ who, c.actor = some who → ∀ m ∈ c.execution.network.pending, m.sender ≠ who)
-    {state} (trace : (app.protocol initial horizon scheduler).Trace state) :
+    {state} (trace : (app.protocol initial horizon builder).Trace state) :
     state.elim True (fun c => (c.execution.network.pending.map Message.sender).Nodup) := by
   induction trace with
   | start => trivial
   | @extend source target prior joint legal reached ih =>
-    change target ∈ (app.transition initial horizon scheduler source joint).support at reached
+    change target ∈ (app.transition initial horizon builder source joint).support at reached
     cases source with
     | none =>
       obtain ⟨_, _, rfl⟩ := (PMF.mem_support_map_iff ..).mp reached

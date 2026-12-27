@@ -18,7 +18,7 @@ noncomputable section
 namespace Vegas
 
 open SourceProgram GameTheory GameTheory.Protocol GameTheory.Protocol.ExecutionProtocol
-  GameTheory.Protocol.InformationModel GameTheory.Math.Probability Interaction EventGraphRuntime
+  GameTheory.Protocol.InformationModel GameTheory.Math.Probability Interaction Ledger
 
 variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
 
@@ -72,7 +72,7 @@ completed prefix. -/
 theorem decodedPoint_isPrefix {config : setup.informationGraph.Config} {point : ProtocolState
   setup.program}
     (decoded : decodedPoint setup config = some point) :
-    ∃ rank, config.cut.IsPrefix rank ∧ sourceServicePrefix? setup rank config = some point := by
+    ∃ rank, config.cut.IsPrefix rank ∧ orderedPrefix? setup rank config = some point := by
   unfold decodedPoint at decoded
   split at decoded
   · rename_i ordered

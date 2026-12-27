@@ -17,7 +17,7 @@ noncomputable section
 
 namespace Vegas.Examples.OddsEvens
 
-open SourceProgram EventGraphRuntime Interaction GameTheory GameTheory.Protocol
+open SourceProgram Ledger Interaction GameTheory GameTheory.Protocol
   GameTheory.Math.Probability GameTheory.Enforcement
 
 /-- The complete fair configuration and payoff law, retaining both private bits and

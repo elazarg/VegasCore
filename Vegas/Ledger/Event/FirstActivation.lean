@@ -10,11 +10,11 @@ public import Interaction.ReactiveRawRoundTrace
 
 @[expose] public section
 
-/-! # Waiting for the first callback of a solitary owned event -/
+/-! # Waiting for the first activation of a solitary owned event -/
 
 noncomputable section
 
-namespace Vegas.EventGraphRuntime
+namespace Vegas.Ledger
 
 open Interaction GameTheory.Math.Probability
 
@@ -31,23 +31,23 @@ past its reaction bound has had a turn there. -/
 private theorem opportunity_turn {event : graph.EventId}
     (ownerSolitary : graph.OwnerSolitary event)
     {horizon : Nat}
-    {scheduler : (app).Scheduler}
+    {builder : (app).Builder}
     {delay bound : graph.EventId → Nat}
-    (contract : AsyncContract timeouts leaks
-        (inputs.map State.initial) horizon scheduler delay bound) {remaining : Nat}
+    (timely : TimelyBuilder timeouts leaks
+        (inputs.map State.initial) horizon builder delay bound) {remaining : Nat}
     {execution : (app).Execution}
     (trace :
         ((app).protocol (inputs.map State.initial)
-        horizon scheduler).Trace (some ⟨remaining, none, execution⟩))
+        horizon builder).Trace (some ⟨remaining, none, execution⟩))
     (answered : ActivationsAnswered timeouts leaks execution) {owner : Player}
     (owned : graph.actor? event = some owner)
     (ready : execution.application.config.cut.Ready event) (entered : Nat)
-    (activated : execution.application.activatedAt event = some entered)
+    (activated : execution.application.readySince event = some entered)
     (late : entered + delay event < execution.application.clock) :
     ∃ entry ∈ execution.logs owner,
       entry.beforeView.application.publicView.ownTurn? owner = some event := by
-  have facts := legalFacts timeouts leaks inputs horizon scheduler _ trace
-  obtain ⟨scheduled, member, activate, _, seenReady⟩ := contract.opportunity _ trace event owner
+  have facts := legalFacts timeouts leaks inputs horizon builder _ trace
+  obtain ⟨scheduled, member, activate, _, seenReady⟩ := timely.opportunity _ trace event owner
     entered owned ((execution.application.publicView_eventReady event).mpr ready) activated late
   obtain ⟨answer, answerMember, viewEq⟩ := answered scheduled member owner activate
   have seen : answer.beforeView.application.publicView.EventReady event := by
@@ -60,19 +60,19 @@ private theorem opportunity_turn {event : graph.EventId}
 /-- The first ready own turn is protected under the reaction and inclusion
 budget. The view may be the freshly sampled activation view: only its first
 turn count is needed, while the clock and readiness come from the actual raw
-scheduler boundary. -/
+builder boundary. -/
 theorem firstTurn_inclusionFits {event : graph.EventId}
     (ownerSolitary : graph.OwnerSolitary event)
     {horizon : Nat}
-    {scheduler : (app).Scheduler}
+    {builder : (app).Builder}
     {delay bound : graph.EventId → Nat}
-    (contract : AsyncContract timeouts leaks
-        (inputs.map State.initial) horizon scheduler delay bound)
-    (timely : AsyncTimely timeouts delay bound)
+    (timely : TimelyBuilder timeouts leaks
+        (inputs.map State.initial) horizon builder delay bound)
+    (meets : MeetsDeadlines timeouts delay bound)
     {remaining : Nat} {execution : (app).Execution}
     (trace :
         ((app).protocol (inputs.map State.initial)
-        horizon scheduler).Trace (some ⟨remaining, none, execution⟩))
+        horizon builder).Trace (some ⟨remaining, none, execution⟩))
     (answered : ActivationsAnswered timeouts leaks execution)
     {owner : Player}
     (owned : graph.actor? event = some owner)
@@ -84,16 +84,16 @@ theorem firstTurn_inclusionFits {event : graph.EventId}
         bound event := by
   obtain ⟨inputs, _, invariant⟩ :=
     reactive_history_invariant timeouts leaks
-      inputs horizon scheduler trace
-  obtain ⟨entered, activated⟩ := invariant.activatedAt_eq_some_of_ready_actor event ready
+      inputs horizon builder trace
+  obtain ⟨entered, activated⟩ := invariant.readySince_eq_some_of_ready_actor event ready
     (by rw [owned]; rfl)
   have early : execution.application.clock ≤ entered + delay event := by
     by_contra late
-    obtain ⟨answer, member, turn⟩ := opportunity_turn timeouts leaks ownerSolitary contract trace
+    obtain ⟨answer, member, turn⟩ := opportunity_turn timeouts leaks ownerSolitary timely trace
       answered owned ready entered activated (by omega)
     exact (turnIndex_eq_zero_iff.mp first).2 answer member turn
-  have budget := timely event (by rw [owned]; rfl)
-  change (match execution.application.activatedAt event with
+  have budget := meets event (by rw [owned]; rfl)
+  change (match execution.application.readySince event with
     | none => False
     | some started => execution.application.clock - started + bound event <
         timeouts.duration event)
@@ -101,17 +101,17 @@ theorem firstTurn_inclusionFits {event : graph.EventId}
   omega
 
 private theorem waiting_no_pending
-    {horizon : Nat} {scheduler : (app).Scheduler}
+    {horizon : Nat} {builder : (app).Builder}
     (control : (app).Control)
     (trace : ((app).protocol (inputs.map State.initial)
-      horizon scheduler).Trace (some control))
+      horizon builder).Trace (some control))
     (owner : Player) (event : graph.EventId)
     (truthful : OwnSubmissionsAtTurn timeouts leaks control.execution owner)
     (never : ∀ entry ∈ control.execution.logs owner,
       entry.beforeView.application.publicView.ownTurn? owner ≠ some event) :
     ∀ message ∈ control.execution.network.pending, message.sender = owner →
       message.payload.call.event? graph ≠ some event := by
-  have facts := legalFacts timeouts leaks inputs horizon scheduler control trace
+  have facts := legalFacts timeouts leaks inputs horizon builder control trace
   intro message pending sender named
   obtain ⟨entry, entryPresent, material, transmitted, _emitted, state, known, packet⟩ :=
     facts.provenance.pending message pending
@@ -119,28 +119,28 @@ private theorem waiting_no_pending
   have call : material.call.packet = message.payload.call :=
     congrArg (fun value => value.call) packet
   have submitted : (submittedEvent? timeouts) leaks entry.action = some event := by
-    simp only [EventGraphRuntime.submittedEvent?, transmitted]
+    simp only [Ledger.submittedEvent?, transmitted]
     rw [call]
     exact named
   exact never entry old (truthful entry old event submitted)
 
 /-- A protected first response determines the completion law from the preceding
-scheduler boundary. -/
-theorem first_callback_runUntil
-    {horizon : Nat} (scheduler : (app).Scheduler)
+builder boundary. -/
+theorem first_activation_runUntil
+    {horizon : Nat} (builder : (app).Builder)
     (players : Player → (app).Policy)
     (delay bound : graph.EventId → Nat)
     {Result : Type*} (continuation : graph.Config → PMF Result)
-    (contract : AsyncContract timeouts leaks
-      (inputs.map State.initial) horizon scheduler delay bound)
-    (timely : AsyncTimely timeouts delay bound)
+    (timely : TimelyBuilder timeouts leaks
+      (inputs.map State.initial) horizon builder delay bound)
+    (meets : MeetsDeadlines timeouts delay bound)
     (owner : Player) (event : graph.EventId)
     (owned : graph.actor? event = some owner) (solitary :
       graph.Solitary event)
     (action : graph.Action event)
     (atResponse : ∀ remaining (execution : (app).Execution),
       ((app).protocol
-        (inputs.map State.initial) horizon scheduler).Trace
+        (inputs.map State.initial) horizon builder).Trace
         (some ⟨remaining, some owner, execution⟩) →
       ∀ ready : execution.application.config.cut.Ready event,
       turnIndex timeouts leaks owner event (execution.logs owner)
@@ -152,7 +152,7 @@ theorem first_callback_runUntil
       EffectiveAction execution.application.config event action →
       ∀ response ∈ (players owner (execution.logs owner)
           (execution.observe (app) owner)).support,
-        (((app).runUntil scheduler players
+        (((app).runUntil builder players
           (fun final => event ∈ final.application.config.cut.completed) remaining
           (execution.respond (app) owner response)).bind fun
             final =>
@@ -161,7 +161,7 @@ theorem first_callback_runUntil
           continuation after) :
     ∀ remaining (execution : (app).Execution),
       ((app).protocol
-        (inputs.map State.initial) horizon scheduler).Trace
+        (inputs.map State.initial) horizon builder).Trace
         (some ⟨remaining, none, execution⟩) →
       ∀ ready : execution.application.config.cut.Ready event,
       OwnSubmissionsAtTurn timeouts leaks execution owner →
@@ -169,7 +169,7 @@ theorem first_callback_runUntil
         entry.beforeView.application.publicView.ownTurn? owner ≠ some event) →
       ActivationsAnswered timeouts leaks execution →
       EffectiveAction execution.application.config event action →
-      (((app).runUntil scheduler players
+      (((app).runUntil builder players
         (fun final => event ∈ final.application.config.cut.completed) remaining execution).bind
         fun final => continuation final.application.config) =
         (execution.application.config.step event ready action).bind fun after =>
@@ -186,19 +186,19 @@ theorem first_callback_runUntil
   induction remaining with
   | zero =>
       intro execution trace ready _ _ _ _
-      have terminal := contract.completes _ trace (by exact ⟨rfl, rfl⟩)
+      have terminal := timely.completes _ trace (by exact ⟨rfl, rfl⟩)
       exact (ready.1 (by rw [terminal]; exact Finset.mem_univ _)).elim
   | succ remaining ih =>
       intro execution trace ready truthful never answered effective
       have turn := execution.application.ownTurn?_of_ready solitary.ownerSolitary ready owned
       have first := (turnIndex_eq_zero_iff (timeouts := timeouts) (leaks := leaks)
         (past := execution.logs owner) (view := execution.observe (app) owner)).mpr ⟨turn, never⟩
-      have fits := firstTurn_inclusionFits timeouts leaks solitary.ownerSolitary contract timely
+      have fits := firstTurn_inclusionFits timeouts leaks solitary.ownerSolitary timely meets
         trace answered owned ready first
-      have facts := legalFacts timeouts leaks inputs horizon scheduler _ trace
+      have facts := legalFacts timeouts leaks inputs horizon builder _ trace
       have safe := waiting_no_pending timeouts leaks _ trace owner event truthful never
       have pending : ¬ stop execution := ready.1
-      change ((app).runUntil scheduler players stop (remaining + 1) execution).bind
+      change ((app).runUntil builder players stop (remaining + 1) execution).bind
         (fun final => continuation final.application.config) = _
       rw [ReactiveApplication.runUntil, ite_eq_right pending, PMF.bind_bind]
       apply (bind_congr_on_support _ fun next reached => ?_).trans (PMF.bind_const _ _)
@@ -208,7 +208,7 @@ theorem first_callback_runUntil
       have recallEq := (app).environmentStep_recall execution middle command moved
       have readyMiddle : middle.application.config.cut.Ready event := sameMiddle.symm ▸ ready
       obtain ⟨nextTrace⟩ := (app).raw_trace_round
-        (inputs.map State.initial) horizon scheduler players
+        (inputs.map State.initial) horizon builder players
         remaining execution next trace reached
       have truthfulMiddle : OwnSubmissionsAtTurn timeouts leaks middle owner := by
         intro entry present
@@ -234,7 +234,7 @@ theorem first_callback_runUntil
           have fitsMiddle : middle.application.publicView.InclusionFitsDeadline timeouts bound
               event := by rw [appEq]; exact fits
           obtain ⟨middleTrace⟩ := (app).raw_trace_environment
-            (inputs.map State.initial) horizon scheduler
+            (inputs.map State.initial) horizon builder
             remaining execution middle command trace selected moved
           rw [active] at middleTrace
           exact (atResponse remaining middle middleTrace readyMiddle firstMiddle fitsMiddle
@@ -261,4 +261,4 @@ theorem first_callback_runUntil
             (round_activationsAnswered timeouts leaks answered reached)
             (sameNext.symm ▸ effective)).trans (stepEq sameNext ready readyNext)
 
-end Vegas.EventGraphRuntime
+end Vegas.Ledger

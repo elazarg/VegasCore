@@ -7,16 +7,16 @@ public import Vegas.EventGraph.ObservationStep
 
 @[expose] public section
 
-/-! # Initial states with equal focal observations
+/-! # Initial states that a player cannot tell apart
 
-Equal focal graph observations of two initial configurations identify the
-initial public view and the focal player's initial candidate catalogue. Foreign
+Equal graph observations of two initial configurations identify the
+initial public view and the viewer's initial candidate catalogue. Foreign
 initial candidate meanings remain unrelated.
 -/
 
 noncomputable section
 
-namespace Vegas.EventGraphRuntime
+namespace Vegas.Ledger
 
 open GameTheory.Math.Probability Interaction EventGraph
 
@@ -26,43 +26,43 @@ variable {graph : Vegas.EventGraph Player L}
 
 /-- A player's initial candidate catalogue is determined by its graph
 observation, including failed initial bindings. -/
-theorem State.initial_candidates_eq_of_observation (focal : Player)
+theorem State.initial_candidates_eq_of_observation (viewer : Player)
     (left right : graph.Inputs)
-    (observations : graph.playerObserve focal (Config.initial left) =
-      graph.playerObserve focal (Config.initial right)) :
-    (fun slot => (State.initial left).candidates.lookup (focal, slot)) =
-      fun slot => (State.initial right).candidates.lookup (focal, slot) := by
+    (observations : graph.playerObserve viewer (Config.initial left) =
+      graph.playerObserve viewer (Config.initial right)) :
+    (fun slot => (State.initial left).candidates.lookup (viewer, slot)) =
+      fun slot => (State.initial right).candidates.lookup (viewer, slot) := by
   funext slot
   rw [State.initial_candidate, State.initial_candidate]
   cases slot with
   | prepared serial => rfl
   | initial input =>
-      have inputsEqual (visible : (graph.inputLayout input).VisibleTo focal) :
+      have inputsEqual (visible : (graph.inputLayout input).VisibleTo viewer) :
           left input = right input := by
-        have stored := store_eq_of_playerObserve_eq focal (Config.initial left)
+        have stored := store_eq_of_playerObserve_eq viewer (Config.initial left)
           (Config.initial right) observations (.inl input) visible
         exact Option.some.inj stored
       have candidateCongr (kind : EventField Player L) (x y : kind.Value)
-          (same : kind.VisibleTo focal → x = y) :
-          State.candidateOfValue focal kind x = State.candidateOfValue focal kind y := by
+          (same : kind.VisibleTo viewer → x = y) :
+          State.candidateOfValue viewer kind x = State.candidateOfValue viewer kind y := by
         cases kind with
         | publicData payload | publication payload | privateInput _ payload => rfl
         | binding owner payload =>
-            by_cases owned : owner = focal
+            by_cases owned : owner = viewer
             · rw [same (by simp [EventField.VisibleTo, owned])]
             · simp only [State.candidateOfValue, ite_eq_right owned]
       exact candidateCongr _ _ _ inputsEqual
 
 /-- The initial public view is determined by any player's graph observation of
 the initial configuration. -/
-theorem State.initial_publicView_eq_of_observation (focal : Player)
+theorem State.initial_publicView_eq_of_observation (viewer : Player)
     (left right : graph.Inputs)
-    (observations : graph.playerObserve focal (Config.initial left) =
-      graph.playerObserve focal (Config.initial right)) :
+    (observations : graph.playerObserve viewer (Config.initial left) =
+      graph.playerObserve viewer (Config.initial right)) :
     (State.initial left).publicView = (State.initial right).publicView := by
-  have publicObservation := publicObserve_eq_of_playerObserve_eq focal
+  have publicObservation := publicObserve_eq_of_playerObserve_eq viewer
     (Config.initial left) (Config.initial right) observations
   unfold State.publicView
   congr 1
 
-end Vegas.EventGraphRuntime
+end Vegas.Ledger

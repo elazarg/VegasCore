@@ -130,7 +130,7 @@ theorem prediction_advantage_bound
   rw [fair_value, odd_value] at compared
   linarith
 
-/-- With the callback before either delivery, the fair profile is Nash. -/
+/-- With the activation before either delivery, the fair profile is Nash. -/
 theorem fair_nash_before_delivery :
     IsNash (bindingForm 0) (euPreference bindingPayoff) fair := by
   let _ : Finite (bindingForm 0).sig.Outcome := inferInstanceAs (Finite (Bool × Bool))

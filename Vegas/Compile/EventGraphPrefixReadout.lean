@@ -12,12 +12,12 @@ public import Vegas.Source.ProtocolBehavioralPolicy
 
 @[expose] public section
 
-/-! # Reading full source protocol positions from native checkpoints
+/-! # Reading full source protocol positions from ledger checkpoints
 
 The static instruction prefix determines the typed field references, deferred
 guard registry and publication references. Reading those existing fields and
 the decoded completion history reconstructs the original source protocol
-state. This decoder performs no source or runtime transition.
+state. This decoder performs no source or ledger transition.
 -/
 
 noncomputable section
@@ -30,7 +30,7 @@ variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
 
 /-- Read an actual source position after a static number of instructions.
 Samples, commitments and publications update only their typed references and
-static bookkeeping; their values come from the existing native store. -/
+static bookkeeping; their values come from the existing ledger store. -/
 def decodeSourcePrefix? {Field : Type} [DecidableEq Field]
     {layout : Field → EventGraph.EventField Player L} :
     {Γ : SourceCtx Player L} → {openNames : Finset VarId} →
@@ -486,7 +486,7 @@ theorem decodeSourcePrefix?_disqualifications {Field : Type} [DecidableEq Field]
 dependency choice into the original initialized source protocol. Each owner's
 completions keep source rank in every dependency choice, so the chronological completions
 decode to the source history. -/
-def serviceSourcePrefix? (setup : Setup (Player := Player) (L := L))
+def decodedPrefix? (setup : Setup (Player := Player) (L := L))
     (deps : setup.dataflowGraph.Dependencies) (rank : Nat)
     (config : (setup.dataflowGraph.withDependencies deps).Config) :
     setup.ProtocolState :=
@@ -496,19 +496,19 @@ def serviceSourcePrefix? (setup : Setup (Player := Player) (L := L))
     (decodeHistory setup.program (config.history)) config.disqualifications
 
 /-- The readout on the graph in program order. -/
-abbrev sourceServicePrefix? (setup : Setup (Player := Player) (L := L)) :
+abbrev orderedPrefix? (setup : Setup (Player := Player) (L := L)) :
     Nat → setup.informationGraph.Config → setup.ProtocolState :=
-  serviceSourcePrefix? setup setup.informationDependencies
+  decodedPrefix? setup setup.informationDependencies
 
-/-- Continue the sole source evaluator from the actual decoded native prefix. -/
+/-- Continue the sole source evaluator from the actual decoded ledger prefix. -/
 def sourceContinuation (setup : Setup (Player := Player) (L := L))
     {deps : setup.dataflowGraph.Dependencies} (profile : BehavioralProfile setup.program) (rank :
       Nat)
     (config : (setup.dataflowGraph.withDependencies deps).Config) :
     PMF (Option (Config Player L setup.program.terminalCtx)) :=
-  (setup.continuationDistribution profile (serviceSourcePrefix? setup deps rank config)).map some
+  (setup.continuationDistribution profile (decodedPrefix? setup deps rank config)).map some
 
-/-- A semantic runtime checkpoint supplies the readout identity directly;
+/-- A semantic ledger checkpoint supplies the readout identity directly;
 there is no additional posterior or source-state equality premise. -/
 theorem SourceCheckpoint.decode
     {setup : Setup (Player := Player) (L := L)} {deps : setup.dataflowGraph.Dependencies}
@@ -517,15 +517,15 @@ theorem SourceCheckpoint.decode
     {source : Config Player L Γ}
     {refs : ContextRefs (setup.dataflowGraph.withDependencies deps).layout Γ}
     {rank : Nat}
-    {native : (setup.dataflowGraph.withDependencies deps).Config}
-    (checkpoint : SourceCheckpoint setup source refs rank native)
+    {onLedger : (setup.dataflowGraph.withDependencies deps).Config}
+    (checkpoint : SourceCheckpoint setup source refs rank onLedger)
     (outputs : ∀ event, EventGraph.FieldRef (setup.dataflowGraph.withDependencies deps).layout
         (outputLayout program event)) :
-    decodeSourcePrefix? program refs source.registry source.revelations outputs 0 native.store
-      (decodeHistory setup.program (native.history)) native.disqualifications =
+    decodeSourcePrefix? program refs source.registry source.revelations outputs 0 onLedger.store
+      (decodeHistory setup.program (onLedger.history)) onLedger.disqualifications =
       some (ProtocolState.entry program source) := by
   rw [checkpoint.history, checkpoint.disqualifications]
-  exact decodeSourcePrefix?_zero_of_agrees program refs outputs source native.store
+  exact decodeSourcePrefix?_zero_of_agrees program refs outputs source onLedger.store
     checkpoint.agrees
 
 /-- Reading a complete instruction prefix returns the same full configuration
@@ -557,46 +557,46 @@ theorem decodeSourcePrefix?_terminal_readout
       simp only [eventCount, decodeSourcePrefix?, terminalRefsWith, Option.bind_map]
       exact ih _ _ _ _
 
-/-- A complete native prefix and terminal compilation use the same full source
+/-- A complete ledger prefix and terminal compilation use the same full source
 configuration decoder in every dependency choice. -/
-theorem serviceSourcePrefix?_terminal_readout
+theorem decodedPrefix?_terminal_readout
     (setup : Setup (Player := Player) (L := L)) (deps : setup.dataflowGraph.Dependencies)
     (config : (setup.dataflowGraph.withDependencies deps).Config) :
-    setup.protocolReadout (serviceSourcePrefix? setup deps (eventCount setup.program) config) =
+    setup.protocolReadout (decodedPrefix? setup deps (eventCount setup.program) config) =
       decodeConfig? setup.program setup.program
         (ContextRefs.initial setup.context (outputLayout setup.program))
         (Revelations.initial setup.context) [] (outputEmbedding setup.program) config.store
         (config.history) := by
-  rw [serviceSourcePrefix?, Setup.protocolReadout]
+  rw [decodedPrefix?, Setup.protocolReadout]
   rw [decodeSourcePrefix?_terminal_readout]
   simp only [decodeConfig?, EventGraph.Config.disqualifications, EventCompletion.disqualifications]
   rfl
 
-/-- The sequential native prefix reader agrees with the full terminal compiler
+/-- The sequential ledger prefix reader agrees with the full terminal compiler
 readout, retaining all source configuration fields. -/
-theorem sourceServicePrefix?_terminal_readout
+theorem orderedPrefix?_terminal_readout
     (setup : Setup (Player := Player) (L := L)) (config : setup.informationGraph.Config) :
-    setup.protocolReadout (sourceServicePrefix? setup (eventCount setup.program) config) =
+    setup.protocolReadout (orderedPrefix? setup (eventCount setup.program) config) =
       decodeConfig? setup.program setup.program
         (ContextRefs.initial setup.context (outputLayout setup.program))
         (Revelations.initial setup.context) [] (outputEmbedding setup.program) config.store
         (config.history) :=
-  serviceSourcePrefix?_terminal_readout setup setup.informationDependencies config
+  decodedPrefix?_terminal_readout setup setup.informationDependencies config
 
-/-- Every completed native cut decodes to a terminal source position. Field
-availability suffices; no execution provenance or service premise is needed. -/
-theorem serviceSourcePrefix?_terminal
+/-- Every completed ledger cut decodes to a terminal source position. Field
+availability suffices; no execution provenance or premise on the builder is needed. -/
+theorem decodedPrefix?_terminal
     (setup : Setup (Player := Player) (L := L)) (deps : setup.dataflowGraph.Dependencies)
     (config : (setup.dataflowGraph.withDependencies deps).Config) (terminal : config.cut.Terminal) :
-    ∃ point, serviceSourcePrefix? setup deps (eventCount setup.program) config = some point ∧
+    ∃ point, decodedPrefix? setup deps (eventCount setup.program) config = some point ∧
       ProtocolState.terminal setup.program point := by
   obtain ⟨source, decoded, _⟩ := exists_decodeState_agrees (terminalRefs setup.program)
     config.store (config.store_available_of_terminal terminal)
-  have readout := serviceSourcePrefix?_terminal_readout setup deps config
-  change setup.protocolReadout (serviceSourcePrefix? setup deps (eventCount setup.program)
+  have readout := decodedPrefix?_terminal_readout setup deps config
+  change setup.protocolReadout (decodedPrefix? setup deps (eventCount setup.program)
     config) = (decodeState? (terminalRefs setup.program) config.store).map _ at readout
   rw [decoded] at readout
-  cases decodedPoint : serviceSourcePrefix? setup deps (eventCount setup.program) config with
+  cases decodedPoint : decodedPrefix? setup deps (eventCount setup.program) config with
   | none =>
       simp only [decodedPoint, Setup.protocolReadout, Option.bind_none, Option.map_some] at readout
       cases readout

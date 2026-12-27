@@ -20,7 +20,7 @@ noncomputable section
 
 namespace Vegas
 
-open EventGraph EventGraphRuntime Interaction GameTheory.Math.Probability
+open EventGraph Ledger Interaction GameTheory.Math.Probability
 
 variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
   {graph : Vegas.EventGraph Player L} {timeouts : EventTimeouts graph}
@@ -88,7 +88,7 @@ theorem referencePolicy_fixAction_cases (client : graph.BehavioralProfile) {even
     referencePolicy timeouts leaks (fixAction client event action) who past view =
         PMF.pure ⟨none⟩ ∨
       referencePolicy timeouts leaks (fixAction client event action) who past view =
-        PMF.pure (canonicalServiceDecision timeouts leaks who past view event action) := by
+        PMF.pure (canonicalResponse timeouts leaks who past view event action) := by
   have owned := (view.application.publicView.ownTurn?_spec who event serving).2
   unfold referencePolicy
   split
@@ -106,12 +106,12 @@ theorem referencePolicy_fixAction (client : graph.BehavioralProfile) {event : gr
     (serving : current.application.publicView.ownTurn? owner = some event) :
     referencePolicy timeouts leaks (fixAction client event action) owner (current.logs owner)
         (current.observe (app) owner) =
-      PMF.pure (canonicalServiceDecision timeouts leaks owner (current.logs owner)
+      PMF.pure (canonicalResponse timeouts leaks owner (current.logs owner)
         (current.observe (app) owner) event action) := by
   have owned := (current.application.publicView.ownTurn?_spec owner event serving).2
   rw [referencePolicy_at_turn (fixAction client event action) owner current event serving owned]
   by_cases inactive : owner ∈ current.application.config.disqualified
-  · rw [dite_eq_left inactive, canonicalServiceDecision_disqualified timeouts leaks owner
+  · rw [dite_eq_left inactive, canonicalResponse_disqualified timeouts leaks owner
       (current.logs owner) (current.observe (app) owner) event action inactive]
   · rw [dite_eq_right inactive, fixAction_self, PMF.pure_map]
 
@@ -125,7 +125,7 @@ theorem turnPolicy_fixAction_silent (bound : graph.EventId → Nat) (turns : Nat
       past view = PMF.pure ⟨none⟩ := by
   have owned := (view.application.publicView.ownTurn?_spec who event serving).2
   by_cases first : turnIndex timeouts leaks who event past view = some 0
-  · have quiet := canonicalServiceDecision_silent (timeouts := timeouts) (leaks := leaks) who past
+  · have quiet := canonicalResponse_silent (timeouts := timeouts) (leaks := leaks) who past
       view event action silent
     rw [turnPolicy_first owned first]
     unfold referenceOpportunity

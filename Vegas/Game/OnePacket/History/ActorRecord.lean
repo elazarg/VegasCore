@@ -12,7 +12,7 @@ public import Vegas.Ledger.Execution.GraphSteps
 
 /-! # Why an event of a player is complete
 
-At every legal history of the runtime, under arbitrary responses and every scheduler, a completed
+At every legal history of the ledger, under arbitrary responses and every builder, a completed
 event of a player was completed by an accepted packet of that player, or the player has failed
 (`Vegas.actorRecord_history`).
 -/
@@ -23,14 +23,14 @@ namespace Vegas
 
 open SourceProgram
 
-open GameTheory GameTheory.Protocol Interaction EventGraphRuntime
+open GameTheory GameTheory.Protocol Interaction Ledger
 
 variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
   {setup : Setup (Player := Player) (L := L)}
   {timeouts : EventTimeouts setup.informationGraph}
   {leaks : MessageNetwork.ObservationRule Player (WitnessedPacket setup.informationGraph)}
 
-/-- **How an event with an actor completes.** A scheduler command that completes it includes a
+/-- **How an event with an actor completes.** A builder command that completes it includes a
 packet of the actor that names the event, or the actor has failed after the command. -/
 theorem actor_completion_cause (execution next : (application setup timeouts leaks).Execution)
     (command : (application setup timeouts leaks).Command)
@@ -49,21 +49,22 @@ theorem actor_completion_cause (execution next : (application setup timeouts lea
   have fresh : record ∉ execution.application.config.history := fun old =>
     open_ ((execution.application.config.history_exact record.event).mp (List.mem_map_of_mem old))
   rcases reactive_new_completion_cases timeouts leaks execution next command reached record fresh
-    present with accepted | ⟨rfl, _⟩ | ownerless | ⟨native, drained, _, _, _, _, owner, owned, gone⟩
+    present with accepted | ⟨rfl, _⟩ | ownerless |
+      ⟨onLedger, drained, _, _, _, _, owner, owned, gone⟩
   · obtain ⟨message, _, _, ledger, _, named, sender, _⟩ := accepted
     exact .inl ⟨message, ledger, named, Option.some.inj (sender.symm.trans acts)⟩
   · obtain ⟨_, performed, rfl⟩ := (PMF.mem_support_map_iff _ _ _).mp reached
     obtain ⟨_, drained, rfl⟩ := (PMF.mem_support_map_iff _ _ _).mp performed
-    obtain ⟨native, moved, rfl⟩ : ∃ native ∈ (environmentStep timeouts execution.application
-        (.expire record.event)).support, native.drain = _ :=
+    obtain ⟨onLedger, moved, rfl⟩ : ∃ onLedger ∈ (environmentStep timeouts execution.application
+        (.expire record.event)).support, onLedger.drain = _ :=
       (PMF.mem_support_map_iff _ _ _).mp drained
     refine .inr ?_
-    change actor ∈ native.drain.config.disqualified
+    change actor ∈ onLedger.drain.config.disqualified
     rw [State.drain_disqualified]
     by_contra active
-    exact active (DisqualificationEvidence.disqualified_of_expiry_completion timeouts _ native _
+    exact active (DisqualificationEvidence.disqualified_of_expiry_completion timeouts _ onLedger _
       actor acts
-      moved open_ ((native.drain_completed_iff_of_active _ actor acts active).mp completed))
+      moved open_ ((onLedger.drain_completed_iff_of_active _ actor acts active).mp completed))
   · cases ownerless.symm.trans acts
   · rw [← drained, State.drain_disqualified]
     exact .inr (Option.some.inj (owned.symm.trans acts) ▸ gone)
@@ -78,9 +79,9 @@ def ActorRecord (execution : (application setup timeouts leaks).Execution) : Pro
           message.sender = actor) ∨
         actor ∈ execution.application.config.disqualified
 
-/-- The actor record is kept by every response and every scheduler command. -/
-theorem actorRecord_serviceInvariant (scheduler : (application setup timeouts leaks).Scheduler) :
-    (application setup timeouts leaks).ServiceInvariant scheduler ActorRecord where
+/-- The actor record is kept by every response and every builder command. -/
+theorem actorRecord_runInvariant (builder : (application setup timeouts leaks).Builder) :
+    (application setup timeouts leaks).RunInvariant builder ActorRecord where
   respond execution who action valid := by
     have configEq := (reactive_respond_application timeouts leaks execution who action).1
     have ledgerEq := (application setup timeouts leaks).respond_ledger execution who action
@@ -114,14 +115,14 @@ theorem actorRecord_serviceInvariant (scheduler : (application setup timeouts le
             gone)
     · exact actor_completion_cause execution next command reached prior completed acts
 
-/-- The actor record holds at every legal history of the runtime from its initial law. -/
+/-- The actor record holds at every legal history of the ledger from its initial law. -/
 theorem actorRecord_history (horizon : Nat)
-    (scheduler : (application setup timeouts leaks).Scheduler)
+    (builder : (application setup timeouts leaks).Builder)
     {control : (application setup timeouts leaks).Control}
     (trace : ((application setup timeouts leaks).protocol (initialDistribution setup) horizon
-      scheduler).Trace (some control)) :
+      builder).Trace (some control)) :
     ActorRecord control.execution :=
-  (actorRecord_serviceInvariant scheduler).history (initialDistribution setup) horizon
+  (actorRecord_runInvariant builder).history (initialDistribution setup) horizon
     (fun state supported => by
       obtain ⟨initial, _, rfl⟩ := PMF.support_map .. ▸ supported
       exact fun event completed => (Finset.notMem_empty event completed).elim) trace

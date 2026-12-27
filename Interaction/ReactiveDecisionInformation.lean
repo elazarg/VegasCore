@@ -10,7 +10,7 @@ public import GameTheory.Protocol.BehavioralAssessment
 /-! # Reactive decision information supports assessment beliefs
 
 An active observation contains the player's entire response recall. Each own
-response strictly increases that record, and intervening service steps retain
+response strictly increases that record, and intervening steps retain
 it. A decision information fiber therefore never contains an ancestor and a
 proper descendant. No finiteness or restriction on passive observations is used.
 -/
@@ -24,9 +24,9 @@ open GameTheory.Protocol GameTheory.Math.Probability
 variable {Principal : Type} [DecidableEq Principal] (app : ReactiveApplication Principal)
 
 theorem control_of_active
-    (initial : PMF app.State) (horizon : Nat) (scheduler : app.Scheduler)
-    (history : (app.protocol initial horizon scheduler).History) (who : Principal)
-    (active : (app.protocol initial horizon scheduler).active history.state who) :
+    (initial : PMF app.State) (horizon : Nat) (builder : app.Builder)
+    (history : (app.protocol initial horizon builder).History) (who : Principal)
+    (active : (app.protocol initial horizon builder).active history.state who) :
     ∃ control, history.state = some control ∧ control.actor = some who := by
   cases stateEq : history.state with
   | none => simp [protocol, actor, stateEq] at active
@@ -34,11 +34,11 @@ theorem control_of_active
       exact ⟨control, rfl, by simpa [protocol, actor, stateEq] using active⟩
 
 theorem informationSite_allNonterminal
-    (initial : PMF app.State) (horizon : Nat) (scheduler : app.Scheduler)
-    (who : Principal) (site : (app.information initial horizon scheduler).InformationSite who) :
+    (initial : PMF app.State) (horizon : Nat) (builder : app.Builder)
+    (who : Principal) (site : (app.information initial horizon builder).InformationSite who) :
     site.AllNonterminal := by
   intro history stopped
-  obtain ⟨control, stateEq, active⟩ := app.control_of_active initial horizon scheduler
+  obtain ⟨control, stateEq, active⟩ := app.control_of_active initial horizon builder
     history.1 who (InformationModel.InformationSite.active _ site history)
   change app.terminal history.1.state at stopped
   rw [stateEq] at stopped
@@ -46,16 +46,16 @@ theorem informationSite_allNonterminal
   cases impossible
 
 theorem decisionInformationAntichain
-    (initial : PMF app.State) (horizon : Nat) (scheduler : app.Scheduler) :
-    (app.information initial horizon scheduler).DecisionInformationAntichain := by
+    (initial : PMF app.State) (horizon : Nat) (builder : app.Builder) :
+    (app.information initial horizon builder).DecisionInformationAntichain := by
   intro who site first second joint legal target realized fuel path
-  obtain ⟨before, firstEq, firstActive⟩ := app.control_of_active initial horizon scheduler
+  obtain ⟨before, firstEq, firstActive⟩ := app.control_of_active initial horizon builder
     first.1 who (InformationModel.InformationSite.active _ site first)
-  obtain ⟨after, lastEq, lastActive⟩ := app.control_of_active initial horizon scheduler
+  obtain ⟨after, lastEq, lastActive⟩ := app.control_of_active initial horizon builder
     second.1 who (InformationModel.InformationSite.active _ site second)
   have sameInfo := first.2.trans second.2.symm
-  change (app.signals initial horizon scheduler).infoOf who first.1.trace =
-    (app.signals initial horizon scheduler).infoOf who second.1.trace at sameInfo
+  change (app.signals initial horizon builder).infoOf who first.1.trace =
+    (app.signals initial horizon builder).infoOf who second.1.trace at sameInfo
   rw [app.info, app.info, firstEq, lastEq] at sameInfo
   simp only [observe, firstActive, lastActive, ↓reduceIte] at sameInfo
   have sameRecall := congrArg Prod.fst (Option.some.inj sameInfo)
@@ -66,11 +66,11 @@ theorem decisionInformationAntichain
       actor := none
       execution := before.execution.respond app who action }
   have targetEq : target = some middle := by
-    change target ∈ (app.transition initial horizon scheduler first.1.state joint).support
+    change target ∈ (app.transition initial horizon builder first.1.state joint).support
       at realized
     rw [firstEq] at realized
     simpa only [transition, firstActive, PMF.mem_support_pure_iff _ _] using realized
-  have retained := app.reaches_recall_prefix initial horizon scheduler path middle after
+  have retained := app.reaches_recall_prefix initial horizon builder path middle after
     targetEq lastEq who
   have grows := congrArg List.length (app.respond_actions before.execution who action)
   simp only [List.length_map, List.length_append, List.length_singleton] at grows

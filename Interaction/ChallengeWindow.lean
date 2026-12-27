@@ -9,11 +9,11 @@ public import GameTheory.Math.Probability.Bounds
 
 /-! # Evidence delivery before settlement
 
-Monitoring and report delivery are separate service kernels. Reports may be
+Monitoring and report delivery are separate kernels. Reports may be
 lost or arrive after settlement. Only reports actually delivered before
 settlement contribute evidence. A conditional delivery guarantee during the
 challenge window combines with observation coverage without an independence
-assumption. These are backend hypotheses, not consequences of owner service.
+assumption. These are backend hypotheses, not consequences of owner ledger.
 -/
 
 noncomputable section
@@ -67,7 +67,7 @@ structure ChallengeWindow where
 /-- An implementable reporting interface uses only evidence actually observed.
 The observation law can be partial and correlated. Delivery can depend on the
 entire observed record and can omit reports or include them too late. -/
-structure EvidenceReportService (Evidence : Type*) where
+structure EvidenceCollector (Evidence : Type*) where
   window : ChallengeWindow
   observations : List Evidence → PMF (List Evidence)
   reports : List Evidence → PMF (List (EvidenceReport Evidence))
@@ -80,25 +80,25 @@ structure EvidenceReportService (Evidence : Type*) where
     delivered ∈ (reports observed).support → ∀ report ∈ delivered,
     report.submittedAt ≤ window.reportCutoff ∧ report.submittedAt ≤ report.includedAt
 
-namespace EvidenceReportService
+namespace EvidenceCollector
 
-variable {Evidence : Type*} (service : EvidenceReportService Evidence)
+variable {Evidence : Type*} (collector : EvidenceCollector Evidence)
 
 /-- The audit receives exactly the evidence included by settlement. -/
 def sample (actual : List Evidence) : PMF (List Evidence) :=
-  (service.observations actual).bind fun observed =>
-    (service.reports observed).map
-      (EvidenceReport.deliveredEvidence service.window.settlementTime)
+  (collector.observations actual).bind fun observed =>
+    (collector.reports observed).map
+      (EvidenceReport.deliveredEvidence collector.window.settlementTime)
 
 theorem sample_authentic (actual collected : List Evidence)
-    (supported : collected ∈ (service.sample actual).support) : collected ⊆ actual := by
+    (supported : collected ∈ (collector.sample actual).support) : collected ⊆ actual := by
   obtain ⟨observed, seen, delivered⟩ := Set.mem_iUnion₂.mp (PMF.support_bind .. ▸ supported)
   obtain ⟨reports, included, rfl⟩ := PMF.support_map .. ▸ delivered
   intro evidence present
   obtain ⟨report, member, same, _⟩ := (EvidenceReport.mem_deliveredEvidence ..).mp present
   rw [← same]
-  exact service.observations_authentic actual observed seen
-    (service.reports_authentic observed reports included report member)
+  exact collector.observations_authentic actual observed seen
+    (collector.reports_authentic observed reports included report member)
 
 /-- Coverage bounds actual collection. The delivery bound is conditional on
 the complete observation, so no independence of sampling and scheduling is
@@ -107,51 +107,51 @@ theorem sample_coverage (actual : List Evidence) (event : Set (List Evidence))
     (upward : ∀ {first last : List Evidence}, first ⊆ last → first ∈ event → last ∈ event)
     (observationRate deliveryRate : ℝ) (delivery_nonnegative : 0 ≤ deliveryRate)
     (observation_coverage : observationRate ≤
-      ((service.observations actual).toOuterMeasure event).toReal)
-    (delivery_coverage : ∀ observed ∈ (service.observations actual).support,
+      ((collector.observations actual).toOuterMeasure event).toReal)
+    (delivery_coverage : ∀ observed ∈ (collector.observations actual).support,
       observed ∈ event → deliveryRate ≤
-        ((service.reports observed).toOuterMeasure {reports |
+        ((collector.reports observed).toOuterMeasure {reports |
           EvidenceReport.deliveredEvidence
-            (service.window.reportCutoff + service.window.inclusionBound) reports
+            (collector.window.reportCutoff + collector.window.inclusionBound) reports
             ∈ event}).toReal) :
     observationRate * deliveryRate ≤
-      ((service.sample actual).toOuterMeasure event).toReal := by
+      ((collector.sample actual).toOuterMeasure event).toReal := by
   classical
-  let delivered := fun observed => (service.reports observed).map
-    (EvidenceReport.deliveredEvidence service.window.settlementTime)
+  let delivered := fun observed => (collector.reports observed).map
+    (EvidenceReport.deliveredEvidence collector.window.settlementTime)
   have pointwise (observed : List Evidence)
-      (supported : observed ∈ (service.observations actual).support) :
+      (supported : observed ∈ (collector.observations actual).support) :
       deliveryRate * event.indicator (fun _ => (1 : ℝ)) observed ≤
         ((delivered observed).toOuterMeasure event).toReal := by
     by_cases present : observed ∈ event
     · have timely := delivery_coverage observed supported present
       have ordered : {reports | EvidenceReport.deliveredEvidence
-            (service.window.reportCutoff + service.window.inclusionBound) reports ∈ event} ⊆
+            (collector.window.reportCutoff + collector.window.inclusionBound) reports ∈ event} ⊆
           {reports | EvidenceReport.deliveredEvidence
-            service.window.settlementTime reports ∈ event} :=
+            collector.window.settlementTime reports ∈ event} :=
         fun reports member => upward (EvidenceReport.deliveredEvidence_mono
-          service.window.settlement_waits reports) member
+          collector.window.settlement_waits reports) member
       have bound := ENNReal.toReal_mono
-        (outerMeasure_ne_top (service.reports observed) _)
-        ((service.reports observed).toOuterMeasure_mono (fun _ member => ordered member.1))
+        (outerMeasure_ne_top (collector.reports observed) _)
+        ((collector.reports observed).toOuterMeasure_mono (fun _ member => ordered member.1))
       simpa only [Set.indicator_of_mem present, mul_one, delivered,
         PMF.toOuterMeasure_map_apply, Set.preimage] using timely.trans bound
     · simp only [Set.indicator_of_notMem present, mul_zero]
       exact ENNReal.toReal_nonneg
   calc
     observationRate * deliveryRate ≤
-        ((service.observations actual).toOuterMeasure event).toReal * deliveryRate :=
+        ((collector.observations actual).toOuterMeasure event).toReal * deliveryRate :=
       mul_le_mul_of_nonneg_right observation_coverage delivery_nonnegative
-    _ = expect (service.observations actual)
+    _ = expect (collector.observations actual)
         (fun observed => deliveryRate * event.indicator (fun _ => (1 : ℝ)) observed) := by
       rw [expect_const_mul]
-      have indicatorLaw : expect (service.observations actual)
+      have indicatorLaw : expect (collector.observations actual)
           (event.indicator (fun _ => (1 : ℝ))) =
-          ((service.observations actual).toOuterMeasure event).toReal := by
+          ((collector.observations actual).toOuterMeasure event).toReal := by
         exact expect_indicator _ _
       rw [indicatorLaw]
       ring
-    _ ≤ expect (service.observations actual)
+    _ ≤ expect (collector.observations actual)
         (fun observed => ((delivered observed).toOuterMeasure event).toReal) :=
       expect_mono pointwise
         (payoffIntegrable_const_mul
@@ -160,6 +160,6 @@ theorem sample_coverage (actual : List Evidence) (event : Set (List Evidence))
     _ = _ := by
       rw [sample, toReal_toOuterMeasure_bind]
 
-end EvidenceReportService
+end EvidenceCollector
 
 end Interaction

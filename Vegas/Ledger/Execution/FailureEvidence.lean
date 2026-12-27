@@ -9,9 +9,9 @@ public import Vegas.Ledger.Contract.PublicState
 
 @[expose] public section
 
-/-! # Public failure and receipt provenance along native completion traces
+/-! # Public failure and receipt provenance along ledger completion traces
 
-One native call or environment command may complete an event and drain further
+One ledger call or environment command may complete an event and drain further
 automatic events. Each elementary footprint preserves prior public failures
 and accepted-handle provenance, and the same facts hold along the finite trace.
 Disqualification membership is derived from the authoritative graph history.
@@ -19,7 +19,7 @@ Disqualification membership is derived from the authoritative graph history.
 
 noncomputable section
 
-namespace Vegas.EventGraphRuntime
+namespace Vegas.Ledger
 
 section
 
@@ -28,7 +28,7 @@ section
 Completion without an accepted handle is visible in the application state.
 This detector needs no inference from absent partial traffic records. An
 accepted opaque handle does not trigger it, even if its hidden meaning is
-unusable. Once present, the evidence survives arbitrary native continuations.
+unusable. Once present, the evidence survives arbitrary ledger continuations.
 
 Using this evidence as a sanction additionally requires a backend guarantee
 that a timely permitted submission is included before expiry. The detector
@@ -78,15 +78,15 @@ variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
   (timeouts : EventTimeouts graph)
   (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
 
-/-- Either the configuration, accepted handles and activation times are
-unchanged, or one ready event completes, activation times are refreshed around
+/-- Either the configuration, accepted handles and ready times are
+unchanged, or one ready event completes, ready times are refreshed around
 it, and accepted handles change at most at its output. -/
 def CompletionStep (before after : State graph) : Prop :=
   (after.config = before.config ∧ after.accepted = before.accepted ∧
-      after.activatedAt = before.activatedAt) ∨
+      after.readySince = before.readySince) ∨
     ∃ event, ∃ (ready : before.config.cut.Ready event) (action : graph.Action event),
       after.config ∈ (before.config.step event ready action).support ∧
-      after.activatedAt = State.refreshActivated after.config before.clock before.activatedAt ∧
+      after.readySince = State.refreshReady after.config before.clock before.readySince ∧
       ∀ field, after.accepted field ≠ before.accepted field →
         before.accepted field = none ∧ field = .inr event
 
@@ -95,7 +95,7 @@ theorem handle_commitment_vacant (state next : State graph) (id : MessageId Play
     (event : graph.EventId) (candidate : Handle graph)
     (accepted : handle timeouts state ⟨id, .commitment event candidate⟩ = some next) :
     state.accepted (.inr event) = none := by
-  obtain ⟨_active, _ready, _timely, _owner, _payload, _outputEq, _codeEq, _view, _sender,
+  obtain ⟨_active, _ready, _meets, _owner, _payload, _outputEq, _codeEq, _view, _sender,
     _handleOwner, vacant, _unused, _nextEq⟩ :=
     (handle_commitment_iff timeouts state next id event candidate).mp accepted
   exact vacant
@@ -106,7 +106,7 @@ theorem completionStep_handle (state next : State graph)
   obtain ⟨event, named, ready, action, member⟩ :=
     handle_config_mem_step timeouts state next message accepted
   refine Or.inr ⟨event, ready, action, member,
-    (handle_clock_activated timeouts state next message accepted).2, ?_⟩
+    (handle_clock_readySince timeouts state next message accepted).2, ?_⟩
   intro field changed
   rcases message with ⟨id, packet⟩
   cases packet with
@@ -137,19 +137,19 @@ theorem completionStep_environmentStep (state next : State graph)
       subst next
       exact Or.inl ⟨rfl, rfl, rfl⟩
   | executeSample event =>
-      rcases (environmentStep_executeSample_config_activated timeouts state next event member).2
-        with ⟨configEq, activatedEq⟩ | ⟨ready, action, stepped, activatedEq⟩
-      · exact Or.inl ⟨configEq, accepted, activatedEq⟩
-      · exact Or.inr ⟨event, ready, action, stepped, activatedEq,
+      rcases (environmentStep_executeSample_config_readySince timeouts state next event member).2
+        with ⟨configEq, readySinceEq⟩ | ⟨ready, action, stepped, readySinceEq⟩
+      · exact Or.inl ⟨configEq, accepted, readySinceEq⟩
+      · exact Or.inr ⟨event, ready, action, stepped, readySinceEq,
           fun field changed => (unchanged field changed).elim⟩
   | expire event =>
-      rcases (environmentStep_expire_config_activated timeouts state next event member).2
-        with ⟨configEq, activatedEq⟩ | ⟨ready, action, stepped, activatedEq⟩
-      · exact Or.inl ⟨configEq, accepted, activatedEq⟩
-      · exact Or.inr ⟨event, ready, action, stepped, activatedEq,
+      rcases (environmentStep_expire_config_readySince timeouts state next event member).2
+        with ⟨configEq, readySinceEq⟩ | ⟨ready, action, stepped, readySinceEq⟩
+      · exact Or.inl ⟨configEq, accepted, readySinceEq⟩
+      · exact Or.inr ⟨event, ready, action, stepped, readySinceEq,
           fun field changed => (unchanged field changed).elim⟩
 
-/-- Every native completion step preserves all previously completed events. -/
+/-- Every ledger completion step preserves all previously completed events. -/
 theorem CompletionStep.completed_mono {before after : State graph}
     (step : CompletionStep before after) :
     before.config.cut.completed ⊆ after.config.cut.completed := by
@@ -283,12 +283,12 @@ theorem completed_event_eq_of_step {before after : State graph} {event : graph.E
   exact completed.resolve_right unfinished
 
 /-- A failure completion refreshes activation metadata around its actual graph step. -/
-theorem completeFailure_activated (state : State graph) (event : graph.EventId)
+theorem completeFailure_readySince (state : State graph) (event : graph.EventId)
     (ready : state.config.cut.Ready event) {owner : Player}
     (acting : graph.actor? event = some owner) :
-    (state.completeFailure event ready).activatedAt =
-      refreshActivated (state.completeFailure event ready).config
-        state.clock state.activatedAt := by
+    (state.completeFailure event ready).readySince =
+      refreshReady (state.completeFailure event ready).config
+        state.clock state.readySince := by
   cases view : nodeView graph event with
   | bind actor payload outputEq codeEq => simp only [completeFailure, view, complete]
   | resolve actor payload binding checks outputEq codeEq =>
@@ -300,20 +300,20 @@ theorem completeFailure_activated (state : State graph) (event : graph.EventId)
       rw [ownerless] at acting
       cases acting
 
-theorem completeFailure_completionStep (native : State graph) (event : graph.EventId)
-    (ready : native.config.cut.Ready event) {owner : Player}
+theorem completeFailure_completionStep (onLedger : State graph) (event : graph.EventId)
+    (ready : onLedger.config.cut.Ready event) {owner : Player}
     (acting : graph.actor? event = some owner) :
-    CompletionStep native (native.completeFailure event ready) := by
-  refine Or.inr ⟨event, ready, _, native.completeFailure_step event ready acting,
-    native.completeFailure_activated event ready acting, ?_⟩
+    CompletionStep onLedger (onLedger.completeFailure event ready) := by
+  refine Or.inr ⟨event, ready, _, onLedger.completeFailure_step event ready acting,
+    onLedger.completeFailure_readySince event ready acting, ?_⟩
   intro field changed
-  exact (changed (congrFun (native.completeFailure_tables event ready).1 field)).elim
+  exact (changed (congrFun (onLedger.completeFailure_tables event ready).1 field)).elim
 
-theorem completeFailure_publicFailure (native : State graph)
-    (valid : native.ReceiptsComplete) (event : graph.EventId)
-    (ready : native.config.cut.Ready event) {owner : Player}
+theorem completeFailure_publicFailure (onLedger : State graph)
+    (valid : onLedger.ReceiptsComplete) (event : graph.EventId)
+    (ready : onLedger.config.cut.Ready event) {owner : Player}
     (acting : graph.actor? event = some owner) :
-    (native.completeFailure event ready).PublicFailure event := by
+    (onLedger.completeFailure event ready).PublicFailure event := by
   cases view : nodeView graph event with
   | sample payload law outputEq codeEq =>
       have notOwned : graph.actor? event = none :=
@@ -326,7 +326,7 @@ theorem completeFailure_publicFailure (native : State graph)
       simp only [State.completeFailure, view]
       apply (State.publicView_missedBinding _ event actor payload outputEq).mpr
       constructor
-      · change event ∈ insert event native.config.cut.completed
+      · change event ∈ insert event onLedger.config.cut.completed
         exact Finset.mem_insert_self _ _
       · exact valid.vacant ready.1
   | resolve actor payload binding checks outputEq codeEq =>
@@ -357,7 +357,7 @@ theorem CompletionStep.completed_mono_path {before after : State graph}
   | refl => exact Finset.Subset.refl _
   | @head before middle moved _ ih => exact moved.completed_mono.trans ih
 
-/-- An elementary native footprint cannot restore a disqualified player. -/
+/-- An elementary ledger footprint cannot restore a disqualified player. -/
 theorem CompletionStep.disqualified_mono {before after : State graph}
     (moved : CompletionStep before after) :
     before.config.disqualified ⊆ after.config.disqualified := by
@@ -365,7 +365,7 @@ theorem CompletionStep.disqualified_mono {before after : State graph}
   · rw [same]
   · exact before.config.disqualified_step event ready action after.config supported
 
-/-- A finite native completion trace cannot restore a disqualified player. -/
+/-- A finite ledger completion trace cannot restore a disqualified player. -/
 theorem CompletionStep.disqualified_mono_path {before after : State graph}
     (path : Relation.ReflTransGen CompletionStep before after) :
     before.config.disqualified ⊆ after.config.disqualified := by
@@ -390,7 +390,7 @@ theorem State.PublicFailure.of_completionPath {before after : State graph}
     (failed : before.PublicFailure event) : after.PublicFailure event :=
   (CompletionStep.publicFailure_iff_of_completed_path path failed.completed).mpr failed
 
-/-- The native automatic routine is a finite trace of elementary completion footprints. -/
+/-- The ledger automatic routine is a finite trace of elementary completion footprints. -/
 theorem State.drain_completionPath (state : State graph) :
     Relation.ReflTransGen CompletionStep state state.drain := by
   apply Relation.ReflTransGen.lift (fun current : State graph => current) _
@@ -400,7 +400,7 @@ theorem State.drain_completionPath (state : State graph) :
   obtain ⟨owner, acting, _inactive⟩ := eligible.owned
   exact State.completeFailure_completionStep before event eligible.1 acting
 
-/-- Every application operation has a finite native completion footprint. -/
+/-- Every application operation has a finite ledger completion footprint. -/
 theorem reactiveApplication_completionPath :
     (reactiveApplication timeouts leaks).StepRelation
       (Relation.ReflTransGen CompletionStep) where
@@ -410,23 +410,23 @@ theorem reactiveApplication_completionPath :
     have publicEq := reactiveApplication_submit_publicView timeouts leaks state who submission
     apply Relation.ReflTransGen.single
     refine Or.inl ⟨?_, congrArg PublicView.accepted publicEq,
-      congrArg PublicView.activatedAt publicEq⟩
+      congrArg PublicView.readySince publicEq⟩
     change (submitStep (submission.call.register state who) who _).config = _
     rw [submitStep_config, (submission.call.register_facts who state).1]
   handle := by
     intro state message next accepted
-    obtain ⟨native, handled, rfl⟩ := reactiveHandle_call accepted
+    obtain ⟨onLedger, handled, rfl⟩ := reactiveHandle_call accepted
     exact (Relation.ReflTransGen.single
-      (completionStep_handle timeouts state native _ handled)).trans native.drain_completionPath
+      (completionStep_handle timeouts state onLedger _ handled)).trans onLedger.drain_completionPath
   environment := by
     intro state command next reached
     change next ∈ ((environmentStep timeouts state command).map State.drain).support at reached
-    obtain ⟨native, moved, rfl⟩ := PMF.support_map .. ▸ reached
+    obtain ⟨onLedger, moved, rfl⟩ := PMF.support_map .. ▸ reached
     exact (Relation.ReflTransGen.single
-      (completionStep_environmentStep timeouts state native command moved)).trans
-        native.drain_completionPath
+      (completionStep_environmentStep timeouts state onLedger command moved)).trans
+        onLedger.drain_completionPath
 
-/-- Every scheduler command has a finite native completion footprint. -/
+/-- Every builder command has a finite ledger completion footprint. -/
 theorem completionPath_reactive_environmentStep
     (execution next : (reactiveApplication timeouts leaks).Execution)
     (command : (reactiveApplication timeouts leaks).Command)
@@ -437,4 +437,4 @@ theorem completionPath_reactive_environmentStep
 
 end
 
-end Vegas.EventGraphRuntime
+end Vegas.Ledger

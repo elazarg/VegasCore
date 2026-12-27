@@ -6,16 +6,16 @@ public import Vegas.Ledger.Execution.FailureEvidence
 
 @[expose] public section
 
-/-! # Native disqualification provenance
+/-! # Ledger disqualification provenance
 
 The set of disqualified players comes from the graph public record. Inherited disqualifications
 account for a saved source frontier; every later disqualification has an owned public failure
-witness. Native admission, chance, expiry and automatic service preserve this same invariant.
+witness. Ledger admission, chance, expiry and automatic completion preserve this same invariant.
 -/
 
 noncomputable section
 
-namespace Vegas.EventGraphRuntime
+namespace Vegas.Ledger
 
 section
 
@@ -113,7 +113,7 @@ private theorem publication_completion_failure (state : State graph) (event : gr
 /-- Accepted bindings remain opaque admissions; accepted publication failure records its owner. -/
 theorem handle (valid : DisqualificationEvidence low inherited state)
     (timeouts : EventTimeouts graph) (message : Message Player (Payload graph))
-    (next : State graph) (accepted : EventGraphRuntime.handle timeouts state message = some next) :
+    (next : State graph) (accepted : Ledger.handle timeouts state message = some next) :
     DisqualificationEvidence low inherited next := by
   classical
   have footprint := completionStep_handle timeouts state next message accepted
@@ -121,11 +121,11 @@ theorem handle (valid : DisqualificationEvidence low inherited state)
     handle_config_mem_step timeouts state next message accepted
   rcases message with ⟨id, packet⟩
   cases packet with
-  | malformed raw => simp [EventGraphRuntime.handle] at accepted
+  | malformed raw => simp [Ledger.handle] at accepted
   | commitment actual candidate =>
       have same : actual = event := Option.some.inj named
       subst event
-      obtain ⟨_active, _ready, _timely, owner, payload, outputEq, codeEq, node, _sender,
+      obtain ⟨_active, _ready, _meets, owner, payload, outputEq, codeEq, node, _sender,
         _handleOwner, _vacant, _unused, nextEq⟩ :=
         (handle_commitment_iff timeouts state next id actual candidate).mp accepted
       have acting : graph.actor? actual = some owner :=
@@ -152,7 +152,7 @@ theorem handle (valid : DisqualificationEvidence low inherited state)
   | opening actual candidate raw =>
       have same : actual = event := Option.some.inj named
       subst event
-      obtain ⟨_active, _ready, _timely, owner, payload, binding, checks, outputEq, codeEq,
+      obtain ⟨_active, _ready, _meets, owner, payload, binding, checks, outputEq, codeEq,
         value, result, node, _sender, _handleOwner, _associated, _rawEq, _verified,
         _stored, _resolved, nextEq⟩ :=
         (handle_opening_iff timeouts state next id actual candidate raw).mp accepted
@@ -172,7 +172,7 @@ theorem handle (valid : DisqualificationEvidence low inherited state)
       cases result <;> by_cases inactive : owner ∈ state.config.disqualifications.disqualified <;>
         simp_all [Config.disqualified, PublicationResult.isFailure]
 
-/-- A public-silent native update with the same graph configuration preserves evidence. -/
+/-- A public-silent ledger update with the same graph configuration preserves evidence. -/
 theorem sameConfig {before after : State graph}
     (valid : DisqualificationEvidence low inherited before)
     (step : CompletionStep before after) (same : after.config = before.config) :
@@ -202,13 +202,13 @@ theorem completeAutomatic (valid : DisqualificationEvidence low inherited state)
     rw [state.completeAutomatic_disqualified event eligible] at member
     exact Or.inl member
 
-/-- Bounded automatic service preserves exact native failure provenance. -/
+/-- Bounded automatic completion preserves exact ledger failure provenance. -/
 theorem drainFuel (fuel : Nat) (valid : DisqualificationEvidence low inherited state) :
     DisqualificationEvidence low inherited (State.drainFuel fuel state) :=
   State.drainFuel_induction (DisqualificationEvidence low inherited)
     (fun _ event eligible previous => previous.completeAutomatic event eligible) fuel state valid
 
-/-- Full automatic service preserves exact native failure provenance. -/
+/-- Full automatic completion preserves exact ledger failure provenance. -/
 theorem drain (valid : DisqualificationEvidence low inherited state) :
     DisqualificationEvidence low inherited state.drain := valid.drainFuel _
 
@@ -246,7 +246,7 @@ theorem submit (valid : DisqualificationEvidence low inherited state)
     rw [submitStep_config, (submission.call.register_facts who state).1]
   apply valid.sameConfig _ configEq
   exact Or.inl ⟨configEq, congrArg PublicView.accepted publicEq,
-    congrArg PublicView.activatedAt publicEq⟩
+    congrArg PublicView.readySince publicEq⟩
 
 /-- An actual owned failure records its owner in the authoritative record of disqualifications. -/
 theorem completeFailure (valid : DisqualificationEvidence low inherited state)
@@ -260,23 +260,23 @@ theorem completeFailure (valid : DisqualificationEvidence low inherited state)
   exact State.completeFailure_disqualified state event ready owner acting
 
 private theorem expired_eq_completeFailure (timeouts : EventTimeouts graph)
-    (native next : State graph) (event : graph.EventId)
-    (reached : next ∈ (environmentStep timeouts native (.expire event)).support)
-    (changed : next.config ≠ native.config) (owner : Player)
+    (onLedger next : State graph) (event : graph.EventId)
+    (reached : next ∈ (environmentStep timeouts onLedger (.expire event)).support)
+    (changed : next.config ≠ onLedger.config) (owner : Player)
     (acting : graph.actor? event = some owner) :
-    ∃ ready : native.config.cut.Ready event, next = native.completeFailure event ready := by
+    ∃ ready : onLedger.config.cut.Ready event, next = onLedger.completeFailure event ready := by
   obtain same | ⟨ready, action, member⟩ :=
-    environmentStep_expire_config_eq_or_mem_step timeouts native next event reached
+    environmentStep_expire_config_eq_or_mem_step timeouts onLedger next event reached
   · exact (changed same).elim
-  have due : ∃ entered, native.activatedAt event = some entered ∧
-      timeouts.duration event ≤ native.clock - entered := by
-    cases activated : native.activatedAt event with
+  have due : ∃ entered, onLedger.readySince event = some entered ∧
+      timeouts.duration event ≤ onLedger.clock - entered := by
+    cases activated : onLedger.readySince event with
     | none =>
-        rw [environmentStep_expire_of_not_activated timeouts _ event ready activated,
+        rw [environmentStep_expire_of_readySince_none timeouts _ event ready activated,
           PMF.mem_support_pure_iff] at reached
         exact (changed (by rw [reached])).elim
     | some entered =>
-        by_cases late : timeouts.duration event ≤ native.clock - entered
+        by_cases late : timeouts.duration event ≤ onLedger.clock - entered
         · exact ⟨entered, rfl, late⟩
         · rw [environmentStep_expire_of_not_due timeouts _ event ready entered activated late,
             PMF.mem_support_pure_iff] at reached
@@ -291,11 +291,11 @@ private theorem expired_eq_completeFailure (timeouts : EventTimeouts graph)
       rw [ownerless] at acting
       cases acting
   | bind actor payload outputEq codeEq =>
-      rw [environmentStep_expire_bind_eq timeouts native event ready entered activated late actor
+      rw [environmentStep_expire_bind_eq timeouts onLedger event ready entered activated late actor
         payload outputEq codeEq node, PMF.mem_support_pure_iff] at reached
       simpa only [State.completeFailure, node] using reached
   | resolve actor payload binding checks outputEq codeEq =>
-      rw [environmentStep_expire_resolve_eq timeouts native event ready entered activated late
+      rw [environmentStep_expire_resolve_eq timeouts onLedger event ready entered activated late
         actor payload binding checks outputEq codeEq node, PMF.mem_support_pure_iff] at reached
       simpa only [State.completeFailure, node] using reached
 
@@ -303,7 +303,7 @@ private theorem expired_eq_completeFailure (timeouts : EventTimeouts graph)
 theorem disqualified_of_expiry_completion (timeouts : EventTimeouts graph)
     (before after : State graph) (event : graph.EventId) (owner : Player)
     (actor : graph.actor? event = some owner)
-    (moved : after ∈ (EventGraphRuntime.environmentStep timeouts before (.expire event)).support)
+    (moved : after ∈ (Ledger.environmentStep timeouts before (.expire event)).support)
     (unfinished : event ∉ before.config.cut.completed) (done : event ∈ after.config.cut.completed) :
     owner ∈ after.config.disqualified := by
   obtain ⟨ready, rfl⟩ := expired_eq_completeFailure timeouts before after event moved
@@ -311,20 +311,20 @@ theorem disqualified_of_expiry_completion (timeouts : EventTimeouts graph)
   rw [State.completeFailure_disqualified before event ready owner actor]
   exact Finset.mem_insert_self _ _
 
-/-- Native chance, clocks and expiry preserve exact public failure provenance. -/
+/-- Ledger chance, clocks and expiry preserve exact public failure provenance. -/
 theorem environmentStep (valid : DisqualificationEvidence low inherited state)
     (timeouts : EventTimeouts graph) (command : EnvironmentCommand graph) (next : State graph)
-    (reached : next ∈ (EventGraphRuntime.environmentStep timeouts state command).support) :
+    (reached : next ∈ (Ledger.environmentStep timeouts state command).support) :
     DisqualificationEvidence low inherited next := by
   have footprint := completionStep_environmentStep timeouts state next command reached
   cases command with
   | advanceClock =>
-      simp only [EventGraphRuntime.environmentStep, PMF.mem_support_pure_iff] at reached
+      simp only [Ledger.environmentStep, PMF.mem_support_pure_iff] at reached
       subst next
       exact valid.sameConfig footprint rfl
   | executeSample event =>
       obtain ⟨_clock, cases⟩ :=
-        environmentStep_executeSample_config_activated timeouts state next event reached
+        environmentStep_executeSample_config_readySince timeouts state next event reached
       rcases cases with same | ⟨ready, action, supported, _activated⟩
       · exact valid.sameConfig footprint same.1
       · cases node : nodeView graph event with
@@ -376,29 +376,29 @@ theorem environmentStep (valid : DisqualificationEvidence low inherited state)
               · intro owner member
                 exact Or.inl (disqualifications ▸ member)
 
-/-- Included authenticated packets are followed by the same native automatic service. -/
+/-- Included authenticated packets are followed by the same ledger automatic completion. -/
 theorem reactiveHandle (valid : DisqualificationEvidence low inherited state)
     (timeouts : EventTimeouts graph)
     (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
     (message : Message Player (WitnessedPacket graph)) (next : State graph)
     (accepted : (reactiveApplication timeouts leaks).handle state message = some next) :
     DisqualificationEvidence low inherited next := by
-  obtain ⟨native, handled, rfl⟩ := reactiveHandle_call accepted
-  exact (valid.handle timeouts _ native handled).drain
+  obtain ⟨onLedger, handled, rfl⟩ := reactiveHandle_call accepted
+  exact (valid.handle timeouts _ onLedger handled).drain
 
-/-- Environment service and automatic service preserve the same native evidence invariant. -/
+/-- Commands of the builder and automatic completion preserve the same evidence invariant. -/
 theorem environment (valid : DisqualificationEvidence low inherited state)
     (timeouts : EventTimeouts graph)
     (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
     (command : EnvironmentCommand graph) (next : State graph)
     (reached : next ∈ ((reactiveApplication timeouts leaks).environment state command).support) :
     DisqualificationEvidence low inherited next := by
-  change next ∈ ((EventGraphRuntime.environmentStep timeouts state command).map State.drain).support
+  change next ∈ ((Ledger.environmentStep timeouts state command).map State.drain).support
     at reached
-  obtain ⟨native, moved, rfl⟩ := PMF.support_map .. ▸ reached
-  exact (valid.environmentStep timeouts command native moved).drain
+  obtain ⟨onLedger, moved, rfl⟩ := PMF.support_map .. ▸ reached
+  exact (valid.environmentStep timeouts command onLedger moved).drain
 
-/-- Every operation preserves the same native evidence invariant. -/
+/-- Every operation preserves the same ledger evidence invariant. -/
 theorem invariant (timeouts : EventTimeouts graph)
     (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph)) :
     (reactiveApplication timeouts leaks).Invariant (DisqualificationEvidence low inherited) where
@@ -408,32 +408,32 @@ theorem invariant (timeouts : EventTimeouts graph)
   environment _state command next valid reached :=
     valid.environment timeouts leaks command next reached
 
-/-- Every initialized native history has exact disqualification provenance. -/
+/-- Every initialized ledger history has exact disqualification provenance. -/
 theorem history (timeouts : EventTimeouts graph)
     (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
     (inputs : PMF graph.Inputs) (horizon : Nat)
-    (scheduler : (reactiveApplication timeouts leaks).Scheduler)
+    (builder : (reactiveApplication timeouts leaks).Builder)
     {state : (reactiveApplication timeouts leaks).ProtocolState}
     (trace : ((reactiveApplication timeouts leaks).protocol (inputs.map State.initial)
-      horizon scheduler).Trace state) :
+      horizon builder).Trace state) :
     ReactiveApplication.stateInvariant (DisqualificationEvidence 0 ∅) state := by
-  apply (invariant timeouts leaks).history (inputs.map State.initial) horizon scheduler ?_ trace
+  apply (invariant timeouts leaks).history (inputs.map State.initial) horizon builder ?_ trace
   intro state supported
   obtain ⟨input, _member, rfl⟩ := PMF.support_map .. ▸ supported
   exact initial input
 
-/-- At native histories disqualification membership is exactly owned public failure. -/
+/-- At ledger histories disqualification membership is exactly owned public failure. -/
 theorem history_disqualified_iff (timeouts : EventTimeouts graph)
     (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
     (inputs : PMF graph.Inputs) (horizon : Nat)
-    (scheduler : (reactiveApplication timeouts leaks).Scheduler)
+    (builder : (reactiveApplication timeouts leaks).Builder)
     {state : (reactiveApplication timeouts leaks).ProtocolState}
     (trace : ((reactiveApplication timeouts leaks).protocol (inputs.map State.initial)
-      horizon scheduler).Trace state) :
+      horizon builder).Trace state) :
     ReactiveApplication.stateInvariant (fun state : State graph => ∀ owner,
       owner ∈ state.config.disqualified ↔
         ∃ event, graph.actor? event = some owner ∧ state.PublicFailure event) state := by
-  have valid := history timeouts leaks inputs horizon scheduler trace
+  have valid := history timeouts leaks inputs horizon builder trace
   cases state with
   | none => trivial
   | some control => exact fun owner => valid.disqualified_zero owner
@@ -444,7 +444,7 @@ end
 
 section
 
-/-! ## Public failure owners in native execution -/
+/-! ## Public failure owners in ledger execution -/
 
 open Interaction GameTheory.Math.Probability
 
@@ -475,28 +475,29 @@ theorem State.mem_failureOwners (state : State graph) (owner : Player) :
     rw [ite_eq_left failed]
     simpa using acting
 
-/-- The native failure readout equals the authoritative graph set of disqualified players. -/
+/-- The ledger failure readout equals the authoritative graph set of disqualified players. -/
 theorem DisqualificationEvidence.failureOwners_eq {state : State graph}
     (valid : DisqualificationEvidence 0 ∅ state) : state.failureOwners = state.config.disqualified
       := by
   ext owner
   exact (state.mem_failureOwners owner).trans (valid.disqualified_zero owner).symm
 
-/-- Initialized native histories identify the owners of failures with the disqualified players. -/
+/-- Initialized ledger histories identify the owners of failures with the disqualified players. -/
 theorem DisqualificationEvidence.history_failureOwners_eq (timeouts : EventTimeouts graph)
     (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
     (inputs : PMF graph.Inputs) (horizon : Nat)
-    (scheduler : (reactiveApplication timeouts leaks).Scheduler)
+    (builder : (reactiveApplication timeouts leaks).Builder)
     {state : (reactiveApplication timeouts leaks).ProtocolState}
     (trace : ((reactiveApplication timeouts leaks).protocol (inputs.map State.initial)
-      horizon scheduler).Trace state) :
+      horizon builder).Trace state) :
     ReactiveApplication.stateInvariant
-      (fun native : State graph => native.failureOwners = native.config.disqualified) state := by
-  have valid := DisqualificationEvidence.history timeouts leaks inputs horizon scheduler trace
+      (fun onLedger : State graph => onLedger.failureOwners = onLedger.config.disqualified) state :=
+        by
+  have valid := DisqualificationEvidence.history timeouts leaks inputs horizon builder trace
   cases state with
   | none => trivial
   | some control => exact valid.failureOwners_eq
 
 end
 
-end Vegas.EventGraphRuntime
+end Vegas.Ledger

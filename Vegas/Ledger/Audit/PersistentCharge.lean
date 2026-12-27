@@ -12,7 +12,7 @@ public import Vegas.Ledger.Contract.EventOwnership
 
 noncomputable section
 
-namespace Vegas.EventGraphRuntime
+namespace Vegas.Ledger
 
 open Interaction GameTheory.Enforcement
 
@@ -68,8 +68,8 @@ theorem handle_none_before_owned_events (e : (app).Execution) (owner : Player)
   cases found : (app).handle later (sentEnvelope timeouts leaks e owner material) with
   | none => rfl
   | some next =>
-    obtain ⟨valid, native, accepted, _⟩ := reactiveApplication_handle_eq_some _ _ _ _ _ found
+    obtain ⟨valid, onLedger, accepted, _⟩ := reactiveApplication_handle_eq_some _ _ _ _ _ found
     obtain ⟨event, named, owns⟩ := handle_event_actor _ _ _ _ accepted
     exact (no_owned_token e owner early material event named owns valid).elim
 
-end Vegas.EventGraphRuntime
+end Vegas.Ledger

@@ -18,17 +18,17 @@ noncomputable section
 
 namespace Vegas.Examples.LateOpeningLedger
 
-open SourceProgram EventGraph EventGraphRuntime Interaction
+open SourceProgram EventGraph Ledger Interaction
   GameTheory.Protocol GameTheory.Math.Probability
-open LateOpeningRuntimeSource
+open LateOpeningSource
 
-private theorem alice_ready (state : EventGraphRuntime.State nativeGraph)
+private theorem alice_ready (state : Ledger.State ledgerGraph)
     (unfinished : aliceEvent ∉ state.config.cut.completed) : state.config.cut.Ready aliceEvent := by
   refine ⟨unfinished, ?_⟩
   change ∅ ⊆ state.config.cut.completed
   exact Finset.empty_subset _
 
-private theorem binding_ready (state : EventGraphRuntime.State nativeGraph)
+private theorem binding_ready (state : Ledger.State ledgerGraph)
     (aliceDone : aliceEvent ∈ state.config.cut.completed)
     (unfinished : bobBindEvent ∉ state.config.cut.completed) :
     state.config.cut.Ready bobBindEvent := by
@@ -36,10 +36,10 @@ private theorem binding_ready (state : EventGraphRuntime.State nativeGraph)
   intro predecessor earlier
   fin_cases predecessor
   · exact aliceDone
-  · exact ((by decide : (1 : Fin 3) ∉ nativeGraph.order.predecessors bobBindEvent) earlier).elim
-  · exact ((by decide : (2 : Fin 3) ∉ nativeGraph.order.predecessors bobBindEvent) earlier).elim
+  · exact ((by decide : (1 : Fin 3) ∉ ledgerGraph.order.predecessors bobBindEvent) earlier).elim
+  · exact ((by decide : (2 : Fin 3) ∉ ledgerGraph.order.predecessors bobBindEvent) earlier).elim
 
-private theorem uncompleted_answer_ready (state : EventGraphRuntime.State nativeGraph)
+private theorem uncompleted_answer_ready (state : Ledger.State ledgerGraph)
     (aliceDone : aliceEvent ∈ state.config.cut.completed)
     (bindingDone : bobBindEvent ∈ state.config.cut.completed)
     (unfinished : bobRevealEvent ∉ state.config.cut.completed) :
@@ -49,22 +49,22 @@ private theorem uncompleted_answer_ready (state : EventGraphRuntime.State native
   fin_cases predecessor
   · exact aliceDone
   · exact bindingDone
-  · exact ((by decide : (2 : Fin 3) ∉ nativeGraph.order.predecessors bobRevealEvent) earlier).elim
+  · exact ((by decide : (2 : Fin 3) ∉ ledgerGraph.order.predecessors bobRevealEvent) earlier).elim
 
 private theorem application_support (execution next : app.Execution)
-    (command : EnvironmentCommand nativeGraph)
+    (command : EnvironmentCommand ledgerGraph)
     (reached : next ∈ (execution.environmentStep app (.application command)).support) :
     ∃ raw ∈ (environmentStep deadlines execution.application command).support,
       next.application = raw.drain := by
   obtain ⟨updated, supported, rfl⟩ := PMF.support_map .. ▸ reached
-  obtain ⟨physical, sampled, rfl⟩ := PMF.support_map .. ▸ supported
+  obtain ⟨onLedger, sampled, rfl⟩ := PMF.support_map .. ▸ supported
   obtain ⟨raw, moved, rfl⟩ := PMF.support_map .. ▸ sampled
   exact ⟨raw, moved, rfl⟩
 
-private theorem expired_done (execution next : app.Execution) (event : nativeGraph.EventId)
+private theorem expired_done (execution next : app.Execution) (event : ledgerGraph.EventId)
     (ready : execution.application.config.cut.Ready event)
-    {owner : Player} (owned : nativeGraph.actor? event = some owner)
-    (entered : Nat) (activated : execution.application.activatedAt event = some entered)
+    {owner : Player} (owned : ledgerGraph.actor? event = some owner)
+    (entered : Nat) (activated : execution.application.readySince event = some entered)
     (due : deadlines.duration event ≤ execution.application.clock - entered)
     (moved : next ∈ (execution.environmentStep app (.application (.expire event))).support) :
     event ∈ next.application.config.cut.completed := by
@@ -77,39 +77,39 @@ private theorem expired_done (execution next : app.Execution) (event : nativeGra
 structure CompletedPhase (execution : app.Execution) : Prop where
   invariant : ∃ inputs, execution.application.Invariant inputs
   clocked : Clocked execution
-  aliceTimer : ∀ entered, execution.application.activatedAt aliceEvent = some entered → entered = 0
+  aliceTimer : ∀ entered, execution.application.readySince aliceEvent = some entered → entered = 0
   afterAlice : 11 ≤ execution.environmentRecall.length →
     aliceEvent ∈ execution.application.config.cut.completed ∧
-      ∀ entered, execution.application.activatedAt bobBindEvent = some entered → entered ≤ 3
+      ∀ entered, execution.application.readySince bobBindEvent = some entered → entered ≤ 3
   afterBinding : 19 ≤ execution.environmentRecall.length →
     bobBindEvent ∈ execution.application.config.cut.completed ∧
-      ∀ entered, execution.application.activatedAt bobRevealEvent = some entered → entered ≤ 6
+      ∀ entered, execution.application.readySince bobRevealEvent = some entered → entered ≤ 6
   afterAnswer : 26 ≤ execution.environmentRecall.length →
     bobRevealEvent ∈ execution.application.config.cut.completed
 
-private theorem timer_bound_retained {inputs : nativeGraph.Inputs}
-    {before after : EventGraphRuntime.State nativeGraph} {ticks : Nat}
-    (progress : State.ServiceProgress inputs ticks before after)
-    (invariant : before.Invariant inputs) (event : nativeGraph.EventId)
-    (ready : before.config.cut.Ready event) (strategic : (nativeGraph.actor? event).isSome = true)
-    {cap : Nat} (bound : ∀ entered, before.activatedAt event = some entered → entered ≤ cap)
-    (entered : Nat) (activated : after.activatedAt event = some entered) : entered ≤ cap := by
-  obtain ⟨prior, earlier⟩ := invariant.activatedAt_eq_some_of_ready_actor event ready strategic
-  have afterReady := ((progress.invariant.activated_iff event).mp (by rw [activated]; rfl)).1
+private theorem timer_bound_retained {inputs : ledgerGraph.Inputs}
+    {before after : Ledger.State ledgerGraph} {ticks : Nat}
+    (progress : State.RunProgress inputs ticks before after)
+    (invariant : before.Invariant inputs) (event : ledgerGraph.EventId)
+    (ready : before.config.cut.Ready event) (strategic : (ledgerGraph.actor? event).isSome = true)
+    {cap : Nat} (bound : ∀ entered, before.readySince event = some entered → entered ≤ cap)
+    (entered : Nat) (activated : after.readySince event = some entered) : entered ≤ cap := by
+  obtain ⟨prior, earlier⟩ := invariant.readySince_eq_some_of_ready_actor event ready strategic
+  have afterReady := ((progress.invariant.readySince_iff event).mp (by rw [activated]; rfl)).1
   have kept := progress.activated event prior earlier afterReady.1
   have same := Option.some.inj (kept.symm.trans activated)
   exact same ▸ bound prior earlier
 
 theorem completion_invariant (q : Chance) :
-    app.ServiceInvariant (scheduler q) CompletedPhase where
+    app.RunInvariant (builder q) CompletedPhase where
   respond execution who action valid := by
     obtain ⟨inputs, invariant⟩ := valid.invariant
     have progress := reactive_respond_progress deadlines leaks inputs execution who action
       invariant
     obtain ⟨config, visible⟩ := (reactive_respond_application deadlines) leaks execution who action
-    have timers := congrArg PublicView.activatedAt visible
-    change (execution.respond app who action).application.activatedAt =
-      execution.application.activatedAt at timers
+    have timers := congrArg PublicView.readySince visible
+    change (execution.respond app who action).application.readySince =
+      execution.application.readySince at timers
     refine ⟨⟨inputs, progress.invariant⟩,
       (clock_invariant q).respond execution who action valid.clocked,
       ?_, ?_, ?_, ?_⟩
@@ -134,12 +134,12 @@ theorem completion_invariant (q : Chance) :
       clocked.trans (congrArg clockAt length)
     have beforeClock : execution.application.clock = clockAt execution.environmentRecall.length :=
       valid.clocked
-    have beforeUnfinished (event : nativeGraph.EventId) (entered : Nat)
-        (activated : next.application.activatedAt event = some entered) :
+    have beforeUnfinished (event : ledgerGraph.EventId) (entered : Nat)
+        (activated : next.application.readySince event = some entered) :
         event ∉ execution.application.config.cut.completed := by
-      have ready := ((progress.invariant.activated_iff event).mp (by rw [activated]; rfl)).1
+      have ready := ((progress.invariant.readySince_iff event).mp (by rw [activated]; rfl)).1
       exact fun done => ready.1 (progress.completed done)
-    have aliceTimer : ∀ entered, next.application.activatedAt aliceEvent = some entered →
+    have aliceTimer : ∀ entered, next.application.readySince aliceEvent = some entered →
         entered = 0 := by
       intro entered activated
       have ready := alice_ready execution.application
@@ -149,7 +149,7 @@ theorem completion_invariant (q : Chance) :
       omega
     have afterAlice : 11 ≤ next.environmentRecall.length →
         aliceEvent ∈ next.application.config.cut.completed ∧
-          ∀ entered, next.application.activatedAt bobBindEvent = some entered → entered ≤ 3 := by
+          ∀ entered, next.application.readySince bobBindEvent = some entered → entered ≤ 3 := by
       intro late
       by_cases prior : 11 ≤ execution.environmentRecall.length
       · obtain ⟨done, cap⟩ := valid.afterAlice prior
@@ -169,7 +169,7 @@ theorem completion_invariant (q : Chance) :
         have done : aliceEvent ∈ next.application.config.cut.completed := by
           by_cases finished : aliceEvent ∈ execution.application.config.cut.completed
           · exact progress.completed finished
-          · obtain ⟨entered, activated⟩ := invariant.activatedAt_eq_some_of_ready_actor aliceEvent
+          · obtain ⟨entered, activated⟩ := invariant.readySince_eq_some_of_ready_actor aliceEvent
               (alice_ready execution.application finished) rfl
             have zero := valid.aliceTimer entered activated
             have clock : execution.application.clock = 3 := by
@@ -182,10 +182,10 @@ theorem completion_invariant (q : Chance) :
         intro entered activated
         have clock : next.application.clock = 3 := by
           simpa [position, show clockAt 11 = 3 by decide] using afterClock
-        exact (progress.invariant.activated_le bobBindEvent entered activated).trans clock.le
+        exact (progress.invariant.readySince_le bobBindEvent entered activated).trans clock.le
     have afterBinding : 19 ≤ next.environmentRecall.length →
         bobBindEvent ∈ next.application.config.cut.completed ∧
-          ∀ entered, next.application.activatedAt bobRevealEvent = some entered → entered ≤ 6 := by
+          ∀ entered, next.application.readySince bobRevealEvent = some entered → entered ≤ 6 := by
       intro late
       by_cases prior : 19 ≤ execution.environmentRecall.length
       · obtain ⟨done, cap⟩ := valid.afterBinding prior
@@ -207,7 +207,7 @@ theorem completion_invariant (q : Chance) :
           by_cases finished : bobBindEvent ∈ execution.application.config.cut.completed
           · exact progress.completed finished
           · have ready := binding_ready execution.application aliceDone finished
-            obtain ⟨entered, activated⟩ := invariant.activatedAt_eq_some_of_ready_actor bobBindEvent
+            obtain ⟨entered, activated⟩ := invariant.readySince_eq_some_of_ready_actor bobBindEvent
               ready rfl
             have upper := cap entered activated
             have clock : execution.application.clock = 6 := by
@@ -220,7 +220,7 @@ theorem completion_invariant (q : Chance) :
         intro entered activated
         have clock : next.application.clock = 6 := by
           simpa [position, show clockAt 19 = 6 by decide] using afterClock
-        exact (progress.invariant.activated_le bobRevealEvent entered activated).trans clock.le
+        exact (progress.invariant.readySince_le bobRevealEvent entered activated).trans clock.le
     refine ⟨⟨inputs, progress.invariant⟩, clocked, aliceTimer, afterAlice, afterBinding, ?_⟩
     intro late
     by_cases prior : 26 ≤ execution.environmentRecall.length
@@ -236,7 +236,7 @@ theorem completion_invariant (q : Chance) :
       by_cases finished : bobRevealEvent ∈ execution.application.config.cut.completed
       · exact progress.completed finished
       · have ready := uncompleted_answer_ready execution.application aliceDone bindingDone finished
-        obtain ⟨entered, activated⟩ := invariant.activatedAt_eq_some_of_ready_actor bobRevealEvent
+        obtain ⟨entered, activated⟩ := invariant.readySince_eq_some_of_ready_actor bobRevealEvent
           ready rfl
         have upper := cap entered activated
         have clock : execution.application.clock = 10 := by
@@ -248,7 +248,7 @@ theorem completion_invariant (q : Chance) :
 
 private theorem phase_initial (state : app.State) (supported : state ∈ initial.support) :
     CompletedPhase (ReactiveApplication.Execution.initial app state) := by
-  obtain ⟨source, _, rfl⟩ := mem_serviceInitialDistribution.mp supported
+  obtain ⟨source, _, rfl⟩ := mem_ledgerInitialDistribution.mp supported
   refine ⟨⟨setup.eventInputs source, State.initial_invariant _⟩, rfl, ?_, ?_, ?_, ?_⟩
   · intro entered activated
     change some 0 = some entered at activated
@@ -256,7 +256,7 @@ private theorem phase_initial (state : app.State) (supported : state ∈ initial
   all_goals intro impossible; change _ ≤ 0 at impossible; omega
 
 theorem completion_phase_history (q : Chance) (control : app.Control)
-    (trace : (app.protocol initial horizon (scheduler q)).Trace (some control)) :
+    (trace : (app.protocol initial horizon (builder q)).Trace (some control)) :
     CompletedPhase control.execution :=
   (completion_invariant q).history initial horizon phase_initial trace
 
@@ -265,12 +265,12 @@ private def CommandBudget : app.ProtocolState → Prop
   | some control => control.remaining + control.execution.environmentRecall.length = horizon
 
 private theorem command_budget_history (q : Chance) :
-    ∀ {state} (_trace : (app.protocol initial horizon (scheduler q)).Trace state),
+    ∀ {state} (_trace : (app.protocol initial horizon (builder q)).Trace state),
       CommandBudget state
   | _, .start => trivial
   | _, @ExecutionProtocol.Trace.extend _ _ source target prior joint legal reached => by
       have counted := command_budget_history q prior
-      change target ∈ (app.transition initial horizon (scheduler q)
+      change target ∈ (app.transition initial horizon (builder q)
         source joint).support at reached
       cases source with
       | none =>
@@ -297,14 +297,14 @@ private theorem command_budget_history (q : Chance) :
                   omega
 
 theorem command_budget (q : Chance) (control : app.Control)
-    (trace : (app.protocol initial horizon (scheduler q)).Trace (some control)) :
+    (trace : (app.protocol initial horizon (builder q)).Trace (some control)) :
     control.remaining + control.execution.environmentRecall.length = horizon :=
   command_budget_history q trace
 
 /-- Every legal terminal execution has completed all three events, even when
 the players submit arbitrary malformed calls, duplicates or private material. -/
 theorem completes (q : Chance) :
-    (CompletesPlay deadlines) leaks initial horizon (scheduler q) := by
+    (CompletesPlay deadlines) leaks initial horizon (builder q) := by
   intro control trace stopped
   have phase := completion_phase_history q control trace
   have budget := command_budget q control trace

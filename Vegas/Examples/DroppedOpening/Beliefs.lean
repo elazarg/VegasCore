@@ -20,9 +20,9 @@ noncomputable section
 
 namespace Vegas.Examples.DroppedOpening
 
-open SourceProgram EventGraph EventGraphRuntime Interaction GameTheory GameTheory.Protocol
+open SourceProgram EventGraph Ledger Interaction GameTheory GameTheory.Protocol
   GameTheory.Protocol.ExecutionProtocol GameTheory.Protocol.InformationModel
-  GameTheory.Math.Probability LateOpeningRuntimeSource LateOpeningLedger
+  GameTheory.Math.Probability LateOpeningSource LateOpeningLedger
 
 variable {q : Chance} {h : (ledger q).History} {n k : Nat} {e : app.Execution}
 
@@ -45,7 +45,7 @@ theorem betInfo_ne {bit : Bool} {label mark : Fin 3} {published other : Bool}
     view.application.publicView.observation.disqualified) (congrArg Prod.snd (Option.some.inj same))
   change (afterExpiry bit label 0 published).application.publicView.observation.disqualified =
     (afterExpiry bit mark 0 other).application.publicView.observation.disqualified at failed
-  rw [expiry_physical, expiry_physical, failed_eq, failed_eq] at failed
+  rw [expiry_ledger, expiry_ledger, failed_eq, failed_eq] at failed
   revert failed different
   cases published <;> cases other <;> decide
 
@@ -55,7 +55,7 @@ theorem betControl_label (bit : Bool) (label : Fin 3) (published : Bool) :
   apply Fin.ext
   change ((afterExpiry bit label 0 published).application.config.inputs
     labelInput : Label).val.toNat = label.val
-  rw [expiry_physical]
+  rw [expiry_ledger]
   cases published <;> rfl
 
 /-- After `n` steps from `root`, the history `n` steps before is `root`. -/
@@ -116,7 +116,7 @@ theorem label_belief_eq (included : 0 < q.1) (dropped : q.1 < 1)
         shows bit published ∘ History.state := by
     funext h
     have info : (ledgerInformation q).infoOf bob h.trace = app.observe bob h.state :=
-      (bounds.onePacketMenu deadlines leaks).info initial horizon (scheduler q) bob h.trace
+      (bounds.onePacketMenu deadlines leaks).info initial horizon (builder q) bob h.trace
     have sees : (ledgerInformation q).infoOf bob h.trace = site.1 ↔
         app.observe bob h.state = betInfo bit 0 published := by
       rw [here, betInfo_eq bit label 0, ← info]
@@ -147,7 +147,7 @@ theorem label_belief_eq (included : 0 < q.1) (dropped : q.1 < 1)
       refine (PMF.apply_eq_zero_iff _ _).mpr fun member => ?_
       obtain ⟨later, reached, sees⟩ := (PMF.mem_support_map_iff _ _ _).mp member
       have info : (ledgerInformation q).infoOf bob later.trace = betInfo bit 0 published := by
-        refine ((bounds.onePacketMenu deadlines leaks).info initial horizon (scheduler q) bob
+        refine ((bounds.onePacketMenu deadlines leaks).info initial horizon (builder q) bob
           later.trace).trans ?_
         by_contra elsewhere
         simp only [Function.comp_apply, shows, elsewhere, ite_false, reduceCtorEq] at sees
@@ -163,7 +163,7 @@ private theorem go_round (ends : Ends h ⟨n + 1, none, e⟩) (slot : e.environm
     {next : app.Execution} (moved : e.environmentStep app round = PMF.pure next) :
     ∃ later : (ledger q).History, Ends later ⟨n, round.actor? app, next⟩ := by
   obtain ⟨trace⟩ := (bounds.onePacketMenu deadlines leaks).trace_environment initial horizon
-    (scheduler q) n e next round (ends.current ▸ h.trace) (by
+    (builder q) n e next round (ends.current ▸ h.trace) (by
       change round ∈ (command q e.environmentRecall.length _).support
       rw [slot, chosen]
       exact (PMF.mem_support_pure_iff _ _).mpr rfl) (by
@@ -176,7 +176,7 @@ private theorem go_answer {who : Player} (ends : Ends h ⟨n, some who, e⟩) {a
       (e.observe app who)) :
     ∃ later : (ledger q).History, Ends later ⟨n, none, e.respond app who action⟩ := by
   obtain ⟨trace⟩ := (bounds.onePacketMenu deadlines leaks).trace_respond initial horizon
-    (scheduler q) n e who action (ends.current ▸ h.trace) member
+    (builder q) n e who action (ends.current ▸ h.trace) member
   exact ⟨⟨_, trace⟩, ⟨rfl⟩⟩
 
 private theorem go_silent {who : Player} (ends : Ends h ⟨n, some who, e⟩) :
@@ -187,7 +187,7 @@ private theorem go_silent {who : Player} (ends : Ends h ⟨n, some who, e⟩) :
 private theorem exists_pending (q : Chance) (bit : Bool) (label : Fin 3) :
     ∃ h : (ledger q).History, Ends h ⟨18, none, beforeLottery bit label 0 true⟩ := by
   obtain ⟨trace⟩ := (bounds.onePacketMenu deadlines leaks).trace_initial initial horizon
-    (scheduler q) (initialPhysical bit label) (initialPhysical_supported bit label)
+    (builder q) (initialLedger bit label) (initialLedger_supported bit label)
   obtain ⟨_, h⟩ := go_round (q := q) (h := ⟨_, trace⟩) (n := 25) (e := initialExecution bit label)
     ⟨rfl⟩ rfl rfl (recorded_activation _)
   obtain ⟨_, h⟩ := go_silent (who := alice) h
@@ -215,7 +215,7 @@ theorem exists_site (included : 0 < q.1) (dropped : q.1 < 1) (bit : Bool) (label
     ∃ site : (ledgerInformation q).InformationSite bob, site.1 = betInfo bit label published := by
   obtain ⟨root, pending⟩ := exists_pending q bit label
   let silent (who : Player) : (ledgerInformation q).BehavioralPolicy who := fun info =>
-    PMF.pure ((delivery leaving deadlines leaks bounds horizon (scheduler q)).silence who info)
+    PMF.pure ((delivery leaving deadlines leaks bounds horizon (builder q)).silence who info)
   have member : some (betControl bit label published) ∈
       (((ledgerInformation q).runBehavioralFrom silent 4 root).map History.state).support := by
     rw [lottery_law silent pending]

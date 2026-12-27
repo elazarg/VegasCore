@@ -7,7 +7,7 @@ public import GameTheoryExtensions.Math.Probability.FiniteRational
 
 @[expose] public section
 
-/-! # Exact rational laws for bounded physical execution -/
+/-! # Exact rational laws for bounded ledger execution -/
 
 namespace Interaction.ReactiveApplication
 
@@ -16,15 +16,15 @@ open GameTheory.Math.Probability
 variable {Principal : Type} [DecidableEq Principal] (app : ReactiveApplication Principal)
 
 /-- A bounded execution with finite rational nature and response laws has finite rational
-terminal probabilities. The bounds and denominators may differ at every callback. -/
+terminal probabilities. The bounds and denominators may differ at every activation. -/
 theorem finish_finiteRational {initial : PMF app.State} (horizon : Nat)
-    {scheduler : app.Scheduler} {players : Principal → app.Policy}
+    {builder : app.Builder} {players : Principal → app.Policy}
     (start : FiniteRational initial)
-    (schedule : ∀ past view, FiniteRational (scheduler past view))
+    (schedule : ∀ past view, FiniteRational (builder past view))
     (environment : ∀ state cmd, FiniteRational (app.environment state cmd))
     (pending : ∀ who ctx, FiniteRational (app.observePending who ctx))
     (response : ∀ who past view, FiniteRational (players who past view))
-    (state : app.ProtocolState) : FiniteRational (app.finish initial horizon scheduler players
+    (state : app.ProtocolState) : FiniteRational (app.finish initial horizon builder players
       state) := by
   have resume (actor : Option Principal) (e : app.Execution) :
       FiniteRational (app.resume players actor e) := by
@@ -40,7 +40,7 @@ theorem finish_finiteRational {initial : PMF app.State} (horizon : Nat)
     | application cmd => exact (environment _ cmd).map _
     | wait | «include» => exact .pure _
   have rounds (n : Nat) (e : app.Execution) :
-      FiniteRational (app.runRounds scheduler players n e) := by
+      FiniteRational (app.runRounds builder players n e) := by
     induction n generalizing e with
     | zero => exact .pure _
     | succ n ih =>

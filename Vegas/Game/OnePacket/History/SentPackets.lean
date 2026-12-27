@@ -24,7 +24,7 @@ namespace Vegas
 
 open SourceProgram
 
-open GameTheory GameTheory.Protocol Interaction EventGraphRuntime
+open GameTheory GameTheory.Protocol Interaction Ledger
 
 variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
   {setup : Setup (Player := Player) (L := L)}
@@ -63,7 +63,7 @@ private theorem resolve_owned_of_normalize {who : Player}
       · cases selected
 
 /-- An issued token names an event whose direct predecessors have completed. -/
-private theorem predecessors_completed_of_tokenFor (state : EventGraphRuntime.State
+private theorem predecessors_completed_of_tokenFor (state : Ledger.State
   setup.informationGraph)
     (packet : Payload setup.informationGraph) (event : setup.informationGraph.EventId)
     (issued : state.publicView.tokenFor packet = some ⟨event⟩) :
@@ -156,12 +156,12 @@ theorem ownedRequestsEmitted_respond (execution : (application setup timeouts le
 
 /-- **Owned requests are emitted along every history** of the one-packet game. -/
 theorem ownedRequestsEmitted_history {horizon : Nat}
-    {scheduler : (application setup timeouts leaks).Scheduler}
+    {builder : (application setup timeouts leaks).Builder}
     {control : (application setup timeouts leaks).Control}
     (trace : ((bounds.onePacketMenu timeouts leaks).protocol (initialDistribution setup) horizon
-      scheduler).Trace (some control)) :
+      builder).Trace (some control)) :
     OwnedRequestsEmitted setup timeouts leaks control.execution :=
-  (show (bounds.onePacketMenu timeouts leaks).ServiceInvariant scheduler
+  (show (bounds.onePacketMenu timeouts leaks).RunInvariant builder
       (OwnedRequestsEmitted setup timeouts leaks) from
     { respond := fun execution who action valid member =>
         ownedRequestsEmitted_respond (timeouts := timeouts) bounds execution valid who action member
@@ -173,14 +173,14 @@ theorem ownedRequestsEmitted_history {horizon : Nat}
 /-- Along every history of the one-packet game, every packet a player recalls
 emitting is in the network. -/
 theorem output_mem_inputs_of_trace {horizon : Nat}
-    {scheduler : (application setup timeouts leaks).Scheduler}
+    {builder : (application setup timeouts leaks).Builder}
     {control : (application setup timeouts leaks).Control}
     (trace : ((bounds.onePacketMenu timeouts leaks).protocol (initialDistribution setup) horizon
-      scheduler).Trace (some control))
+      builder).Trace (some control))
     (who : Player) (packet : Message Player (WitnessedPacket setup.informationGraph))
     (output : packet ∈ (application setup timeouts leaks).outputs (control.execution.logs who)) :
     packet ∈ control.execution.network.inputs := by
-  have clean := (bounds.onePacketMenu_countClean timeouts leaks scheduler).history
+  have clean := (bounds.onePacketMenu_countClean timeouts leaks builder).history
     (initialDistribution setup) horizon (fun state _ => countClean_initial timeouts leaks state)
     trace
   rw [← clean.1.1 who] at output
@@ -190,10 +190,10 @@ theorem output_mem_inputs_of_trace {horizon : Nat}
 history of the one-packet game, a commitment in the network names a prepared
 handle of its sender that no earlier packet of the sender named. -/
 theorem commitment_facts_of_trace {horizon : Nat}
-    {scheduler : (application setup timeouts leaks).Scheduler}
+    {builder : (application setup timeouts leaks).Builder}
     {control : (application setup timeouts leaks).Control}
     (trace : ((bounds.onePacketMenu timeouts leaks).protocol (initialDistribution setup) horizon
-      scheduler).Trace (some control))
+      builder).Trace (some control))
     (packet : Message Player (WitnessedPacket setup.informationGraph))
     (input : packet ∈ control.execution.network.inputs) (named : setup.informationGraph.EventId)
     (candidate : Handle setup.informationGraph)
@@ -201,7 +201,7 @@ theorem commitment_facts_of_trace {horizon : Nat}
     candidate.1 = packet.sender ∧ (∃ serial, candidate.2 = .prepared serial) ∧
       ∀ other, EarlierOwnPacket control.execution.network.inputs packet other →
         ∀ named', other.payload.call ≠ .commitment named' candidate := by
-  have clean := (bounds.onePacketMenu_countClean timeouts leaks scheduler).history
+  have clean := (bounds.onePacketMenu_countClean timeouts leaks builder).history
     (initialDistribution setup) horizon (fun state _ => countClean_initial timeouts leaks state)
     trace
   have correct := ((countPermits_eq_true_iff _ _).mp (clean.2 packet input)).2.1
@@ -212,10 +212,10 @@ theorem commitment_facts_of_trace {horizon : Nat}
 /-- **Commitments never share a handle.** Along every history of the one-packet
 game, two commitments in the network never name one handle for two events. -/
 theorem commitment_unique_of_trace {horizon : Nat}
-    {scheduler : (application setup timeouts leaks).Scheduler}
+    {builder : (application setup timeouts leaks).Builder}
     {control : (application setup timeouts leaks).Control}
     (trace : ((bounds.onePacketMenu timeouts leaks).protocol (initialDistribution setup) horizon
-      scheduler).Trace (some control))
+      builder).Trace (some control))
     (first : Message Player (WitnessedPacket setup.informationGraph))
     (firstInput : first ∈ control.execution.network.inputs)
     (second : Message Player (WitnessedPacket setup.informationGraph))
@@ -225,7 +225,7 @@ theorem commitment_unique_of_trace {horizon : Nat}
     (firstCall : first.payload.call = .commitment firstEvent candidate)
     (secondCall : second.payload.call = .commitment secondEvent candidate) :
     firstEvent = secondEvent := by
-  have clean := (bounds.onePacketMenu_countClean timeouts leaks scheduler).history
+  have clean := (bounds.onePacketMenu_countClean timeouts leaks builder).history
     (initialDistribution setup) horizon (fun state _ => countClean_initial timeouts leaks state)
     trace
   obtain ⟨firstOwner, _, firstFresh⟩ :=

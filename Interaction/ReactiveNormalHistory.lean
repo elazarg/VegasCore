@@ -9,9 +9,9 @@ public import Interaction.ReactiveNormalRecall
 /-! # Normalizing legal reactive histories
 
 Raw responses and their normal forms have different private recall. This map
-projects the complete legal trace, using the same scheduler, leaks and emitted
+projects the complete legal trace, using the same builder, leaks and emitted
 packets. The menu premise says that changing only private aliases cannot change
-which responses are available next. The native bounded menus satisfy it.
+which responses are available next. The ledger bounded menus satisfy it.
 -/
 
 noncomputable section
@@ -57,11 +57,11 @@ omit [DecidableEq Principal] in
       rfl
 
 theorem state_transition (initial : PMF app.State) (horizon : Nat)
-    (scheduler : app.Scheduler) (before : app.ProtocolState)
+    (builder : app.Builder) (before : app.ProtocolState)
     (choices : Principal → Option app.Action)
-    (valid : serviceInvariant (fun execution => execution.InputRecall app) before) :
-    (app.transition initial horizon scheduler before choices).map normal.state =
-      app.transition initial horizon scheduler (normal.state before)
+    (valid : runInvariant (fun execution => execution.InputRecall app) before) :
+    (app.transition initial horizon builder before choices).map normal.state =
+      app.transition initial horizon builder (normal.state before)
         (normal.joint before choices) := by
   cases before with
   | none =>
@@ -88,7 +88,7 @@ theorem state_transition (initial : PMF app.State) (horizon : Nat)
           | zero => simp only [transition, state, Option.map_some, PMF.pure_map]
           | succ remaining =>
               simp only [transition, state, Option.map_some, PMF.map_bind]
-              change _ = (scheduler execution.environmentRecall
+              change _ = (builder execution.environmentRecall
                 (execution.observeEnvironment app)).bind _
               congr 1
               funext command
@@ -101,10 +101,10 @@ variable (raw : app.ResponseMenu)
     raw.actions who (normal.logs who past) view = raw.actions who past view)
 
 include stable in
-theorem legal_joint (initial : PMF app.State) (horizon : Nat) (scheduler : app.Scheduler)
+theorem legal_joint (initial : PMF app.State) (horizon : Nat) (builder : app.Builder)
     (before : app.ProtocolState) (choices : Principal → Option app.Action)
-    (legal : (raw.protocol initial horizon scheduler).Legal before choices) :
-    ((normal.menu raw).protocol initial horizon scheduler).Legal
+    (legal : (raw.protocol initial horizon builder).Legal before choices) :
+    ((normal.menu raw).protocol initial horizon builder).Legal
       (normal.state before) (normal.joint before choices) := by
   refine ⟨(normal.state_terminal before).not.mpr legal.1, ?_⟩
   intro who
@@ -136,65 +136,65 @@ theorem legal_joint (initial : PMF app.State) (horizon : Nat) (scheduler : app.S
             rw [normal.menu_mem]
             exact ⟨response, (stable who _ _).symm ▸ member, normal.action_recall ..⟩
 
-def trace (initial : PMF app.State) (horizon : Nat) (scheduler : app.Scheduler) :
-    ∀ {before}, (raw.protocol initial horizon scheduler).Trace before →
-      ((normal.menu raw).protocol initial horizon scheduler).Trace (normal.state before)
+def trace (initial : PMF app.State) (horizon : Nat) (builder : app.Builder) :
+    ∀ {before}, (raw.protocol initial horizon builder).Trace before →
+      ((normal.menu raw).protocol initial horizon builder).Trace (normal.state before)
   | _, .start => .start
   | before, .extend prior choices legal realized =>
-      .extend (trace initial horizon scheduler prior)
+      .extend (trace initial horizon builder prior)
         (normal.joint _ choices)
-        (normal.legal_joint raw stable initial horizon scheduler _ choices legal)
+        (normal.legal_joint raw stable initial horizon builder _ choices legal)
         (by
           rename_i source
-          have valid := app.history_inputRecall initial horizon scheduler
-            (raw.toRawTrace initial horizon scheduler prior)
+          have valid := app.history_inputRecall initial horizon builder
+            (raw.toRawTrace initial horizon builder prior)
           have mapped : normal.state before ∈
-              ((app.transition initial horizon scheduler source choices).map
+              ((app.transition initial horizon builder source choices).map
                 normal.state).support := by
             rw [PMF.support_map]
             exact ⟨before, realized, rfl⟩
-          rw [normal.state_transition initial horizon scheduler _ choices valid] at mapped
+          rw [normal.state_transition initial horizon builder _ choices valid] at mapped
           exact mapped)
 
-def history (initial : PMF app.State) (horizon : Nat) (scheduler : app.Scheduler)
-    (original : (raw.protocol initial horizon scheduler).History) :
-    ((normal.menu raw).protocol initial horizon scheduler).History :=
-  ⟨normal.state original.state, normal.trace raw stable initial horizon scheduler original.trace⟩
+def history (initial : PMF app.State) (horizon : Nat) (builder : app.Builder)
+    (original : (raw.protocol initial horizon builder).History) :
+    ((normal.menu raw).protocol initial horizon builder).History :=
+  ⟨normal.state original.state, normal.trace raw stable initial horizon builder original.trace⟩
 
 @[simp] theorem trace_length (initial : PMF app.State) (horizon : Nat)
-    (scheduler : app.Scheduler) {before}
-    (original : (raw.protocol initial horizon scheduler).Trace before) :
-    (normal.trace raw stable initial horizon scheduler original).length = original.length := by
+    (builder : app.Builder) {before}
+    (original : (raw.protocol initial horizon builder).Trace before) :
+    (normal.trace raw stable initial horizon builder original).length = original.length := by
   induction original with
   | start => rfl
   | extend prior choices legal realized ih => exact congrArg Nat.succ ih
 
 theorem history_info (initial : PMF app.State) (horizon : Nat)
-    (scheduler : app.Scheduler) (who : Principal)
-    (original : (raw.protocol initial horizon scheduler).History) :
-    ((normal.menu raw).information initial horizon scheduler).infoOf who
-        (normal.history raw stable initial horizon scheduler original).trace =
-      normal.info who ((raw.information initial horizon scheduler).infoOf who original.trace) := by
-  change ((normal.menu raw).signals initial horizon scheduler).infoOf who _ =
-    normal.info who ((raw.signals initial horizon scheduler).infoOf who _)
+    (builder : app.Builder) (who : Principal)
+    (original : (raw.protocol initial horizon builder).History) :
+    ((normal.menu raw).information initial horizon builder).infoOf who
+        (normal.history raw stable initial horizon builder original).trace =
+      normal.info who ((raw.information initial horizon builder).infoOf who original.trace) := by
+  change ((normal.menu raw).signals initial horizon builder).infoOf who _ =
+    normal.info who ((raw.signals initial horizon builder).infoOf who _)
   rw [ResponseMenu.info, ResponseMenu.info]
   exact normal.state_observe original.state who
 
 def informationHistory (initial : PMF app.State) (horizon : Nat)
-    (scheduler : app.Scheduler) (who : Principal) (observed : app.Info)
-    (original : (raw.information initial horizon scheduler).InformationHistory who observed) :
-    ((normal.menu raw).information initial horizon scheduler).InformationHistory who
+    (builder : app.Builder) (who : Principal) (observed : app.Info)
+    (original : (raw.information initial horizon builder).InformationHistory who observed) :
+    ((normal.menu raw).information initial horizon builder).InformationHistory who
       (normal.info who observed) :=
-  ⟨normal.history raw stable initial horizon scheduler original.1,
-    (normal.history_info raw stable initial horizon scheduler who original.1).trans
+  ⟨normal.history raw stable initial horizon builder original.1,
+    (normal.history_info raw stable initial horizon builder who original.1).trans
       (congrArg (normal.info who) original.2)⟩
 
 /-- Normalize the chosen response and the player's recalled response names.
 The unique inactive choice stays inactive. -/
-def choice (initial : PMF app.State) (horizon : Nat) (scheduler : app.Scheduler)
+def choice (initial : PMF app.State) (horizon : Nat) (builder : app.Builder)
     (who : Principal) (observed : app.Info)
-    (original : (raw.information initial horizon scheduler).Choice who observed) :
-    ((normal.menu raw).information initial horizon scheduler).Choice who
+    (original : (raw.information initial horizon builder).Choice who observed) :
+    ((normal.menu raw).information initial horizon builder).Choice who
       (normal.info who observed) := by
   refine ⟨match observed with
     | none => original.1
@@ -209,16 +209,16 @@ def choice (initial : PMF app.State) (horizon : Nat) (scheduler : app.Scheduler)
           normal.action_recall who data.1 data.2 response⟩
       · simp only [chosen, Option.map_some]
 
-def site (initial : PMF app.State) (horizon : Nat) (scheduler : app.Scheduler)
-    (who : Principal) (original : (raw.information initial horizon scheduler).InformationSite who) :
-    ((normal.menu raw).information initial horizon scheduler).InformationSite who := by
+def site (initial : PMF app.State) (horizon : Nat) (builder : app.Builder)
+    (who : Principal) (original : (raw.information initial horizon builder).InformationSite who) :
+    ((normal.menu raw).information initial horizon builder).InformationSite who := by
   refine ⟨normal.info who original.1, ?_⟩
   obtain ⟨witness, running, response, member⟩ := original.2
-  refine ⟨normal.informationHistory raw stable initial horizon scheduler who original.1 witness,
+  refine ⟨normal.informationHistory raw stable initial horizon builder who original.1 witness,
     (normal.state_terminal witness.1.state).not.mpr running, ?_⟩
   cases observed : original.1 with
   | none =>
-      change some response ∈ (raw.information initial horizon scheduler).menu who original.1
+      change some response ∈ (raw.information initial horizon builder).menu who original.1
         at member
       rw [observed] at member
       change some response = none at member
@@ -239,11 +239,11 @@ variable (closed : ∀ who past view response, response ∈ raw.actions who past
 
 /-- The canonical raw representative has exactly the same response syntax as
 the normal choice. Its availability follows from closure of the raw menu. -/
-def canonicalChoice (initial : PMF app.State) (horizon : Nat) (scheduler : app.Scheduler)
+def canonicalChoice (initial : PMF app.State) (horizon : Nat) (builder : app.Builder)
     (who : Principal) (observed : app.Info)
-    (canonical : ((normal.menu raw).information initial horizon scheduler).Choice who
+    (canonical : ((normal.menu raw).information initial horizon builder).Choice who
       (normal.info who observed)) :
-    (raw.information initial horizon scheduler).Choice who observed := by
+    (raw.information initial horizon builder).Choice who observed := by
   refine ⟨canonical.1, ?_⟩
   cases observed with
   | none => exact canonical.2
@@ -254,11 +254,11 @@ def canonicalChoice (initial : PMF app.State) (horizon : Nat) (scheduler : app.S
       exact ⟨response, (stable who data.1 data.2) ▸ rawMember, chosen⟩
 
 @[simp] theorem choice_canonicalChoice (initial : PMF app.State) (horizon : Nat)
-    (scheduler : app.Scheduler) (who : Principal) (observed : app.Info)
-    (canonical : ((normal.menu raw).information initial horizon scheduler).Choice who
+    (builder : app.Builder) (who : Principal) (observed : app.Info)
+    (canonical : ((normal.menu raw).information initial horizon builder).Choice who
       (normal.info who observed)) :
-    normal.choice raw stable initial horizon scheduler who observed
-        (normal.canonicalChoice raw stable closed initial horizon scheduler who observed
+    normal.choice raw stable initial horizon builder who observed
+        (normal.canonicalChoice raw stable closed initial horizon builder who observed
           canonical) =
       canonical := by
   apply Subtype.ext

@@ -13,7 +13,7 @@ public import Vegas.EventGraph.Semantics
 /-! # Composable relaxations of supplied dependencies
 
 Reveal and binding relaxations delete only independent direct edges from the dependency choice
-already supplied. They never choose a stronger order or change code, layouts or the runtime.
+already supplied. They never choose a stronger order or change code, layouts or the ledger.
 The filters commute and are idempotent; transitive paths may retain an event ordering after its
 direct edge is deleted. Source information policies are supplied separately.
 -/

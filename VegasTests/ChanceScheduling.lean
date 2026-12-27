@@ -11,7 +11,7 @@ public import Vegas.Expr.Simple
 
 Compiler-generated chance graphs retain their full source configuration law
 under every public scheduler. In a graph with concurrent events, an actual
-strategic callback can respond to an intervening public sample.
+strategic activation can respond to an intervening public sample.
 -/
 
 noncomputable section

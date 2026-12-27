@@ -12,7 +12,7 @@ public import Interaction.ReactiveInvariant
 The predicate may inspect the complete execution, including each player's
 recall. Player obligations concern supported responses at their actual local
 view. Environment obligations cover every command, so the result holds under
-any observation-local scheduler, at every prefix of canonical behavioral play.
+any observation-local builder, at every prefix of canonical behavioral play.
 -/
 
 noncomputable section
@@ -57,9 +57,9 @@ theorem PolicyInvariant.dispatch (invariant : app.PolicyInvariant players predic
     (invariant.environment execution middle command valid supported) moved
 
 theorem PolicyInvariant.runRounds (invariant : app.PolicyInvariant players predicate)
-    (scheduler : app.Scheduler) (count : Nat) (execution next : app.Execution)
+    (builder : app.Builder) (count : Nat) (execution next : app.Execution)
     (valid : predicate execution)
-    (reached : next ∈ (app.runRounds scheduler players count execution).support) :
+    (reached : next ∈ (app.runRounds builder players count execution).support) :
     predicate next := by
   induction count generalizing execution with
   | zero => cases (PMF.mem_support_pure_iff _ _).mp reached; exact valid
@@ -73,10 +73,10 @@ def executionInvariant (predicate : app.Execution → Prop) : app.ProtocolState 
   | some control => predicate control.execution
 
 theorem PolicyInvariant.controlStep (invariant : app.PolicyInvariant players predicate)
-    (initial : PMF app.State) (horizon : Nat) (scheduler : app.Scheduler)
+    (initial : PMF app.State) (horizon : Nat) (builder : app.Builder)
     (setup : ∀ state ∈ initial.support, predicate (Execution.initial app state))
     (before after : app.ProtocolState) (valid : executionInvariant predicate before)
-    (reached : after ∈ (app.controlStep initial horizon scheduler players before).support) :
+    (reached : after ∈ (app.controlStep initial horizon builder players before).support) :
     executionInvariant predicate after := by
   cases before with
   | none =>

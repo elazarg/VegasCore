@@ -6,18 +6,18 @@ public import Vegas.Ledger.Roster.Invariant
 
 @[expose] public section
 
-/-! # Asynchronous guarantees from the public roster calendar
+/-! # What the public calendar of a roster guarantees
 
 The calendar invariant bounds the age of every unfinished event and retains
 responses made during obsolete blocks. Its history certificate supplies the
-reaction, protected-inclusion and completion guarantees of the native service.
+reaction, protected-inclusion and completion guarantees of the ledger.
 -/
 
 noncomputable section
 
 namespace Vegas
 
-open Interaction EventGraphRuntime GameTheory.Math.Probability GameTheory.Protocol
+open Interaction Ledger GameTheory.Math.Probability GameTheory.Protocol
 
 variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
 
@@ -26,10 +26,10 @@ namespace RosterCalendarInvariant
 variable (graph : EventGraph Player L) (inputs : PMF graph.Inputs)
   (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph.sequentialize))
   (rosters : graph.EventId → List Player)
-  (scheduler : (rosterApplication graph leaks).Scheduler)
+  (builder : (rosterApplication graph leaks).Builder)
   (calendar : ∀ (control : (rosterApplication graph leaks).Control),
     ((rosterApplication graph leaks).protocol (rosterInitialDistribution graph inputs)
-      (rosterPlan graph rosters).length scheduler).Trace
+      (rosterPlan graph rosters).length builder).Trace
         (some control) → RosterCalendarInvariant graph leaks rosters (some control))
 
 include calendar
@@ -38,7 +38,7 @@ include calendar
 theorem opportunity (opportunities : ActorOpportunities graph rosters) :
     Opportunity (rosterTimeouts graph) leaks (rosterInitialDistribution graph inputs)
       (rosterPlan graph rosters).length
-      scheduler (fun event => event.val) := by
+      builder (fun event => event.val) := by
   intro control trace event owner entered owned readyView activated late
   dsimp only at late
   have ready := (control.execution.application.publicView_eventReady event).mp readyView
@@ -70,7 +70,7 @@ before any subsequent clock advance, including after an early obsolete-block res
 theorem protectedInclusion :
     ProtectedInclusion (rosterTimeouts graph) leaks (rosterInitialDistribution graph inputs)
       (rosterPlan graph rosters).length
-      scheduler (fun _ => 0) := by
+      builder (fun _ => 0) := by
   intro control trace event owner owned earlier later entry message split emitted authored
     addressed seen sole unfinished late
   dsimp only at late
@@ -102,7 +102,7 @@ theorem protectedInclusion :
 theorem completesPlay :
     CompletesPlay (rosterTimeouts graph) leaks (rosterInitialDistribution graph inputs)
       (rosterPlan graph rosters).length
-      scheduler := by
+      builder := by
   intro control trace terminal
   obtain ⟨finished, _⟩ := terminal
   rcases calendar control trace with

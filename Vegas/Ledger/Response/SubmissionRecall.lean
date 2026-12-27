@@ -14,7 +14,7 @@ identifier. It requires no phase counter, timing oracle, or memory cost.
 
 noncomputable section
 
-namespace Vegas.EventGraphRuntime
+namespace Vegas.Ledger
 
 open Interaction
 
@@ -65,4 +65,4 @@ theorem eventRecorded_iff (past : List (reactiveApplication timeouts leaks).Play
   classical
   simp only [eventRecorded, List.any_eq_true, decide_eq_true_eq]
 
-end Vegas.EventGraphRuntime
+end Vegas.Ledger

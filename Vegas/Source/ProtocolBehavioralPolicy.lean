@@ -299,7 +299,7 @@ theorem BehavioralPolicy.protocolAction_fromProtocol {who : Player} :
           exact protocolAction_fromProtocol next admission (fun view => policy (Sum.inr view)) later
 
 /-- Decoding the owner's commitment response gives exactly the evaluator's
-choice law, including automatic default without a strategic callback. -/
+choice law, including automatic default without a strategic activation. -/
 theorem BehavioralPolicy.protocolAction_commit_binding {Γ : SourceCtx Player L}
     {O : Finset VarId} {name : VarId} {owner : Player} {payload : L.Ty}
     {fresh : name ∉ Γ.map Prod.fst} {guard : SourceGuard L Γ owner name payload}

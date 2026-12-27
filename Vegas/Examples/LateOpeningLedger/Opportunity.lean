@@ -4,32 +4,32 @@ module
 
 public import Vegas.Examples.LateOpeningLedger.Completion
 public import Vegas.Ledger.Builder.Opportunity
-public import Vegas.Ledger.Builder.Async
+public import Vegas.Ledger.Builder.Timely
 
 @[expose] public section
 
-/-! # Owner opportunities in the public two-late service
+/-! # Owner opportunities in the public two-late inclusion
 
 The argument covers every raw history. An event that has not yet had an owner
-callback must have become ready after the previous callback. Its activation
-timestamp then bounds its age until the next scheduled callback.
+activation must have become ready after the previous activation. Its ready
+time then bounds its age until the next scheduled activation.
 -/
 
 noncomputable section
 
 namespace Vegas.Examples.LateOpeningLedger
 
-open SourceProgram EventGraph EventGraphRuntime Interaction
+open SourceProgram EventGraph Ledger Interaction
   GameTheory.Protocol GameTheory.Math.Probability
-open LateOpeningRuntimeSource
+open LateOpeningSource
 
-def delay (event : nativeGraph.EventId) : Nat :=
+def delay (event : ledgerGraph.EventId) : Nat :=
   if event = aliceEvent then 0 else if event = bobBindEvent then 2 else 3
 
-private def servedAfter (event : nativeGraph.EventId) : Nat :=
+private def servedAfter (event : ledgerGraph.EventId) : Nat :=
   if event = aliceEvent then 1 else if event = bobBindEvent then 12 else 20
 
-private def unservedFloor (event : nativeGraph.EventId) (position : Nat) : Nat :=
+private def unservedFloor (event : ledgerGraph.EventId) (position : Nat) : Nat :=
   if event = aliceEvent then 0 else if position < 5 then 0 else
     if event = bobBindEvent then 1 else if position < 12 then 1 else 3
 
@@ -39,7 +39,7 @@ private theorem clock_monotone : Monotone clockAt := by
   rw [clockAt_succ]
   omega
 
-private theorem floor_before_clock (event : nativeGraph.EventId) (position : Nat) :
+private theorem floor_before_clock (event : ledgerGraph.EventId) (position : Nat) :
     unservedFloor event (position + 1) ≤ clockAt position := by
   unfold unservedFloor
   split
@@ -57,8 +57,8 @@ private theorem floor_before_clock (event : nativeGraph.EventId) (position : Nat
           simpa only [show clockAt 10 = 3 by decide] using increasing
 
 private theorem floor_increase_activation (q : Chance)
-    (event : nativeGraph.EventId) (owner : Player) (position : Nat)
-    (view : app.EnvironmentView) (owned : nativeGraph.actor? event = some owner)
+    (event : ledgerGraph.EventId) (owner : Player) (position : Nat)
+    (view : app.EnvironmentView) (owned : ledgerGraph.actor? event = some owner)
     (increasing : ¬ unservedFloor event (position + 1) ≤ unservedFloor event position) :
     LateOpeningLedger.command q position view = PMF.pure (.activate owner) := by
   change Fin 3 at event
@@ -80,8 +80,8 @@ private theorem floor_increase_activation (q : Chance)
     rcases positionEq with rfl | rfl <;> rfl
 
 private theorem record_activation (execution next : app.Execution)
-    (event : nativeGraph.EventId) (owner : Player) (entered : Nat)
-    (activated : execution.application.activatedAt event = some entered)
+    (event : ledgerGraph.EventId) (owner : Player) (entered : Nat)
+    (activated : execution.application.readySince event = some entered)
     (ready : execution.application.config.cut.Ready event)
     (reached : next ∈ (execution.environmentStep app (.activate owner)).support) :
     (OwnerActivatedSince deadlines) leaks next.environmentRecall event owner entered := by
@@ -89,10 +89,10 @@ private theorem record_activation (execution next : app.Execution)
   refine ⟨⟨execution.observeEnvironment app, .activate owner⟩, by simp, rfl, activated, ?_⟩
   exact (State.publicView_eventReady _ event).mpr ready
 
-private theorem ready_before_callback (execution next : app.Execution)
-    (phase : CompletedPhase execution) {inputs : nativeGraph.Inputs} {ticks : Nat}
-    (progress : State.ServiceProgress inputs ticks execution.application next.application)
-    (event : nativeGraph.EventId)
+private theorem ready_before_activation (execution next : app.Execution)
+    (phase : CompletedPhase execution) {inputs : ledgerGraph.Inputs} {ticks : Nat}
+    (progress : State.RunProgress inputs ticks execution.application next.application)
+    (event : ledgerGraph.EventId)
     (position : servedAfter event - 1 ≤ execution.environmentRecall.length)
     (unfinished : event ∉ next.application.config.cut.completed) :
     execution.application.config.cut.Ready event := by
@@ -109,8 +109,8 @@ private theorem ready_before_callback (execution next : app.Execution)
     intro predecessor earlier
     fin_cases predecessor
     · exact aliceDone
-    · exact ((by decide : (1 : Fin 3) ∉ nativeGraph.order.predecessors bobBindEvent) earlier).elim
-    · exact ((by decide : (2 : Fin 3) ∉ nativeGraph.order.predecessors bobBindEvent) earlier).elim
+    · exact ((by decide : (1 : Fin 3) ∉ ledgerGraph.order.predecessors bobBindEvent) earlier).elim
+    · exact ((by decide : (2 : Fin 3) ∉ ledgerGraph.order.predecessors bobBindEvent) earlier).elim
   · have bindingDone := (phase.afterBinding (by
       change 20 - 1 ≤ _ at position
       omega)).1
@@ -121,11 +121,11 @@ private theorem ready_before_callback (execution next : app.Execution)
     fin_cases predecessor
     · exact aliceDone
     · exact bindingDone
-    · exact ((by decide : (2 : Fin 3) ∉ nativeGraph.order.predecessors bobRevealEvent) earlier).elim
+    · exact ((by decide : (2 : Fin 3) ∉ ledgerGraph.order.predecessors bobRevealEvent) earlier).elim
 
-private theorem callback_command (q : Chance)
-    (event : nativeGraph.EventId) (owner : Player) (view : app.EnvironmentView)
-    (owned : nativeGraph.actor? event = some owner) :
+private theorem activation_command (q : Chance)
+    (event : ledgerGraph.EventId) (owner : Player) (view : app.EnvironmentView)
+    (owned : ledgerGraph.actor? event = some owner) :
     LateOpeningLedger.command q (servedAfter event - 1) view =
       PMF.pure (.activate owner) := by
   change Fin 3 at event
@@ -142,22 +142,22 @@ private theorem callback_command (q : Chance)
 
 private structure OpportunityPhase (execution : app.Execution) : Prop where
   completed : CompletedPhase execution
-  lower : ∀ event owner, nativeGraph.actor? event = some owner → ∀ entered,
-    execution.application.activatedAt event = some entered →
+  lower : ∀ event owner, ledgerGraph.actor? event = some owner → ∀ entered,
+    execution.application.readySince event = some entered →
       (OwnerActivatedSince deadlines) leaks execution.environmentRecall event owner entered ∨
         unservedFloor event execution.environmentRecall.length ≤ entered
-  served : ∀ event owner, nativeGraph.actor? event = some owner →
+  served : ∀ event owner, ledgerGraph.actor? event = some owner →
     servedAfter event ≤ execution.environmentRecall.length → ∀ entered,
-    execution.application.activatedAt event = some entered →
+    execution.application.readySince event = some entered →
       (OwnerActivatedSince deadlines) leaks execution.environmentRecall event owner entered
 
 private theorem opportunity_invariant (q : Chance) :
-    app.ServiceInvariant (scheduler q) OpportunityPhase where
+    app.RunInvariant (builder q) OpportunityPhase where
   respond execution who action valid := by
-    have timers := congrArg PublicView.activatedAt
+    have timers := congrArg PublicView.readySince
       ((reactive_respond_application deadlines) leaks execution who action).2
-    change (execution.respond app who action).application.activatedAt =
-      execution.application.activatedAt at timers
+    change (execution.respond app who action).application.readySince =
+      execution.application.readySince at timers
     refine ⟨(completion_invariant q).respond execution who action valid.completed,
       ?_, ?_⟩
     · rw [app.respond_environmentRecall, timers]
@@ -168,16 +168,16 @@ private theorem opportunity_invariant (q : Chance) :
     obtain ⟨inputs, invariant⟩ := valid.completed.invariant
     have progress := (reactive_environment_progress deadlines) leaks inputs execution next command
       invariant reached
-    have origin := reactive_environmentStep_activationOrigin deadlines leaks execution next command
+    have origin := reactive_environmentStep_readyOrigin deadlines leaks execution next command
       reached
     have appended := environmentRecall_step execution next command reached
     have length : next.environmentRecall.length = execution.environmentRecall.length + 1 := by
       rw [appended, List.length_append, List.length_singleton]
-    have ready (event : nativeGraph.EventId) (entered : Nat)
-        (activated : next.application.activatedAt event = some entered) :
+    have ready (event : ledgerGraph.EventId) (entered : Nat)
+        (activated : next.application.readySince event = some entered) :
         next.application.config.cut.Ready event :=
-      ((progress.invariant.activated_iff event).mp (by rw [activated]; rfl)).1
-    have carry {event : nativeGraph.EventId} {owner : Player} {entered : Nat}
+      ((progress.invariant.readySince_iff event).mp (by rw [activated]; rfl)).1
+    have carry {event : ledgerGraph.EventId} {owner : Player} {entered : Nat}
         (recorded : (OwnerActivatedSince deadlines) leaks execution.environmentRecall
           event owner entered) :
         (OwnerActivatedSince deadlines) leaks next.environmentRecall event owner entered := by
@@ -201,7 +201,7 @@ private theorem opportunity_invariant (q : Chance) :
             change command ∈ (LateOpeningLedger.command q execution.environmentRecall.length
               (execution.observeEnvironment app)).support at selected
             rw [scheduled, PMF.mem_support_pure_iff] at selected
-            have priorReady := ((invariant.activated_iff event).mp (by rw [prior]; rfl)).1
+            have priorReady := ((invariant.readySince_iff event).mp (by rw [prior]; rfl)).1
             exact Or.inl (record_activation execution next event owner entered prior priorReady
               (selected ▸ reached))
       · exact Or.inr ((floor_before_clock event execution.environmentRecall.length).trans
@@ -209,9 +209,9 @@ private theorem opportunity_invariant (q : Chance) :
     · intro event owner owned late entered activated
       rw [length] at late
       have position : servedAfter event - 1 ≤ execution.environmentRecall.length := by omega
-      have priorReady := ready_before_callback execution next valid.completed progress event
+      have priorReady := ready_before_activation execution next valid.completed progress event
         position (ready event entered activated).1
-      obtain ⟨priorEntered, prior⟩ := invariant.activatedAt_eq_some_of_ready_actor event priorReady
+      obtain ⟨priorEntered, prior⟩ := invariant.readySince_eq_some_of_ready_actor event priorReady
         (by rw [owned]; rfl)
       have kept := progress.activated event priorEntered prior (ready event entered activated).1
       have same := Option.some.inj (kept.symm.trans activated)
@@ -222,7 +222,7 @@ private theorem opportunity_invariant (q : Chance) :
           change Fin 3 at event
           fin_cases event <;> simp only [servedAfter, aliceEvent, bobBindEvent,
             ↓reduceIte] at before late ⊢ <;> omega
-        have scheduled := callback_command q event owner
+        have scheduled := activation_command q event owner
           (execution.observeEnvironment app) owned
         change command ∈ (LateOpeningLedger.command q execution.environmentRecall.length
           (execution.observeEnvironment app)).support at selected
@@ -232,7 +232,7 @@ private theorem opportunity_invariant (q : Chance) :
 
 private theorem opportunity_initial (state : app.State) (supported : state ∈ initial.support) :
     OpportunityPhase (ReactiveApplication.Execution.initial app state) := by
-  obtain ⟨source, _, rfl⟩ := mem_serviceInitialDistribution.mp supported
+  obtain ⟨source, _, rfl⟩ := mem_ledgerInitialDistribution.mp supported
   refine ⟨⟨⟨setup.eventInputs source, State.initial_invariant _⟩, rfl, ?_, ?_, ?_, ?_⟩, ?_, ?_⟩
   · intro entered activated
     change some 0 = some entered at activated
@@ -255,7 +255,7 @@ private theorem opportunity_initial (state : app.State) (supported : state ∈ i
     unfold servedAfter at impossible
     split_ifs at impossible <;> omega
 
-private theorem clock_age_before_service (event : nativeGraph.EventId) (position entered : Nat)
+private theorem clock_age_before_turn (event : ledgerGraph.EventId) (position entered : Nat)
     (before : position < servedAfter event)
     (lower : unservedFloor event position ≤ entered) :
     clockAt position ≤ entered + delay event := by
@@ -301,10 +301,10 @@ private theorem clock_age_before_service (event : nativeGraph.EventId) (position
         change clockAt position ≤ entered + 3
         omega
 
-/-- The actual public scheduler supplies an owner callback within the declared
+/-- The actual public scheduler supplies an owner activation within the declared
 reaction delay on every legal raw history. -/
 theorem opportunity (q : Chance) :
-    (Opportunity deadlines) leaks initial horizon (scheduler q) delay := by
+    (Opportunity deadlines) leaks initial horizon (builder q) delay := by
   intro control trace event owner entered owned _ activated aged
   have valid := (opportunity_invariant q).history initial horizon
     opportunity_initial trace
@@ -313,7 +313,7 @@ theorem opportunity (q : Chance) :
   · exact valid.served event owner owned served entered activated
   · rcases valid.lower event owner owned entered activated with recorded | lower
     · exact recorded
-    · have age := clock_age_before_service event control.execution.environmentRecall.length
+    · have age := clock_age_before_turn event control.execution.environmentRecall.length
         entered (by omega) lower
       rw [← valid.completed.clocked] at age
       omega

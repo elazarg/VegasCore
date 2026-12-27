@@ -29,14 +29,14 @@ namespace Vegas
 
 open SourceProgram
 
-open GameTheory GameTheory.Protocol Interaction EventGraphRuntime
+open GameTheory GameTheory.Protocol Interaction Ledger
 
 variable {Player : Type} [DecidableEq Player] [Fintype Player] {L : IExpr}
   [IExpr.ResultTypes L] {setup : Setup (Player := Player) (L := L)}
   {timeouts : EventTimeouts setup.informationGraph}
   {leaks : MessageNetwork.ObservationRule Player (WitnessedPacket setup.informationGraph)}
   {bounds : MessageBounds setup.informationGraph} {horizon : Nat}
-  {scheduler : (application setup timeouts leaks).Scheduler}
+  {builder : (application setup timeouts leaks).Builder}
 
 section Settled
 
@@ -71,18 +71,18 @@ private theorem privateTo_cases {who : Player} {field : setup.informationGraph.F
       exact Or.inr ⟨payload, by rw [visible]⟩
 
 omit [Fintype Player] in
-/-- The contract state of a history satisfies the runtime invariant. -/
+/-- The contract state of a history satisfies the ledger invariant. -/
 theorem invariant_of_trace
     {control : (application setup timeouts leaks).Control}
     (trace : ((application setup timeouts leaks).protocol (initialDistribution setup) horizon
-      scheduler).Trace
+      builder).Trace
       (some control)) :
     ∃ inputs, control.execution.application.Invariant inputs := by
-  have native := trace
+  have onLedger := trace
   change ((reactiveApplication timeouts leaks).protocol (initialDistribution setup)
-    horizon scheduler).Trace (some control) at native
+    horizon builder).Trace (some control) at onLedger
   obtain ⟨inputs, _supported, valid⟩ := reactive_history_invariant timeouts leaks
-    (setup.initialDistribution.map setup.eventInputs) horizon scheduler native
+    (setup.initialDistribution.map setup.eventInputs) horizon builder onLedger
   exact ⟨inputs, valid⟩
 
 omit [Fintype Player] in
@@ -155,13 +155,13 @@ theorem disclosed_of_active {inputs : setup.informationGraph.Inputs}
 
 /-- **A player who follows the rules is settled.** -/
 theorem ownerSettled_of_trace {control : (application setup timeouts leaks).Control}
-    (trace : (onePacketProtocol setup timeouts leaks bounds horizon scheduler).Trace (some control))
+    (trace : (onePacketProtocol setup timeouts leaks bounds horizon builder).Trace (some control))
     {point : ProtocolState setup.program}
     (decoded : decodedPoint setup control.execution.application.config = some point) {who : Player}
     (kept : ProtocolState.IntendedFor who setup.program point) :
     OwnerSettled who control.execution.application := by
   obtain ⟨inputs, ⟨reachable, _, _⟩⟩ := invariant_of_trace (timeouts := timeouts)
-    ((bounds.onePacketMenu timeouts leaks).toRawTrace (initialDistribution setup) horizon scheduler
+    ((bounds.onePacketMenu timeouts leaks).toRawTrace (initialDistribution setup) horizon builder
       trace)
   exact {
     noFailure := noFailure_of_intendedFor decoded kept
@@ -174,7 +174,7 @@ theorem ownerSettled_of_trace {control : (application setup timeouts leaks).Cont
 /-- **One own packet per event.** Two packets a player recalls emitting that
 name one event are the same packet. -/
 theorem ownOutput_eq_of_event {control : (application setup timeouts leaks).Control}
-    (trace : (onePacketProtocol setup timeouts leaks bounds horizon scheduler).Trace (some control))
+    (trace : (onePacketProtocol setup timeouts leaks bounds horizon builder).Trace (some control))
     (who : Player) (event : setup.informationGraph.EventId)
     {first second : Message Player (WitnessedPacket setup.informationGraph)}
     (firstMember : first ∈ (application setup timeouts leaks).outputs (control.execution.logs who))
@@ -184,12 +184,12 @@ theorem ownOutput_eq_of_event {control : (application setup timeouts leaks).Cont
     (secondNamed : second.payload.call.event? setup.informationGraph = some event) : first = second
       := by
   have rawTrace := (bounds.onePacketMenu timeouts leaks).toRawTrace (initialDistribution setup)
-    horizon scheduler trace
-  have clean := (bounds.onePacketMenu_countClean timeouts leaks scheduler).history
+    horizon builder trace
+  have clean := (bounds.onePacketMenu_countClean timeouts leaks builder).history
     (initialDistribution setup) horizon (fun state _ => countClean_initial timeouts leaks state)
     trace
   have signed := signedCommitments_history timeouts leaks (initialDistribution setup)
-    (serviceInitialDistribution_initialized setup) horizon scheduler rawTrace
+    (ledgerInitialDistribution_initialized setup) horizon builder rawTrace
   obtain ⟨firstEntry, firstEntryMember, firstEmitted⟩ := List.mem_filterMap.mp firstMember
   obtain ⟨secondEntry, secondEntryMember, secondEmitted⟩ := List.mem_filterMap.mp secondMember
   have firstSender := (signed.emissions who firstEntry firstEntryMember first firstEmitted).1
@@ -220,7 +220,7 @@ Along a history whose decoded point is on the intended play of `who`, and at whi
 is named by none of `who`'s packets, the slot that a commitment of `who` names opens to the value of
 the committed event. -/
 theorem stored_of_named {control : (application setup timeouts leaks).Control}
-    (trace : (onePacketProtocol setup timeouts leaks bounds horizon scheduler).Trace (some control))
+    (trace : (onePacketProtocol setup timeouts leaks bounds horizon builder).Trace (some control))
     {point : ProtocolState setup.program}
     (decoded : decodedPoint setup control.execution.application.config = some point) {who : Player}
     (kept : ProtocolState.IntendedFor who setup.program point)
@@ -238,12 +238,12 @@ theorem stored_of_named {control : (application setup timeouts leaks).Control}
         control.execution.application.candidates.lookup (who, .prepared serial) =
           .openable ⟨payload, value⟩ := by
   have rawTrace := (bounds.onePacketMenu timeouts leaks).toRawTrace (initialDistribution setup)
-    horizon scheduler trace
-  have clean := (bounds.onePacketMenu_countClean timeouts leaks scheduler).history
+    horizon builder trace
+  have clean := (bounds.onePacketMenu_countClean timeouts leaks builder).history
     (initialDistribution setup) horizon (fun state _ => countClean_initial timeouts leaks state)
     trace
   have signed := signedCommitments_history timeouts leaks (initialDistribution setup)
-    (serviceInitialDistribution_initialized setup) horizon scheduler rawTrace
+    (ledgerInitialDistribution_initialized setup) horizon builder rawTrace
   obtain ⟨entry, entryMember, entryEmitted⟩ := List.mem_filterMap.mp output
   obtain ⟨sender, submission, transmitted, _⟩ :=
     signed.emissions who entry entryMember message entryEmitted
@@ -300,7 +300,7 @@ theorem stored_of_named {control : (application setup timeouts leaks).Control}
   rw [success] at read
   have valid : control.execution.application.BindingInvariant :=
     (reactiveBindingInvariant timeouts leaks).history (initialDistribution setup) horizon
-      scheduler (fun state member => by
+      builder (fun state member => by
         obtain ⟨initial, _, rfl⟩ := PMF.support_map .. ▸ member
         exact State.initial_bindingInvariant _) rawTrace
   obtain ⟨handle, accepted, handleOwner, lookup⟩ := valid.success_provenance ref bound read

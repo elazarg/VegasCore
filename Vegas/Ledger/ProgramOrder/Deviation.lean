@@ -11,7 +11,7 @@ public import Vegas.Ledger.ProgramOrder.SeenEvent
 
 noncomputable section
 
-namespace Vegas.EventGraphRuntime
+namespace Vegas.Ledger
 
 open Interaction EventGraph GameTheory.Math.Probability
 
@@ -23,11 +23,11 @@ variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
 local notation "G" => graph.sequentialize
 local notation "app" => reactiveApplication timeouts leaks
 
-/-- From a supported input, no player other than `focal` opens a value that will be rejected. It may
-still refuse to open a value that would be accepted. -/
+/-- From a supported input, no player other than `deviator` opens a value that will be rejected. It
+may still refuse to open a value that would be accepted. -/
 def SafeForeignPublications {g : Vegas.EventGraph Player L} (inputs : PMF g.Inputs)
-    (reference : g.BehavioralProfile) (focal : Player) : Prop :=
-  ∀ (event : g.EventId) (owner : Player), owner ≠ focal → g.actor? event = some owner →
+    (reference : g.BehavioralProfile) (deviator : Player) : Prop :=
+  ∀ (event : g.EventId) (owner : Player), owner ≠ deviator → g.actor? event = some owner →
     ∀ initial ∈ inputs.support, ∀ config : g.Config, config.Reachable initial →
       config.cut.Ready event → owner ∉ config.disqualified →
       ∀ action ∈ (actionDistribution reference config event).support,
@@ -37,37 +37,37 @@ def SafeForeignPublications {g : Vegas.EventGraph Player L} (inputs : PMF g.Inpu
 ledger deviation has one behavioral graph policy with the same configuration
 law at all canonical prefixes and at the terminal stop. -/
 theorem safePublication_deviation_config_distribution {horizon turns : Nat}
-    (scheduler : (app).Scheduler) (delay bound : (G).EventId → Nat)
+    (builder : (app).Builder) (delay bound : (G).EventId → Nat)
     (inputs : PMF (G).Inputs) (reference : (G).BehavioralProfile)
-    (contract : AsyncContract timeouts leaks (inputs.map State.initial) horizon scheduler
+    (timely : TimelyBuilder timeouts leaks (inputs.map State.initial) horizon builder
       delay bound)
-    (timely : AsyncTimely timeouts delay bound)
-    (focal : Player) (deviation : (app).Policy)
-    (safe : SafeForeignPublications inputs reference focal) :
+    (meets : MeetsDeadlines timeouts delay bound)
+    (deviator : Player) (deviation : (app).Policy)
+    (safe : SafeForeignPublications inputs reference deviator) :
     let players := Function.update (turnPolicy timeouts leaks bound turns
-      firstTurnTiming reference) focal deviation
-    let boundary := physicalPrefix timeouts leaks scheduler players inputs horizon
-    ∃ policy : (G).BehavioralPolicy focal,
+      firstTurnTiming reference) deviator deviation
+    let boundary := ledgerPrefix timeouts leaks builder players inputs horizon
+    ∃ policy : (G).BehavioralPolicy deviator,
       (∀ rank, rank ≤ (G).order.eventCount →
         (boundary rank).map (fun execution => Config.rankPrefix rank execution.application.config) =
           inputs.bind fun seed => (G).runPlan
-            ((G).policyPlan (Function.update reference focal policy) (G).canonicalScheduler)
+            ((G).policyPlan (Function.update reference deviator policy) (G).canonicalScheduler)
             rank (Config.initial seed)) ∧
-      ((app).roundsFrom (inputs.map State.initial) scheduler players horizon).map
+      ((app).roundsFrom (inputs.map State.initial) builder players horizon).map
         (fun final => final.application.config) =
         inputs.bind ((G).runPolicies (G).canonicalScheduler
-          (Function.update reference focal policy))
+          (Function.update reference deviator policy))
     := by
   intro players boundary
-  apply physicalPrefix_policy_of_steps scheduler players inputs horizon reference focal
-    contract.completes
+  apply ledgerPrefix_policy_of_steps builder players inputs horizon reference deviator
+    timely.completes
   intro event
-  by_cases sees : ∀ owner, (G).actor? event = some owner → owner = focal
-  · exact physicalPrefix_seen_policyStep scheduler bound inputs reference contract.completes focal
+  by_cases sees : ∀ owner, (G).actor? event = some owner → owner = deviator
+  · exact ledgerPrefix_seen_policyStep builder bound inputs reference timely.completes deviator
       deviation event sees
   · push Not at sees
     obtain ⟨owner, owned, other⟩ := sees
-    exact physicalPrefix_foreign_policyStep scheduler delay bound inputs reference contract timely
-      focal owner deviation other event owned (safe event owner other owned)
+    exact ledgerPrefix_foreign_policyStep builder delay bound inputs reference timely meets
+      deviator owner deviation other event owned (safe event owner other owned)
 
-end Vegas.EventGraphRuntime
+end Vegas.Ledger

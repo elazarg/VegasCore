@@ -26,7 +26,7 @@ noncomputable section
 
 namespace Vegas
 
-open GameTheory.Math.Probability Interaction EventGraphRuntime EventGraph
+open GameTheory.Math.Probability Interaction Ledger EventGraph
 
 variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
   {graph : Vegas.EventGraph Player L} {timeouts : EventTimeouts graph}
@@ -47,11 +47,11 @@ def TurnHasFreshCall
 
 private theorem turnHasFreshCall_round {event : graph.EventId}
     (unique : graph.OwnerSolitary event) {horizon : Nat}
-    {scheduler : (app).Scheduler}
+    {builder : (app).Builder}
     {delay bound : graph.EventId → Nat}
-    (contract : AsyncContract timeouts leaks
-        (inputs.map State.initial) horizon scheduler delay bound)
-    (timely : AsyncTimely timeouts delay bound)
+    (timely : TimelyBuilder timeouts leaks
+        (inputs.map State.initial) horizon builder delay bound)
+    (meets : MeetsDeadlines timeouts delay bound)
     (players : Player → (app).Policy) (owner : Player)
     {turns : Nat} (reference : graph.BehavioralProfile)
     (follows : players owner = turnPolicy timeouts leaks bound turns
@@ -59,7 +59,7 @@ private theorem turnHasFreshCall_round {event : graph.EventId}
     (remaining : Nat)
     (execution next : (app).Execution)
     (trace : ((app).protocol
-      (inputs.map State.initial) horizon scheduler).Trace
+      (inputs.map State.initial) horizon builder).Trace
         (some ⟨remaining + 1, none, execution⟩))
     (answered : ActivationsAnswered timeouts leaks execution)
     (atTurn : OwnSubmissionsAtTurn timeouts leaks execution owner)
@@ -68,9 +68,9 @@ private theorem turnHasFreshCall_round {event : graph.EventId}
       ∀ action ∈ (actionDistribution reference execution.application.config event).support,
         EffectiveAction execution.application.config event action ∧ ¬ SilentAction event action)
     (called : TurnHasFreshCall bound execution owner event)
-    (reached : next ∈ ((app).round scheduler players execution).support) :
+    (reached : next ∈ ((app).round builder players execution).support) :
     TurnHasFreshCall bound next owner event := by
-  have facts := legalFacts timeouts leaks inputs horizon scheduler _ trace
+  have facts := legalFacts timeouts leaks inputs horizon builder _ trace
   obtain ⟨command, selected, middle, moved, cases⟩ := round_cases timeouts leaks reached
   have recallEq := (app).environmentStep_recall execution middle command moved
   have calledMiddle : TurnHasFreshCall bound middle owner event := by
@@ -126,7 +126,7 @@ private theorem turnHasFreshCall_round {event : graph.EventId}
       (middle.observe app owner) = some 0 := by
     rw [← recallEq]
     exact first
-  have fits := firstTurn_inclusionFits timeouts leaks unique contract timely trace answered owned
+  have fits := firstTurn_inclusionFits timeouts leaks unique timely meets trace answered owned
       readyBefore
     firstBefore
   have fitsMiddle : middle.application.publicView.InclusionFitsDeadline
@@ -134,7 +134,7 @@ private theorem turnHasFreshCall_round {event : graph.EventId}
     rw [appEq]
     exact fits
   obtain ⟨middleTrace⟩ := (app).raw_trace_environment (inputs.map State.initial) horizon
-    scheduler remaining execution middle (.activate owner) trace selected moved
+    builder remaining execution middle (.activate owner) trace selected moved
   rw [active] at middleTrace
   have unrecorded : eventRecorded timeouts leaks (middle.logs owner)
       event = false := by
@@ -154,7 +154,7 @@ private theorem turnHasFreshCall_round {event : graph.EventId}
     rwa [appEq]
   rw [← appEq] at submits
   obtain ⟨effective, loud⟩ := submits ready activeMiddle action supported
-  obtain ⟨material, transmits⟩ := canonicalServiceDecision_transmits_of_effective
+  obtain ⟨material, transmits⟩ := canonicalResponse_transmits_of_effective
     timeouts _ middleTrace owner event turnNow action effective loud
   have call := canonical_freshCall middleTrace bound owner event turnNow fitsMiddle
     action material transmits
@@ -165,11 +165,11 @@ private theorem turnHasFreshCall_round {event : graph.EventId}
 supported action on its ready, active predecessors sends an effective call. The
 initial history may already contain a turn if its fresh call is recorded. -/
 theorem firstTurn_withinDeadline_runRounds {horizon remaining count : Nat}
-    {scheduler : (app).Scheduler}
+    {builder : (app).Builder}
     {delay bound : graph.EventId → Nat}
-    (contract : AsyncContract timeouts leaks
-      (inputs.map State.initial) horizon scheduler delay bound)
-    (timely : AsyncTimely timeouts delay bound)
+    (timely : TimelyBuilder timeouts leaks
+      (inputs.map State.initial) horizon builder delay bound)
+    (meets : MeetsDeadlines timeouts delay bound)
     (players : Player → (app).Policy) (owner : Player)
     {turns : Nat} (reference : graph.BehavioralProfile)
     (event : graph.EventId)
@@ -178,7 +178,7 @@ theorem firstTurn_withinDeadline_runRounds {horizon remaining count : Nat}
       firstTurnTiming reference owner)
     (execution next : (app).Execution)
     (trace : ((app).protocol
-      (inputs.map State.initial) horizon scheduler).Trace
+      (inputs.map State.initial) horizon builder).Trace
         (some ⟨remaining + count, none, execution⟩))
     (truthful : OwnSubmissionsAtTurn timeouts leaks execution owner)
     (answered : ActivationsAnswered timeouts leaks execution)
@@ -191,7 +191,7 @@ theorem firstTurn_withinDeadline_runRounds {horizon remaining count : Nat}
       config.cut.Ready event → owner ∉ config.disqualified →
       ∀ action ∈ (actionDistribution reference config event).support,
         EffectiveAction config event action ∧ ¬ SilentAction event action)
-    (reached : next ∈ ((app).runRounds scheduler players count execution).support)
+    (reached : next ∈ ((app).runRounds builder players count execution).support)
     (ready : next.application.config.cut.Ready event) :
     next.application.WithinDeadline timeouts event := by
   induction count generalizing execution with
@@ -204,11 +204,11 @@ theorem firstTurn_withinDeadline_runRounds {horizon remaining count : Nat}
         obtain ⟨earlier, later, split⟩ := List.mem_iff_append.mp member
         have sole := FreshCall.sole trace owner event once earlier entry later message split
           call
-        have settled := settlesFreshCalls_history timeouts leaks contract.inclusion owner event
+        have settled := settlesFreshCalls_history timeouts leaks timely.inclusion owner event
             unique
           owned trace earlier entry later message split call sole
         exact FreshCall.withinDeadline timeouts leaks owner event owned trace
-          (ProtectedInclusion.at timeouts leaks contract.inclusion _
+          (ProtectedInclusion.at timeouts leaks timely.inclusion _
             trace) earlier entry later message split call sole settled ready.1
       · have never : ∀ entry ∈ next.logs owner,
             entry.beforeView.application.publicView.ownTurn? owner ≠ some event :=
@@ -217,18 +217,18 @@ theorem firstTurn_withinDeadline_runRounds {horizon remaining count : Nat}
           (leaks := leaks) (past := next.logs owner)
           (view := next.observe (app)
             owner)).mpr ⟨next.application.ownTurn?_of_ready unique ready owned, never⟩
-        exact (firstTurn_inclusionFits timeouts leaks unique contract timely trace answered owned
+        exact (firstTurn_inclusionFits timeouts leaks unique timely meets trace answered owned
           ready
           first).withinDeadline
   | succ count ih =>
       have path := reactive_runRounds_graph_steps timeouts leaks
-        scheduler players (count + 1) execution next reached
+        builder players (count + 1) execution next reached
       obtain ⟨middle, moved, rest⟩ := Set.mem_iUnion₂.mp (PMF.support_bind .. ▸ reached)
       have budget : remaining + (count + 1) = (remaining + count) + 1 := by omega
       rw [budget] at trace
       obtain ⟨middleTrace⟩ := (app).raw_trace_round (inputs.map State.initial) horizon
-        scheduler players (remaining + count) execution middle trace moved
-      have calledMiddle := turnHasFreshCall_round unique contract timely players owner reference
+        builder players (remaining + count) execution middle trace moved
+      have calledMiddle := turnHasFreshCall_round unique timely meets players owner reference
         follows (remaining + count) execution middle trace answered truthful (submits _ path)
         called moved
       have truthfulMiddle := round_ownSubmissionsAtTurn

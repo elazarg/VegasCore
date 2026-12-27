@@ -8,10 +8,10 @@ public import GameTheoryExtensions.Analysis.Protocol.OneShotDeviation
 
 @[expose] public section
 
-/-! # A local behavioral deviation followed by the native continuation
+/-! # A local behavioral deviation followed by the ledger continuation
 
-Replacing one information site's law performs one physical response and then
-uses the original profile's remaining execution. Existing native decision recall
+Replacing one information site's law performs one ledger response and then
+uses the original profile's remaining execution. Existing ledger decision recall
 ensures that the replaced site cannot be visited again. The equalities concern
 the actual protocol and response menus, including arbitrary off-path histories.
 -/
@@ -25,42 +25,42 @@ open GameTheory GameTheory.Protocol GameTheory.Protocol.ExecutionProtocol
 
 variable {Principal : Type} [DecidableEq Principal] [Finite Principal]
   {app : ReactiveApplication Principal} (menu : app.ResponseMenu)
-  (initial : PMF app.State) (horizon : Nat) (scheduler : app.Scheduler)
+  (initial : PMF app.State) (horizon : Nat) (builder : app.Builder)
 
 /-- State projection also holds for prefixes shorter than the remaining horizon. -/
 theorem run_map_controlSteps
-    (profile : ∀ who, (menu.information initial horizon scheduler).BehavioralPolicy who)
-    (fuel : Nat) (history : (menu.protocol initial horizon scheduler).History) :
-    ((menu.information initial horizon scheduler).runBehavioralFrom profile fuel history).map
+    (profile : ∀ who, (menu.information initial horizon builder).BehavioralPolicy who)
+    (fuel : Nat) (history : (menu.protocol initial horizon builder).History) :
+    ((menu.information initial horizon builder).runBehavioralFrom profile fuel history).map
         History.state =
-      (fun law => law.bind (app.controlStep initial horizon scheduler
-        (menu.decodeProfile initial horizon scheduler profile)))^[fuel]
+      (fun law => law.bind (app.controlStep initial horizon builder
+        (menu.decodeProfile initial horizon builder profile)))^[fuel]
           (PMF.pure history.state) := by
-  let players := menu.decodeProfile initial horizon scheduler profile
+  let players := menu.decodeProfile initial horizon builder profile
   have encoded : (fun who => app.encodePolicy (players who)) =
-      fun who => menu.embedPolicy initial horizon scheduler who (profile who) := by
+      fun who => menu.embedPolicy initial horizon builder who (profile who) := by
     funext who
     exact app.encode_decodePolicy _
   calc
-    _ = (((menu.information initial horizon scheduler).runBehavioralFrom profile fuel history).map
-        (menu.toRawHistory initial horizon scheduler)).map History.state := by
+    _ = (((menu.information initial horizon builder).runBehavioralFrom profile fuel history).map
+        (menu.toRawHistory initial horizon builder)).map History.state := by
       rw [PMF.map_comp]
       rfl
     _ = _ := by
       rw [menu.run_embed,
         ← InformationModel.runSingleMoverBehavioralFrom_eq_runBehavioralFrom
-          (app.information initial horizon scheduler) (app.singleMover initial horizon scheduler),
+          (app.information initial horizon builder) (app.singleMover initial horizon builder),
         ← encoded, app.run_map_state]
       rfl
 
 theorem run_one_response
-    (profile : ∀ who, (menu.information initial horizon scheduler).BehavioralPolicy who)
-    (history : (menu.protocol initial horizon scheduler).History)
+    (profile : ∀ who, (menu.information initial horizon builder).BehavioralPolicy who)
+    (history : (menu.protocol initial horizon builder).History)
     (who : Principal) (remaining : Nat) (execution : app.Execution)
     (current : history.state = some ⟨remaining, some who, execution⟩) :
-    ((menu.information initial horizon scheduler).runBehavioralFrom profile 1 history).map
+    ((menu.information initial horizon builder).runBehavioralFrom profile 1 history).map
         History.state =
-      (menu.decodeProfile initial horizon scheduler profile who
+      (menu.decodeProfile initial horizon builder profile who
         (execution.logs who) (execution.observe app who)).map fun response =>
           some ⟨remaining, none, execution.respond app who response⟩ := by
   rw [menu.run_map_controlSteps]
@@ -69,29 +69,29 @@ theorem run_one_response
   exact PMF.bind_pure_comp _ _
 
 open Classical in
-/-- A pure information-site deviation performs the selected physical response
+/-- A pure information-site deviation performs the selected ledger response
 in the actual history evaluator, independently of the other players' policies. -/
 theorem run_commit_response
-    (profile : ∀ who, (menu.information initial horizon scheduler).BehavioralPolicy who)
-    (history : (menu.protocol initial horizon scheduler).History)
+    (profile : ∀ who, (menu.information initial horizon builder).BehavioralPolicy who)
+    (history : (menu.protocol initial horizon builder).History)
     (who : Principal) (remaining : Nat) (execution : app.Execution)
     (current : history.state = some ⟨remaining, some who, execution⟩)
-    (choice : (menu.information initial horizon scheduler).Choice who
-      ((menu.information initial horizon scheduler).infoOf who history.trace))
+    (choice : (menu.information initial horizon builder).Choice who
+      ((menu.information initial horizon builder).infoOf who history.trace))
     (response : app.Action) (selected : choice.1 = some response) :
-    ((menu.information initial horizon scheduler).runBehavioralFrom
-      (Profile.update (sig := (menu.information initial horizon scheduler).behavioralSignature)
+    ((menu.information initial horizon builder).runBehavioralFrom
+      (Profile.update (sig := (menu.information initial horizon builder).behavioralSignature)
         profile who ((profile who).commit
-          ((menu.information initial horizon scheduler).infoOf who history.trace) choice))
+          ((menu.information initial horizon builder).infoOf who history.trace) choice))
       1 history).map History.state =
         PMF.pure (some ⟨remaining, none, execution.respond app who response⟩) := by
   classical
-  have observed : (menu.information initial horizon scheduler).infoOf who history.trace =
+  have observed : (menu.information initial horizon builder).infoOf who history.trace =
       some (execution.logs who, execution.observe app who) := by
-    change (menu.signals initial horizon scheduler).infoOf who history.trace = _
+    change (menu.signals initial horizon builder).infoOf who history.trace = _
     rw [menu.info, current]
     simp [observe]
-  rw [menu.run_one_response initial horizon scheduler _ history who remaining execution current]
+  rw [menu.run_one_response initial horizon builder _ history who remaining execution current]
   simp only [decodeProfile, decodePolicy, embedPolicy, Profile.update_same, PMF.map_comp]
   rw [← observed]
   rw [InformationModel.BehavioralPolicy.commit_self, PMF.pure_map]
@@ -101,35 +101,35 @@ theorem run_commit_response
 
 open Classical in
 theorem run_local_distribution_finish
-    (profile : ∀ who, (menu.information initial horizon scheduler).BehavioralPolicy who)
-    (history : (menu.protocol initial horizon scheduler).History)
+    (profile : ∀ who, (menu.information initial horizon builder).BehavioralPolicy who)
+    (history : (menu.protocol initial horizon builder).History)
     (who : Principal) (remaining : Nat) (execution : app.Execution)
     (current : history.state = some ⟨remaining, some who, execution⟩)
-    (law : PMF ((menu.information initial horizon scheduler).Choice who
-      ((menu.information initial horizon scheduler).infoOf who history.trace)))
+    (law : PMF ((menu.information initial horizon builder).Choice who
+      ((menu.information initial horizon builder).infoOf who history.trace)))
     (fuel : Nat) (enough : app.rank horizon history.state ≤ fuel + 1) :
-    ((menu.information initial horizon scheduler).runBehavioralFrom
-      (Profile.update (sig := (menu.information initial horizon scheduler).behavioralSignature)
+    ((menu.information initial horizon builder).runBehavioralFrom
+      (Profile.update (sig := (menu.information initial horizon builder).behavioralSignature)
         profile who ((profile who).withLaw
-          ((menu.information initial horizon scheduler).infoOf who history.trace) law))
+          ((menu.information initial horizon builder).infoOf who history.trace) law))
       (fuel + 1) history).map History.state =
       (law.map (fun choice => choice.1.getD ⟨none⟩)).bind fun response =>
-        app.finish initial horizon scheduler (menu.decodeProfile initial horizon scheduler profile)
+        app.finish initial horizon builder (menu.decodeProfile initial horizon builder profile)
           (some ⟨remaining, none, execution.respond app who response⟩) := by
   classical
-  let model := menu.information initial horizon scheduler
+  let model := menu.information initial horizon builder
   let alternative := (profile who).withLaw (model.infoOf who history.trace) law
   let updated := Profile.update (sig := model.behavioralSignature) profile who alternative
-  have active : (menu.protocol initial horizon scheduler).active history.state who := by
+  have active : (menu.protocol initial horizon builder).active history.state who := by
     change app.actor history.state = some who
     rw [current]
     rfl
   have observed : model.infoOf who history.trace =
       some (execution.logs who, execution.observe app who) := by
-    change (menu.signals initial horizon scheduler).infoOf who history.trace = _
+    change (menu.signals initial horizon builder).infoOf who history.trace = _
     rw [menu.info, current]
     simp [observe]
-  have decoded : menu.decodeProfile initial horizon scheduler updated who
+  have decoded : menu.decodeProfile initial horizon builder updated who
       (execution.logs who) (execution.observe app who) =
         law.map (fun choice => choice.1.getD ⟨none⟩) := by
     simp only [decodeProfile, decodePolicy, embedPolicy, updated, Profile.update_same,
@@ -137,17 +137,17 @@ theorem run_local_distribution_finish
     rw [← observed]
     simp only [alternative, InformationModel.BehavioralPolicy.withLaw_self]
     rfl
-  have firstLaw := menu.run_one_response initial horizon scheduler updated history who
+  have firstLaw := menu.run_one_response initial horizon builder updated history who
     remaining execution current
   rw [decoded, PMF.map_comp] at firstLaw
   have split := model.one_step_then_baseline_eq_local_distribution
-    (menu.decisionRecall initial horizon scheduler).decisionInformationAntichain
+    (menu.decisionRecall initial horizon builder).decisionInformationAntichain
     profile who alternative history active fuel
   simp only [alternative, InformationModel.BehavioralPolicy.withLaw_self] at split
   rw [← split, PMF.map_bind]
   calc
     _ = (model.runBehavioralFrom updated 1 history).bind (fun next =>
-        app.finish initial horizon scheduler (menu.decodeProfile initial horizon scheduler profile)
+        app.finish initial horizon builder (menu.decodeProfile initial horizon builder profile)
           next.state) := by
       apply bind_congr_on_support _
       intro next supported
@@ -164,8 +164,8 @@ theorem run_local_distribution_finish
       change 2 * remaining ≤ fuel
       omega
     _ = ((model.runBehavioralFrom updated 1 history).map History.state).bind
-        (app.finish initial horizon scheduler
-          (menu.decodeProfile initial horizon scheduler profile)) := by
+        (app.finish initial horizon builder
+          (menu.decodeProfile initial horizon builder profile)) := by
       rw [PMF.bind_map]
       rfl
     _ = _ := by
@@ -176,23 +176,23 @@ open Classical in
 /-- A fixed assessment site can index the local lottery once its equality
 with the actual history's information is supplied explicitly. -/
 theorem run_local_distribution_finish_of_information
-    (profile : ∀ who, (menu.information initial horizon scheduler).BehavioralPolicy who)
-    (history : (menu.protocol initial horizon scheduler).History)
+    (profile : ∀ who, (menu.information initial horizon builder).BehavioralPolicy who)
+    (history : (menu.protocol initial horizon builder).History)
     (who : Principal) (remaining : Nat) (execution : app.Execution)
     (current : history.state = some ⟨remaining, some who, execution⟩)
-    (information : (menu.information initial horizon scheduler).InfoState who)
-    (observed : (menu.information initial horizon scheduler).infoOf who history.trace = information)
-    (law : PMF ((menu.information initial horizon scheduler).Choice who information))
+    (information : (menu.information initial horizon builder).InfoState who)
+    (observed : (menu.information initial horizon builder).infoOf who history.trace = information)
+    (law : PMF ((menu.information initial horizon builder).Choice who information))
     (fuel : Nat) (enough : app.rank horizon history.state ≤ fuel + 1) :
-    ((menu.information initial horizon scheduler).runBehavioralFrom
-      (Profile.update (sig := (menu.information initial horizon scheduler).behavioralSignature)
+    ((menu.information initial horizon builder).runBehavioralFrom
+      (Profile.update (sig := (menu.information initial horizon builder).behavioralSignature)
         profile who ((profile who).withLaw information law))
       (fuel + 1) history).map History.state =
       (law.map (fun choice => choice.1.getD ⟨none⟩)).bind fun response =>
-        app.finish initial horizon scheduler (menu.decodeProfile initial horizon scheduler profile)
+        app.finish initial horizon builder (menu.decodeProfile initial horizon builder profile)
           (some ⟨remaining, none, execution.respond app who response⟩) := by
   subst information
-  exact menu.run_local_distribution_finish initial horizon scheduler profile history who remaining
+  exact menu.run_local_distribution_finish initial horizon builder profile history who remaining
     execution
     current law fuel enough
 

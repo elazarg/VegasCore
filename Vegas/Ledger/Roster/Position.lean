@@ -17,7 +17,7 @@ noncomputable section
 
 namespace Vegas
 
-open GameTheory.Math.Probability Interaction EventGraphRuntime
+open GameTheory.Math.Probability Interaction Ledger
 
 variable {Player : Type}
   {L : IExpr} [IExpr.ResultTypes L]
@@ -84,7 +84,7 @@ theorem rosterPhaseEnding_tick (graph : EventGraph Player L)
     (rosterPhaseEnding graph event)[index + 1]? = some .tick := by
   have shape : rosterPhaseEnding graph event =
       (match graph.sequentialize.actor? event with
-        | none => ServiceInstruction.sample event
+        | none => BuilderInstruction.sample event
         | some owner => .includeLatest event owner) ::
         (List.replicate (event.val + 1) .tick ++ [.expire event]) := by
     unfold rosterPhaseEnding
@@ -98,7 +98,7 @@ theorem rosterPhaseEnding_expire (graph : EventGraph Player L)
     (rosterPhaseEnding graph event)[event.val + 2]? = some (.expire event) := by
   have shape : rosterPhaseEnding graph event =
       (match graph.sequentialize.actor? event with
-        | none => ServiceInstruction.sample event
+        | none => BuilderInstruction.sample event
         | some owner => .includeLatest event owner) ::
         (List.replicate (event.val + 1) .tick ++ [.expire event]) := by
     unfold rosterPhaseEnding

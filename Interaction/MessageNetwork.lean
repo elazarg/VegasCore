@@ -42,7 +42,7 @@ def publicView (network : MessageNetwork Principal Payload) : PublicView Princip
 
 /-- The authored traffic and clock snapshots at a reading opportunity.
 The snapshots record the clock and number of admissions before each
-service action. They are inputs to the transport law. -/
+action. They are inputs to the transport law. -/
 structure ObservationContext (Principal Payload : Type) where
   pending : List (Message Principal Payload)
   inputs : List (Message Principal Payload)
@@ -50,7 +50,7 @@ structure ObservationContext (Principal Payload : Type) where
   history : List (Nat × Nat)
 
 /-- The transport selects pending identifiers using the current traffic
-and its service history. The result is private to the observer. -/
+and its ledger history. The result is private to the observer. -/
 abbrev ObservationRule (Principal Payload : Type) :=
   Principal → ObservationContext Principal Payload →
     PMF (Finset (MessageId Principal))

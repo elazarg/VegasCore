@@ -9,11 +9,11 @@ public import Vegas.Ledger.Response.ExecutionFacts
 
 @[expose] public section
 
-/-! # Recalled transmissions at periodic callbacks -/
+/-! # Recalled transmissions at periodic activations -/
 
 noncomputable section
 
-namespace Vegas.EventGraphRuntime.PeriodicService
+namespace Vegas.Ledger.Periodic
 
 open Interaction
 
@@ -24,7 +24,7 @@ variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
 
 local notation "app" => reactiveApplication (timeouts graph) leaks
 local notation "startLaw" => initial graph leaks inputLaw
-local notation "schedule" => scheduler graph roster leaks
+local notation "schedule" => builder graph roster leaks
 
 private def RecallBefore (control : (app).Control) : Prop :=
   ∀ owner, ∀ entry ∈ control.execution.logs owner,
@@ -55,7 +55,7 @@ private theorem recallBefore_history {state}
           change _ + 1 ≤ execution.environmentRecall.length at before
           change _ + 0 ≤ execution.environmentRecall.length
           omega
-        · obtain ⟨cycle, _, clock, cursor⟩ := active_callback _ prior owner rfl
+        · obtain ⟨cycle, _, clock, cursor⟩ := active_activation _ prior owner rfl
           rw [view]
           change execution.application.clock * width + _ + 1 + 0 ≤ _
           change execution.application.clock = cycle at clock
@@ -74,14 +74,14 @@ private theorem recallBefore_history {state}
           change _ + 0 ≤ execution.environmentRecall.length at before
           split <;> omega
 
-/-- At the owner's callback all of their remembered responses come from earlier
-cycles. Each player has just one callback slot in an offered cycle. -/
-theorem recalled_clock_lt_at_callback (control : (app).Control)
+/-- At the owner's activation all of their remembered responses come from earlier
+cycles. Each player has just one activation slot in an offered cycle. -/
+theorem recalled_clock_lt_at_activation (control : (app).Control)
     (trace : ((app).protocol startLaw horizon schedule).Trace (some control))
     (owner : Player) (active : control.actor = some owner)
     (entry : (app).PlayerEntry) (member : entry ∈ control.execution.logs owner) :
     entry.beforeView.application.publicView.clock < control.execution.application.clock := by
-  obtain ⟨cycle, _, clock, cursor⟩ := active_callback control trace owner active
+  obtain ⟨cycle, _, clock, cursor⟩ := active_activation control trace owner active
   have before := recallBefore_history trace owner entry member
   rw [active, cursor] at before
   rw [clock]
@@ -152,7 +152,7 @@ theorem recalled_clocks_nodup (control : (app).Control)
             refine ⟨?_, ih⟩
             rintro inside
             obtain ⟨earlier, member, eq⟩ := List.mem_map.mp inside
-            exact (recalled_clock_lt_at_callback _ prior owner rfl earlier member).ne eq
+            exact (recalled_clock_lt_at_activation _ prior owner rfl earlier member).ne eq
           · rwa [(app).respond_recall_other _ _ _ same]
         | none =>
           cases remaining with
@@ -165,8 +165,8 @@ theorem recalled_clocks_nodup (control : (app).Control)
   exact all trace
 
 /-- At the inclusion of a packet for an event still ready at its last useful
-callback, its uniquely identified submission must be that callback's response. -/
-theorem emission_eq_at_last_callback (control : (app).Control)
+activation, its uniquely identified submission must be that activation's response. -/
+theorem emission_eq_at_last_activation (control : (app).Control)
     (trace : ((app).protocol startLaw horizon schedule).Trace (some control))
     (id : MessageId Player) (chosen : (.include id) ∈
       (schedule control.execution.environmentRecall
@@ -176,13 +176,13 @@ theorem emission_eq_at_last_callback (control : (app).Control)
     (message : Message Player (app).Payload) (emitted : sent.emitted = some message)
     (pending : message ∈ control.execution.network.pending)
     (deadline : Nat) (lastCycle : last.beforeView.application.publicView.clock =
-      lastTimelyCycle deadline) (timely : control.execution.application.clock < deadline) :
+      lastTimelyCycle deadline) (meets : control.execution.application.clock < deadline) :
     sent = last := by
   have inclusion := processing_clock_of_emission control trace id chosen who sent submitted
     message emitted pending
   obtain ⟨origin, ⟨legal⟩, active, viewed⟩ :=
     (app).recorded_response_prefix startLaw horizon schedule control trace who sent submitted
-  obtain ⟨cycle, odd, clock, _⟩ := active_callback origin legal who active
+  obtain ⟨cycle, odd, clock, _⟩ := active_activation origin legal who active
   have sentClock : sent.beforeView.application.publicView.clock = cycle := viewed ▸ clock
   have earlier := recallBefore_history trace who last recorded
   have here := clock_history control trace
@@ -196,13 +196,13 @@ theorem emission_eq_at_last_callback (control : (app).Control)
   rw [sentClock, lastCycle]
   rw [sentClock] at inclusion
   rw [lastCycle] at order
-  have bound := ((callback_timely_iff deadline cycle odd).mp (inclusion ▸ timely)).1
+  have bound := ((activation_timely_iff deadline cycle odd).mp (inclusion ▸ meets)).1
   have parity := lastTimelyCycle_odd deadline
   omega
 
-/-- A periodic callback begins with no pending message from its owner, even when
+/-- A periodic activation begins with no pending message from its owner, even when
 previous calls were malformed or repeatedly targeted the same event. -/
-theorem pending_sender_ne_at_callback (control : (app).Control)
+theorem pending_sender_ne_at_activation (control : (app).Control)
     (trace : ((app).protocol startLaw horizon schedule).Trace (some control))
     (owner : Player) (active : control.actor = some owner)
     (message : Message Player (app).Payload)
@@ -212,14 +212,14 @@ theorem pending_sender_ne_at_callback (control : (app).Control)
   obtain ⟨entry, logged, _, _, emitted, _⟩ :=
     ((app).history_provenance startLaw horizon schedule trace).pending message member
   rw [same] at logged
-  obtain ⟨cycle, _, clock, cursor⟩ := active_callback control trace owner active
+  obtain ⟨cycle, _, clock, cursor⟩ := active_activation control trace owner active
   have processed : cycle * width + packetBudget ≤ control.execution.environmentRecall.length := by
     rw [cursor]
     unfold ownerSlot
     split <;> omega
   have late := pending_entry_clock_ge control trace cycle processed owner entry logged
     message emitted member
-  have early := recalled_clock_lt_at_callback control trace owner active entry logged
+  have early := recalled_clock_lt_at_activation control trace owner active entry logged
   omega
 
-end Vegas.EventGraphRuntime.PeriodicService
+end Vegas.Ledger.Periodic

@@ -10,7 +10,7 @@ public import Mathlib.Data.Nat.Find
 
 /-! # Finite event orders and completed cuts
 
-This module contains the source- and runtime-independent dependency carrier for
+This module contains the dependency carrier, independent of source and ledger, for
 event graphs. Event identifiers are numbered in one fixed topological rank,
 but readiness permits every event whose direct predecessors are complete; the
 rank does not select the next event to execute.

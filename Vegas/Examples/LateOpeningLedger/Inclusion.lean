@@ -6,12 +6,12 @@ public import Vegas.Examples.LateOpeningLedger.Paths
 
 @[expose] public section
 
-/-! # Native late inclusion, expiry and remembered disclosure -/
+/-! # Ledger late inclusion, expiry and remembered disclosure -/
 
 noncomputable section
 namespace Vegas.Examples.LateOpeningLedger
-open SourceProgram EventGraph EventGraphRuntime Interaction
-open GameTheory.Math.Probability GameTheory.Protocol LateOpeningRuntimeSource
+open SourceProgram EventGraph Ledger Interaction
+open GameTheory.Math.Probability GameTheory.Protocol LateOpeningSource
 
 theorem lottery_command_law (q : Chance)
     (bit : Bool) (label : Fin 3) (slot : Fin 2) (seen : Bool) :
@@ -25,23 +25,23 @@ theorem lottery_command_law (q : Chance)
   rw [selected]
 
 theorem initial_opening_ready (bit : Bool) (label : Fin 3) :
-    ({ initialPhysical bit label with clock := 2 } : app.State).config.cut.Ready aliceEvent := by
+    ({ initialLedger bit label with clock := 2 } : app.State).config.cut.Ready aliceEvent := by
   refine ⟨?_, ?_⟩
-  · change aliceEvent ∉ (∅ : Finset nativeGraph.EventId)
+  · change aliceEvent ∉ (∅ : Finset ledgerGraph.EventId)
     decide
-  · change (∅ : Finset nativeGraph.EventId) ⊆ ∅
+  · change (∅ : Finset ledgerGraph.EventId) ⊆ ∅
     exact Finset.empty_subset _
 
-def openedPhysical (bit : Bool) (label : Fin 3) : app.State :=
-  ({ initialPhysical bit label with clock := 2 } : app.State).complete aliceEvent
+def openedLedger (bit : Bool) (label : Fin 3) : app.State :=
+  ({ initialLedger bit label with clock := 2 } : app.State).complete aliceEvent
     (initial_opening_ready bit label) true (.success bit)
 
 /-- The actual contract accepts the certified late envelope before its
 deadline and stores Alice's initialized immutable bit as a successful publication. -/
 theorem handle_late_opening (bit : Bool) (label : Fin 3) (slot : Fin 2) (seen : Bool) :
     app.handle (beforeLottery bit label slot seen).application (openingMessage bit) =
-      some (openedPhysical bit label) := by
-  rw [beforeLottery_physical,
+      some (openedLedger bit label) := by
+  rw [beforeLottery_ledger,
     reactiveApplication_handle_of_tokenValid deadlines leaks
       _ _ (by rfl)]
   change (handle deadlines _ ⟨(alice, 0), .opening aliceEvent aliceCandidate ⟨.bool, bit⟩⟩).map
@@ -51,7 +51,7 @@ theorem handle_late_opening (bit : Bool) (label : Fin 3) (slot : Fin 2) (seen : 
     (initial_opening_ready bit label)
     (by change 2 - 0 < 3; decide) (by change alice ∉ (∅ : Finset Player); simp)
     rfl rfl rfl bit rfl rfl (.success bit) rfl, Option.map_some]
-  exact congrArg some (State.drain_eq_of_empty (openedPhysical bit label) rfl)
+  exact congrArg some (State.drain_eq_of_empty (openedLedger bit label) rfl)
 
 theorem beforeLottery_lookup (bit : Bool) (label : Fin 3) (slot : Fin 2) (seen : Bool) :
     (beforeLottery bit label slot seen).network.lookup (alice, 0) = some (openingMessage bit) := by
@@ -68,8 +68,8 @@ def omittedLottery (bit : Bool) (label : Fin 3) (slot : Fin 2) (seen : Bool) : a
   let pending := beforeLottery bit label slot seen
   recorded pending .wait pending.application
 
-theorem acceptedLottery_physical (bit : Bool) (label : Fin 3) (slot : Fin 2) (seen : Bool) :
-    (acceptedLottery bit label slot seen).application = openedPhysical bit label := by
+theorem acceptedLottery_ledger (bit : Bool) (label : Fin 3) (slot : Fin 2) (seen : Bool) :
+    (acceptedLottery bit label slot seen).application = openedLedger bit label := by
   change ((beforeLottery bit label slot seen).includePending app (alice, 0)).application = _
   unfold ReactiveApplication.Execution.includePending
   rw [MessageNetwork.includePending, beforeLottery_lookup]
@@ -101,7 +101,7 @@ theorem acceptedLottery_pending (bit : Bool) (label : Fin 3) (slot : Fin 2) (see
 
 theorem lottery_round (q : Chance)
     (bit : Bool) (label : Fin 3) (slot : Fin 2) (seen : Bool) :
-    app.round (scheduler q) (latePlayers bit slot)
+    app.round (builder q) (latePlayers bit slot)
       (beforeLottery bit label slot seen) =
       mix q.1 q.2.1 q.2.2
         (PMF.pure (acceptedLottery bit label slot seen))
@@ -117,13 +117,13 @@ theorem lottery_round (q : Chance)
     rw [recorded_wait, PMF.pure_bind]
     rfl
 
-theorem openedPhysical_done (bit : Bool) (label : Fin 3) :
-    aliceEvent ∈ (openedPhysical bit label).config.cut.completed := by
-  change aliceEvent ∈ insert aliceEvent (∅ : Finset nativeGraph.EventId)
+theorem openedLedger_done (bit : Bool) (label : Fin 3) :
+    aliceEvent ∈ (openedLedger bit label).config.cut.completed := by
+  change aliceEvent ∈ insert aliceEvent (∅ : Finset ledgerGraph.EventId)
   exact Finset.mem_insert_self _ _
 
-theorem openedPhysical_bit (bit : Bool) (label : Fin 3) :
-    (openedPhysical bit label).config.store (.inr aliceEvent) = some (.success bit) := by
+theorem openedLedger_bit (bit : Bool) (label : Fin 3) :
+    (openedLedger bit label).config.store (.inr aliceEvent) = some (.success bit) := by
   rfl
 
 end Vegas.Examples.LateOpeningLedger

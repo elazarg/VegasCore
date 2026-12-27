@@ -11,7 +11,7 @@ public import Vegas.Source.ProtocolTermination
 The continuation law below selects the existing source runner at the current
 program point. The protocol law agrees with it after every history, not only
 from initialization. The horizon counts remaining source instructions; it is
-not a renewed runtime deadline or service budget.
+not a renewed deadline or activation budget.
 -/
 
 noncomputable section

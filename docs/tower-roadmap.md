@@ -102,7 +102,7 @@ These results restrict the design of every later step.
   payoff is fixed, which is what the paper calls a disqualification utility. The difference matters on the ledger with visible
   pending messages. In one program, every forfeit is defeated by some reward and
   inclusion probability, for all large enough deposits
-  (`Vegas.Examples.LateOpeningLedger.no_uniform_native_forfeit`).
+  (`Vegas.Examples.LateOpeningLedger.no_uniform_ledger_forfeit`).
 
 ## Route
 
@@ -167,7 +167,7 @@ This step adds equilibria in which players omit actions on purpose. It uses the 
 
 **The class.** The private inputs satisfy the conditions of item 3, there are finitely many values,
 and a player that failed gets a fixed payoff. The guards are arbitrary, and so is the rule for who sees pending
-messages. The scheduler may read them.
+messages. The builder may read them.
 
 **The argument.**
 
@@ -216,7 +216,7 @@ one proof. What the two programs do differently is in `Vegas.ProgramOutline`.
 * *Where a history of the ledger stands* (`Vegas.place`). A state of a program determines its
   history (`Vegas.SourceProgram.Setup.state_injective`), so this is read from the ledger's state.
 * *What the contract shows after a completion*
-  (`Vegas.EventGraphRuntime.State.Renewed.publicView`). The record of a delivery adds one
+  (`Vegas.Ledger.State.Renewed.publicView`). The record of a delivery adds one
   hidden value to what the network shows, the one that the open event discloses
   (`Vegas.DeliveryRecord`).
 * *What matters of a history*: what everyone sees, and what the players that have not failed know
@@ -257,7 +257,7 @@ conditions. A known initial state satisfies both.
   which every player knows a part can violate it.
 
 An auction with independent private values is an instance on the raw ledger
-(`Vegas.Examples.BoundedAuctionService.withholding_equilibrium_preserved`).
+(`Vegas.Examples.BoundedAuctionLedger.withholding_equilibrium_preserved`).
 
 *Are both conditions needed?* For decisions, the second one is. In a program that violates only this
 condition, no sequential equilibrium of the one-packet game keeps the decisions

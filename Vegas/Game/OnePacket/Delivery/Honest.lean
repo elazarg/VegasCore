@@ -19,23 +19,23 @@ noncomputable section
 namespace Vegas
 
 open SourceProgram GameTheory GameTheory.Protocol GameTheory.Protocol.ExecutionProtocol
-  GameTheory.Protocol.InformationModel GameTheory.Math.Probability Interaction EventGraphRuntime
+  GameTheory.Protocol.InformationModel GameTheory.Math.Probability Interaction Ledger
 
 variable {Player : Type} [DecidableEq Player] [Fintype Player] {L : IExpr} [IExpr.ResultTypes L]
   {setup : Setup (Player := Player) (L := L)} {O : ProgramOutline setup false}
   {timeouts : EventTimeouts setup.informationGraph}
   {leaks : MessageNetwork.ObservationRule Player (WitnessedPacket setup.informationGraph)}
   {bounds : MessageBounds setup.informationGraph} {horizon : Nat}
-  {scheduler : (application setup timeouts leaks).Scheduler}
+  {builder : (application setup timeouts leaks).Builder}
 
-local notation "N" => onePacketInformation setup timeouts leaks bounds horizon scheduler
-local notation "D" => delivery O timeouts leaks bounds horizon scheduler
+local notation "N" => onePacketInformation setup timeouts leaks bounds horizon builder
+local notation "D" => delivery O timeouts leaks bounds horizon builder
 
 /-- If players may not omit actions, then whoever is asked without a turn can only keep silent. -/
 theorem delivery_idles {h : (onePacketProtocol setup timeouts leaks bounds horizon
-      scheduler).History} {x : setup.intendedProtocol.History}
+      builder).History} {x : setup.intendedProtocol.History}
     {d : DeliveryRecord setup timeouts leaks} {who : Player} (placed : (D).place h = some (x, d))
-    (active : (onePacketProtocol setup timeouts leaks bounds horizon scheduler).active h.state who)
+    (active : (onePacketProtocol setup timeouts leaks bounds horizon builder).active h.state who)
     (idle : d.turn = none) (choice : (N).Choice who ((N).infoOf who h.trace)) :
     choice = (D).silence who ((N).infoOf who h.trace) := by
   rcases place_cases placed with ⟨before, _, _⟩ | ⟨control, _, _, stands, rfl⟩
@@ -55,7 +55,7 @@ theorem delivery_idles {h : (onePacketProtocol setup timeouts leaks bounds horiz
 theorem honestProfile_plays (laws : (D).Laws)
     (intended : setup.intendedModel.BehavioralAssessment) :
     (D).Plays (honestProfile setup timeouts leaks bounds (initialDistribution setup) horizon
-      scheduler intended) intended.strategy fun _ => PMF.pure (some .send) := by
+      builder intended) intended.strategy fun _ => PMF.pure (some .send) := by
   intro who info asked
   rcases laws.own_or_idle asked with own | ⟨h, x, d, placed, _, active, idle, rfl⟩
   swap
@@ -70,12 +70,12 @@ theorem honestProfile_plays (laws : (D).Laws)
 
 /-- **Honest play stays on the program and is never late.** -/
 theorem honest_run_intended [(application setup timeouts leaks).FiniteNature
-      (initialDistribution setup) scheduler]
+      (initialDistribution setup) builder]
     (laws : (D).Laws)
     (intended : setup.intendedModel.BehavioralAssessment) {fuel : Nat}
-    {h : (onePacketProtocol setup timeouts leaks bounds horizon scheduler).History}
+    {h : (onePacketProtocol setup timeouts leaks bounds horizon builder).History}
     (reached : h ∈ ((N).runBehavioral (honestProfile setup timeouts leaks bounds
-      (initialDistribution setup) horizon scheduler intended) fuel).support) :
+      (initialDistribution setup) horizon builder intended) fuel).support) :
     (∀ control, h.state = some control → ∃ point,
       decodedPoint setup control.execution.application.config = some point ∧
         ProtocolState.Intended setup.program point) ∧
@@ -98,7 +98,7 @@ theorem honest_run_intended [(application setup timeouts leaks).FiniteNature
     rcases place_cases placed with ⟨before, -, -⟩ | ⟨control, _, _, stands, same'⟩
     · have info : (N).infoOf who h.trace = none := by
         refine ((bounds.onePacketMenu timeouts leaks).info (initialDistribution setup) horizon
-          scheduler who h.trace).trans ?_
+          builder who h.trace).trans ?_
         rw [before]
         rfl
       cases info.symm.trans same

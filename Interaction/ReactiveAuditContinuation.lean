@@ -21,7 +21,7 @@ variable {Principal : Type} [DecidableEq Principal] [Finite Principal]
 The checker may depend on the entire earlier same-author input context. -/
 theorem audit_collection_continuation
     (menu : app.ResponseMenu) (initial : PMF app.State) (horizon : Nat)
-    (scheduler : app.Scheduler)
+    (builder : app.Builder)
     (verdict : List (Message Principal app.Payload) → Message Principal app.Payload → Bool)
     (congruent : ∀ left right message,
       (∀ other, (other ∈ left ∧ other.sender = message.sender ∧ other.id.2 < message.id.2) ↔
@@ -32,16 +32,16 @@ theorem audit_collection_continuation
       verdict (traffic.map TrafficRecord.envelope) record.envelope = false →
       bound record.envelope.sender ≤
         (((audit traffic).map (fun charges => charges record.envelope.sender)) true).toReal)
-    (profile : ∀ who, (menu.information initial horizon scheduler).BehavioralPolicy who)
-    (fuel : Nat) (history : (menu.protocol initial horizon scheduler).History)
+    (profile : ∀ who, (menu.information initial horizon builder).BehavioralPolicy who)
+    (fuel : Nat) (history : (menu.protocol initial horizon builder).History)
     (control : app.Control) (current : history.state = some control)
     (message : Message Principal app.Payload) (present : message ∈ control.execution.network.inputs)
     (forbidden : verdict control.execution.network.inputs message = false) :
     bound message.sender ≤
-      expect ((menu.information initial horizon scheduler).runBehavioralFrom profile fuel history)
+      expect ((menu.information initial horizon builder).runBehavioralFrom profile fuel history)
         (fun final => TerminalAudit.charge app.stateTraffic audit final.state message.sender) := by
-  let model := menu.information initial horizon scheduler
-  let protocol := menu.protocol initial horizon scheduler
+  let model := menu.information initial horizon builder
+  let protocol := menu.protocol initial horizon builder
   calc
     bound message.sender =
         expect (model.runBehavioralFrom profile fuel history)
@@ -51,14 +51,14 @@ theorem audit_collection_continuation
       refine expect_mono ?_ (payoffIntegrable_constant _ _)
         (TerminalAudit.payoffIntegrable_charge _ _ _ _)
       intro final supported
-      have path := menu.reaches_raw initial horizon scheduler
+      have path := menu.reaches_raw initial horizon builder
         (protocol.runRandomizedFor_reachesWithin (model.randomizedChooser profile) fuel history
           final supported)
-      have traffic := app.stateTraffic_reaches initial horizon scheduler path
+      have traffic := app.stateTraffic_reaches initial horizon builder path
       change app.stateTraffic history.state <+: app.stateTraffic final.state at traffic
       rw [current] at traffic
-      have currentInputs := app.stateTraffic_inputs initial horizon scheduler
-        (menu.toRawTrace initial horizon scheduler history.trace)
+      have currentInputs := app.stateTraffic_inputs initial horizon builder
+        (menu.toRawTrace initial horizon builder history.trace)
       change (app.stateTraffic history.state).map ReactiveApplication.TrafficRecord.envelope =
         history.state.elim [] (fun control => control.execution.network.inputs) at currentInputs
       rw [current] at currentInputs
@@ -72,8 +72,8 @@ theorem audit_collection_continuation
       | some after =>
           have retained := app.earlier_inputs_reaches path control after current finalState message
             present
-          have finalInputs := app.stateTraffic_inputs initial horizon scheduler
-            (menu.toRawTrace initial horizon scheduler final.trace)
+          have finalInputs := app.stateTraffic_inputs initial horizon builder
+            (menu.toRawTrace initial horizon builder final.trace)
           change (app.stateTraffic final.state).map ReactiveApplication.TrafficRecord.envelope =
             final.state.elim [] (fun control => control.execution.network.inputs) at finalInputs
           rw [finalState] at finalInputs kept

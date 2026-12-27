@@ -13,12 +13,12 @@ public import Vegas.Compile.EventGraphPolicyBacktranslation
 
 @[expose] public section
 
-/-! # Reconstructing native checkpoint observations
+/-! # Reconstructing ledger checkpoint observations
 
 At active-player checkpoints, source observation equality determines the masked
 semantic store, record of disqualifications and owner's original completion actions.
 Sequential reachability determines completion order.
-The remaining service and network fields are stated separately as operational
+The remaining fields of the builder and the network are stated separately as operational
 equalities; no information-fiber or posterior correspondence is assumed.
 -/
 
@@ -28,22 +28,22 @@ namespace Vegas
 
 open SourceProgram
 
-open Interaction EventGraphRuntime
+open Interaction Ledger
 
 variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
   (setup : Setup (Player := Player) (L := L)) {deps : setup.dataflowGraph.Dependencies}
 
 /-- Reference coverage is unaffected by replacing the dependency order with
-the sequential order used by the service. -/
+the sequential order used by the ledger. -/
 theorem checkpoint_visible_coverage {Γ : SourceCtx Player L}
     (refs : ContextRefs (graphLayout setup.program) Γ) (offset : Nat)
     (covered : refs.CoversPrefix setup.program offset)
-    (config : (serviceGraph setup deps).Config) (ordered : config.cut.IsPrefix offset)
-    (who : Player) (field : (serviceGraph setup deps).Field)
+    (config : (compiledGraph setup deps).Config) (ordered : config.cut.IsPrefix offset)
+    (who : Player) (field : (compiledGraph setup deps).Field)
     (absent : ¬ refs.CoversVisible who field) :
-    (serviceGraph setup deps).playerStore who config.store field = none := by
-  by_cases visible : (serviceGraph setup deps).fieldVisibleTo who field
-  · rw [(serviceGraph setup deps).playerStore_of_visible who config.store field visible]
+    (compiledGraph setup deps).playerStore who config.store field = none := by
+  by_cases visible : (compiledGraph setup deps).fieldVisibleTo who field
+  · rw [(compiledGraph setup deps).playerStore_of_visible who config.store field visible]
     cases field with
     | inl input =>
         obtain ⟨name, cell, source, found⟩ := covered.1 input
@@ -72,37 +72,37 @@ theorem checkpoint_visible_coverage {Γ : SourceCtx Player L}
           cases output : config.outputs event with
           | none => rfl
           | some value => simp [output] at unavailable
-  · exact (serviceGraph setup deps).playerStore_of_hidden who config.store field visible
+  · exact (compiledGraph setup deps).playerStore_of_hidden who config.store field visible
 
 theorem checkpoint_playerStore {Γ : SourceCtx Player L}
     (refs : ContextRefs (graphLayout setup.program) Γ) (offset : Nat)
     (covered : refs.CoversPrefix setup.program offset)
-    (config : (serviceGraph setup deps).Config) (ordered : config.cut.IsPrefix offset)
+    (config : (compiledGraph setup deps).Config) (ordered : config.cut.IsPrefix offset)
     (source : State L Γ) (agree : refs.Agrees source config.store) (who : Player) :
-    (serviceGraph setup deps).playerStore who config.store =
+    (compiledGraph setup deps).playerStore who config.store =
       encodeObservationStore who refs (sourceObserve who source) := by
   symm
-  exact encodeObservationStore_eq_playerStore (graph := serviceGraph setup deps) who refs source
+  exact encodeObservationStore_eq_playerStore (graph := compiledGraph setup deps) who refs source
     config.store agree (checkpoint_visible_coverage setup refs offset covered config ordered who)
 
 /-- Filtering chronological identities selects one owner's actual decisions
 when all of its completed events contain decisions. -/
 theorem ownCompletions_eventIds (who : Player)
-    (history : List (serviceGraph setup deps).Completion)
+    (history : List (compiledGraph setup deps).Completion)
     (decisions : ∀ completion ∈ history,
-      (serviceGraph setup deps).actor? completion.event = some who →
+      (compiledGraph setup deps).actor? completion.event = some who →
         completion.decision.isSome) :
-    ((serviceGraph setup deps).ownCompletions who history).map EventCompletion.event =
+    ((compiledGraph setup deps).ownCompletions who history).map EventCompletion.event =
       (history.map EventCompletion.event).filter
-        (fun event => (serviceGraph setup deps).actor? event = some who) := by
+        (fun event => (compiledGraph setup deps).actor? event = some who) := by
   have filters : history.filter (fun completion =>
-        (serviceGraph setup deps).actor? completion.event = some who ∧
+        (compiledGraph setup deps).actor? completion.event = some who ∧
           completion.decision.isSome) =
       history.filter (fun completion =>
-        (serviceGraph setup deps).actor? completion.event = some who) := by
+        (compiledGraph setup deps).actor? completion.event = some who) := by
     apply List.filter_congr
     intro completion member
-    by_cases owned : (serviceGraph setup deps).actor? completion.event = some who
+    by_cases owned : (compiledGraph setup deps).actor? completion.event = some who
     · simp [owned, decisions completion member owned]
     · simp [owned]
   simp only [EventGraph.ownCompletions, filters, List.filter_map]
@@ -111,8 +111,8 @@ theorem ownCompletions_eventIds (who : Player)
 /-- An active player's strategic actions are recoverable from source own-action
 history and public event identities; changing execution dependencies loses none. -/
 theorem ownCompletions_eq_of_decoded_eq (who : Player)
-    (left right : (serviceGraph setup deps).Config)
-    {leftInputs rightInputs : (serviceGraph setup deps).Inputs}
+    (left right : (compiledGraph setup deps).Config)
+    {leftInputs rightInputs : (compiledGraph setup deps).Inputs}
     (leftReachable : left.Reachable leftInputs) (rightReachable : right.Reachable rightInputs)
     (leftActive : who ∉ left.disqualified) (rightActive : who ∉ right.disqualified)
     (order : left.history.map EventCompletion.event =
@@ -121,16 +121,16 @@ theorem ownCompletions_eq_of_decoded_eq (who : Player)
         (left.history) who =
       decodeHistory setup.program
         (right.history) who) :
-    (serviceGraph setup deps).ownCompletions who left.history =
-      (serviceGraph setup deps).ownCompletions who right.history := by
-  have encoding (config : (serviceGraph setup deps).Config)
-      {inputs : (serviceGraph setup deps).Inputs} (reachable : config.Reachable inputs)
+    (compiledGraph setup deps).ownCompletions who left.history =
+      (compiledGraph setup deps).ownCompletions who right.history := by
+  have encoding (config : (compiledGraph setup deps).Config)
+      {inputs : (compiledGraph setup deps).Inputs} (reachable : config.Reachable inputs)
       (active : who ∉ config.disqualified) :
       encodeCompletions? setup.program
-          (((serviceGraph setup deps).ownCompletions who config.history).map
+          (((compiledGraph setup deps).ownCompletions who config.history).map
             EventCompletion.event)
           (decodeHistory setup.program (config.history) who) =
-        some (((serviceGraph setup deps).ownCompletions who config.history)) := by
+        some (((compiledGraph setup deps).ownCompletions who config.history)) := by
     let own := setup.informationGraph.ownCompletions who (config.history)
     have strategic : ∀ completion ∈ own, ∃ action sourceAction,
         completion.decision = some action ∧
@@ -159,9 +159,9 @@ theorem ownCompletions_eq_of_decoded_eq (who : Player)
     change encodeCompletions? setup.program (own.map EventCompletion.event)
       (decodeCompletions setup.program own) = some own at restored
     exact restored
-  have ids : ((serviceGraph setup deps).ownCompletions who left.history).map
+  have ids : ((compiledGraph setup deps).ownCompletions who left.history).map
         EventCompletion.event =
-      ((serviceGraph setup deps).ownCompletions who right.history).map
+      ((compiledGraph setup deps).ownCompletions who right.history).map
         EventCompletion.event := by
     rw [ownCompletions_eventIds setup who left.history
       (leftReachable.owned_decision_isSome_of_active who leftActive),
@@ -174,41 +174,41 @@ theorem ownCompletions_eq_of_decoded_eq (who : Player)
   exact mapped
 
 /-- At active source checkpoints with the same completion order, equal source
-views determine the entire native semantic observation, including original owner
+views determine the entire ledger semantic observation, including original owner
 actions and the record of disqualifications. Initialized secrets may be correlated. -/
 theorem checkpoint_playerObservation_eq_of_order {Γ : SourceCtx Player L}
     (refs : ContextRefs (graphLayout setup.program) Γ) (offset : Nat)
     (covered : refs.CoversPrefix setup.program offset) (who : Player)
     (left right : Config Player L Γ)
-    (nativeLeft nativeRight : (serviceGraph setup deps).Config)
-    {leftInputs rightInputs : (serviceGraph setup deps).Inputs}
-    (leftReachable : nativeLeft.Reachable leftInputs)
-    (rightReachable : nativeRight.Reachable rightInputs)
-    (leftActive : who ∉ nativeLeft.disqualified) (rightActive : who ∉ nativeRight.disqualified)
-    (order : nativeLeft.history.map EventCompletion.event =
-      nativeRight.history.map EventCompletion.event)
-    (leftPrefix : nativeLeft.cut.IsPrefix offset)
-    (rightPrefix : nativeRight.cut.IsPrefix offset)
-    (leftStore : refs.Agrees left.state nativeLeft.store)
-    (rightStore : refs.Agrees right.state nativeRight.store)
+    (ledgerLeft ledgerRight : (compiledGraph setup deps).Config)
+    {leftInputs rightInputs : (compiledGraph setup deps).Inputs}
+    (leftReachable : ledgerLeft.Reachable leftInputs)
+    (rightReachable : ledgerRight.Reachable rightInputs)
+    (leftActive : who ∉ ledgerLeft.disqualified) (rightActive : who ∉ ledgerRight.disqualified)
+    (order : ledgerLeft.history.map EventCompletion.event =
+      ledgerRight.history.map EventCompletion.event)
+    (leftPrefix : ledgerLeft.cut.IsPrefix offset)
+    (rightPrefix : ledgerRight.cut.IsPrefix offset)
+    (leftStore : refs.Agrees left.state ledgerLeft.store)
+    (rightStore : refs.Agrees right.state ledgerRight.store)
     (leftHistory : decodeHistory setup.program
-        (nativeLeft.history) = left.history)
+        (ledgerLeft.history) = left.history)
     (rightHistory : decodeHistory setup.program
-        (nativeRight.history) = right.history)
-    (leftDisqualifications : nativeLeft.disqualifications = left.disqualifications)
-    (rightDisqualifications : nativeRight.disqualifications = right.disqualifications)
+        (ledgerRight.history) = right.history)
+    (leftDisqualifications : ledgerLeft.disqualifications = left.disqualifications)
+    (rightDisqualifications : ledgerRight.disqualifications = right.disqualifications)
     (same : left.view who = right.view who) :
-    (serviceGraph setup deps).playerObserve who nativeLeft =
-      (serviceGraph setup deps).playerObserve who nativeRight := by
+    (compiledGraph setup deps).playerObserve who ledgerLeft =
+      (compiledGraph setup deps).playerObserve who ledgerRight := by
   apply EventPlayerObservation.ext
   · exact order
-  · change (serviceGraph setup deps).playerStore who nativeLeft.store =
-      (serviceGraph setup deps).playerStore who nativeRight.store
-    rw [checkpoint_playerStore setup refs offset covered nativeLeft leftPrefix left.state
-      leftStore who, checkpoint_playerStore setup refs offset covered nativeRight rightPrefix
+  · change (compiledGraph setup deps).playerStore who ledgerLeft.store =
+      (compiledGraph setup deps).playerStore who ledgerRight.store
+    rw [checkpoint_playerStore setup refs offset covered ledgerLeft leftPrefix left.state
+      leftStore who, checkpoint_playerStore setup refs offset covered ledgerRight rightPrefix
       right.state rightStore who]
     exact congrArg (encodeObservationStore who refs) (congrArg DecisionView.observation same)
-  · apply ownCompletions_eq_of_decoded_eq setup who nativeLeft nativeRight
+  · apply ownCompletions_eq_of_decoded_eq setup who ledgerLeft ledgerRight
       leftReachable rightReachable leftActive rightActive order
     rw [leftHistory, rightHistory]
     exact congrArg DecisionView.history same
@@ -219,7 +219,7 @@ end Vegas
 
 namespace Vegas.SourceCheckpoint
 
-open SourceProgram EventGraph EventGraphRuntime
+open SourceProgram EventGraph Ledger
 
 variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
   {setup : Setup (Player := Player) (L := L)}
@@ -228,19 +228,19 @@ variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
 theorem sourceView_eq_of_playerObserve
     {Γ : SourceCtx Player L} (refs : ContextRefs (graphLayout setup.program) Γ)
     (rank : Nat) (who : Player) (left right : Config Player L Γ)
-    (nativeLeft nativeRight : setup.informationGraph.Config)
-    (leftCheck : SourceCheckpoint setup left refs rank nativeLeft)
-    (rightCheck : SourceCheckpoint setup right refs rank nativeRight)
-    (same : setup.informationGraph.playerObserve who nativeLeft =
-      setup.informationGraph.playerObserve who nativeRight) :
+    (ledgerLeft ledgerRight : setup.informationGraph.Config)
+    (leftCheck : SourceCheckpoint setup left refs rank ledgerLeft)
+    (rightCheck : SourceCheckpoint setup right refs rank ledgerRight)
+    (same : setup.informationGraph.playerObserve who ledgerLeft =
+      setup.informationGraph.playerObserve who ledgerRight) :
     left.view who = right.view who := by
   have leftDecoded := decodeObservation?_playerStore_eq_some (graph := setup.informationGraph)
-    refs who left.state nativeLeft.store leftCheck.agrees
+    refs who left.state ledgerLeft.store leftCheck.agrees
   have rightDecoded := decodeObservation?_playerStore_eq_some (graph := setup.informationGraph)
-    refs who right.state nativeRight.store rightCheck.agrees
+    refs who right.state ledgerRight.store rightCheck.agrees
   have stores := congrArg EventPlayerObservation.store same
-  change setup.informationGraph.playerStore who nativeLeft.store =
-    setup.informationGraph.playerStore who nativeRight.store at stores
+  change setup.informationGraph.playerStore who ledgerLeft.store =
+    setup.informationGraph.playerStore who ledgerRight.store at stores
   rw [stores] at leftDecoded
   have observations := Option.some.inj (leftDecoded.symm.trans rightDecoded)
   have histories := congrArg (decodeCompletions setup.program)
@@ -260,30 +260,30 @@ complete graph observation, including event order, at terminal ranks as well. -/
 theorem playerObserve_eq_of_sourceView
     {Γ : SourceCtx Player L} (refs : ContextRefs (graphLayout setup.program) Γ)
     (rank : Nat) (covered : refs.CoversPrefix setup.program rank) (who : Player)
-    (left right : Config Player L Γ) (nativeLeft nativeRight : setup.informationGraph.Config)
+    (left right : Config Player L Γ) (ledgerLeft ledgerRight : setup.informationGraph.Config)
     {leftInputs rightInputs : setup.informationGraph.Inputs}
-    (leftReach : nativeLeft.Reachable leftInputs) (rightReach : nativeRight.Reachable rightInputs)
-    (leftActive : who ∉ nativeLeft.disqualified) (rightActive : who ∉ nativeRight.disqualified)
-    (leftCheck : SourceCheckpoint setup left refs rank nativeLeft)
-    (rightCheck : SourceCheckpoint setup right refs rank nativeRight)
+    (leftReach : ledgerLeft.Reachable leftInputs) (rightReach : ledgerRight.Reachable rightInputs)
+    (leftActive : who ∉ ledgerLeft.disqualified) (rightActive : who ∉ ledgerRight.disqualified)
+    (leftCheck : SourceCheckpoint setup left refs rank ledgerLeft)
+    (rightCheck : SourceCheckpoint setup right refs rank ledgerRight)
     (same : left.view who = right.view who) :
-    setup.informationGraph.playerObserve who nativeLeft =
-      setup.informationGraph.playerObserve who nativeRight := by
-  have order : nativeLeft.history.map EventCompletion.event =
-      nativeRight.history.map EventCompletion.event := by
+    setup.informationGraph.playerObserve who ledgerLeft =
+      setup.informationGraph.playerObserve who ledgerRight := by
+  have order : ledgerLeft.history.map EventCompletion.event =
+      ledgerRight.history.map EventCompletion.event := by
     apply List.map_injective_iff.mpr Fin.val_injective
     simp only [List.map_map, Function.comp_def]
     rw [history_map_val_of_reachable setup.informationGraph_total leftReach,
       history_map_val_of_reachable setup.informationGraph_total rightReach,
-      Config.history_length_of_isPrefix nativeLeft leftCheck.ordered,
-      Config.history_length_of_isPrefix nativeRight rightCheck.ordered]
+      Config.history_length_of_isPrefix ledgerLeft leftCheck.ordered,
+      Config.history_length_of_isPrefix ledgerRight rightCheck.ordered]
   exact checkpoint_playerObservation_eq_of_order setup refs rank covered who left right
-    nativeLeft nativeRight leftReach rightReach leftActive rightActive order leftCheck.ordered
+    ledgerLeft ledgerRight leftReach rightReach leftActive rightActive order leftCheck.ordered
     rightCheck.ordered leftCheck.agrees rightCheck.agrees leftCheck.history rightCheck.history
     leftCheck.disqualifications rightCheck.disqualifications same
 
 /-- The complete covered source successor view recovers the earlier source view
-along genuine source information-graph paths. No native intermediate cut is used. -/
+along genuine source information-graph paths. No ledger intermediate cut is used. -/
 theorem sourceView_reflects_at_path_end
     {Γ Δ : SourceCtx Player L}
     (beforeRefs : ContextRefs (graphLayout setup.program) Γ)
@@ -322,20 +322,20 @@ theorem keyView_eq_of_sourceView
     {deps : setup.dataflowGraph.Dependencies} {Γ : SourceCtx Player L}
     (refs : ContextRefs (graphLayout setup.program) Γ)
     (rank : Nat) (covered : refs.CoversPrefix setup.program rank) (who : Player)
-    (left right : Config Player L Γ) (nativeLeft nativeRight : setup.informationGraph.Config)
+    (left right : Config Player L Γ) (ledgerLeft ledgerRight : setup.informationGraph.Config)
     {leftInputs rightInputs : setup.informationGraph.Inputs}
-    (leftReach : nativeLeft.Reachable leftInputs) (rightReach : nativeRight.Reachable rightInputs)
-    (leftActive : who ∉ nativeLeft.disqualified) (rightActive : who ∉ nativeRight.disqualified)
-    (leftCheck : SourceCheckpoint setup left refs rank nativeLeft)
-    (rightCheck : SourceCheckpoint setup right refs rank nativeRight)
+    (leftReach : ledgerLeft.Reachable leftInputs) (rightReach : ledgerRight.Reachable rightInputs)
+    (leftActive : who ∉ ledgerLeft.disqualified) (rightActive : who ∉ ledgerRight.disqualified)
+    (leftCheck : SourceCheckpoint setup left refs rank ledgerLeft)
+    (rightCheck : SourceCheckpoint setup right refs rank ledgerRight)
     (same : left.view who = right.view who) :
-    keyView who (runKey ((serviceGraph setup deps).fromSequentialConfig nativeLeft)) =
-      keyView who (runKey ((serviceGraph setup deps).fromSequentialConfig nativeRight)) := by
+    keyView who (runKey ((compiledGraph setup deps).fromSequentialConfig ledgerLeft)) =
+      keyView who (runKey ((compiledGraph setup deps).fromSequentialConfig ledgerRight)) := by
   rw [keyView_fromSequentialConfig, keyView_fromSequentialConfig,
     keyView_runKey, keyView_runKey]
   exact congrArg (fun observation => some (setup.informationGraph.normalizeObservation who
-    observation)) (playerObserve_eq_of_sourceView refs rank covered who left right nativeLeft
-      nativeRight leftReach rightReach leftActive rightActive leftCheck rightCheck same)
+    observation)) (playerObserve_eq_of_sourceView refs rank covered who left right ledgerLeft
+      ledgerRight leftReach rightReach leftActive rightActive leftCheck rightCheck same)
 
 
 end Vegas.SourceCheckpoint

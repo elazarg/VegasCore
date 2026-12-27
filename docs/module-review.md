@@ -29,18 +29,18 @@ and the [architecture guide](module-architecture.md) for the main proof paths.
 | [Unilateral payoff bounds](../GameTheoryExtensions/Analysis/Protocol/UnilateralPayoffBound.lean) | Prove a terminal payoff bound against adaptive policies from support closure and a one-step inequality for each pure request. This works without constructing a coupling to a source response. |
 | [Pooled decisions](../GameTheoryExtensions/Analysis/Protocol/PooledDecision.lean) | Test a single lottery across several information sites with different interpretations of each option. The criterion uses the assessment's conditional beliefs and allows zero-reach sites. |
 | [Monetary exit](../Vegas/Game/Program/MonetaryExit.lean) | Determine when a fixed integer transfer realizes a specified exit utility. Two valuations after a disqualification for the same initial draw can rule out every draw-dependent exit. |
-| [Asynchronous intended equilibria](../Vegas/Game/Nash/IntendedAsync.lean) | Transfer an approximate Nash equilibrium of the intended game to turn-counted clients, given a bound on every native deviation against the first-turn clients. |
+| [Asynchronous intended equilibria](../Vegas/Game/Nash/IntendedApproximate.lean) | Transfer an approximate Nash equilibrium of the intended game to turn-counted clients, given a bound on every ledger deviation against the first-turn clients. |
 | [Audited clients as an implementation](../Vegas/Game/Client/Implementation.lean) and [distance from the attained laws](../GameTheoryExtensions/Analysis/Protocol/ImplementationDistance.lean) | State preservation as implementation of a target law, with a separate choice of what else a candidate has to satisfy. An implementation that is faithful to the assessment is the same as a compilation certificate, and a law that no equilibrium attains has a positive distance from those that are attained. |
 | [Compiled binding failure](../Vegas/Compile/BindingFailure.lean) | Trace a failed binding through its resolving publication to the owner's disqualification and positive failure count. This connects graph provenance to settlement. |
 
-## Physical execution and observation
+## Ledger execution and observation
 
 | Modules | Why the distinction matters |
 | --- | --- |
 | [Stopped recovery](../Interaction/ReactiveStoppedRecovery.lean) | `clientPolicy_runUntilHorizon` uses policy recovery from a supported execution to prove `firstTurn_client_event_config_distribution`. The separate terminal law starts at initialization and does not give this intermediate guarantee. |
 | [Stopped prefixes](../Vegas/Ledger/ProgramOrder/StoppedPrefix.lean) and [source projection](../Vegas/Game/Ledger/PrefixDistribution.lean) | Stop the actual clients at the first completion of a chosen event. Recover the canonical rank prefix, the normalized source state and the original typed state and disqualifications. Automatic completion may advance beyond the chosen event. |
-| [Initial decision](../Vegas/Ledger/ProgramOrder/InitialDecision.lean) | When a player's only decision is first, a graph policy reproduces the full configuration law of an arbitrary native deviation against a realizable reference. Later events can belong to other players. |
-| [Physical distance](../Interaction/ReactiveImplementationDistance.lean) and [late-opening readout](../Vegas/Examples/LateOpeningLedger/ReadoutDistance.lean) | Transfer compactness to decoded client execution. In the late-opening game an unattainable typed readout has a nearest equilibrium law at positive distance for each strictly funded deposit. |
+| [Initial decision](../Vegas/Ledger/ProgramOrder/InitialDecision.lean) | When a player's only decision is first, a graph policy reproduces the full configuration law of an arbitrary ledger deviation against a realizable reference. Later events can belong to other players. |
+| [Ledger distance](../Interaction/ReactiveImplementationDistance.lean) and [late-opening readout](../Vegas/Examples/LateOpeningLedger/ReadoutDistance.lean) | Transfer compactness to decoded client execution. In the late-opening game an unattainable typed readout has a nearest equilibrium law at positive distance for each strictly funded deposit. |
 | [Finite fidelity](../Vegas/Game/Client/FiniteFidelity.lean) and [finite compilation](../Vegas/Game/Client/FiniteCompilation.lean) | Express one-packet fidelity atom by atom and build a client compilation from verified finite readouts. Applying this to exported tables still requires matching their indices and probabilities to a specific service. |
 
 ## Standalone games and clients
@@ -53,12 +53,12 @@ and the [architecture guide](module-architecture.md) for the main proof paths.
 | [Matching client](../Vegas/Examples/Coordination/MatchingClient.lean) and [mismatch incentives](../Vegas/Examples/Coordination/MismatchIncentive.lean) | Check when matching strictly improves the receiver's payoff and bound the probability of a contrary publication required by a preserving equilibrium after disclosure. |
 | [Protected publication](../Vegas/Examples/LateOpeningLedger/EquilibriumProtection.lean) | Under the strict forfeit inequality, every supported early execution of an equilibrium completes the sender's event at the protected opportunity. |
 | [Off-path audit](../Vegas/Examples/OffPathAudit/Implementation.lean) | The same game and law admit faithful implementation and exclude faithful implementation with entirely rational strategy rows. |
-| [Payment runtime](../Vegas/Examples/ProgramPayments/Runtime.lean) and [native representation](../Vegas/Examples/ProgramPayments/NativeRepresentation.lean) | Compare source and runtime Nash choices as the bonus changes. Two actual executions with equal graph configurations require different handles, so the configuration cannot determine the callback observation or opening. |
+| [Payments](../Vegas/Examples/ProgramPayments/Equilibrium.lean) and [ledger representation](../Vegas/Examples/ProgramPayments/Representation.lean) | Compare source and ledger Nash choices as the bonus changes. Two actual executions with equal graph configurations require different handles, so the configuration cannot determine the activation observation or opening. |
 
 ### Odds–Evens
 
 * [Commitment observation](../Vegas/Examples/OddsEvens/CommitmentObservation.lean)
-  checks the fair posterior at Odd's first ready callback.
+  checks the fair posterior at Odd's first ready activation.
   [Honest commitment](../Vegas/Examples/OddsEvens/HonestCommitment.lean)
   excludes premature opening evidence and identifies the policy at that turn.
   [Commitment payoff](../Vegas/Examples/OddsEvens/CommitmentPayoff.lean)
@@ -69,7 +69,7 @@ and the [architecture guide](module-architecture.md) for the main proof paths.
 * [Decision](../Vegas/Examples/OddsEvens/ExecutableClient.lean),
   [input](../Vegas/Examples/OddsEvens/ClientInput.lean),
   [opening](../Vegas/Examples/OddsEvens/ClientOpening.lean) and
-  [output](../Vegas/Examples/OddsEvens/ClientOutput.lean) implement a callback
+  [output](../Vegas/Examples/OddsEvens/ClientOutput.lean) implement an activation
   driven by one coin. [Canonical slots](../Vegas/Ledger/Response/BoundedCanonicalSlot.lean)
   support its bounded binding encoder.
 * [Recall](../Vegas/Examples/OddsEvens/ClientRecall.lean) identifies the candidate
@@ -88,7 +88,7 @@ validators.
 * [Tables](../Tools/FiniteClientTables.lean) and [rows](../Tools/FiniteClientRows.lean)
   load the finite inputs and check algebraic sampling cuts.
   [Replay](../Tools/FiniteClientReplay.lean) checks a joint rational assignment
-  against the input, including the callback projection.
+  against the input, including the activation projection.
   [Replay tests](../Tools/FiniteClientReplayTests.lean) exercise the checker.
 * [Typed witnesses](../Tools/FiniteClientWitness.lean) and
   [indexed witnesses](../Tools/IndexedClientWitness.lean) connect replay to
@@ -98,7 +98,7 @@ validators.
   [Finite observation](../GameTheoryExtensions/Math/Probability/FiniteObservation.lean)
   connects the sums over observation fibers to pushforward laws. The
   [finite client guide](finite-client-compilation.md) states the additional
-  hypotheses for native equilibrium.
+  hypotheses for ledger equilibrium.
 
 ## Entry files
 

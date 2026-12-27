@@ -15,16 +15,16 @@ public import GameTheory.Analysis.Protocol.SequentialExistence
 noncomputable section
 namespace Vegas.Examples.LateOpeningLedger
 
-open SourceProgram EventGraphRuntime Interaction GameTheory.Protocol GameTheory.Math.Probability
-  GameTheory.Enforcement LateOpeningRuntimeSource
+open SourceProgram Ledger Interaction GameTheory.Protocol GameTheory.Math.Probability
+  GameTheory.Enforcement LateOpeningSource
 
 abbrev Chance := Set.Icc (0 : ℝ) 1
 
-def deadlines : EventTimeouts nativeGraph :=
+def deadlines : EventTimeouts ledgerGraph :=
   ⟨fun event => if event = bobRevealEvent then 4 else 3⟩
 
 /-- The receiver can inspect the pool between the two late opportunities. -/
-def leaks : MessageNetwork.ObservationRule Player (WitnessedPacket nativeGraph) :=
+def leaks : MessageNetwork.ObservationRule Player (WitnessedPacket ledgerGraph) :=
   fun who context => PMF.pure <| if who = bob ∧ context.clock = 1 then
     (context.pending.map Message.id).toFinset else ∅
 
@@ -50,24 +50,24 @@ def command (q : Chance) (slot : Nat) (view : app.EnvironmentView) : PMF app.Com
   | 2 | 6 | 9 | 15 | 16 | 17 | 21 | 22 | 23 | 24 => PMF.pure (.application .advanceClock)
   | _ => PMF.pure .wait
 
-def scheduler (q : Chance) : app.Scheduler := fun past view => command q past.length view
+def builder (q : Chance) : app.Builder := fun past view => command q past.length view
 
 abbrev horizon := 26
 
 instance : leaks.FiniteSupport where
   support_finite _ _ := by simp [leaks]
 
-instance (q : Chance) : app.FiniteNature initial (scheduler q) where
+instance (q : Chance) : app.FiniteNature initial (builder q) where
   toFiniteEnvironment := inferInstance
-  initial_finite := serviceInitialDistribution_support_finite setup setup.informationDependencies
-  scheduler_finite past view := by
+  initial_finite := ledgerInitialDistribution_support_finite setup setup.informationDependencies
+  builder_finite past view := by
     change (command q past.length view).support.Finite
     unfold command
     split <;> try simp only [PMF.support_pure, Set.finite_singleton]
     exact ((Set.finite_singleton _).union (Set.finite_singleton _)).subset fun x h => by
       simpa only [PMF.support_pure] using support_mix_subset _ _ _ _ _ h
 
-def bounds : MessageBounds nativeGraph where
+def bounds : MessageBounds ledgerGraph where
   candidateCount := horizon
   values := (Finset.univ.image fun bit : Bool => (⟨.bool, bit⟩ : Raw simpleExpr)) ∪
     (Finset.univ.image fun label : Fin 3 => (⟨.range 0 2, labelValue label⟩ : Raw simpleExpr)) ∪
@@ -86,12 +86,12 @@ def payoff (reward forfeit : ℝ) (deposit : Player → ℝ) (state : app.Protoc
     state who
 
 theorem equilibrium_exists (q : Chance) (reward forfeit : ℝ) (deposit : Player → ℝ) :
-    ∃ assessment : (menu.information initial horizon (scheduler q)).BehavioralAssessment,
+    ∃ assessment : (menu.information initial horizon (builder q)).BehavioralAssessment,
       assessment.IsSequentialEquilibrium (menu.decisionInformationAntichain initial horizon
-        (scheduler q)) (menu.bounded initial horizon (scheduler q)).wellFoundedHistories
+        (builder q)) (menu.bounded initial horizon (builder q)).wellFoundedHistories
         (fun who h => payoff reward forfeit deposit h.state who) :=
-  (menu.information initial horizon (scheduler q)).exists_sequentialEquilibrium
-    (menu.decisionRecall initial horizon (scheduler q)) (fun _ _ => Classical.arbitrary _) _
-    (menu.bounded initial horizon (scheduler q)).wellFoundedHistories
+  (menu.information initial horizon (builder q)).exists_sequentialEquilibrium
+    (menu.decisionRecall initial horizon (builder q)) (fun _ _ => Classical.arbitrary _) _
+    (menu.bounded initial horizon (builder q)).wellFoundedHistories
 
 end Vegas.Examples.LateOpeningLedger

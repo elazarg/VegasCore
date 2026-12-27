@@ -11,31 +11,31 @@ public import Vegas.Game.Client.DeviationFunding
 /-! # Disclosure incentives on the periodic venue ledger -/
 
 noncomputable section
-namespace Vegas.Examples.CoordinationService
-open SourceProgram EventGraphRuntime Interaction GameTheory GameTheory.Enforcement
-  GameTheory.Protocol GameTheory.Math.Probability OddsEvens OddsEvensService
+namespace Vegas.Examples.CoordinationLedger
+open SourceProgram Ledger Interaction GameTheory GameTheory.Enforcement
+  GameTheory.Protocol GameTheory.Math.Probability OddsEvens OddsEvensLedger
 
-local notation "rt" => OddsEvensService.timeouts
-local notation "wire" => OddsEvensService.scheduler
+local notation "rt" => OddsEvensLedger.timeouts
+local notation "wire" => OddsEvensLedger.builder
 local notation "raw" => OddsEvens.bounds.rawMenu rt leaks
 local notation "model" => ReactiveApplication.ResponseMenu.information (raw) initial horizon wire
 local notation "base" => disqualificationBase setup rt (fun _ => ()) utility (fun _ => 0) leaks
-local notation "audit" => (countAudit rt) leaks OddsEvensRaw.evidenceService.sample
+local notation "audit" => (countAudit rt) leaks OddsEvensRaw.evidenceCollector.sample
 
-/-- The mixed venue clients form an unaudited Nash equilibrium against every physical
+/-- The mixed venue clients form an unaudited Nash equilibrium against every ledger
 packet policy, including policies that disclose certificates. -/
 theorem compiled_unaudited_nash :
-    let service := OddsEvensRaw.physicalService
+    let ledger := OddsEvensRaw.unauditedLedger
     let admission := CommitmentInterface.values program
-    IsεNash service.physicalGame (base) 0 (service.physicalClients admission horizon
+    IsεNash ledger.unrestrictedGame (base) 0 (ledger.unrestrictedClients admission horizon
       (setup.intendedSourceProfile admission assessment.strategy)) := by
   have equilibrium := source_sequential.isNash
   rw [isNash_iff_isεNash_zero] at equilibrium
-  exact OddsEvensRaw.physicalService.intended_unaudited_physicalNash (fun _ => ()) utility
+  exact OddsEvensRaw.unauditedLedger.intended_unaudited_nash (fun _ => ()) utility
     wellFormed specification.exitBelow assessment.strategy horizon 0 equilibrium
 
-theorem native_payment_mem (s : app.ProtocolState) (who : Bool) : base s who ∈ Set.Icc 0 20 := by
-  have read := OddsEvensRaw.physicalService.zeroExit_eq_readout (fun _ => ()) utility s who
+theorem ledger_payment_mem (s : app.ProtocolState) (who : Bool) : base s who ∈ Set.Icc 0 20 := by
+  have read := OddsEvensRaw.unauditedLedger.zeroExit_eq_readout (fun _ => ()) utility s who
   change base s who = (sourceReadout setup rt leaks s).elim 0 (fun t =>
     disqualificationTerminalUtility setup (fun _ => ()) utility (fun _ => 0) t who) at read
   rw [read]
@@ -82,7 +82,7 @@ theorem disclosure_gross_bound (deposit : Player → ℝ)
     · subst i; rw [Function.update_self]
     · simp [plays, discloseAtFirst, same, background]
   let := specification.finiteNature
-  have upper := native_deviation_gross_le profile audit deposit 0 nash even (plays even)
+  have upper := ledger_deviation_gross_le profile audit deposit 0 nash even (plays even)
     (disclose_admitted true background covered even)
   change expect (app.finish initial horizon wire (Function.update p even (plays even)) none) _ ≤
     _ + _ * expect (app.finish initial horizon wire (Function.update p even (plays even)) none) _ +
@@ -98,11 +98,11 @@ theorem disclosure_gross_bound (deposit : Player → ℝ)
       expect_constant]
   dsimp only [Function.comp_def] at upper
   rw [charged] at upper
-  simp only [OddsEvensService.initial, application, div_eq_mul_inv, one_mul] at upper ⊢
+  simp only [OddsEvensLedger.initial, application, div_eq_mul_inv, one_mul] at upper ⊢
   exact upper
 
 /-- Matching the selected typed outcome caps the sender's net equilibrium payoff even if
-the runtime incurs audit charges on path. -/
+the ledger incurs audit charges on path. -/
 theorem preserving_sender_payoff_le (deposit : Player → ℝ) (funded : 0 ≤ deposit even)
     (profile : Profile (model).behavioralSignature)
     (preserves : ((raw).run initial horizon wire profile).map
@@ -143,8 +143,8 @@ theorem disclosure_high_payment_probability (deposit : Player → ℝ)
   have cap := disclosure_gross_bound deposit profile nash continuation admitted
   have mass := markov_inequality run (fun e => base (app.finished e) even)
     (threshold := 16) (by norm_num) (payoffIntegrable_of_bounded _ _ (C := 20) fun e =>
-      (abs_of_nonneg (native_payment_mem ..).1).trans_le (native_payment_mem ..).2)
-    (fun e _ => (native_payment_mem ..).1)
+      (abs_of_nonneg (ledger_payment_mem ..).1).trans_le (ledger_payment_mem ..).2)
+    (fun e _ => (ledger_payment_mem ..).1)
   have intended := preserving_sender_payoff_le deposit funded profile preserves
   exact mass.trans (div_le_div_of_nonneg_right
     (cap.trans (add_le_add_left intended _)) (by norm_num))
@@ -183,8 +183,8 @@ theorem deposit_ge_of_sure_opera_payment (deposit : Player → ℝ)
   have lower := expect_mono (μ := law) (f := fun _ => (16 : ℝ))
     (g := fun e => base (app.finished e) even) sure (payoffIntegrable_constant ..)
     (payoffIntegrable_of_bounded _ _ (C := 20) fun e =>
-      (abs_of_nonneg (native_payment_mem ..).1).trans_le (native_payment_mem ..).2)
+      (abs_of_nonneg (ledger_payment_mem ..).1).trans_le (ledger_payment_mem ..).2)
   rw [expect_constant] at lower
   linarith
 
-end Vegas.Examples.CoordinationService
+end Vegas.Examples.CoordinationLedger

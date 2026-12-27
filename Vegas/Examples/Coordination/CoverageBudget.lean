@@ -11,20 +11,20 @@ public import Vegas.Game.Client.Deposit
 
 noncomputable section
 
-namespace Vegas.Examples.CoordinationService
+namespace Vegas.Examples.CoordinationLedger
 
-open SourceProgram Interaction EventGraphRuntime GameTheory GameTheory.Enforcement
-open OddsEvens OddsEvensService
+open SourceProgram Interaction Ledger GameTheory GameTheory.Enforcement
+open OddsEvens OddsEvensLedger
 
-local notation "rt" => OddsEvensService.timeouts
+local notation "rt" => OddsEvensLedger.timeouts
 
-/-- The venue service with a specified batch capture rate, reliable report delivery,
+/-- The venue ledger with a specified batch capture rate, reliable report delivery,
 and the deposit certified by the twenty-unit spread. -/
 def rareOperaSpecAtCoverage (t : Set.Ioo (0 : ℝ) 1) (q : Set.Ioc (0 : ℝ) 1) :
-    ClientSpec setup rt leaks bounds OddsEvensService.horizon OddsEvensService.scheduler
+    ClientSpec setup rt leaks bounds OddsEvensLedger.horizon OddsEvensLedger.builder
       (fun _ => ()) (publicationUtility (rareOperaCash t)) (fun _ => 0) where
   __ := rareOperaSpec t
-  game := ⟨EvidenceReportService.thinned ⟨q.val, q.property.1.le, q.property.2⟩
+  game := ⟨EvidenceCollector.thinned ⟨q.val, q.property.1.le, q.property.2⟩
     ⟨1, zero_le_one, le_rfl⟩, fun _ => 20 / q.val⟩
   observationRate := fun _ => q.val
   deliveryRate := fun _ => 1
@@ -55,14 +55,15 @@ theorem rareOpera_deposit_at_coverage (t : Set.Ioo (0 : ℝ) 1) (q : Set.Ioc (0 
     have same (i : Player) (state : app.ProtocolState) :
         TerminalAudit.utility (disqualificationBase setup rt (fun _ => ())
           (publicationUtility (rareOperaCash t)) (fun _ => 0) leaks) app.stateTraffic
-          ((countAudit rt) leaks (rareOperaSpec t).game.evidenceService.sample) converted state i =
+          ((countAudit rt) leaks (rareOperaSpec t).game.evidenceCollector.sample) converted state i
+            =
         TerminalAudit.utility (disqualificationBase setup rt (fun _ => ())
           (publicationUtility (rareOperaCash t)) (fun _ => 0) leaks) app.stateTraffic
-          ((countAudit rt) leaks (rareOperaSpecAtCoverage t q).game.evidenceService.sample)
+          ((countAudit rt) leaks (rareOperaSpecAtCoverage t q).game.evidenceCollector.sample)
             deposit state i := by
       unfold TerminalAudit.utility TerminalAudit.charge
       simp only [rareOperaSpec, OddsEvensRaw.boundedSpecification, rareOperaSpecAtCoverage,
-        OddsEvensRaw.evidenceService, thinnedCountAudit_charge_eq]
+        OddsEvensRaw.evidenceCollector, thinnedCountAudit_charge_eq]
       split <;> simp [converted, OddsEvensRaw.halfRate]
       ring
     simpa only [same] using rational
@@ -71,16 +72,16 @@ theorem rareOpera_deposit_at_coverage (t : Set.Ioo (0 : ℝ) 1) (q : Set.Ioc (0 
   dsimp only [converted] at floor
   linarith
 
-end Vegas.Examples.CoordinationService
+end Vegas.Examples.CoordinationLedger
 
 namespace Vegas
 
-open Examples.CoordinationService
+open Examples.CoordinationLedger
 open Filter Topology
 
 /-- For each nonnegative spread and each positive collection rate up to one, the least
-uniform nominal cap is their quotient. The venue witnesses change the physical evidence
-kernel with coverage, and every implementing native assessment is subject to the bound. -/
+uniform nominal cap is their quotient. The venue witnesses change the ledger evidence
+kernel with coverage, and every implementing ledger assessment is subject to the bound. -/
 theorem uniformDepositCap_iff_div_le {spread cap : ℝ} (q : Set.Ioc (0 : ℝ) 1)
     (nonnegative : 0 ≤ spread) : UniformDepositCap spread q.val cap ↔ spread / q.val ≤ cap := by
   refine ⟨fun guarantee => ?_, uniformDepositCap_of_div_le nonnegative q.property.1⟩

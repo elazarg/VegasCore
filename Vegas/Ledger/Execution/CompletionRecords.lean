@@ -10,9 +10,9 @@ public import Interaction.ReactiveMessageIdentity
 
 @[expose] public section
 
-/-! # Factual origins of native completion records
+/-! # Factual origins of ledger completion records
 
-An environment command first includes a packet or executes its native operation,
+An environment command first includes a packet or executes its ledger operation,
 then drains ready events of disqualified owners. Newly recorded completions retain
 that distinction, including their actual decisions and disqualification metadata.
 -/
@@ -21,7 +21,7 @@ noncomputable section
 
 namespace Vegas
 
-open Interaction EventGraphRuntime GameTheory.Math.Probability
+open Interaction Ledger GameTheory.Math.Probability
 
 variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
   {graph : EventGraph Player L}
@@ -47,9 +47,9 @@ private theorem completion_eq_of_new_step {config next : graph.Config}
   rw [history] at present
   exact ⟨value, List.mem_singleton.mp ((List.mem_append.mp present).resolve_left fresh)⟩
 
-namespace EventGraphRuntime
+namespace Ledger
 
-/-- The typed requested failure action used by native expiry. -/
+/-- The typed requested failure action used by ledger expiry. -/
 inductive ExpiredAction (event : graph.EventId) : graph.Action event → Prop
   | binding (owner : Player) (payload : L.Ty)
       (outputEq : graph.outputLayout event = .binding owner payload) :
@@ -58,7 +58,7 @@ inductive ExpiredAction (event : graph.EventId) : graph.Action event → Prop
   | publication (payload : L.Ty) (outputEq : graph.outputLayout event = .publication payload) :
       ExpiredAction event (cast (congrArg EventGraph.EventField.Action outputEq.symm) false)
 
-/-- Automatic service appends chronology without an actual decision or a new disqualification. -/
+/-- Automatic completion appends chronology without an actual decision or a new disqualification. -/
 theorem State.completeAutomatic_history (state : State graph) (event : graph.EventId)
     (eligible : state.AutomaticReady event) :
     (state.completeAutomatic event eligible).config.history =
@@ -98,21 +98,21 @@ theorem State.drain_new_completion (state : State graph) (record : graph.Complet
             simpa only [before.completeAutomatic_disqualified event eligible] using inactive⟩
   exact origin state.drain_trace fresh present
 
-/-- A record newly appended by a native environment command comes from a due expiry
+/-- A record newly appended by a ledger environment command comes from a due expiry
 or from chance. -/
-theorem native_new_completion_cases (timeouts : EventTimeouts graph)
-    (state native : State graph) (command : EnvironmentCommand graph)
-    (supported : native ∈ (environmentStep timeouts state command).support)
+theorem ledger_new_completion_cases (timeouts : EventTimeouts graph)
+    (state onLedger : State graph) (command : EnvironmentCommand graph)
+    (supported : onLedger ∈ (environmentStep timeouts state command).support)
     (record : graph.Completion) (fresh : record ∉ state.config.history)
-    (present : record ∈ native.config.history) :
+    (present : record ∈ onLedger.config.history) :
     (command = .expire record.event ∧
-      ∃ entered, state.activatedAt record.event = some entered ∧
+      ∃ entered, state.readySince record.event = some entered ∧
         timeouts.duration record.event ≤ state.clock - entered ∧
         ∃ (action : graph.Action record.event) (value : (graph.outputLayout record.event).Value),
           ExpiredAction record.event action ∧ record = EventGraph.completion graph
             record.event (state.config.actualDecision record.event action) value) ∨
       graph.actor? record.event = none := by
-  rcases completionStep_environmentStep timeouts state native command supported with
+  rcases completionStep_environmentStep timeouts state onLedger command supported with
     ⟨same, _⟩ | ⟨event, ready, action, member, _⟩
   · exact (fresh (by simpa only [same] using present)).elim
   obtain ⟨value, recorded⟩ := completion_eq_of_new_step member record fresh present
@@ -123,18 +123,18 @@ theorem native_new_completion_cases (timeouts : EventTimeouts graph)
   | some owner =>
       have expired : command = .expire record.event := by
         by_contra other
-        have kept := environmentStep_owned_completed_iff timeouts state native command
+        have kept := environmentStep_owned_completed_iff timeouts state onLedger command
           record.event owner acting other supported
-        have completed : record.event ∈ native.config.cut.completed :=
-          (native.config.history_exact record.event).mp (List.mem_map.mpr ⟨record, present, rfl⟩)
+        have completed : record.event ∈ onLedger.config.cut.completed :=
+          (onLedger.config.history_exact record.event).mp (List.mem_map.mpr ⟨record, present, rfl⟩)
         exact ready.1 (kept.mp completed)
       subst command
-      have stutter : native.config = state.config → False := config_ne_of_step member
-      have timed : ∃ entered, state.activatedAt record.event = some entered ∧
+      have stutter : onLedger.config = state.config → False := config_ne_of_step member
+      have timed : ∃ entered, state.readySince record.event = some entered ∧
           timeouts.duration record.event ≤ state.clock - entered := by
-        cases activated : state.activatedAt record.event with
+        cases activated : state.readySince record.event with
         | none =>
-            rw [environmentStep_expire_of_not_activated timeouts state record.event ready
+            rw [environmentStep_expire_of_readySince_none timeouts state record.event ready
               activated, PMF.mem_support_pure_iff] at supported
             exact (stutter (congrArg State.config supported)).elim
         | some entered =>
@@ -168,8 +168,8 @@ theorem native_new_completion_cases (timeouts : EventTimeouts graph)
             .publication payload outputEq, ?_⟩
           exact List.mem_singleton.mp ((List.mem_append.mp present).resolve_left fresh)
 
-/-- Every newly appended native record comes from the actual accepted packet,
-due expiry, chance event, or automatic service after the actual primitive result.
+/-- Every newly appended ledger record comes from the actual accepted packet,
+due expiry, chance event, or automatic completion after the actual primitive result.
 Automatic records retain their inherited disqualified actor and both silent metadata fields. -/
 theorem reactive_new_completion_cases (timeouts : EventTimeouts graph)
     (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
@@ -179,26 +179,28 @@ theorem reactive_new_completion_cases (timeouts : EventTimeouts graph)
       (execution.environmentStep (reactiveApplication timeouts leaks) command).support)
     (record : graph.Completion) (fresh : record ∉ execution.application.config.history)
     (present : record ∈ next.application.config.history) :
-    (∃ message ∈ execution.network.pending, ∃ native,
+    (∃ message ∈ execution.network.pending, ∃ onLedger,
       message ∈ next.network.ledger ∧ (message.id, true) ∈ next.receipts ∧
       message.payload.call.event? graph = some record.event ∧
       graph.actor? record.event = some message.sender ∧
-      handle timeouts execution.application ⟨message.id, message.payload.call⟩ = some native ∧
-      native.drain = next.application ∧ record ∈ native.config.history) ∨
+      handle timeouts execution.application ⟨message.id, message.payload.call⟩ = some onLedger ∧
+      onLedger.drain = next.application ∧ record ∈ onLedger.config.history) ∨
     (command = .application (.expire record.event) ∧
-      ∃ entered, execution.application.activatedAt record.event = some entered ∧
+      ∃ entered, execution.application.readySince record.event = some entered ∧
         timeouts.duration record.event ≤ execution.application.clock - entered ∧
         ∃ (action : graph.Action record.event) (value : (graph.outputLayout record.event).Value),
           ExpiredAction record.event action ∧ record = EventGraph.completion graph
             record.event (execution.application.config.actualDecision record.event action) value) ∨
     graph.actor? record.event = none ∨
-    (∃ native, native.drain = next.application ∧ record ∉ native.config.history ∧
+    (∃ onLedger, onLedger.drain = next.application ∧ record ∉ onLedger.config.history ∧
       ((∃ message ∈ execution.network.pending, command = .include message.id ∧
-          handle timeouts execution.application ⟨message.id, message.payload.call⟩ = some native) ∨
+          handle timeouts execution.application ⟨message.id, message.payload.call⟩ = some onLedger)
+            ∨
         ∃ operation, command = .application operation ∧
-          native ∈ (environmentStep timeouts execution.application operation).support) ∧
+          onLedger ∈ (environmentStep timeouts execution.application operation).support) ∧
       record.decision = none ∧ record.newlyDisqualified = none ∧
-        ∃ owner, graph.actor? record.event = some owner ∧ owner ∈ native.config.disqualified) := by
+        ∃ owner, graph.actor? record.event = some owner ∧ owner ∈ onLedger.config.disqualified) :=
+          by
   cases command with
   | activate who =>
       obtain ⟨updated, supported, rfl⟩ := PMF.support_map .. ▸ reached
@@ -236,21 +238,21 @@ theorem reactive_new_completion_cases (timeouts : EventTimeouts graph)
                   id).application = after := by
                 simp only [ReactiveApplication.Execution.includePending,
                   MessageNetwork.includePending, found, accepted, Option.getD_some]
-              obtain ⟨native, handled, drained⟩ := reactiveHandle_call accepted
-              have recordAfter : record ∈ native.drain.config.history := by
+              obtain ⟨onLedger, handled, drained⟩ := reactiveHandle_call accepted
+              have recordAfter : record ∈ onLedger.drain.config.history := by
                 simpa only [applicationEq, ← drained] using present
-              by_cases primary : record ∈ native.config.history
+              by_cases primary : record ∈ onLedger.config.history
               · obtain ⟨event, named, ready, action, moved⟩ :=
-                  handle_config_mem_step timeouts execution.application native _ handled
+                  handle_config_mem_step timeouts execution.application onLedger _ handled
                 obtain ⟨value, same⟩ := completion_eq_of_new_step moved record fresh primary
                 have namedRecord : record.event = event := congrArg EventCompletion.event same
                 obtain ⟨other, otherNamed, actor⟩ :=
-                  handle_event_actor timeouts execution.application native _ handled
+                  handle_event_actor timeouts execution.application onLedger _ handled
                 have sameEvent : other = event := Option.some.inj (otherNamed.symm.trans named)
                 subst other
                 change graph.actor? event = some message.sender at actor
                 left
-                refine ⟨message, pending, native, ?_, ?_, ?_, ?_, handled, ?_, primary⟩
+                refine ⟨message, pending, onLedger, ?_, ?_, ?_, ?_, handled, ?_, primary⟩
                 · have network := (reactiveApplication timeouts leaks).includePending_network
                     execution id
                   rw [network]
@@ -266,50 +268,50 @@ theorem reactive_new_completion_cases (timeouts : EventTimeouts graph)
                 · simpa only [namedRecord] using actor
                 · exact drained.trans applicationEq.symm
               · right; right; right
-                refine ⟨native, drained.trans applicationEq.symm, primary, ?_,
-                  native.drain_new_completion record primary recordAfter⟩
+                refine ⟨onLedger, drained.trans applicationEq.symm, primary, ?_,
+                  onLedger.drain_new_completion record primary recordAfter⟩
                 exact Or.inl ⟨message, pending, by rw [identified], handled⟩
   | application operation =>
       obtain ⟨updated, supported, rfl⟩ := PMF.support_map .. ▸ reached
       obtain ⟨state, changed, rfl⟩ := PMF.support_map .. ▸ supported
-      change state ∈ ((EventGraphRuntime.environmentStep timeouts execution.application
+      change state ∈ ((Ledger.environmentStep timeouts execution.application
         operation).map State.drain).support at changed
-      obtain ⟨native, moved, rfl⟩ := PMF.support_map .. ▸ changed
-      by_cases primary : record ∈ native.config.history
-      · rcases native_new_completion_cases timeouts execution.application native operation
+      obtain ⟨onLedger, moved, rfl⟩ := PMF.support_map .. ▸ changed
+      by_cases primary : record ∈ onLedger.config.history
+      · rcases ledger_new_completion_cases timeouts execution.application onLedger operation
           moved record fresh primary with expired | ownerless
         · obtain ⟨same, timed⟩ := expired
           subst operation
           exact Or.inr (Or.inl ⟨rfl, timed⟩)
         · exact Or.inr (Or.inr (Or.inl ownerless))
       · right; right; right
-        exact ⟨native, rfl, primary, Or.inr ⟨operation, rfl, moved⟩,
-          native.drain_new_completion record primary present⟩
+        exact ⟨onLedger, rfl, primary, Or.inr ⟨operation, rfl, moved⟩,
+          onLedger.drain_new_completion record primary present⟩
 
-end EventGraphRuntime
+end Ledger
 end Vegas
 
-namespace Vegas.EventGraphRuntime.DisqualificationEvidence
+namespace Vegas.Ledger.DisqualificationEvidence
 
 open Interaction EventGraph GameTheory.Math.Probability
 
 variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
   {graph : Vegas.EventGraph Player L}
 
-private theorem failed_primary (before native : State graph)
+private theorem failed_primary (before onLedger : State graph)
     (evidence : DisqualificationEvidence 0 ∅ before)
-    (nativeEvidence : DisqualificationEvidence 0 ∅ native)
+    (ledgerEvidence : DisqualificationEvidence 0 ∅ onLedger)
     (event : graph.EventId) (ready : before.config.cut.Ready event)
     (action : graph.Action event)
-    (supported : native.config ∈ (before.config.step event ready action).support)
-    (footprint : CompletionStep before native)
+    (supported : onLedger.config ∈ (before.config.step event ready action).support)
+    (footprint : CompletionStep before onLedger)
     (owner : Player) (active : owner ∉ before.config.disqualified)
-    (introduced : owner ∈ native.config.disqualified) : native.PublicFailure event := by
-  obtain ⟨query, owned, failed⟩ := (nativeEvidence.disqualified_zero owner).mp introduced
+    (introduced : owner ∈ onLedger.config.disqualified) : onLedger.PublicFailure event := by
+  obtain ⟨query, owned, failed⟩ := (ledgerEvidence.disqualified_zero owner).mp introduced
   rcases footprint with ⟨same, _accepted, _activated⟩ |
       ⟨named, namedReady, chosen, moved, _activated, acceptedOnly⟩
   · exact (config_ne_of_step supported same).elim
-  · have namedCompleted : named ∈ native.config.cut.completed := by
+  · have namedCompleted : named ∈ onLedger.config.cut.completed := by
       rw [before.config.step_cut named namedReady chosen _ moved]
       exact Finset.mem_insert_self _ _
     have same := State.completed_event_eq_of_step supported namedReady.1 namedCompleted
@@ -336,7 +338,7 @@ theorem newlyDisqualified_origin (timeouts : EventTimeouts graph)
       ((∃ message ∈ execution.network.pending, command = .include message.id ∧
         message.sender = owner ∧ message.payload.call.event? graph = some event) ∨
       (command = .application (.expire event) ∧
-        ∃ entered, execution.application.activatedAt event = some entered ∧
+        ∃ entered, execution.application.readySince event = some entered ∧
           timeouts.duration event ≤ execution.application.clock - entered)) := by
   cases command with
   | wait =>
@@ -368,27 +370,27 @@ theorem newlyDisqualified_origin (timeouts : EventTimeouts graph)
               have stateMember : owner ∈ state.config.disqualified := by
                 simpa only [ReactiveApplication.Execution.includePending,
                   MessageNetwork.includePending, found, accepted, Option.getD_some] using introduced
-              obtain ⟨native, handled, drained⟩ := reactiveHandle_call accepted
-              have nativeMember : owner ∈ native.config.disqualified := by
-                rw [← native.drain_disqualified, drained]
+              obtain ⟨onLedger, handled, drained⟩ := reactiveHandle_call accepted
+              have ledgerMember : owner ∈ onLedger.config.disqualified := by
+                rw [← onLedger.drain_disqualified, drained]
                 exact stateMember
               obtain ⟨event, named, ready, action, moved⟩ :=
-                handle_config_mem_step timeouts execution.application native _ handled
+                handle_config_mem_step timeouts execution.application onLedger _ handled
               have owned := EventGraph.Config.step_newlyDisqualified_actor
-                execution.application.config native.config event ready action moved owner active
-                nativeMember
-              have authored := handle_sender_actor timeouts execution.application native _ handled
+                execution.application.config onLedger.config event ready action moved owner active
+                ledgerMember
+              have authored := handle_sender_actor timeouts execution.application onLedger _ handled
                 event named
-              have failed := failed_primary execution.application native evidence
-                (evidence.handle timeouts _ native handled) event ready action moved
-                (completionStep_handle timeouts _ _ _ handled) owner active nativeMember
+              have failed := failed_primary execution.application onLedger evidence
+                (evidence.handle timeouts _ onLedger handled) event ready action moved
+                (completionStep_handle timeouts _ _ _ handled) owner active ledgerMember
               have finalFailed : State.PublicFailure
                   (execution.includePending (reactiveApplication timeouts leaks) id).application
                   event := by
                 simp only [ReactiveApplication.Execution.includePending,
                   MessageNetwork.includePending, found, accepted, Option.getD_some]
                 rw [← drained]
-                exact failed.of_completionPath native.drain_completionPath
+                exact failed.of_completionPath onLedger.drain_completionPath
               refine ⟨event, owned, ready, finalFailed,
                 Or.inl ⟨message, List.mem_of_find?_eq_some found, ?_,
                   Option.some.inj (authored.symm.trans owned), named⟩⟩
@@ -397,32 +399,32 @@ theorem newlyDisqualified_origin (timeouts : EventTimeouts graph)
   | application operation =>
       obtain ⟨updated, supported, rfl⟩ := PMF.support_map .. ▸ reached
       obtain ⟨state, changed, rfl⟩ := PMF.support_map .. ▸ supported
-      change state ∈ ((EventGraphRuntime.environmentStep timeouts execution.application
+      change state ∈ ((Ledger.environmentStep timeouts execution.application
         operation).map State.drain).support at changed
-      obtain ⟨native, moved, rfl⟩ := PMF.support_map .. ▸ changed
-      have nativeMember : owner ∈ native.config.disqualified := by
-        rw [← native.drain_disqualified]
+      obtain ⟨onLedger, moved, rfl⟩ := PMF.support_map .. ▸ changed
+      have ledgerMember : owner ∈ onLedger.config.disqualified := by
+        rw [← onLedger.drain_disqualified]
         exact introduced
-      rcases completionStep_environmentStep timeouts execution.application native operation moved
+      rcases completionStep_environmentStep timeouts execution.application onLedger operation moved
         with ⟨same, _, _⟩ | ⟨event, ready, action, sampled, _, _⟩
-      · rw [same] at nativeMember
-        exact (active nativeMember).elim
+      · rw [same] at ledgerMember
+        exact (active ledgerMember).elim
       · have owned := EventGraph.Config.step_newlyDisqualified_actor
-          execution.application.config native.config event ready action sampled owner active
-          nativeMember
+          execution.application.config onLedger.config event ready action sampled owner active
+          ledgerMember
         have expired : operation = .expire event := by
           by_contra different
           apply ready.1
-          apply (environmentStep_owned_completed_iff timeouts execution.application native
+          apply (environmentStep_owned_completed_iff timeouts execution.application onLedger
             operation event owner owned different moved).mp
-          rw [execution.application.config.step_cut event ready action native.config sampled]
+          rw [execution.application.config.step_cut event ready action onLedger.config sampled]
           exact Finset.mem_insert_self _ _
         subst operation
-        have timed : ∃ entered, execution.application.activatedAt event = some entered ∧
+        have timed : ∃ entered, execution.application.readySince event = some entered ∧
             timeouts.duration event ≤ execution.application.clock - entered := by
-          cases activated : execution.application.activatedAt event with
+          cases activated : execution.application.readySince event with
           | none =>
-              rw [environmentStep_expire_of_not_activated timeouts execution.application event
+              rw [environmentStep_expire_of_readySince_none timeouts execution.application event
                 ready activated, PMF.mem_support_pure_iff] at moved
               exact (config_ne_of_step sampled (congrArg State.config moved)).elim
           | some entered =>
@@ -431,11 +433,11 @@ theorem newlyDisqualified_origin (timeouts : EventTimeouts graph)
               · rw [environmentStep_expire_of_not_due timeouts execution.application event ready
                   entered activated due, PMF.mem_support_pure_iff] at moved
                 exact (config_ne_of_step sampled (congrArg State.config moved)).elim
-        have failed := failed_primary execution.application native evidence
-          (evidence.environmentStep timeouts (.expire event) native moved) event ready action
+        have failed := failed_primary execution.application onLedger evidence
+          (evidence.environmentStep timeouts (.expire event) onLedger moved) event ready action
           sampled (completionStep_environmentStep timeouts _ _ (.expire event) moved)
-          owner active nativeMember
-        exact ⟨event, owned, ready, failed.of_completionPath native.drain_completionPath,
+          owner active ledgerMember
+        exact ⟨event, owned, ready, failed.of_completionPath onLedger.drain_completionPath,
           Or.inr ⟨rfl, timed⟩⟩
 
-end Vegas.EventGraphRuntime.DisqualificationEvidence
+end Vegas.Ledger.DisqualificationEvidence

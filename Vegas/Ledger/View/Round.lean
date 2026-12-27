@@ -16,9 +16,9 @@ public import Interaction.ReactiveRoundCongruence
 
 /-! # What a player sees of one round
 
-`Vegas.EventGraphRuntime.bindingTraffic` is what a player can see and remember of an execution,
-together with the network and the scheduler's log. If two executions look the same to a player, then
-the same scheduler command keeps them alike, except for two things: the answer of another player,
+`Vegas.Ledger.bindingTraffic` is what a player can see and remember of an execution,
+together with the network and the builder's log. If two executions look the same to a player, then
+the same builder command keeps them alike, except for two things: the answer of another player,
 and the effect of a packet that is included. `Vegas.round_traffic_congr_of_answers` states this for
 a whole round. The two exceptions are its hypotheses.
 -/
@@ -27,7 +27,7 @@ noncomputable section
 
 namespace Vegas
 
-open GameTheory.Math.Probability Interaction EventGraphRuntime
+open GameTheory.Math.Probability Interaction Ledger
 
 variable {Player : Type} [DecidableEq Player]
   {L : IExpr} [IExpr.ResultTypes L]
@@ -38,7 +38,7 @@ local notation "app" => reactiveApplication timeouts leaks
 
 omit [DecidableEq Player] in
 /-- Equal public views have equal completed cuts. -/
-theorem cut_eq_of_publicView_eq {left right : EventGraphRuntime.State graph}
+theorem cut_eq_of_publicView_eq {left right : Ledger.State graph}
     (same : left.publicView = right.publicView) : left.config.cut = right.config.cut := by
   apply EventGraph.cut_eq_of_completionOrder_eq
   exact congrArg (fun view : PublicView graph => view.observation.completionOrder) same
@@ -56,7 +56,7 @@ theorem observe_eq_of_bindingTraffic (who : Player) {left right : (app).Executio
   exact congrArg₂ (fun view evidence =>
     (⟨right.network.observe who, view, evidence⟩ : (app).PlayerView)) views receipts
 
-/-- Executions that look the same to a player give the scheduler the same observation. -/
+/-- Executions that look the same to a player give the builder the same observation. -/
 theorem observeEnvironment_eq_of_bindingTraffic (who : Player) {left right : (app).Execution}
     (same : bindingTraffic timeouts leaks who left = bindingTraffic timeouts leaks who right) :
     left.observeEnvironment app = right.observeEnvironment app := by
@@ -69,13 +69,13 @@ theorem observeEnvironment_eq_of_bindingTraffic (who : Player) {left right : (ap
   rw [networks, publics, receipts]
   rfl
 
-/-- Executions still look the same after the scheduler's log is replaced by the same list. -/
+/-- Executions still look the same after the builder's log is replaced by the same list. -/
 theorem bindingTraffic_with_environmentRecall (who : Player) {left right : (app).Execution}
     (same : bindingTraffic timeouts leaks who left = bindingTraffic timeouts leaks who right)
     (entries : List (app).EnvironmentEntry) :
     bindingTraffic timeouts leaks who { left with environmentRecall := entries } =
       bindingTraffic timeouts leaks who { right with environmentRecall := entries } := by
-  dsimp only [EventGraphRuntime.bindingTraffic] at same ⊢
+  dsimp only [Ledger.bindingTraffic] at same ⊢
   exact congrArg (fun read => (read.1, read.2.1, entries, read.2.2.2)) same
 
 /-- Executions still look the same after the same command is recorded. -/
@@ -133,7 +133,7 @@ theorem include_bindingTraffic_of_handled {who : Player} {left right : (app).Exe
         congrArg (fun value => value.2.2.2.1) same
       have publics : left.application.publicView = right.application.publicView :=
         congrArg (fun value => value.2.2.2.2.2) same
-      simp only [EventGraphRuntime.bindingTraffic, ReactiveApplication.Execution.includePending,
+      simp only [Ledger.bindingTraffic, ReactiveApplication.Execution.includePending,
         MessageNetwork.includePending, found, rightFound]
       exact Prod.ext (by rw [networks]) (Prod.ext receipts
         (Prod.ext environments (Prod.ext recalled (Prod.ext views publics))))
@@ -233,12 +233,12 @@ theorem application_environmentStep_traffic_congr {who : Player} {left right : (
 /-- **What a player sees of one round.** Two executions look the same to `who`, who plays the same
 policy in both. If the answers of the other players look the same to `who`, and an included packet
 has the same effect for `who`, then so does the round. -/
-theorem round_traffic_congr_of_answers (scheduler : (app).Scheduler)
+theorem round_traffic_congr_of_answers (builder : (app).Builder)
     (leftPlayers rightPlayers : Player → (app).Policy) (who : Player)
     (shared : leftPlayers who = rightPlayers who) {left right : (app).Execution}
     (same : bindingTraffic timeouts leaks who left = bindingTraffic timeouts leaks who right)
     (answers : ∀ actor, actor ≠ who → (.activate actor : (app).Command) ∈
-        (scheduler right.environmentRecall (right.observeEnvironment app)).support →
+        (builder right.environmentRecall (right.observeEnvironment app)).support →
       ∀ sample ∈ ((app).observePending actor (right.observationContext _)).support,
         let leftActive := left.sampledActivation app actor sample
         let rightActive := right.sampledActivation app actor sample
@@ -253,12 +253,12 @@ theorem round_traffic_congr_of_answers (scheduler : (app).Scheduler)
           (fun state => state.playerView who) =
         (handle timeouts right.application ⟨message.id, message.payload.call⟩).map
           (fun state => state.playerView who)) :
-    ((app).round scheduler leftPlayers left).map (bindingTraffic timeouts leaks who) =
-      ((app).round scheduler rightPlayers right).map (bindingTraffic timeouts leaks who) := by
+    ((app).round builder leftPlayers left).map (bindingTraffic timeouts leaks who) =
+      ((app).round builder rightPlayers right).map (bindingTraffic timeouts leaks who) := by
   have environments : left.environmentRecall = right.environmentRecall :=
     congrArg (fun value => value.2.2.1) same
   have observed := observeEnvironment_eq_of_bindingTraffic who same
-  refine (app).round_map_congr scheduler _ _ left right _ environments observed ?_ ?_
+  refine (app).round_map_congr builder _ _ left right _ environments observed ?_ ?_
   · intro actor selected sample sampled
     let leftActive := left.sampledActivation app actor sample
     let rightActive := right.sampledActivation app actor sample
@@ -292,17 +292,17 @@ theorem round_traffic_congr_of_answers (scheduler : (app).Scheduler)
 
 /-- The other players are silent, and none of their events is ready. Then what `who` sees of the
 round depends only on what `who` has seen before. -/
-theorem silentRound_traffic_congr (scheduler : (app).Scheduler) (players : Player → (app).Policy)
+theorem silentRound_traffic_congr (builder : (app).Builder) (players : Player → (app).Policy)
     (who : Player) (silent : ∀ actor, actor ≠ who → players actor = (app).silentPolicy)
     {left right : (app).Execution}
     (own : ∀ event, left.application.config.cut.Ready event →
       graph.actor? event = none ∨ graph.actor? event = some who)
     (same : bindingTraffic timeouts leaks who left = bindingTraffic timeouts leaks who right) :
-    ((app).round scheduler players left).map (bindingTraffic timeouts leaks who) =
-      ((app).round scheduler players right).map (bindingTraffic timeouts leaks who) := by
+    ((app).round builder players left).map (bindingTraffic timeouts leaks who) =
+      ((app).round builder players right).map (bindingTraffic timeouts leaks who) := by
   have cuts : left.application.config.cut = right.application.config.cut :=
     cut_eq_of_publicView_eq (congrArg (fun value => value.2.2.2.2.2) same)
-  refine round_traffic_congr_of_answers scheduler players players who rfl same ?_ ?_
+  refine round_traffic_congr_of_answers builder players players who rfl same ?_ ?_
   · intro actor other _ sample _ leftActive rightActive activated
     simp only [silent actor other, ReactiveApplication.silentPolicy_apply, PMF.pure_map]
     exact congrArg PMF.pure

@@ -10,7 +10,7 @@ public import Interaction.MessagePool
 /-! # A bounded pending-message interaction
 
 This is a regression example, not a general asynchronous-game semantics. The
-game form below calls the same native message-pool operations as the direct
+game form below calls the same ledger message-pool operations as the direct
 execution examples.
 -/
 
@@ -44,7 +44,7 @@ def beforeResponse (first deliverFirst : Bool) : MessageId Bool × Pool :=
 
 /-- A fixed finite environment decides whether the first wire message is
 delivered and in which order the two pending messages enter the public ledger. -/
-def nativeRun (deliverFirst reverseInclusion first : Bool)
+def ledgerRun (deliverFirst reverseInclusion first : Bool)
     (respond : LocalView → PMF Bool) : PMF Outcome :=
   let ready := beforeResponse first deliverFirst
   (respond (observe ready.2 true)).bind fun response =>
@@ -58,12 +58,12 @@ def nativeRun (deliverFirst reverseInclusion first : Bool)
 
 def form (deliverFirst reverseInclusion : Bool) : GameForm Bool where
   sig := { Strategy := Strategy, Outcome := Outcome }
-  play profile := nativeRun deliverFirst reverseInclusion (profile false) (profile true)
+  play profile := ledgerRun deliverFirst reverseInclusion (profile false) (profile true)
 
 theorem form_play (deliverFirst reverseInclusion : Bool) (profile : Profile (form
     deliverFirst reverseInclusion).sig) :
     (form deliverFirst reverseInclusion).play profile =
-      nativeRun deliverFirst reverseInclusion (profile false) (profile true) :=
+      ledgerRun deliverFirst reverseInclusion (profile false) (profile true) :=
   rfl
 
 theorem undelivered_invisible (first : Bool) :
@@ -77,25 +77,25 @@ theorem delivered_cleartext (first : Bool) :
 
 theorem response_marginal (deliverFirst reverseInclusion first : Bool)
     (respond : LocalView → PMF Bool) :
-    (nativeRun deliverFirst reverseInclusion first respond).map Outcome.response =
+    (ledgerRun deliverFirst reverseInclusion first respond).map Outcome.response =
       respond (observe (beforeResponse first deliverFirst).2 true) := by
-  simp [nativeRun, PMF.map_bind, PMF.pure_map]
+  simp [ledgerRun, PMF.map_bind, PMF.pure_map]
 
 def constantResponse (value : Bool) : LocalView → PMF Bool :=
   fun _ => PMF.pure value
 
 theorem forward_ledger (first response : Bool) :
-    (nativeRun true false first (constantResponse response)).map
+    (ledgerRun true false first (constantResponse response)).map
         (fun outcome => outcome.pool.ledger) =
       PMF.pure [⟨(false, 0), first⟩, ⟨(true, 0), response⟩] := by
-  simp [nativeRun, constantResponse, beforeResponse, afterFirstSubmission, submit,
+  simp [ledgerRun, constantResponse, beforeResponse, afterFirstSubmission, submit,
     empty, deliver, lookup, includePending, removeFirst, PMF.pure_map]
 
 theorem reverse_ledger (first response : Bool) :
-    (nativeRun true true first (constantResponse response)).map
+    (ledgerRun true true first (constantResponse response)).map
         (fun outcome => outcome.pool.ledger) =
       PMF.pure [⟨(true, 0), response⟩, ⟨(false, 0), first⟩] := by
-  simp [nativeRun, constantResponse, beforeResponse, afterFirstSubmission, submit,
+  simp [ledgerRun, constantResponse, beforeResponse, afterFirstSubmission, submit,
     empty, deliver, lookup, includePending, removeFirst, PMF.pure_map]
 
 end InteractionTests.Pending

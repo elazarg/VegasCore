@@ -14,12 +14,12 @@ noncomputable section
 
 namespace Vegas.Examples.OddsEvensConcurrent
 
-open SourceProgram EventGraph EventGraphRuntime Interaction GameTheory GameTheory.Protocol
+open SourceProgram EventGraph Ledger Interaction GameTheory GameTheory.Protocol
   GameTheory.Math.Probability
 open OddsEvens
 
 abbrev dependencies := setup.dataflowGraph.bindingDependencies setup.revealDependencies
-abbrev graph := serviceGraph setup dependencies
+abbrev graph := compiledGraph setup dependencies
 
 instance : NeZero graph.order.eventCount := ⟨by decide⟩
 instance : NeZero setup.dataflowGraph.order.eventCount := ⟨by decide⟩

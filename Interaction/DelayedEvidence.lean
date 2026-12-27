@@ -10,13 +10,13 @@ public import Interaction.ChallengeWindow
 
 noncomputable section
 
-namespace Interaction.EvidenceReportService
+namespace Interaction.EvidenceCollector
 
 variable {Evidence : Type*}
 
 /-- Every item is captured and submitted immediately. Each report is included
 one tick after the settlement time. -/
-def afterSettlement (window : ChallengeWindow) : EvidenceReportService Evidence where
+def afterSettlement (window : ChallengeWindow) : EvidenceCollector Evidence where
   window := window
   observations := PMF.pure
   reports := fun seen => PMF.pure (seen.map fun item => ⟨item, 0, window.settlementTime + 1⟩)
@@ -42,11 +42,11 @@ requiring evidence, even with perfect capture and immediate submission of
 every item in order. The time of inclusion is unrestricted. -/
 theorem uniform_collection_bound_iff (window : ChallengeWindow) (actual : List Evidence)
     (event : Set (List Evidence)) (needsEvidence : [] ∉ event) (bound : ℝ) :
-    (∀ service : EvidenceReportService Evidence, service.window = window →
-      service.observations actual = PMF.pure actual →
-      (∀ reports ∈ (service.reports actual).support,
+    (∀ collector : EvidenceCollector Evidence, collector.window = window →
+      collector.observations actual = PMF.pure actual →
+      (∀ reports ∈ (collector.reports actual).support,
         reports.map EvidenceReport.evidence = actual ∧ ∀ r ∈ reports, r.submittedAt = 0) →
-      bound ≤ ((service.sample actual).toOuterMeasure event).toReal) ↔ bound ≤ 0 := by
+      bound ≤ ((collector.sample actual).toOuterMeasure event).toReal) ↔ bound ≤ 0 := by
   classical
   constructor
   · intro uniform
@@ -59,7 +59,7 @@ theorem uniform_collection_bound_iff (window : ChallengeWindow) (actual : List E
         obtain ⟨_, _, rfl⟩ := List.mem_map.mp member
         rfl)
     simpa [afterSettlement_sample, PMF.toOuterMeasure_pure_apply, needsEvidence] using lower
-  · intro nonpos service _ _ _
+  · intro nonpos collector _ _ _
     exact nonpos.trans ENNReal.toReal_nonneg
 
-end Interaction.EvidenceReportService
+end Interaction.EvidenceCollector

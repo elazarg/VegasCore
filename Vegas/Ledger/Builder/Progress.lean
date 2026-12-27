@@ -10,29 +10,29 @@ public import Vegas.Ledger.Contract.AutomaticInvariant
 
 /-! # Progress under arbitrary reactive player and network policies
 
-The service advances the application clock only at explicit ticks. Player
-responses and network choices preserve completed events and live activation
+The ledger advances the application clock only at explicit ticks. Player
+responses and network choices preserve completed events and live ready
 times. These laws do not assume prescribed behavior or successful inclusion.
 -/
 
 noncomputable section
 
-namespace Vegas.EventGraphRuntime
+namespace Vegas.Ledger
 
 open GameTheory.Math.Probability Interaction
 
 variable {Player : Type} [DecidableEq Player]
   {L : IExpr} [IExpr.ResultTypes L] {graph : Vegas.EventGraph Player L}
 
-/-- Zero-time automatic completions preserve established service progress. -/
-theorem State.ServiceProgress.drain {inputs : graph.Inputs} {ticks : Nat}
-    {before after : State graph} (progress : State.ServiceProgress inputs ticks before after) :
-    State.ServiceProgress inputs ticks before after.drain := by
+/-- Zero-time automatic completions preserve the progress already made. -/
+theorem State.RunProgress.drain {inputs : graph.Inputs} {ticks : Nat}
+    {before after : State graph} (progress : State.RunProgress inputs ticks before after) :
+    State.RunProgress inputs ticks before after.drain := by
   have completed := State.drainFuel_completed_subset after.config.remaining after
   refine ⟨progress.invariant.drain, progress.completed.trans completed,
     after.drain_tables.2.2.trans progress.clock, ?_⟩
   intro event entered activated unfinished
-  exact progress.invariant.drain_activatedAt_of_not_completed event entered
+  exact progress.invariant.drain_readySince_of_not_completed event entered
     (progress.activated event entered activated (fun done => unfinished (completed done)))
     unfinished
 
@@ -42,11 +42,12 @@ theorem reactiveApplication_handle_clock (timeouts : EventTimeouts graph)
     (state next : State graph) (message : Message Player (WitnessedPacket graph))
     (accepted : (reactiveApplication timeouts leaks).handle state message = some next) :
     next.clock = state.clock := by
-  obtain ⟨native, handled, nextEq⟩ := reactiveHandle_call accepted
-  rw [← nextEq, native.drain_tables.2.2]
-  exact (handle_clock_activated timeouts state native ⟨message.id, message.payload.call⟩ handled).1
+  obtain ⟨onLedger, handled, nextEq⟩ := reactiveHandle_call accepted
+  rw [← nextEq, onLedger.drain_tables.2.2]
+  exact (handle_clock_readySince timeouts state onLedger ⟨message.id, message.payload.call⟩
+    handled).1
 
-/-- Application time advances only by the native command's explicit ticks. -/
+/-- Application time advances only by the ledger command's explicit ticks. -/
 theorem reactiveApplication_environment_clock (timeouts : EventTimeouts graph)
     (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
     (state next : State graph) (command : EnvironmentCommand graph)
@@ -54,9 +55,9 @@ theorem reactiveApplication_environment_clock (timeouts : EventTimeouts graph)
       command).support) :
     next.clock = state.clock + command.clockTicks := by
   change next ∈ ((environmentStep timeouts state command).map State.drain).support at supported
-  obtain ⟨native, moved, rfl⟩ := PMF.support_map .. ▸ supported
-  rw [native.drain_tables.2.2]
-  exact environmentStep_clock timeouts state native command moved
+  obtain ⟨onLedger, moved, rfl⟩ := PMF.support_map .. ▸ supported
+  rw [onLedger.drain_tables.2.2]
+  exact environmentStep_clock timeouts state onLedger command moved
 
 theorem reactive_respond_progress (timeouts : EventTimeouts graph)
     (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
@@ -64,13 +65,13 @@ theorem reactive_respond_progress (timeouts : EventTimeouts graph)
     (execution : (reactiveApplication timeouts leaks).Execution) (who : Player)
     (action : (reactiveApplication timeouts leaks).Action)
     (invariant : execution.application.Invariant inputs) :
-    State.ServiceProgress inputs 0 execution.application
+    State.RunProgress inputs 0 execution.application
       (execution.respond (reactiveApplication timeouts leaks) who action).application := by
   rcases action with ⟨transmission⟩
   cases transmission with
   | none => exact .refl invariant
   | some submission =>
-      change State.ServiceProgress inputs 0 execution.application
+      change State.RunProgress inputs 0 execution.application
         (submitStep (submission.call.register execution.application who) who
           submission.call.packet)
       have facts := submission.call.register_facts who execution.application
@@ -83,7 +84,7 @@ theorem reactive_respond_progress (timeouts : EventTimeouts graph)
         (submission.call.register execution.application who) who submission.call.packet).trans
           facts.1
       have clockEq := congrArg PublicView.clock publicEq
-      have activationEq := congrArg PublicView.activatedAt publicEq
+      have activationEq := congrArg PublicView.readySince publicEq
       dsimp only [State.publicView] at clockEq activationEq
       refine ⟨invariant.copy configEq clockEq activationEq, ?_, ?_, ?_⟩
       · rw [configEq]
@@ -112,7 +113,7 @@ theorem reactive_respond_clock (timeouts : EventTimeouts graph)
       exact congrArg PublicView.clock
         (reactiveApplication_submit_publicView timeouts leaks execution.application who material)
 
-/-- **Only explicit clock commands advance time.** Every scheduler command
+/-- **Only explicit clock commands advance time.** Every builder command
 moves the clock by its tick count: one for the application's `EnvironmentCommand.advanceClock`,
 zero for activation, inclusion, waiting, sampling and expiry. No invariant is
 assumed. -/
@@ -163,22 +164,22 @@ theorem reactive_include_progress (timeouts : EventTimeouts graph)
     (inputs : graph.Inputs)
     (execution : (reactiveApplication timeouts leaks).Execution) (id : MessageId Player)
     (invariant : execution.application.Invariant inputs) :
-    State.ServiceProgress inputs 0 execution.application
+    State.RunProgress inputs 0 execution.application
       (execution.includePending (reactiveApplication timeouts leaks) id).application := by
   unfold ReactiveApplication.Execution.includePending MessageNetwork.includePending
   cases found : execution.network.lookup id with
   | none => exact .refl invariant
   | some message =>
-      change State.ServiceProgress inputs 0 execution.application
+      change State.RunProgress inputs 0 execution.application
         (((reactiveApplication timeouts leaks).handle execution.application
           message).getD execution.application)
       cases accepted : (reactiveApplication timeouts leaks).handle execution.application
           message with
       | none => exact .refl invariant
       | some next =>
-          obtain ⟨native, handled, nextEq⟩ := reactiveHandle_call accepted
+          obtain ⟨onLedger, handled, nextEq⟩ := reactiveHandle_call accepted
           rw [← nextEq]
-          exact (handle_progress timeouts inputs _ native
+          exact (handle_progress timeouts inputs _ onLedger
             ⟨message.id, message.payload.call⟩ invariant handled).drain
 
 theorem reactive_environment_progress (timeouts : EventTimeouts graph)
@@ -189,7 +190,7 @@ theorem reactive_environment_progress (timeouts : EventTimeouts graph)
     (invariant : execution.application.Invariant inputs)
     (reached : next ∈ (execution.environmentStep (reactiveApplication timeouts leaks)
       command).support) :
-    State.ServiceProgress inputs (reactiveTicks timeouts leaks command)
+    State.RunProgress inputs (reactiveTicks timeouts leaks command)
       execution.application next.application := by
   cases command with
   | wait =>
@@ -209,15 +210,15 @@ theorem reactive_environment_progress (timeouts : EventTimeouts graph)
       obtain ⟨state, changed, rfl⟩ := PMF.support_map .. ▸ supported
       change state ∈ ((environmentStep timeouts execution.application command).map
         State.drain).support at changed
-      obtain ⟨native, moved, rfl⟩ := PMF.support_map .. ▸ changed
-      apply State.ServiceProgress.drain
-      refine ⟨environmentStep_invariant timeouts execution.application native
+      obtain ⟨onLedger, moved, rfl⟩ := PMF.support_map .. ▸ changed
+      apply State.RunProgress.drain
+      refine ⟨environmentStep_invariant timeouts execution.application onLedger
         command invariant moved,
-        environmentStep_completed_subset timeouts execution.application native command moved,
+        environmentStep_completed_subset timeouts execution.application onLedger command moved,
         ?_, ?_⟩
-      · have clock := environmentStep_clock timeouts execution.application native command moved
+      · have clock := environmentStep_clock timeouts execution.application onLedger command moved
         cases command <;> simpa [reactiveTicks, EnvironmentCommand.clockTicks] using clock
-      · exact environmentStep_activatedAt_of_not_completed timeouts
-          execution.application native command invariant moved
+      · exact environmentStep_readySince_of_not_completed timeouts
+          execution.application onLedger command invariant moved
 
-end Vegas.EventGraphRuntime
+end Vegas.Ledger

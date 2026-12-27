@@ -22,7 +22,7 @@ public import Interaction.ReactiveReceipts
 
 noncomputable section
 
-namespace Vegas.EventGraphRuntime
+namespace Vegas.Ledger
 
 open GameTheory.Math.Probability Interaction EventGraph
 
@@ -39,7 +39,7 @@ def OwnSubmissionsAtTurn (execution : (app).Execution)
     (submittedEvent? timeouts) leaks entry.action = some event →
     entry.beforeView.application.publicView.ownTurn? who = some event
 
-/-- The native facts used to transport acceptable recorded calls. -/
+/-- The ledger facts used to transport acceptable recorded calls. -/
 structure LegalFacts (execution : (app).Execution) :
     Prop where
   stable : EntryStable timeouts leaks execution
@@ -54,48 +54,48 @@ structure LegalFacts (execution : (app).Execution) :
   inputs : execution.InputRecall (app)
   quiescent : ∀ event, ¬ execution.application.AutomaticReady event
 
-/-- Every initialized raw history supplies these facts under arbitrary responses and scheduler. -/
+/-- Every initialized raw history supplies these facts under arbitrary responses and builder. -/
 theorem legalFacts (inputs : PMF graph.Inputs) (horizon : Nat)
-    (scheduler : (app).Scheduler)
+    (builder : (app).Builder)
     (control : (app).Control)
     (trace : ((app).protocol
-      (inputs.map State.initial) horizon scheduler).Trace (some control)) :
+      (inputs.map State.initial) horizon builder).Trace (some control)) :
     LegalFacts timeouts leaks control.execution := by
-  have receipts := ((app).receiptServiceInvariant (fun _ => True) (fun _ => True)
+  have receipts := ((app).receiptRunInvariant (fun _ => True) (fun _ => True)
     ⟨by intros; trivial, by intros; trivial, by intros; trivial⟩
-    (by intros; trivial) scheduler).history (inputs.map State.initial) horizon
+    (by intros; trivial) builder).history (inputs.map State.initial) horizon
       (fun state _ => ⟨trivial, (app).receiptsSound_initial (fun _ => True) state⟩) trace
   exact {
     stable := entryStable_history timeouts leaks
-      (inputs.map State.initial) horizon scheduler trace
+      (inputs.map State.initial) horizon builder trace
     eventStable := entryEventStable_history timeouts leaks
-      (inputs.map State.initial) horizon scheduler trace
+      (inputs.map State.initial) horizon builder trace
     storeStable := entryStoreStable_history timeouts leaks
-      (inputs.map State.initial) horizon scheduler trace
+      (inputs.map State.initial) horizon builder trace
     binding := reactiveBindingInvariant_history timeouts leaks
-      inputs horizon scheduler trace
+      inputs horizon builder trace
     evidence := (packetEvidence timeouts leaks).history_sound
-      (inputs.map State.initial) horizon scheduler trace
+      (inputs.map State.initial) horizon builder trace
     receipts := receipts.2
-    serials := (app).serialsBeforeNext_history scheduler (inputs.map State.initial) horizon trace
-    unique := (app).uniqueIds_history scheduler (inputs.map State.initial) horizon control trace
-    provenance := (app).history_provenance (inputs.map State.initial) horizon scheduler trace
-    inputs := (app).history_inputRecall (inputs.map State.initial) horizon scheduler trace
+    serials := (app).serialsBeforeNext_history builder (inputs.map State.initial) horizon trace
+    unique := (app).uniqueIds_history builder (inputs.map State.initial) horizon control trace
+    provenance := (app).history_provenance (inputs.map State.initial) horizon builder trace
+    inputs := (app).history_inputRecall (inputs.map State.initial) horizon builder trace
     quiescent := reactive_history_quiescent timeouts leaks
-      inputs horizon scheduler trace }
+      inputs horizon builder trace }
 
 /-- The event a recorded response submits is the event named by the envelope it
 emitted. -/
 theorem submittedEvent_eq_recalled_emission (initial : PMF (app).State) (horizon : Nat)
-    (scheduler : (app).Scheduler) {control : (app).Control}
-    (trace : ((app).protocol initial horizon scheduler).Trace (some control)) (owner : Player)
+    (builder : (app).Builder) {control : (app).Control}
+    (trace : ((app).protocol initial horizon builder).Trace (some control)) (owner : Player)
     (entry : (app).PlayerEntry) (member : entry ∈ control.execution.logs owner) :
     (submittedEvent? timeouts) leaks entry.action =
       entry.emitted.bind (fun message => message.payload.call.event? graph) := by
   let property := fun execution : (app).Execution => ∀ who, ∀ found ∈ execution.logs who,
     (submittedEvent? timeouts) leaks found.action =
       found.emitted.bind (fun message => message.payload.call.event? graph)
-  have invariant : (app).ServiceInvariant scheduler property := {
+  have invariant : (app).RunInvariant builder property := {
     respond := by
       intro execution actor action valid observer found recorded
       rw [respond_recall] at recorded
@@ -276,10 +276,10 @@ private theorem pending_waiting_call_rejected
       have sender : message.sender = owner := Option.some.inj (authored.symm.trans owned)
       exact (safe message pending sender named).elim
 
-/-- A native environment operation preserves the graph configuration of a quiescent
+/-- A ledger environment operation preserves the graph configuration of a quiescent
 state with a solitary owned event still inside its deadline. -/
-theorem native_waiting_config (timeouts : EventTimeouts graph)
-    (state next : EventGraphRuntime.State graph)
+theorem ledger_waiting_config (timeouts : EventTimeouts graph)
+    (state next : Ledger.State graph)
     (operation : EnvironmentCommand graph)
     (event : graph.EventId) (solitary :
       graph.Solitary event)
@@ -295,11 +295,11 @@ theorem native_waiting_config (timeouts : EventTimeouts graph)
         event owner owned other moved).mp done)
     · have expires : operation = .expire event := by simpa only [not_not] using other
       subst operation
-      cases activated : state.activatedAt event with
-      | none => simp only [EventGraphRuntime.State.WithinDeadline, activated] at within
+      cases activated : state.readySince event with
+      | none => simp only [Ledger.State.WithinDeadline, activated] at within
       | some entered =>
           have beforeDue : state.clock - entered < timeouts.duration event := by
-            simpa only [EventGraphRuntime.State.WithinDeadline, activated] using within
+            simpa only [Ledger.State.WithinDeadline, activated] using within
           rw [environmentStep_expire_of_not_due timeouts state event ready entered activated
             (Nat.not_le.mpr beforeDue), PMF.mem_support_pure_iff] at moved
           cases moved
@@ -308,8 +308,8 @@ theorem native_waiting_config (timeouts : EventTimeouts graph)
     (fun _ otherReady => solitary _ otherReady ready)
     unfinished (environmentStep_graph_steps timeouts state next operation moved)
   have cleared : ∀ query, ¬ next.AutomaticReady query := by
-    simpa only [EventGraphRuntime.State.AutomaticReady, same] using quiescent
-  exact (congrArg EventGraphRuntime.State.config (next.drain_eq_of_clear cleared)).trans same
+    simpa only [Ledger.State.AutomaticReady, same] using quiescent
+  exact (congrArg Ledger.State.config (next.drain_eq_of_clear cleared)).trans same
 
 /-- Before its deadline, no environment command changes the unique ready owned
 configuration when the network has no call from that owner naming that event. -/
@@ -357,11 +357,11 @@ theorem environment_waiting_config_of_solitary
       obtain ⟨updated, supported, rfl⟩ := PMF.support_map .. ▸ reached
       obtain ⟨state, changed, rfl⟩ := PMF.support_map .. ▸ supported
       change state ∈ ((environmentStep timeouts execution.application operation).map
-        EventGraphRuntime.State.drain).support at changed
-      obtain ⟨native, nativeMoved, rfl⟩ := PMF.support_map .. ▸ changed
-      exact native_waiting_config timeouts execution.application native operation event solitary
-        ready owner owned within quiescent nativeMoved
+        Ledger.State.drain).support at changed
+      obtain ⟨onLedger, ledgerMoved, rfl⟩ := PMF.support_map .. ▸ changed
+      exact ledger_waiting_config timeouts execution.application onLedger operation event solitary
+        ready owner owned within quiescent ledgerMoved
 
 end SolitaryWaiting
 
-end Vegas.EventGraphRuntime
+end Vegas.Ledger

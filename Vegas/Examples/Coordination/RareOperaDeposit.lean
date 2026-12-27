@@ -11,10 +11,10 @@ public import Vegas.Game.Client.Deposit
 /-! # Necessary collateral when the preferred venue is rare in the source -/
 
 noncomputable section
-namespace Vegas.Examples.CoordinationService
+namespace Vegas.Examples.CoordinationLedger
 
-open SourceProgram Interaction EventGraphRuntime OddsEvens OddsEvensService
-local notation "rt" => OddsEvensService.timeouts
+open SourceProgram Interaction Ledger OddsEvens OddsEvensLedger
+local notation "rt" => OddsEvensLedger.timeouts
 
 private theorem rareOpera_default (t : ℝ) (a b : PublicationResult Bool) (i : Player)
     (failed : (if i then b else a) = .failure) : rareOperaCash t a b i = 0 := by
@@ -60,4 +60,4 @@ theorem rareOpera_deposit_le (t : Set.Ioo (0 : ℝ) 1) (deposit : Player → ℝ
   change 20 - _ ≤ deposit even / 4 at gap
   nlinarith
 
-end Vegas.Examples.CoordinationService
+end Vegas.Examples.CoordinationLedger

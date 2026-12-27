@@ -15,11 +15,11 @@ public import GameTheory.Math.Probability.ConditionalObservation
 
 @[expose] public section
 
-/-! # Surviving public phases under arbitrary focal clients
+/-! # Surviving public phases under arbitrary deviating clients
 
 Ordinary source-opening continuation law is an internal potential, independent
-of the actual honest clients' reference. Native public runs preserve that
-potential until the focal player is disqualified. Surviving complete traffic has an
+of the actual honest clients' reference. Ledger public runs preserve that
+potential until the deviating player is disqualified. Surviving complete traffic has an
 exact channel through the full source successor view, including nonflat runs.
 -/
 
@@ -27,7 +27,7 @@ noncomputable section
 
 namespace Vegas
 
-open EventGraph EventGraphRuntime GameTheory.Math.Probability Interaction
+open EventGraph Ledger GameTheory.Math.Probability Interaction
 
 variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
   {graph : Vegas.EventGraph Player L} {timeouts : EventTimeouts graph}
@@ -48,44 +48,44 @@ theorem fieldVisibleTo_of_publication (who : Player) {event : graph.EventId}
 
 /-- Against actual effective-opening clients, one raw unilateral public round
 preserves the clear ordinary-opening potential unless it disqualifications the deviator.
-Deadline protection is derived from the original asynchronous contract. -/
-theorem publication_round_clear_or_focal_disqualified
+Deadline protection is derived from the timeliness of the builder. -/
+theorem publication_round_clear_or_deviator_disqualified
     {horizon turns : Nat}
-    (scheduler : (app).Scheduler)
+    (builder : (app).Builder)
     (bound : graph.EventId → Nat)
     (relaxed : graph.RevealRelaxedOrdered)
     {delay : graph.EventId → Nat}
-    (contract : AsyncContract timeouts leaks
-      (inputs.map State.initial) horizon scheduler delay bound)
-    (timely : AsyncTimely timeouts delay bound)
+    (timely : TimelyBuilder timeouts leaks
+      (inputs.map State.initial) horizon builder delay bound)
+    (meets : MeetsDeadlines timeouts delay bound)
     (profile reference : graph.BehavioralProfile)
     (independent : ReadyIndependent profile) (opens : OpensPublications profile)
-    (focal : Player) (deviation : (app).Policy)
+    (deviator : Player) (deviation : (app).Policy)
     (current next : (app).Execution)
     (supported : current ∈ ((app).roundsFrom
-      (inputs.map State.initial) scheduler
+      (inputs.map State.initial) builder
       (Function.update (turnPolicy timeouts leaks bound turns
-        firstTurnTiming (effectiveOpening reference)) focal deviation)
+        firstTurnTiming (effectiveOpening reference)) deviator deviation)
       current.environmentRecall.length).support)
     (bounded : current.environmentRecall.length ≤ horizon)
     (law : outcomeDistribution profile Config.disqualified current.application.config = PMF.pure ∅)
     (publications : ∀ event, current.application.config.cut.Ready event →
       (graph.outputLayout event).IsPublication)
-    (moved : next ∈ ((app).round scheduler
+    (moved : next ∈ ((app).round builder
       (Function.update (turnPolicy timeouts leaks bound turns
-        firstTurnTiming (effectiveOpening reference)) focal deviation)
+        firstTurnTiming (effectiveOpening reference)) deviator deviation)
       current).support) :
-    focal ∈ next.application.config.disqualified ∨
+    deviator ∈ next.application.config.disqualified ∨
       (next.application.config.disqualified = ∅ ∧ canonicalDistribution profile
         next.application.config =
         canonicalDistribution profile current.application.config) := by
   let players := Function.update (turnPolicy timeouts leaks bound turns
-    firstTurnTiming (effectiveOpening reference)) focal deviation
+    firstTurnTiming (effectiveOpening reference)) deviator deviation
   have decides : OpensAcceptedPublications (effectiveOpening reference) :=
     effectiveOpening_opensAccepted reference
   refine (reactive_round_publication_disqualifications_iff independent opens
     timeouts leaks players current law publications
-    (fun disqualifications => focal ∈ disqualifications)).mpr ?_ scheduler next moved
+    (fun disqualifications => deviator ∈ disqualifications)).mpr ?_ builder next moved
   intro event owner due actor
   apply Finset.mem_singleton.mpr
   symm
@@ -95,7 +95,7 @@ theorem publication_round_clear_or_focal_disqualified
       firstTurnTiming (effectiveOpening reference) owner := by
     simp only [players, Function.update_of_ne foreign]
   apply due.not_within
-  exact effectivePublication_withinDeadline contract timely players owner
+  exact effectivePublication_withinDeadline timely meets players owner
     (effectiveOpening reference) decides follows current.environmentRecall.length bounded
     current supported event
     (relaxed.actorSerial event) actor ready (publications event ready)
@@ -104,59 +104,59 @@ theorem publication_round_clear_or_focal_disqualified
       ready
       (publications event ready))
 
-/-- A complete native public run retains the ordinary-opening potential on
-surviving support. Failed native branches are identified by actual focal disqualification. -/
+/-- A complete ledger public run retains the ordinary-opening potential on
+surviving support. Failed ledger branches are identified by actual deviating disqualification. -/
 theorem publication_run_survives
     {horizon turns : Nat}
-    (scheduler : (app).Scheduler)
+    (builder : (app).Builder)
     (bound : graph.EventId → Nat)
     (relaxed : graph.RevealRelaxedOrdered)
     {delay : graph.EventId → Nat}
-    (contract : AsyncContract timeouts leaks
-      (inputs.map State.initial) horizon scheduler delay bound)
-    (timely : AsyncTimely timeouts delay bound)
+    (timely : TimelyBuilder timeouts leaks
+      (inputs.map State.initial) horizon builder delay bound)
+    (meets : MeetsDeadlines timeouts delay bound)
     (profile reference : graph.BehavioralProfile)
     (independent : ReadyIndependent profile) (opens : OpensPublications profile)
-    (focal : Player) (deviation : (app).Policy)
+    (deviator : Player) (deviation : (app).Policy)
     {start finish : Nat} (run : RevealRun graph start finish)
     (origin : (app).Execution)
     (supported : origin ∈ ((app).roundsFrom
-      (inputs.map State.initial) scheduler
+      (inputs.map State.initial) builder
       (Function.update (turnPolicy timeouts leaks bound turns
-        firstTurnTiming (effectiveOpening reference)) focal deviation)
+        firstTurnTiming (effectiveOpening reference)) deviator deviation)
       origin.environmentRecall.length).support)
     (bounded : origin.environmentRecall.length ≤ horizon)
     (inside : InBlock start finish origin.application.config)
     (law : outcomeDistribution profile Config.disqualified origin.application.config = PMF.pure ∅)
     (final : (app).Execution)
-    (reached : final ∈ ((app).runUntilHorizon scheduler
+    (reached : final ∈ ((app).runUntilHorizon builder
       (Function.update (turnPolicy timeouts leaks bound turns
-        firstTurnTiming (effectiveOpening reference)) focal deviation)
+        firstTurnTiming (effectiveOpening reference)) deviator deviation)
       (fun current => BlockDone finish current.application.config) horizon origin).support) :
     BlockDone finish final.application.config ∧
-      (focal ∈ final.application.config.disqualified ∨
+      (deviator ∈ final.application.config.disqualified ∨
         (final.application.config.disqualified = ∅ ∧ canonicalDistribution profile
           final.application.config =
           canonicalDistribution profile origin.application.config)) := by
   classical
   let players := Function.update (turnPolicy timeouts leaks bound turns
-    firstTurnTiming (effectiveOpening reference)) focal deviation
+    firstTurnTiming (effectiveOpening reference)) deviator deviation
   let stop := fun current : (app).Execution => BlockDone finish current.application.config
   let holds := fun (remaining : Nat) (current : (app).Execution) =>
-    current ∈ ((app).roundsFrom (inputs.map State.initial) scheduler players
+    current ∈ ((app).roundsFrom (inputs.map State.initial) builder players
       current.environmentRecall.length).support ∧
     current.environmentRecall.length + remaining ≤ horizon ∧
     (¬ stop current → InBlock start finish current.application.config) ∧
-    (focal ∈ current.application.config.disqualified ∨
+    (deviator ∈ current.application.config.disqualified ∨
       canonicalDistribution profile current.application.config =
         canonicalDistribution profile origin.application.config)
   have preserved : ∀ remaining current, holds (remaining + 1) current → ¬ stop current →
-      ∀ next ∈ ((app).round scheduler players current).support, holds remaining next := by
+      ∀ next ∈ ((app).round builder players current).support, holds remaining next := by
     intro remaining current valid running next moved
     obtain ⟨currentSupport, currentBound, currentInside, potential⟩ := valid
-    have path := reactive_round_graph_steps timeouts leaks scheduler
+    have path := reactive_round_graph_steps timeouts leaks builder
       players current next moved
-    have length := (app).round_environmentRecall_length scheduler players current next moved
+    have length := (app).round_environmentRecall_length builder players current next moved
     refine ⟨?_, by omega, fun unfinished => (currentInside running).path (run.shaped relaxed)
       path unfinished, ?_⟩
     · rw [length, (app).roundsFrom_succ]
@@ -174,17 +174,17 @@ theorem publication_run_survives
           (graph.outputLayout event).IsPublication := by
         obtain ⟨lower, upper⟩ := (run.shaped relaxed) _ (currentInside running) running event ready
         exact run.publications event lower upper
-      rcases publication_round_clear_or_focal_disqualified scheduler bound relaxed contract timely
+      rcases publication_round_clear_or_deviator_disqualified builder bound relaxed timely meets
           profile reference
-          independent opens focal deviation current next currentSupport (by omega) currentLaw
+          independent opens deviator deviation current next currentSupport (by omega) currentLaw
           publications moved with failed | ⟨_clear, advanced⟩
       · exact Or.inl failed
       · exact Or.inr (advanced.trans same)
   have initial : holds (horizon - origin.environmentRecall.length) origin :=
     ⟨supported, by omega, fun _ => inside, Or.inr rfl⟩
-  obtain ⟨_, _, _, _, result⟩ := (app).runUntil_support_holds scheduler players stop holds preserved
+  obtain ⟨_, _, _, _, result⟩ := (app).runUntil_support_holds builder players stop holds preserved
     (horizon - origin.environmentRecall.length) origin initial final reached
-  have done := runUntilHorizon_stop contract players stop
+  have done := runUntilHorizon_stop timely players stop
     (fun current terminal event _ => by rw [terminal]; exact Finset.mem_univ event)
     origin supported bounded final reached
   refine ⟨done, result.elim Or.inl (fun same => Or.inr ⟨?_, same⟩)⟩
@@ -242,25 +242,25 @@ private theorem publication_success_of_active
 depends only on what it will have seen of the publications in the program. -/
 theorem publication_first_failure_traffic_congr
     {horizon turns : Nat}
-    (scheduler : (app).Scheduler)
+    (builder : (app).Builder)
     (bound : graph.EventId → Nat)
     (relaxed : graph.RevealRelaxedOrdered)
     {delay : graph.EventId → Nat}
-    (contract : AsyncContract timeouts leaks
-      (inputs.map State.initial) horizon scheduler delay bound)
-    (timely : AsyncTimely timeouts delay bound)
+    (timely : TimelyBuilder timeouts leaks
+      (inputs.map State.initial) horizon builder delay bound)
+    (meets : MeetsDeadlines timeouts delay bound)
     (profile leftReference rightReference : graph.BehavioralProfile)
     (independent : ReadyIndependent profile) (opens : OpensPublications profile)
-    (focal : Player) (deviation : (app).Policy)
+    (deviator : Player) (deviation : (app).Policy)
     {start finish : Nat} (run : RevealRun graph start finish)
     (left right : (app).Execution)
-    (leftBoundary : PhaseBoundary inputs scheduler
+    (leftBoundary : PhaseBoundary inputs builder
       (Function.update (turnPolicy timeouts leaks bound turns
-        firstTurnTiming (effectiveOpening leftReference)) focal deviation)
+        firstTurnTiming (effectiveOpening leftReference)) deviator deviation)
       horizon start left)
-    (rightBoundary : PhaseBoundary inputs scheduler
+    (rightBoundary : PhaseBoundary inputs builder
       (Function.update (turnPolicy timeouts leaks bound turns
-        firstTurnTiming (effectiveOpening rightReference)) focal deviation)
+        firstTurnTiming (effectiveOpening rightReference)) deviator deviation)
       horizon start right)
     (leftDonor rightDonor : graph.Config)
     {leftInputs rightInputs : graph.Inputs}
@@ -272,28 +272,28 @@ theorem publication_first_failure_traffic_congr
       profile leftDonor)
     (rightPotential : canonicalDistribution profile right.application.config =
       canonicalDistribution profile rightDonor)
-    (postViews : keyView focal (runKey leftDonor) = keyView focal (runKey rightDonor))
-    (sameTraffic : bindingTraffic timeouts leaks focal left =
-      bindingTraffic timeouts leaks focal right) :
-    ((app).runUntilHorizon scheduler
+    (postViews : keyView deviator (runKey leftDonor) = keyView deviator (runKey rightDonor))
+    (sameTraffic : bindingTraffic timeouts leaks deviator left =
+      bindingTraffic timeouts leaks deviator right) :
+    ((app).runUntilHorizon builder
       (Function.update (turnPolicy timeouts leaks bound turns
-        firstTurnTiming (effectiveOpening leftReference)) focal deviation)
+        firstTurnTiming (effectiveOpening leftReference)) deviator deviation)
       (fun current => BlockDone finish current.application.config ∨
-        focal ∈ current.application.config.disqualified) horizon left).map
-      (bindingTraffic timeouts leaks focal) =
-    ((app).runUntilHorizon scheduler
+        deviator ∈ current.application.config.disqualified) horizon left).map
+      (bindingTraffic timeouts leaks deviator) =
+    ((app).runUntilHorizon builder
       (Function.update (turnPolicy timeouts leaks bound turns
-        firstTurnTiming (effectiveOpening rightReference)) focal deviation)
+        firstTurnTiming (effectiveOpening rightReference)) deviator deviation)
       (fun current => BlockDone finish current.application.config ∨
-        focal ∈ current.application.config.disqualified) horizon right).map
-      (bindingTraffic timeouts leaks focal) := by
+        deviator ∈ current.application.config.disqualified) horizon right).map
+      (bindingTraffic timeouts leaks deviator) := by
   classical
   let players := fun reference => Function.update
     (turnPolicy timeouts leaks bound turns
-      firstTurnTiming (effectiveOpening reference)) focal deviation
-  let traffic := bindingTraffic timeouts leaks focal
+      firstTurnTiming (effectiveOpening reference)) deviator deviation
+  let traffic := bindingTraffic timeouts leaks deviator
   let stop := fun current : (app).Execution => BlockDone finish current.application.config ∨
-    focal ∈ current.application.config.disqualified
+    deviator ∈ current.application.config.disqualified
   have lawOf {current donor : graph.Config}
       (potential : canonicalDistribution profile current = canonicalDistribution profile donor)
       (law : outcomeDistribution profile Config.disqualified donor = PMF.pure ∅) :
@@ -304,21 +304,21 @@ theorem publication_first_failure_traffic_congr
   have observedStop (current other : (app).Execution) (same : traffic current = traffic other) :
       stop current ↔ stop other := by
     have cuts := cut_eq_of_publicView_eq (congrArg (fun value => value.2.2.2.2.2) same)
-    have views : current.application.playerView focal = other.application.playerView focal :=
+    have views : current.application.playerView deviator = other.application.playerView deviator :=
       congrArg (fun value => value.2.2.2.2.1) same
     have disqualifications := congrArg EventPlayerObservation.disqualified
-      (State.playerView_observation_eq current.application other.application focal views)
+      (State.playerView_observation_eq current.application other.application deviator views)
     simp only [playerObserve_disqualified] at disqualifications
     change (BlockDone finish current.application.config ∨ _) ↔
       (BlockDone finish other.application.config ∨ _)
     simp only [BlockDone, cuts, disqualifications]
   let holds := fun (reference : graph.BehavioralProfile) (donor : graph.Config)
       (current : (app).Execution) =>
-    current ∈ ((app).roundsFrom (inputs.map State.initial) scheduler (players reference)
+    current ∈ ((app).roundsFrom (inputs.map State.initial) builder (players reference)
       current.environmentRecall.length).support ∧
     (∀ prior : graph.EventId, prior.val < start →
       prior ∈ current.application.config.cut.completed) ∧
-    (focal ∈ current.application.config.disqualified ∨
+    (deviator ∈ current.application.config.disqualified ∨
       canonicalDistribution profile current.application.config =
         canonicalDistribution profile donor)
   have ready {reference : graph.BehavioralProfile} {donor : graph.Config}
@@ -334,19 +334,19 @@ theorem publication_first_failure_traffic_congr
       (current : (app).Execution)
       (within : current.environmentRecall.length < horizon) (valid : holds reference donor current)
       (running : ¬ stop current) (next : (app).Execution)
-      (moved : next ∈ ((app).round scheduler (players reference) current).support) :
+      (moved : next ∈ ((app).round builder (players reference) current).support) :
       holds reference donor next := by
     obtain ⟨supported, earlier, potential⟩ := valid
     refine ⟨?_, fun prior before => Config.Step.path_completed_mono
-      (reactive_round_graph_steps timeouts leaks scheduler (players reference) current next moved)
+      (reactive_round_graph_steps timeouts leaks builder (players reference) current next moved)
       (earlier prior before), ?_⟩
-    · rw [(app).round_environmentRecall_length scheduler (players reference) current next moved,
+    · rw [(app).round_environmentRecall_length builder (players reference) current next moved,
         (app).roundsFrom_succ]
       exact (PMF.mem_support_bind_iff _ _ _).mpr ⟨current, supported, moved⟩
     obtain failed | potential := potential
     · exact (running (Or.inr failed)).elim
-    refine (publication_round_clear_or_focal_disqualified scheduler bound relaxed contract timely
-      profile reference independent opens focal deviation current next supported within.le
+    refine (publication_round_clear_or_deviator_disqualified builder bound relaxed timely meets
+      profile reference independent opens deviator deviation current next supported within.le
       (lawOf potential donorLaw) (fun event enabled => ?_) moved).imp_right
         fun advanced => advanced.2.trans potential
     obtain ⟨lower, upper⟩ := ready ⟨supported, earlier, Or.inr potential⟩ running event enabled
@@ -357,7 +357,7 @@ theorem publication_first_failure_traffic_congr
       (ordered : donor.cut.IsPrefix finish)
       (donorLaw : outcomeDistribution profile Config.disqualified donor = PMF.pure ∅)
       (current : (app).Execution)
-      (history : HonestHistory inputs horizon scheduler focal current)
+      (history : HonestHistory inputs horizon builder deviator current)
       (valid : holds reference donor current) (running : ¬ stop current) (event : graph.EventId)
       (enabled : current.application.config.cut.Ready event) (owner : Player) (payload : L.Ty)
       (binding : FieldRef graph.layout (.binding owner payload))
@@ -384,7 +384,7 @@ theorem publication_first_failure_traffic_congr
       ((ordered.2 event).mpr (ready valid running event enabled).2) owner actor donorActive payload
       outputEq
     obtain ⟨trace⟩ := history.trace
-    obtain ⟨_, _, invariant⟩ := reactive_history_invariant timeouts leaks inputs horizon scheduler
+    obtain ⟨_, _, invariant⟩ := reactive_history_invariant timeouts leaks inputs horizon builder
       trace
     have same := (invariant.reachable.ready_publication_of_canonicalDistribution_eq profile
       profile donor potential event enabled owner payload binding checks outputEq codeEq value
@@ -397,12 +397,12 @@ theorem publication_first_failure_traffic_congr
         law event
         enabled (by rw [outputEq]; trivial)]
   have started {reference : graph.BehavioralProfile} {origin : (app).Execution}
-      (boundary : PhaseBoundary inputs scheduler (players reference) horizon start origin) :
-      HonestHistory inputs horizon scheduler focal origin :=
+      (boundary : PhaseBoundary inputs builder (players reference) horizon start origin) :
+      HonestHistory inputs horizon builder deviator origin :=
     .of_roundsFrom relaxed.actorSerial (reference := effectiveOpening reference)
       (fun _ other => Function.update_of_ne other _ _) boundary.supported boundary.bounded
-  exact runUntilHorizon_traffic_congr relaxed.actorSerial scheduler bound turns
-    (effectiveOpening leftReference) (effectiveOpening rightReference) focal deviation stop
+  exact runUntilHorizon_traffic_congr relaxed.actorSerial builder bound turns
+    (effectiveOpening leftReference) (effectiveOpening rightReference) deviator deviation stop
     observedStop (holds leftReference leftDonor) (holds rightReference rightDonor)
     (fun current _ => keeps leftLaw current) (fun current _ => keeps rightLaw current)
     (by
@@ -432,8 +432,8 @@ theorem publication_first_failure_traffic_congr
         have typed := FieldRef.get?_congr
           (⟨.inr event, outputEq⟩ : FieldRef graph.layout (.publication payload))
           leftDonor.store rightDonor.store
-          (store_visible_of_keyView focal postViews
-            (fieldVisibleTo_of_publication focal publication))
+          (store_visible_of_keyView deviator postViews
+            (fieldVisibleTo_of_publication deviator publication))
         rw [stored, otherStored] at typed
         obtain rfl := PublicationResult.success.inj (Option.some.inj typed)
         exact ⟨_, opens, otherOpens,
@@ -453,25 +453,25 @@ theorem publication_first_failure_traffic_congr
 in which the deviating player is disqualified are erased, since disqualification is permanent. -/
 theorem publication_surviving_traffic_congr
     {horizon turns : Nat}
-    (scheduler : (app).Scheduler)
+    (builder : (app).Builder)
     (bound : graph.EventId → Nat)
     (relaxed : graph.RevealRelaxedOrdered)
     {delay : graph.EventId → Nat}
-    (contract : AsyncContract timeouts leaks
-      (inputs.map State.initial) horizon scheduler delay bound)
-    (timely : AsyncTimely timeouts delay bound)
+    (timely : TimelyBuilder timeouts leaks
+      (inputs.map State.initial) horizon builder delay bound)
+    (meets : MeetsDeadlines timeouts delay bound)
     (profile leftReference rightReference : graph.BehavioralProfile)
     (independent : ReadyIndependent profile) (opens : OpensPublications profile)
-    (focal : Player) (deviation : (app).Policy)
+    (deviator : Player) (deviation : (app).Policy)
     {start finish : Nat} (run : RevealRun graph start finish)
     (left right : (app).Execution)
-    (leftBoundary : PhaseBoundary inputs scheduler
+    (leftBoundary : PhaseBoundary inputs builder
       (Function.update (turnPolicy timeouts leaks bound turns
-        firstTurnTiming (effectiveOpening leftReference)) focal deviation)
+        firstTurnTiming (effectiveOpening leftReference)) deviator deviation)
       horizon start left)
-    (rightBoundary : PhaseBoundary inputs scheduler
+    (rightBoundary : PhaseBoundary inputs builder
       (Function.update (turnPolicy timeouts leaks bound turns
-        firstTurnTiming (effectiveOpening rightReference)) focal deviation)
+        firstTurnTiming (effectiveOpening rightReference)) deviator deviation)
       horizon start right)
     (leftDonor rightDonor : graph.Config)
     {leftInputs rightInputs : graph.Inputs}
@@ -483,90 +483,90 @@ theorem publication_surviving_traffic_congr
       profile leftDonor)
     (rightPotential : canonicalDistribution profile right.application.config =
       canonicalDistribution profile rightDonor)
-    (postViews : keyView focal (runKey leftDonor) = keyView focal (runKey rightDonor))
-    (sameTraffic : bindingTraffic timeouts leaks focal left =
-      bindingTraffic timeouts leaks focal right) :
-    ((app).runUntilHorizon scheduler
+    (postViews : keyView deviator (runKey leftDonor) = keyView deviator (runKey rightDonor))
+    (sameTraffic : bindingTraffic timeouts leaks deviator left =
+      bindingTraffic timeouts leaks deviator right) :
+    ((app).runUntilHorizon builder
       (Function.update (turnPolicy timeouts leaks bound turns
-        firstTurnTiming (effectiveOpening leftReference)) focal deviation)
+        firstTurnTiming (effectiveOpening leftReference)) deviator deviation)
       (fun current => BlockDone finish current.application.config) horizon left).map
-      (fun final => if focal ∈ final.application.config.disqualified then none else
-        some (bindingTraffic timeouts leaks focal final)) =
-    ((app).runUntilHorizon scheduler
+      (fun final => if deviator ∈ final.application.config.disqualified then none else
+        some (bindingTraffic timeouts leaks deviator final)) =
+    ((app).runUntilHorizon builder
       (Function.update (turnPolicy timeouts leaks bound turns
-        firstTurnTiming (effectiveOpening rightReference)) focal deviation)
+        firstTurnTiming (effectiveOpening rightReference)) deviator deviation)
       (fun current => BlockDone finish current.application.config) horizon right).map
-      (fun final => if focal ∈ final.application.config.disqualified then none else
-        some (bindingTraffic timeouts leaks focal final)) := by
+      (fun final => if deviator ∈ final.application.config.disqualified then none else
+        some (bindingTraffic timeouts leaks deviator final)) := by
   classical
   let players := fun reference => Function.update
     (turnPolicy timeouts leaks bound turns
-      firstTurnTiming (effectiveOpening reference)) focal deviation
-  let traffic := bindingTraffic timeouts leaks focal
+      firstTurnTiming (effectiveOpening reference)) deviator deviation
+  let traffic := bindingTraffic timeouts leaks deviator
   let Traffic := MessageNetwork Player (app).Payload × List (MessageId Player × Bool) ×
     List (app).EnvironmentEntry × List (app).PlayerEntry × PlayerView graph × PublicView graph
   let erase := fun extra : Traffic =>
-    if focal ∈ extra.2.2.2.2.1.observation.disqualified then none else some extra
+    if deviator ∈ extra.2.2.2.2.1.observation.disqualified then none else some extra
   let read := fun final : (app).Execution =>
-    if focal ∈ final.application.config.disqualified then none else some (traffic final)
-  have absorb (reference : graph.BehavioralProfile) (current : (app).Execution) (failed : focal ∈
+    if deviator ∈ final.application.config.disqualified then none else some (traffic final)
+  have absorb (reference : graph.BehavioralProfile) (current : (app).Execution) (failed : deviator ∈
     current.application.config.disqualified)
-      (next : (app).Execution) (moved : next ∈ ((app).round scheduler (players reference)
+      (next : (app).Execution) (moved : next ∈ ((app).round builder (players reference)
         current).support) :
-      focal ∈ next.application.config.disqualified :=
+      deviator ∈ next.application.config.disqualified :=
     Config.Step.path_disqualified_mono
-      (reactive_round_graph_steps timeouts leaks scheduler
+      (reactive_round_graph_steps timeouts leaks builder
         (players reference)
         current next moved) failed
   have erased := congrArg (PMF.map erase)
-    (publication_first_failure_traffic_congr scheduler bound relaxed contract timely
+    (publication_first_failure_traffic_congr builder bound relaxed timely meets
       profile leftReference rightReference
-      independent opens focal deviation run left right leftBoundary rightBoundary leftDonor
+      independent opens deviator deviation run left right leftBoundary rightBoundary leftDonor
       rightDonor leftReach rightReach leftPrefix rightPrefix leftLaw rightLaw leftPotential
       rightPotential postViews sameTraffic)
   simp only [PMF.map_comp, Function.comp_def] at erased
   have stopped (reference : graph.BehavioralProfile) (origin : (app).Execution) :=
-    ReactiveApplication.runUntil_map_stop_or_absorbing scheduler (players reference)
+    ReactiveApplication.runUntil_map_stop_or_absorbing builder (players reference)
       (fun current : (app).Execution => BlockDone finish current.application.config)
-      (fun current => focal ∈ current.application.config.disqualified) read (absorb reference)
+      (fun current => deviator ∈ current.application.config.disqualified) read (absorb reference)
       (fun current failed => by simp only [read, ite_eq_left failed])
       (horizon - origin.environmentRecall.length) origin
   exact (stopped leftReference left).trans (erased.trans (stopped rightReference right).symm)
 
-/-- At a surviving complete public boundary the physical event table equals
-its ordinary-open source donor. Chronological native order is not identified. -/
+/-- At a surviving complete public boundary the ledger event table equals
+its ordinary-open source donor. Chronological ledger order is not identified. -/
 theorem publication_surviving_endpoint_key
     {horizon turns : Nat}
-    (scheduler : (app).Scheduler)
+    (builder : (app).Builder)
     (bound : graph.EventId → Nat)
     (relaxed : graph.RevealRelaxedOrdered)
     {delay : graph.EventId → Nat}
-    (contract : AsyncContract timeouts leaks
-      (inputs.map State.initial) horizon scheduler delay bound)
-    (timely : AsyncTimely timeouts delay bound)
+    (timely : TimelyBuilder timeouts leaks
+      (inputs.map State.initial) horizon builder delay bound)
+    (meets : MeetsDeadlines timeouts delay bound)
     (profile reference : graph.BehavioralProfile)
     (independent : ReadyIndependent profile) (opens : OpensPublications profile)
-    (focal : Player) (deviation : (app).Policy)
+    (deviator : Player) (deviation : (app).Policy)
     {start finish : Nat} (run : RevealRun graph start finish)
     (origin : (app).Execution)
-    (boundary : PhaseBoundary inputs scheduler
+    (boundary : PhaseBoundary inputs builder
       (Function.update (turnPolicy timeouts leaks bound turns
-        firstTurnTiming (effectiveOpening reference)) focal deviation)
+        firstTurnTiming (effectiveOpening reference)) deviator deviation)
       horizon start origin)
     (donor : graph.Config) (ordered : donor.cut.IsPrefix finish)
     (law : outcomeDistribution profile Config.disqualified donor = PMF.pure ∅)
     (potential : canonicalDistribution profile origin.application.config = canonicalDistribution
       profile donor)
     (final : (app).Execution)
-    (reached : final ∈ ((app).runUntilHorizon scheduler
+    (reached : final ∈ ((app).runUntilHorizon builder
       (Function.update (turnPolicy timeouts leaks bound turns
-        firstTurnTiming (effectiveOpening reference)) focal deviation)
+        firstTurnTiming (effectiveOpening reference)) deviator deviation)
       (fun current => BlockDone finish current.application.config) horizon origin).support)
-    (survived : focal ∉ final.application.config.disqualified) :
+    (survived : deviator ∉ final.application.config.disqualified) :
     final.application.config.disqualified = ∅ ∧
       runKey final.application.config = runKey donor := by
   let players := Function.update (turnPolicy timeouts leaks bound turns
-    firstTurnTiming (effectiveOpening reference)) focal deviation
+    firstTurnTiming (effectiveOpening reference)) deviator deviation
   have originLaw : outcomeDistribution profile Config.disqualified origin.application.config =
     PMF.pure ∅ :=
     (outcomeDistribution_eq_of_canonicalDistribution_eq Config.disqualified
@@ -583,36 +583,36 @@ theorem publication_surviving_endpoint_key
     simp at inactive
   have inside : InBlock start finish origin.application.config :=
     ⟨within.1, fun event late done => (Nat.not_lt.mpr late) (within.2 event done)⟩
-  obtain ⟨done, failed | ⟨clear, same⟩⟩ := publication_run_survives scheduler bound relaxed
-    contract timely profile
-        reference independent opens focal deviation run origin boundary.supported
+  obtain ⟨done, failed | ⟨clear, same⟩⟩ := publication_run_survives builder bound relaxed
+    timely meets profile
+        reference independent opens deviator deviation run origin boundary.supported
     boundary.bounded inside originLaw final reached
   · exact (survived failed).elim
   refine ⟨clear, Config.runKey_eq_of_canonicalDistribution_eq profile profile
     final.application.config donor ?_ (same.trans potential)⟩
   have finalWithin := blockRun_within_of_clear timeouts leaks
-    scheduler players (fun current => BlockDone finish current.application.config)
+    builder players (fun current => BlockDone finish current.application.config)
     (run.shaped relaxed) (fun _ done => done)
     (horizon - origin.environmentRecall.length) origin final within reached clear
   exact EventOrder.Cut.ext (Finset.ext fun event =>
     ((finalWithin.isPrefix run.bounded done).2 event).trans (ordered.2 event).symm)
 
 /-- A full ordinary-open source successor has an exact observation-local
-channel of surviving native traffic. The hidden successor is retained jointly;
+channel of surviving ledger traffic. The hidden successor is retained jointly;
 failure fibers may have zero survival probability. -/
 theorem publication_surviving_joint
     {Seed Source View Next NextView : Type} {horizon turns : Nat}
-    (scheduler : (app).Scheduler)
+    (builder : (app).Builder)
     (bound : graph.EventId → Nat)
     (relaxed : graph.RevealRelaxedOrdered)
     {delay : graph.EventId → Nat}
-    (contract : AsyncContract timeouts leaks
-      (inputs.map State.initial) horizon scheduler delay bound)
-    (timely : AsyncTimely timeouts delay bound)
+    (timely : TimelyBuilder timeouts leaks
+      (inputs.map State.initial) horizon builder delay bound)
+    (meets : MeetsDeadlines timeouts delay bound)
     (profile : graph.BehavioralProfile)
     (reference : Seed → graph.BehavioralProfile)
     (independent : ReadyIndependent profile) (opens : OpensPublications profile)
-    (focal : Player) (deviation : (app).Policy)
+    (deviator : Player) (deviation : (app).Policy)
     {start finish : Nat} (run : RevealRun graph start finish)
     (prior : PMF Seed) (source : Seed → Source) (observe : Source → View)
     (advance : Source → Next) (nextView : Next → NextView)
@@ -625,12 +625,12 @@ theorem publication_surviving_joint
       List (app).PlayerEntry ×
       PlayerView graph × PublicView graph))
     (factor : prior.map (fun seed => (source seed,
-        bindingTraffic timeouts leaks focal (execution seed))) =
+        bindingTraffic timeouts leaks deviator (execution seed))) =
       (prior.map source).bind fun current =>
         (noise (observe current)).map fun extra => (current, extra))
-    (boundary : ∀ seed ∈ prior.support, PhaseBoundary inputs scheduler
+    (boundary : ∀ seed ∈ prior.support, PhaseBoundary inputs builder
       (Function.update (turnPolicy timeouts leaks bound turns
-        firstTurnTiming (effectiveOpening (reference seed))) focal deviation)
+        firstTurnTiming (effectiveOpening (reference seed))) deviator deviation)
       horizon start (execution seed))
     (reachable : ∀ seed ∈ prior.support, ∃ inputs, (donor (advance (source seed))).Reachable inputs)
     (ordered : ∀ seed ∈ prior.support, (donor (advance (source seed))).cut.IsPrefix finish)
@@ -643,8 +643,8 @@ theorem publication_surviving_joint
       nextView (advance left) = nextView (advance right) → observe left = observe right)
     (visible : ∀ left ∈ prior.support, ∀ right ∈ prior.support,
       nextView (advance (source left)) = nextView (advance (source right)) →
-      keyView focal (runKey (donor (advance (source left)))) =
-        keyView focal (runKey (donor (advance (source right))))) :
+      keyView deviator (runKey (donor (advance (source left)))) =
+        keyView deviator (runKey (donor (advance (source right))))) :
     ∃ nextNoise : NextView → PMF (Option (MessageNetwork Player
         (app).Payload ×
       List (MessageId Player × Bool) ×
@@ -652,23 +652,23 @@ theorem publication_surviving_joint
       List (app).PlayerEntry ×
       PlayerView graph × PublicView graph)),
       (prior.bind fun seed =>
-        ((app).runUntilHorizon scheduler
+        ((app).runUntilHorizon builder
           (Function.update (turnPolicy timeouts leaks bound turns
-            firstTurnTiming (effectiveOpening (reference seed))) focal deviation)
+            firstTurnTiming (effectiveOpening (reference seed))) deviator deviation)
           (fun current => BlockDone finish current.application.config) horizon (execution seed)).map
             fun final => (advance (source seed),
-              if focal ∈ final.application.config.disqualified then none else
-                some (bindingTraffic timeouts leaks focal final))) =
+              if deviator ∈ final.application.config.disqualified then none else
+                some (bindingTraffic timeouts leaks deviator final))) =
         ((prior.map source).map advance).bind fun next =>
           (nextNoise (nextView next)).map fun extra => (next, extra) := by
   classical
   let players := fun seed => Function.update
     (turnPolicy timeouts leaks bound turns
-      firstTurnTiming (effectiveOpening (reference seed))) focal deviation
-  let traffic := bindingTraffic timeouts leaks focal
-  let phase := fun seed => ((app).runUntilHorizon scheduler (players seed)
+      firstTurnTiming (effectiveOpening (reference seed))) deviator deviation
+  let traffic := bindingTraffic timeouts leaks deviator
+  let phase := fun seed => ((app).runUntilHorizon builder (players seed)
     (fun current => BlockDone finish current.application.config) horizon (execution seed)).map
-      fun final => if focal ∈ final.application.config.disqualified then none else some
+      fun final => if deviator ∈ final.application.config.disqualified then none else some
         (traffic final)
   obtain ⟨nextNoise, law⟩ := exists_updated_observation_kernel_of_readout prior source
     (fun seed => traffic (execution seed)) observe noise factor (fun _ => PMF.pure ())
@@ -678,10 +678,10 @@ theorem publication_surviving_joint
       intro left leftMember _ _ right rightMember _ _ same sameTraffic
       obtain ⟨leftInputs, leftReach⟩ := reachable left leftMember
       obtain ⟨rightInputs, rightReach⟩ := reachable right rightMember
-      exact publication_surviving_traffic_congr scheduler bound relaxed contract
-        timely
+      exact publication_surviving_traffic_congr builder bound relaxed timely
+        meets
         profile (reference left) (reference right)
-        independent opens focal deviation run (execution left) (execution right)
+        independent opens deviator deviation run (execution left) (execution right)
         (boundary left leftMember) (boundary right rightMember)
         (donor (advance (source left))) (donor (advance (source right))) leftReach rightReach
         (ordered left leftMember) (ordered right rightMember)

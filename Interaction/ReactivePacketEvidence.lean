@@ -4,7 +4,7 @@ module
 
 public import Interaction.MessageNetworkInvariant
 public import Interaction.ReactiveEnvironmentStep
-public import Interaction.ReactiveServiceInvariant
+public import Interaction.ReactiveRunInvariant
 public import Interaction.ReactiveInvariant
 
 @[expose] public section
@@ -91,18 +91,18 @@ theorem sound_environment (execution next : app.Execution) (command : app.Comman
     exact evidence.sound_mono execution state sound
       (fun fact valid => (evidence.persists fact).environment _ command state valid changed)
 
-theorem serviceInvariant (scheduler : app.Scheduler) :
-    app.ServiceInvariant scheduler evidence.Sound where
+theorem runInvariant (builder : app.Builder) :
+    app.RunInvariant builder evidence.Sound where
   respond := evidence.sound_respond
   environment execution next command sound _ reached :=
     evidence.sound_environment execution next command sound reached
 
 /-- Carried evidence is sound at every history, for arbitrary raw responses
 and adaptive scheduling, including all application rejections. -/
-theorem history_sound (initial : PMF app.State) (horizon : Nat) (scheduler : app.Scheduler)
-    {state} (trace : (app.protocol initial horizon scheduler).Trace state) :
-    ReactiveApplication.serviceInvariant evidence.Sound state :=
-  (evidence.serviceInvariant scheduler).history initial horizon
+theorem history_sound (initial : PMF app.State) (horizon : Nat) (builder : app.Builder)
+    {state} (trace : (app.protocol initial horizon builder).Trace state) :
+    ReactiveApplication.runInvariant evidence.Sound state :=
+  (evidence.runInvariant builder).history initial horizon
     (fun state _ => evidence.sound_initial state) trace
 
 end PacketEvidence

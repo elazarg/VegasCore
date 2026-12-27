@@ -8,12 +8,12 @@ public import Interaction.ReactiveRoundTrace
 
 @[expose] public section
 
-/-! # A profitable physical deviation for every bounded-ticket continuation -/
+/-! # A profitable ledger deviation for every bounded-ticket continuation -/
 
 noncomputable section
 namespace Vegas.Examples.OffPathAudit
 
-open EventGraphRuntime Interaction GameTheory.Protocol GameTheory.Math.Probability Player
+open Ledger Interaction GameTheory.Protocol GameTheory.Math.Probability Player
 
 private def afterResponses (x y c d : app.Action) :=
   respondAt (respondAt (respondAt (respondAt markedRoot first x) second y)
@@ -64,10 +64,10 @@ private theorem after_roster (ex : app.Execution) (late : 8 ≤ ex.environmentRe
     (cmd : app.Command) (drawn : cmd ∈ (builder ex.environmentRecall
       (ex.observeEnvironment app)).support) : cmd.actor? app = none := by
   obtain ⟨n, len⟩ := Nat.exists_eq_add_of_le late
-  unfold builder rosterScheduler at drawn
+  unfold builder rosterBuilder at drawn
   rw [len] at drawn
   have plan : rosterPlan setup.dataflowGraph roster =
-      (order ++ order).map (fun i => (event, ServiceInstruction.player i)) ++
+      (order ++ order).map (fun i => (event, BuilderInstruction.player i)) ++
         [(event, .sample event), (event, .tick), (event, .expire event)] := rfl
   rw [plan] at drawn
   match n with
@@ -106,7 +106,7 @@ private theorem tail_preserves (p : Player → app.Policy) (n : Nat) (ex last : 
     simp [ReactiveApplication.trafficBetween, ReactiveApplication.Execution.observeEnvironment,
       MessageNetwork.publicView, inputs]
 
-/-- At entry to the marked continuation, seven service rounds remain. -/
+/-- At entry to the marked continuation, seven rounds remain. -/
 def markedControl : app.ProtocolState := some ⟨7, none, markedRoot⟩
 
 theorem markedControl_reachable :
@@ -162,15 +162,15 @@ theorem marked_settlement_law (p : Player → app.Policy) (i : Player) :
   marked_readout_law p i _ _ (fun state => marked_payoff state i)
 
 open SourceProgram in
-def nativeValue (p : Player → app.Policy) (i : Player) : ℝ :=
+def ledgerValue (p : Player → app.Policy) (i : Player) : ℝ :=
   expect (app.finish (initialDistribution setup) horizon builder p markedControl)
     (auditedSpec.game.payoff i)
 
-theorem nativeValue_eq (p : Player → app.Policy) (i : Player) :
-    nativeValue p i = (continuationScore p i - 2) / 4 := by
+theorem ledgerValue_eq (p : Player → app.Policy) (i : Player) :
+    ledgerValue p i = (continuationScore p i - 2) / 4 := by
   have law := congrArg (fun μ : PMF ℝ => expect μ id) (marked_settlement_law p i)
   rw [expect_map, expect_map] at law
-  change nativeValue p i = _ at law
+  change ledgerValue p i = _ at law
   rw [law]
   let μ := (app.runRounds builder p 4 markedRoot).map sentBits
   change expect μ (fun b => ((score b i : ℝ) - 2) / 4) = _
@@ -182,20 +182,20 @@ theorem nativeValue_eq (p : Player → app.Policy) (i : Player) :
 
 /-- For every profile of executable rational rows, a player can gain strictly in actual
 expected audited utility from the marked control by always sending a marker or staying silent. -/
-theorem profitable_native_deviation (rows : ∀ i, RationalMenuPolicy raw i) :
+theorem profitable_ledger_deviation (rows : ∀ i, RationalMenuPolicy raw i) :
     let p : Player → app.Policy := fun i past view => ((rows i).compile past view).law
-    ∃ i b, nativeValue p i < nativeValue (Function.update p i (fixedBit i b)) i := by
+    ∃ i b, ledgerValue p i < ledgerValue (Function.update p i (fixedBit i b)) i := by
   dsimp only
   let p : Player → app.Policy := fun i past view => ((rows i).compile past view).law
   by_contra! best
-  have rates := send_rates_of_native_comparisons p (by
+  have rates := send_rates_of_ledger_comparisons p (by
     intro i b
     have le := best i b
-    change nativeValue (Function.update p i (fixedBit i b)) i ≤ nativeValue p i at le
-    rw [nativeValue_eq, nativeValue_eq] at le
+    change ledgerValue (Function.update p i (fixedBit i b)) i ≤ ledgerValue p i at le
+    rw [ledgerValue_eq, ledgerValue_eq] at le
     linarith)
-  obtain ⟨q, eq⟩ := rational_sendRate (rows first) (callbackInput markedRoot first).1
-    (callbackInput markedRoot first).2
+  obtain ⟨q, eq⟩ := rational_sendRate (rows first) (activationInput markedRoot first).1
+    (activationInput markedRoot first).2
   exact rates.2.2 ⟨q, eq.symm⟩
 
 end Vegas.Examples.OffPathAudit

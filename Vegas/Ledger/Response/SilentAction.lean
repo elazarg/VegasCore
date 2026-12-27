@@ -10,7 +10,7 @@ public import Vegas.EventGraph.Semantics
 
 /-! # Graph actions realized by silence -/
 
-namespace Vegas.EventGraphRuntime
+namespace Vegas.Ledger
 
 /-! ## Realizability of a graph action by a ledger decision -/
 
@@ -28,18 +28,18 @@ def EffectiveAction (config : graph.Config)
         ∃ value, binding.get? config.store = some (.success value)
   | _ => True
 
-/-- Every action drawn at a reachable, ready event can be realized by a native client. -/
+/-- Every action drawn at a reachable, ready event can be realized by a ledger client. -/
 def RealizableProfile (inputs : PMF graph.Inputs) (reference : graph.BehavioralProfile) : Prop :=
   ∀ initial ∈ inputs.support, ∀ config : graph.Config, config.Reachable initial →
     ∀ event, config.cut.Ready event →
       ∀ action ∈ (EventGraph.actionDistribution reference config event).support,
       EffectiveAction config event action
 
-end Vegas.EventGraphRuntime
+end Vegas.Ledger
 
 namespace Vegas
 
-open EventGraphRuntime Interaction
+open Ledger Interaction
 
 variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
   {graph : Vegas.EventGraph Player L}
@@ -58,12 +58,12 @@ variable {timeouts : EventTimeouts graph}
   {leaks : Interaction.MessageNetwork.ObservationRule Player (WitnessedPacket graph)}
 
 /-- Public binding omission and false disclosure compile to silence at every view. -/
-theorem canonicalServiceDecision_silent (who : Player)
+theorem canonicalResponse_silent (who : Player)
     (past : List (reactiveApplication timeouts leaks).PlayerEntry)
     (view : (reactiveApplication timeouts leaks).PlayerView)
     (event : graph.EventId)
     (action : graph.Action event) (silent : SilentAction event action) :
-    (canonicalServiceDecision timeouts leaks who past view event
+    (canonicalResponse timeouts leaks who past view event
         action).transmission = none := by
   cases node : nodeView graph event with
   | sample payload law outputEq codeEq =>
@@ -76,7 +76,7 @@ theorem canonicalServiceDecision_silent (who : Player)
       simp only [cast_cast, cast_eq] at castBack
       rw [castBack]
       exact congrArg ReactiveApplication.Action.transmission
-        (canonicalServiceDecision_binding_none timeouts leaks who
+        (canonicalResponse_binding_none timeouts leaks who
           past view event owner payload outputEq codeEq node)
   | resolve owner payload binding checks outputEq codeEq =>
       have withheld : cast (congrArg EventGraph.EventField.Action outputEq) action = false := by
@@ -86,7 +86,7 @@ theorem canonicalServiceDecision_silent (who : Player)
       simp only [cast_cast, cast_eq] at castBack
       rw [castBack]
       exact congrArg ReactiveApplication.Action.transmission
-        (canonicalServiceDecision_resolution_false timeouts leaks who
+        (canonicalResponse_resolution_false timeouts leaks who
           past view event owner payload binding checks outputEq codeEq node)
 
 end Vegas

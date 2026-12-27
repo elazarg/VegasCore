@@ -11,7 +11,7 @@ public import Vegas.Examples.Coordination.RareOperaDeposit
 noncomputable section
 namespace Vegas
 
-open Examples.CoordinationService
+open Examples.CoordinationLedger
 
 /-- At every positive price level the full certified deposit is necessary in
 the worst case. Both the target assessment and deposits may vary by input. -/
@@ -51,7 +51,7 @@ certificate at every nonnegative price. No regularity of the rule is required. -
 theorem uniformCompilerBudget_iff (budget : ℝ → ℝ) :
     UniformCompilerBudget budget ↔ ∀ d, 0 ≤ d → d ≤ budget d := by
   refine ⟨fun guarantee => guarantee.certified_le, ?_⟩
-  intro enough Player dec finite L types setup timeouts leaks bounds horizon scheduler Parameter
+  intro enough Player dec finite L types setup timeouts leaks bounds horizon builder Parameter
     parameter utility exit spec intended equilibrium
   obtain ⟨compiled⟩ := intended_raw_sequentialEquilibrium_preserved spec intended equilibrium
   exact ⟨spec.game.deposit, fun i => ⟨spec.deposit_nonnegative i,

@@ -6,17 +6,17 @@ public import Vegas.Ledger.Periodic.Completion
 
 @[expose] public section
 
-/-! # Periodic service with a delayed builder queue
+/-! # A periodic builder with a delayed queue
 
 At each clock advance the transport delivers a snapshot to the next block
-builder. Processing slots consume that snapshot in order. Client wake-ups
+builder. Processing slots consume that snapshot in order. activations
 and expiry are fixed by the calendar and run outside the processing window.
 The full environment record is used to reconstruct deliveries at the cutoff.
 -/
 
 noncomputable section
 
-namespace Vegas.EventGraphRuntime.PeriodicService
+namespace Vegas.Ledger.Periodic
 
 open Interaction GameTheory.Protocol GameTheory.Math.Probability
 open ReactiveApplication
@@ -26,7 +26,7 @@ variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
   {leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph)}
 
 local notation "app" => (reactiveApplication (timeouts graph)) leaks
-local notation "schedule" => scheduler graph roster leaks
+local notation "schedule" => builder graph roster leaks
 
 /-- The remaining packets delivered at the start of this block. Cycle zero has
 no prior delivery. The processing slot counts the offers already consumed. -/
@@ -44,15 +44,15 @@ def includeDelivered (delivered : List (Message Player (app).Payload)) : (app).C
 
 /-- The block builder uses only delivered packets. The client and application
 calendar runs independently of the builder queue. -/
-def delayedScheduler (graph : EventGraph Player L) (roster : Bool ≃ Player)
+def delayedBuilder (graph : EventGraph Player L) (roster : Bool ≃ Player)
     (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph)) :
-    ((reactiveApplication (timeouts graph)) leaks).Scheduler :=
+    ((reactiveApplication (timeouts graph)) leaks).Builder :=
   fun past _ => PMF.pure <|
     if past.length % width < packetBudget then
       includeDelivered (graph := graph) (leaks := leaks) (deliveredQueue past)
     else calendarCommand graph roster leaks past.length
 
-local notation "delayed" => delayedScheduler graph roster leaks
+local notation "delayed" => delayedBuilder graph roster leaks
 
 private theorem deliveredQueue_next_block (past : List (app).EnvironmentEntry)
     (entry : (app).EnvironmentEntry) (boundary : past.length % width = width - 1) :
@@ -185,17 +185,17 @@ private theorem processingQueue_history (initial : PMF (app).State) (steps : Nat
 
 /-- The delivery-based implementation makes the same choices as the queue
 specification on every reachable prefix, including after arbitrary responses. -/
-theorem delayedScheduler_eq_on_trace (initial : PMF (app).State) (steps : Nat)
+theorem delayedBuilder_eq_on_trace (initial : PMF (app).State) (steps : Nat)
     (control : (app).Control)
     (trace : ((app).protocol initial steps schedule).Trace (some control)) :
     delayed control.execution.environmentRecall (control.execution.observeEnvironment app) =
       schedule control.execution.environmentRecall (control.execution.observeEnvironment app) := by
   by_cases inside : control.execution.environmentRecall.length % width < packetBudget
   · have queue := (processingQueue_history (roster := roster) initial steps trace inside.le).2
-    simp only [delayedScheduler, scheduler, inside, ↓reduceIte, command, queue,
+    simp only [delayedBuilder, builder, inside, ↓reduceIte, command, queue,
       includeDelivered, pendingHeadCommand, Execution.observeEnvironment, MessageNetwork.publicView]
     cases control.execution.network.pending.head? <;> rfl
-  · simp only [delayedScheduler, scheduler, inside, ite_false, command]
+  · simp only [delayedBuilder, builder, inside, ite_false, command]
 
 private def delayedTrace (initial : PMF (app).State) (steps : Nat) :
     ∀ {state}, ((app).protocol initial steps delayed).Trace state →
@@ -209,18 +209,18 @@ private def delayedTrace (initial : PMF (app).State) (steps : Nat) :
       cases source with
       | none => exact reached
       | some control =>
-          have same := delayedScheduler_eq_on_trace initial steps control reference
+          have same := delayedBuilder_eq_on_trace initial steps control reference
           simpa only [ReactiveApplication.transition, same] using reached
 
-/-- The delivered-queue service satisfies the same end-to-end guarantees as the
+/-- The builder with a delivered queue satisfies the same end-to-end guarantees as the
 periodic calendar on arbitrary raw histories. -/
-theorem delayedContract (inputLaw : PMF graph.Inputs) (small : graph.order.eventCount ≤ 4)
+theorem delayed_timely (inputLaw : PMF graph.Inputs) (small : graph.order.eventCount ≤ 4)
     (owned : ∀ event : graph.EventId, (graph.actor? event).isSome = true) :
-    AsyncContract (timeouts graph) leaks (initial graph leaks inputLaw) horizon delayed
+    TimelyBuilder (timeouts graph) leaks (initial graph leaks inputLaw) horizon delayed
       (fun _ => 3) (fun _ => 2) := by
-  have service := contract (roster := roster) (leaks := leaks) (inputLaw := inputLaw) small owned
-  exact ⟨fun control trace => service.opportunity control (delayedTrace _ _ trace),
-    fun control trace => service.inclusion control (delayedTrace _ _ trace),
-    fun control trace => service.completes control (delayedTrace _ _ trace)⟩
+  have kept := timely (roster := roster) (leaks := leaks) (inputLaw := inputLaw) small owned
+  exact ⟨fun control trace => kept.opportunity control (delayedTrace _ _ trace),
+    fun control trace => kept.inclusion control (delayedTrace _ _ trace),
+    fun control trace => kept.completes control (delayedTrace _ _ trace)⟩
 
-end Vegas.EventGraphRuntime.PeriodicService
+end Vegas.Ledger.Periodic

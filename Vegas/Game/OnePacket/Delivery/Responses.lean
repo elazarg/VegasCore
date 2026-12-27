@@ -9,7 +9,7 @@ public import Vegas.Game.OnePacket.Delivery.Rounds
 /-! # Responses move the delivery record
 
 A player who is activated keeps silent or submits one packet. Silence changes the
-service record only (`Vegas.Stands.silent`). A packet of a player who has not failed names the open
+run record only (`Vegas.Stands.silent`). A packet of a player who has not failed names the open
 event, the event is the player's own, and nobody has sent anything for it
 (`Vegas.Stands.atTurn_of_submits`). So such a player submits only at its turn
 (`Vegas.AtTurn`), and then the program moves by the choice in the packet
@@ -22,15 +22,15 @@ noncomputable section
 namespace Vegas
 
 open SourceProgram GameTheory GameTheory.Protocol GameTheory.Protocol.ExecutionProtocol
-  GameTheory.Math.Probability GameTheory.Protocol.InformationModel Interaction EventGraphRuntime
+  GameTheory.Math.Probability GameTheory.Protocol.InformationModel Interaction Ledger
 
 variable {Player : Type} [DecidableEq Player] [Fintype Player] {L : IExpr} [IExpr.ResultTypes L]
   {setup : Setup (Player := Player) (L := L)} {omits : Bool} {O : ProgramOutline setup omits}
   {timeouts : EventTimeouts setup.informationGraph}
   {leaks : MessageNetwork.ObservationRule Player (WitnessedPacket setup.informationGraph)}
   {bounds : MessageBounds setup.informationGraph} {horizon : Nat}
-  {scheduler : (application setup timeouts leaks).Scheduler}
-  {h : (onePacketProtocol setup timeouts leaks bounds horizon scheduler).History}
+  {builder : (application setup timeouts leaks).Builder}
+  {h : (onePacketProtocol setup timeouts leaks bounds horizon builder).History}
   {control : (application setup timeouts leaks).Control}
   {x y : (setup.offeredProtocol omits).History} {point : ProtocolState setup.program}
   {who : Player}
@@ -57,18 +57,18 @@ theorem orderly_answered (orderly : Orderly setup timeouts leaks (some control))
   constructor
   · intro after submission sends
     have turns := after _ rfl who
-    rw [serviceRecord_respond] at turns
+    rw [runRecord_respond] at turns
     obtain ⟨_⟩ := action
     cases sends
-    have found := turns ((serviceRecord setup timeouts leaks control).seen who,
+    have found := turns ((runRecord setup timeouts leaks control).seen who,
       (emitted control.execution who ⟨some submission⟩).map fun packet =>
-        ((serviceRecord setup timeouts leaks control).network.submit who packet).1) (by
+        ((runRecord setup timeouts leaks control).network.submit who packet).1) (by
       change _ ∈ ite _ _ _
       rw [ite_eq_left rfl]
       exact List.mem_append_right _ (List.mem_singleton.mpr rfl)) _ rfl
     exact found
   · rintro sends _ ⟨⟩ observer turn member message emits
-    rw [serviceRecord_respond] at member
+    rw [runRecord_respond] at member
     change _ ∈ ite _ _ _ at member
     split at member
     · rename_i same
@@ -90,16 +90,16 @@ include stands
 /-- The place after a response. -/
 theorem follow_response (acting : control.actor = some who)
     {joint : Player → Option (application setup timeouts leaks).Action}
-    (legal : (onePacketProtocol setup timeouts leaks bounds horizon scheduler).Legal h.state joint)
+    (legal : (onePacketProtocol setup timeouts leaks bounds horizon builder).Legal h.state joint)
     {action : (application setup timeouts leaks).Action} (chosen : joint who = some action) :
     (h.follow joint).map (place O) =
       PMF.pure (stand O
         (some (answered setup timeouts leaks control who action))) := by
-  have step : (onePacketProtocol setup timeouts leaks bounds horizon scheduler).step h.state
+  have step : (onePacketProtocol setup timeouts leaks bounds horizon builder).step h.state
       ⟨joint, legal⟩ = PMF.pure (some (answered setup timeouts leaks control who action)) := by
     change (application setup timeouts leaks).transition (initialDistribution setup) horizon
-      scheduler h.state joint = _
-    rw [stands.current, transition_respond (horizon := horizon) (scheduler := scheduler) control
+      builder h.state joint = _
+    rw [stands.current, transition_respond (horizon := horizon) (builder := builder) control
       acting joint, chosen, Option.getD_some]
   rw [show (h.follow joint).map (place O) = _ from ExecutionProtocol.History.follow_readAll
     stands.placed legal, h.follow_map_eq legal _ (stand O) fun _ _ => rfl, step, PMF.pure_map]
@@ -124,11 +124,11 @@ theorem active_of_orderly {action : (application setup timeouts leaks).Action}
   obtain ⟨opened, owned⟩ := PublicView.ownTurn?_spec _ who event turn
   exact stands.active ((control.execution.application.publicView_eventReady event).mp opened) owned
 
-/-- Silence changes the service record only. -/
+/-- Silence changes the run record only. -/
 theorem silent {action : (application setup timeouts leaks).Action}
     (silent : action.transmission = none) :
     stand O (some (answered setup timeouts leaks control who action)) =
-      some (y, ⟨some ((serviceRecord setup timeouts leaks control).respond who none),
+      some (y, ⟨some ((runRecord setup timeouts leaks control).respond who none),
         toOpen setup point⟩) := by
   obtain ⟨transmission⟩ := action
   change transmission = none at silent
@@ -136,7 +136,7 @@ theorem silent {action : (application setup timeouts leaks).Action}
   refine (stands.stand_undisturbed (after := answered setup timeouts leaks control who ⟨none⟩)
     stands.sent ⟨rfl, rfl, rfl⟩ ((orderly_answered stands.orderly).mpr
       fun _ same => by cases same)).trans ?_
-  rw [serviceRecord_respond]
+  rw [runRecord_respond]
   rfl
 
 end Stands
@@ -144,7 +144,7 @@ end Stands
 variable (O) in
 /-- **A player's turn**: the player is activated, the open event is its own, and
 nothing has been sent for it. -/
-structure AtTurn (h : (onePacketProtocol setup timeouts leaks bounds horizon scheduler).History)
+structure AtTurn (h : (onePacketProtocol setup timeouts leaks bounds horizon builder).History)
     (control : (application setup timeouts leaks).Control)
     (x : (setup.offeredProtocol omits).History) (point : ProtocolState setup.program)
     (who : Player) (event : setup.informationGraph.EventId) : Prop
@@ -186,7 +186,7 @@ theorem Ends.own_of_submits (ends : Ends h control)
   have turn : execution.application.publicView.ownTurn? who = some event := by
     refine (onePacket_submission_atTurn (timeouts := timeouts) bounds rawTrace action member event
       ?_).resolve_right active
-    unfold EventGraphRuntime.submittedEvent?
+    unfold Ledger.submittedEvent?
     rw [sends]
     exact named
   refine ⟨event, turn, openPacket_eq_none.mpr fun message input other name ready => ?_, named,
@@ -257,7 +257,7 @@ theorem openPacket_submitted {submission : (application setup timeouts leaks).Su
 /-- After the player emits a packet for the open event, the choice for it has been sent. -/
 theorem sent_respond {packet : WitnessedPacket setup.informationGraph}
     (named : packet.call.event? setup.informationGraph = some event) :
-    ((serviceRecord setup timeouts leaks control).respond who (some packet)).Sent :=
+    ((runRecord setup timeouts leaks control).respond who (some packet)).Sent :=
   Option.isSome_iff_exists.mpr ⟨_, openPacket_append turn.unsent named
     ((control.execution.application.publicView_eventReady event).mpr turn.ready)⟩
 
@@ -267,16 +267,16 @@ theorem submitted {submission : (application setup timeouts leaks).Submission}
     stand O (some (answered setup timeouts leaks control who ⟨some submission⟩)) =
       (ahead? O x (callContent setup (answered setup timeouts leaks control who
         ⟨some submission⟩).execution.application.bindingResult submission.call.packet)).map fun z =>
-          (z, ⟨some ((serviceRecord setup timeouts leaks control).respond who
+          (z, ⟨some ((runRecord setup timeouts leaks control).respond who
             (emitted control.execution who ⟨some submission⟩)), toOpen setup point⟩) := by
-  have decoded : nativeDecodedState setup timeouts leaks (some (answered setup timeouts leaks
+  have decoded : ledgerDecodedState setup timeouts leaks (some (answered setup timeouts leaks
       control who ⟨some submission⟩)) = some point :=
     (congrArg (decodedPoint setup) (reactive_respond_application timeouts leaks
       control.execution who ⟨some submission⟩).1).trans turn.decoded
   have record : deliveryRecord setup timeouts leaks (some (answered setup timeouts leaks control
-      who ⟨some submission⟩)) = ⟨some ((serviceRecord setup timeouts leaks control).respond who
+      who ⟨some submission⟩)) = ⟨some ((runRecord setup timeouts leaks control).respond who
         (emitted control.execution who ⟨some submission⟩)), toOpen setup point⟩ :=
-    DeliveryRecord.ext (congrArg some (serviceRecord_respond ..))
+    DeliveryRecord.ext (congrArg some (runRecord_respond ..))
       (congrArg (Option.bind · (toOpen setup)) decoded)
   have orderly : Orderly setup timeouts leaks
       (some (answered setup timeouts leaks control who ⟨some submission⟩)) :=
