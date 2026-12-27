@@ -374,7 +374,8 @@ allowing a step on one side alone and tracking the error in expectation.
 Passes compose by implication between their comparison families. A pass
 can change its proof method from law matching to a cone argument and
 reuse the same interface at the boundary. Initialized readout equality
-composes separately. A shared [stochastic terminal readout](../GameTheoryExtensions/Analysis/IncentiveReadout.lean)
+composes separately. A shared
+[stochastic terminal readout](archives.md#results-that-nothing-used), in an archived module,
 also composes with incentive implication by pulling utilities back through
 conditional expectation. If every original utility can be obtained this
 way, transfer through the readout can be reversed. This applies to

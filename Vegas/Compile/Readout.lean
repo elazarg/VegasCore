@@ -6,7 +6,6 @@ public import Vegas.Compile.Readout.Basic
 public import Vegas.Compile.Readout.Complete
 public import Vegas.Compile.Readout.Parameter
 public import Vegas.Compile.Readout.RevealFailure
-public import Vegas.Compile.Readout.BindingFailure
 public import Vegas.Compile.Readout.Checkpoint
 public import Vegas.Compile.Readout.Prefix
 

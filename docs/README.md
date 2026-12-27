@@ -21,7 +21,7 @@ The maintained development centers on checked non-concurrent SE preservation.
 * [A handwritten client](ledger-client-correctness.md): what it reads, how it reacts to irregular traffic, and what its rationality still needs.
 * [Uniform semantic client compiler and realization proofs](semantic-client-compiler.md).
 * [Commitment and distance](commitment-and-distance.md), a discussion of what hides a move.
-* [Archived research and restart material](archives.md).
+* [Archived research, and results that were deleted because nothing used them](archives.md).
 
 [Paper.lean](../Paper.lean) contains the exact paper-facing statements and guarded
 axiom pins. The [root README](../README.md) summarizes the checked results.

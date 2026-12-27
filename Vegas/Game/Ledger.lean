@@ -17,7 +17,6 @@ public import Vegas.Game.Ledger.InitialFactorization
 public import Vegas.Game.Ledger.IntendedContinuation
 public import Vegas.Game.Ledger.Observation
 public import Vegas.Game.Ledger.Payoffs
-public import Vegas.Game.Ledger.PrefixDistribution
 public import Vegas.Game.Ledger.RosterSetup
 public import Vegas.Game.Ledger.TerminalObservation
 public import Vegas.Game.Ledger.TurnPolicy

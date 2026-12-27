@@ -8,8 +8,6 @@ public import Vegas.Game.Client.Continuation
 public import Vegas.Game.Client.Correctness
 public import Vegas.Game.Client.Deposit
 public import Vegas.Game.Client.DeviationFunding
-public import Vegas.Game.Client.FiniteCompilation
-public import Vegas.Game.Client.FiniteFidelity
 public import Vegas.Game.Client.Funding
 public import Vegas.Game.Client.Implementation
 public import Vegas.Game.Client.Observables

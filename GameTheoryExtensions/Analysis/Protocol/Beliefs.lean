@@ -5,7 +5,6 @@ module
 public import GameTheoryExtensions.Analysis.Protocol.Beliefs.Bayes
 public import GameTheoryExtensions.Analysis.Protocol.Beliefs.Perturbation
 public import GameTheoryExtensions.Analysis.Protocol.Beliefs.ConsistencyCompletion
-public import GameTheoryExtensions.Analysis.Protocol.Beliefs.BoundedBayesCompletion
 public import GameTheoryExtensions.Analysis.Protocol.Beliefs.BoundedSequentialIncentives
 public import GameTheoryExtensions.Analysis.Protocol.Beliefs.BehavioralContinuity
 public import GameTheoryExtensions.Analysis.Protocol.Beliefs.CrossSiteBeliefs

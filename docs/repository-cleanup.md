@@ -11,8 +11,8 @@ The roots are the paper file, the tools, the examples, the tests of code that is
 still in use, and the results that these documents cite. A declaration that none
 of them reaches is deleted. The exceptions are simplification lemmas and instances
 whose statement concerns live definitions only, because tactics use them without
-leaving a trace. Retired code stays available at the revision named in the
-[archive](archives.md).
+leaving a trace. The [archive](archives.md) lists the deleted results and the last
+commit that has them.
 
 **Done when** `python3 scripts/report-unreached.py --check-review` has no
 unreviewed entry, and no declaration is outside the roots above.

@@ -108,7 +108,7 @@ Two applications identify what can go wrong with a proposed construction.
   exempt, replace TV by the sum of positive probability increases outside
   that set. The same tests show that exempting a single observation can make
   a gain impossible to deter at any deposit.
-* [Pooled decisions](../GameTheoryExtensions/Analysis/Protocol/Decisions/PooledDecision.lean).
+* [Pooled decisions](archives.md#results-that-nothing-used), in an archived module.
   At fixed beliefs and continuations, one lottery over shared options must
   be within the allowed regret of every pure response at each listed site.
   The dual test mixes pairs of sites and pure responses. A single failed

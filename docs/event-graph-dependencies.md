@@ -120,9 +120,10 @@ reachability statement, so it supplies no observation-local strategy map.
 
 Some failure properties need only valid dependencies. A compiled binding that
 stores failure forces an owned failed publication and disqualification on every
-reachable terminal path; see [BindingFailure](../Vegas/Compile/Readout/BindingFailure.lean).
-This uses its actual subject reveal, rather than merely an event that reads
-the binding as a guard input.
+reachable terminal path. The proof is in the
+[archived module](archives.md#results-that-nothing-used) BindingFailure. It
+uses its actual subject reveal, rather than merely an event that reads the binding
+as a guard input.
 
 Public-barrier ordering and reveal-relaxed ordering remain separate, stronger
 certificates for information and scheduling proofs. They imply activation

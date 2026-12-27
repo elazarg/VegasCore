@@ -133,7 +133,19 @@ The graph backend takes a sequentialized graph, a ledger with relative deadlines
 and first-opportunity timing. Its simulation theorems work for any player type with
 decidable equality. A realizable graph profile requests an opening only when the
 binding has a value at that reached configuration. A deferred guard may still
-reject the opening. A timely builder supplies, on every legal raw history,
+reject the opening.
+
+The theorem on a [deviating client](../Vegas/Ledger/ProgramOrder/Deviation.lean) asks more
+of the other players: they open only values that will be accepted. This is proved for the
+compiled clients and is not a premise of the Nash theorems. An owner can evaluate the guard
+from its own view, so the compiler replaces an opening that would be rejected by
+[silence](../Vegas/Source/Choice/DisclosureBehavioral.lean). Both disqualify the owner, and
+the final state and the disqualifications keep their joint law. The condition is needed
+because a rejected opening still shows the value to those who see pending packets, while
+the program only shows that the reveal failed. The deviating client may send such an
+opening.
+
+A timely builder supplies, on every legal raw history,
 opportunities, protected inclusion of the specified event identifier and completion;
 `MeetsDeadlines` requires the reaction and inclusion bounds to sum to strictly less
 than each owned event's deadline. Theorems quantify over supplied relative event

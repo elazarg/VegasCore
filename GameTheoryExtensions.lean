@@ -5,7 +5,6 @@ module
 public import GameTheoryExtensions.Analysis.CommonCharge
 public import GameTheoryExtensions.Analysis.Enforcement
 public import GameTheoryExtensions.Analysis.Implementation
-public import GameTheoryExtensions.Analysis.IncentiveReadout
 public import GameTheoryExtensions.Analysis.ObservableEnforcement
 public import GameTheoryExtensions.Analysis.ObservableSanctionBound
 public import GameTheoryExtensions.Analysis.Protocol.Beliefs

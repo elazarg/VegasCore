@@ -58,6 +58,52 @@ used. They include a separate route to Nash equilibrium on graphs with concurren
 reveals (the maintained route is that of the source-prefix clients) and bounds for
 charges that are summed along a history.
 
+## Results that nothing used
+
+These theorems were correct and documented, but no theorem of the paper, example, tool
+or test used them. The links show them in the last commit that has them,
+`a0305dae4f0671f327a6815302b3e9cd5537b54e`.
+
+**Beliefs and decisions in protocols**
+
+| Module | Main theorems | What it proves |
+| --- | --- | --- |
+| [BoundedBayesCompletion](https://github.com/elazarg/VegasCore/blob/a0305dae4f0671f327a6815302b3e9cd5537b54e/GameTheoryExtensions/Analysis/Protocol/Beliefs/BoundedBayesCompletion.lean) | exists_consistent_completion_of_bounded, exists_consistent_completion_of_countable_menus | Every strategy profile has consistent beliefs if the horizon is bounded, a bounded number of players move at a time, and menus are countable. Histories may be infinitely many. The beliefs at a decision keep exactly the histories with the fewest unsupported actions. |
+| [UnilateralPayoffBound](https://github.com/elazarg/VegasCore/blob/a0305dae4f0671f327a6815302b3e9cd5537b54e/GameTheoryExtensions/Analysis/Protocol/Decisions/UnilateralPayoffBound.lean) | UnilateralPayoffBound.expect_terminal_le | If no single action of a player can raise a bounded potential in expectation, and the potential covers the final payoff, then it bounds the payoff of all policies of that player, including those that react to earlier observations. |
+| [PooledDecision](https://github.com/elazarg/VegasCore/blob/a0305dae4f0671f327a6815302b3e9cd5537b54e/GameTheoryExtensions/Analysis/Protocol/Decisions/PooledDecision.lean) | exists_pooled_decision_iff | When one lottery is good enough at several decisions with different beliefs: exactly when, for every mixture of decisions and alternatives, some shared option is good enough on average. |
+| [IncentiveReadout](https://github.com/elazarg/VegasCore/blob/a0305dae4f0671f327a6815302b3e9cd5537b54e/GameTheoryExtensions/Analysis/IncentiveReadout.lean) | implies_bindReadout_iff_of_surjective, implies_bindReadout_iff_of_recovers | Transfer of incentives survives a random step at the end of play, such as a settlement draw. The converse holds if the original outcome can be recovered from what is read. |
+
+**Clients from finite tables**
+
+| Module | Main theorems | What it proves |
+| --- | --- | --- |
+| [FiniteFidelity](https://github.com/elazarg/VegasCore/blob/a0305dae4f0671f327a6815302b3e9cd5537b54e/Vegas/Game/Client/FiniteFidelity.lean) | onePacketAssessmentFidelity_iff_atoms | Whether an assessment of the one-packet game is faithful to one of the program, stated as finitely many equations between real numbers. |
+| [FiniteCompilation](https://github.com/elazarg/VegasCore/blob/a0305dae4f0671f327a6815302b3e9cd5537b54e/Vegas/Game/Client/FiniteCompilation.lean) | extendsOnePacket_of_fiberWeights, ClientCompilation.ofFiniteReadout | A compilation of clients, built from a solution of such equations and two checks on the finite law of the results. |
+
+**Runs of the ledger in program order**
+
+| Module | Main theorems | What it proves |
+| --- | --- | --- |
+| [StoppedPrefix](https://github.com/elazarg/VegasCore/blob/a0305dae4f0671f327a6815302b3e9cd5537b54e/Vegas/Ledger/ProgramOrder/StoppedPrefix.lean) | stopped_prefix_of_config_distribution | If a run is stopped when a chosen event is complete, the events up to it have the law of the graph, although the ledger may already have completed later ones. |
+| [PrefixDistribution](https://github.com/elazarg/VegasCore/blob/a0305dae4f0671f327a6815302b3e9cd5537b54e/Vegas/Game/Ledger/PrefixDistribution.lean) | compiledClient_stopped_prefix_distribution, compiledClient_stopped_prefix_readout_distribution | The same for compiled clients, read as a state of the program. |
+| [InitialDecision](https://github.com/elazarg/VegasCore/blob/a0305dae4f0671f327a6815302b3e9cd5537b54e/Vegas/Ledger/ProgramOrder/InitialDecision.lean) | deviator_initial_decision_config_distribution | If the first event is the only decision of a player, each of its deviations on the ledger has the law of one policy of the graph. The other players may open values that a guard rejects, which the deviation theorem in use does not allow. |
+
+**Failures and payments**
+
+| Module | Main theorems | What it proves |
+| --- | --- | --- |
+| [BindingFailure](https://github.com/elazarg/VegasCore/blob/a0305dae4f0671f327a6815302b3e9cd5537b54e/Vegas/Compile/Readout/BindingFailure.lean) | failed_publication_of_failed_compiled_binding, disqualified_of_failed_compiled_binding, failedReveals_pos_of_failed_compiled_binding | A commitment that was stored as failed always leads to a failed reveal and to the disqualification of its owner, under every order of concurrent events. Three lemmas in `Vegas/EventGraph` that only served this module went with it: eq_resolve_of_resolutionField, failed_output_of_publication_read and failed_publication_read_of_failed_subject. |
+| [MonetaryExit](https://github.com/elazarg/VegasCore/blob/a0305dae4f0671f327a6815302b3e9cd5537b54e/Vegas/Game/Program/MonetaryExit.lean) | paymentUtility_eq_exit_iff, paymentUtility_ne_exit_of_disqualification_externality | When a fixed payment gives a disqualified player a required utility. It cannot if two results with the same initial draw, both after the disqualification, are worth different amounts to the player. |
+
+To read one, use `git show a0305dae:<path>`. To use one again, copy the file back, add its
+import to the entry file of its folder, and adapt it to the current names.
+
+An approximate version of the Nash theorem for intended play,
+[IntendedApproximate](https://github.com/elazarg/VegasCore/blob/51a321a4132a228de872da9c4d46be960259d305/Vegas/Game/Nash/IntendedApproximate.lean), was replaced by the
+theorem that every ledger policy corresponds to a policy of the program. The old version
+also allowed an arbitrary way of reading the final state. Commit
+`51a321a4132a228de872da9c4d46be960259d305` is the last one with it.
+
 ## Standalone proof developments
 
 The concurrent reveal closure and deviation simulation have a self-contained

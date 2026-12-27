@@ -11,7 +11,6 @@ public import Vegas.Game.Program.IntendedHistory
 public import Vegas.Game.Program.IntendedNash
 public import Vegas.Game.Program.IntendedPreservation
 public import Vegas.Game.Program.IntendedProfile
-public import Vegas.Game.Program.MonetaryExit
 public import Vegas.Game.Program.Payments
 public import Vegas.Game.Program.ProtocolNash
 
