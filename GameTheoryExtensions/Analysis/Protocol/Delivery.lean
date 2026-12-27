@@ -7,6 +7,7 @@ public import GameTheoryExtensions.Analysis.Protocol.Delivery.Beliefs
 public import GameTheoryExtensions.Analysis.Protocol.Delivery.Client
 public import GameTheoryExtensions.Analysis.Protocol.Delivery.Consistency
 public import GameTheoryExtensions.Analysis.Protocol.Delivery.Decision
+public import GameTheoryExtensions.Analysis.Protocol.Delivery.Deviation
 public import GameTheoryExtensions.Analysis.Protocol.Delivery.Equilibrium
 public import GameTheoryExtensions.Analysis.Protocol.Delivery.Outline
 public import GameTheoryExtensions.Analysis.Protocol.Delivery.Preservation
@@ -29,4 +30,5 @@ public import GameTheoryExtensions.Analysis.Protocol.Delivery.Values
 * `Delivery.Results`: the results are those of the program
 * `Delivery.Reach`: every history of the program is played
 * `Delivery.Client`: the profiles that follow the rules, as clients with holes
+* `Delivery.Deviation`: Nash equilibria of clients do not depend on how the holes are filled
 -/

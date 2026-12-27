@@ -3,6 +3,7 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import Vegas.Game.OnePacket.History.FreshSlots
+public import Vegas.Ledger.Response.SilentAction
 
 @[expose] public section
 
@@ -12,7 +13,8 @@ Along a history of the one-packet game, the commitments of a player name distinc
 its own. So its canonical slot is at most its number of binding events
 (`Vegas.canonicalFreshSlot_le_bindingEvents`), and a larger candidate capacity suffices. If the
 bounds also cover the output values, then the menu offers the canonical disclosure at every reveal
-for which the player has not submitted (`Vegas.onePacket_disclosure_offered`).
+for which the player has not submitted (`Vegas.onePacket_disclosure_offered`), and every canonical
+decision at an own turn (`Vegas.onePacket_canonical_offered`).
 -/
 
 noncomputable section
@@ -347,6 +349,84 @@ theorem onePacket_disclosure_offered (covers : bounds.CoversOutputValues)
     sends
   exact (bounds.mem_onePacketActions timeouts leaks who _ _ _).mpr
     ⟨inMenu, Or.inr ⟨material, sends, permits⟩⟩
+
+/-- **Canonical packets are offered.** Along every history of the one-packet game, at an own turn
+for which the player has not submitted, the one-packet menu offers every canonical decision, also
+if the player has used other handles before. -/
+theorem onePacket_canonical_offered (covers : bounds.CoversOutputValues)
+    (capacity : ∀ who, bindingEventCount setup.informationGraph who < bounds.candidateCount)
+    {control : (application setup timeouts leaks).Control}
+    (trace : ((bounds.onePacketMenu timeouts leaks).protocol (initialDistribution setup) horizon
+      builder).Trace (some control))
+    (who : Player) (event : setup.informationGraph.EventId)
+    (turn : control.execution.application.publicView.ownTurn? who = some event)
+    (unsent : eventRecorded timeouts leaks (control.execution.logs who) event = false)
+    (choice : setup.informationGraph.Action event) :
+    canonicalResponse timeouts leaks who (control.execution.logs who)
+        (control.execution.observe (application setup timeouts leaks) who) event choice ∈
+      bounds.onePacketActions timeouts leaks who (control.execution.logs who)
+        (control.execution.observe (application setup timeouts leaks) who) := by
+  classical
+  cases sent : (canonicalResponse timeouts leaks who (control.execution.logs who)
+      (control.execution.observe (application setup timeouts leaks) who) event
+        choice).transmission with
+  | none =>
+      generalize canonicalResponse timeouts leaks who (control.execution.logs who)
+        (control.execution.observe (application setup timeouts leaks) who) event choice = response
+        at sent ⊢
+      cases response
+      cases sent
+      exact bounds.silence_onePacket timeouts leaks who _ _
+  | some material =>
+      have active := canonicalResponse_active timeouts leaks who _ _ event choice material sent
+      have owned := (PublicView.ownTurn?_spec _ who event turn).2
+      cases node : nodeView setup.informationGraph event with
+      | sample payload law outputEq codeEq =>
+          cases (nodeView_sample_actor outputEq codeEq).symm.trans owned
+      | resolve owner payload binding checks outputEq codeEq =>
+          obtain ⟨disclose, rfl⟩ : ∃ disclose : Bool,
+              choice = cast (congrArg EventGraph.EventField.Action outputEq.symm) disclose :=
+            ⟨cast (congrArg EventGraph.EventField.Action outputEq) choice, by simp⟩
+          cases disclose with
+          | true =>
+              exact onePacket_disclosure_offered covers trace who event turn unsent node material
+                sent
+          | false =>
+              have quiet := canonicalResponse_silent (timeouts := timeouts) (leaks := leaks) who
+                (control.execution.logs who)
+                (control.execution.observe (application setup timeouts leaks) who) event
+                (cast (congrArg EventGraph.EventField.Action outputEq.symm) false)
+                (by simp [SilentAction, node])
+              cases quiet.symm.trans sent
+      | bind owner payload outputEq codeEq =>
+          obtain rfl : owner = who :=
+            Option.some.inj ((nodeView_bind_actor outputEq codeEq).symm.trans owned)
+          obtain ⟨result, rfl⟩ : ∃ result : Option (PublicationResult (L.Val payload)),
+              choice = cast (congrArg EventGraph.EventField.Action outputEq.symm) result :=
+            ⟨cast (congrArg EventGraph.EventField.Action outputEq) choice, by simp⟩
+          have rawTrace := (bounds.onePacketMenu timeouts leaks).toRawTrace
+            (initialDistribution setup) horizon builder trace
+          have permits := canonicalResponse_countPermits rawTrace owner event turn unsent _ material
+            sent
+          refine (bounds.mem_onePacketActions timeouts leaks owner _ _ _).mpr
+            ⟨?_, Or.inr ⟨material, sent, permits⟩⟩
+          cases result with
+          | none =>
+              rw [canonicalResponse_binding_none timeouts leaks owner _ _ event owner payload
+                outputEq codeEq node] at sent
+              cases sent
+          | some result =>
+              obtain ⟨serial, selected⟩ := onePacket_canonicalFreshSlot_exists trace owner
+              rw [canonicalResponse_binding timeouts leaks owner _ _ event payload outputEq codeEq
+                node active _ selected result, ← reactiveBinding_normal_of_fresh timeouts leaks
+                owner _ _ event payload result _ (canonicalFreshSlot_spec owner _ _ selected)]
+              apply bounds.binding_normalized_available timeouts leaks owner _ _ event payload
+                result _ ((canonicalFreshSlot_le_bindingEvents bounds trace owner
+                  selected).trans_lt (capacity owner))
+              intro value _
+              have all := covers event
+              rw [outputEq] at all
+              exact all value
 
 end Disclosure
 

@@ -49,6 +49,11 @@ This is how the ledger equilibrium is built. The rules hold exactly at the input
 extended to the other inputs of the raw ledger
 (`Vegas.Ledger.MessageBounds.ExtendsOnePacketAssessment.decodeProfile_eq`).
 
+**The third row does not prove an offence.** The one-packet game is bounded: it has finitely many handle numbers,
+for example. If the others keep to these bounds, an input of the third row arises only after a packet
+that the count audit forbids. Without the bounds, a player can commit with a handle number that the
+one-packet game does not have. The count audit permits this packet, and the others see an input of the third row.
+
 What counts as following the program depends on the program. If players may omit actions, a failure is an
 omission, and the rules cover it. If everyone has to act, then every input that shows a failure is unplanned.
 
@@ -79,7 +84,7 @@ Each step of the tower adds one hole.
 | --- | --- | --- | --- |
 | late messages | at each chance, send now or wait | `?late`: when and how to send after a missed chance | the traffic it has seen, its own earlier turns, and the value it is about to open |
 | failures the program does not have | | `?unplanned`: everything after such a failure | everything the player sees |
-| raw ledger | a packet with a handle, and a certificate if it opens | `?violation`: everything after it has seen a forbidden packet, or sent one | everything the player sees |
+| raw ledger | a packet with a handle, and a certificate if it opens | `?violation`: everything at an input that the one-packet game does not have | everything the player sees |
 
 The last column is the type of the hole. For `?late` it says something: the hole does not read the
 other private values of the player (`GameTheory.Protocol.InformationModel.Delivery.Follows`, where the
@@ -92,10 +97,11 @@ such memory, so in Lean it draws from the conditional distribution instead
 ## Following a behaviour
 
 A client of the one-packet game sends at most one packet for each of its own actions. The raw ledger
-allows every client. The audit punishes exactly the difference: a response that the raw ledger offers and
-the one-packet game does not, up to renamed handles, sends a packet that the count audit forbids
-(`Vegas.Ledger.MessageBounds.onePacket_extra`). So the audit checks the shape of a client at run time. It does
-not check the rules: a commitment that cannot be opened is permitted.
+allows every client. Within the bounds of the one-packet game, the audit punishes exactly the difference: a
+response that the bounded raw ledger offers and the one-packet game does not, up to renamed handles, sends a
+packet that the count audit forbids (`Vegas.Ledger.MessageBounds.onePacket_extra`). So the audit checks the
+shape of a client at run time. It does not check the rules: a commitment that cannot be opened is permitted.
+It does not check the bounds either.
 
 ## The clients we have
 
@@ -110,16 +116,17 @@ The three kinds of client in the paper are this client with different fillings.
 To go on with the program means to apply its rules, with any answers to failures, wherever it is the player's
 turn. This client does not have to know in which row of the first table its input is.
 
-For two of them this is checked, in program order and at every input of the first row:
+For two of them this is checked, in program order. The two theorems do not say equally much.
 
-* **For sequential equilibrium.** Every profile that keeps the rules is this client, with some filling
-  (`GameTheory.Protocol.InformationModel.Delivery.Follows.eq_client`). The equilibrium that the proof
-  constructs keeps them.
-* **Prompt.** The policy that decides at its first turn for an event is this client, with silence for
-  `?late` (`Vegas.compiledTurnPolicy_eq_client`). This holds whether or not players may omit actions. The
-  input need not be reached by the given strategies, so it also holds after another player has deviated.
-
-Neither theorem says anything about the other rows. There the client is whatever fills the hole.
+* **For sequential equilibrium.** The whole strategy of the one-packet game is this client
+  (`GameTheory.Protocol.InformationModel.Delivery.Follows.eq_client`). The strategy itself fills `?unplanned`. So
+  the theorem says that the equilibrium which the proof constructs has this form. It does not compute the
+  filling, and it does not say that another filling works.
+* **Prompt.** The policy that decides at its first turn for an event sends what this client sends, with silence for
+  `?late`, at every input of the first row (`Vegas.compiledTurnPolicy_eq_client`). This holds whether or not
+  players may omit actions. The input need not be reached by the given strategies, so it also holds
+  after another player has deviated. The theorem says nothing about the other rows. To replace the policy by
+  the client, one also has to give a filling there and compare the runs in which one player deviates.
 
 The present definition (`Vegas.Ledger.clientPolicy`) has two more clauses.
 
@@ -142,16 +149,27 @@ The present definition (`Vegas.Ledger.clientPolicy`) has two more clauses.
    omits at a first chance, nobody breaks the rules, and a player that has omitted an action stays silent.
    For play that follows the rules, `Vegas.Paper.firstTurn_history_laws` already gives the
    distribution of histories. For deferring clients this is false: they use `?late` although nobody deviates.
-3. **Nash equilibrium.** If nobody prefers to fail, the prompt clients of a Nash equilibrium form a Nash
-   equilibrium for *every* filling of `?late` and `?unplanned`. By hand: if one player deviates, the
-   others still send at their first chance, so they never reach `?late`. They reach `?unplanned` only after the
-   deviator has failed, and then its payoff is fixed. `?violation` has to go on with the program if there is
-   no audit. By hand: under a funded audit it can be anything, because from the first forbidden packet on the
-   expected charge is at least what the player can gain, whatever the others do. The deviations here are
-   arbitrary, also outside the bounded menu.
+3. **Nash equilibrium.** Suppose that a player who fails gets a fixed payoff, and that nobody prefers it. Then the
+   prompt clients of a Nash equilibrium of the program form a Nash equilibrium of the one-packet game for
+   *every* filling of `?late` and `?unplanned`. Checked (`Vegas.LedgerSetup.isεNash_client`), and if everyone has
+   to act in the program, the converse as well (`Vegas.LedgerSetup.isεNash_client_iff_intended`). If one player
+   deviates, the others still send at their first chance, so `?late` makes no difference. They reach
+   `?unplanned` only after the deviator has failed, and then its payoff is fixed
+   (`GameTheory.Protocol.InformationModel.Delivery.Laws.deviation_value`). The theorem holds for ε-equilibria too.
+4. **Nash equilibrium on the bounded raw ledger.** Under a funded count audit, the same for every filling of
+   `?violation`. By hand: within the bounds, the others reach it only after a forbidden packet, and from then on the
+   expected charge is at least what the deviator can gain.
 
-So the two notions of equilibrium differ only in the holes. For Nash equilibrium nearly every filling
-works. For sequential equilibrium one has to exist, and here the hypotheses about private inputs and
+**Without the bounds, the fourth claim is false.** By hand, in Odds–Evens with the fair equilibrium: let `?violation` be
+silence. Even commits with a handle number that the one-packet game does not have. The ledger accepts the packet,
+and the count audit permits it. Odd is now at an input of the third row, keeps silent and times out. Even opens and
+wins 200 for certain, instead of 100 on average. Nobody is charged, so no deposit helps. The Nash theorem
+of the paper is not affected (`Vegas.Paper.audited_ledger_nash_iff`): its clients go on with the program, and its
+audit is another one, which forbids this handle. So against arbitrary deviations the clients keep going on with the
+program.
+
+So the two notions of equilibrium differ only in the holes. For Nash equilibrium every filling
+works in the one-packet game, and by hand on the bounded raw ledger. For sequential equilibrium one has to exist, and here the hypotheses about private inputs and
 late messages are used. Going on with the program is then not always right. After a violation this can
 depend on the audit, as the [Odds–Evens client](ledger-client-correctness.md) shows by hand.
 
@@ -181,6 +199,9 @@ A client definition that stands next to the present ones is not worth having. Do
 * `Vegas.Ledger.turnPolicy` and `Vegas.Ledger.clientPolicy` are instances of the
   one client, or are gone;
 * `Vegas.honestChoice` is the client at a first chance;
+* the callers of the old definitions meet the hypotheses of the new ones, for example
+  `Vegas.Ledger.MessageBounds.CoversOutputValues`, where the Nash theorems ask only for the values of bindings
+  and of initial states;
 * for prompt clients, the speech clause of `Vegas.AssessmentFidelity` follows from the client's definition;
 * the paper has one definition of a client in place of two;
 * the parts of the [compiler note](semantic-client-compiler.md) and the [note on a handwritten
@@ -197,6 +218,6 @@ share has to be the behaviour at a turn, and not the table.
 2. *Done.* Show that the prompt Nash client is an instance as well. Equal play is not enough: it has to agree for
    every deviation of one player. It does, wherever the rules apply. The present definition also falls silent
    after the player's own mistake, but this never changes what happens when another player deviates.
-3. Restate the two theorems about sequential equilibrium with it, and prove theorem 3.
+3. *Theorem 3 is done.* Prove theorem 4. Restate the two theorems about sequential equilibrium with the client.
 4. Delete the old definitions. Until then they stay as they are.
 5. Change the paper.

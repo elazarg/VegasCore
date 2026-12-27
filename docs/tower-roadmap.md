@@ -352,8 +352,9 @@ the program becomes at each step, and it names the choices that the compiler can
 one-packet game is defined (`GameTheory.Protocol.InformationModel.Delivery.client`). The profiles that the
 delivery theorem constructs are such clients
 (`GameTheory.Protocol.InformationModel.Delivery.Follows.eq_client`), and so is the policy of the Nash
-theorems in program order (`Vegas.compiledTurnPolicy_eq_client`). The theorems are not yet stated with it, and
-the old definitions are still in use.
+theorems in program order (`Vegas.compiledTurnPolicy_eq_client`). With a fixed payoff for failures, every filling
+of the holes gives a Nash equilibrium of the one-packet game (`Vegas.LedgerSetup.isεNash_client`). The other
+theorems are not yet stated with this client, and the old definitions are still in use.
 
 ## Beside the route
 
