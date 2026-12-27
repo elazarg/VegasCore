@@ -8,7 +8,7 @@ public import GameTheory.Core.UtilityTransfer
 public import GameTheoryExtensions.Analysis.Implementation
 public import Vegas.Game.Graph.Charge
 public import Vegas.Game.Ledger.Payoffs
-public import Vegas.Source.IntendedGame
+public import Vegas.Source.Intended.Game
 
 @[expose] public section
 

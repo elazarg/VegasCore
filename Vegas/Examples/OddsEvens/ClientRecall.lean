@@ -4,7 +4,7 @@ module
 
 public import Vegas.Examples.OddsEvens.LedgerClient
 public import Vegas.Ledger.Response.CandidateBudget
-public import Interaction.ReactiveRecovery
+public import Interaction.Policy.Recovery
 
 @[expose] public section
 

@@ -7,7 +7,7 @@ public import Vegas.Ledger.Menu.BoundedValues
 public import Vegas.Ledger.Client.CanonicalSlots
 public import Vegas.Ledger.Client.OwnFreshCalls
 public import Vegas.Ledger.Client.Turn
-public import Interaction.ReactiveRecovery
+public import Interaction.Policy.Recovery
 
 @[expose] public section
 

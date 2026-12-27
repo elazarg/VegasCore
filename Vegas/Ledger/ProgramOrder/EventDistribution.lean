@@ -6,7 +6,7 @@ public import Vegas.Ledger.ProgramOrder.CompletionDistribution
 public import Vegas.Ledger.Event.Boundary
 public import Vegas.Ledger.Contract.Drain
 public import Vegas.Ledger.Outcome.DrainContinuation
-public import Vegas.EventGraph.SchedulerErasure
+public import Vegas.EventGraph.Scheduler.Erasure
 
 @[expose] public section
 

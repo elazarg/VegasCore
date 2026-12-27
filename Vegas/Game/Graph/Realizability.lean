@@ -2,10 +2,10 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import Vegas.Compile.EventGraphDistribution
-public import Vegas.Compile.EventGraphSourceResidual
+public import Vegas.Compile.Correctness.Distribution
+public import Vegas.Compile.Point.Residual
 public import Vegas.Ledger.Response.SilentAction
-public import Vegas.Source.DisclosureBehavioral
+public import Vegas.Source.Choice.DisclosureBehavioral
 
 @[expose] public section
 

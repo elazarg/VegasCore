@@ -2,7 +2,7 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import Interaction.ReactivePacketEvidence
+public import Interaction.Packet.Evidence
 public import Vegas.Ledger.Execution.Application
 public import Vegas.Ledger.Contract.CommitmentBinding
 

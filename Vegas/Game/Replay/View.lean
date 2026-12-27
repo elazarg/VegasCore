@@ -4,7 +4,7 @@ module
 
 public import Vegas.Game.Ledger.Completion
 public import Vegas.Game.Replay.StepClosed
-public import Vegas.Source.FailureChoice
+public import Vegas.Source.Intended.FailureChoice
 
 @[expose] public section
 

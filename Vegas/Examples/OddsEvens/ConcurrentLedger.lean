@@ -5,7 +5,7 @@ module
 public import Vegas.Examples.OddsEvens.ConcurrentGraph
 public import Vegas.Game.Concurrent.Correspondence
 public import Vegas.Ledger.Periodic.Completion
-public import Interaction.MessageNetworkObservation
+public import Interaction.Network.Observation
 
 @[expose] public section
 

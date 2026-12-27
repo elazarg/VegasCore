@@ -2,7 +2,7 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import Interaction.ReactiveReceipts
+public import Interaction.Packet.Receipts
 public import Vegas.Examples.GuessingGame.Runs
 public import Vegas.Ledger.Builder.Timely
 

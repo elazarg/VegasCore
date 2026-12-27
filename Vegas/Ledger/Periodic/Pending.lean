@@ -19,7 +19,7 @@ variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
   {leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph)}
   {inputLaw : PMF graph.Inputs}
 
-local notation "app" => (reactiveApplication (timeouts graph)) leaks
+local notation "app" => reactiveApplication (timeouts graph) leaks
 local notation "startLaw" => initial graph leaks inputLaw
 local notation "schedule" => builder graph roster leaks
 

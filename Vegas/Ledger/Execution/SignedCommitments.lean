@@ -3,9 +3,9 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import Vegas.Ledger.Execution.Application
-public import Interaction.ReactiveInvariant
-public import Interaction.ReactiveRunInvariant
-public import Interaction.ReactiveProvenance
+public import Interaction.Invariant.History
+public import Interaction.Invariant.Run
+public import Interaction.Recall.Provenance
 
 @[expose] public section
 

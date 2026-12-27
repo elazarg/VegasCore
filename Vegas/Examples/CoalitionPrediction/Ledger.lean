@@ -5,8 +5,8 @@ module
 public import Vegas.Examples.CoalitionPrediction.Source
 public import Vegas.Game.Nash.DeviationReadout
 public import Vegas.Ledger.Roster.Timely
-public import Interaction.MessageNetworkObservation
-public import Interaction.ReactiveRoundCongruence
+public import Interaction.Network.Observation
+public import Interaction.Recall.RoundCongruence
 
 @[expose] public section
 

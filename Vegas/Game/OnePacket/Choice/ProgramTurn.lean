@@ -2,10 +2,10 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import Vegas.Compile.EventGraphBacktranslation
-public import Vegas.Compile.EventGraphPrefixReadout
+public import Vegas.Compile.Policy.ActionBacktranslation
+public import Vegas.Compile.Readout.Prefix
 public import Vegas.Game.Ledger.Basic
-public import Vegas.Source.Omission
+public import Vegas.Source.Intended.Omission
 
 @[expose] public section
 

@@ -4,7 +4,7 @@ module
 
 public import Vegas.Examples.Coordination.Ledger
 public import Vegas.Examples.OddsEvens.FirstInclusion
-public import Interaction.ReactiveRawRoundTrace
+public import Interaction.Trace.RawRoundTrace
 
 @[expose] public section
 

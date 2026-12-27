@@ -3,7 +3,7 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import Vegas.Ledger.Execution.Application
-public import Vegas.EventGraph.CanonicalStep
+public import Vegas.EventGraph.Canonical.Step
 public import Vegas.Expr.Simple
 
 @[expose] public section
@@ -45,8 +45,8 @@ def afterExpiry : State omissionGraph :=
 
 /-- Silence is recorded in private recall, and leaves the ledger configuration untouched. -/
 example (leaks : MessageNetwork.ObservationRule Unit (WitnessedPacket omissionGraph))
-    (execution : ((reactiveApplication omissionTimeouts) leaks).Execution) :
-    (execution.respond ((reactiveApplication omissionTimeouts) leaks) () ⟨none⟩).application =
+    (execution : (reactiveApplication omissionTimeouts leaks).Execution) :
+    (execution.respond (reactiveApplication omissionTimeouts leaks) () ⟨none⟩).application =
       execution.application := rfl
 
 /-- Before its relative deadline, expiry does not resolve a binding omission. -/
@@ -95,7 +95,7 @@ private theorem afterExpiry_drain_terminal : afterExpiry.drain.config.cut.Termin
 
 /-- Application expiry atomically completes later disqualified instructions. -/
 example (leaks : MessageNetwork.ObservationRule Unit (WitnessedPacket omissionGraph)) :
-    (((reactiveApplication omissionTimeouts) leaks).environment
+    ((reactiveApplication omissionTimeouts leaks).environment
       { initialState with clock := 1 } (.expire firstEvent)).map
         (fun state => decide state.config.cut.Terminal) = PMF.pure true := by
   change (((environmentStep omissionTimeouts { initialState with clock := 1 }
@@ -106,7 +106,7 @@ example (leaks : MessageNetwork.ObservationRule Unit (WitnessedPacket omissionGr
 /-- Stopping after one ledger command need not expose the first source boundary. -/
 example (leaks : MessageNetwork.ObservationRule Unit (WitnessedPacket omissionGraph)) :
     ({ initialState with clock := 1 } : State omissionGraph).config.cut.IsPrefix 0 ∧
-      ∃ next ∈ (((reactiveApplication omissionTimeouts) leaks).environment
+      ∃ next ∈ ((reactiveApplication omissionTimeouts leaks).environment
         { initialState with clock := 1 } (.expire firstEvent)).support,
         ¬ next.config.cut.IsPrefix 1 := by
   refine ⟨EventOrder.Cut.empty_isPrefix _, afterExpiry.drain, ?_, ?_⟩

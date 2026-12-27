@@ -5,8 +5,8 @@ module
 public import Vegas.Ledger.Event.FirstTurnDeadline
 public import Vegas.Ledger.Concurrent.BindingRecords
 public import Vegas.Ledger.Concurrent.BindingTableSampling
-public import Vegas.EventGraph.BarrierBlocks
-public import Vegas.EventGraph.BindingPrefixObservation
+public import Vegas.EventGraph.Canonical.Blocks
+public import Vegas.EventGraph.Prefix.BindingObservation
 public import Vegas.Ledger.Execution.GraphSteps
 public import Vegas.Ledger.Outcome.Publication
 

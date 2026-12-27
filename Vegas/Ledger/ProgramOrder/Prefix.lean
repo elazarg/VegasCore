@@ -5,7 +5,7 @@ module
 public import Vegas.Ledger.Event.Boundary
 public import Vegas.Ledger.Contract.Drain
 public import Vegas.Ledger.Execution.StateInvariant
-public import Vegas.EventGraph.PrefixConfiguration
+public import Vegas.EventGraph.Canonical.PrefixConfiguration
 
 @[expose] public section
 

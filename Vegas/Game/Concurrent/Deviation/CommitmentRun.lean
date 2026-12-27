@@ -3,8 +3,8 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import GameTheory.Math.Probability.ConditionalObservation
-public import Vegas.EventGraph.PolicyCongruence
-public import Vegas.EventGraph.StoredBindingProfile
+public import Vegas.EventGraph.Canonical.PolicyCongruence
+public import Vegas.EventGraph.Failure.StoredBinding
 public import Vegas.Ledger.Concurrent.BindingTableSampling
 public import Vegas.Game.Concurrent.Deviation.CommitmentStep
 

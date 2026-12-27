@@ -2,8 +2,8 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import Interaction.ReactiveAuditContinuation
-public import Interaction.ReactiveResponseMenu
+public import Interaction.Audit.Continuation
+public import Interaction.Menu.Basic
 
 @[expose] public section
 

@@ -2,9 +2,9 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import Interaction.ReactiveRoundReachability
-public import Interaction.ReactiveSubgames
-public import GameTheoryExtensions.Analysis.Protocol.SequentialSubgamePerfection
+public import Interaction.Trace.RoundReachability
+public import Interaction.Equilibrium.Subgames
+public import GameTheoryExtensions.Analysis.Protocol.Decisions.SequentialSubgamePerfection
 public import Vegas.Examples.WaitingGame.Deviations
 public import Vegas.Examples.WaitingGame.Subgame
 

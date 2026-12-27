@@ -4,7 +4,7 @@ module
 
 public import Vegas.Examples.OffPathAudit.Continuation
 public import GameTheory.Math.Probability.ExpectationAlgebra
-public import Interaction.ReactiveRoundTrace
+public import Interaction.Trace.RoundTrace
 
 @[expose] public section
 

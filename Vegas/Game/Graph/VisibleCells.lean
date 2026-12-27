@@ -2,11 +2,11 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import Vegas.Compile.EventGraphLayout
-public import Vegas.EventGraph.Information
-public import Vegas.Source.CellLookup
-public import Vegas.Source.IntendedForPlayer
-public import Vegas.Source.ProtocolTermination
+public import Vegas.Compile.Lowering.Layout
+public import Vegas.EventGraph.Information.Basic
+public import Vegas.Source.Protocol.CellLookup
+public import Vegas.Source.Intended.ForPlayer
+public import Vegas.Source.Protocol.Termination
 
 @[expose] public section
 

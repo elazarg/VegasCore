@@ -3,7 +3,7 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import Vegas.Ledger.Contract.Invariant
-public import Vegas.EventGraph.ObservationStep
+public import Vegas.EventGraph.Information.ObservationStep
 
 @[expose] public section
 

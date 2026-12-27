@@ -2,8 +2,8 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import Interaction.ReactiveAllocation
-public import Interaction.ReactiveReceipts
+public import Interaction.Packet.Allocation
+public import Interaction.Packet.Receipts
 public import Vegas.Examples.WaitingGame.Phases
 
 @[expose] public section

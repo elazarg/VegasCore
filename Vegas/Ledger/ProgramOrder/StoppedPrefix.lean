@@ -2,7 +2,7 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import Vegas.EventGraph.PrefixConfiguration
+public import Vegas.EventGraph.Canonical.PrefixConfiguration
 public import Vegas.Ledger.Event.Boundary
 
 @[expose] public section

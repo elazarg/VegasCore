@@ -9,8 +9,8 @@ public import Vegas.Ledger.Execution.GraphSteps
 public import Vegas.Ledger.View.OpeningTraffic
 public import Vegas.Ledger.Response.ActivationRecall
 public import Vegas.Ledger.Client.Turn
-public import Interaction.ReactiveMixtureRounds
-public import Interaction.ReactiveRoundCongruence
+public import Interaction.Trace.MixtureRounds
+public import Interaction.Recall.RoundCongruence
 
 @[expose] public section
 

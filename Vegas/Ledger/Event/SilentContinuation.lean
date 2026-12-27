@@ -11,8 +11,8 @@ public import Vegas.Ledger.Contract.CommandFrame
 public import Vegas.Ledger.Contract.EventOwnership
 public import Vegas.Ledger.Execution.StateInvariant
 public import Vegas.Ledger.Outcome.DrainContinuation
-public import Vegas.EventGraph.SolitaryEvent
-public import Interaction.ReactiveProvenance
+public import Vegas.EventGraph.Relaxation.SolitaryEvent
+public import Interaction.Recall.Provenance
 
 @[expose] public section
 

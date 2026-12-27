@@ -2,7 +2,7 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import Interaction.TimedDelivery
+public import Interaction.Audit.TimedDelivery
 public import Vegas.Ledger.Audit.ReportObservation
 public import Vegas.Ledger.Execution.GraphSteps
 

@@ -3,7 +3,7 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import GameTheoryExtensions.Analysis.Protocol.Delivery.Basic
-public import GameTheoryExtensions.Analysis.Protocol.ReachBounds
+public import GameTheoryExtensions.Analysis.Protocol.Beliefs.ReachBounds
 public import GameTheory.Analysis.Protocol.SequentialRationality
 
 @[expose] public section

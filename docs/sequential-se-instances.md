@@ -48,7 +48,7 @@ order.
 
 ## Imperfect evidence and funding
 
-[The evidence collector](../Interaction/ThinnedEvidence.lean) retains or
+[The evidence collector](../Interaction/Audit/ThinnedEvidence.lean) retains or
 loses the entire observed evidence list, and separately retains or loses its
 reports. The two rates are parameters in [0,1]. Reports have a one-unit delivery
 window. Items within a stage have correlated fates; coverage does not assume
@@ -211,8 +211,8 @@ ceiling force the sum of squared probability differences to vanish. Factoring
 history probabilities by player gives the joint law of the two specified
 strategies. As the perturbation vanishes, a limit assessment retains that law
 and is sequentially rational for the original payoffs.
-[Security strategy selection](../GameTheoryExtensions/Analysis/Protocol/SecurityProfileSelection.lean)
-and [equilibrium with profile-dependent rewards](../GameTheoryExtensions/Analysis/Protocol/ProfileDependentEquilibrium.lean).
+[Security strategy selection](../GameTheoryExtensions/Analysis/Protocol/Security/ProfileSelection.lean)
+and [equilibrium with profile-dependent rewards](../GameTheoryExtensions/Analysis/Protocol/Transfer/ProfileDependentEquilibrium.lean).
 
 The successful
 payoffs 74 and 126 already force an expected charge of at least 52 in the
@@ -243,7 +243,7 @@ players. Pairwise independent bindings followed by pairwise independent reveals
 fit two rounds. In Odds–Evens a binding-to-reveal edge also rules out one
 round, so the exact depths are four and two. The count measures precedence;
 builder deadlines, inclusion delays and block times require parameters of the builder.
-[General round bounds](../Vegas/EventGraph/DependencyRounds.lean) and
+[General round bounds](../Vegas/EventGraph/Relaxation/Rounds.lean) and
 [concrete depths](../Vegas/Examples/OddsEvens/Rounds.lean)
 
 To measure the proof development, run `scripts/proof-inventory.py` and follow

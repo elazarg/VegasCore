@@ -2,7 +2,7 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import Vegas.Source.Setup
+public import Vegas.Source.Language.Setup
 public import Vegas.Expr.Simple
 public import GameTheoryExtensions.Math.Probability.Support
 

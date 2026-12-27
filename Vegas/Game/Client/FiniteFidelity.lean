@@ -3,7 +3,7 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import Vegas.Game.OnePacket.AssessmentFidelity
-public import GameTheoryExtensions.Analysis.Protocol.FiniteEquilibrium
+public import GameTheoryExtensions.Analysis.Protocol.Finite.Equilibrium
 public import GameTheoryExtensions.Math.Probability.FiniteObservation
 
 @[expose] public section

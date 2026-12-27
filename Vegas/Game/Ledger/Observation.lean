@@ -3,13 +3,13 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import Vegas.Game.Ledger.Basic
-public import Vegas.Compile.EventGraphHistory
-public import Vegas.EventGraph.SequentialDistribution
-public import Vegas.Compile.EventGraphCheckpoint
-public import Vegas.EventGraph.PrefixRestriction
-public import Vegas.EventGraph.SequentialNormalization
-public import Vegas.EventGraph.RunKey
-public import Vegas.Compile.EventGraphPolicyBacktranslation
+public import Vegas.Compile.Policy.History
+public import Vegas.EventGraph.Canonical.Distribution
+public import Vegas.Compile.Readout.Checkpoint
+public import Vegas.EventGraph.Canonical.PrefixRestriction
+public import Vegas.EventGraph.Canonical.Normalization
+public import Vegas.EventGraph.Canonical.RunKey
+public import Vegas.Compile.Policy.Backtranslation
 
 @[expose] public section
 

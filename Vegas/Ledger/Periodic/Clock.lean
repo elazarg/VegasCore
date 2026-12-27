@@ -4,8 +4,8 @@ module
 
 public import Vegas.Ledger.Periodic.Basic
 public import Vegas.Ledger.Builder.Progress
-public import Interaction.ReactiveResponseMenu
-public import Interaction.ReactiveResponseAccounting
+public import Interaction.Menu.Basic
+public import Interaction.Recall.ResponseAccounting
 public import GameTheory.Protocol.History
 
 @[expose] public section
@@ -25,7 +25,7 @@ variable {graph : EventGraph Player L} {roster : Bool ≃ Player}
   {leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph)}
   {inputLaw : PMF graph.Inputs}
 
-local notation "app" => (reactiveApplication (timeouts graph)) leaks
+local notation "app" => reactiveApplication (timeouts graph) leaks
 local notation "deadlines" => timeouts graph
 local notation "startLaw" => initial graph leaks inputLaw
 local notation "schedule" => builder graph roster leaks

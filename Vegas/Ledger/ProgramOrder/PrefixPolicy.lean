@@ -2,7 +2,7 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import Vegas.EventGraph.TrafficPolicy
+public import Vegas.EventGraph.Canonical.NumericStep
 public import Vegas.Ledger.ProgramOrder.Prefix
 public import Vegas.Ledger.View.Traffic
 

@@ -2,8 +2,8 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import Vegas.EventGraph.CompletionObservation
-public import Vegas.EventGraph.ObservationStep
+public import Vegas.EventGraph.Information.CompletionObservation
+public import Vegas.EventGraph.Information.ObservationStep
 public import Vegas.Ledger.Response.SilentAction
 public import Vegas.Ledger.Outcome.EffectiveOpening
 public import Vegas.Ledger.View.ShownAction

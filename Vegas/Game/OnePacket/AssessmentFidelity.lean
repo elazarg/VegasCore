@@ -2,7 +2,7 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import Interaction.ReactiveResponseEvaluation
+public import Interaction.Menu.Evaluation
 public import Vegas.Game.Program.AuthenticOpening
 public import Vegas.Game.OnePacket.Delivery.Game
 public import Vegas.Ledger.Response.Normalization

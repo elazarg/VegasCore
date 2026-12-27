@@ -5,7 +5,7 @@ module
 public import Vegas.Examples.OddsEvens.SilentDefault
 public import Vegas.Examples.OddsEvens.Security
 public import Vegas.Game.Nash.UnilateralSettlement
-public import Interaction.ReactiveMenuRationality
+public import Interaction.Equilibrium.MenuRationality
 
 @[expose] public section
 

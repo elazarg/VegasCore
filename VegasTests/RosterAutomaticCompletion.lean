@@ -3,7 +3,7 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import Vegas.Expr.Simple
-public import Vegas.Compile.EventGraphInputs
+public import Vegas.Compile.Lowering.Inputs
 public import Vegas.Ledger.Execution.Application
 public import Vegas.Ledger.Roster.Basic
 
@@ -102,7 +102,7 @@ def atClock (clock : Nat) : State compiled := { afterThird with clock }
 /-- The actual ledger expiry/drain exposes Bob's event at clock one. -/
 private theorem earlyReadyAfterExpiry
     (leaks : MessageNetwork.ObservationRule Bool (WitnessedPacket compiled)) :
-    ((reactiveApplication rankedTimeouts) leaks).environment
+    (reactiveApplication rankedTimeouts leaks).environment
         { initialLedger with clock := 1 } (.expire first) = PMF.pure (atClock 1) := by
   change ((environmentStep rankedTimeouts { initialLedger with clock := 1 }
     (.expire first)).map State.drain) = _
@@ -118,7 +118,7 @@ private theorem earlyReadyMetadata :
 /-- A clock command increments the ledger clock while preserving readiness. -/
 private theorem clockTick
     (leaks : MessageNetwork.ObservationRule Bool (WitnessedPacket compiled)) (clock : Nat) :
-    ((reactiveApplication rankedTimeouts) leaks).environment (atClock clock) .advanceClock =
+    (reactiveApplication rankedTimeouts leaks).environment (atClock clock) .advanceClock =
       PMF.pure (atClock (clock + 1)) := by
   change (PMF.pure { atClock clock with clock := (atClock clock).clock + 1 }).map State.drain = _
   rw [PMF.pure_map, State.drain_eq_of_clear]
@@ -128,7 +128,7 @@ private theorem clockTick
 /-- The first tick is also an actual ledger operation from the compiled initialization. -/
 private theorem initialLedgerTick
     (leaks : MessageNetwork.ObservationRule Bool (WitnessedPacket compiled)) :
-    ((reactiveApplication rankedTimeouts) leaks).environment initialLedger .advanceClock =
+    (reactiveApplication rankedTimeouts leaks).environment initialLedger .advanceClock =
       PMF.pure { initialLedger with clock := 1 } := by
   change (PMF.pure { initialLedger with clock := initialLedger.clock + 1 }).map State.drain = _
   rw [PMF.pure_map, State.drain_eq_of_empty _ (by rfl)]
@@ -137,7 +137,7 @@ private theorem initialLedgerTick
 /-- Expiry addressed to a skipped binding does not reset the next owner's clock. -/
 private theorem skippedExpiry
     (leaks : MessageNetwork.ObservationRule Bool (WitnessedPacket compiled)) :
-    ((reactiveApplication rankedTimeouts) leaks).environment (atClock 3) (.expire second) =
+    (reactiveApplication rankedTimeouts leaks).environment (atClock 3) (.expire second) =
       PMF.pure (atClock 3) := by
   change (environmentStep rankedTimeouts (atClock 3) (.expire second)).map State.drain = _
   rw [environmentStep_expire_of_not_ready _ _ _ (by decide), PMF.pure_map]
@@ -146,18 +146,18 @@ private theorem skippedExpiry
 /-- The ledger executor reaches the overdue state after expiry and four further ticks. -/
 example
     (leaks : MessageNetwork.ObservationRule Bool (WitnessedPacket compiled)) :
-    (((reactiveApplication rankedTimeouts) leaks).environment initialLedger .advanceClock).bind
-      (fun state => (((reactiveApplication rankedTimeouts) leaks).environment state
+    ((reactiveApplication rankedTimeouts leaks).environment initialLedger .advanceClock).bind
+      (fun state => ((reactiveApplication rankedTimeouts leaks).environment state
         (.expire first)).bind fun state =>
-        (((reactiveApplication rankedTimeouts) leaks).environment state .advanceClock).bind
+        ((reactiveApplication rankedTimeouts leaks).environment state .advanceClock).bind
           fun state =>
-        (((reactiveApplication rankedTimeouts) leaks).environment state .advanceClock).bind
+        ((reactiveApplication rankedTimeouts leaks).environment state .advanceClock).bind
           fun state =>
-        (((reactiveApplication rankedTimeouts) leaks).environment state (.expire second)).bind
+        ((reactiveApplication rankedTimeouts leaks).environment state (.expire second)).bind
           fun state =>
-        (((reactiveApplication rankedTimeouts) leaks).environment state .advanceClock).bind
+        ((reactiveApplication rankedTimeouts leaks).environment state .advanceClock).bind
           fun state =>
-        ((reactiveApplication rankedTimeouts) leaks).environment state .advanceClock) =
+        (reactiveApplication rankedTimeouts leaks).environment state .advanceClock) =
       PMF.pure (atClock 5) := by
   rw [initialLedgerTick]
   erw [PMF.pure_bind, earlyReadyAfterExpiry, PMF.pure_bind, clockTick,
@@ -175,7 +175,7 @@ example :
 
 /-- Automatic completion preserves the next active event's original entry time. -/
 example (leaks : MessageNetwork.ObservationRule Bool (WitnessedPacket compiled)) :
-    ((reactiveApplication rankedTimeouts) leaks).environment
+    (reactiveApplication rankedTimeouts leaks).environment
         { initialLedger with clock := 1 } (.expire first) = PMF.pure (atClock 1) ∧
       (atClock 1).clock = 1 ∧ (atClock 1).readySince bob = some 1 ∧
       (atClock 1).config.cut.Ready bob ∧

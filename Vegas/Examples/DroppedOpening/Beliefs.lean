@@ -4,7 +4,7 @@ module
 
 public import Vegas.Examples.DroppedOpening.Histories
 public import Vegas.Examples.LateOpeningLedger.LabelGuess
-public import GameTheoryExtensions.Analysis.Protocol.CrossSiteBeliefs
+public import GameTheoryExtensions.Analysis.Protocol.Beliefs.CrossSiteBeliefs
 
 @[expose] public section
 

@@ -3,8 +3,8 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import Vegas.Ledger.Client.Turn
-public import Interaction.ReactiveMixtureRounds
-public import Interaction.ScheduledOpening
+public import Interaction.Trace.MixtureRounds
+public import Interaction.Policy.ScheduledOpening
 public import GameTheoryExtensions.Math.Probability.Expectation
 public import Mathlib.Algebra.BigOperators.Ring.Finset
 public import GameTheoryExtensions.Math.Probability.Domination

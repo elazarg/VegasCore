@@ -6,7 +6,7 @@ public import Vegas.Examples.Coordination.OpeningContinuation
 public import Vegas.Ledger.Periodic.Binding
 public import Vegas.Ledger.Audit.PairedCountVerdict
 public import Vegas.Ledger.Audit.ThinnedCollection
-public import Interaction.ReactiveLegalContinuation
+public import Interaction.Trace.LegalContinuation
 
 @[expose] public section
 

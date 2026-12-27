@@ -4,7 +4,7 @@ module
 
 public import Vegas.Ledger.Outcome.Publication
 public import Vegas.Ledger.Outcome.KeyDistribution
-public import Vegas.EventGraph.CanonicalStep
+public import Vegas.EventGraph.Canonical.Step
 
 @[expose] public section
 

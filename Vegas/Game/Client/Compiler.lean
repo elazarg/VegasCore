@@ -3,8 +3,8 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import Vegas.Game.Client.SequentialEquilibrium
-public import Interaction.ReactiveLedgerAssessment
-public import Interaction.ReactiveMenuRationality
+public import Interaction.Equilibrium.LedgerOnlyAssessment
+public import Interaction.Equilibrium.MenuRationality
 
 @[expose] public section
 

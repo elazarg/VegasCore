@@ -3,8 +3,8 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import Vegas.Ledger.Event.CompletionStopping
-public import Vegas.EventGraph.CanonicalStep
-public import Interaction.ReactiveRecallInvariant
+public import Vegas.EventGraph.Canonical.Step
+public import Interaction.Recall.Invariant
 
 @[expose] public section
 

@@ -2,11 +2,11 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import Vegas.Source.FailureChoice
-public import Vegas.Source.IndependentInputs
-public import Vegas.Source.PublicPlay
-public import Vegas.Source.Omission
-public import Vegas.Source.ProtocolChoiceFiniteness
+public import Vegas.Source.Intended.FailureChoice
+public import Vegas.Source.Language.IndependentInputs
+public import Vegas.Source.Intended.PublicPlay
+public import Vegas.Source.Intended.Omission
+public import Vegas.Source.Protocol.ChoiceFiniteness
 public import Vegas.Game.RecordForm.Basic
 public import Vegas.Game.Program.IntendedPreservation
 

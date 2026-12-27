@@ -3,9 +3,9 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import Vegas.Ledger.Periodic.Basic
-public import Interaction.ReactiveTrafficState
-public import Interaction.ReactivePublication
-public import Interaction.ReactiveResponseAccounting
+public import Interaction.Audit.TrafficState
+public import Interaction.Packet.Publication
+public import Interaction.Recall.ResponseAccounting
 
 @[expose] public section
 
@@ -24,7 +24,7 @@ variable {graph : EventGraph Player L} {roster : Bool ≃ Player}
   {leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph)}
   {inputLaw : PMF graph.Inputs}
 
-local notation "app" => (reactiveApplication (timeouts graph)) leaks
+local notation "app" => reactiveApplication (timeouts graph) leaks
 local notation "deadlines" => timeouts graph
 local notation "startLaw" => initial graph leaks inputLaw
 local notation "schedule" => builder graph roster leaks

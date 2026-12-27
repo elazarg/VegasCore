@@ -6,7 +6,7 @@ public import Vegas.Game.Ledger.Setup
 public import Vegas.Game.Ledger.TurnSettlement
 public import Vegas.Game.Ledger.ClientPolicy
 public import Vegas.Game.Ledger.ChoiceSupport
-public import Interaction.ReactiveRawRoundTrace
+public import Interaction.Trace.RawRoundTrace
 public import GameTheory.Core.Approximate
 public import Vegas.Game.Program.Information
 public import Vegas.Game.Ledger.FirstTurnCompletion

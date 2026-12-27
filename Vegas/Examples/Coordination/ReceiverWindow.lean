@@ -4,7 +4,7 @@ module
 
 public import Vegas.Examples.Coordination.BindingRepair
 public import Vegas.Examples.Coordination.SenderContinuation
-public import Interaction.ReactiveRoundReachability
+public import Interaction.Trace.RoundReachability
 
 @[expose] public section
 

@@ -4,7 +4,7 @@ module
 
 public import Vegas.Examples.OffPathAudit.History
 public import Vegas.Examples.OffPathAudit.DecisionLaw
-public import GameTheoryExtensions.Analysis.Protocol.PublicPrefixBelief
+public import GameTheoryExtensions.Analysis.Protocol.Beliefs.PublicPrefixBelief
 
 @[expose] public section
 

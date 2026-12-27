@@ -2,9 +2,9 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import Vegas.Source.ObservationRecall
-public import Vegas.Source.ProtocolChoiceFiniteness
-public import GameTheoryExtensions.Analysis.Protocol.Bayes
+public import Vegas.Source.Protocol.ObservationRecall
+public import Vegas.Source.Protocol.ChoiceFiniteness
+public import GameTheoryExtensions.Analysis.Protocol.Beliefs.Bayes
 public import GameTheory.Analysis.Protocol.CounterfactualDecomposition
 public import GameTheoryExtensions.Math.Probability.Uniform
 public import GameTheory.Math.Probability.FiniteUniform

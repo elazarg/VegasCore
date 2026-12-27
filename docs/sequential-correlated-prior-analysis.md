@@ -56,7 +56,7 @@ distance. Compare the option paying $1_E$ with a constant paying $(p(E)+q(E))/2$
 advantage under either belief is $TV(p,q)/2$, with opposite choices favored when the
 laws differ. A fair lottery minimizes the worst regret, at exactly $TV(p,q)/4$
 ([exists_binary_reward_pooled_regret](../GameTheoryExtensions/Analysis/SignalRefinement.lean)).
-The [pooled decision criterion](../GameTheoryExtensions/Analysis/Protocol/PooledDecision.lean)
+The [pooled decision criterion](../GameTheoryExtensions/Analysis/Protocol/Decisions/PooledDecision.lean)
 covers any finite family of sites and shared options. A lottery over pairs of sites
 and legal pure alternatives refutes pooling if every shared option loses too much on
 average. This also tests sites with zero probability under initialized play.

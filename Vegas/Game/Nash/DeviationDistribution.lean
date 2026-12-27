@@ -2,10 +2,10 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import Vegas.Compile.EventGraphDeviation
-public import Vegas.Compile.EventGraphSourcePath
+public import Vegas.Compile.Correctness.Deviation
+public import Vegas.Compile.Point.Path
 public import Vegas.Ledger.ProgramOrder.BoundaryPath
-public import Vegas.Compile.OpeningSafety
+public import Vegas.Compile.Point.OpeningSafety
 public import Vegas.Ledger.Response.ExecutionFacts
 public import Vegas.Game.Ledger.Basic
 public import Vegas.Game.Ledger.Continuation

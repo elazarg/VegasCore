@@ -2,9 +2,9 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import Vegas.EventGraph.StoredBindingProfile
+public import Vegas.EventGraph.Failure.StoredBinding
 public import Vegas.Ledger.Outcome.EffectiveOpening
-public import Vegas.EventGraph.BindingChain
+public import Vegas.EventGraph.Prefix.BindingChain
 public import Vegas.Ledger.Concurrent.BindingPrefixSampling
 
 @[expose] public section

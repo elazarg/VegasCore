@@ -2,14 +2,14 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import Vegas.Compile.EventGraphPrefixReadout
+public import Vegas.Compile.Readout.Prefix
 public import Vegas.Game.Ledger.TurnPolicy
-public import Vegas.EventGraph.PrefixPolicy
-public import Vegas.Compile.EventGraphSourceResidual
+public import Vegas.EventGraph.Prefix.Policy
+public import Vegas.Compile.Point.Residual
 public import Vegas.Ledger.Contract.AutomaticCompletion
 public import Vegas.Ledger.Response.ExecutionFacts
 public import Vegas.Game.Ledger.Basic
-public import Vegas.Source.SetupProtocolEvaluation
+public import Vegas.Source.Protocol.SetupEvaluation
 public import Vegas.Game.Ledger.Payoffs
 public import Vegas.Ledger.Response.ActivationRecall
 public import Vegas.Ledger.Event.Boundary
@@ -17,12 +17,12 @@ public import Vegas.Ledger.Execution.GraphSteps
 public import Vegas.Ledger.Builder.Timely
 public import Vegas.Ledger.Outcome.Publication
 public import Vegas.Ledger.Execution.StateInvariant
-public import Vegas.EventGraph.CanonicalStep
-public import Vegas.EventGraph.BarrierBlocks
-public import Interaction.ReactiveRoundReachability
-public import Interaction.ReactiveRawRoundTrace
-public import Interaction.ReactiveStopping
-public import Interaction.ReactiveRecallInvariant
+public import Vegas.EventGraph.Canonical.Step
+public import Vegas.EventGraph.Canonical.Blocks
+public import Interaction.Trace.RoundReachability
+public import Interaction.Trace.RawRoundTrace
+public import Interaction.Trace.Stopping
+public import Interaction.Recall.Invariant
 public import Vegas.Ledger.Event.Untouched
 public import Vegas.Ledger.Event.TerminalRuns
 

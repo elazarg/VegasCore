@@ -2,7 +2,7 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import Interaction.MessageNetworkOwner
+public import Interaction.Network.Owner
 public import Vegas.Examples.LateOpeningLedger.ReceiverContinuation
 public import Vegas.Examples.LateOpeningLedger.ReceiverSignals
 

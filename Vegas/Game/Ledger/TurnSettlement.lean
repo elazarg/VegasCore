@@ -3,14 +3,14 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import Vegas.Game.Ledger.TimingCoupling
-public import Interaction.ReactiveRestrictedContinuation
-public import Interaction.ReactiveRecovery
-public import Vegas.Source.DisclosureBehavioral
+public import Interaction.Equilibrium.RestrictedContinuation
+public import Interaction.Policy.Recovery
+public import Vegas.Source.Choice.DisclosureBehavioral
 public import Vegas.Ledger.Audit.OwnerSettled
 public import Vegas.Game.Ledger.TurnPolicy
 public import Vegas.Game.Ledger.Basic
 public import Vegas.Ledger.Audit.CollectedCharges
-public import Interaction.ReactiveAuditCollection
+public import Interaction.Audit.Collection
 
 @[expose] public section
 

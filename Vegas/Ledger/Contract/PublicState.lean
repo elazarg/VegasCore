@@ -3,7 +3,7 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import Vegas.Ledger.Contract.Basic
-public import Vegas.EventGraph.RevealRelaxation
+public import Vegas.EventGraph.Relaxation.Reveal
 
 @[expose] public section
 

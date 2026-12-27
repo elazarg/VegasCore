@@ -2,8 +2,8 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import Vegas.Compile.PublicationPolicy
-public import Vegas.Source.Safety
+public import Vegas.Compile.Policy.Publication
+public import Vegas.Source.Language.Safety
 public import Vegas.Game.Program.IntendedNash
 public import Vegas.Game.Program.EquilibriumExistence
 public import Vegas.Game.Nash.Intended
@@ -11,10 +11,10 @@ public import Vegas.Game.Concurrent.Nash
 public import Vegas.Game.Graph.PrefixCorrespondence
 public import Vegas.Game.Program.IntendedProfile
 public import Vegas.Game.Program.ProtocolNash
-public import Vegas.Compile.EventGraphScheduling
-public import Vegas.EventGraph.ExecutionOrder
+public import Vegas.Compile.Correctness.Scheduling
+public import Vegas.EventGraph.Scheduler.ExecutionOrder
 public import Vegas.Game.Graph.Compilation
-public import Interaction.DelayedEvidence
+public import Interaction.Audit.DelayedEvidence
 public import Vegas.Ledger.Audit.ReportObservation
 public import Vegas.Ledger.Audit.ReportSelection
 public import Vegas.Ledger.Execution.Refinement
@@ -53,11 +53,11 @@ public import Vegas.Game.Concurrent.Deferral
 public import Vegas.Examples.Coordination.CoverageBudget
 public import Vegas.Examples.CoalitionPrediction.Ledger
 public import Vegas.Examples.OffPathAudit.AdaptiveClients
-public import GameTheoryExtensions.Analysis.Protocol.FiniteEquilibrium
+public import GameTheoryExtensions.Analysis.Protocol.Finite.Equilibrium
 public import Vegas.Foundation.AlgebraicRow
 public import GameTheoryExtensions.Analysis.ObservableEnforcement
-public import GameTheoryExtensions.Analysis.Protocol.ObservableSanctionBound
-public import GameTheoryExtensions.Analysis.Protocol.DisclosureObstruction
+public import GameTheoryExtensions.Analysis.Protocol.Enforcement.ObservableSanctionBound
+public import GameTheoryExtensions.Analysis.Protocol.Transfer.DisclosureObstruction
 public import Vegas.Examples.WaitingGame.Nash
 public import Vegas.Examples.TwoGuests
 public import Vegas.Examples.Auction.BoundedAuctionRoster
@@ -2421,9 +2421,9 @@ local notation "auctionPlayer" => Vegas.Examples.CommitRevealAuction.Player
 every timely builder realizes the truthful auction's exact joint law. -/
 theorem Vegas.Paper.privateValueAuction_every_prior (prior : PMF (auctionPlayer → Bid))
     (rt : EventTimeouts graph)
-    (steps : Nat) (builder : ((reactiveApplication rt) leaks).Builder)
+    (steps : Nat) (builder : (reactiveApplication rt leaks).Builder)
     (finiteNature :
-      ((reactiveApplication rt) leaks).FiniteNature (Vegas.initialDistribution (setup prior))
+      (reactiveApplication rt leaks).FiniteNature (Vegas.initialDistribution (setup prior))
         builder)
     (delay bound : graph.EventId → Nat)
     (kept :

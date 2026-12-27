@@ -3,7 +3,7 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import Vegas.Game.Ledger.DisqualificationPayoff
-public import Vegas.Compile.EventGraphReadoutComplete
+public import Vegas.Compile.Readout.Complete
 public import Vegas.Game.Ledger.Payoffs
 public import Vegas.Game.Replay.StepClosed
 public import Vegas.Game.Replay.View

@@ -2,7 +2,7 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import Interaction.ScheduledOpening
+public import Interaction.Policy.ScheduledOpening
 public import Vegas.Ledger.Response.Decision
 public import GameTheory.Math.Probability.ConditionalObservation
 public import GameTheory.Math.Probability.ExpectationConditioning

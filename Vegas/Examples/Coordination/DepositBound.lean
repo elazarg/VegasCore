@@ -2,11 +2,11 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import GameTheoryExtensions.Analysis.Protocol.SequentialFromNash
+public import GameTheoryExtensions.Analysis.Protocol.Decisions.SequentialFromNash
 public import Vegas.Examples.Coordination.ReceiverActivation
 public import Vegas.Examples.Coordination.ReceiverOptimality
 public import Vegas.Examples.Coordination.ForcedDisclosure
-public import Interaction.ReactiveRoundPaths
+public import Interaction.Trace.RoundPaths
 
 @[expose] public section
 

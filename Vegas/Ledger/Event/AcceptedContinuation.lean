@@ -5,8 +5,8 @@ module
 public import Vegas.Ledger.Event.CallSettlement
 public import Vegas.Ledger.Outcome.DrainContinuation
 public import Vegas.Ledger.Execution.SignedCommitments
-public import Interaction.ReactiveRawRoundTrace
-public import Interaction.ReactiveStopping
+public import Interaction.Trace.RawRoundTrace
+public import Interaction.Trace.Stopping
 
 @[expose] public section
 

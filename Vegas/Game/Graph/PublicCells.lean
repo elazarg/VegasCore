@@ -3,7 +3,7 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import Vegas.Game.Graph.VisibleCells
-public import Vegas.Source.PublicState
+public import Vegas.Source.Protocol.PublicState
 
 @[expose] public section
 

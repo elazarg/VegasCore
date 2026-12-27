@@ -4,7 +4,7 @@ module
 
 public import Vegas.Ledger.Response.RecordedCall
 public import Vegas.Ledger.Execution.SignedCommitments
-public import Interaction.ReactiveRecallInvariant
+public import Interaction.Recall.Invariant
 
 @[expose] public section
 

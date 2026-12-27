@@ -1,0 +1,144 @@
+module
+
+/- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
+
+public import Interaction.Alias.NormalHistory
+public import Interaction.Menu.FiniteAssessment
+public import GameTheoryExtensions.Math.Probability.ActionSplitting
+
+@[expose] public section
+
+/-! # Common fully mixed strategies for private response aliases
+
+The same perturbation weight splits every normalized choice into its finite
+raw fiber. Raw information states retain all private response names, while
+the prescribed normalized strategy reads their projected recall. These laws
+give full support and strategy convergence simultaneously at every reached
+information site. Bayes-belief compatibility and continuation incentives
+require additional proofs.
+-/
+
+noncomputable section
+
+namespace Interaction.ReactiveApplication.SubmissionNormalization
+
+open GameTheory.Protocol GameTheory.Math.Probability Filter
+
+variable {Principal : Type} [DecidableEq Principal] {app : ReactiveApplication Principal}
+  (normal : app.SubmissionNormalization) (raw : app.ResponseMenu)
+  (stable : ∀ who past view,
+    raw.actions who (normal.logs who past) view = raw.actions who past view)
+  (closed : ∀ who past view response, response ∈ raw.actions who past view →
+    normal.action who past view response ∈ raw.actions who past view)
+  (initial : PMF app.State) (horizon : Nat) (builder : app.Builder)
+
+def canonicalPolicy (who : Principal)
+    (source : ((normal.menu raw).information initial horizon builder).BehavioralPolicy who) :
+    (raw.information initial horizon builder).BehavioralPolicy who := fun observed =>
+  (source (normal.info who observed)).map
+    (normal.canonicalChoice raw stable closed initial horizon builder who observed)
+
+def aliasKernel (who : Principal) (observed : app.Info)
+    (weight : ℝ) (nonnegative : 0 ≤ weight) (atMostOne : weight ≤ 1) :
+    ((normal.menu raw).information initial horizon builder).Choice who
+      (normal.info who observed) →
+        PMF ((raw.information initial horizon builder).Choice who observed) := by
+  let := Fintype.ofFinite ((raw.information initial horizon builder).Choice who observed)
+  exact PMF.splitKernel
+    (normal.choice raw stable initial horizon builder who observed)
+    (normal.canonicalChoice raw stable closed initial horizon builder who observed)
+    (normal.choice_canonicalChoice raw stable closed initial horizon builder who observed)
+    weight nonnegative atMostOne
+
+def splitPolicy (who : Principal)
+    (source : ((normal.menu raw).information initial horizon builder).BehavioralPolicy who)
+    (weight : ℝ) (nonnegative : 0 ≤ weight) (atMostOne : weight ≤ 1) :
+    (raw.information initial horizon builder).BehavioralPolicy who := fun observed =>
+  (source (normal.info who observed)).bind
+    (normal.aliasKernel raw stable closed initial horizon builder who observed
+      weight nonnegative atMostOne)
+
+theorem splitPolicy_project (who : Principal)
+    (source : ((normal.menu raw).information initial horizon builder).BehavioralPolicy who)
+    (weight : ℝ) (nonnegative : 0 ≤ weight) (atMostOne : weight ≤ 1) (observed : app.Info) :
+    ((normal.splitPolicy raw stable closed initial horizon builder who source
+      weight nonnegative atMostOne) observed).map
+        (normal.choice raw stable initial horizon builder who observed) =
+      source (normal.info who observed) := by
+  let := Fintype.ofFinite ((raw.information initial horizon builder).Choice who observed)
+  exact PMF.split_project _ _ _ _ weight nonnegative atMostOne
+
+theorem canonicalPolicy_project (who : Principal)
+    (source : ((normal.menu raw).information initial horizon builder).BehavioralPolicy who)
+    (observed : app.Info) :
+    ((normal.canonicalPolicy raw stable closed initial horizon builder who source)
+      observed).map (normal.choice raw stable initial horizon builder who observed) =
+        source (normal.info who observed) := by
+  rw [canonicalPolicy, PMF.map_comp]
+  change (source (normal.info who observed)).map
+    (fun action => normal.choice raw stable initial horizon builder who observed
+      (normal.canonicalChoice raw stable closed initial horizon builder who observed action)) = _
+  simp only [choice_canonicalChoice]
+  exact PMF.map_id _
+
+theorem splitPolicy_fullSupport (who : Principal)
+    (source : ((normal.menu raw).information initial horizon builder).BehavioralPolicy who)
+    (weight : ℝ) (nonnegative : 0 ≤ weight) (atMostOne : weight ≤ 1) (positive : 0 < weight)
+    (observed : app.Info) (mixed : FullSupport (source (normal.info who observed))) :
+    FullSupport ((normal.splitPolicy raw stable closed initial horizon builder who source
+      weight nonnegative atMostOne) observed) := by
+  let := Fintype.ofFinite ((raw.information initial horizon builder).Choice who observed)
+  exact PMF.split_fullSupport _ _ _ _ mixed weight nonnegative atMostOne positive
+
+theorem splitPolicy_converges (who : Principal)
+    (sequence : Nat →
+      ((normal.menu raw).information initial horizon builder).BehavioralPolicy who)
+    (source : ((normal.menu raw).information initial horizon builder).BehavioralPolicy who)
+    (observed : app.Info)
+    (converges : PMFConvergesPointwise (fun n => sequence n (normal.info who observed))
+      (source (normal.info who observed)))
+    (weight : Nat → ℝ) (nonnegative : ∀ n, 0 ≤ weight n) (atMostOne : ∀ n, weight n ≤ 1)
+    (vanishes : Tendsto weight atTop (nhds 0)) :
+    PMFConvergesPointwise
+      (fun n => (normal.splitPolicy raw stable closed initial horizon builder who
+        (sequence n) (weight n) (nonnegative n) (atMostOne n)) observed)
+      ((normal.canonicalPolicy raw stable closed initial horizon builder who source) observed) :=
+    by
+  let := Fintype.ofFinite ((raw.information initial horizon builder).Choice who observed)
+  exact PMF.split_converges _ _ _ _ _ converges weight nonnegative atMostOne vanishes
+
+/-- A fully mixed normalized assessment induces full support at every raw
+decision site, with one common weight across all players and information sets. -/
+theorem split_fullyMixed
+    (source : ((normal.menu raw).information initial horizon builder).BehavioralAssessment)
+    (mixed : source.IsFullyMixed)
+    (weight : ℝ) (nonnegative : 0 ≤ weight) (atMostOne : weight ≤ 1) (positive : 0 < weight) :
+    (InformationModel.BehavioralAssessment.ofStrategy fun who =>
+      normal.splitPolicy raw stable closed initial horizon builder who (source.strategy who)
+        weight nonnegative atMostOne).IsFullyMixed := by
+  intro who original
+  apply normal.splitPolicy_fullSupport raw stable closed initial horizon builder who
+    (source.strategy who) weight nonnegative atMostOne positive original.1
+  exact mixed who (normal.site raw stable initial horizon builder who original)
+
+/-- Strategy coordinates of a single source assessment sequence converge at
+all raw decision sites. This does not assert convergence of raw beliefs. -/
+theorem split_strategy_converges
+    (sequence : Nat →
+      ((normal.menu raw).information initial horizon builder).BehavioralAssessment)
+    (source : ((normal.menu raw).information initial horizon builder).BehavioralAssessment)
+    (converges : InformationModel.BehavioralAssessmentConvergesPointwise sequence source)
+    (weight : Nat → ℝ) (nonnegative : ∀ n, 0 ≤ weight n) (atMostOne : ∀ n, weight n ≤ 1)
+    (vanishes : Tendsto weight atTop (nhds 0)) (who : Principal)
+    (original : (raw.information initial horizon builder).InformationSite who) :
+    PMFConvergesPointwise
+      (fun n => (normal.splitPolicy raw stable closed initial horizon builder who
+        ((sequence n).strategy who) (weight n) (nonnegative n) (atMostOne n)) original.1)
+      ((normal.canonicalPolicy raw stable closed initial horizon builder who
+        (source.strategy who)) original.1) :=
+  normal.splitPolicy_converges raw stable closed initial horizon builder who
+    (fun n => (sequence n).strategy who) (source.strategy who) original.1
+    (converges.strategy who (normal.site raw stable initial horizon builder who original))
+    weight nonnegative atMostOne vanishes
+
+end Interaction.ReactiveApplication.SubmissionNormalization

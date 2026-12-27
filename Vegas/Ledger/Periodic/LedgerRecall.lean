@@ -3,7 +3,7 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import Vegas.Ledger.Periodic.ActivationRecall
-public import Interaction.ReactivePublication
+public import Interaction.Packet.Publication
 
 @[expose] public section
 

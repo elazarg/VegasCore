@@ -2,7 +2,7 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import GameTheoryExtensions.Analysis.Protocol.PassageRestrictionExtension
+public import GameTheoryExtensions.Analysis.Protocol.Transfer.PassageRestrictionExtension
 
 @[expose] public section
 

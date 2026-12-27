@@ -3,7 +3,7 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import Vegas.Examples.LateOpeningLedger.MatchingReceipt
-public import Interaction.ReactiveRecallAncestry
+public import Interaction.Menu.RecallAncestry
 
 @[expose] public section
 

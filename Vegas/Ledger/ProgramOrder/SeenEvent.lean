@@ -2,7 +2,7 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import Vegas.EventGraph.SeenCompletion
+public import Vegas.EventGraph.Canonical.SeenCompletion
 public import Vegas.Ledger.Event.ChanceCompletion
 public import Vegas.Ledger.View.Event
 public import Vegas.Ledger.ProgramOrder.PrefixPolicy

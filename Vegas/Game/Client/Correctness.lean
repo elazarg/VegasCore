@@ -4,8 +4,8 @@ module
 
 public import Vegas.Game.Ledger.ClientPolicy
 public import Vegas.Game.Ledger.FirstTurnCompletion
-public import Vegas.Compile.EventGraphCanonical
-public import Interaction.ReactiveRestrictedContinuation
+public import Vegas.Compile.Correctness.Canonical
+public import Interaction.Equilibrium.RestrictedContinuation
 
 @[expose] public section
 

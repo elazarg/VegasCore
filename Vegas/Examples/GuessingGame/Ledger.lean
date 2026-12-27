@@ -2,9 +2,9 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import Interaction.ReactiveFiniteAssessment
-public import Interaction.ReactiveLatestInclusion
-public import Interaction.ReactiveOwnPlay
+public import Interaction.Menu.FiniteAssessment
+public import Interaction.Packet.LatestInclusion
+public import Interaction.Menu.OwnPlay
 public import GameTheory.Analysis.Protocol.SequentialExistence
 public import Vegas.Examples.GuessingGame.Program
 public import Vegas.Game.Graph.Charge

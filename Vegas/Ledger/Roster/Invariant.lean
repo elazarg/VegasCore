@@ -4,14 +4,14 @@ module
 
 public import Vegas.Ledger.Roster.Position
 public import Vegas.Ledger.Roster.Facts
-public import Vegas.EventGraph.CanonicalStep
+public import Vegas.EventGraph.Canonical.Step
 public import Vegas.Ledger.Execution.EventStability
 public import Vegas.Ledger.Builder.Progress
 public import Vegas.Ledger.Builder.Opportunity
 public import Vegas.Ledger.Execution.StateInvariant
-public import Interaction.ReactiveRecallInvariant
-public import Interaction.ReactiveHistory
-public import Interaction.ReactiveResponseAccounting
+public import Interaction.Recall.Invariant
+public import Interaction.Recall.History
+public import Interaction.Recall.ResponseAccounting
 
 @[expose] public section
 

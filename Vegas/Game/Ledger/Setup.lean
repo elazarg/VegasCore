@@ -2,12 +2,12 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import Interaction.ReactiveResponseEvaluation
+public import Interaction.Menu.Evaluation
 public import Vegas.Game.Program.Continuation
 public import Vegas.Game.Ledger.TurnPolicy
 public import Vegas.Ledger.Menu.BoundedValues
 public import Vegas.Ledger.Menu.Compiled
-public import Vegas.Source.DisclosureBehavioral
+public import Vegas.Source.Choice.DisclosureBehavioral
 public import Vegas.Ledger.Builder.Timely
 
 @[expose] public section

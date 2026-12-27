@@ -4,7 +4,7 @@ module
 
 public import Vegas.Game.Program.AuthenticOpening
 public import Vegas.Game.Ledger.Continuation
-public import Vegas.Compile.PrescribedProfile
+public import Vegas.Compile.Correctness.PrescribedProfile
 public import Vegas.Ledger.Outcome.Publication
 
 @[expose] public section

@@ -3,7 +3,7 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import Vegas.Ledger.Outcome.KeyPublication
-public import Vegas.EventGraph.DecisionTwin
+public import Vegas.EventGraph.Scheduler.DecisionTwin
 public import Vegas.Ledger.Outcome.EffectiveOpening
 
 @[expose] public section

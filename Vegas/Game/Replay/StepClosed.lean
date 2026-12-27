@@ -2,11 +2,11 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import Vegas.Compile.EventGraphSourceResidual
+public import Vegas.Compile.Point.Residual
 public import Vegas.Ledger.Contract.AutomaticCompletion
 public import Vegas.Game.Ledger.Basic
 public import Vegas.Ledger.Execution.GraphSteps
-public import Vegas.Source.FailedBindingDeviation
+public import Vegas.Source.Intended.FailedBindingDeviation
 
 @[expose] public section
 

@@ -2,13 +2,13 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import Interaction.ReactiveInvariant
-public import Interaction.ReactiveEnvironmentStep
-public import Interaction.ReactiveStopping
+public import Interaction.Invariant.History
+public import Interaction.Game.EnvironmentStep
+public import Interaction.Trace.Stopping
 public import Vegas.Ledger.Execution.Application
-public import Vegas.EventGraph.OwnedStep
-public import Vegas.EventGraph.BarrierBlocks
-public import Vegas.EventGraph.DisqualificationFailure
+public import Vegas.EventGraph.Information.OwnedStep
+public import Vegas.EventGraph.Canonical.Blocks
+public import Vegas.EventGraph.Failure.Disqualification
 
 @[expose] public section
 

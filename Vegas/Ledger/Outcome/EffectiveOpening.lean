@@ -2,15 +2,15 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import Vegas.EventGraph.SchedulerReplay
-public import Vegas.EventGraph.RevealRelaxedScheduling
-public import Vegas.EventGraph.FootprintIndependence
-public import Vegas.EventGraph.ErasureTwin
+public import Vegas.EventGraph.Scheduler.Replay
+public import Vegas.EventGraph.Relaxation.RevealScheduling
+public import Vegas.EventGraph.Relaxation.FootprintIndependence
+public import Vegas.EventGraph.Scheduler.ErasureTwin
 public import Vegas.Ledger.Outcome.KeyPublication
-public import Vegas.EventGraph.PrefixPolicy
-public import Vegas.EventGraph.StoredBindingProfile
-public import Vegas.EventGraph.PolicyCongruence
-public import Vegas.EventGraph.BindingSubmission
+public import Vegas.EventGraph.Prefix.Policy
+public import Vegas.EventGraph.Failure.StoredBinding
+public import Vegas.EventGraph.Canonical.PolicyCongruence
+public import Vegas.EventGraph.Failure.BindingSubmission
 
 @[expose] public section
 

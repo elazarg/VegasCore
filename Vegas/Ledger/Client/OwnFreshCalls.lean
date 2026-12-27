@@ -5,7 +5,7 @@ module
 public import Vegas.Ledger.Client.TurnSubmission
 public import Vegas.Ledger.Client.CanonicalSlots
 public import Vegas.Ledger.Menu.Canonical
-public import Interaction.ReactiveRawRoundTrace
+public import Interaction.Trace.RawRoundTrace
 
 @[expose] public section
 

@@ -2,10 +2,10 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import Vegas.EventGraph.BindingPrefixObservation
+public import Vegas.EventGraph.Prefix.BindingObservation
 public import Vegas.Ledger.Client.Turn
 public import Vegas.Game.Ledger.Basic
-public import Vegas.Compile.EventGraphSourceResidual
+public import Vegas.Compile.Point.Residual
 public import Vegas.Ledger.Contract.AutomaticCompletion
 public import Vegas.Ledger.Concurrent.BindingPrefixSampling
 

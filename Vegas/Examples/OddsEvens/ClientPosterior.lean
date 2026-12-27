@@ -8,8 +8,8 @@ public import Vegas.Ledger.View.Event
 public import Vegas.Ledger.Response.CertifiedBinding
 public import Vegas.Ledger.Event.FirstTurnAction
 public import Vegas.Ledger.Contract.Drain
-public import Vegas.EventGraph.ResolutionProvenance
-public import Interaction.ReactiveResponseMenu
+public import Vegas.EventGraph.Execution.ResolutionProvenance
+public import Interaction.Menu.Basic
 public import GameTheory.Math.Probability.ConditionalObservation
 
 @[expose] public section

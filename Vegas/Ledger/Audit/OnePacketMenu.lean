@@ -5,7 +5,7 @@ module
 public import Vegas.Ledger.Audit.Count
 public import Vegas.Ledger.Menu.Canonical
 public import Vegas.Ledger.Response.PacketConformance
-public import Interaction.ReactiveSubmissionSerial
+public import Interaction.Recall.SubmissionSerial
 
 @[expose] public section
 

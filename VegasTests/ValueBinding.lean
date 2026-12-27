@@ -2,7 +2,7 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import Vegas.Source.BindingNormalization
+public import Vegas.Source.Choice.BindingNormalization
 public import Vegas.Expr.Simple
 
 @[expose] public section

@@ -2,8 +2,8 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import Interaction.ReactiveMenuRestriction
-public import Interaction.ReactiveOwnPlay
+public import Interaction.Menu.Restriction
+public import Interaction.Menu.OwnPlay
 public import GameTheory.Protocol.RestrictionExecution
 public import GameTheoryExtensions.Math.Probability.Uniform
 public import GameTheory.Math.Probability.FiniteUniform

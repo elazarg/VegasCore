@@ -4,9 +4,9 @@ module
 
 public import Vegas.Game.Graph.Payoff
 public import GameTheory.Math.Probability.Bounds
-public import Vegas.Compile.BindingReveal
-public import Vegas.Compile.RevealFailureReadout
-public import Vegas.Compile.EventGraphParameterReadout
+public import Vegas.Compile.Policy.BindingReveal
+public import Vegas.Compile.Readout.RevealFailure
+public import Vegas.Compile.Readout.Parameter
 
 @[expose] public section
 

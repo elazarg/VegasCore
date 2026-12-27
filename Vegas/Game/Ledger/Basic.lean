@@ -2,12 +2,12 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import Vegas.Compile.EventGraphInputs
-public import Interaction.ReactiveRoundReachability
-public import Vegas.EventGraph.Sequential
+public import Vegas.Compile.Lowering.Inputs
+public import Interaction.Trace.RoundReachability
+public import Vegas.EventGraph.Relaxation.Sequential
 public import Vegas.Ledger.Execution.Application
 public import Vegas.Ledger.Contract.PublicState
-public import Vegas.Source.ProtocolTermination
+public import Vegas.Source.Protocol.Termination
 
 @[expose] public section
 
@@ -87,7 +87,7 @@ variable (setup : Setup (Player := Player) (L := L))
 /-- The reactive application of a compiled graph and its timeout durations,
 under an observation rule for pending packets. -/
 abbrev ledgerApplication :=
-  (reactiveApplication (ledgerTimeouts setup deps duration)) leaks
+  reactiveApplication (ledgerTimeouts setup deps duration) leaks
 
 /-- The prior over initial values, compiled to initial states of the ledger
 graph of a dependency choice. -/

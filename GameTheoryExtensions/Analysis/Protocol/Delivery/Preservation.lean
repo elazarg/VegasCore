@@ -3,7 +3,7 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import GameTheoryExtensions.Analysis.Protocol.Delivery.Equilibrium
-public import GameTheoryExtensions.Analysis.Protocol.SequentialFromNash
+public import GameTheoryExtensions.Analysis.Protocol.Decisions.SequentialFromNash
 
 @[expose] public section
 

@@ -4,7 +4,7 @@ module
 
 public import Vegas.Ledger.Client.CanonicalSlots
 public import Vegas.Ledger.Menu.Canonical
-public import Interaction.ReactiveRawRoundTrace
+public import Interaction.Trace.RawRoundTrace
 public import Vegas.Ledger.Client.OwnFreshCalls
 public import Vegas.Ledger.Response.CanonicalTransmission
 public import Vegas.Game.Ledger.Basic

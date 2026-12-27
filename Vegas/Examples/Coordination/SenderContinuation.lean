@@ -4,7 +4,7 @@ module
 
 public import Vegas.Examples.Coordination.OpeningContinuation
 public import Vegas.Examples.Coordination.BindingReceipt
-public import Interaction.ReactiveLegalContinuation
+public import Interaction.Trace.LegalContinuation
 
 @[expose] public section
 

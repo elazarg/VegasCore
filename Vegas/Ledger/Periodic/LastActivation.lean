@@ -5,7 +5,7 @@ module
 public import Vegas.Ledger.Periodic.CallSettlement
 public import Vegas.Ledger.Execution.DisqualificationEvidence
 public import Vegas.Ledger.Execution.FailureEvidence
-public import Interaction.ReactiveHistory
+public import Interaction.Recall.History
 public import Vegas.Ledger.Response.OwnerOpportunity
 
 @[expose] public section

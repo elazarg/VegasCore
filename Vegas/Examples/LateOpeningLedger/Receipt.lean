@@ -5,11 +5,11 @@ module
 public import Vegas.Examples.LateOpeningLedger.Opportunity
 public import Vegas.Examples.LateOpeningLedger.Decision
 public import Vegas.Ledger.Execution.StateInvariant
-public import Interaction.ReactiveAllocation
-public import Interaction.ReactiveReceipts
-public import Interaction.ReactiveProvenance
-public import Interaction.ReactiveReceiptIdentity
-public import Interaction.ReactiveRecallInvariant
+public import Interaction.Packet.Allocation
+public import Interaction.Packet.Receipts
+public import Interaction.Recall.Provenance
+public import Interaction.Packet.ReceiptIdentity
+public import Interaction.Recall.Invariant
 
 @[expose] public section
 

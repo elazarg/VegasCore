@@ -3,7 +3,7 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import Vegas.Examples.LateOpeningLedger.Model
-public import Interaction.ReactiveRunInvariant
+public import Interaction.Invariant.Run
 public import Vegas.Ledger.Builder.Progress
 
 @[expose] public section

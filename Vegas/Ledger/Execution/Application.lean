@@ -2,7 +2,7 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import Interaction.ReactiveRecall
+public import Interaction.Recall.Basic
 public import Vegas.Ledger.Execution.OpeningEvidence
 public import Vegas.Ledger.Contract.AutomaticCompletion
 

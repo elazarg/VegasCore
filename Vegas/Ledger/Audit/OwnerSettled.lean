@@ -6,7 +6,7 @@ public import Vegas.Ledger.Audit.SettledContent
 public import Vegas.Ledger.Audit.CanonicalConformance
 public import Vegas.Ledger.Audit.SettledFacts
 public import Vegas.Ledger.Event.CallSettlement
-public import Interaction.ReactiveReceipts
+public import Interaction.Packet.Receipts
 
 @[expose] public section
 

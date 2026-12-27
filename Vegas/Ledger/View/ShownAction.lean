@@ -2,7 +2,7 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import Vegas.EventGraph.BindingSubmission
+public import Vegas.EventGraph.Failure.BindingSubmission
 public import Vegas.Ledger.View.Round
 public import Vegas.Ledger.Client.CanonicalSlots
 public import Vegas.Ledger.Contract.HandleInvariant

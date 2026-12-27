@@ -3,8 +3,8 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import Vegas.Examples.LateOpeningLedger.ReceiverRounds
-public import Interaction.ReactiveDecisionPredecessor
-public import Interaction.ReactiveMenuRationality
+public import Interaction.Menu.DecisionPredecessor
+public import Interaction.Equilibrium.MenuRationality
 
 @[expose] public section
 

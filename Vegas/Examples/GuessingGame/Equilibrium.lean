@@ -2,9 +2,9 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import GameTheoryExtensions.Analysis.Protocol.SequentialSubgamePerfection
+public import GameTheoryExtensions.Analysis.Protocol.Decisions.SequentialSubgamePerfection
 public import GameTheoryExtensions.Math.Probability.Uniform
-public import Interaction.ReactiveSubgames
+public import Interaction.Equilibrium.Subgames
 public import Vegas.Examples.GuessingGame.Choices
 public import Vegas.Examples.GuessingGame.FirstBlock
 

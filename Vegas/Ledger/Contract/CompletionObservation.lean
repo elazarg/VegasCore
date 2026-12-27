@@ -4,7 +4,7 @@ module
 
 public import Vegas.Ledger.Contract.Basic
 public import Vegas.Ledger.Contract.AutomaticCompletion
-public import Vegas.EventGraph.ObservationStep
+public import Vegas.EventGraph.Information.ObservationStep
 
 @[expose] public section
 

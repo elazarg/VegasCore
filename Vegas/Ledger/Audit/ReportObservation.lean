@@ -3,8 +3,8 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import Vegas.Ledger.Audit.CountVerdict
-public import Interaction.ReactiveInputOrder
-public import Interaction.ReactiveMessageIdentity
+public import Interaction.Audit.InputOrder
+public import Interaction.Packet.Identity
 
 @[expose] public section
 

@@ -2,37 +2,22 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import Vegas.Compile.EventGraphAssembly
-public import Vegas.Compile.ProgramPoint
-public import Vegas.Compile.EventGraphSourceResidual
-public import Vegas.Compile.EventGraphSourcePath
-public import Vegas.Compile.EventGraphBacktranslation
-public import Vegas.Compile.EventGraphCanonical
-public import Vegas.Compile.EventGraphCompiler
-public import Vegas.Compile.EventGraphDeviation
-public import Vegas.Compile.EventGraphEvaluation
-public import Vegas.Compile.EventGraphHistory
-public import Vegas.Compile.EventGraphInputs
-public import Vegas.Compile.EventGraphDistribution
-public import Vegas.Compile.EventGraphLayout
-public import Vegas.Compile.EventGraphObservation
-public import Vegas.Compile.EventGraphObservationEncoding
-public import Vegas.Compile.EventGraphParameterReadout
-public import Vegas.Compile.EventGraphPolicy
-public import Vegas.Compile.EventGraphPolicyAlignment
-public import Vegas.Compile.EventGraphPolicyBacktranslation
-public import Vegas.Compile.EventGraphPolicyDistribution
-public import Vegas.Compile.EventGraphReadout
-public import Vegas.Compile.EventGraphReadoutComplete
-public import Vegas.Compile.EventGraphResolutionFields
-public import Vegas.Compile.EventGraphScheduling
-public import Vegas.Compile.EventGraphState
-public import Vegas.Compile.EventGraphStep
-public import Vegas.Compile.EventGraphSuffix
-public import Vegas.Compile.OpeningSafety
-public import Vegas.Compile.PublicationPolicy
-public import Vegas.Compile.PrescribedProfile
-public import Vegas.Compile.RevealFailureReadout
-public import Vegas.Compile.BindingReveal
+public import Vegas.Compile.Lowering
+public import Vegas.Compile.State
+public import Vegas.Compile.Policy
+public import Vegas.Compile.Readout
+public import Vegas.Compile.Correctness
+public import Vegas.Compile.Point
 
-public import Vegas.Compile.BindingFailure
+/-! # The compiler
+
+From a program to an event graph, and from the states of the graph back to the program. A folder
+imports only folders above it in this list.
+
+* `Vegas.Compile.Lowering`: instructions become events.
+* `Vegas.Compile.State`: states and views.
+* `Vegas.Compile.Policy`: policies in both directions.
+* `Vegas.Compile.Readout`: reading a state of the graph.
+* `Vegas.Compile.Correctness`: the compiler is correct.
+* `Vegas.Compile.Point`: points of a program.
+-/

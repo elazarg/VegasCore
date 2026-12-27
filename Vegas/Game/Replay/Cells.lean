@@ -5,7 +5,7 @@ module
 public import Vegas.Game.Replay.Points
 public import Vegas.Game.Graph.FieldCells
 public import Vegas.Game.Graph.VisibleCells
-public import Vegas.Source.CellLookup
+public import Vegas.Source.Protocol.CellLookup
 
 @[expose] public section
 

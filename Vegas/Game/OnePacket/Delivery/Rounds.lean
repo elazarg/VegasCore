@@ -2,7 +2,7 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import Interaction.ReactiveMessageReadout
+public import Interaction.Recall.MessageReadout
 public import Vegas.Game.OnePacket.Delivery.Acceptance
 public import Vegas.Game.OnePacket.Delivery.Passages
 public import Vegas.Game.OnePacket.History.OwnerSettled

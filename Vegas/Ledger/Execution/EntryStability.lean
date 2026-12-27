@@ -3,7 +3,7 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import Vegas.Ledger.Execution.StateInvariant
-public import Interaction.ReactiveRecallInvariant
+public import Interaction.Recall.Invariant
 public import Vegas.Ledger.Execution.FailureEvidence
 
 @[expose] public section

@@ -7,7 +7,7 @@ public import Vegas.Game.Nash.Payments
 public import Vegas.Game.Program.ProtocolNash
 public import Vegas.Ledger.Concurrent.PairedPublication
 public import Vegas.Ledger.Execution.AssociationEvidence
-public import Vegas.Compile.EventGraphParameterReadout
+public import Vegas.Compile.Readout.Parameter
 
 @[expose] public section
 

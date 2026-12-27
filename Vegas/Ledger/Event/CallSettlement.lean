@@ -8,7 +8,7 @@ public import Vegas.Ledger.Execution.GraphSteps
 public import Vegas.Ledger.Contract.CommandFrame
 public import Vegas.Ledger.Contract.AutomaticInvariant
 public import Vegas.Ledger.Execution.FailureEvidence
-public import Interaction.ReactiveReceipts
+public import Interaction.Packet.Receipts
 
 @[expose] public section
 
@@ -95,7 +95,6 @@ theorem SettlesFreshCalls.environment
     (reached : next ∈ (execution.environmentStep
       (app) command).support) :
     SettlesFreshCalls timeouts leaks owner event bound next := by
-  let timeouts := timeouts
   have facts := legalFacts timeouts leaks inputs horizon builder _ prior
   have recallEq := (app).environmentStep_recall execution next command reached
   have mono := CompletionStep.completed_mono_path

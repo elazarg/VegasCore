@@ -2,7 +2,7 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import Interaction.ReactiveImplementation
+public import Interaction.Policy.Implementation
 public import GameTheoryExtensions.Math.Probability.Uniform
 public import GameTheory.Core.Deviation
 public import GameTheory.Math.Probability.FiniteUniform

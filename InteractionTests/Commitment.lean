@@ -2,8 +2,8 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import Interaction.IdealCommitments
-public import Interaction.MessagePool
+public import Interaction.Commitment.Ideal
+public import Interaction.Network.Pool
 public import GameTheoryExtensions.Math.Probability.Support
 public import GameTheory.Math.Probability.Mixture
 public import GameTheory.Math.Probability.Product

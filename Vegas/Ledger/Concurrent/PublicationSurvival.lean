@@ -4,13 +4,13 @@ module
 
 public import Vegas.Ledger.View.Run
 public import Vegas.Ledger.Client.Turn
-public import Interaction.ReactiveRoundCongruence
+public import Interaction.Recall.RoundCongruence
 public import Vegas.Ledger.Concurrent.PhaseBoundary
-public import Vegas.EventGraph.RunKey
+public import Vegas.EventGraph.Canonical.RunKey
 public import Vegas.Ledger.Event.PublicationTimeliness
 public import Vegas.Ledger.Outcome.Publication
-public import Vegas.EventGraph.DisqualificationFailure
-public import Vegas.EventGraph.PrefixRestriction
+public import Vegas.EventGraph.Failure.Disqualification
+public import Vegas.EventGraph.Canonical.PrefixRestriction
 public import GameTheory.Math.Probability.ConditionalObservation
 
 @[expose] public section

@@ -2,10 +2,10 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import Vegas.Compile.EventGraphAssembly
-public import Vegas.Compile.EventGraphDeviation
-public import Vegas.Compile.EventGraphHistory
-public import Vegas.Compile.EventGraphObservation
+public import Vegas.Compile.Lowering.Assembly
+public import Vegas.Compile.Correctness.Deviation
+public import Vegas.Compile.Policy.History
+public import Vegas.Compile.State.Observation
 public import Vegas.Game.Graph.Compilation
 public import Vegas.Ledger.Contract.Basic
 public import Vegas.Ledger.Outcome.DrainContinuation

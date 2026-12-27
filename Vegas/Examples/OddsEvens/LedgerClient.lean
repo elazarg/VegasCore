@@ -2,7 +2,7 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import Interaction.ReactiveLedgerPolicy
+public import Interaction.Policy.LedgerOnly
 public import Vegas.Examples.OddsEvens.Ledger
 public import Vegas.Ledger.Response.CanonicalDecision
 public import GameTheory.Math.Probability.FiniteUniform

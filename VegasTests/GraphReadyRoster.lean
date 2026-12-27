@@ -4,7 +4,7 @@ module
 
 public import Vegas.Expr.Simple
 public import Vegas.Ledger.Roster.Ready
-public import Interaction.MessageNetworkObservation
+public import Interaction.Network.Observation
 
 @[expose] public section
 

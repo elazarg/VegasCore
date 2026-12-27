@@ -4,12 +4,12 @@ module
 
 public import Vegas.Ledger.View.HandledPacket
 public import Vegas.Ledger.Response.SubmissionRecall
-public import Interaction.ReactiveEnvironmentStep
-public import Interaction.ReactiveMixtureRounds
-public import Interaction.ReactiveRawRoundTrace
-public import Interaction.ReactiveResponseAccounting
-public import Interaction.ReactiveRoundCongruence
-public import Interaction.ReactiveStopping
+public import Interaction.Game.EnvironmentStep
+public import Interaction.Trace.MixtureRounds
+public import Interaction.Trace.RawRoundTrace
+public import Interaction.Recall.ResponseAccounting
+public import Interaction.Recall.RoundCongruence
+public import Interaction.Trace.Stopping
 
 @[expose] public section
 

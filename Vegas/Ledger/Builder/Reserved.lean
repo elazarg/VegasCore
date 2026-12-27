@@ -3,8 +3,8 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import Vegas.Ledger.Execution.Application
-public import Interaction.ReactivePublication
-public import Interaction.MessageNetworkIdentity
+public import Interaction.Packet.Publication
+public import Interaction.Network.Identity
 public import Vegas.Ledger.Builder.ReadyOrigin
 
 @[expose] public section

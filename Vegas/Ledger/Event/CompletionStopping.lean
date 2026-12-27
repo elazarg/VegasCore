@@ -4,8 +4,8 @@ module
 
 public import Vegas.Ledger.Execution.GraphSteps
 public import Vegas.Ledger.Builder.Timely
-public import Interaction.ReactiveRawRoundTrace
-public import Interaction.ReactiveStopping
+public import Interaction.Trace.RawRoundTrace
+public import Interaction.Trace.Stopping
 
 @[expose] public section
 

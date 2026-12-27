@@ -4,9 +4,9 @@ module
 
 public import Vegas.Ledger.Builder.Timely
 public import Vegas.Ledger.Execution.StateInvariant
-public import Interaction.ReactiveOwnerSelection
-public import Interaction.ReactiveRecallInvariant
-public import Interaction.ReactiveReceipts
+public import Interaction.Packet.OwnerSelection
+public import Interaction.Recall.Invariant
+public import Interaction.Packet.Receipts
 
 @[expose] public section
 

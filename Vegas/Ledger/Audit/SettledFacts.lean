@@ -4,9 +4,9 @@ module
 
 public import Vegas.Ledger.Audit.SettledStability
 public import Vegas.Ledger.Execution.GraphSteps
-public import Interaction.ReactiveReceipts
+public import Interaction.Packet.Receipts
 public import Vegas.Ledger.Audit.CollectedCharges
-public import Interaction.ReactiveMessageIdentity
+public import Interaction.Packet.Identity
 public import Vegas.Ledger.Execution.EventStability
 
 @[expose] public section

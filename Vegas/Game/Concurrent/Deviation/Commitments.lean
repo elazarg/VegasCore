@@ -2,10 +2,10 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import Vegas.Compile.PrescribedProfile
-public import Vegas.EventGraph.BindingChain
-public import Vegas.EventGraph.PrefixDeviation
-public import Vegas.EventGraph.RunKey
+public import Vegas.Compile.Correctness.PrescribedProfile
+public import Vegas.EventGraph.Prefix.BindingChain
+public import Vegas.EventGraph.Prefix.Deviation
+public import Vegas.EventGraph.Canonical.RunKey
 public import Vegas.Ledger.Concurrent.BindingRun
 public import Vegas.Game.Concurrent.Deviation.Boundary
 public import Vegas.Ledger.View.Round

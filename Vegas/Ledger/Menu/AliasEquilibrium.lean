@@ -2,8 +2,8 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import Interaction.ReactiveAliasEquilibrium
-public import Interaction.ReactiveNormalRecall
+public import Interaction.Alias.Equilibrium
+public import Interaction.Alias.NormalRecall
 public import Vegas.Ledger.Menu.FiniteResponses
 
 @[expose] public section

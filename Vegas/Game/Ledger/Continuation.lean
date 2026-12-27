@@ -2,15 +2,15 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import Vegas.Compile.EventGraphSourceResidual
+public import Vegas.Compile.Point.Residual
 public import Vegas.Ledger.Contract.AutomaticCompletion
 public import Vegas.Game.Program.Continuation
-public import Vegas.EventGraph.OwnedStep
+public import Vegas.EventGraph.Information.OwnedStep
 public import Vegas.Game.Program.IntendedProfile
-public import Vegas.Compile.EventGraphDistribution
+public import Vegas.Compile.Correctness.Distribution
 public import Vegas.Game.Ledger.Basic
-public import Vegas.Compile.EventGraphCanonical
-public import Vegas.Source.DisclosureBehavioral
+public import Vegas.Compile.Correctness.Canonical
+public import Vegas.Source.Choice.DisclosureBehavioral
 public import Vegas.Game.Ledger.Payoffs
 
 @[expose] public section

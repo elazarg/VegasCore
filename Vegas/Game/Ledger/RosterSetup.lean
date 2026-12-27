@@ -9,7 +9,7 @@ public import Vegas.Ledger.Response.ExecutionFacts
 public import Vegas.Game.Ledger.Setup
 public import Vegas.Game.Ledger.Payoffs
 public import Vegas.Ledger.Menu.BoundedValues
-public import Vegas.Source.SetupProtocol
+public import Vegas.Source.Protocol.Setup
 
 @[expose] public section
 

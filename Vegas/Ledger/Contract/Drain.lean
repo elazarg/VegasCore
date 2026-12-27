@@ -3,7 +3,7 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import Vegas.Ledger.Contract.AutomaticCompletion
-public import Vegas.EventGraph.OwnedStep
+public import Vegas.EventGraph.Information.OwnedStep
 
 @[expose] public section
 

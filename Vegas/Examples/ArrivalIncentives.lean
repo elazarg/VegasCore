@@ -4,7 +4,7 @@ module
 
 public import Vegas.Examples.OddsEvens.TimedDelivery
 public import GameTheory.Core.Equilibrium
-public import GameTheoryExtensions.Analysis.Protocol.Implementation
+public import GameTheoryExtensions.Analysis.Protocol.Transfer.Implementation
 public import GameTheoryExtensions.Analysis.SignalRefinement
 public import GameTheory.Math.Probability.FiniteUniform
 public import GameTheory.Math.Probability.ExpectationCommutation

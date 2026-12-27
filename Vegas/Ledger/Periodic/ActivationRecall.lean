@@ -4,7 +4,7 @@ module
 
 public import Vegas.Ledger.Periodic.Pending
 public import Vegas.Ledger.Periodic.Opportunity
-public import Interaction.ReactiveProvenance
+public import Interaction.Recall.Provenance
 public import Vegas.Ledger.Response.ExecutionFacts
 
 @[expose] public section

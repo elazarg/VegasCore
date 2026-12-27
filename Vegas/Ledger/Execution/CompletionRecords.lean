@@ -6,7 +6,7 @@ public import Vegas.Ledger.Execution.FailureEvidence
 public import Vegas.Ledger.Execution.DisqualificationEvidence
 public import Vegas.Ledger.Contract.EventOwnership
 public import Vegas.Ledger.Contract.CommandFrame
-public import Interaction.ReactiveMessageIdentity
+public import Interaction.Packet.Identity
 
 @[expose] public section
 

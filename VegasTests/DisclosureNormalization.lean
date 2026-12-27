@@ -2,7 +2,7 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import Vegas.Source.DisclosureBehavioral
+public import Vegas.Source.Choice.DisclosureBehavioral
 public import Vegas.Expr.Simple
 
 @[expose] public section

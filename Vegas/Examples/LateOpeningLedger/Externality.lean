@@ -3,8 +3,8 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import Vegas.Examples.LateOpeningLedger.Settlement
-public import Interaction.ReactiveRoundTrace
-public import Interaction.ReactivePolicyInvariant
+public import Interaction.Trace.RoundTrace
+public import Interaction.Invariant.Policy
 
 @[expose] public section
 

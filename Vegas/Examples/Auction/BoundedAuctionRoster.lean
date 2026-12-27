@@ -31,7 +31,7 @@ abbrev network := (idleNetwork rt) leaks
 abbrev steps := (rosterPlan (setup uniformPrior).dataflowGraph rosters).length
 
 /-- The calendar and its guard use the public event and completion data. -/
-def builder : ((reactiveApplication rt) leaks).Builder :=
+def builder : (reactiveApplication rt leaks).Builder :=
   readyRosterBuilder (setup uniformPrior).dataflowGraph leaks rosters network
 
 theorem timely (prior : PMF (Player → Bid)) :
@@ -41,7 +41,7 @@ theorem timely (prior : PMF (Player → Bid)) :
   exact readyRoster_owner_timely (setup prior).dataflowGraph leaks inputs network
 
 instance finiteNature (prior : PMF (Player → Bid)) :
-    ((reactiveApplication rt) leaks).FiniteNature (Vegas.initialDistribution
+    (reactiveApplication rt leaks).FiniteNature (Vegas.initialDistribution
       (setup prior)) builder := by
   let inputs := (setup prior).initialDistribution.map (setup prior).eventInputs
   let : Fact inputs.support.Finite := ⟨by

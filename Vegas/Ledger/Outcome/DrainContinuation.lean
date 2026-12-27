@@ -2,9 +2,9 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import Vegas.EventGraph.CanonicalStep
-public import Vegas.EventGraph.OwnedStep
-public import Vegas.EventGraph.Sequential
+public import Vegas.EventGraph.Canonical.Step
+public import Vegas.EventGraph.Information.OwnedStep
+public import Vegas.EventGraph.Relaxation.Sequential
 public import Vegas.Ledger.Contract.AutomaticCompletion
 public import Vegas.Ledger.Execution.AcceptedOutput
 

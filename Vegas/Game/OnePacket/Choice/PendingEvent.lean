@@ -2,7 +2,7 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import Interaction.ReactiveDecisionPredecessor
+public import Interaction.Menu.DecisionPredecessor
 public import Vegas.Game.OnePacket.Choice.HonestResponse
 public import Vegas.Ledger.Response.OwnerOpportunity
 
@@ -63,19 +63,18 @@ theorem firstActivation_inclusionFits
     (never : ∀ entry ∈ execution.logs who,
       ¬ ActivatedAt setup timeouts leaks who event entry) :
     execution.application.publicView.InclusionFitsDeadline timeouts bound event := by
-  let ledger := builder
   obtain ⟨previous, ⟨countedTrace⟩, applicationEq, recallEq⟩ :=
-    (ledgerMenu).decision_predecessor (initialDistribution setup) horizon ledger trace current
+    (ledgerMenu).decision_predecessor (initialDistribution setup) horizon builder trace current
   have spec := PublicView.ownTurn?_spec _ who event turn
   have ready := (execution.application.publicView_eventReady event).mp spec.1
   have strategic : (setup.informationGraph.actor? event).isSome = true := by rw [spec.2]; rfl
-  have previousTrace := (ledgerMenu).toRawTrace (initialDistribution setup) horizon ledger
+  have previousTrace := (ledgerMenu).toRawTrace (initialDistribution setup) horizon builder
     countedTrace
   have inputTrace := previousTrace
   change ((reactiveApplication timeouts leaks).protocol
-    (initialDistribution setup) horizon ledger).Trace _ at inputTrace
+    (initialDistribution setup) horizon builder).Trace _ at inputTrace
   have valid := reactive_history_invariant timeouts leaks
-    (setup.initialDistribution.map setup.eventInputs) horizon ledger inputTrace
+    (setup.initialDistribution.map setup.eventInputs) horizon builder inputTrace
   change ∃ draw ∈ (setup.initialDistribution.map setup.eventInputs).support,
     State.Invariant (graph := setup.informationGraph) draw previous.application at valid
   obtain ⟨draw, _, invariant⟩ := valid
@@ -83,7 +82,7 @@ theorem firstActivation_inclusionFits
   obtain ⟨entered, activated⟩ := invariant.readySince_eq_some_of_ready_actor event ready strategic
   have actual := opportunity ⟨remaining + 1, none, previous⟩ previousTrace
   have fits := inclusionFitsDeadline_of_unrecalled_turn timeouts leaks
-    (initialDistribution setup) horizon ledger
+    (initialDistribution setup) horizon builder
     ⟨remaining + 1, none, previous⟩ previousTrace rfl delay bound meets actual event
     (setup.informationGraph.sequentialize_solitary event).ownerSolitary who spec.2
     (by rw [applicationEq]; exact spec.1) entered (by rw [applicationEq]; exact activated)

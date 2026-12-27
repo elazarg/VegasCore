@@ -2,7 +2,7 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import Vegas.Compile.EventGraphBacktranslation
+public import Vegas.Compile.Policy.ActionBacktranslation
 public import Vegas.Game.OnePacket.Protocol
 public import Vegas.Game.Replay.View
 

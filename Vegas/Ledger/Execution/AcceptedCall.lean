@@ -3,7 +3,7 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import Vegas.Ledger.Execution.FailureEvidence
-public import Vegas.EventGraph.PrefixRestriction
+public import Vegas.EventGraph.Canonical.PrefixRestriction
 
 @[expose] public section
 

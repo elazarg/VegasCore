@@ -5,8 +5,8 @@ module
 public import Vegas.Examples.OddsEvens.UnauditedNash
 public import Vegas.Ledger.Execution.SignedCommitments
 public import Vegas.Ledger.Execution.DisqualificationEvidence
-public import Interaction.ReactivePolicyInvariant
-public import Interaction.ReactiveRoundTrace
+public import Interaction.Invariant.Policy
+public import Interaction.Trace.RoundTrace
 
 @[expose] public section
 

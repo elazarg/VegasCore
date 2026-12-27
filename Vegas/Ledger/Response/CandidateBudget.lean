@@ -2,8 +2,8 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import Interaction.ReactiveProvenance
-public import Interaction.ReactiveRunInvariant
+public import Interaction.Recall.Provenance
+public import Interaction.Invariant.Run
 public import Vegas.Ledger.Response.Decision
 
 @[expose] public section

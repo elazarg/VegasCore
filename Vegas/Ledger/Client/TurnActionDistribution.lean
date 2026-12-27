@@ -3,7 +3,7 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import Vegas.Ledger.Client.Turn
-public import Vegas.EventGraph.SchedulerErasure
+public import Vegas.EventGraph.Scheduler.Erasure
 
 @[expose] public section
 

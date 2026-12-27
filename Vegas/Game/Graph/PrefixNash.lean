@@ -2,12 +2,12 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import Vegas.Compile.PrescribedProfile
-public import Vegas.EventGraph.PrefixNash
+public import Vegas.Compile.Correctness.PrescribedProfile
+public import Vegas.EventGraph.Prefix.Nash
 public import Vegas.Game.Graph.Payoff
 public import Vegas.Game.Program.IntendedNash
 public import Vegas.Game.Program.IntendedProfile
-public import Vegas.Source.ValueBindingAdmission
+public import Vegas.Source.Choice.ValueBindingAdmission
 
 @[expose] public section
 

@@ -3,7 +3,7 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import GameTheory.Analysis.Protocol.SequentialOneShotTest
-public import GameTheoryExtensions.Analysis.Protocol.CommonCharge
+public import GameTheoryExtensions.Analysis.Protocol.Enforcement.CommonCharge
 
 @[expose] public section
 

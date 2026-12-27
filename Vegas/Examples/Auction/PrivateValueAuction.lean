@@ -3,8 +3,8 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import Vegas.Examples.Auction.CommitRevealAuction
-public import Vegas.Source.InitialState
-public import Vegas.Compile.EventGraphLayout
+public import Vegas.Source.Language.InitialState
+public import Vegas.Compile.Lowering.Layout
 
 @[expose] public section
 

@@ -6,7 +6,7 @@ public import GameTheoryExtensions.Protocol.StateHistory
 public import Vegas.Game.Program.IntendedPreservation
 public import Vegas.Game.Replay.View
 public import Vegas.Ledger.Audit.OnePacketMenu
-public import Vegas.Source.StateHistory
+public import Vegas.Source.Intended.StateHistory
 
 @[expose] public section
 

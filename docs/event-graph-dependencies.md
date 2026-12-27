@@ -88,10 +88,10 @@ application and `Vegas.ledgerGame`.
 Complete event orders are characterized independently of node code and player
 behavior. A topological order lists each event once and places every direct
 predecessor before its event. The pure order API in
-[TopologicalOrder](../Vegas/EventGraph/TopologicalOrder.lean) characterizes these
+[TopologicalOrder](../Vegas/EventGraph/Structure/TopologicalOrder.lean) characterizes these
 lists as the orders obtainable from source rank by adjacent swaps of distinct
 events with no direct dependency in either direction.
-[ExecutionOrder](../Vegas/EventGraph/ExecutionOrder.lean) identifies them with
+[ExecutionOrder](../Vegas/EventGraph/Scheduler/ExecutionOrder.lean) identifies them with
 the supported complete run orders, even for a fixed behavioral profile and
 initial input. Its deterministic public scheduler forces any given topological
 order for every profile and input; it uses only the public completion count.
@@ -104,7 +104,7 @@ timeout durations. It does not select a source compilation mode.
 
 Source-specific ledger adapters take valid dependencies for the fixed source
 code. Activation by actor has its own condition:
-[OwnerSolitary](../Vegas/EventGraph/ActorTurns.lean) says that a particular ready
+[OwnerSolitary](../Vegas/EventGraph/Information/ActorTurns.lean) says that a particular ready
 event has no other ready event with the same owner; `ActorSerial` requires this
 at every event. Other owners may still act concurrently. These conditions say
 nothing about which public results a decision must wait for. Local acceptance
@@ -114,13 +114,13 @@ that witness directly.
 
 Fixed-code replay has a weaker requirement. Under `ActorSerial`, every
 reachable terminal configuration has a source-ranked replay with the same full
-configuration in source rank; see [RecordedReplay](../Vegas/EventGraph/RecordedReplay.lean).
+configuration in source rank; see [RecordedReplay](../Vegas/EventGraph/Canonical/RecordedReplay.lean).
 The replay profile may depend on the terminal record table. This is a pointwise
 reachability statement, so it supplies no observation-local strategy map.
 
 Some failure properties need only valid dependencies. A compiled binding that
 stores failure forces an owned failed publication and disqualification on every
-reachable terminal path; see [BindingFailure](../Vegas/Compile/BindingFailure.lean).
+reachable terminal path; see [BindingFailure](../Vegas/Compile/Readout/BindingFailure.lean).
 This uses its actual subject reveal, rather than merely an event that reads
 the binding as a guard input.
 

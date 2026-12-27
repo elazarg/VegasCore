@@ -4,7 +4,7 @@ module
 
 public import Vegas.Game.Ledger.FirstTurnCompletion
 public import Vegas.Ledger.ProgramOrder.StoppedPrefix
-public import Vegas.Source.BehavioralPrefixReadout
+public import Vegas.Source.Protocol.PrefixReadout
 
 @[expose] public section
 

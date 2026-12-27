@@ -9,8 +9,8 @@ public import Vegas.Game.Ledger.CanonicalSlots
 public import Vegas.Ledger.Event.CanonicalAcceptance
 public import Vegas.Ledger.ProgramOrder.FirstTurnClient
 public import Vegas.Game.Ledger.Continuation
-public import Vegas.Compile.EventGraphCanonical
-public import Interaction.ReactiveMixtureRounds
+public import Vegas.Compile.Correctness.Canonical
+public import Interaction.Trace.MixtureRounds
 public import Vegas.Ledger.ProgramOrder.SoleEvent
 
 @[expose] public section

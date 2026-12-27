@@ -4,7 +4,7 @@ module
 
 public import GameTheoryExtensions.Analysis.Protocol.Delivery.Reach
 public import GameTheoryExtensions.Analysis.Protocol.Delivery.Results
-public import Interaction.ReactiveFiniteAssessment
+public import Interaction.Menu.FiniteAssessment
 public import Vegas.Game.OnePacket.AssessmentFidelity
 public import Vegas.Game.OnePacket.Delivery.Laws
 public import Vegas.Game.OnePacket.Raw.Coverage

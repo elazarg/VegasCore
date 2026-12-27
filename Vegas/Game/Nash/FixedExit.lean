@@ -2,7 +2,7 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license. -/
 
-public import GameTheoryExtensions.Analysis.Protocol.SequentialFromNash
+public import GameTheoryExtensions.Analysis.Protocol.Decisions.SequentialFromNash
 public import Vegas.Game.Program.IntendedPreservation
 public import Vegas.Game.Program.IntendedProfile
 public import Vegas.Game.OnePacket.History.Retention

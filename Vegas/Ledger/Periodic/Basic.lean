@@ -5,10 +5,10 @@ module
 public import Vegas.Ledger.Builder.Progress
 public import Vegas.Ledger.Execution.StateInvariant
 public import Vegas.Ledger.Builder.Timely
-public import Interaction.ReactiveRawRoundTrace
-public import Interaction.ReactiveRoundInvariant
-public import Interaction.ReactivePendingProcessing
-public import Interaction.ReactivePolicyInvariant
+public import Interaction.Trace.RawRoundTrace
+public import Interaction.Invariant.Round
+public import Interaction.Game.PendingProcessing
+public import Interaction.Invariant.Policy
 
 @[expose] public section
 
@@ -32,13 +32,13 @@ def timeouts (graph : EventGraph Player L) : EventTimeouts graph := ⟨fun _ => 
 
 def initial (graph : EventGraph Player L)
     (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
-    (inputLaw : PMF graph.Inputs) : PMF ((reactiveApplication (timeouts graph)) leaks).State :=
+    (inputLaw : PMF graph.Inputs) : PMF (reactiveApplication (timeouts graph) leaks).State :=
   inputLaw.map State.initial
 
 /-- The activations, expiry checks and clock advances depend only on the calendar. -/
 def calendarCommand (graph : EventGraph Player L) (roster : Bool ≃ Player)
     (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph)) (cursor : Nat) :
-    ((reactiveApplication (timeouts graph)) leaks).Command :=
+    (reactiveApplication (timeouts graph) leaks).Command :=
   let cycle := cursor / width
   let slot := cursor % width
   if slot = packetBudget then
@@ -53,22 +53,22 @@ def calendarCommand (graph : EventGraph Player L) (roster : Bool ≃ Player)
 
 def command (graph : EventGraph Player L) (roster : Bool ≃ Player)
     (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
-    (cursor : Nat) (view : ((reactiveApplication (timeouts graph)) leaks).EnvironmentView) :
-    ((reactiveApplication (timeouts graph)) leaks).Command :=
+    (cursor : Nat) (view : (reactiveApplication (timeouts graph) leaks).EnvironmentView) :
+    (reactiveApplication (timeouts graph) leaks).Command :=
   if cursor % width < packetBudget then
-    ((reactiveApplication (timeouts graph)) leaks).pendingHeadCommand view
+    (reactiveApplication (timeouts graph) leaks).pendingHeadCommand view
   else calendarCommand graph roster leaks cursor
 
 def builder (graph : EventGraph Player L) (roster : Bool ≃ Player)
     (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph)) :
-    ((reactiveApplication (timeouts graph)) leaks).Builder :=
+    (reactiveApplication (timeouts graph) leaks).Builder :=
   fun past view => PMF.pure (command graph roster leaks past.length view)
 
 variable {graph : EventGraph Player L} {roster : Bool ≃ Player}
   {leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph)}
   {inputLaw : PMF graph.Inputs}
 
-local notation "app" => (reactiveApplication (timeouts graph)) leaks
+local notation "app" => reactiveApplication (timeouts graph) leaks
 local notation "deadlines" => timeouts graph
 local notation "startLaw" => initial graph leaks inputLaw
 local notation "schedule" => builder graph roster leaks

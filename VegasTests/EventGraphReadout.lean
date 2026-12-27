@@ -2,7 +2,7 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import Vegas.EventGraph.Commutation
+public import Vegas.EventGraph.Execution.Commutation
 public import Vegas.Expr.Simple
 
 @[expose] public section

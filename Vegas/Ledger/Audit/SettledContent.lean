@@ -9,7 +9,7 @@ public import Vegas.Ledger.Audit.CollectedCharges
 public import Vegas.Ledger.Audit.SettledStability
 public import Vegas.Ledger.Response.SubmissionRecall
 public import GameTheory.Analysis.Protocol.CounterfactualDecomposition
-public import Interaction.ReactiveReceipts
+public import Interaction.Packet.Receipts
 
 @[expose] public section
 

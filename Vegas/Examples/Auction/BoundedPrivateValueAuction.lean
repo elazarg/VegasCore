@@ -4,7 +4,7 @@ module
 
 public import Vegas.Examples.Auction.BoundedPaymentAuction
 public import Vegas.Game.Program.AuthenticOpening
-public import Vegas.Source.IndependentInputs
+public import Vegas.Source.Language.IndependentInputs
 public import GameTheory.Math.Probability.FiniteUniform
 
 @[expose] public section

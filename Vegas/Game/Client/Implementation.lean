@@ -2,7 +2,7 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import GameTheoryExtensions.Analysis.Protocol.ImplementationDistance
+public import GameTheoryExtensions.Analysis.Protocol.Transfer.ImplementationDistance
 public import Vegas.Game.Client.SequentialEquilibrium
 
 @[expose] public section

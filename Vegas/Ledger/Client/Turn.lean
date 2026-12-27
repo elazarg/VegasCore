@@ -4,11 +4,11 @@ module
 
 public import Vegas.Ledger.Response.CanonicalDecision
 public import Vegas.Ledger.Response.SubmissionRecall
-public import Vegas.EventGraph.Semantics
-public import Interaction.ReactivePolicyMixture
-public import Interaction.ReactiveRecovery
-public import Interaction.ScheduledOpening
-public import Interaction.ReactiveStoppedRecovery
+public import Vegas.EventGraph.Scheduler.Basic
+public import Interaction.Policy.Mixture
+public import Interaction.Policy.Recovery
+public import Interaction.Policy.ScheduledOpening
+public import Interaction.Trace.StoppedRecovery
 
 @[expose] public section
 

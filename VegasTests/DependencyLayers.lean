@@ -4,7 +4,7 @@ module
 
 public import VegasTests.EventCompilation
 public import VegasTests.AbsorbingFailure
-public import Vegas.EventGraph.DependencyRelaxation
+public import Vegas.EventGraph.Relaxation.Choice
 
 @[expose] public section
 

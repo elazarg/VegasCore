@@ -2,14 +2,14 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import Vegas.EventGraph.SolitaryEvent
+public import Vegas.EventGraph.Relaxation.SolitaryEvent
 public import Vegas.Ledger.Client.FixedAction
 public import Vegas.Ledger.Event.Boundary
 public import Vegas.Ledger.View.Run
 public import Vegas.Ledger.Client.TurnSubmission
 public import Vegas.Ledger.Contract.Drain
 public import Vegas.Ledger.Event.CompletionStopping
-public import Vegas.EventGraph.CompletionObservation
+public import Vegas.EventGraph.Information.CompletionObservation
 public import GameTheory.Math.Probability.ConditionalObservation
 
 @[expose] public section

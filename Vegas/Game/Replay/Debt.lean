@@ -4,9 +4,9 @@ module
 
 public import Vegas.Game.Replay.StepClosed
 public import Vegas.Game.Replay.StaticData
-public import Vegas.Source.SameCells
-public import Vegas.EventGraph.RecordedReplay
-public import Vegas.EventGraph.BindingPrefixObservation
+public import Vegas.Source.Intended.SameCells
+public import Vegas.EventGraph.Canonical.RecordedReplay
+public import Vegas.EventGraph.Prefix.BindingObservation
 
 @[expose] public section
 

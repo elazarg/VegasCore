@@ -5,10 +5,10 @@ module
 public import Vegas.Examples.Coordination.BindingReceipt
 public import Vegas.Ledger.Periodic.LedgerRecall
 public import Vegas.Ledger.Response.ResponseOrigin
-public import Interaction.ReactiveCommittedRecall
-public import Interaction.ReactiveAnchoredTrace
-public import Interaction.ReactiveOwnPlay
-public import GameTheoryExtensions.Analysis.Protocol.ObservedFirstAction
+public import Interaction.Equilibrium.CommittedRecall
+public import Interaction.Trace.AnchoredTrace
+public import Interaction.Menu.OwnPlay
+public import GameTheoryExtensions.Analysis.Protocol.Beliefs.ObservedFirstAction
 
 @[expose] public section
 

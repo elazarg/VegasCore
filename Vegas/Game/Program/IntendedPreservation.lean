@@ -2,11 +2,11 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import Vegas.Source.FailureChoice
-public import Vegas.Source.SetupProtocolRecall
+public import Vegas.Source.Intended.FailureChoice
+public import Vegas.Source.Protocol.SetupRecall
 public import Vegas.Game.Program.Information
 public import Vegas.Game.Program.Continuation
-public import GameTheoryExtensions.Analysis.Protocol.PassageRestrictionExtension
+public import GameTheoryExtensions.Analysis.Protocol.Transfer.PassageRestrictionExtension
 public import GameTheoryExtensions.Protocol.ContinuationHorizon
 public import GameTheoryExtensions.Protocol.JointDistribution
 

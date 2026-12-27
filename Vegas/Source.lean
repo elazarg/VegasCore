@@ -2,59 +2,17 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import Vegas.Source.Accounting
-public import Vegas.Source.Basic
-public import Vegas.Source.BindingSubmission
-public import Vegas.Source.BindingNormalization
-public import Vegas.Source.CellLookup
-public import Vegas.Source.SameCells
-public import Vegas.Source.CommitmentInterface
-public import Vegas.Source.DebtObservation
-public import Vegas.Source.Disclosure
-public import Vegas.Source.Disqualification
-public import Vegas.Source.DisclosureAliases
-public import Vegas.Source.DisclosureBehavioral
-public import Vegas.Source.DisclosureOpening
-public import Vegas.Source.DisclosureSupport
-public import Vegas.Source.AuthenticOpening
-public import Vegas.Source.FailureChoice
-public import Vegas.Source.FailedBinding
-public import Vegas.Source.FailedBindingDeviation
-public import Vegas.Source.FiniteSupport
-public import Vegas.Source.Forfeit
-public import Vegas.Source.GuardPrediction
-public import Vegas.Source.Honest
-public import Vegas.Source.IndependentInputs
-public import Vegas.Source.InitialState
-public import Vegas.Source.IntendedDeparture
-public import Vegas.Source.IntendedForPlayer
-public import Vegas.Source.IntendedGame
-public import Vegas.Source.IntendedPlay
-public import Vegas.Source.Metadata
-public import Vegas.Source.ObservationRecall
-public import Vegas.Source.PrivateInputs
-public import Vegas.Source.PublicObservation
-public import Vegas.Source.Omission
-public import Vegas.Source.PublicPlay
-public import Vegas.Source.PublicState
+public import Vegas.Source.Language
 public import Vegas.Source.Protocol
-public import Vegas.Source.ProtocolBehavioralEvaluation
-public import Vegas.Source.ProtocolBehavioralPolicy
-public import Vegas.Source.ProtocolChoiceFiniteness
-public import Vegas.Source.ProtocolEvaluation
-public import Vegas.Source.ProtocolState
-public import Vegas.Source.ProtocolTermination
-public import Vegas.Source.Purification
-public import Vegas.Source.Safety
-public import Vegas.Source.Semantics
-public import Vegas.Source.StateHistory
-public import Vegas.Source.Utility
-public import Vegas.Source.Setup
-public import Vegas.Source.SetupProtocol
-public import Vegas.Source.SetupProtocolBehavioral
-public import Vegas.Source.BehavioralStateKernel
-public import Vegas.Source.BehavioralPrefixReadout
-public import Vegas.Source.SetupProtocolEvaluation
-public import Vegas.Source.SetupProtocolRecall
-public import Vegas.Source.ValueBinding
-public import Vegas.Source.ValueBindingAdmission
+public import Vegas.Source.Choice
+public import Vegas.Source.Intended
+
+/-! # Programs
+
+Programs, their execution and their games. A folder imports only folders above it in this list.
+
+* `Vegas.Source.Language`: the language.
+* `Vegas.Source.Protocol`: the program as a protocol.
+* `Vegas.Source.Choice`: choices that amount to the same.
+* `Vegas.Source.Intended`: the game that the author has in mind.
+-/

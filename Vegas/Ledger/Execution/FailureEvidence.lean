@@ -4,7 +4,7 @@ module
 
 public import Vegas.Ledger.Contract.AutomaticInvariant
 public import Vegas.Ledger.Execution.Application
-public import Interaction.ReactiveInvariant
+public import Interaction.Invariant.History
 public import Vegas.Ledger.Contract.PublicState
 
 @[expose] public section

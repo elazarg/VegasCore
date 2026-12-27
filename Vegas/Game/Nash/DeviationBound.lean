@@ -7,8 +7,8 @@ public import Vegas.Game.Nash.DeviationReadout
 public import Vegas.Game.Ledger.ChoiceSupport
 public import GameTheory.Math.Probability.ExpectationMap
 public import GameTheory.Math.Probability.ExpectationAlgebra
-public import Vegas.Source.ValueBindingAdmission
-public import Vegas.Source.BindingNormalization
+public import Vegas.Source.Choice.ValueBindingAdmission
+public import Vegas.Source.Choice.BindingNormalization
 
 @[expose] public section
 

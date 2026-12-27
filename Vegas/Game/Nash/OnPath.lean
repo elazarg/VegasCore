@@ -2,7 +2,7 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import Interaction.ReactivePrefixInvariant
+public import Interaction.Trace.PrefixInvariant
 public import Vegas.Game.Client.Specification
 public import Vegas.Game.Nash.ReferenceResponse
 public import Vegas.Game.OnePacket.Delivery.Honest

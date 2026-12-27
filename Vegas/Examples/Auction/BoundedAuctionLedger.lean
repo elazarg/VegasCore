@@ -6,7 +6,7 @@ public import Vegas.Examples.Auction.BoundedPrivateAuctionConditions
 public import Vegas.Examples.Auction.BoundedPrivateValueAuctionSequential
 public import Vegas.Ledger.Periodic.Delivery
 public import Vegas.Ledger.Audit.ReportSelection
-public import Interaction.MessageNetworkObservation
+public import Interaction.Network.Observation
 public import Vegas.Game.Nash.InitialDrawExit
 public import Vegas.Game.Client.Funding
 public import Vegas.Game.Client.Compiler
@@ -81,8 +81,8 @@ theorem collection_probability (actual : List (CountEvidence graph))
 /-- The bounded auction's utility bounds, message catalogue and funded audit
 serve every joint valuation prior and every builder meeting the stated timing conditions. -/
 def fundedSpecification (prior : PMF (Player → Bid)) (rt : EventTimeouts graph)
-    (steps : Nat) (builder : ((reactiveApplication rt) leaks).Builder)
-    (finiteNature : ((reactiveApplication rt) leaks).FiniteNature (Vegas.initialDistribution
+    (steps : Nat) (builder : (reactiveApplication rt leaks).Builder)
+    (finiteNature : (reactiveApplication rt leaks).FiniteNature (Vegas.initialDistribution
       (setup prior))
       builder) (delay bound : graph.EventId → Nat)
     (kept : TimelyBuilder rt leaks (Vegas.initialDistribution
@@ -269,8 +269,8 @@ private theorem intended_jointDistribution (prior : PMF (Player → Bid)) :
 /-- For every joint valuation prior, including priors with missing type pairs,
 every timely builder realizes the truthful auction's exact joint law. -/
 theorem truthful_every_prior (prior : PMF (Player → Bid)) (rt : EventTimeouts graph)
-    (steps : Nat) (builder : ((reactiveApplication rt) leaks).Builder)
-    (finiteNature : ((reactiveApplication rt) leaks).FiniteNature (Vegas.initialDistribution
+    (steps : Nat) (builder : (reactiveApplication rt leaks).Builder)
+    (finiteNature : (reactiveApplication rt leaks).FiniteNature (Vegas.initialDistribution
       (setup prior))
       builder) (delay bound : graph.EventId → Nat)
     (kept : TimelyBuilder rt leaks (Vegas.initialDistribution

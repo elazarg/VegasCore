@@ -5,8 +5,8 @@ module
 public import Vegas.Ledger.Response.ActivationRecall
 public import Vegas.Ledger.Client.Turn
 public import Vegas.Ledger.Response.SilentAction
-public import Interaction.ReactiveStopping
-public import Interaction.ReactiveRawRoundTrace
+public import Interaction.Trace.Stopping
+public import Interaction.Trace.RawRoundTrace
 
 @[expose] public section
 

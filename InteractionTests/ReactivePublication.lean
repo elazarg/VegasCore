@@ -2,7 +2,7 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import Interaction.ReactivePublication
+public import Interaction.Packet.Publication
 
 @[expose] public section
 

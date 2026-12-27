@@ -3,7 +3,7 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import Vegas.Game.OnePacket.Raw.AssessmentExtension
-public import Interaction.ReactiveMenuInvariant
+public import Interaction.Menu.Invariant
 
 @[expose] public section
 

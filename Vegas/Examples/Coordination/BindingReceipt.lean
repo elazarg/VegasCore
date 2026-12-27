@@ -4,7 +4,7 @@ module
 
 public import Vegas.Examples.Coordination.DisclosureIncentive
 public import Vegas.Examples.OddsEvens.ClientPosterior
-public import Interaction.ReactivePendingResult
+public import Interaction.Packet.PendingResult
 public import Vegas.Ledger.Audit.PersistentCharge
 public import Vegas.Ledger.Execution.Safety
 

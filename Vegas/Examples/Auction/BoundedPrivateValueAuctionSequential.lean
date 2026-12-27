@@ -4,8 +4,8 @@ module
 
 public import Vegas.Examples.Auction.BoundedPrivateValueAuctionEconomic
 public import Vegas.Game.Program.IntendedHistory
-public import Vegas.Source.FiniteSupport
-public import GameTheoryExtensions.Analysis.Protocol.ConsistencyCompletion
+public import Vegas.Source.Language.FiniteSupport
+public import GameTheoryExtensions.Analysis.Protocol.Beliefs.ConsistencyCompletion
 
 @[expose] public section
 

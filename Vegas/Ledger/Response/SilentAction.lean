@@ -4,7 +4,7 @@ module
 
 public import Vegas.Ledger.Response.CanonicalResolution
 public import Vegas.Ledger.Response.CanonicalDecision
-public import Vegas.EventGraph.Semantics
+public import Vegas.EventGraph.Scheduler.Basic
 
 @[expose] public section
 

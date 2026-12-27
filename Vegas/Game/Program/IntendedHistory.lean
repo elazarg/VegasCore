@@ -3,7 +3,7 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import Vegas.Game.Program.Information
-public import Vegas.Source.IntendedGame
+public import Vegas.Source.Intended.Game
 
 @[expose] public section
 

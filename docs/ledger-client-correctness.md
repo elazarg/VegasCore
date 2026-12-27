@@ -27,7 +27,7 @@ the stored private value through the existing canonical response.
 It sends one ordinary opening and continues after the opponent is disqualified.
 Once disqualified, it returns silence.
 
-The [ledger projection](../Interaction/ReactiveLedgerPolicy.lean) also removes
+The [ledger projection](../Interaction/Policy/LedgerOnly.lean) also removes
 pending observations from each historical view. Removing only the current
 observation would still allow a policy to recover a pending message from its
 saved history. The projection retains own actions and output and makes the

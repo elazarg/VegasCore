@@ -1,6 +1,6 @@
 # Source semantics
 
-[Source programs](../Vegas/Source/Basic.lean) are finite typed descriptions of
+[Source programs](../Vegas/Source/Language/Basic.lean) are finite typed descriptions of
 public sampling, owner-private commitment, guarded reveal and return. The
 initial state can contain public data and persistent owner-private inputs drawn
 from a joint initial law. Owners and instruction order are fixed by the
@@ -13,7 +13,7 @@ source, graph and ledger execution share the same absorbing disqualifications.
 
 ## Execution
 
-[Semantics](../Vegas/Source/Semantics.lean) defines the recursive evaluator
+[Semantics](../Vegas/Source/Language/Semantics.lean) defines the recursive evaluator
 `SourceProgram.runFrom` over `Config`. The source protocol uses the same sample,
 binding and revelation successors. Execution returns the complete terminal
 configuration, including typed cells, guard metadata, revelations, actual own
@@ -47,40 +47,40 @@ The initialized record is empty regardless of hidden input binding values.
 
 Views retain this entire public record and actual own actions. Players can
 observe when a disqualification happened, even when two histories have the same final
-failed cells and set of disqualified players. [ObservationRecall](../Vegas/Source/ObservationRecall.lean)
+failed cells and set of disqualified players. [ObservationRecall](../Vegas/Source/Protocol/ObservationRecall.lean)
 reconstructs earlier views by removing the last cell, its public entry and,
 only when the player was active, its own action.
-[SetupProtocolRecall](../Vegas/Source/SetupProtocolRecall.lean) proves perfect
+[Protocol/SetupRecall](../Vegas/Source/Protocol/SetupRecall.lean) proves perfect
 and decision recall. Active-only activations impose no restriction on an active
 player's action law and avoid arbitrary inactive responses.
 
-[ProtocolBehavioralPolicy](../Vegas/Source/ProtocolBehavioralPolicy.lean) and
-[SetupProtocolBehavioral](../Vegas/Source/SetupProtocolBehavioral.lean) identify
+[Protocol/BehavioralPolicy](../Vegas/Source/Protocol/BehavioralPolicy.lean) and
+[Protocol/SetupBehavioral](../Vegas/Source/Protocol/SetupBehavioral.lean) identify
 source policies with legal protocol policies and their continuation laws.
-[Metadata](../Vegas/Source/Metadata.lean) reconstructs syntax-determined guard
+[Metadata](../Vegas/Source/Language/Metadata.lean) reconstructs syntax-determined guard
 registries and revelations on actual supported terminal configurations.
 
 ## Policy transformations
 
-[DisclosureBehavioral](../Vegas/Source/DisclosureBehavioral.lean) suppresses
+[DisclosureBehavioral](../Vegas/Source/Choice/DisclosureBehavioral.lean) suppresses
 openings that are unopenable or whose retained guards reject publication. This
 preserves the joint law of typed state and the record of disqualifications for arbitrary profiles
 and initial laws. Private intention lists can differ, so the transformation
 does not assert full configuration equality. Authentic openings remain legal
 even when a guard rejects them.
 
-[BindingNormalization](../Vegas/Source/BindingNormalization.lean) replaces
+[BindingNormalization](../Vegas/Source/Choice/BindingNormalization.lean) replaces
 accepted unusable bindings with values and withholds their openings, while
 retaining public omission and its exact public outcome law.
-[ValueBinding](../Vegas/Source/ValueBinding.lean) excludes accepted unusability
-without excluding omission. [Honest](../Vegas/Source/Honest.lean) instead
+[ValueBinding](../Vegas/Source/Choice/ValueBinding.lean) excludes accepted unusability
+without excluding omission. [Honest](../Vegas/Source/Intended/Honest.lean) instead
 requires successful admission at every active binding and disclosure at every
-active reveal. [IntendedPlay](../Vegas/Source/IntendedPlay.lean) proves that
+active reveal. [Intended/Play](../Vegas/Source/Intended/Play.lean) proves that
 intended play has successful cells and no disqualifications.
 
 ## Utility
 
-[Utility](../Vegas/Source/Utility.lean) reads disqualification membership. A
+[Utility](../Vegas/Source/Language/Utility.lean) reads disqualification membership. A
 disqualified player receives its declared exit payoff; surviving players can value
 all typed cells and the complete public history. Failed-reveal counts are
 diagnostics of publication cells, not the controller. Optional count-penalty

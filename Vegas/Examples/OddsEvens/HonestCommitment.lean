@@ -4,7 +4,7 @@ module
 
 public import Vegas.Examples.OddsEvens.LedgerClient
 public import Vegas.Ledger.Execution.GraphSteps
-public import Interaction.MessageNetworkInvariant
+public import Interaction.Network.Invariant
 
 @[expose] public section
 
@@ -37,13 +37,13 @@ private theorem canonical_binding_evidence
     {Principal : Type} [DecidableEq Principal] {L : IExpr} [IExpr.ResultTypes L]
     {graph : EventGraph Principal L} (limits : EventTimeouts graph)
     (leaks : MessageNetwork.ObservationRule Principal (WitnessedPacket graph))
-    (who owner : Principal) (past : List ((reactiveApplication limits) leaks).PlayerEntry)
-    (view : ((reactiveApplication limits) leaks).PlayerView) (event : graph.EventId)
+    (who owner : Principal) (past : List (reactiveApplication limits leaks).PlayerEntry)
+    (view : (reactiveApplication limits leaks).PlayerView) (event : graph.EventId)
     (payload : L.Ty) (outputEq : graph.outputLayout event = .binding owner payload)
     (codeEq : cast (congrArg (EventCode graph.layout) outputEq) (graph.nodes event) =
       .bind owner payload)
     (node : nodeView graph event = .bind owner payload outputEq codeEq)
-    (value : L.Val payload) (material : ((reactiveApplication limits) leaks).Submission)
+    (value : L.Val payload) (material : (reactiveApplication limits leaks).Submission)
     (emitted : (canonicalResponse limits leaks who past view event
       (cast (congrArg EventField.Action outputEq.symm) (some (.success value)))).transmission =
       some material) : material.evidence = .none := by

@@ -62,7 +62,7 @@ in six. Sequential rationality instead gives matching with probability one.
    probability when forcing that action retain positive assessed belief,
    even if Alice never discloses in equilibrium. The ledger deviation
    agrees in law with this single behavioral change.
-   [General belief lemma](../GameTheoryExtensions/Analysis/Protocol/ObservedFirstAction.lean) ·
+   [General belief lemma](../GameTheoryExtensions/Analysis/Protocol/Beliefs/ObservedFirstAction.lean) ·
    [Ledger certificate identification](../Vegas/Examples/Coordination/CertificateExposure.lean) ·
    [Equality of prefix laws](../Vegas/Examples/Coordination/ForcedDisclosure.lean).
 

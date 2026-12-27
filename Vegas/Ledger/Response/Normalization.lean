@@ -4,7 +4,7 @@ module
 
 public import Vegas.Ledger.Execution.Application
 public import Vegas.Ledger.Response.EvidenceNormalization
-public import Interaction.ReactiveResponseNormalization
+public import Interaction.Alias.Normalization
 
 @[expose] public section
 

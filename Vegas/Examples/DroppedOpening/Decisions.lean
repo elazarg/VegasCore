@@ -5,7 +5,7 @@ module
 public import Vegas.Examples.DroppedOpening.Program
 public import Vegas.Game.Program.IntendedPreservation
 public import GameTheory.Analysis.Protocol.BeliefTransport
-public import GameTheoryExtensions.Analysis.Protocol.ReachBounds
+public import GameTheoryExtensions.Analysis.Protocol.Beliefs.ReachBounds
 public import GameTheoryExtensions.Protocol.SingleStep
 
 @[expose] public section

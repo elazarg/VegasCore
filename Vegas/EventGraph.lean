@@ -2,68 +2,26 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import Vegas.EventGraph.BarrierBlocks
-public import Vegas.EventGraph.ActorTurns
-public import Vegas.EventGraph.BarrierInformation
-public import Vegas.EventGraph.Barriers
-public import Vegas.EventGraph.EventIntervals
-public import Vegas.EventGraph.Basic
-public import Vegas.EventGraph.DependencyRelaxation
-public import Vegas.EventGraph.DependencyRounds
-public import Vegas.EventGraph.BindingSubmission
-public import Vegas.EventGraph.CanonicalStep
-public import Vegas.EventGraph.CanonicalPrefix
-public import Vegas.EventGraph.Code
-public import Vegas.EventGraph.Commutation
-public import Vegas.EventGraph.CommutationRecall
-public import Vegas.EventGraph.NormalizedPolicy
-public import Vegas.EventGraph.PrefixPolicy
-public import Vegas.EventGraph.PrefixReplay
-public import Vegas.EventGraph.PrefixDeviation
-public import Vegas.EventGraph.PrefixNash
-public import Vegas.EventGraph.RankedConfig
-public import Vegas.EventGraph.SchedulerErasure
-public import Vegas.EventGraph.RevealRelaxedScheduling
-public import Vegas.EventGraph.SolitaryEvent
-public import Vegas.EventGraph.PolicyPatch
-public import Vegas.EventGraph.TrafficPolicy
-public import Vegas.EventGraph.NormalizedRestriction
-public import Vegas.EventGraph.RunKey
-public import Vegas.EventGraph.PrefixRestriction
-public import Vegas.EventGraph.CompletionObservation
-public import Vegas.EventGraph.SeenCompletion
-public import Vegas.EventGraph.PrefixConfiguration
-public import Vegas.EventGraph.FootprintIndependence
-public import Vegas.EventGraph.ErasureTwin
-public import Vegas.EventGraph.SchedulerPredraw
-public import Vegas.EventGraph.SchedulerReplay
-public import Vegas.EventGraph.RevealDeviation
-public import Vegas.EventGraph.WithholdingCoupling
-public import Vegas.EventGraph.ConcurrentRevealNash
-public import Vegas.EventGraph.SequentialNormalization
-public import Vegas.EventGraph.PublicationDecision
-public import Vegas.EventGraph.DecisionTwin
-public import Vegas.EventGraph.DisqualificationFailure
-public import Vegas.EventGraph.Dependencies
+public import Vegas.EventGraph.Structure
 public import Vegas.EventGraph.Execution
-public import Vegas.EventGraph.ExecutionOrder
 public import Vegas.EventGraph.Information
-public import Vegas.EventGraph.ObservationStep
-public import Vegas.EventGraph.Order
-public import Vegas.EventGraph.TopologicalOrder
-public import Vegas.EventGraph.OwnedStep
-public import Vegas.EventGraph.PolicyCongruence
-public import Vegas.EventGraph.Recall
-public import Vegas.EventGraph.ResolutionFields
-public import Vegas.EventGraph.ResolutionProvenance
-public import Vegas.EventGraph.RevealRelaxation
-public import Vegas.EventGraph.Semantics
-public import Vegas.EventGraph.Sequential
-public import Vegas.EventGraph.SequentialDistribution
-public import Vegas.EventGraph.Validation
+public import Vegas.EventGraph.Scheduler
+public import Vegas.EventGraph.Relaxation
+public import Vegas.EventGraph.Canonical
+public import Vegas.EventGraph.Failure
+public import Vegas.EventGraph.Prefix
 
-public import Vegas.EventGraph.RecordedReplay
-public import Vegas.EventGraph.BindingPrefixObservation
-public import Vegas.EventGraph.BindingChain
-public import Vegas.EventGraph.StoredBindingProfile
-public import Vegas.EventGraph.RevealRuns
+/-! # Event graphs
+
+A graph of events with dependencies, played by the owners of the events under a public scheduler
+that picks the next ready event. A folder imports only folders above it in this list.
+
+* `Vegas.EventGraph.Structure`: events and dependencies.
+* `Vegas.EventGraph.Execution`: configurations and steps.
+* `Vegas.EventGraph.Information`: what a player sees.
+* `Vegas.EventGraph.Scheduler`: runs under a public scheduler.
+* `Vegas.EventGraph.Relaxation`: fewer dependencies.
+* `Vegas.EventGraph.Canonical`: runs in program order.
+* `Vegas.EventGraph.Failure`: omitting and withholding.
+* `Vegas.EventGraph.Prefix`: policies that see an earlier prefix.
+-/

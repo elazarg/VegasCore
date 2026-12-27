@@ -2,10 +2,10 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import Vegas.Compile.EventGraphPrefixReadout
-public import Vegas.Compile.EventGraphResolutionFields
+public import Vegas.Compile.Readout.Prefix
+public import Vegas.Compile.Lowering.ResolutionFields
 public import Vegas.Ledger.Execution.OpeningEvidence
-public import Vegas.Source.CellLookup
+public import Vegas.Source.Protocol.CellLookup
 
 @[expose] public section
 

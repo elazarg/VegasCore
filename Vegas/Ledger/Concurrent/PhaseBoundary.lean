@@ -7,7 +7,7 @@ public import Vegas.Ledger.Event.TerminalRuns
 public import Vegas.Ledger.Client.CanonicalSlots
 public import Vegas.Ledger.Contract.AutomaticCompletion
 public import Vegas.Ledger.Client.OwnFreshCalls
-public import Vegas.EventGraph.RevealRuns
+public import Vegas.EventGraph.Canonical.RevealRuns
 
 @[expose] public section
 

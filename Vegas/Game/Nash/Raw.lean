@@ -2,7 +2,7 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import Interaction.ReactiveFiniteAssessment
+public import Interaction.Menu.FiniteAssessment
 public import Vegas.Game.Nash.DeviationBound
 public import Vegas.Game.Ledger.TurnSettlement
 public import GameTheoryExtensions.Analysis.UtilityComparison

@@ -3,7 +3,7 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import Vegas.Ledger.Periodic.Clock
-public import Interaction.ReactiveAnchoredTrace
+public import Interaction.Trace.AnchoredTrace
 public import Vegas.Ledger.Periodic.Opportunity
 public import Vegas.Ledger.Periodic.Receipts
 
@@ -24,7 +24,7 @@ variable {graph : EventGraph Player L} {roster : Bool ≃ Player}
   {leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph)}
   {inputLaw : PMF graph.Inputs}
 
-local notation "app" => (reactiveApplication (timeouts graph)) leaks
+local notation "app" => reactiveApplication (timeouts graph) leaks
 local notation "deadlines" => timeouts graph
 local notation "startLaw" => initial graph leaks inputLaw
 local notation "schedule" => builder graph roster leaks

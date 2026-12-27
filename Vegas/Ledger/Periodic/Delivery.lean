@@ -25,7 +25,7 @@ variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
   {graph : EventGraph Player L} {roster : Bool ≃ Player}
   {leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph)}
 
-local notation "app" => (reactiveApplication (timeouts graph)) leaks
+local notation "app" => reactiveApplication (timeouts graph) leaks
 local notation "schedule" => builder graph roster leaks
 
 /-- The remaining packets delivered at the start of this block. Cycle zero has
@@ -46,7 +46,7 @@ def includeDelivered (delivered : List (Message Player (app).Payload)) : (app).C
 calendar runs independently of the builder queue. -/
 def delayedBuilder (graph : EventGraph Player L) (roster : Bool ≃ Player)
     (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph)) :
-    ((reactiveApplication (timeouts graph)) leaks).Builder :=
+    (reactiveApplication (timeouts graph) leaks).Builder :=
   fun past _ => PMF.pure <|
     if past.length % width < packetBudget then
       includeDelivered (graph := graph) (leaks := leaks) (deliveredQueue past)

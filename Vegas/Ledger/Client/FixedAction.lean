@@ -2,7 +2,7 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import Vegas.EventGraph.PolicyPatch
+public import Vegas.EventGraph.Canonical.PolicyPatch
 public import Vegas.Ledger.Menu.Canonical
 public import Vegas.Ledger.Response.SilentAction
 public import Vegas.Ledger.Client.TurnActionDistribution

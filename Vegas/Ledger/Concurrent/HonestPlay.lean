@@ -2,15 +2,15 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import Vegas.EventGraph.BarrierBlocks
-public import Vegas.EventGraph.RunKey
+public import Vegas.EventGraph.Canonical.Blocks
+public import Vegas.EventGraph.Canonical.RunKey
 public import Vegas.Ledger.Concurrent.BindingRun
 public import Vegas.Ledger.Event.PublicationTimeliness
 public import Vegas.Ledger.ProgramOrder.SoleEvent
 public import Vegas.Ledger.Event.Untouched
 public import Vegas.Ledger.Event.TerminalRuns
 public import Vegas.Ledger.Outcome.Accepted
-public import Vegas.EventGraph.RevealRuns
+public import Vegas.EventGraph.Canonical.RevealRuns
 
 @[expose] public section
 

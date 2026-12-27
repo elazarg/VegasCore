@@ -3,7 +3,7 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import GameTheory.Core.Form
-public import Interaction.MessagePool
+public import Interaction.Network.Pool
 
 @[expose] public section
 

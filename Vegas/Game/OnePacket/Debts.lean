@@ -5,8 +5,8 @@ module
 public import Vegas.Game.Program.AuthenticOpening
 public import Vegas.Game.OnePacket.Protocol
 public import Vegas.Game.Replay.StaticData
-public import Vegas.Source.DebtObservation
-public import Vegas.Source.IntendedDeparture
+public import Vegas.Source.Intended.DebtObservation
+public import Vegas.Source.Intended.Departure
 
 @[expose] public section
 

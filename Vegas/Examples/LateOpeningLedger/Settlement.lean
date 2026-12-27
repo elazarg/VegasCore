@@ -4,7 +4,7 @@ module
 
 public import Vegas.Examples.LateOpeningLedger.Reply
 public import Vegas.Game.Ledger.Completion
-public import Interaction.ReactiveRoundCongruence
+public import Interaction.Recall.RoundCongruence
 
 @[expose] public section
 

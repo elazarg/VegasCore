@@ -5,7 +5,7 @@ module
 public import Vegas.Ledger.Execution.SignedCommitments
 public import Vegas.Ledger.Contract.HandleInvariant
 public import Vegas.Ledger.Contract.AutomaticInvariant
-public import Vegas.EventGraph.PrefixRestriction
+public import Vegas.EventGraph.Canonical.PrefixRestriction
 
 @[expose] public section
 

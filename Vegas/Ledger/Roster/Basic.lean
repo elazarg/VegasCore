@@ -2,7 +2,7 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import Vegas.EventGraph.Sequential
+public import Vegas.EventGraph.Relaxation.Sequential
 public import Vegas.Ledger.Builder.Reserved
 
 @[expose] public section
@@ -32,7 +32,7 @@ abbrev rosterTimeouts (graph : EventGraph Player L) : EventTimeouts graph.sequen
 /-- Roster commands run on the graph in event-rank order. -/
 abbrev rosterApplication [DecidableEq Player] (graph : EventGraph Player L)
     (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph.sequentialize)) :=
-  (reactiveApplication (rosterTimeouts graph)) leaks
+  reactiveApplication (rosterTimeouts graph) leaks
 
 /-- Initialize the sequential graph roster from a law on its typed inputs. -/
 abbrev rosterInitialDistribution [DecidableEq Player] (graph : EventGraph Player L)

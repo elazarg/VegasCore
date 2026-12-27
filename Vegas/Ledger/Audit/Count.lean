@@ -3,10 +3,10 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import Vegas.Ledger.Audit.CountVerdict
-public import Interaction.ReactiveTrafficContinuation
-public import Interaction.ReactiveInputOrder
-public import Interaction.ChallengeWindow
-public import GameTheoryExtensions.Analysis.Protocol.TerminalAudit
+public import Interaction.Audit.TrafficContinuation
+public import Interaction.Audit.InputOrder
+public import Interaction.Audit.ChallengeWindow
+public import GameTheoryExtensions.Analysis.Protocol.Enforcement.TerminalAudit
 
 @[expose] public section
 

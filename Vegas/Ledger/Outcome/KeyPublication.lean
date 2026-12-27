@@ -4,8 +4,8 @@ module
 
 public import Vegas.Ledger.Outcome.KeyDistribution
 public import Vegas.Ledger.Execution.GraphSteps
-public import Vegas.EventGraph.PublicationDecision
-public import Vegas.EventGraph.PrefixRestriction
+public import Vegas.EventGraph.Failure.PublicationDecision
+public import Vegas.EventGraph.Canonical.PrefixRestriction
 
 @[expose] public section
 

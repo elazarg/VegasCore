@@ -2,16 +2,16 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import Interaction.ReactiveLatestInclusion
+public import Interaction.Packet.LatestInclusion
 public import Vegas.Examples.WaitingGame.Program
 public import Vegas.Game.Graph.Charge
 public import Vegas.Ledger.Builder.Timely
 public import Vegas.Ledger.Audit.Count
 public import Vegas.Ledger.Menu.FiniteResponses
 public import GameTheory.Analysis.Protocol.SequentialExistence
-public import GameTheoryExtensions.Analysis.Protocol.TerminalAudit
-public import Interaction.ReactiveFiniteAssessment
-public import Interaction.ReactiveOwnPlay
+public import GameTheoryExtensions.Analysis.Protocol.Enforcement.TerminalAudit
+public import Interaction.Menu.FiniteAssessment
+public import Interaction.Menu.OwnPlay
 
 @[expose] public section
 

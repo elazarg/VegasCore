@@ -6,7 +6,7 @@ public import Vegas.Examples.Coordination.Ledger
 public import Vegas.Foundation.BinarySampling
 public import Vegas.Game.Client.Observables
 public import Vegas.Game.Client.Rational
-public import Interaction.ReactiveRationalExecution
+public import Interaction.Game.RationalExecution
 public import Vegas.Ledger.Contract.CommandFrame
 public import Mathlib.NumberTheory.Real.Irrational
 

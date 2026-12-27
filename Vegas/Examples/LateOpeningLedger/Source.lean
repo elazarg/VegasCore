@@ -2,15 +2,15 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import Vegas.Source.IntendedPlay
-public import Vegas.Source.InitialState
+public import Vegas.Source.Intended.Play
+public import Vegas.Source.Language.InitialState
 public import Vegas.Expr.Simple
 public import GameTheoryExtensions.Math.Probability.Uniform
 public import Vegas.Game.Ledger.Basic
 public import Vegas.Game.Program.EquilibriumExistence
 public import Vegas.Game.Program.IntendedHistory
 public import Vegas.Game.Program.AuthenticOpening
-public import GameTheoryExtensions.Analysis.Protocol.ConsistencyCompletion
+public import GameTheoryExtensions.Analysis.Protocol.Beliefs.ConsistencyCompletion
 public import GameTheory.Math.Probability.FiniteUniform
 
 @[expose] public section

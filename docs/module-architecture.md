@@ -31,16 +31,23 @@ A layer may import only the layers above it.
 
 ## The program and its graph
 
-| Subject | Where |
+| Folder | Subject |
 | --- | --- |
-| Instructions, states, execution | [Basic](../Vegas/Source/Basic.lean), [Semantics](../Vegas/Source/Semantics.lean). There is one evaluator, `Vegas.SourceProgram.runFrom`. |
-| Initial law of the inputs | [Setup](../Vegas/Source/Setup.lean), [PrivateInputs](../Vegas/Source/PrivateInputs.lean) |
-| The game of a program, in which a player that fails is disqualified | [Protocol](../Vegas/Source/Protocol.lean), [SetupProtocol](../Vegas/Source/SetupProtocol.lean) |
-| The game that the author has in mind, in which nobody fails | [IntendedGame](../Vegas/Source/IntendedGame.lean) |
-| Payoff of a disqualified player | [Forfeit](../Vegas/Source/Forfeit.lean), [Utility](../Vegas/Source/Utility.lean) |
-| Events, dependencies, execution | [Basic](../Vegas/EventGraph/Basic.lean), [Order](../Vegas/EventGraph/Order.lean), [Execution](../Vegas/EventGraph/Execution.lean) |
-| Which dependencies may be dropped | [RevealRelaxation](../Vegas/EventGraph/RevealRelaxation.lean), [the guide](event-graph-dependencies.md) |
-| Compiler, and points of the program | [EventGraphCompiler](../Vegas/Compile/EventGraphCompiler.lean), [ProgramPoint](../Vegas/Compile/ProgramPoint.lean) |
+| [Source/Language](../Vegas/Source/Language.lean) | Instructions, states and execution, and the [setup](../Vegas/Source/Language/Setup.lean) that fixes the inputs. There is one evaluator, `Vegas.SourceProgram.runFrom`. |
+| [Source/Protocol](../Vegas/Source/Protocol.lean) | The [game of a program](../Vegas/Source/Protocol/Setup.lean) in which a player that fails is disqualified. |
+| [Source/Choice](../Vegas/Source/Choice.lean) | Normal forms: choices that amount to the same. |
+| [Source/Intended](../Vegas/Source/Intended.lean) | The [game that the author has in mind](../Vegas/Source/Intended/Game.lean), in which nobody fails, the first departure from it, and the [forfeit](../Vegas/Source/Intended/Forfeit.lean) of a disqualified player. |
+| [EventGraph/Structure](../Vegas/EventGraph/Structure.lean), [Execution](../Vegas/EventGraph/Execution.lean) | Events, the order between them, and what completing an event does. |
+| [EventGraph/Information](../Vegas/EventGraph/Information.lean) | What a player sees and remembers. |
+| [EventGraph/Scheduler](../Vegas/EventGraph/Scheduler.lean) | Runs under a public scheduler, and when its choices do not matter. |
+| [EventGraph/Relaxation](../Vegas/EventGraph/Relaxation.lean) | Which dependencies may be dropped. See the [guide](event-graph-dependencies.md). |
+| [EventGraph/Canonical](../Vegas/EventGraph/Canonical.lean) | Runs in program order. |
+| [EventGraph/Failure](../Vegas/EventGraph/Failure.lean) | What omitting and withholding can bring. |
+| [EventGraph/Prefix](../Vegas/EventGraph/Prefix.lean) | Policies that see only what the program would show, on a graph that shows more. |
+| [Compile/Lowering](../Vegas/Compile/Lowering.lean) | Instructions become events. |
+| [Compile/State](../Vegas/Compile/State.lean), [Policy](../Vegas/Compile/Policy.lean), [Readout](../Vegas/Compile/Readout.lean) | States, views and policies in both directions, and the result that a state of the graph stands for. |
+| [Compile/Correctness](../Vegas/Compile/Correctness.lean) | Program and graph have the same law of results, also when players deviate. |
+| [Compile/Point](../Vegas/Compile/Point.lean) | The [point of the program](../Vegas/Compile/Point/Basic.lean) after some events, with the rest of the program and of the graph. |
 
 The compiler first computes which event needs the result of which other event. It
 then adds the order of the program, which keeps the time at which results and
@@ -48,6 +55,20 @@ disqualifications become public. In this graph one event is ready at a time.
 The [compiler guide](compiler-correctness.md) lists the theorems.
 
 ## The ledger
+
+The network is in `Interaction`, which knows no contract in particular.
+
+| Folder | Subject |
+| --- | --- |
+| [Network](../Interaction/Network.lean) | The pool of pending packets, and what a player may see of it. |
+| [Game](../Interaction/Game.lean) | One activation lets a player send at most one packet. Policies, and runs by rounds of the builder. |
+| [Invariant](../Interaction/Invariant.lean), [Recall](../Interaction/Recall.lean), [Packet](../Interaction/Packet.lean) | What stays true in a run, what a player remembers, and the life of a packet. |
+| [Policy](../Interaction/Policy.lean) | Policies built from other policies. |
+| [Menu](../Interaction/Menu.lean), [Trace](../Interaction/Trace.lean) | Finite sets of responses, and how runs and legal histories correspond. |
+| [Alias](../Interaction/Alias.lean) | Packets with the same effect. |
+| [Audit](../Interaction/Audit.lean) | What a watcher can collect about signed packets. |
+| [Equilibrium](../Interaction/Equilibrium.lean) | Decisions, subgames and continuations in an equilibrium. |
+| [Commitment](../Interaction/Commitment.lean) | A study of commitments as an ideal object. |
 
 A [state of the contract](../Vegas/Ledger/Contract/Basic.lean) contains the
 configuration of the graph, the clock, the time at which each event became ready
@@ -75,7 +96,7 @@ owner, for any graph that keeps the program order. The
 four events, in any order, under any rule for what players see of pending packets.
 
 A player sees pending packets through an
-[observation rule](../Interaction/MessageNetwork.lean). The rule may depend on the pending
+[observation rule](../Interaction/Network/Basic.lean). The rule may depend on the pending
 packets, the traffic so far and the clock. The theorems hold for every rule unless they say
 otherwise.
 
@@ -158,9 +179,9 @@ a time.
 | You want to | Start with |
 | --- | --- |
 | state that a translation keeps equilibria, or that none can | [ImplementationProblem](../GameTheoryExtensions/Analysis/Implementation.lean) and [its guide](strategic-implementation.md) |
-| compare the payoffs of two games with different moves | [UtilityComparison](../GameTheoryExtensions/Analysis/UtilityComparison.lean), [CoupledContinuations](../GameTheoryExtensions/Analysis/Protocol/CoupledContinuations.lean) |
-| carry a sequential equilibrium from one game to another | [Delivery](../GameTheoryExtensions/Analysis/Protocol/Delivery.lean), or [SequentialIncentiveTransfer](../GameTheoryExtensions/Analysis/Protocol/SequentialIncentiveTransfer.lean) if both games have the same decisions |
-| prove a property of every state of a run | [ReactiveInvariant](../Interaction/ReactiveInvariant.lean), [ReactiveRunInvariant](../Interaction/ReactiveRunInvariant.lean) |
+| compare the payoffs of two games with different moves | [UtilityComparison](../GameTheoryExtensions/Analysis/UtilityComparison.lean), [CoupledContinuations](../GameTheoryExtensions/Analysis/Protocol/Decisions/CoupledContinuations.lean) |
+| carry a sequential equilibrium from one game to another | [Delivery](../GameTheoryExtensions/Analysis/Protocol/Delivery.lean), or [SequentialIncentiveTransfer](../GameTheoryExtensions/Analysis/Protocol/Transfer/SequentialIncentiveTransfer.lean) if both games have the same decisions |
+| prove a property of every state of a run | [Interaction/Invariant](../Interaction/Invariant.lean) |
 | say what a player sees | [Ledger/View](../Vegas/Ledger/View.lean) |
 | relate a state of the ledger to the program | [Game/Replay](../Vegas/Game/Replay.lean) |
 | study an audit without assuming a compiler | [ClientGame](../Vegas/Game/Client/Specification.lean) |

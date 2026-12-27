@@ -5,10 +5,10 @@ module
 public import Vegas.Examples.LateOpeningLedger.Receipt
 public import Vegas.Examples.LateOpeningLedger.Paths
 public import Vegas.Ledger.Execution.GraphSteps
-public import Vegas.EventGraph.PrefixRestriction
-public import Interaction.ReactiveRoundTrace
+public import Vegas.EventGraph.Canonical.PrefixRestriction
+public import Interaction.Trace.RoundTrace
 public import Vegas.Examples.LateOpeningLedger.SafeEquilibrium
-public import Vegas.Compile.EventGraphParameterReadout
+public import Vegas.Compile.Readout.Parameter
 
 @[expose] public section
 

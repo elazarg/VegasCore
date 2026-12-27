@@ -4,8 +4,8 @@ module
 
 public import Vegas.Examples.LateLeak.Game
 public import GameTheory.Protocol.StateKernel
-public import GameTheoryExtensions.Analysis.Protocol.ContinuationDecision
-public import GameTheoryExtensions.Analysis.Protocol.ReachBounds
+public import GameTheoryExtensions.Analysis.Protocol.Decisions.ContinuationDecision
+public import GameTheoryExtensions.Analysis.Protocol.Beliefs.ReachBounds
 
 @[expose] public section
 

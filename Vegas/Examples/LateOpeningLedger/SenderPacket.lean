@@ -3,7 +3,7 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import Vegas.Examples.LateOpeningLedger.SenderDecision
-public import Interaction.ReactiveContinuationCongruence
+public import Interaction.Trace.ContinuationCongruence
 
 @[expose] public section
 

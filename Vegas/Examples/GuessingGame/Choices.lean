@@ -2,7 +2,7 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import Interaction.ReactiveSupportedResponse
+public import Interaction.Equilibrium.SupportedResponse
 public import Vegas.Examples.GuessingGame.Plans
 
 @[expose] public section

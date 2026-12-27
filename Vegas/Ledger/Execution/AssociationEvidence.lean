@@ -2,7 +2,7 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import Interaction.ReactiveInvariant
+public import Interaction.Invariant.History
 public import Vegas.Ledger.Contract.HandleInvariant
 public import Vegas.Ledger.Execution.Application
 

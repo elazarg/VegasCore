@@ -2,7 +2,7 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import Interaction.ReactiveRoundTrace
+public import Interaction.Trace.RoundTrace
 public import Vegas.Examples.GuessingGame.Values
 public import Vegas.Ledger.Menu.BoundedHandles
 public import Vegas.Ledger.Response.OpeningWindow

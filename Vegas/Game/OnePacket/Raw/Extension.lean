@@ -3,8 +3,8 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import GameTheoryExtensions.Protocol.ContinuationHorizon
-public import Interaction.ReactiveAuditContinuation
-public import Interaction.ReactiveLocalContinuation
+public import Interaction.Audit.Continuation
+public import Interaction.Menu.LocalContinuation
 public import Vegas.Ledger.Menu.AliasEquilibrium
 public import Vegas.Ledger.Audit.OnePacketMenu
 

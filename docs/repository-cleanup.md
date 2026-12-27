@@ -58,10 +58,9 @@ from the paper's. A *source* program is the program, and an *intended* strategy 
 strategy of its game; the *source* game also lets players omit actions, which the
 paper calls the game with disqualification.
 
-The files of the [ledger](../Vegas/Ledger.lean) and of the [games](../Vegas/Game.lean)
-are in folders by subject. Each of the two entry files lists its folders, and a folder
-imports only folders above it in the list. Folders do not appear in the names of
-declarations.
+The files of every layer are in folders by subject. The entry file of a layer, such as
+[Vegas/Ledger.lean](../Vegas/Ledger.lean), lists the folders, and a folder imports only
+folders above it in the list. Folders do not appear in the names of declarations.
 
 This step comes last because it touches almost every file.
 

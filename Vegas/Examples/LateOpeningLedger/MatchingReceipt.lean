@@ -3,7 +3,7 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import Vegas.Examples.LateOpeningLedger.ReceiptReach
-public import Interaction.ReactiveRoundPaths
+public import Interaction.Trace.RoundPaths
 
 @[expose] public section
 

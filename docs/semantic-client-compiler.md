@@ -15,7 +15,7 @@ representation of client rows, use `ClientSpec.implements_with_iff`. The
 restrictions on a witness from the hypotheses for compiling one.
 
 The compiler composes source-to-graph compilation, ledger equilibrium completion, raw-menu audit extension and ledger response
-decoding. The [ledger realization](../Interaction/ReactiveLedgerAssessment.lean)
+decoding. The [ledger realization](../Interaction/Equilibrium/LedgerOnlyAssessment.lean)
 supplies the information and continuation bridge for ledger-reading clients.
 
 An [executable finite-table compiler](finite-client-compilation.md) accepts indexed histories, exact coefficients of the program and the ledger, and the fidelity maps. It selects algebraic raw rows with an external solver. The Lean activation reads their cumulative probabilities using fair bits.
@@ -248,7 +248,7 @@ collector. It normalizes the declared observation-rate lower bound to be
 nonnegative, without adding a hypothesis or changing the actual observations.
 Recompilation preserves the intended law; its off-path completion can change.
 
-[Utility linearity](../GameTheoryExtensions/Analysis/Protocol/UtilityLinearity.lean)
+[Utility linearity](../GameTheoryExtensions/Analysis/Protocol/Transfer/UtilityLinearity.lean)
 applies to one fixed assessment and continuation runner: nonnegative playerwise
 linear combinations of utilities preserve sequential rationality when that
 assessment is rational for each component. The equilibrium theorem retains its
@@ -374,7 +374,7 @@ At a finite horizon, composing finite rational activation laws gives rational
 probability to every final bit, even when the ticket bound depends on the
 entire private recall. Thus **every** certified completion of this explicit
 source assessment fails the rational-row representation premise. The conflict
-is already present in the initialized public readout. [Rational execution](../Interaction/ReactiveRationalExecution.lean) · [Exact obstruction](../Vegas/Examples/ClientRepresentability.lean).
+is already present in the initialized public readout. [Rational execution](../Interaction/Game/RationalExecution.lean) · [Exact obstruction](../Vegas/Examples/ClientRepresentability.lean).
 
 Even a deterministic one-ticket source on a rational funded ledger can force
 irrational off-path transmission probabilities. Adaptive fair bits realize

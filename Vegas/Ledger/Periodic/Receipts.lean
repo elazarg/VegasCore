@@ -3,14 +3,14 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import Vegas.Ledger.Periodic.Basic
-public import Interaction.ReactivePendingProcessing
+public import Interaction.Game.PendingProcessing
 public import Vegas.Ledger.Periodic.Capacity
 public import Vegas.Ledger.Periodic.Clock
-public import Interaction.ReactiveRecallInvariant
-public import Interaction.ReactiveAnchoredTrace
-public import Interaction.ReactiveReceiptIdentity
-public import Interaction.ReactivePublication
-public import Interaction.ReactiveMonitoring
+public import Interaction.Recall.Invariant
+public import Interaction.Trace.AnchoredTrace
+public import Interaction.Packet.ReceiptIdentity
+public import Interaction.Packet.Publication
+public import Interaction.Packet.Monitoring
 
 @[expose] public section
 
@@ -29,7 +29,7 @@ variable {graph : EventGraph Player L} {roster : Bool ≃ Player}
   {leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph)}
   {inputLaw : PMF graph.Inputs}
 
-local notation "app" => (reactiveApplication (timeouts graph)) leaks
+local notation "app" => reactiveApplication (timeouts graph) leaks
 local notation "deadlines" => timeouts graph
 local notation "startLaw" => initial graph leaks inputLaw
 local notation "schedule" => builder graph roster leaks
@@ -251,8 +251,7 @@ theorem idle_emission_receipt (remaining : Nat) (execution : (app).Execution)
   obtain ⟨state, initialized, reached⟩ := Set.mem_iUnion₂.mp (PMF.support_bind .. ▸ supported)
   have initialMember := initialized
   rw [initial, PMF.support_map] at initialized
-  obtain ⟨input, _inputSupported, rfl⟩ := initialized
-  let inputs := input
+  obtain ⟨inputs, _inputSupported, rfl⟩ := initialized
   let start := ReactiveApplication.Execution.initial app ((State.initial inputs) : (app).State)
   have recalledEq : execution.environmentRecall.length = used := by
     simpa only [start, ReactiveApplication.Execution.initial, List.length_nil, Nat.zero_add]

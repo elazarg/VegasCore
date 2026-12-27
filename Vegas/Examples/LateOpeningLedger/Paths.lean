@@ -4,7 +4,7 @@ module
 
 public import Vegas.Examples.LateOpeningLedger.Model
 public import Vegas.Ledger.Response.OpeningWindow
-public import Interaction.ReactiveMessageReadout
+public import Interaction.Recall.MessageReadout
 
 @[expose] public section
 

@@ -3,7 +3,7 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import Vegas.Examples.LateOpeningLedger.TimingChoice
-public import GameTheoryExtensions.Analysis.Protocol.CrossSiteBeliefs
+public import GameTheoryExtensions.Analysis.Protocol.Beliefs.CrossSiteBeliefs
 
 @[expose] public section
 

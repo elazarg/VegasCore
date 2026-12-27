@@ -3,9 +3,9 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import Vegas.Game.OnePacket.Raw.Extension
-public import Interaction.ReactiveCommittedRecall
-public import Interaction.ReactivePolicyInvariant
-public import Interaction.ReactiveMenuRationality
+public import Interaction.Equilibrium.CommittedRecall
+public import Interaction.Invariant.Policy
+public import Interaction.Equilibrium.MenuRationality
 public import GameTheory.Analysis.Protocol.SupportedChoices
 public import GameTheory.Math.Probability.ExpectationAlgebra
 

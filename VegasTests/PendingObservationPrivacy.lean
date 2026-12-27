@@ -3,10 +3,10 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import Vegas.Ledger.Execution.Application
-public import Interaction.ReactiveMessageReadout
-public import Interaction.ReactiveLedgerPolicy
+public import Interaction.Recall.MessageReadout
+public import Interaction.Policy.LedgerOnly
 public import Vegas.Examples.Auction.PrivateValueAuction
-public import Vegas.Compile.EventGraphAssembly
+public import Vegas.Compile.Lowering.Assembly
 public import GameTheory.Math.Probability.Uniform
 public import GameTheory.Math.Probability.FiniteUniform
 

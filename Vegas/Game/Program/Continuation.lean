@@ -2,12 +2,12 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import Vegas.Source.SetupProtocolBehavioral
-public import Vegas.Source.InitialState
+public import Vegas.Source.Protocol.SetupBehavioral
+public import Vegas.Source.Language.InitialState
 public import GameTheory.Protocol.SingleMover
 public import GameTheory.Protocol.StateKernel
 public import GameTheory.Protocol.BehavioralAssessment
-public import Vegas.Source.BehavioralStateKernel
+public import Vegas.Source.Protocol.StateKernel
 
 @[expose] public section
 

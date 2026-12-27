@@ -13,7 +13,7 @@ public import Vegas.Game.Ledger.CanonicalSlots
 public import Vegas.Game.Ledger.Completion
 public import Vegas.Game.Ledger.TurnPolicy
 public import Vegas.Ledger.View.Traffic
-public import Vegas.Source.IntendedGame
+public import Vegas.Source.Intended.Game
 
 @[expose] public section
 

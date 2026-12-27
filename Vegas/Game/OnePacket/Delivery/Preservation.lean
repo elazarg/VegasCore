@@ -2,7 +2,7 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import Interaction.ReactiveOwnPlay
+public import Interaction.Menu.OwnPlay
 public import Vegas.Game.OnePacket.Delivery.Fidelity
 public import Vegas.Game.OnePacket.Delivery.Payoffs
 

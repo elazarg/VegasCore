@@ -3,7 +3,7 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import Vegas.Game.Replay.Points
-public import Vegas.Source.AuthenticOpening
+public import Vegas.Source.Intended.AuthenticOpening
 
 @[expose] public section
 

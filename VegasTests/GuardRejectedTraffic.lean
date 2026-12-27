@@ -4,7 +4,7 @@ module
 
 public import Vegas.Ledger.Response.CanonicalDecision
 public import Vegas.Ledger.Outcome.EffectiveOpening
-public import Vegas.EventGraph.RunKey
+public import Vegas.EventGraph.Canonical.RunKey
 public import Vegas.Ledger.Response.SilentAction
 public import Vegas.Expr.Simple
 

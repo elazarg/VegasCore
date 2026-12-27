@@ -3,9 +3,9 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import Vegas.Game.Graph.PaymentNash
-public import Vegas.Source.Utility
-public import Vegas.EventGraph.RankedConfig
-public import Vegas.EventGraph.SequentialDistribution
+public import Vegas.Source.Language.Utility
+public import Vegas.EventGraph.Canonical.RankedConfig
+public import Vegas.EventGraph.Canonical.Distribution
 
 @[expose] public section
 

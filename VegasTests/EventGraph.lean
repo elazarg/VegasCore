@@ -2,9 +2,9 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import Vegas.EventGraph.Order
-public import Vegas.EventGraph.Code
-public import Vegas.EventGraph.Semantics
+public import Vegas.EventGraph.Structure.Order
+public import Vegas.EventGraph.Structure.Code
+public import Vegas.EventGraph.Scheduler.Basic
 public import Vegas.Expr.Simple
 
 @[expose] public section

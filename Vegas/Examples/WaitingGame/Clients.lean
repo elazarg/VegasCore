@@ -4,8 +4,8 @@ module
 
 public import Vegas.Examples.WaitingGame.Values
 public import Vegas.Ledger.Response.OpeningWindow
-public import Interaction.MessageRetention
-public import Interaction.ReactiveOwnerSelection
+public import Interaction.Network.Retention
+public import Interaction.Packet.OwnerSelection
 
 @[expose] public section
 

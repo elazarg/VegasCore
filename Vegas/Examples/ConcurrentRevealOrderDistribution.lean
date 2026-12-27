@@ -3,9 +3,9 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import Vegas.Examples.Auction.CommitRevealAuction
-public import Vegas.Compile.EventGraphPolicy
-public import Vegas.EventGraph.SequentialDistribution
-public import Vegas.EventGraph.CanonicalStep
+public import Vegas.Compile.Policy.Basic
+public import Vegas.EventGraph.Canonical.Distribution
+public import Vegas.EventGraph.Canonical.Step
 
 @[expose] public section
 

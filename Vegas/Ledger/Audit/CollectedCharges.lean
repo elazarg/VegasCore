@@ -3,8 +3,8 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import Vegas.Ledger.Audit.SettledVerdict
-public import Interaction.ReactiveTrafficState
-public import GameTheoryExtensions.Analysis.Protocol.TerminalAudit
+public import Interaction.Audit.TrafficState
+public import GameTheoryExtensions.Analysis.Protocol.Enforcement.TerminalAudit
 
 @[expose] public section
 

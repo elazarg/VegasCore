@@ -6,8 +6,8 @@ public import Vegas.Game.Program.EquilibriumExistence
 public import Vegas.Game.Program.IntendedHistory
 public import Vegas.Game.Ledger.Basic
 public import Vegas.Game.Program.AuthenticOpening
-public import Vegas.Source.InitialState
-public import Vegas.Source.SetupProtocolBehavioral
+public import Vegas.Source.Language.InitialState
+public import Vegas.Source.Protocol.SetupBehavioral
 public import Vegas.Expr.Simple
 public import GameTheory.Protocol.BehavioralTerminal
 public import GameTheoryExtensions.Math.Probability.Expectation

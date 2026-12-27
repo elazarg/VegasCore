@@ -7,7 +7,7 @@ public import Vegas.Ledger.Response.ActivationRecall
 public import Vegas.Ledger.Response.ExecutionFacts
 public import Vegas.Ledger.Response.CandidateBudget
 public import Vegas.Ledger.Menu.Canonical
-public import Interaction.ReactiveRawRoundTrace
+public import Interaction.Trace.RawRoundTrace
 
 @[expose] public section
 

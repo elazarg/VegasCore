@@ -2,7 +2,7 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import GameTheoryExtensions.Analysis.Protocol.CoupledContinuations
+public import GameTheoryExtensions.Analysis.Protocol.Decisions.CoupledContinuations
 
 @[expose] public section
 

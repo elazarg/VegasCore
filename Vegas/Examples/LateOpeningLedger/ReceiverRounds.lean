@@ -6,7 +6,7 @@ public import Vegas.Examples.LateOpeningLedger.ReceiverInformation
 public import Vegas.Ledger.View.Maintenance
 public import Vegas.Ledger.Contract.HandleObservation
 public import Vegas.Ledger.Contract.CompletionObservation
-public import Interaction.ReactiveAllocation
+public import Interaction.Packet.Allocation
 
 @[expose] public section
 

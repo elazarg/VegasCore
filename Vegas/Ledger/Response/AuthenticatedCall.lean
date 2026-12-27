@@ -4,7 +4,7 @@ module
 
 public import Vegas.Ledger.Response.ExecutionFacts
 public import Vegas.Ledger.Execution.AcceptedCall
-public import Interaction.ReactiveObservedInvariant
+public import Interaction.Recall.ObservedInvariant
 
 @[expose] public section
 

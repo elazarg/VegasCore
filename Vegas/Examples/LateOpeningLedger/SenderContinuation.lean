@@ -3,8 +3,8 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import Vegas.Examples.LateOpeningLedger.SenderPacket
-public import Interaction.ReactivePrivateRecall
-public import Interaction.ReactiveSupportedResponse
+public import Interaction.Recall.PrivateRecall
+public import Interaction.Equilibrium.SupportedResponse
 
 @[expose] public section
 

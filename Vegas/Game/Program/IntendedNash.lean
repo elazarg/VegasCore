@@ -5,7 +5,7 @@ module
 public import Vegas.Game.Program.IntendedPreservation
 public import Vegas.Game.Program.IntendedProfile
 public import GameTheoryExtensions.Analysis.UtilityComparison
-public import GameTheoryExtensions.Analysis.Protocol.RetainedDeviation
+public import GameTheoryExtensions.Analysis.Protocol.Decisions.RetainedDeviation
 
 @[expose] public section
 

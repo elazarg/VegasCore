@@ -1,0 +1,92 @@
+module
+
+/- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
+
+public import Interaction.Network.Identity
+public import Interaction.Packet.Allocation
+public import Interaction.Game.EnvironmentStep
+
+@[expose] public section
+
+/-! # Envelope identity at every raw ledger history -/
+
+noncomputable section
+
+namespace Interaction.ReactiveApplication
+
+open GameTheory.Math.Probability
+
+variable {Principal : Type} [DecidableEq Principal] (app : ReactiveApplication Principal)
+
+theorem messageIdentityInvariant (builder : app.Builder) :
+    app.RunInvariant builder (fun execution =>
+      execution.network.SerialsBeforeNext ∧ execution.network.UniqueIds) where
+  respond execution who action valid := by
+    refine ⟨(app.serialsBeforeNextInvariant builder).respond execution who action valid.1, ?_⟩
+    rcases action with ⟨transmission⟩
+    cases transmission with
+    | none => exact valid.2
+    | some material =>
+        exact valid.2.submit valid.1 who
+          (app.packet (app.submit execution.application who material) who
+            (execution.network.known who) material)
+  environment execution next command valid selected reached := by
+    refine ⟨(app.serialsBeforeNextInvariant builder).environment execution next command
+      valid.1 selected reached, ?_⟩
+    apply app.environmentStep_cases execution next command reached
+      (predicate := fun _ next => next.network.UniqueIds)
+    · exact valid.2
+    · exact fun who sample _ => valid.2.learn who sample
+    · intro id
+      change (execution.includePending app id).network.UniqueIds
+      rw [app.includePending_network]
+      exact valid.2.includePending id
+    · exact fun _ _ _ => valid.2
+
+/-- Arbitrary submissions, passive samples and builder choices all preserve
+the full message under its identifier. -/
+theorem uniqueIds_history (builder : app.Builder) (initial : PMF app.State)
+    (horizon : Nat) (control : app.Control)
+    (trace : (app.protocol initial horizon builder).Trace (some control)) :
+    control.execution.network.UniqueIds :=
+  ((app.messageIdentityInvariant builder).history initial horizon
+    (fun _ _ => ⟨MessageNetwork.SerialsBeforeNext.empty, MessageNetwork.UniqueIds.empty⟩) trace).2
+
+theorem idsDistinctInvariant (builder : app.Builder) :
+    app.RunInvariant builder (fun execution =>
+      execution.network.SerialsBeforeNext ∧ execution.network.IdsDistinct) where
+  respond execution who action valid := by
+    refine ⟨(app.serialsBeforeNextInvariant builder).respond execution who action valid.1, ?_⟩
+    rcases action with ⟨transmission⟩
+    cases transmission with
+    | none => exact valid.2
+    | some material =>
+        exact valid.2.submit valid.1 who
+          (app.packet (app.submit execution.application who material) who
+            (execution.network.known who) material)
+  environment execution next command valid selected reached := by
+    refine ⟨(app.serialsBeforeNextInvariant builder).environment execution next command
+      valid.1 selected reached, ?_⟩
+    apply app.environmentStep_cases execution next command reached
+      (predicate := fun _ next => next.network.IdsDistinct)
+    · exact valid.2
+    · exact fun who sample _ => valid.2.learn who sample
+    · intro id
+      change (execution.includePending app id).network.IdsDistinct
+      rw [app.includePending_network]
+      exact valid.2.includePending id
+    · exact fun _ _ _ => valid.2
+
+/-- At every reachable history, under every builder and arbitrary player
+responses, no identifier is pending twice, published twice, or both. -/
+theorem idsDistinct_history (builder : app.Builder) (initial : PMF app.State)
+    (horizon : Nat) {state : app.ProtocolState}
+    (trace : (app.protocol initial horizon builder).Trace state) :
+    runInvariant (fun execution => execution.network.IdsDistinct) state := by
+  have both := (app.idsDistinctInvariant builder).history initial horizon
+    (fun _ _ => ⟨MessageNetwork.SerialsBeforeNext.empty, MessageNetwork.IdsDistinct.empty⟩) trace
+  cases state with
+  | none => trivial
+  | some control => exact both.2
+
+end Interaction.ReactiveApplication

@@ -3,7 +3,7 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import Vegas.Ledger.Execution.GraphSteps
-public import Vegas.EventGraph.SolitaryEvent
+public import Vegas.EventGraph.Relaxation.SolitaryEvent
 public import Vegas.Ledger.Outcome.DrainContinuation
 public import Vegas.Ledger.Outcome.Head
 

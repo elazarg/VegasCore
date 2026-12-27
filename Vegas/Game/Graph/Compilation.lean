@@ -2,7 +2,7 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import Vegas.Compile.EventGraphDeviation
+public import Vegas.Compile.Correctness.Deviation
 public import Vegas.Game.Graph.Scheduling
 public import Vegas.Game.Program.ProtocolNash
 public import GameTheory.Core.MixtureSimulationComposition

@@ -5,10 +5,10 @@ module
 public import Vegas.Ledger.Client.Turn
 public import Vegas.Game.Ledger.Basic
 public import Vegas.Game.Ledger.Payoffs
-public import Interaction.ReactivePolicyMixture
-public import Interaction.ReactiveRecovery
-public import Interaction.ReactiveRoundReachability
-public import Interaction.ScheduledOpening
+public import Interaction.Policy.Mixture
+public import Interaction.Policy.Recovery
+public import Interaction.Trace.RoundReachability
+public import Interaction.Policy.ScheduledOpening
 
 @[expose] public section
 

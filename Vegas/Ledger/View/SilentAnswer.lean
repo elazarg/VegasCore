@@ -3,7 +3,7 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import Vegas.Ledger.View.Traffic
-public import Interaction.ReactiveMessageReadout
+public import Interaction.Recall.MessageReadout
 
 @[expose] public section
 

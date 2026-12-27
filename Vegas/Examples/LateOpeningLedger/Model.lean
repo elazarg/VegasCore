@@ -2,7 +2,7 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import Interaction.ReactiveLatestInclusion
+public import Interaction.Packet.LatestInclusion
 public import Vegas.Examples.LateOpeningLedger.SourceContinuation
 public import Vegas.Game.OnePacket.Raw.Extension
 public import Vegas.Game.Ledger.Payoffs
@@ -28,7 +28,7 @@ def leaks : MessageNetwork.ObservationRule Player (WitnessedPacket ledgerGraph) 
   fun who context => PMF.pure <| if who = bob ∧ context.clock = 1 then
     (context.pending.map Message.id).toFinset else ∅
 
-abbrev app := (reactiveApplication deadlines) leaks
+abbrev app := reactiveApplication deadlines leaks
 abbrev initial := Vegas.initialDistribution setup
 
 /-- The only random command decides whether to include Alice's late packet.

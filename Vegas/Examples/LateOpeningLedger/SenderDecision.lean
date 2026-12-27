@@ -3,7 +3,7 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import Vegas.Examples.LateOpeningLedger.TimingPreference
-public import Interaction.ReactiveAnchoredTrace
+public import Interaction.Trace.AnchoredTrace
 
 @[expose] public section
 

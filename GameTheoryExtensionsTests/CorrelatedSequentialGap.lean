@@ -2,7 +2,7 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import GameTheoryExtensions.Analysis.Protocol.ConsistencyCompletion
+public import GameTheoryExtensions.Analysis.Protocol.Beliefs.ConsistencyCompletion
 public import GameTheory.Protocol.StateKernel
 public import GameTheory.Core.Equilibrium
 public import GameTheory.Core.Utility

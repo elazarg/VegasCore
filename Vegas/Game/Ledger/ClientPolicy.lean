@@ -5,9 +5,9 @@ module
 public import Vegas.Game.Ledger.Setup
 public import Vegas.Game.Ledger.CanonicalSlots
 public import Vegas.Game.Ledger.TurnPolicy
-public import Vegas.Source.DisclosureBehavioral
+public import Vegas.Source.Choice.DisclosureBehavioral
 public import Vegas.Ledger.Client.RetainedResponses
-public import Interaction.ReactiveRecovery
+public import Interaction.Policy.Recovery
 
 @[expose] public section
 

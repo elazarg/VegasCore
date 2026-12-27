@@ -2,7 +2,7 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import Vegas.EventGraph.PolicyPatch
+public import Vegas.EventGraph.Canonical.PolicyPatch
 public import Vegas.Game.Concurrent.Deviation.Boundary
 public import Vegas.Ledger.Concurrent.PublicationSurvival
 public import Vegas.Game.Ledger.Observation

@@ -112,7 +112,7 @@ bound of $R/2$ on every admissible unilateral sender deviation, separately for e
 of the six initial draws. Alice can implement a deviation on one private draw
 while retaining her prescribed policy on the other five. This argument uses
 only her existing observations and allows arbitrary receiver packet policies.
-[Conditional Nash comparisons](../Interaction/ReactiveConditionalNash.lean) and
+[Conditional Nash comparisons](../Interaction/Equilibrium/ConditionalNash.lean) and
 [the ledger sender bound](../Vegas/Examples/LateOpeningLedger/DrawIncentives.lean).
 
 The three labels give Bob identical decision records at each canonical late receipt.
@@ -209,7 +209,7 @@ Across the two rewards $2$ and $1/2$, every nonnegative $D$ fails for some rate,
 even if the deposits are chosen after the rate. [Ledger separation and quantifiers](../Vegas/Examples/LateOpeningLedger/Separation.lean).
 
 The two successful receipts each require positive posterior mass on both separating
-labels. The [cross-site Bayes identity](../GameTheoryExtensions/Analysis/Protocol/CrossSiteBeliefs.lean)
+labels. The [cross-site Bayes identity](../GameTheoryExtensions/Analysis/Protocol/Beliefs/CrossSiteBeliefs.lean)
 factors their probabilities through the actual earlier sender histories, even
 when those histories have zero equilibrium reach. Every receipt history has a
 [first-late ancestor](../Vegas/Examples/LateOpeningLedger/ReceiptAncestry.lean) with
@@ -333,7 +333,7 @@ semantic equality for the same compiled profile whose incentives are being
 certified. A proof about a different profile leaves an additional
 comparison to discharge.
 
-The [root and unreached comparison family](../GameTheoryExtensions/Analysis/Protocol/SequentialIncentiveTransfer.lean)
+The [root and unreached comparison family](../GameTheoryExtensions/Analysis/Protocol/Transfer/SequentialIncentiveTransfer.lean)
 generates exactly the same incentive cone as the full conditional family
 under decision recall and Bayes beliefs at reached sites. Its inputs are
 separate source and target protocols, terminal runners, assessments and
@@ -346,7 +346,7 @@ information fibers to derive the needed Bayes beliefs from consistency.
 Each target comparison can use any source comparison of that player.
 For example, a target decision added by the implementation may be settled
 by a source root incentive. In a finite-history target, the
-[one-shot reduction](../GameTheoryExtensions/Analysis/Protocol/SequentialFromNash.lean)
+[one-shot reduction](../GameTheoryExtensions/Analysis/Protocol/Decisions/SequentialFromNash.lean)
 allows pure alternatives at its unreached sites. Exact law matching,
 mixtures of source comparisons and cone membership are ways to discharge
 these obligations. Target belief consistency needs its own proof about
@@ -363,7 +363,7 @@ most the matched source values and target prescribed payoffs are at least
 the source values. Exact initialized readout preservation is a separate
 semantic claim.
 
-A [continuation comparison](../GameTheoryExtensions/Analysis/Protocol/CoupledContinuations.lean)
+A [continuation comparison](../GameTheoryExtensions/Analysis/Protocol/Decisions/CoupledContinuations.lean)
 can prove the deviation bound after the replacements have been fixed.
 Couple the two stopped laws and compare an upper bound on the target
 continuation value with a lower bound on the corresponding source value.
@@ -397,7 +397,7 @@ expected-payoff equality. Compiling a unilateral source replacement yields
 the corresponding target replacement with equal payoff. In the reverse
 direction, a target replacement becomes a ledger policy whose gain is
 bounded by a legal source replacement. The
-[finite-menu execution lemma](../Interaction/ReactiveRestrictedContinuation.lean)
+[finite-menu execution lemma](../Interaction/Equilibrium/RestrictedContinuation.lean)
 connects this last step to actual play and also serves the deferred-client
 proof. The deferred case uses a settlement range to bound its error.
 
@@ -413,7 +413,7 @@ game of a program is such a game, and the
 [road map](tower-roadmap.md) describes the argument and what is open.
 
 For finite bounded protocols with decision recall, there is also a
-[Nash characterization](../GameTheoryExtensions/Analysis/Protocol/SequentialFromNash.lean)
+[Nash characterization](../GameTheoryExtensions/Analysis/Protocol/Decisions/SequentialFromNash.lean)
 of sequential equilibrium for a given assessment. Its strategy must be Nash,
 its beliefs must be sequentially consistent, and each pure one-shot choice
 at a zero-mass information site must have nonpositive gain. This can replace
@@ -484,7 +484,7 @@ settlement. Each selected witness then arrives with conditional probability
 one on every supported observation. The capture bound carries through to
 collection. [Protected report delivery](../Vegas/Ledger/Audit/ReportSelection.lean)
 
-The [zero lower bound](../Interaction/DelayedEvidence.lean) applies when
+The [zero lower bound](../Interaction/Audit/DelayedEvidence.lean) applies when
 report delay is unrestricted. In its witness every report is submitted
 immediately and included one tick after settlement. Extending bounded
 inclusion to reports rules out that builder.

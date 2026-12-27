@@ -4,7 +4,7 @@ module
 
 public import GameTheoryExtensions.Analysis.Protocol.Delivery.Consistency
 public import GameTheoryExtensions.Analysis.Protocol.Delivery.Values
-public import GameTheoryExtensions.Analysis.Protocol.SharedLotteries
+public import GameTheoryExtensions.Analysis.Protocol.Decisions.SharedLotteries
 
 @[expose] public section
 

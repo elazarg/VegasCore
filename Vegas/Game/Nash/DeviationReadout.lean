@@ -4,8 +4,8 @@ module
 
 public import Vegas.Game.Nash.DeviationDistribution
 public import Vegas.Game.Ledger.FirstTurnCompletion
-public import Vegas.Source.BehavioralPrefixReadout
-public import Vegas.Source.DisclosureBehavioral
+public import Vegas.Source.Protocol.PrefixReadout
+public import Vegas.Source.Choice.DisclosureBehavioral
 
 @[expose] public section
 

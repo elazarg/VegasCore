@@ -3,9 +3,9 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import Vegas.Game.Ledger.Basic
-public import Vegas.Compile.EventGraphReadoutComplete
-public import Vegas.EventGraph.SequentialDistribution
-public import Vegas.EventGraph.RankedConfig
+public import Vegas.Compile.Readout.Complete
+public import Vegas.EventGraph.Canonical.Distribution
+public import Vegas.EventGraph.Canonical.RankedConfig
 
 @[expose] public section
 

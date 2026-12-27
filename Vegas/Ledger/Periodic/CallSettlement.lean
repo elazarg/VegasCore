@@ -4,12 +4,12 @@ module
 
 public import Vegas.Ledger.Execution.FailureEvidence
 public import Vegas.Ledger.Execution.AcceptedCall
-public import Interaction.ReactiveOwnerSelection
+public import Interaction.Packet.OwnerSelection
 public import Vegas.Ledger.Response.AuthenticatedCall
 public import Vegas.Ledger.Periodic.ActivationRecall
 public import Vegas.Ledger.Response.ExecutionFacts
 public import Vegas.Ledger.Contract.EventOwnership
-public import Interaction.ReactivePendingResult
+public import Interaction.Packet.PendingResult
 
 @[expose] public section
 

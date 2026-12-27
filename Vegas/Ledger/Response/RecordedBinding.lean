@@ -6,7 +6,7 @@ public import Vegas.Ledger.Response.AuthenticatedCall
 public import Vegas.Ledger.Response.DecisionFacts
 public import Vegas.Ledger.Contract.CompletionObservation
 public import Vegas.Ledger.Contract.PublicState
-public import Vegas.EventGraph.ObservationStep
+public import Vegas.EventGraph.Information.ObservationStep
 
 @[expose] public section
 

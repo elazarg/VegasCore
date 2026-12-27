@@ -3,7 +3,7 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import Vegas.Ledger.Response.RecordedCall
-public import Vegas.EventGraph.SolitaryEvent
+public import Vegas.EventGraph.Relaxation.SolitaryEvent
 public import Vegas.Ledger.Execution.SignedCommitments
 public import Vegas.Ledger.Execution.EventStability
 public import Vegas.Ledger.Execution.AssociationEvidence
@@ -11,10 +11,10 @@ public import Vegas.Ledger.Execution.PacketEvidence
 public import Vegas.Ledger.Execution.StateInvariant
 public import Vegas.Ledger.Response.SubmissionRecall
 public import Vegas.Ledger.Contract.CommandFrame
-public import Interaction.ReactiveProvenance
-public import Interaction.ReactiveMessageIdentity
-public import Interaction.ReactiveAllocation
-public import Interaction.ReactiveReceipts
+public import Interaction.Recall.Provenance
+public import Interaction.Packet.Identity
+public import Interaction.Packet.Allocation
+public import Interaction.Packet.Receipts
 
 @[expose] public section
 

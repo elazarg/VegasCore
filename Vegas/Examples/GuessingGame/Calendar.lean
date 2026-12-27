@@ -2,11 +2,11 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import Interaction.ReactiveAllocation
-public import Interaction.ReactiveRecall
-public import Interaction.ReactiveResponseAccounting
-public import Interaction.ReactiveSubmissionSerial
-public import Interaction.ReactiveTurnInvariant
+public import Interaction.Packet.Allocation
+public import Interaction.Recall.Basic
+public import Interaction.Recall.ResponseAccounting
+public import Interaction.Recall.SubmissionSerial
+public import Interaction.Menu.TurnInvariant
 public import Vegas.Examples.GuessingGame.Results
 public import Vegas.Ledger.Response.CandidateBudget
 public import Vegas.Ledger.Builder.Progress

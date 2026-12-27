@@ -25,22 +25,22 @@ and the [architecture guide](module-architecture.md) for the main proof paths.
 | Modules | What they establish |
 | --- | --- |
 | [Incentive readouts](../GameTheoryExtensions/Analysis/IncentiveReadout.lean) | Push comparisons and simulations through randomized settlement. The recovery condition explains when observing the settlement preserves the converse implication. |
-| [Bounded Bayes completion](../GameTheoryExtensions/Analysis/Protocol/BoundedBayesCompletion.lean) | Construct consistent beliefs with a common tremble for countable menus under a bounded horizon. At an unreached site the construction controls which histories can retain mass. |
-| [Unilateral payoff bounds](../GameTheoryExtensions/Analysis/Protocol/UnilateralPayoffBound.lean) | Prove a terminal payoff bound against adaptive policies from support closure and a one-step inequality for each pure request. This works without constructing a coupling to a source response. |
-| [Pooled decisions](../GameTheoryExtensions/Analysis/Protocol/PooledDecision.lean) | Test a single lottery across several information sites with different interpretations of each option. The criterion uses the assessment's conditional beliefs and allows zero-reach sites. |
+| [Bounded Bayes completion](../GameTheoryExtensions/Analysis/Protocol/Beliefs/BoundedBayesCompletion.lean) | Construct consistent beliefs with a common tremble for countable menus under a bounded horizon. At an unreached site the construction controls which histories can retain mass. |
+| [Unilateral payoff bounds](../GameTheoryExtensions/Analysis/Protocol/Decisions/UnilateralPayoffBound.lean) | Prove a terminal payoff bound against adaptive policies from support closure and a one-step inequality for each pure request. This works without constructing a coupling to a source response. |
+| [Pooled decisions](../GameTheoryExtensions/Analysis/Protocol/Decisions/PooledDecision.lean) | Test a single lottery across several information sites with different interpretations of each option. The criterion uses the assessment's conditional beliefs and allows zero-reach sites. |
 | [Monetary exit](../Vegas/Game/Program/MonetaryExit.lean) | Determine when a fixed integer transfer realizes a specified exit utility. Two valuations after a disqualification for the same initial draw can rule out every draw-dependent exit. |
 | [Asynchronous intended equilibria](../Vegas/Game/Nash/IntendedApproximate.lean) | Transfer an approximate Nash equilibrium of the intended game to turn-counted clients, given a bound on every ledger deviation against the first-turn clients. |
-| [Audited clients as an implementation](../Vegas/Game/Client/Implementation.lean) and [distance from the attained laws](../GameTheoryExtensions/Analysis/Protocol/ImplementationDistance.lean) | State preservation as implementation of a target law, with a separate choice of what else a candidate has to satisfy. An implementation that is faithful to the assessment is the same as a compilation certificate, and a law that no equilibrium attains has a positive distance from those that are attained. |
-| [Compiled binding failure](../Vegas/Compile/BindingFailure.lean) | Trace a failed binding through its resolving publication to the owner's disqualification and positive failure count. This connects graph provenance to settlement. |
+| [Audited clients as an implementation](../Vegas/Game/Client/Implementation.lean) and [distance from the attained laws](../GameTheoryExtensions/Analysis/Protocol/Transfer/ImplementationDistance.lean) | State preservation as implementation of a target law, with a separate choice of what else a candidate has to satisfy. An implementation that is faithful to the assessment is the same as a compilation certificate, and a law that no equilibrium attains has a positive distance from those that are attained. |
+| [Compiled binding failure](../Vegas/Compile/Readout/BindingFailure.lean) | Trace a failed binding through its resolving publication to the owner's disqualification and positive failure count. This connects graph provenance to settlement. |
 
 ## Ledger execution and observation
 
 | Modules | Why the distinction matters |
 | --- | --- |
-| [Stopped recovery](../Interaction/ReactiveStoppedRecovery.lean) | `clientPolicy_runUntilHorizon` uses policy recovery from a supported execution to prove `firstTurn_client_event_config_distribution`. The separate terminal law starts at initialization and does not give this intermediate guarantee. |
+| [Stopped recovery](../Interaction/Trace/StoppedRecovery.lean) | `clientPolicy_runUntilHorizon` uses policy recovery from a supported execution to prove `firstTurn_client_event_config_distribution`. The separate terminal law starts at initialization and does not give this intermediate guarantee. |
 | [Stopped prefixes](../Vegas/Ledger/ProgramOrder/StoppedPrefix.lean) and [source projection](../Vegas/Game/Ledger/PrefixDistribution.lean) | Stop the actual clients at the first completion of a chosen event. Recover the canonical rank prefix, the normalized source state and the original typed state and disqualifications. Automatic completion may advance beyond the chosen event. |
 | [Initial decision](../Vegas/Ledger/ProgramOrder/InitialDecision.lean) | When a player's only decision is first, a graph policy reproduces the full configuration law of an arbitrary ledger deviation against a realizable reference. Later events can belong to other players. |
-| [Ledger distance](../Interaction/ReactiveImplementationDistance.lean) and [late-opening readout](../Vegas/Examples/LateOpeningLedger/ReadoutDistance.lean) | Transfer compactness to decoded client execution. In the late-opening game an unattainable typed readout has a nearest equilibrium law at positive distance for each strictly funded deposit. |
+| [Ledger distance](../Interaction/Equilibrium/ImplementationDistance.lean) and [late-opening readout](../Vegas/Examples/LateOpeningLedger/ReadoutDistance.lean) | Transfer compactness to decoded client execution. In the late-opening game an unattainable typed readout has a nearest equilibrium law at positive distance for each strictly funded deposit. |
 | [Finite fidelity](../Vegas/Game/Client/FiniteFidelity.lean) and [finite compilation](../Vegas/Game/Client/FiniteCompilation.lean) | Express one-packet fidelity atom by atom and build a client compilation from verified finite readouts. Applying this to exported tables still requires matching their indices and probabilities to a specific service. |
 
 ## Standalone games and clients
@@ -92,9 +92,9 @@ validators.
   [Replay tests](../Tools/FiniteClientReplayTests.lean) exercise the checker.
 * [Typed witnesses](../Tools/FiniteClientWitness.lean) and
   [indexed witnesses](../Tools/IndexedClientWitness.lean) connect replay to
-  [assessment rows](../GameTheoryExtensions/Analysis/Protocol/AssessmentRow.lean),
-  [common trembles](../GameTheoryExtensions/Analysis/Protocol/FiniteTrembles.lean)
-  and [finite assessment certificates](../GameTheoryExtensions/Analysis/Protocol/FiniteAssessmentCertificate.lean).
+  [assessment rows](../GameTheoryExtensions/Analysis/Protocol/Finite/AssessmentRow.lean),
+  [common trembles](../GameTheoryExtensions/Analysis/Protocol/Finite/Trembles.lean)
+  and [finite assessment certificates](../GameTheoryExtensions/Analysis/Protocol/Finite/AssessmentCertificate.lean).
   [Finite observation](../GameTheoryExtensions/Math/Probability/FiniteObservation.lean)
   connects the sums over observation fibers to pushforward laws. The
   [finite client guide](finite-client-compilation.md) states the additional

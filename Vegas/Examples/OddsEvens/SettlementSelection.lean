@@ -3,7 +3,7 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import Vegas.Examples.OddsEvens.LedgerValue
-public import GameTheoryExtensions.Analysis.Protocol.SecureOutcomeSelection
+public import GameTheoryExtensions.Analysis.Protocol.Security.OutcomeSelection
 
 @[expose] public section
 

@@ -2,8 +2,8 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import Interaction.ReactiveMenuInvariant
-public import Interaction.ReactivePublication
+public import Interaction.Menu.Invariant
+public import Interaction.Packet.Publication
 public import Vegas.Ledger.Menu.FiniteResponses
 
 @[expose] public section

@@ -1,6 +1,6 @@
 # Compiler correctness
 
-The [source compiler](../Vegas/Compile/EventGraphCompiler.lean) lowers typed
+The [source compiler](../Vegas/Compile/Lowering/Basic.lean) lowers typed
 instructions to an event graph. The graph is instantiated as an Interaction
 application, and ledger clients use the translated policies. Results about
 outcomes concern every admitted source profile and do not assume equilibrium.
@@ -20,7 +20,7 @@ equilibrium under stated penalty hypotheses.
 | Original compiled profile to ledger | `Vegas.compiledClient_graph_observation_distribution_eq` | The clients and canonical execution of the original profile's compiled policy have the same law through every total reader of typed state and disqualifications. |
 | Raw unilateral deviation to source | `Vegas.asyncClientDeviation_prefix_and_readout_distributions_eq` | One source deviation against the original opponents matches the typed cells and the record of disqualifications at every event boundary and at completion. The terminal-only form `Vegas.asyncClientDeviation_readout_distribution` also covers infinite player types. |
 
-The owners are [graph compilation](../Vegas/Compile/EventGraphScheduling.lean),
+The owners are [graph compilation](../Vegas/Compile/Correctness/Scheduling.lean),
 [operational refinement](../Vegas/Ledger/Execution/Refinement.lean) and
 [ledger compiler correctness](../Vegas/Game/Ledger/FirstTurnCompletion.lean).
 [Client/Correctness](../Vegas/Game/Client/Correctness.lean) realizes the laws in
@@ -30,7 +30,7 @@ helpers stay in their owning modules.
 
 ## Source to graph
 
-[EventGraphAssembly](../Vegas/Compile/EventGraphAssembly.lean) constructs the
+[Lowering/Assembly](../Vegas/Compile/Lowering/Assembly.lean) constructs the
 declared-read dataflow graph and the source information graph. The full-source
 laws use the information graph's total source order. Public omission is
 observable: a later player can condition on an earlier player's disqualification, so
@@ -40,23 +40,23 @@ choices and relaxations that expose other orders are described in the
 [concurrent commitments](concurrent-commitment-preservation.md).
 
 The graph has one executor, `Config.step`, in
-[Execution](../Vegas/EventGraph/Execution.lean). It normalizes requested actions
+[Execution/Basic](../Vegas/EventGraph/Execution/Basic.lean). It normalizes requested actions
 of disqualified owners, records every completion and retains the exact public
-history. [Information](../Vegas/EventGraph/Information.lean) records public
+history. [Information/Basic](../Vegas/EventGraph/Information/Basic.lean) records public
 disqualification timing; own-action recall excludes automatic completions.
 
-[EventGraphDistribution](../Vegas/Compile/EventGraphDistribution.lean) proves the
+[Correctness/Distribution](../Vegas/Compile/Correctness/Distribution.lean) proves the
 complete source configuration law, and
-[EventGraphScheduling](../Vegas/Compile/EventGraphScheduling.lean) extends it to
+[Correctness/Scheduling](../Vegas/Compile/Correctness/Scheduling.lean) extends it to
 every permitted public scheduler: the compiled order has a unique ready event.
 These laws need no finite payload catalogue, independent initial law, premise on
 the builder or equilibrium. At a completed prefix, the graph store, actions
 and disqualifications determine the source protocol state
-([EventGraphSourceResidual](../Vegas/Compile/EventGraphSourceResidual.lean)). With
+([Point/Residual](../Vegas/Compile/Point/Residual.lean)). With
 a finite player type, iterating the mixed event law matches every bounded source
 prefix under the setup's joint prior.
 
-[EventGraphDeviation](../Vegas/Compile/EventGraphDeviation.lean) backtranslates
+[Correctness/Deviation](../Vegas/Compile/Correctness/Deviation.lean) backtranslates
 every graph deviation to one source policy chosen before initialization,
 retaining the full terminal configuration law under arbitrary correlated priors.
 [Graph/Compilation](../Vegas/Game/Graph/Compilation.lean) derives approximate

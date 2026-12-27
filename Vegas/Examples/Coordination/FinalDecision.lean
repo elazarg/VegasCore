@@ -4,8 +4,8 @@ module
 
 public import Vegas.Examples.Coordination.CertifiedBinding
 public import Vegas.Examples.Coordination.Settlement
-public import Interaction.ReactiveCommittedRecall
-public import GameTheoryExtensions.Analysis.Protocol.SequentialSupportInvariant
+public import Interaction.Equilibrium.CommittedRecall
+public import GameTheoryExtensions.Analysis.Protocol.Decisions.SequentialSupportInvariant
 
 @[expose] public section
 

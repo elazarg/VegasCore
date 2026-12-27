@@ -2,9 +2,9 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import Vegas.EventGraph.Validation
-public import Interaction.CommitmentCandidates
-public import Interaction.MessagePool
+public import Vegas.EventGraph.Information.Validation
+public import Interaction.Commitment.Candidates
+public import Interaction.Network.Pool
 public import GameTheory.Math.Probability.Mixture
 public import GameTheory.Math.Probability.Product
 

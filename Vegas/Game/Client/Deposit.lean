@@ -4,8 +4,8 @@ module
 
 public import Vegas.Game.Client.Compiler
 public import Vegas.Game.Client.DeviationFunding
-public import GameTheoryExtensions.Analysis.Protocol.SequentialFromNash
-public import GameTheoryExtensions.Analysis.Protocol.UtilityLinearity
+public import GameTheoryExtensions.Analysis.Protocol.Decisions.SequentialFromNash
+public import GameTheoryExtensions.Analysis.Protocol.Transfer.UtilityLinearity
 
 @[expose] public section
 

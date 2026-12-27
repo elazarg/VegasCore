@@ -2,7 +2,7 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import Vegas.EventGraph.EventIntervals
+public import Vegas.EventGraph.Relaxation.Intervals
 public import Vegas.Game.Concurrent.Deviation.Chance
 public import Vegas.Game.Concurrent.Deviation.CommitmentRun
 public import Vegas.Game.Concurrent.Deviation.Publication

@@ -4,9 +4,9 @@ module
 
 public import Vegas.Game.Ledger.Basic
 public import Vegas.Ledger.Execution.CompletionRecords
-public import Vegas.Compile.EventGraphHistory
+public import Vegas.Compile.Policy.History
 public import Vegas.Ledger.Concurrent.BindingRecords
-public import Vegas.EventGraph.DisqualificationFailure
+public import Vegas.EventGraph.Failure.Disqualification
 public import Vegas.Ledger.Execution.GraphSteps
 
 @[expose] public section

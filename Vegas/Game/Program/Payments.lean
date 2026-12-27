@@ -2,8 +2,8 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import Vegas.Compile.EventGraphCanonical
-public import Vegas.Source.InitialState
+public import Vegas.Compile.Correctness.Canonical
+public import Vegas.Source.Language.InitialState
 public import GameTheoryExtensions.Analysis.QuasilinearSettlement
 
 @[expose] public section

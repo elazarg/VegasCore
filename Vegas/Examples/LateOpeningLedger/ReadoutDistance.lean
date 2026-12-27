@@ -2,7 +2,7 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import Interaction.ReactiveImplementationDistance
+public import Interaction.Equilibrium.ImplementationDistance
 public import Vegas.Examples.LateOpeningLedger.Separation
 
 @[expose] public section

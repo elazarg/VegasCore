@@ -5,7 +5,7 @@ module
 public import Vegas.Ledger.Execution.DisqualificationEvidence
 public import Vegas.Ledger.Response.ExecutionFacts
 public import Vegas.Ledger.Execution.SuccessfulOutput
-public import Vegas.EventGraph.ResolutionProvenance
+public import Vegas.EventGraph.Execution.ResolutionProvenance
 
 @[expose] public section
 

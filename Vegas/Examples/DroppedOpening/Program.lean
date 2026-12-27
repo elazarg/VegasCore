@@ -3,10 +3,10 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import Vegas.Examples.LateOpeningLedger.Source
-public import Vegas.Source.IndependentInputs
+public import Vegas.Source.Language.IndependentInputs
 public import Vegas.Game.Program.ExitPayoff
-public import GameTheoryExtensions.Analysis.Protocol.SequentialSupportInvariant
-public import GameTheoryExtensions.Analysis.Protocol.CrossSiteBeliefs
+public import GameTheoryExtensions.Analysis.Protocol.Decisions.SequentialSupportInvariant
+public import GameTheoryExtensions.Analysis.Protocol.Beliefs.CrossSiteBeliefs
 public import GameTheory.Analysis.Protocol.BeliefTransport
 
 @[expose] public section

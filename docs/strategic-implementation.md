@@ -28,7 +28,7 @@ errors. `Implements.weaken` lets a stronger witness discharge a weaker claim.
 In the opposite direction, ruling out even outcome-only implementation rules
 out every more restrictive implementation of that law.
 
-The [Nash and SE adapters](../GameTheoryExtensions/Analysis/Protocol/Implementation.lean)
+The [Nash and SE adapters](../GameTheoryExtensions/Analysis/Protocol/Transfer/Implementation.lean)
 allow stochastic observations and separate the payoff from the readout.
 For a deterministic readout use a point mass at the observed value.
 `GameForm.preserves_of_gain_coverage` uses a source response to bound each
@@ -37,7 +37,7 @@ consistent target beliefs and comparisons at the root and unreached sites.
 The sequential law uses terminal play, so it also covers well-founded
 protocols without a uniform horizon. Both the
 [fair wager](../Vegas/Examples/ArrivalIncentives.lean) and
-[informed disclosure](../GameTheoryExtensions/Analysis/Protocol/DisclosureObstruction.lean)
+[informed disclosure](../GameTheoryExtensions/Analysis/Protocol/Transfer/DisclosureObstruction.lean)
 obstructions directly negate `Implements`.
 
 ## Choosing the target and fidelity
@@ -65,7 +65,7 @@ Failure of a sufficient compiler hypothesis alone gives no obstruction.
 
 ## When impossibility implies a positive distance
 
-[CompactLaws](../GameTheoryExtensions/Analysis/Protocol/ImplementationDistance.lean)
+[CompactLaws](../GameTheoryExtensions/Analysis/Protocol/Transfer/ImplementationDistance.lean)
 requires each sequence of eligible equilibrium laws to have a subsequence
 converging to another eligible equilibrium law. If any eligible equilibrium
 exists, `CompactLaws.exists_nearest` produces one whose distance to μ is the
@@ -80,7 +80,7 @@ observation kernel may have an arbitrary discrete output type.
 with finite nature. A restriction such as rationality needs its own analysis
 because limits of rational rows can be irrational.
 
-The [ledger readout theorem](../Interaction/ReactiveImplementationDistance.lean)
+The [ledger readout theorem](../Interaction/Equilibrium/ImplementationDistance.lean)
 uses the decoded clients' actual execution. In the
 [late-opening ledger](../Vegas/Examples/LateOpeningLedger/ReadoutDistance.lean),
 for every fixed nonnegative forfeit there is a reward in {2, 1/2} and a
@@ -108,14 +108,14 @@ Two applications identify what can go wrong with a proposed construction.
   exempt, replace TV by the sum of positive probability increases outside
   that set. The same tests show that exempting a single observation can make
   a gain impossible to deter at any deposit.
-* [Pooled decisions](../GameTheoryExtensions/Analysis/Protocol/PooledDecision.lean).
+* [Pooled decisions](../GameTheoryExtensions/Analysis/Protocol/Decisions/PooledDecision.lean).
   At fixed beliefs and continuations, one lottery over shared options must
   be within the allowed regret of every pure response at each listed site.
   The dual test mixes pairs of sites and pure responses. A single failed
   test rules out every pooled lottery for those comparisons.
 
 With finite histories and observations and decision recall,
-[BehavioralAssessment.exists_charges_iff](../GameTheoryExtensions/Analysis/Protocol/CommonCharge.lean)
+[BehavioralAssessment.exists_charges_iff](../GameTheoryExtensions/Analysis/Protocol/Enforcement/CommonCharge.lean)
 characterizes enforcement of a fixed assessment by one bounded terminal
 charge per player. It requires consistency and
 `BehavioralAssessment.SwitchGainsCovered`, the aggregate test for each
