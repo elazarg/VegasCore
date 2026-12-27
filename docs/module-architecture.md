@@ -179,10 +179,11 @@ public barrier after a private binding and the end of a run of publications.
 The honest-play and unilateral-deviation proofs use the same intervals.
 [Run keys](../Vegas/EventGraph/RunKey.lean) retain the completed cut, store and
 per-event records. The player view is independent of the order of these records
-after normalization. At a [phase boundary](../Vegas/Pending/RevealPhaseBoundary.lean),
-the [submission invariant](../Vegas/Pending/RevealSubmissions.lean) and the
-unfinished interval supply the starting conditions for the
-[traffic comparison](../Vegas/Pending/RevealRunCoupling.lean).
+after normalization. One theorem compares what a player
+[sees of a run](../Vegas/Pending/RunTraffic.lean) when the others follow different
+profiles from different states. A run of commitments, a run of reveals and a
+[phase boundary](../Vegas/Pending/RevealPhaseBoundary.lean) in between are cases in
+which its hypothesis holds: whenever another player acts, both sides show the same.
 
 ## When can a ledger round change a continuation law?
 

@@ -596,12 +596,12 @@ private theorem CommittingRun.At.commit (at_ : run.At point start finish)
     have := D.app.runRounds_environmentRecall_length D.scheduler (D.players run.members) used
       run.anchor run.execution counted
     omega
-  obtain ⟨trace⟩ := at_.anchored.trace
+  obtain ⟨trace⟩ := at_.anchored.history.trace
   obtain ⟨clear, within, _, extra, extraEnough, extraCounted⟩ :=
     fixedBinding_runUntil_clear_of_active D.scheduler D.bound D.relaxed.actorSerial D.contract
       D.timely (effectiveOpening (D.graph.prefixProfile run.members)) D.focal
       (D.players run.members) (fun _ other => D.players_of_ne run.members other) run.anchor trace
-      (fun _ other => (at_.anchored.slots other).1)
+      (fun _ other => (at_.anchored.history.honest _ other).1)
       (roundsFrom_activationsAnswered _ run.anchor at_.anchored.supported)
       (fun _ other => (at_.anchored.calls other).1) (fun _ other => (at_.anchored.calls other).2)
       start finish shaped commits.bindings

@@ -693,6 +693,24 @@ theorem actor_cast {Field : Type} [DecidableEq Field]
   cases same
   rfl
 
+/-- Only a commitment produces a binding. -/
+theorem cast_eq_bind {Field : Type} [DecidableEq Field] {layout : Field → EventField Player L}
+    {output : EventField Player L} (code : EventCode layout output) {owner : Player}
+    {payload : L.Ty} (binding : output = .binding owner payload) :
+    cast (congrArg (EventCode layout) binding) code = .bind owner payload := by
+  subst binding
+  cases code
+  rfl
+
+/-- A binding belongs to the player that commits it. -/
+theorem actor_eq_of_binding {Field : Type} [DecidableEq Field]
+    {layout : Field → EventField Player L} {output : EventField Player L}
+    (code : EventCode layout output) {owner : Player} {payload : L.Ty}
+    (binding : output = .binding owner payload) :
+    code.actor = some owner := by
+  rw [← actor_cast binding code, cast_eq_bind code binding]
+  rfl
+
 /-- The prescribed semantic action at a node. Chance nodes have no strategic
 action; their randomness is entirely in the retained distribution code. -/
 abbrev Action {Field : Type} [DecidableEq Field]

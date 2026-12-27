@@ -290,11 +290,8 @@ private theorem BindingRecordsFixed.environment
     · obtain ⟨_, _, _, _, expiredAction, value, expired, recordEq⟩ := expired
       have expiredEq := expired_binding_action expired owner payload binding
       have codeEq : cast (congrArg (EventCode graph.layout) binding)
-          (graph.nodes record.event) = .bind owner payload := by
-        generalize cast (congrArg (EventCode graph.layout) binding)
-          (graph.nodes record.event) = code
-        cases code
-        rfl
+          (graph.nodes record.event) = .bind owner payload :=
+        EventCode.cast_eq_bind _ binding
       have defaultEq := congrArg EventCompletion.defaultEvent recordEq
       rw [expiredEq] at defaultEq
       have omitted := execution.application.config.completion_bind_none_defaultEvent

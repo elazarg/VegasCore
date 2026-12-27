@@ -232,30 +232,4 @@ theorem _root_.Vegas.CommitRun.shaped (relaxed : graph.RevealRelaxedOrdered)
     BlockShaped (graph := graph) start finish :=
   bindingInterval_shaped relaxed start finish run.bindings run.closed
 
-omit [DecidableEq Player] in
-theorem exists_ready_binding_of_block_pending
-    (start finish : Nat)
-    (bindings : ∀ event : graph.EventId, start ≤ event.val →
-      event.val < finish → ∃ owner payload,
-        graph.outputLayout event = .binding owner payload)
-    (config : graph.Config)
-    (inside : InBlock start finish config) (unfinished : ¬ BlockDone finish config) :
-    ∃ (event : graph.EventId) (owner : Player) (payload : L.Ty),
-      config.cut.Ready event ∧
-        graph.outputLayout event = .binding owner payload := by
-  classical
-  have missing : ∃ event : graph.EventId,
-      event.val < finish ∧ event ∉ config.cut.completed := by
-    by_contra none
-    apply unfinished
-    intro event earlier
-    by_contra pending
-    exact none ⟨event, earlier, pending⟩
-  obtain ⟨missingEvent, below, pending⟩ := missing
-  obtain ⟨event, ready, earlier⟩ := config.cut.exists_ready_le_of_unfinished missingEvent pending
-  have lower : start ≤ event.val := Nat.le_of_not_gt fun smaller =>
-    ready.1 (inside.1 event smaller)
-  obtain ⟨owner, payload, outputEq⟩ := bindings event lower (earlier.trans_lt below)
-  exact ⟨event, owner, payload, ready, outputEq⟩
-
 end Vegas.EventGraph

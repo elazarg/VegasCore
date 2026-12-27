@@ -212,10 +212,8 @@ theorem AcceptanceWitness.step_eq_pure
     ⟨candidate, raw, owner, payload, binding, checks, outputEq, codeEq, result,
       call, node, resolved, decision, outputValue⟩
   · have codeEq : cast (congrArg (EventCode graph.layout) layoutEq) (graph.nodes event) =
-        .bind owner payload := by
-      generalize cast (congrArg (EventCode graph.layout) layoutEq) (graph.nodes event) = lowered
-      cases lowered
-      rfl
+        .bind owner payload :=
+        EventCode.cast_eq_bind _ layoutEq
     have same : owner = who :=
       Option.some.inj ((nodeView_bind_actor layoutEq codeEq).symm.trans owned)
     subst who

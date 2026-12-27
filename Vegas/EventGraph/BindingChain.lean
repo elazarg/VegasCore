@@ -294,10 +294,8 @@ theorem step_submitted_binding_frame
   have path : Relation.ReflTransGen Config.Step config next :=
     .single ⟨event, ready, action, moved⟩
   have codeEq : cast (congrArg (EventCode graph.layout) binding) (graph.nodes event) =
-      .bind owner payload := by
-    generalize cast (congrArg (EventCode graph.layout) binding) (graph.nodes event) = code
-    cases code
-    rfl
+      .bind owner payload :=
+    EventCode.cast_eq_bind _ binding
   have actor : graph.actor? event = some owner :=
     EventCode.actor_eq_of_binding (graph.nodes event) binding
   have active : owner ∉ config.defaulted := by rw [clear]; simp
@@ -446,10 +444,8 @@ theorem submittedFailurePolicy_binding (owner : Player) (event : graph.EventId)
       PMF.pure (cast (congrArg EventField.Action binding.symm)
         (some (.failure : PublicationResult (L.Val payload)))) := by
   have code : cast (congrArg (EventCode graph.layout) binding) (graph.nodes event) =
-      .bind owner payload := by
-    generalize cast (congrArg (EventCode graph.layout) binding) (graph.nodes event) = typed
-    cases typed
-    rfl
+      .bind owner payload :=
+    EventCode.cast_eq_bind _ binding
   have failure := EventCode.failureAction_eq_cast binding (graph.nodes event)
     (.bind owner payload) code owner actor rfl
   have transport {left right : EventField Player L} (same : left = right)
@@ -571,10 +567,8 @@ theorem bindingObservers_complete_submitted_focal
   have actor : graph.actor? event = some focal :=
     EventCode.actor_eq_of_binding (graph.nodes event) binding
   have code : cast (congrArg (EventCode graph.layout) binding) (graph.nodes event) =
-      .bind focal payload := by
-    generalize cast (congrArg (EventCode graph.layout) binding) (graph.nodes event) = typed
-    cases typed
-    rfl
+      .bind focal payload :=
+    EventCode.cast_eq_bind _ binding
   apply bindingObservers_complete_congr focal config config rfl event ready ready
     (by simp only [binding, EventField.IsPublic]; exact fun impossible => impossible)
   · intro observer different visible

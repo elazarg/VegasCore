@@ -4,8 +4,8 @@ module
 
 public import Vegas.Pending.UntouchedEvents
 public import Vegas.Pending.TerminalRuns
-public import Vegas.Pending.RevealSubmissions
 public import Vegas.Pending.CanonicalSlots
+public import Vegas.Pending.DrainOutputs
 public import Vegas.Pending.OwnFreshCalls
 public import Vegas.EventGraph.RevealRuns
 
@@ -74,30 +74,5 @@ theorem runUntilHorizon_bounded {horizon : Nat}
   obtain ⟨used, enough, _, lengths⟩ := (app).runUntil_runRounds scheduler players stop _
     execution final reached
   omega
-
-/-- A phase boundary starts an unfinished run inside its interval. Any honest
-submission for a reveal in that interval names an accepted opening. -/
-theorem PhaseBoundary.reveal_start
-    {scheduler : (app).Scheduler}
-    (bound : graph.EventId → Nat) (turns : Nat)
-    (reference : graph.BehavioralProfile) (who : Player)
-    (deviation : (app).Policy) {horizon : Nat}
-    (relaxed : graph.RevealRelaxedOrdered) {start finish : Nat}
-    (run : RevealRun graph start finish)
-    {execution : (app).Execution}
-    (boundary : PhaseBoundary inputs scheduler (Function.update
-      (turnPolicy timeouts leaks bound turns firstTurnTiming reference) who deviation)
-      horizon start execution) :
-    (¬ BlockDone finish execution.application.config →
-      InBlock start finish execution.application.config) ∧
-      HonestBlockSubmissions who start finish execution := by
-  refine ⟨fun running => ⟨boundary.earlier, fun event late done =>
-    running (run.done_of_later relaxed late done)⟩, ?_⟩
-  exact honestBlockSubmissions_start who start finish execution
-    (fun owner different => (canonicalSlots_roundsFrom timeouts leaks inputs
-        (relaxed.actorSerial) scheduler _ owner
-      firstTurnTiming reference (Function.update_of_ne different _ _)
-      execution.environmentRecall.length execution boundary.supported).1)
-    (fun event early _ => boundary.seen.untouched (by omega))
 
 end Vegas

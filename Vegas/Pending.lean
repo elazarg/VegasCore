@@ -177,6 +177,9 @@ public import Vegas.Pending.RecordedBinding
 public import Vegas.Pending.RecordedResponseOrigin
 public import Vegas.Pending.RecordedCall
 public import Vegas.Pending.ServicePlan
+public import Vegas.Pending.ShownAction
+public import Vegas.Pending.HandledPacket
+public import Vegas.Pending.RunTraffic
 public import Vegas.Pending.SilentAction
 public import Vegas.Pending.SilentContinuation
 public import Vegas.Pending.ThinnedCountCollection
@@ -188,11 +191,9 @@ public import Vegas.Pending.TurnClientRecovery
 public import Vegas.Pending.TurnClientSubmissions
 public import Vegas.Pending.TurnSubmissionDiscipline
 public import Vegas.Pending.BindingBlockCompletion
-public import Vegas.Pending.BindingBlockOpacity
 public import Vegas.Pending.BindingPrefixSampling
 public import Vegas.Pending.BindingRecords
 public import Vegas.Pending.BindingTableSampling
-public import Vegas.Pending.BindingWindowTransport
 public import Vegas.Pending.CanonicalConformance
 public import Vegas.Pending.FirstTurnDeadline
 public import Vegas.Pending.FocalPhase
@@ -202,11 +203,7 @@ public import Vegas.Pending.OwnerSettled
 public import Vegas.Pending.PublicationSurvival
 public import Vegas.Pending.PublicationTimeliness
 public import Vegas.Pending.RetainedResponses
-public import Vegas.Pending.RevealBlockTraffic
 public import Vegas.Pending.RevealPhaseBoundary
-public import Vegas.Pending.RevealRunCoupling
-public import Vegas.Pending.RevealSubmissions
-public import Vegas.Pending.RevealTurnRecall
 public import Vegas.Pending.SampleReadout
 public import Vegas.Pending.SettledContent
 public import Vegas.Pending.SettledFacts

@@ -326,14 +326,10 @@ theorem completion_bind_default_none_of_submits (profile : graph.BehavioralProfi
     (EventGraph.completion graph event (config.actualDecision event action) value).defaultEvent =
       none := by
   have codeEq : cast (congrArg (EventCode graph.layout) outputEq) (graph.nodes event) =
-      .bind owner payload := by
-    generalize cast (congrArg (EventCode graph.layout) outputEq) (graph.nodes event) = code
-    cases code
-    rfl
-  have actor : graph.actor? event = some owner := by
-    have identified := (EventCode.actor_cast outputEq (graph.nodes event)).symm
-    rw [codeEq] at identified
-    exact identified
+      .bind owner payload :=
+    EventCode.cast_eq_bind _ outputEq
+  have actor : graph.actor? event = some owner :=
+    EventCode.actor_eq_of_binding (graph.nodes event) outputEq
   by_cases inactive : owner ∈ config.defaulted
   · rw [config.actualDecision_of_defaulted event owner actor inactive]
     rfl

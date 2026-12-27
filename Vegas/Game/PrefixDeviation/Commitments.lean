@@ -7,7 +7,6 @@ public import Vegas.EventGraph.BindingChain
 public import Vegas.EventGraph.PrefixDeviation
 public import Vegas.EventGraph.RunKey
 public import Vegas.Pending.BindingBlockCompletion
-public import Vegas.Pending.BindingBlockOpacity
 public import Vegas.Game.PrefixDeviation.Boundary
 public import Vegas.Pending.FocalTraffic
 
@@ -58,10 +57,8 @@ private theorem exists_path_commit {graph : EventGraph Player L}
       ((graph.fromSequentialConfig_defaulted source).trans clear)
   have active : owner ∉ native.defaulted := by rw [nativeClear]; simp
   have code : cast (congrArg (EventCode graph.layout) binding) (graph.nodes event) =
-      .bind owner payload := by
-    generalize cast (congrArg (EventCode graph.layout) binding) (graph.nodes event) = typed
-    cases typed
-    rfl
+      .bind owner payload :=
+    EventCode.cast_eq_bind _ binding
   let action := cast (congrArg EventField.Action binding.symm) (some result)
   let value := cast (congrArg EventField.Value binding.symm) result
   have step : native.step event nativeReady action =
@@ -310,26 +307,61 @@ theorem runUntil_traffic_congr (commits : CommitRun D.graph start finish)
     (determined : ∀ first second : D.app.Execution,
       first.application.config.cut = second.application.config.cut → (stop first ↔ stop second)) :
     (left.runUntil stop).map D.traffic = (right.runUntil stop).map D.traffic := by
-  have recalled := congrArg (fun traffic => traffic.2.2.1) same
-  change left.execution.environmentRecall = right.execution.environmentRecall at recalled
-  obtain ⟨leftTrace⟩ := atLeft.reached.trace
-  obtain ⟨rightTrace⟩ := atRight.reached.trace
-  change (D.app.runUntil D.scheduler (D.players left.members) stop
-      (D.horizon - left.execution.environmentRecall.length) left.execution).map D.traffic =
-    (D.app.runUntil D.scheduler (D.players right.members) stop
-      (D.horizon - right.execution.environmentRecall.length) right.execution).map D.traffic
-  rw [← recalled]
-  refine bindingBlock_stopped_traffic_congr (horizon := D.horizon) (leftRemaining := 0)
-    (rightRemaining := 0) D.relaxed D.scheduler D.bound commits D.focal D.deviation stop done
+  have shaped := commits.shaped D.relaxed
+  have keeps (members : D.graph.BehavioralProfile) (current : D.app.Execution)
+      (inside : InBlock start finish current.application.config ∨ stop current)
+      (running : ¬ stop current) (next : D.app.Execution)
+      (moved : next ∈ (D.app.round D.scheduler (D.players members) current).support) :
+      InBlock start finish next.application.config ∨ stop next := by
+    by_cases unfinished : BlockDone finish next.application.config
+    · exact Or.inr (done next unfinished)
+    · exact Or.inl ((inside.resolve_right running).path shaped (reactive_round_graph_steps
+        D.timeouts D.leaks D.scheduler (D.players members) current next moved) unfinished)
+  have shows {members : D.graph.BehavioralProfile} (submits : D.graph.SubmitsBindings members)
+      {current : D.app.Execution}
+      (history : HonestHistory (timeouts := D.timeouts) (leaks := D.leaks)
+        (setup.initialDistribution.map setup.eventInputs) D.horizon D.scheduler D.focal current)
+      {event : D.graph.EventId} {owner : Player} {payload : L.Ty}
+      (outputEq : D.graph.outputLayout event = .binding owner payload)
+      (actor : D.graph.actor? event = some owner)
+      (ready : current.application.config.cut.Ready event) :
+      (actionDistribution (effectiveOpening (D.graph.prefixProfile members))
+        current.application.config event).map
+          (shownAction current.application.config.store event) = PMF.pure (some none) := by
+    obtain ⟨trace⟩ := history.trace
+    exact actionDistribution_map_shownAction_of_submits
+      (EventGraph.SubmitsBindings.prefix submits).effectiveOpening _ outputEq
+      (current.application.active_of_ready_owned
+        (legalFacts D.timeouts D.leaks _ D.horizon D.scheduler _ trace).quiescent ready actor) _
+  refine runUntilHorizon_traffic_congr D.relaxed.actorSerial D.scheduler D.bound D.turns _ _
+    D.focal D.deviation stop
     (fun first second equal => determined first second
       (cut_eq_of_publicView_eq (congrArg (fun value => value.2.2.2.2.2) equal)))
-    (effectiveOpening (D.graph.prefixProfile left.members))
-    (effectiveOpening (D.graph.prefixProfile right.members))
-    (EventGraph.SubmitsBindings.prefix atLeft.submits).effectiveOpening
-    (EventGraph.SubmitsBindings.prefix atRight.submits).effectiveOpening
-    left.execution right.execution same (by rw [Nat.zero_add]; exact leftTrace)
-    (by rw [Nat.zero_add, recalled]; exact rightTrace) atLeft.inside atRight.inside
-    (fun _ other => atLeft.reached.slots other) (fun _ other => atRight.reached.slots other)
+    (fun current => InBlock start finish current.application.config ∨ stop current)
+    (fun current => InBlock start finish current.application.config ∨ stop current)
+    (fun current _ _ => keeps left.members current) (fun current _ _ => keeps right.members current)
+    (fun first second firstHistory secondHistory inside _ equal running => ?_)
+    atLeft.reached.history atRight.reached.history (Or.inl atLeft.inside) (Or.inl atRight.inside)
+    same
+  have binding (event : D.graph.EventId) (owner : Player)
+      (actor : D.graph.actor? event = some owner)
+      (ready : first.application.config.cut.Ready event) :
+      ∃ payload, D.graph.outputLayout event = .binding owner payload := by
+    obtain ⟨lower, upper⟩ := shaped _ (inside.resolve_right running)
+      (fun complete => running (done first complete)) event ready
+    obtain ⟨binder, payload, outputEq⟩ := commits.bindings event lower upper
+    obtain rfl : binder = owner := Option.some.inj
+      ((EventCode.actor_eq_of_binding (D.graph.nodes event) outputEq).symm.trans actor)
+    exact ⟨payload, outputEq⟩
+  constructor
+  · intro event owner actor _ ready
+    obtain ⟨payload, outputEq⟩ := binding event owner actor ready
+    exact (shows atLeft.submits firstHistory outputEq actor ready).trans
+      (shows atRight.submits secondHistory outputEq actor
+        (cut_eq_of_publicView_eq (congrArg (fun value => value.2.2.2.2.2) equal) ▸ ready)).symm
+  · intro event owner actor _ ready _ action
+    obtain ⟨payload, outputEq⟩ := binding event owner actor ready
+    exact shownAction_congr_of_binding outputEq _ _ action
 
 end CommittingRun
 

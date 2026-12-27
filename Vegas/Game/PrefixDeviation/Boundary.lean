@@ -7,6 +7,7 @@ public import Vegas.Game.GraphCharge
 public import Vegas.Game.IntendedPrefixContinuation
 public import Vegas.Game.NativeChargedContinuation
 public import Vegas.Pending.RevealPhaseBoundary
+public import Vegas.Pending.RunTraffic
 public import Vegas.Game.RevealService
 public import Vegas.Game.SourceServiceCanonicalSlots
 public import Vegas.Game.SourceServiceCompletion
@@ -150,29 +151,22 @@ theorem stops (reached : D.Reached members execution)
   runUntilHorizon_stop D.contract (D.players members) stop terminal execution reached.supported
     reached.within final later
 
-theorem trace (reached : D.Reached members execution) :
-    Nonempty ((D.app.protocol (serviceInitialDistribution setup D.deps) D.horizon
-      D.scheduler).Trace
-        (some ⟨D.horizon - execution.environmentRecall.length, none, execution⟩)) :=
-  D.app.raw_trace_roundsFrom (serviceInitialDistribution setup D.deps) D.horizon D.scheduler
-    (D.players members) _ reached.within execution reached.supported
+/-- The other clients have submitted what they were due to submit, at their turns. -/
+theorem history (reached : D.Reached members execution) :
+    HonestHistory (timeouts := D.timeouts) (leaks := D.leaks)
+      (setup.initialDistribution.map setup.eventInputs) D.horizon D.scheduler D.focal execution :=
+  .of_roundsFrom D.relaxed.actorSerial
+    (reference := effectiveOpening (D.graph.prefixProfile members))
+    (fun _ other => D.players_of_ne members other) reached.supported reached.within
 
 theorem reachable (reached : D.Reached members execution) :
     ∃ initial : State L setup.context, Config.Reachable (graph := D.graph)
       (setup.eventInputs initial) execution.application.config := by
-  obtain ⟨trace⟩ := reached.trace
+  obtain ⟨trace⟩ := reached.history.trace
   obtain ⟨inputs, selected, valid⟩ := reactive_history_invariant D.timeouts D.leaks
     (setup.initialDistribution.map setup.eventInputs) D.horizon D.scheduler trace
   obtain ⟨initial, _, same⟩ := (PMF.mem_support_map_iff _ _ _).mp selected
   exact ⟨initial, same ▸ valid.reachable⟩
-
-/-- The other clients have submitted what they were due to submit, at their turns. -/
-theorem slots (reached : D.Reached members execution) {owner : Player} (other : owner ≠ D.focal) :
-    OwnSubmissionsAtTurn D.timeouts D.leaks execution owner ∧
-      CanonicalSlotsUsed D.timeouts D.leaks execution owner :=
-  canonicalSlots_roundsFrom _ _ _ D.relaxed.actorSerial D.scheduler (D.players members) owner
-    firstTurnTiming (effectiveOpening (D.graph.prefixProfile members))
-    (D.players_of_ne members other) _ execution reached.supported
 
 theorem calls (reached : D.Reached members execution) {owner : Player} (other : owner ≠ D.focal) :
     OwnFreshCalls D.bound execution owner ∧

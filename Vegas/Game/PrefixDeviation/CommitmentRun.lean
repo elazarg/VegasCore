@@ -80,7 +80,7 @@ private theorem CommittingRun.At.after_commitments
     have := D.app.runRounds_environmentRecall_length D.scheduler (D.players run.members) used
       run.anchor run.execution counted
     omega
-  obtain ⟨trace⟩ := at_.anchored.trace
+  obtain ⟨trace⟩ := at_.anchored.history.trace
   obtain ⟨_, originReach⟩ := at_.anchored.reachable
   have mine {owner : Player} (own : ¬ owner ≠ D.focal) {node : D.graph.EventId}
       (actor : D.graph.actor? node = some owner) : D.graph.actor? node = some D.focal :=
@@ -89,7 +89,7 @@ private theorem CommittingRun.At.after_commitments
     D.relaxed.actorSerial D.contract D.timely
     (effectiveOpening (D.graph.prefixProfile run.members)) (fun owner => owner ≠ D.focal)
     (D.players run.members) (fun _ other => D.players_of_ne run.members other) run.anchor trace
-    (fun _ other => (at_.anchored.slots other).1)
+    (fun _ other => (at_.anchored.history.honest _ other).1)
     (roundsFrom_activationsAnswered _ run.anchor at_.anchored.supported)
     (fun _ other => (at_.anchored.calls other).1) (fun _ other => (at_.anchored.calls other).2)
     start finish shaped at_.began.ordered commits.bindings native originReach path ordered
@@ -270,14 +270,14 @@ private theorem Run.At.finish_eq (at_ : run.At point) (commits : CommitRun D.gra
   have lower := commits.nonempty
   have split : start + (finish - start) = finish := by omega
   obtain ⟨_, reachable⟩ := at_.reached.reachable
-  obtain ⟨trace⟩ := at_.reached.trace
+  obtain ⟨trace⟩ := at_.reached.history.trace
   have law := native_binding_unilateral_effective_source_mixture (turns := D.turns)
     (remaining := 0) D.scheduler D.bound D.relaxed run.members at_.submits D.focal D.deviation
     (fun _ => False) run.execution reachable run.ghost at_.key start (finish - start)
     at_.position.reads.checkpoint.ordered at_.position.ghost_clear
     (split.trans_le commits.bounded)
     (fun node first last => commits.bindings node first (split ▸ last))
-    (fun _ other => (at_.reached.slots other).1)
+    (fun _ other => (at_.reached.history.honest _ other).1)
     (fun _ _ node first _ _ => at_.boundary.untouched node first)
     (by rw [Nat.zero_add]; exact trace)
   have drawn : D.graph.sequentialize.runPlan (D.graph.sequentialize.policyPlan

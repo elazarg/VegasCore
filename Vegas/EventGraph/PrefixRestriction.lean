@@ -325,12 +325,10 @@ theorem Config.Step.path_active_binding_record
   obtain ⟨current, next, ready, action, _value, _prefix, moved, suffix, _record, _stored⟩ :=
     Config.Step.path_at_completion path event pending completed
   have codeEq : cast (congrArg (EventCode graph.layout) binding) (graph.nodes event) =
-      .bind owner payload := by
-    generalize cast (congrArg (EventCode graph.layout) binding) (graph.nodes event) = code
-    cases code
-    rfl
+      .bind owner payload :=
+    EventCode.cast_eq_bind _ binding
   have owned : (graph.nodes event).actor = some owner :=
-    (EventCode.actor_cast binding (graph.nodes event)).symm.trans (by rw [codeEq]; rfl)
+    EventCode.actor_eq_of_binding (graph.nodes event) binding
   have beforeActive : owner ∉ current.defaulted := fun bad => active
     (Config.Step.path_defaulted_mono
       ((Relation.ReflTransGen.single ⟨event, ready, action, moved⟩).trans suffix) bad)

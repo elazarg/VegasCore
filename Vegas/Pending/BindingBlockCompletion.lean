@@ -78,11 +78,8 @@ theorem fixedBinding_withinDeadline_runRounds {horizon remaining count : Nat}
     PMF.mem_support_pure_iff] at supported
   subst action
   have code : cast (congrArg (EventCode graph.layout) binding)
-      (graph.nodes event) = .bind owner payload := by
-    generalize cast (congrArg (EventCode graph.layout) binding)
-      (graph.nodes event) = code
-    cases code
-    rfl
+      (graph.nodes event) = .bind owner payload :=
+    EventCode.cast_eq_bind _ binding
   have node := nodeView_eq_bind binding code
   simp only [EffectiveAction, SilentAction, node, cast_cast, cast_eq, reduceCtorEq,
     not_false_eq_true, and_self]

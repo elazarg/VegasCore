@@ -142,15 +142,6 @@ theorem RevealRelaxedOrdered.prefixDefaults_eq_of_ready_path
     ((completionOf_isSome_iff before prior).mpr complete)
   rw [found, Config.Step.path_completionOf_of_some path prior record found]
 
-omit [DecidableEq Player] in
-private theorem binding_code (event : graph.EventId) (owner : Player) (payload : L.Ty)
-    (binding : graph.outputLayout event = .binding owner payload) :
-    cast (congrArg (EventCode graph.layout) binding) (graph.nodes event) =
-      .bind owner payload := by
-  generalize cast (congrArg (EventCode graph.layout) binding) (graph.nodes event) = code
-  cases code
-  rfl
-
 theorem Config.Reachable.binding_outputs_eq_of_completionOf
     {leftInputs rightInputs : graph.Inputs} {left right : graph.Config}
     (leftReach : left.Reachable leftInputs) (rightReach : right.Reachable rightInputs)
@@ -178,9 +169,9 @@ theorem Config.Reachable.binding_outputs_eq_of_completionOf
       have recordBinding : graph.outputLayout record.event = .binding owner payload :=
         binding
       have leftOutput := leftReach.binding_output record leftMember owner payload recordBinding
-        (binding_code _ _ _ recordBinding)
+        (EventCode.cast_eq_bind _ recordBinding)
       have rightOutput := rightReach.binding_output record rightMember owner payload recordBinding
-        (binding_code _ _ _ recordBinding)
+        (EventCode.cast_eq_bind _ recordBinding)
       exact leftOutput.trans rightOutput.symm
 
 theorem prefixObservation_playerObserve_of_binding_paths
@@ -236,7 +227,7 @@ theorem prefixObservation_playerObserve_of_binding_paths
             have actor : graph.actor? prior = some who := by
               change EventCode.actor (graph.nodes prior) = some who
               rw [← EventCode.actor_cast binding (graph.nodes prior),
-                binding_code prior owner payload binding]
+                EventCode.cast_eq_bind _ binding]
               exact congrArg some ownerEq
             exact Config.Reachable.binding_outputs_eq_of_completionOf (reachable leftPath)
               (reachable rightPath) prior owner payload binding (own prior earlier actor)
@@ -375,14 +366,8 @@ theorem playerStore_eq_of_binding_replay_prefix
             change (graph.outputLayout event).VisibleTo focal at visible
             simpa only [binding, EventField.VisibleTo] using visible
           subst owner
-          have owned : graph.actor? event = some focal := by
-            have codeEq : cast (congrArg (EventCode graph.layout) binding) (graph.nodes event) =
-                .bind focal payload := by
-              generalize cast (congrArg (EventCode graph.layout) binding) (graph.nodes event) = code
-              cases code
-              rfl
-            exact (EventCode.actor_cast binding (graph.nodes event)).symm.trans
-              (by rw [codeEq]; rfl)
+          have owned : graph.actor? event = some focal :=
+            EventCode.actor_eq_of_binding (graph.nodes event) binding
           exact Config.Reachable.binding_outputs_eq_of_completionOf
             (Config.Step.path_reachable ghostPath originReach)
             (Config.Step.path_reachable finalPath originReach) event focal payload binding

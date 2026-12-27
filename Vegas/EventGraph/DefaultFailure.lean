@@ -74,19 +74,6 @@ def DefaultsAccounted (config : graph.Config) : Prop :=
     (∃ reveal ∉ config.cut.completed, graph.actor? reveal = some who ∧
       (graph.outputLayout reveal).IsPublication)
 
-namespace EventCode
-
-variable {Field : Type} [DecidableEq Field] {layout : Field → EventField Player L}
-
-omit [DecidableEq Player] in
-/-- A binding node's actor is its output's owner. -/
-theorem actor_eq_of_binding {output : EventField Player L} {owner : Player} {payload : L.Ty}
-    (code : EventCode layout output) (binding : output = .binding owner payload) :
-    code.actor = some owner := by
-  cases code <;> simp_all [actor]
-
-end EventCode
-
 /-- The output of a step at a defaulted owner's publication is a failure. -/
 theorem failed_of_defaulted_publication (config : graph.Config) (event : graph.EventId)
     (ready : config.cut.Ready event) (action : graph.Action event) {who : Player}
