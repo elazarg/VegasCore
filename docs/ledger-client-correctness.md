@@ -217,6 +217,54 @@ for that site. Identifying its action with the executable client's choice
 requires an additional proof. The always-open
 payoff argument above uses the actual Odds–Evens settlement rule.
 
+## Is the Odds–Evens client right at every compatible decision?
+
+This depends on the audit. The argument in this section is by hand; none of it is formalized.
+
+The specification bounds an audit only from below: whoever sends a forbidden packet is charged with at
+least a given probability. It does not say that further forbidden packets are never cheaper. An audit
+that is lenient with players who confess meets the specification, and then the client is wrong.
+
+**A lenient audit.** Take the periodic builder, no pending delivery and deposits of 800. A player who has sent a
+forbidden packet is charged with certainty, unless Even *confesses*: it sends the opening of its
+own accepted commitment before Odd's commitment is on the ledger. After a confession the probability is 1/4. A
+confession is recognizable in the signed traffic, because an opening that is sent too early carries no readiness token.
+
+| Cycle | Even | Odd |
+| --- | --- | --- |
+| 1 | sends a malformed packet, which is a deviation | is silent |
+| 3 | commits to a bit | is silent |
+| 5 | confesses | sees the malformed packet and the commitment, but not yet the confession |
+| 6 | the confession is rejected, but is on the ledger with its certificate | |
+| 7 | | can still commit in time |
+
+Suppose that some sequential equilibrium agrees with the client at every compatible decision of Odd. In cycle 5
+the client commits with a fair coin. So this is the last moment at which Even can confess. A
+confession leaves Even with at least -200, and anything else with at most -600. Hence Even confesses
+for certain, and Odd, who has followed its client so far, knows it. Later Even opens its commitment, because this
+gives it at least 74 and no longer changes its bill. So Odd gets 100 if it commits now. If it
+waits for the confession and then commits to the other bit, it gets 126. The client is therefore not
+optimal at this decision, and no sequential equilibrium agrees with it at all compatible decisions.
+
+After the malformed packet, committing to a bit in cycle 3 without a certificate is the best that Even can do: it then expects -100.
+So Odd has no reason to believe that the commitment cannot be opened.
+
+This does not contradict the preservation theorem, which selects an equilibrium for each audit. In it Odd
+does something else in cycle 5.
+
+**When it should be right.** Suppose that the bill of a player depends only on its own packets, and that a further
+packet never lowers it. An audit that inspects each packet with the same probability is of this kind. Then Even
+gains nothing by sending more than it needs before Odd has committed, whatever it has done before, and its
+bit does not matter to it while Odd plays a fair coin. So one can choose its behavior after a deviation such that
+it does not depend on a bit that has not been opened. We expect that some sequential equilibrium then agrees with the client at
+all compatible decisions of both players. Two points need care in a proof.
+
+* The beliefs of Odd depend on which mistakes of Even count as likely. If all submissions are equally likely, then
+  a packet that claims a bit without a certificate is evidence against this bit, because a request for a
+  certificate of a wrong bit fails. The mistakes have to be weighted such that the packets, and not the submissions, are equally likely for both bits.
+* If a player is indifferent after a deviation, then its choice must not depend on when the other
+  player has acted. Otherwise the other player may gain by waiting.
+
 ## Scope of pending information
 
 The concrete ledger delivers no pending packets to players. Ledger-reading
