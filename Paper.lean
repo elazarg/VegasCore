@@ -2845,6 +2845,38 @@ theorem Vegas.Paper.zero_drop_deferral :
 #guard_msgs (whitespace := lax) in
 #print axioms Vegas.Paper.zero_drop_deferral
 
+/-- Sequential equilibrium in the extended signaling game, with or without late turns. -/
+def Vegas.Paper.settleLateSequential (game : SettleLateParameters) (late : Bool)
+    (assessment : (settleLateModel game late).BehavioralAssessment) : Prop :=
+  assessment.IsSequentialEquilibrium (settleLate_antichain game late)
+      (settleLate_terminates game late) (settleLatePayoff game late)
+
+/-- The separation persists if one block settles all late packets, a pending opening is seen only
+with some positive probability, and both players can send other packets. -/
+theorem Vegas.Paper.settleLate_not_preserved_for_every_margin
+    (R D c : ℝ) (reward : 0 < R) (margin : R < D) (charge : R / 2 < c)
+    (leak : Set.Ioo (0 : ℝ) 1) (packetCost : ℝ) :
+    max ((D + c + R - min c D) / (D + c + R / 2))
+        ((D + c + R / 2) / (D + c + R / 2 + leak * (R / 2))) < 1 ∧
+      ∀ q : Set.Ioo (0 : ℝ) 1,
+        max ((D + c + R - min c D) / (D + c + R / 2))
+          ((D + c + R / 2) / (D + c + R / 2 + leak * (R / 2))) < q →
+        let game : SettleLateParameters := ⟨⟨R, D, c, q⟩, leak, packetCost⟩
+        (∃ assessment, Vegas.Paper.settleLateSequential game false assessment) ∧
+        (∀ assessment, Vegas.Paper.settleLateSequential game false assessment →
+          settleLateOutcomeDistribution game false assessment.strategy =
+            settleLateIntendedOutcome) ∧
+        (∃ assessment, Vegas.Paper.settleLateSequential game true assessment) ∧
+        (∀ assessment, Vegas.Paper.settleLateSequential game true assessment →
+          settleLateOutcomeDistribution game true assessment.strategy ≠
+            settleLateIntendedOutcome) := by
+  exact Vegas.settleLate_not_preserved_for_every_margin R D c reward margin charge leak packetCost
+
+/-- info: 'Vegas.Paper.settleLate_not_preserved_for_every_margin' depends on axioms:
+[propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms Vegas.Paper.settleLate_not_preserved_for_every_margin
+
 end DeferralObstruction
 
 section LateOpeningLedgerSeparation
